@@ -25,7 +25,7 @@ test "doctor: no check changes, makes or removes a file" {
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
         make_scene(home, "$DOCTOR_PROJECT\ncd ..; $TOUCHY_STATE")?
-        provide { std.sys.Env.Fixed(fixture_env(home, [])?) } {
+        provide { std.sys.Env.Fixed(lone_env(home)?) } {
             require_own_home(home)?
             let root = join_path(home, "work")
             let before = standing_files(home)?
@@ -36,6 +36,7 @@ test "doctor: no check changes, makes or removes a file" {
                 for check in checks { found.push(check.clone()) }
             }
             assert found.filter({ check => !(check.status is .Ok) }).len() >= 8
+            assert doctor_counts(run_doctor(root, VERSION)?.checks).failed >= 3
             assert standing_files(home)? == before
             remove_file(join_path(root, ".ari/tasks/bad.md"))?
             assert standing_files(home)? != before

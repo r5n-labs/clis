@@ -51,8 +51,8 @@ priv fn list_tasks(root: str, config: AriConfig) -> TaskListing needs { std.sys.
 priv fn list_tasks_of(root: str, config: AriConfig, ids: [str]) -> TaskListing needs { std.sys.Fs } fails { clikit.Fault } {
     let listing = TaskListing {}
     for id in ids {
-        match (try read_task(root, id, config)) {
-            .Ok(stored) => { listing.tasks.push(stored.task.clone()) },
+        match move (try read_task(root, id, config)) {
+            .Ok(stored) => listing.tasks.push(move stored.task),
             .Err(f) => {
                 if !is_exit(f) { fail f }
                 listing.invalid.push(InvalidTask { id: id.clone(), problem: f.message.clone(), hint: f.hint.clone() })

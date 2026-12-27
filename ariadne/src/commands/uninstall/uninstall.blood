@@ -1,0 +1,119 @@
+namespace ariadne
+
+/// The options of `ari uninstall`, as the command line gives them.
+@derive(std.Eq, std.Show)
+priv struct UninstallRequest {
+    agent: Option<str> = .None
+    dry_run: bool = false
+    git_hooks: bool = false
+    hooks: bool = false
+    mcp: bool = false
+    presence: bool = false
+    scope: Option<str> = .None
+    skills: bool = false
+    yes: bool = false
+    /// The names of all options that were given, also of those that are `false`.
+    given: Vec<str> = []
+}
+
+priv fn uninstall_command_doc() -> clikit.CommandDoc {
+    let agents: Vec<str> = []
+    for (name, _) in HOOK_AGENTS { agents.push(name.clone()) }
+    clikit.CommandDoc {
+        name: "uninstall",
+        description: "Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was",
+        tier: ADVANCED_TIER,
+        prompts: true,
+        options: [
+            clikit.OptionDoc { flag: "--agent", value: "value", description: "Only these agents, comma-separated: ${std.text.join(agents, ", ")}" },
+            clikit.OptionDoc { flag: "--dry-run", short: "-d", negatable: true, description: "Show what would be removed and write nothing" },
+            clikit.OptionDoc { flag: "--git-hooks", negatable: true, description: "Remove the pre-commit and pre-push git hooks" },
+            clikit.OptionDoc { flag: "--hooks", negatable: true, description: "Remove each agent's hooks, and the auto memory setting ari added for Claude Code" },
+            clikit.OptionDoc { flag: "--mcp", negatable: true, description: "Remove the MCP server entries that ari 0.7 registered" },
+            clikit.OptionDoc { flag: "--presence", negatable: true, description: "Undo 'ari install --presence': agents may no longer start the approval dialog; takes no other option" },
+            clikit.OptionDoc { flag: "--scope", value: "value", description: "Where to remove from: project (default), or user, your home directory, which holds ari's user hooks and guidance and what ari 0.7 put there" },
+            clikit.OptionDoc { flag: "--skills", negatable: true, description: "Remove the skills that ari 0.7 installed, and at user scope ari's own skill" },
+            clikit.OptionDoc { flag: "--yes", short: "-y", negatable: true, description: "Remove without asking" },
+        ],
+        examples: [
+            "ari uninstall --dry-run",
+            "ari uninstall --yes",
+            "ari uninstall --agent claude --yes",
+            "ari uninstall --mcp --skills --scope user --yes",
+            "ari uninstall --scope user --dry-run",
+            "ari uninstall --presence",
+        ],
+    }
+}
+
+/// The request that `options` hold, as `options_json` gives them.
+priv fn asked_uninstall(options: std.json.Value) -> UninstallRequest {
+    UninstallRequest {
+        agent: string_field(options, "agent"),
+        dry_run: is_flag_on(options, "dryRun"),
+        git_hooks: is_flag_on(options, "gitHooks"),
+        hooks: is_flag_on(options, "hooks"),
+        mcp: is_flag_on(options, "mcp"),
+        presence: is_flag_on(options, "presence"),
+        scope: string_field(options, "scope"),
+        skills: is_flag_on(options, "skills"),
+        yes: is_flag_on(options, "yes"),
+        given: option_names(options),
+    }
+}
+
+/// `runUninstall`: takes away what ari put into the project around the working directory, or into the home of the user.
+/// With `visual` a person at the terminal sees the plan and is asked before anything goes.
+priv fn run_uninstall(request: UninstallRequest, version: str, visual: bool, colours: bool) -> clikit.Outcome needs { Installing } fails { clikit.Fault } {
+    if request.presence { return disallow_agents(request.given, colours)? }
+    require_outside_run(UNINSTALL_COMMAND, .None)?
+    let selection = asked_selection(request)?
+    if selection.scope == .User && !request.dry_run { require_terminal(USER_UNINSTALL_COMMAND, "remove", "removing")? }
+    if !visual && !request.yes && !request.dry_run { fail clikit.usage_error("ari uninstall needs --yes or --dry-run when it cannot ask", "Run 'ari uninstall --dry-run' to see what it would remove, then 'ari uninstall --yes'") }
+    let base = scope_base(selection.scope, clikit.Sys.cwd() catch { e => fail file_fault("getcwd", "", e) })?
+    if visual { say("${tinted(colours, .Bold, UNINSTALL_COMMAND)}  ${tinted(colours, .Dim, "Ariadne $version")}") }
+    let plan = plan_uninstall(selection, base)?
+    let preview = execute_uninstall(plan, base, .Preview)?
+    if visual && !preview.is_empty() { say_note("Plan", removal_text(preview, true, colours)) }
+    let changes = preview.any({ row => row.action == .Removed || row.action == .Restored })
+    if !request.dry_run && changes && visual && !request.yes { told_when_cancelled(try approve_removal())? }
+    let rows = if request.dry_run { preview } else { execute_uninstall(plan, base, .Apply)? }
+    let failed = rows.any({ row => row.action == .Failed })
+    let report = UninstallReport {
+        root: if selection.scope == .User { .None } else { .Some(base.base) },
+        scope: selection.scope,
+        dry_run: request.dry_run,
+        ok: !failed,
+        targets: rows,
+        kept: kept_by_uninstall(selection.scope),
+    }
+    if visual { say_removal_closing(report, colours) }
+    clikit.Outcome { doc: uninstall_document(report), text: if visual { "" } else { render_uninstall(report, colours) }, code: if failed { 1 } else { 0 } }
+}
+
+/// `selectionOf`: `--skills` means those of ari 0.7 and ari's own.
+priv fn asked_selection(request: UninstallRequest) -> UninstallSelection fails { clikit.Fault } {
+    let agents: Option<Vec<HookAgent>> = if request.agent is .Some(named) { .Some(parse_agents(named, "uninstall")?) } else { .None }
+    let kinds: Vec<UninstallKind> = []
+    let named: [(bool, UninstallKind); 5] = [(request.hooks, .Hooks), (request.mcp, .Mcp), (request.skills, .Skill), (request.skills, .UserSkill), (request.git_hooks, .Git)]
+    for (is_named, kind) in named { if is_named { kinds.push(kind) } }
+    let selection = UninstallSelection { agents, kinds: if kinds.is_empty() { .None } else { .Some(kinds) }, scope: require_scope(request.scope)? }
+    require_scope_fits(selection)?
+    selection
+}
+
+/// `approve`.
+priv fn approve_removal() needs { clikit.Console } fails { clikit.Fault } {
+    if !clikit.ask_confirm(clikit.Confirm { message: "Remove these?" })? { fail clikit.cancelled() }
+}
+
+/// `closing`: the last words to the person at the terminal.
+priv fn say_removal_closing(report: UninstallReport, colours: bool) needs { clikit.Console } {
+    if report.targets.is_empty() || report.dry_run {
+        say(if report.targets.is_empty() { "Nothing to remove" } else { "Dry run: nothing was written" })
+        return
+    }
+    say_note(if report.ok { "Done" } else { "Done, with problems" }, removal_counts_text(report.targets))
+    say_note("Kept", kept_text(report.kept, colours))
+    say(if report.ok { "ari is out of this setup" } else { "Fix the failed rows, then run 'ari uninstall' again" })
+}

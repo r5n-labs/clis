@@ -54,6 +54,8 @@ ok [["answer-it","blocked","72b6e7297f5c"],[]]
 ["ari",{},"propose","answer-it","--answer"," Plain \n","--json"]
 ok {"code":0,"err":"","out":"{\n  \"agentsMayStart\": false,\n  \"code\": \"<answer answer-it>\",\n  \"command\": \"ari approve --accept <answer answer-it>\",\n  \"kind\": \"answer\",\n  \"task\": \"answer-it\",\n  \"worktree\": \"<root>\"\n}\n"}
 .git/ari/proposals/answer-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"answer\": \"Plain\",\n  \"kind\": \"answer\"\n}\n"
+["ari",{},"propose","answer-it","--answer"," \n","--json"]
+ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Run 'ari propose <id> --answer <text>'","message":"--answer needs a non-empty text"}}
 ["ari",{},"propose","answer-it","--answer","Markdown"]
 ok {"code":0,"err":"","out":"Proposed an answer for \"answer-it\", which records nothing. Ask a person to look at it and confirm it with:\n  ari approve --accept <answer answer-it>\n"}
 .git/ari/proposals/answer-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"answer\": \"Markdown\",\n  \"kind\": \"answer\"\n}\n"

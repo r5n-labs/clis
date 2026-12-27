@@ -1,0 +1,97 @@
+namespace ariadne
+
+priv const REMOVAL_DETAIL_WIDTH: u64 = 66
+/// The names of the rows for people; those of an agent stand behind its name.
+priv const REMOVAL_LABELS: [(UninstallKind, str); 7] = [
+    (.Git, "git hook"), (.Hooks, "hooks"), (.Manifest, "user install manifest"), (.Mcp, "MCP server of ari 0.7"), (.Memory, "auto memory"), (.Skill, "skills of ari 0.7"), (.UserSkill, "ari skill"),
+]
+
+/// `UninstallReport`: the answer of `ari uninstall`.
+priv struct UninstallReport {
+    /// The repository, or `.None` for the home of the user.
+    root: Option<str>
+    scope: InstallScope
+    dry_run: bool
+    ok: bool
+    targets: Vec<UninstallRow>
+    kept: Vec<KeptThing>
+}
+
+/// `renderUninstall`: the answer as text for a terminal without questions, a pipe or a log.
+priv fn render_uninstall(report: UninstallReport, colours: bool) -> str {
+    let verdict = if report.dry_run { "Dry run: nothing was written" } else { removal_counts_text(report.targets) }
+    if report.targets.is_empty() { return verdict }
+    "${removal_text(report.targets, report.dry_run, colours)}\n\n$verdict\n\nKept\n${kept_text(report.kept, colours)}"
+}
+
+/// `planText` and `resultText`: a line for each of `rows`, and what there is to say about it below.
+priv fn removal_text(rows: [UninstallRow], planned: bool, colours: bool) -> str {
+    let lines: Vec<str> = []
+    for row in rows {
+        let word = in_column(if planned { removal_plan_word(row.action) } else { name_of(UNINSTALL_ACTIONS, row.action) }, INSTALL_ACTION_WIDTH)
+        lines.push(fit_line("$INSTALL_INDENT${tinted(colours, removal_colour(row.action), word)}${in_column(row.file ?? "", INSTALL_FILE_WIDTH)}${tinted(colours, .Dim, removal_name(row))}"))
+        for told in [row.detail.clone(), row.reason.clone(), row.hint.clone()] {
+            let .Some(text) = told else { continue }
+            for line in clikit.wrap_words(text, REMOVAL_DETAIL_WIDTH) { lines.push("$INSTALL_INDENT${std.text.repeat(" ", INSTALL_ACTION_WIDTH)}${tinted(colours, .Dim, line)}") }
+        }
+    }
+    std.text.join(lines, "\n")
+}
+
+/// `rowName`: what a row is about, for people.
+priv fn removal_name(row: UninstallRow) -> str {
+    let label = ""
+    for (kind, name) in REMOVAL_LABELS { if kind == row.kind { label = name.clone() } }
+    if row.kind != .Git && row.agent is .Some(agent) { "${name_of(HOOK_AGENTS, agent)} $label" } else { label }
+}
+
+/// `keptText`: what stays, and below each how a person removes it.
+priv fn kept_text(kept: [KeptThing], colours: bool) -> str {
+    let lines: Vec<str> = []
+    for thing in kept {
+        lines.append_move(clikit.wrap_words(thing.what, INSTALL_WIDTH))
+        for line in clikit.wrap_words(thing.how, INSTALL_WIDTH - INSTALL_INDENT.len()) { lines.push(tinted(colours, .Dim, "$INSTALL_INDENT$line")) }
+    }
+    std.text.join(lines, "\n")
+}
+
+/// `countsText`.
+priv fn removal_counts_text(rows: [UninstallRow]) -> str {
+    let counts: Vec<str> = []
+    for (name, action) in UNINSTALL_ACTIONS {
+        let count = rows.to_vec().filter({ row => row.action == action }).len()
+        if count > 0 { counts.push("$count $name") }
+    }
+    if counts.is_empty() { "Nothing to remove" } else { std.text.join(counts, ", ") }
+}
+
+priv fn removal_plan_word(action: UninstallAction) -> str {
+    match action {
+        .Failed => "failed",
+        .Removed => "remove",
+        .Restored => "restore",
+        .Skipped => "skip",
+        .Unchanged => "unchanged",
+    }
+}
+
+priv fn removal_colour(action: UninstallAction) -> Colour {
+    match action {
+        .Removed | .Restored => .Green,
+        .Failed => .Red,
+        .Skipped => .Yellow,
+        .Unchanged => .Dim,
+    }
+}
+
+/// The report as `ari uninstall --json` prints it.
+priv fn uninstall_document(report: UninstallReport) -> std.json.Value {
+    js_object([
+        ("dryRun", .Bool { value: report.dry_run }),
+        ("kept", js_list(report.kept.map({ thing => js_object([("how", clikit.str_json(thing.how)), ("what", clikit.str_json(thing.what))]) }))),
+        ("ok", .Bool { value: report.ok }),
+        ("root", clikit.opt_json(report.root)),
+        ("scope", clikit.str_json(name_of(INSTALL_SCOPES, report.scope))),
+        ("targets", js_list(report.targets.map({ row => uninstall_row_json(row) }))),
+    ])
+}

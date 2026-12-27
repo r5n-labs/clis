@@ -38,14 +38,15 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `trust <act> <root>` asks a person whether they trust the commands of a checkout; `help_with_trust`
 ///   has the acts.
 /// - `approve <root> <word>..` is `ari approve` in the project `<root>`; `help_with_approve` has the words.
+/// - `ari <word>..` is the program itself, with the stand-in for the person at the machine.
 /// - `loop-ari <time> <act> ..` is what an agent of a story calls instead of `ari`; `stand_in_ari` has the acts.
 /// - `person <act> ..` is the person of a story about `ari run --all`; `let_person` has the acts.
 /// - `presence <act> <word>` asks for the presence of a person; `help_with_presence` has the acts.
-pub fn run_helper(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, std.sys.Net } {
+pub fn run_helper(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, std.sys.Net, std.sys.Tty } {
     finished(try help(args), false)
 }
 
-priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, std.sys.Net } fails { clikit.Fault } {
+priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, std.sys.Net, std.sys.Tty } fails { clikit.Fault } {
     match args[0] {
         "lock-hold" => hold_lock(args[1..])?,
         "lock-race" => race_for_lock(args[1], args[2], std.num.parse_u64(args[3]) ?? 0)?,
@@ -120,6 +121,10 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, 
         "approve" => {
             require_own_home(clikit.Sys.cwd() ?? "")?
             return help_with_approve(args[1..])?
+        },
+        "ari" => {
+            require_own_home(user_home()?)?
+            return provide { LocalWarnings.Once, Progress.Quiet, Presence.StandIn } { exec(args[1..]) }
         },
         "loop-ari" => stand_in_ari(args[1..])?,
         "person" => return story_person(args[1..])?,

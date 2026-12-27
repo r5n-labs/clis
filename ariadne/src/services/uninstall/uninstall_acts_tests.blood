@@ -69,7 +69,7 @@ priv fn git_hook_json(hook: GitHookFile) -> std.json.Value {
 
 priv fn uninstall_rows_json(rows: [UninstallRow]) -> std.json.Value {
     let out: Vec<std.json.Value> = []
-    for row in rows { out.push(uninstall_row_json(row)) }
+    for row in rows { out.push(parse_js_loosely(stable_line(uninstall_row_json(row))) ?? .Null) }
     js_list(out)
 }
 

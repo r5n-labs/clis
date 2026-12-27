@@ -61,13 +61,14 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`), the block of ari in `AGENTS.md` and the first configuration (`agents_md.blood`) |
 | `services/managed/` | files that ari shares with their owner: installing and removing (`managed_file.blood`), the receipts for that (`receipts.blood`), the settings that ari adds beside its hooks (`settings_keys.blood`), dry runs (`file_view.blood`), the base of a project and of a user (`scope_base.blood`) |
 | `services/agents/` | the agents of a repository: what ari knows of each (`presets.blood`), which of them are on the machine (`detect.blood`), adding and removing them (`manage.blood`), and the choice of who works and who reviews (`routing_setup.blood`) |
-| `services/doctor/` | what `ari doctor` finds: the shape of a check (`result.blood`), a file for each group of checks, whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
+| `services/doctor/` | what `ari doctor` finds: the shape of a check (`result.blood`), a file for each group of checks, their order and what happens to one that stops (`run.blood`), whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
 | `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`); what an installation in a project knows (`state.blood`), plans (`planner.blood`) and checks at the end (`self_check.blood`), the commands that repeat or undo a step (`commands.blood`), what the flags ask for (`answers.blood`, `setup.blood`), how a plan is carried out (`apply.blood`), what follows from it (`report.blood`, `resume.blood`), and the types of all of them (`types.blood`) |
 | `services/uninstall/` | taking away what ari installed: what there is to remove (`plan.blood`), the removal of each target and what a row says about it (`execute.blood`), the hooks, the skill and the manifest of a user (`user.blood`), and what ari keeps for the user (`user_state.blood`) |
 | `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
 | `services/setup_check/` | what is wrong with a setup: the checks and their result (`check.blood`), those of a user (`user_probes.blood`) and of a project (`project_probes.blood`), and the few files that they may read (`reader.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`, `doctor_render.blood`) |
-| `commands/install/` | `ari install` in a project (`install.blood`), its questions (`questions.blood`), what `--check` finds different (`drift.blood`), and the texts: the state (`status_text.blood`), the plan (`plan_text.blood`), the result (`report_text.blood`), and how lines fit into the terminal (`look.blood`); `ari install --scope user` (`install_user.blood`) and its texts (`user_report.blood`) |
+| `commands/install/` | `ari install` in a project (`install.blood`), its questions (`questions.blood`), what `--check` finds different (`drift.blood`), and the texts: the state (`status_text.blood`), the plan (`plan_text.blood`), the result (`report_text.blood`), and how lines fit into the terminal (`look.blood`); `ari install --scope user` (`install_user.blood`) and its texts (`user_report.blood`); `--presence` of both commands (`install_presence.blood`) |
+| `commands/uninstall/` | `ari uninstall` for a project and a user (`uninstall.blood`) and its texts (`report.blood`) |
 | `commands/memory/` | `ari note` (`note.blood`), `ari context` (`context.blood`), `ari verify` (`verify.blood`, `verify_render.blood`) and `ari memory` (`memory.blood`): what its options ask for (`modes.blood`), the texts for a person (`render.blood`, `sleep_render.blood`, `import_render.blood`, and `commands/snapshot_render.blood`), and the browser (`browse.blood`, `browse_knowledge.blood`, `browse_tasks.blood`, `browse_format.blood`) |
 | `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/decisions/` | what a person decides about a task and signs: the signed text (`payload.blood`), whether signatures are required (`policy.blood`), the settings of git (`git_signing.blood`), signing and checking (`sign.blood`, `verify_signature.blood`), what a signature backs (`backing.blood`), and what commands call (`recording.blood`, `local_check.blood`) |
@@ -86,8 +87,6 @@ Rules live in `domain/`, which reads at most; files, locks and processes live in
 What the TypeScript Ariadne does and this build does not. Whoever finishes an entry takes it out. The section itself stays: checks of closed tasks look for it.
 
 - The program answers `--help`, `--version` and the commands of `ari_commands()` in `cli/commands.blood`, and refuses every other command. What is in `commands/` for the others is called by its tests.
-- `ari install` refuses `--presence` with `unported`.
-- `ari uninstall` has the parts that remove files, and no plan, no questions and no command.
 
 ## Text
 
@@ -253,102 +252,9 @@ The guard of `privacy-guard.ts` stands on them, and everything that ari writes i
 - Never put a sample that looks like a secret into a file in one piece. `samples_tests.blood` marks where it is cut with `·`, and `sample` puts it together; `scripts/privacy-texts.ts` does so with `glued`. Recordings hold digests and hexadecimal digits instead of generated texts. The recordings `echo-cases` and `echo-edges` list the tokens of a text in one piece, so give a key there a prefix that no service uses.
 - `scripts/privacy-texts.ts` makes texts with each kind of secret and private data whole, cut, in quotes, over line ends, in look-alikes and in other normal forms, and keys with their lines cut or shifted; `scripts/echo-texts.ts` makes local entries, committed texts and copies of them. `ARIADNE_ROUNDS=<count>` sets how many a recording compares beyond the ones it keeps, and is the seed as well.
 
-## Knowledge and the context of a task
+## Knowledge, sleep and snapshots
 
-| TypeScript | Here |
-|------------|------|
-| `rankBm25(query, documents)`, `contentTerms(text)`, `similarity(left, right)` | `rank_bm25(query, documents)`, `content_terms(text)`, `similarity(left, right)` |
-| `filterEntries(entries, filter, files)`, `needsFiles(filter)`, `tierOf(entry)` | `filter_entries(entries, filter, files)`, `needs_files(filter)`, `tier_of(id)` |
-| `scopesOverlap(left, right, files)` | `area_meets(area, right)` with `let area = scope_area(left, files)` once for all entries |
-| `globsMayOverlap(a, b)`, `scopeSpecificity(scope, taskScope)` | `globs_may_overlap(a, b)`, `scope_specificity(scope, scope_globs(task_scope))` |
-| `entryDifferences(entries)`, `sameScope(left, right)` | `entry_differences(entries)`, `same_scope(left, right)` |
-| `readDraft`, `noteDraft`, `entryFrom(draft, origin)`, `allocateId(draft, taken)`, `archived(entry, by)` | `read_draft`, `note_draft(config, draft)`, `entry_from(draft, id, origin)`, `allocate_id(draft, mut taken)`, `archived_entry(entry, by)` |
-| `isProtected(entry)`, `isChangeable(entry)`, `protectedBytes`, `keptBytes`, `budgetFor`, `dateOf`, `splitGlobList` | `is_protected(entry.kind)`, `is_changeable(entry.id)`, and the same names in snake case |
-| `createEntry(root, state, draft, origin, { budget, guard })` | `create_entry(root, state, draft, origin, guard, budget)` |
-| `addGlobalNote(root, input)`, `addLocalNote(root, input)` | `add_global_note(root, draft)`, `add_local_note(root, draft)` |
-| `listEntries`, `searchKnowledge`, `showKnowledge`, `archiveKnowledge` | the same names in snake case; the options are `ListOptions` and `ArchiveOptions` |
-| `requireAnyEntry`, `requireEntry`, `requireChangeableEntry`, `requireChangeable`, `rewriteEntry`, `activeSuccessor`, `activeSources`, `repositoryFiles` | the same names in snake case |
-| `supersedeEntry(root, id, input, { force })` | `supersede_entry(root, id, SupersedeInput { .. }, force)` gives `SupersedeResult`, with the warnings for the caller to print |
-| `withSleepLock`, `writeLedger(state, at, body)`, `pruneLedger(state, keep)`, `changesKnowledge(entry)` | `with_sleep_lock(state) { => .. }`, `write_ledger(state, at, work)`, `prune_ledger(state, keep)`, `changes_knowledge(entry.work)` |
-| `carryOutLogged(entry, () => work())` | `carry_out_logged(entry, try { work()? })?` |
-| `plannedRetirements`, `plannedCreations`, `commitRetirements` | the same names in snake case |
-| `buildContext(root, options)` | `build_context(root, ContextOptions { .. })` gives `ContextPack`, and `context_pack_json(pack)` the document |
-| `failureParts(failure, { commandOutput })`, `detailLine`, `summaryLine` | `failure_parts(failure, command_output)`, `detail_line`, `summary_line`, for the prompt of a run too |
-
-- **Never take `std.f64.ln` for a score.** It differs from the logarithm of JavaScript in the last bit for one number in ten, and two entries with the same score then change places. `natural_log` rounds every value correctly.
-- A change of an entry runs inside `with_sleep_lock` and reads the entry again there; a new entry takes its id inside `with_knowledge_ids_lock`. A change of more than one file goes through `write_ledger` and `carry_out_logged` first, so that a change that stops half way says how to take it back.
-- A caller builds the guard before it takes a lock, and writes through it inside.
-- The bytes of a context are part of its contract: agents keep it by its `sha256`. Every length in `layout.blood` is one of bytes, and `footer_reserve` counts on the longest last line that can come out. Change neither without the sweeps of `context_tests.blood`, which ask for the context at one budget after another.
-- Text that a person, an agent or a check wrote gets into the context only through `quoted`, `item_text`, `fenced_block`, `code_span` or `one_line`. The story `quoting` has a text for every line end and every start of a block of Markdown.
-- The query `memory` does the same steps in a repository for each version and compares the answers, the commands of git and the files of the knowledge, the ledger, the local entries and the journal after each. `StandingClock` and `StandingDate` hold the time still.
-
-## Sleep
-
-| TypeScript | Here |
-|------------|------|
-| `sleep(root)`, `previewSleep(root)`, `sleepWhenPending(root)` | `run_sleep_pass(root)`, `preview_sleep_pass(root)`, `sleep_when_pending(root)`, which gives nothing when no pass was due |
-| `readSleepFacts(root, { candidates })`, `sleepDue(facts)` | `read_sleep_facts(root, with_candidates)`, `sleep_due(facts)`, whose reasons are empty when no pass is due, and `sleep_due_json(facts)` |
-| `applyProposal(root, file, { force })`, `previewProposal` | `apply_proposal(root, file, force)`, `preview_proposal(root, file, force)` |
-| `undoSleep(root, id)`, `previewUndo(root, id)`, `restoreKnowledge(root, local, id)` | `undo_sleep(root, id)`, `preview_undo(root, id)`, `restore_knowledge(root, local, id)` |
-| `readLedger(state)`, `undoneBy(entries)`, `isNoteSupersede(entry)` | `read_ledger(state)` gives `LedgerRecord`, either `.Work` or `.Undo`; `undone_by(records)`, `is_note_supersede(entry.work)` |
-| `snapshotOf(bytes)`, `readFileSnapshot(value, path)`, `readSha256` | `snapshot_of(bytes)` gives `FileSnapshot`, which holds the bytes; `read_file_snapshot`, `read_sha256` |
-| `candidatesOf`, `doneTasks`, `creditedUses`, `survivorFinder`, `rehearsalWindow` | `candidates_of`, `finished_tasks`, `credited_uses`, `has_survivor`, `measured_tasks(tasks, count)` |
-| `contextIds(journal)` | `context_ids(journal)` |
-
-- The documents of `ari memory --sleep --json` come from `views.blood`: `sleep_report_json`, `sleep_preview_json`, `applied_proposal_json`, `proposal_preview_json`, `undo_report_json` and `undo_preview_json`. A caller prints `warnings` on stderr as well.
-- `apply_proposal` takes the lock of the ledger, then that of the ids, then that of the local entries, and gives the last two back before it writes to a task, whose lock another ari may hold for long. Keep this order in everything that takes two of them.
-- What a proposal says is checked again under these locks, and what it does stands in the ledger before the first file changes. An undo is written down once it is done, since a second undo carries on where the first one stopped.
-- A pass, a proposal and an undo read everything before they write anything, and a file that cannot be read stops them. An undo gives back the bytes that the ledger kept, never an entry that ari wrote anew.
-- The query `sleep` works like the query `memory` and knows its steps too. It also compares the tasks and the locks, and puts the git commands of a step in order, because TypeScript runs some of them at once. `carry_out_steps` prepares a project for a test with the same steps.
-
-## Snapshots and the import of a memory
-
-| TypeScript | Here |
-|------------|------|
-| `saveSnapshot(root, { task, reason, trigger })` | `save_snapshot(root, SnapshotOptions { task, reason, trigger })`; `saved` is false when the newest snapshot of the task holds the same plan |
-| `snapshotAutomatically(root, task, trigger)` | `snapshot_automatically(root, task, trigger)`, which gives an id, a warning or neither, and fails only when a signal ends ari |
-| `restoreSnapshot(root, id, { dryRun })` | `restore_snapshot(root, id, dry_run)`; `restore_notice(report)` is the line for a person |
-| `listSnapshots(root, { task })`, `showSnapshot(root, id)` | `list_snapshots(root, task)`, `show_snapshot(root, id)` |
-| `readSnapshots(state)`, `readSnapshot(state, id)`, `parseSnapshotEntry` | `read_snapshots(state)` gives `SnapshotHistory { entries, unreadable }`; `read_snapshot(state, id)`, `parse_snapshot_entry` |
-| `importContext(root, environment, cwd)` | `import_context(root, cwd)`; the environment is the one of the process |
-| `importCandidates(context, from)`, `applyImport`, `previewImport` | `import_candidates(context, from)`, `apply_import(context, file, from)`, `preview_import(context, file, from)` |
-| `undoImport(context, id)`, `previewImportUndo` | `undo_import(context, id)`, `preview_import_undo(context, id)` |
-| `pendingImport(root, environment)`, `importHint(input, off)` | `pending_import(root, cwd, capped)`, `import_hint(context, capped, off)`; with `capped` both fail with the tag `ImportReadCap` instead of reading more than a hint is worth |
-| `importHintLines(pending)` | `import_hint_lines(pending)` |
-| `readImportLedger(local)`, `liveImports(entries)`, `undoneImports(entries)` | `read_import_ledger(local)`, `live_imports(records)`, `undone_imports(records)` |
-| `locateClaudeMemory(input)`, `scanMemoryDirectory(directory)` | `locate_claude_memory(context, from)`, `scan_memory_directory(directory)` |
-| `autoMemoryDecisionAt`, `installDecides`, `checkAutoMemory` | `auto_memory_decision_at(root, checkout)`, `install_decides(decision)`, `check_auto_memory(root)` |
-
-- The documents of the commands come from `saved_snapshot_json`, `restore_report_json`, `snapshot_listing_json`, `snapshot_view_json`, `import_candidates_json`, `applied_import_json` and `undone_import_json`. A caller prints `warnings` on stderr as well.
-- A hint that fails is no hint of nothing: a caller that must go on shows no hint, or says why there is none, but never says that all files were decided about.
-- `apply_import` takes the lock of the imports, then that of the ids, then that of the local entries; an undo takes that of the sleep ledger behind the first. What a proposal says is checked before ari waits and again under the locks, with the files read anew.
-- What an import creates stands in its ledger before the first file is written, so an import that stops half way fails with the tag `ImportInterrupted` and can be undone. A restore writes its entry of the history afterwards, like TypeScript.
-- Everything that Claude Code keeps lies in the home of a person. The steps of the query `import` go through `import_act`, which calls `require_own_home` before each of them, and the script does the same with `requireOwnHome`. Call neither `locate_claude_memory` nor `auto_memory_decision_at` in a test without it.
-- The query `snapshots` works like the query `sleep` and knows its steps too, and the query `import` knows those of both. In the steps of `import`, `<home>` and `<project>` stand for the home and for the name that Claude Code gives the project.
-
-## The commands note, context and memory
-
-| TypeScript | Here |
-|------------|------|
-| `note`, `context`, `memory`: name, options, operands, examples | `note_command()`, `context_command()`, `memory_command()`, each a `clikit.CommandDoc` |
-| `run` of `note.ts` | `run_note(NoteFlags { file, force, global, kind, local, scope, stdin, supersedes }, words)` |
-| `run` of `context.ts` | `run_context(id, budget)`; the budget is the number as it was parsed |
-| `run` of `memory.ts` | `run_memory(MemoryFlags { .. }, operands, json)` |
-| `memoryRequest(flags, operands, { json })` | `memory_request(flags, operands, json)` gives a `MemoryRequest`, or the usage error of a combination that ari does not take |
-| `browseMemory(root)` | `browse_memory(root)` |
-| `renderEntries`, `renderSearch`, `renderEntry`, `renderArchived`, `renderUnarchived` | the same names in snake case |
-| `renderReport`, `renderDue`, `renderApplied`, `renderUndone` | `render_sleep` and `render_sleep_preview`, `render_due` and `render_not_due`, `render_proposal` and `render_proposal_preview`, `render_sleep_undo(report, dry_run)` |
-| `renderCandidates`, `renderImportApplied`, `renderImportUndone` | `render_import_candidates`, `render_import`, `render_import_undo` |
-| `renderSave`, `renderListing`, `renderView`, `renderRestore` | `render_saved_snapshot`, `render_snapshots`, `render_snapshot`, `render_restore` |
-| `renderNotesListing`, `renderTaskNotes` | `render_notes_listing(listing)`, `render_task_notes(notes)`, over what `task_notes_listing` and `task_notes` of `services/workflow/` give |
-
-- Each `run_` function gives a `clikit.Outcome`. In JSON mode the program writes `doc`, otherwise `text` with a line break behind it, or as it is when `raw` is set. Failures are for `clikit.report_fault`.
-- `run_memory` needs `clikit.Console`: `answered` provides `JsonConsole` when stdout is kept for a document. On a terminal the list writes itself, because the pointer to the browser comes on stderr behind it.
-- `memory_request` decides before anything is read. A new mode or option belongs into `MEMORY_MODES`, into `memory_command()` and into the query `memory-requests`, whose live run asks every set of options.
-- **Only people run `ari memory --restore`.** It refuses inside of an `ari run`, as do `--superseded-by` and `ari note --supersedes`. A test runs it only in a fixture with a home of its own. The browser neither offers nor names it.
-- The browser archives a constraint or a decision only after a yes, and the pointer starts on No. Escape goes back by one question. `guarded` shows why something failed and goes on; a signal and a fault of ari itself end the browser. One `BrowseSession` goes through all lists, because the filter that a person sets in one of them, or that the view of a task sets, holds in the others.
-- The query `memory-commands` works like the query `import` and knows its steps too. Its step `ari` runs a command line, for example `["ari",{},"memory","--all","--json"]`: `in` names another working tree, `env` sets variables and `tty` puts a terminal on the standard streams. Its step `browse` gives a list of answers to the browser: a number that every question can take, the start of a label, a text, `null` for Escape, or an object that removes the file `gone` first. `as_commands` turns steps of the services into command lines, so every story of the services runs through the commands as well.
-- `ScriptedSeat` is a person at a terminal: it reads each question from what `clikit` draws and types the keys of the answer. One test opens the browser at a real terminal, through the act `browse` of the helper program.
+[A guide of its own](src/services/knowledge/AGENTS.md) covers the entries and the context of a task (`build_context`, `supersede_entry`), the sleep pass (`sleep_when_pending`, `apply_proposal`, `undo_sleep`), snapshots and the import of a memory (`snapshot_automatically`, `restore_snapshot`, `pending_import`, `apply_import`) and the commands (`memory_command`, `memory_request`, `browse_memory`, `task_notes_listing`, `render_notes_listing`, `render_task_notes`). **Only people run `ari memory --restore`.**
 
 ## Waits and signals
 
@@ -808,142 +714,13 @@ What a person and an installation write below `agents`, `routing` and `review` o
 - The hook of the user stands back where the agent runs the hooks of the project. When ari cannot tell, it says so to the person and to nobody else. It takes a project as trusted only in settings that it can read whole: a file that Bun or Blood refuses means that ari cannot tell.
 - Stories compare events with the step `["hook", agent, event, payload]` of the query `tasks`: `HOME_STEPS` first, which gives each version a home of its own, `own` for a file there and `owned` for all of them. `StandingPlace` keeps an event without a working directory in the fixture; without it a test would write into the state of the repository that it runs in.
 
-## Installing and removing
+## Installing, checking and updating
 
-| TypeScript | Here |
-|------------|------|
-| `installManagedFile(target)`, `removeManagedFile(target, view, forget)`, `managedState(target)` | `install_managed_file(target)`, `remove_managed_file(target, mut view, forget)`, `managed_state(target)`; a target implements the trait `RemovableFile`, and `ManagedFile` too when ari writes into the file |
-| `removeManagedLink`, `forgetManagedFile`, `carryOut` | `remove_managed_link(place, held, mut view, forget)`, `forget_managed_file(place)`, `carry_out(base, file, removal, mut view)` |
-| `diskView`, `linkSafeView`, `overlayView`, `canonicalOverlayView`; `view.read`, `view.write`, `view.remove` | the same names in snake case give a `FileView`; `view_text(view, base, file)`, `write_view(mut view, ..)`, `remove_from_view(mut view, ..)` |
-| `readReceipt`, `writeReceipt`, `inspectReceipts` | the same names in snake case; `InstallReceipt`, `ReceiptStore`; `write_private_json(path, value)` writes such a file for the user alone |
-| `plannedKeys`, `missingKeys`, `recordedKeys`, `recordKeys`, `forgetKeys`, `withoutRecordedKeys` | the same names in snake case; `KeyChange`, with the names of its actions in `KEY_ACTIONS` |
-| `installAgentHooks`, `uninstallAgentHooks`, `removeAgentHooks`, `agentHooksInstalled`, `planHookFile` | `install_agent_hooks(root, adapter, state)`, `uninstall_agent_hooks(..)`, `remove_agent_hooks(root, adapter, state, mut view, forget)`, `agent_hooks_installed(root, adapter)`, `plan_hook_file(adapter, before)` |
-| `userHooksFile`, `userHooksText`, `userHooksInText`, `userHookPath`; `USER_HOOK_FILES[agent].location(env)` | the same names in snake case; `user_hook_location(agent)`; `user_hooks_file(agent)` is a target for the functions of the first row |
-| `installGitHooks`, `uninstallGitHooks`, `planGitHooks`, `planGitHookRemoval`, `gitHookManager`, `gitHooksInstalled` | the same names in snake case |
-| `upsertAgentsBlock`, `agentsBlockText`, `initialiseConfig`, `configText` | the same names in snake case |
-| `scopeBase(scope, cwd)`, `requireScope(value)`, `displayPath(scope, file)` | `scope_base(scope, cwd)`, `require_scope(value)`, `display_path(scope, file)`; `InstallScope` |
-| `withFileLock(path, use)` of cli-core | `with_file_lock(path) { => .. }` |
-
-- **The files belong to the user.** What ari cannot read as it expects, it refuses by name and leaves byte for byte as it is; what ari did not write survives an installation and a removal. Read such a file with `settings_text` only: `read_file` puts U+FFFD in the place of bytes that are not UTF-8, and that text would be written back.
-- One file that is refused must not stop the others. A command that treats several catches the failure of each, a dry run included, and reports it.
-- A dry run takes the same steps through an overlay. Never write a second way that only tells what would happen.
-- The receipts and the settings have the same bytes in both versions, because one installs what the other removes. `assert_same_turns` lets both take turns on the same files.
-- `with_file_lock` judges a lock by its age, as cli-core does, and `with_lock` by the process that holds it. A file that the TypeScript CLIs lock with `withFileLock` needs the first one.
-- **A test that installs at user scope calls `require_user_files_inside(root)` first.** It calls `require_own_home(root)` and also looks at the settings file of each agent and at the receipts; `acts` in `scripts/reference-managed.ts` does the same. One run without such a check has already changed the settings of a person. Run these tests only through `scripts/test.sh` and `scripts/record.sh`.
-- **A test that installs or removes provides `FencedFiles(root)` around it and calls `require_unfenced(root)` after it.** The fence stands below everything that writes and refuses each change outside of `root`, whichever way ari was led there; the second call fails when ari took such a refusal for a failure that it passes over. `scripts/fence.ts` does the same for TypeScript, through the functions that `scripts/fence-preload.ts` replaces before a query imports them. Programs that ari starts are not behind the fence. An operation of `std.sys.Fs` that changes something and is new to ari gets its line in `FencedFiles` and in `FENCED_CHANGES` of its test before anything calls it.
-- An uninstall looks at every file before it removes the first one, because one skill can be a link to another. A target that fails keeps its receipt and its place in the manifest, and the others go on; only the end of an interrupted wait leaves `execute_uninstall`.
-
-## The plan of an installation
-
-| TypeScript | Blood |
-|------------|-------|
-| `detectInstallState(root)`, with settings that were read before | `detect_install_state(root)`, `install_state_with(root, config)`; `.None` stands for settings that are missing or broken |
-| `detectLegacyState(root)` | `detect_legacy_state(root)` |
-| `targetOptions`, `candidateTargets`, `preselectedTargets`, `routingCandidates` | `target_options`, `candidate_targets`, `preselected_targets`, `routing_candidates` |
-| `planInstall(state, answers)`, `installWarnings` | `plan_install(state, answers)`, `install_warnings` |
-| `duplicateDrops(state, ids)` | `duplicate_drops(state, ids)` |
-| `installCommand(target)`, `undoCommand(target)` | `install_command(kind, agent)`, `undo_command(kind, agent)` |
-| `selfCheck(root, rows)`, `checkAriOnPath`, `checkName` | `self_check(root, rows)`, `check_ari_on_path(found)`, `check_name(kind, agent, file)` |
-
-- **A state is read once and names every agent.** `agent_info` and `option_of` assert that; build a state with `install_state_with` and never by hand outside a test.
-- **A file that ari cannot work with is a problem of its target, not of the command.** `problem_of` takes a refusal of ari and the errors in `FILE_ERRORS`. Any other failure, an interruption too, ends the command.
-- **A target that git does not know is asked for in one go** (`untracked_files`). A file behind a link or in a submodule belongs to another repository, so ari says nothing about it.
-- **Nothing here writes.** What a plan does to the files is the work of `execute_plan`.
-
-## The installation in a project
-
-| TypeScript | Blood |
-|------------|-------|
-| the command `install`, `ctx.args` | `install_command_doc()`, `asked_install(options)`, which gives an `InstallRequest` |
-| `runInstall(ctx)` | `run_install(request, version, visual, colours)?` gives a `clikit.Outcome` |
-| `runUserInstall(ctx)`, `renderUserReport(report)` | `run_user_install(request, version, visual, colours)?`, which `run_install` calls for `--scope user`; `render_user_install(report)` |
-| `flagAnswers`, `unattendedAnswers`, `needsSetup` | the same names in snake case, in `answers.blood`; `kind_flags` holds the targets that the flags name |
-| `promptAnswers(state, fixed)` | `ask_answers(state, fixed, colours)?` |
-| `executePlan(root, plan, mode, events)` | `execute_plan(root, plan, mode, tell)?` gives an `Execution`; `tell` hears an `ExecutionStep` after each target |
-| `parseSetupCommand(text)` | `parse_setup_command(text)?` |
-| `resumeCommands(root)`, `integrationReport(state)` | `resume_commands(root)`, `integration_report(state)` |
-| `planDrift(state, rows, flags)` | `plan_drift(state, rows, flags)`, with the `InstallFlags` of the request |
-
-- **Nothing is written before a person agrees.** `run_install` carries a plan out as `ExecutionMode.Preview` first, shows what that found and asks. `--dry-run` and `--check` end there. A question that a person leaves is `clikit.cancelled()`, and nothing has changed.
-- **A run that stops half way says what it has written.** `execute_plan` stops at the first target that fails: the rows before it keep what was done, its own says why it failed, and all others are `pending`. A target of several files fails as a whole, so its row does not name those of its files that were written before.
-- **`carry_trust` surrounds the writing, not the preview.** Without it every change of ari itself would take the trust of a person away. `--run-setup` alone never gives trust.
-- **`--signing` needs a person who confirms the plan.** `--yes`, a stream that is no terminal and an unattended run are refused before ari reads anything.
-- **`--scope user` changes the home of a person, so it writes only at a terminal**, and never inside an unattended run; `--yes` leaves out the question, not the terminal. `--dry-run` and `--check` work everywhere. An option that belongs to a repository is refused, `--no-signing` and its like are not.
-- What a person sees goes to stderr in the layouts of `look.blood`: nothing is wider than the terminal, and a cut never splits a character or a colour.
-- A story of an installation runs with `install_lines_at_home`: its search path holds git and the programs of the story, and it proves before every step that could lead out that the home and the hooks of git lie in its own directory. `FencedFiles` stands around each step. For a user ari shows whole paths, so those stories run in `user_trees`, whose paths all have the same length: a line then breaks at the same word on every machine.
-
-## The setup of a user and of a project
-
-| TypeScript | Here |
-|------------|------|
-| `userSkillFile(skill)`, `userSkillPath`, `isUserSkill`; `USER_SKILL_READERS`, `USER_SKILL_LABELS` | `user_skill_file(skill)`, a target for `install_managed_file` and `remove_managed_file`; `user_skill_path(skill)`, `is_user_skill(text)`, `user_skill_readers(skill)`, `user_skill_label(skill)` |
-| `readUserManifest()`, `manifestAction(current)`, `writeUserManifest(current, now)`, `rewriteUserManifest(manifest)`, `removeUserManifest()` | the same names in snake case; `UserManifest` has the current `schema` unless one is given |
-| `missingDirectories(files)`, `recordCreatedDirectories`, `takeCreatedDirectories`, `removeEmptyCreated` | the same names in snake case |
-| `planUserInstall({ agents, hooksOnly })`, `executeUserInstall(plan, mode)`; `userSelfCheck(rows)`, `userPlanDrift`, `userInstallation()`, `rowName(target)` | `plan_user_install(agents, hooks_only)`, `preview_user_install(plan)` and `apply_user_install(plan)`; the other names in snake case, `user_row_name(subject)` |
-| `planUninstall(root, selection, bases)`, `executeUninstall(root, plan, bases, mode)`, `requireScopeFits`, `keptByUninstall(scope)`; `homeDisplay(file)` | `plan_uninstall(selection, base)`, `execute_uninstall(plan, base, mode)` with `.Preview` or `.Apply`, and the other names in snake case; `base` is what `scope_base` gives |
-| `LEGACY_MCP_TARGETS`, `legacyMcpTarget(agent)`, `legacyMcpFile(target, scope)`; `LEGACY_SKILL_TARGETS`, `legacySkillTarget(agent)`, `legacySkillFiles(target, scope)`, `skillPlace(file, agent)`, `removeEmptyDirectories` | `legacy_mcp_targets()`, `legacy_skill_targets()`, and the other names in snake case; the files are targets for `remove_managed_file` |
-| `detectLegacy(base, scope)`, `hasLegacy`, `legacyUninstallCommand`, `legacyReason`; `claudeStateServers()`, `claudeStateFixes(servers)` | the same names in snake case |
-| `runSetupProbes({ agent, workspace, env, userCopy }, scopes)`; `USER_SETUP`, `HELP_SETUP`, `ALL_SETUP`; `setupLine(findings)`, `setupNotice(findings, root)` | `run_setup_probes(SetupInput { .. }, scopes)`; the same constants; `setup_line(findings)`, `setup_notice(findings, root)` |
-| `hiddenInstructions(root)`, `hiddenText`, `hiddenFix` of `doctor/instructions.ts` | the same names in snake case; `HiddenInstructions` |
-| `renderChecks(checks)`, `renderDoctor(report)`, `pad(text, width)`; `supportsColour(process.stdout)` and `color` of cli-core | `render_checks(checks, colours)`, `render_doctor(checks, skipped, colours)`, `in_column(text, width)`; `colour_supported()` and `coloured(colour, text)` |
-
-- **The setup check runs before every session.** It starts no process, reads at most 16 files, and none of more than 256 KiB. What it cannot read it names in `unreadable`; a failure of one check does not stop the others, and only the end of an interrupted wait leaves `run_setup_probes`.
-- The text of the skill, the manifest and the list of directories have the same bytes in both versions. Change `USER_SKILL_TEXT` here and in TypeScript together, as long as both are published: ari takes any other text for an old skill.
-- A skill of ari 0.7 may stand behind a link. `skill_place` tells whether it belongs to this agent alone. A caller skips a `Foreign` one that has a receipt and names it in its report, and removes the directory only when the skill is `InPlace`.
-- The tests are stories for `assert_same_managed`, whose steps `setupActs` in `scripts/reference-setup.ts` and `setup_step` know. The step `with` runs another one with one more variable, and `show` reads a file: a story lists its files only at its end, so what a later step writes over needs a `show` first. Stories that need `homedir()` run once more in a process whose `HOME` is the home of the story, because Bun reads it only at its start.
-
-## What ari doctor finds
-
-| TypeScript | Here |
-|------------|------|
-| `checkMemory(root)`, `checkTasks(root, config)` | `check_memory(root)`, `check_tasks(root, config)`, each a list of checks |
-| `checkSnapshots(root)`, `checkReceipts(scopes)`, `checkSigning(root, config)` | `check_snapshots(root)`, `check_receipts(scopes)`, `check_signing(root, config)`, each one check |
-| `checkUpdate(current, env)`, `checkUserSetup(env, now)` | `check_update(current)`, `check_user_setup()`, lists that are empty when there is nothing to say |
-| `runStateChecks(root, config)`, `DEPENDENCY_DIRECTORIES` | `run_state_checks(root, config)`, empty in a clone where no `ari run` ever worked; the same constant |
-| the hint of an `Exit`, then "run 'ari doctor' again" | `then_doctor_again(hint)` |
-| `accessSync(path, constants.W_OK)` | `may_write(path)` in `platform/access.blood`, which asks the shell |
-
-- **A check only looks.** It writes nothing, starts no program that signs and asks no registry. A failure for a person becomes a check with the state `fail`; only one that nobody expected leaves the function, and the report turns it into a check too.
-- `check_signing` never proves that a key signs. It compares the settings of git with `.ari/allowed_signers`, and says of a key without a touch that any process can use it.
-- The groups of `run_state_checks` come from the leases. A group counts as left behind when the run of its lease has ended and something of the group still runs. `ari run` stops it only while its first process is there, because the number may belong to someone else later; without it the hint names the commands for a person.
-- The tests are the step `doctor` of `scripts/reference-doctor.ts`, in the stories of the queue and of the memory commands, and the steps `checkReceipts` and `checkUserSetup` of the managed stories. Each step asks for the home first. In a live run, `with_checks` and `with_setup_checks` put a check behind every step of the stories of other areas.
-
-## What ari doctor says about an installation
-
-Each check gives one `DoctorCheck` or a list of them, and changes nothing. The files lie in `services/doctor/`.
-
-| TypeScript | Here |
-|------------|------|
-| `checkConfiguration(root)`, `checkTrust(root, config)` | `check_configuration(root)?`, a `ConfigurationResult { check, config, skip_reason }`; `check_trust(root, config)?` |
-| `targetChecks(targets)`, `coverageChecks(state)` | `target_checks(targets)`, `coverage_checks(state)`, both from an `InstallState` |
-| `legacyChecks(state)` | `legacy_checks(state.legacy)` |
-| `checkLeftovers(root, now)` | `check_leftovers(root)?`; the clock of the program gives the time |
-| `checkMemoryImport(root, environment)` | `check_memory_import(root)?` |
-| `checkLocalKnowledge(local, maxBytes)` | `check_local_knowledge(local, max_bytes)?` |
-| `checkAgentBinaries(config)`, `checkAgentApprovals()`, `checkExecutable(running)` | `check_agent_binaries(config)?`, `check_agent_approvals()?`, `check_executable(running)?` |
-
-- `check_leftovers` names directories of this repository only: an index by the tag in its name, and a worktree because git knows it. It prints the command that removes them, and never runs it. An interrupted git is a fault there, not an answer without leftovers.
-- `coverage_checks` has no word about an agent whose hooks are missing while others are there: hooks are all that an installation has for an agent, so TypeScript never gets there either.
-- Stories run a check with the step `["doctorSetup", "leftovers", {..}]` of an [installation](#installing-and-removing). The last member can hold `env`, whose values may name `<root>`, and what the check is asked with: `now`, `running`, `most`. `several` sorts what a file system lists in an order of its own. `remember` and `trust` are steps that prepare: a memory of Claude Code, and the trust of a person.
+[A guide of its own](src/services/install/AGENTS.md) covers the files that ari shares with their owner (`install_managed_file`), the plan and the command (`detect_install_state`, `plan_install`, `execute_plan`, `run_install`, `run_user_install`), the way back (`run_uninstall`), the permission for agents (`allow_agents`) and `ari doctor` with its checks (`run_doctor(cwd, version)`, `check_receipts`, `check_signing`, `run_state_checks`, `check_leftovers`, `check_executable`, `coverage_checks`). **Read it before you write a test that installs or removes anything**: it says how such a test stays away from the home of a person.
 
 ## Updates
 
-| TypeScript | Here |
-|------------|------|
-| `checkNow()`, `startUpdateRefresh(warnings)`, `releaseRefreshLock()` | `check_now(current)`, `start_update_refresh()`, which gives the warning, `release_refresh_lock()` |
-| `cachedRelease()`, `updateNotice()`, `availableText(release)` | `cached_release(current)`, `update_notice(current)`, `available_text(release)`; `current` is the version of this ari |
-| `networkOff`, `checkOff`, `notifySetting`; `setCliState` | `network_off()`, `check_off()`, `notify_setting()`; `set_cli_state(key, value)` |
-| `installMethod(entry)`, `globalInstallCommand(method)`, `userInstallPresent()` | `install_method(entry)`, `global_install_command(method)`, `user_install_present()`; `running_entry()` tells where this ari is |
-| `updateJson(text, value)` of cli-core for one text, or without one member | `with_text_member(text, key, value)`, `without_text_member(text, key)` |
-| the command `update` | `run_update(current, entry, options)`, and `update_outcome(answer)` for its document and text |
-| `inheritedRun` | `Program { attached: true }` gives a program the terminal of ari whole |
-| `withFileLock` with an owner that another process gives back | `take_aged_lock(lock, owner, untouched_ms, wait_ms)`, then `release_lock(lock, owner)` in the other process |
-
-- **No test asks a real server.** `start_registry(dir)` starts a registry on this machine, and its `path` puts a guard before curl that passes on requests to that registry only and notes the others in `refused`. One test takes the registry away and shows that the check fails. On the side of TypeScript `allowLoopback()` ends the process with 97 at any other address.
-- **No test in Blood runs a real package manager**; `scripts/upgrade-test.sh` does (see [Packaging](#packaging)). `build_rig` puts stand-ins for the manager and for `ari` into a `bin` that is the whole search path, and `require_own_home` guards the home. A program that asks a person is tested with `clikit.run_on_terminal`.
-- ari asks through curl, with `-q` first, so that no `.curlrc` changes the request, and with an environment that holds the proxies and the certificates only. A proxy with a password stays in the environment: every user of the machine can read the words of a program.
-- The child of `start_update_refresh` gets the base variables and `NETWORK_VARIABLES`. Whatever else it needs must be added there and in the recording `update-refreshes`, which lists all that reaches it.
-- The files `update.json`, `cli-state.json` and `update.lock` have the same form in both versions, because one reads what the other wrote.
+[The same guide](src/services/install/AGENTS.md#updates) tells how ari learns of a newer version and installs it, and how no test asks a real server.
 
 ## Agent processes and the ledger
 
@@ -1153,5 +930,5 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 - `sh scripts/launcher-test.sh [<binary>]` is ariadne's own, not the one in `tools/blood/`: it also counts the programs that the launcher starts, moves the installations, and plays other systems with copies whose paths of the loaders lead into a fixture.
 - `npm/ariadne/run-entry.js` ships as `dist/cli.js`, the path with which an `ari run` of Ariadne 0.18 starts its workers and passes, also after an update. **It has to become the native ari and must not start it as a child**, because a worker accepts its task only when its parent holds the lease. `process.execve` exists only from Bun 1.3.14 on, so it calls `execv` through `bun:ffi`, and first gives SIGPIPE and SIGXFSZ, which Bun ignores, their usual effect again. It also marks every descriptor above 2 to close at the start, because Bun 1.2.20 leaves 3 and 10 open on Linux and ari would hand them to every agent; it uses `ioctl` with `FIOCLEX`, since `fcntl` is variadic and `bun:ffi` calls it wrongly on macOS arm64. `sh scripts/entry-test.sh <Bun>...` tests it with a stand-in: that signals, the signal mask and the open files are those of a direct start, and that each way to fail gives one line and exit code 1. It passed with 1.2.23, 1.3.0, 1.3.13, 1.4.5 and 1.5.0. Never drop or move the file.
 - `sh scripts/upgrade-test.sh [<release binary> [<npm tarball of the TypeScript Ariadne>]]` packs the packages, serves them from a registry on the loopback address, and updates a global install of the TypeScript Ariadne to them with `bun add -g` and with `npm install -g`. Then a native ari updates itself through both: until `ari update` is a command of the program, `.build/helper` takes its place in the package, with `own` as its entry. Last, it moves the installations. Every home lies in the fixture.
-- `sh scripts/smoke-test.sh <program> [<argument>...]` asks a release binary what it answers for itself and lets it verify a small git repository, once without a change and once with a file that no task covers, which `requireTask` makes a failure. Extend it with a task from start to end once the commands exist.
-- The release binary has a budget of 6 MiB (6,291,456 bytes). The program that ships holds only its help so far (270 kB). The helper program, which reaches about four fifths of the sources, has 3.3 MB as a release build, and its build takes about 100 seconds of processor time.
+- `sh scripts/smoke-test.sh <program> [<argument>...]` asks a release binary what it answers for itself and lets it verify a small git repository, once without a change and once with a file that no task covers, which `requireTask` makes a failure. Then it installs ari there with the hooks of Claude Code, takes a task from its title to `ari done` and verifies that. It asks the hook for an edit as Claude Code does, with the command that the settings file names, and `ari` stands on `PATH` in the fixture only.
+- The release binary has a budget of 8 MiB (8,388,608 bytes). It stands in `release.conf`, and `scripts/build-release.sh` fails when the program is larger. Linux x64 is the largest platform: 6,486,912 bytes before the last three commands were in it.
