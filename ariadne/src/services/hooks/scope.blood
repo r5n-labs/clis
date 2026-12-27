@@ -1,0 +1,100 @@
+namespace ariadne
+
+priv const NO_TASK_REASON: str = "config.requireTask is true, but no task is active in this worktree"
+
+/// `ScopeReport`: which changed files the scope of the task does not cover.
+@derive(std.Eq, std.Show)
+priv struct ScopeReport {
+    ok: bool
+    task: Option<str>
+    staged: bool
+    checked: Vec<str> = []
+    outside: Vec<str> = []
+    reason: Option<str>
+}
+
+/// The report as `ari scope --json` writes it.
+priv fn scope_report_json(r: ScopeReport) -> std.json.Value {
+    js_object([
+        ("checked", texts_json(r.checked)), ("ok", .Bool(r.ok)), ("outside", texts_json(r.outside)),
+        ("reason", clikit.opt_json(r.reason)), ("staged", .Bool(r.staged)), ("task", clikit.opt_json(r.task)),
+    ])
+}
+
+/// `checkScope`: whether the scope of the active task covers what changed since it started, or with `staged`
+/// what the next commit takes. A renamed file counts under both of its names.
+priv fn check_scope(root: str, staged: bool) -> ScopeReport needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    if !exists_at(join_path(root, ARI_DIRECTORY)) { return idle_scope(staged, .None) }
+    let workspace = open_active_workspace(root)?
+    let .Some(task) = workspace.task else { return scope_without_task(root, workspace.config, staged)? }
+    let changed = if staged { staged_files(root)? } else { changed_files_since(root, task.record.base ?? HEAD_REVISION)? }
+    let report = scope_report(root, task.contract, changed, "changed")?
+    report.staged = staged
+    if !report.checked.is_empty() && workspace.drift.is_some() {
+        report.ok = false
+        report.reason = workspace.drift
+    }
+    report
+}
+
+priv fn scope_without_task(root: str, config: AriConfig, staged: bool) -> ScopeReport needs { Programs } fails { clikit.Fault } {
+    if !config.require_task { return idle_scope(staged, .None) }
+    if !staged { return idle_scope(staged, .Some(NO_TASK_REASON)) }
+    let files = staged_files(root)?
+    if finishing_commit(root, config, files)? is .Some(report) { return report.clone() }
+    idle_scope(staged, if scoped_paths(files, []).is_empty() { .None } else { .Some(NO_TASK_REASON) })
+}
+
+priv fn idle_scope(staged: bool, move reason: Option<str>) -> ScopeReport {
+    ScopeReport { ok: reason.is_none(), task: .None, staged, reason }
+}
+
+/// The report of a commit that finishes one task, or `.None` when `staged` holds none.
+priv fn finishing_commit(root: str, config: AriConfig, staged: [str]) -> Option<ScopeReport> needs { Programs } fails { clikit.Fault } {
+    let record = glob_of(RECORD_GLOB)
+    let records = staged.to_vec().filter({ path => glob_matches(record, path) })
+    if records.len() != 1 { return .None }
+    let id = base_name(records[0], RECORD_EXTENSION)
+    if !is_task_id(id) || !is_done(status_in(file_at(root, "", records[0])?)) { return .None }
+    if is_done(status_at(root, HEAD_REVISION, id)?) { return .None }
+    let .Some(text) = file_at(root, "", contract_file(id)?)? else { return .None }
+    let report = scope_report(root, parse_contract(id, text, config)?, staged, "staged")?
+    report.staged = true
+    .Some(report)
+}
+
+/// Which of the files `changed` the scope of `contract` does not cover. `kind` is the word for them in the
+/// reason.
+priv fn scope_report(root: str, contract: Contract, changed: [str], kind: str) -> ScopeReport needs { std.sys.Fs } fails { clikit.Fault } {
+    let checked = scoped_paths(changed, artifacts_of(root, contract)?)
+    let scope = globs_of(contract.scope)
+    let outside = checked.filter({ file => !any_glob_matches(scope, file) })
+    let described = plural(outside.len(), "$kind file lies", "$kind files lie")
+    let reason: Option<str> = if outside.is_empty() { .None } else { .Some("${outside.len()} $described outside the scope of \"${contract.id}\"") }
+    ScopeReport { ok: reason.is_none(), task: .Some(contract.id.clone()), staged: false, checked, outside, reason }
+}
+
+/// `artifactsOf`: the designs that the pack of `contract` asks for; none when the pack cannot be read.
+priv fn artifacts_of(root: str, contract: Contract) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let found = try resolve_pack(contract.pack, list_project_packs(root)?)
+    match found {
+        .Ok(pack) => design_artifacts(.Some(pack.clone()), contract.id),
+        .Err(f) => if is_exit(f) { [] } else { fail f.clone() },
+    }
+}
+
+/// The status in the text of a record, or `.None` when it cannot be read.
+priv fn status_in(text: Option<str>) -> Option<std.json.Value> {
+    let .Some(found) = text else { return .None }
+    let .Some(record) = parse_js_loosely(found) else { return .None }
+    if member_of(record, "status") is .Some(status) { .Some(copied(status)) } else { .None }
+}
+
+priv fn is_done(status: Option<std.json.Value>) -> bool {
+    status is .Some(value) && value is .Str(text) && text == name_of(TASK_STATUSES, .Done)
+}
+
+/// The paths that the next commit changes.
+priv fn staged_files(root: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    split_nul(run_git(root, ["diff", "--cached", "--name-only", "--no-renames", MOVED_SUBMODULES, "-z"], GitOptions {})?.stdout)
+}

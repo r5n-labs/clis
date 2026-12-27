@@ -20,6 +20,12 @@ priv fn resolve_path(base: str, path: str) -> str {
     std.path.normalize(if path.starts_with(SEPARATOR) { path.clone() } else { "$base/$path" })
 }
 
+/// `relative(from, to)` of Node for absolute paths: empty when both are the same place.
+priv fn relative_path(from: str, to: str) -> str {
+    let found = std.path.relative(from, to)
+    if found == "." { "" } else { found }
+}
+
 /// `dirname`: like Node, it takes one slash away before the last name, so `a//b` gives `a/`.
 priv fn dir_name(path: str) -> str {
     let at = path.len()
