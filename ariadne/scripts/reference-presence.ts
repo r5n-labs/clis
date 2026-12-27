@@ -53,7 +53,7 @@ async function tagged(run: () => unknown): Promise<unknown> {
   }
 }
 
-async function standInForPeople(): Promise<void> {
+export async function standInForPeople(): Promise<void> {
   const { applyTestPresence } = await loadHelper("presence.ts");
   const { PRESENCE_PROVIDERS } = await loadSource("services/presence/providers.ts");
   const { touchIdProvider } = await loadSource("services/presence/touch-id.ts");

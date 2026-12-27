@@ -1,0 +1,219 @@
+namespace ariadne
+
+/// What an agent files, replaces and withdraws, and what is refused before anything is written.
+priv const PROPOSE_STORY: str = r#"
+["put",".ari/config.json","{\"knowledge\":{\"maxEntryBytes\":300}}"]
+["ari",{},"propose","ghost","--answer","Yes","--json"]
+["ari",{},"propose","ghost","--withdraw"]
+["ari",{},"propose","Not_An_Id","--withdraw","--json"]
+["ari",{},"propose","Not_An_Id","--answer","Yes","--json"]
+["createTask","Answer it","answer-it",{}]
+["contract","answer-it",{}]
+["ari",{},"propose","answer-it","--contract","--reason","A draft","--json"]
+["readyTask","answer-it"]
+["ari",{},"propose","answer-it","--contract","--reason","Moved","--onto","base","--json"]
+["ari",{},"propose","answer-it","--contract","--reason","Nothing changed","--json"]
+["begin","answer-it"]
+["ari",{},"propose","answer-it","--answer","Plain","--json"]
+["ari",{},"propose","answer-it","--contract","--reason","Moved","--onto","gone","--json"]
+["ari",{},"propose","answer-it","--contract","--reason"," Moved \n","--onto","base","--json"]
+["ari",{},"approve","--json"]
+["blockTask","answer-it","Which format?",false]
+["ari",{},"propose","answer-it","--answer"," Plain \n","--json"]
+["ari",{},"propose","answer-it","--answer","Markdown"]
+["ari",{},"approve","--json"]
+["ari",{},"propose","answer-it","--answer","<long 301>","--json"]
+["ari",{},"propose","answer-it","--answer","<long 300>"]
+["ari",{},"propose","answer-it","--contract","--reason","<long 4097>","--json"]
+["ari",{},"propose","answer-it","--contract","--reason","<long 4096>"]
+["ari",{},"propose","answer-it","--withdraw","--json"]
+["ari",{},"propose","answer-it","--withdraw"]
+["ari",{},"propose","answer-it","--answer","Plain"]
+["ari",{},"propose","answer-it","--withdraw"]
+["addLocalNote",{"kind":"fact","scope":[],"text":"The build machine is called build7.corp.internal and stands in the cellar"}]
+["ari",{},"propose","answer-it","--answer","Because the build machine is called build7.corp.internal and stands in the cellar","--json"]
+["ari",{},"propose","answer-it","--contract","--reason","Because the build machine is called build7.corp.internal and stands in the cellar","--json"]
+["ari",{},"propose","answer-it","--answer","Use gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","--json"]
+["run","run-1"]
+["ari",{},"propose","answer-it","--answer","From the run","--json"]
+["run",null]
+["put",".ari/tasks/answer-it.md","---\ntitle: 5\n---\n"]
+["ari",{},"propose","answer-it","--answer","Plain","--json"]
+["ari",{},"propose","answer-it","--answer","Plain"]
+["ari",{},"propose","answer-it","--withdraw"]
+["contract","answer-it",{}]
+["sh","sed -i.bak 's/\"by\": null/\"by\": \"ari run\"/' .ari/tasks/answer-it.json; rm .ari/tasks/answer-it.json.bak"]
+["ari",{},"propose","answer-it","--answer","<long 301>"]
+["sh","rm -r .git/ari/proposals; echo file >.git/ari/proposals"]
+["ari",{},"propose","answer-it","--answer","Plain","--json"]
+["ari",{},"propose","answer-it","--withdraw","--json"]
+"#
+
+/// A finished task, one that a linked working tree holds, and an agent that may start the dialog.
+priv const PROPOSED_ELSEWHERE: str = r#"
+["begun","Finish it","finish-it",{}]
+["put","src/done.txt","done\n"]
+["done"]
+["sh","git add src .ari/tasks/finish-it.md; git commit -qm finished"]
+["ari",{},"propose","finish-it","--contract","--reason","Again","--json"]
+["contract","finish-it",{"scope":["docs/**"],"title":"Finish it"}]
+["ari",{},"propose","finish-it","--contract","--reason","Another scope","--json"]
+["contract","finish-it",{"checks":{"works":{"run":"true"}},"title":"Finish it"}]
+["ari",{},"propose","finish-it","--contract","--reason","Another check","--json"]
+["ari",{},"propose","finish-it","--contract","--reason","Another base","--onto","base","--json"]
+["ari",{},"propose","finish-it","--answer","Yes","--json"]
+["createTask","Hold it","hold-it",{}]
+["contract","hold-it",{}]
+["readyTask","hold-it"]
+["sh","git add .ari/tasks/hold-it.*; git commit -qm ready; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari"]
+["in","other"]
+["startTask","hold-it"]
+["blockTask","hold-it","Which side?",false]
+["in",null]
+["ari",{},"propose","hold-it","--answer","This side","--json"]
+["put","../.ari/agent-approvals.json","{\"v\":1,\"method\":\"touch-id\",\"publicKey\":null,\"setAt\":\"2026-01-05T10:00:00.000Z\"}"]
+["ari",{},"propose","hold-it","--answer","That side"]
+["in","other"]
+["ari",{},"propose","hold-it","--answer","The other side","--json"]
+["run","run-1"]
+["ari",{},"propose","hold-it","--answer","A side of the run"]
+["run",null]
+["remove","../../.ari/agent-approvals.json"]
+["in",null]
+["sh","mv .ari .gone"]
+["ari",{},"propose","hold-it","--answer","This side","--json"]
+"#
+
+priv const USAGE_AT_ONCE: u64 = 40
+priv const USAGE_SAMPLES: u64 = 40
+priv const PLAIN_USAGE_SAMPLES: u64 = 160
+priv const MODE_FLAGS: [str; 5] = ["--accept", "--answer", "--contract", "--config", "--withdraw"]
+
+/// What a command line says for one option: nothing, or one of the words behind it.
+priv struct UsagePart {
+    flag: str
+    values: Vec<str> = []
+}
+
+/// Every combination of `parts` behind the name of the command, each part left out or with one of its values.
+priv fn all_usages(command: str, parts: [UsagePart]) -> Vec<Vec<str>> {
+    let out: Vec<Vec<str>> = [[command.clone()]]
+    for part in parts {
+        let longer: Vec<Vec<str>> = []
+        for line in out {
+            longer.push(line.clone())
+            if part.values.is_empty() {
+                let more = line.clone()
+                more.push(part.flag.clone())
+                longer.push(more)
+            }
+            for value in part.values {
+                let more = line.clone()
+                if !part.flag.is_empty() { more.push(part.flag.clone()) }
+                more.push(value.clone())
+                longer.push(more)
+            }
+        }
+        out = longer
+    }
+    out
+}
+
+priv fn deciding_usages() -> (Vec<Vec<str>>, Vec<Vec<str>>) {
+    let (onto, reason, answer) = (UsagePart { flag: "--onto", values: ["base", " "] }, UsagePart { flag: "--reason", values: ["R", "\t"] }, UsagePart { flag: "--answer", values: ["A", ""] })
+    let approves = all_usages("approve", [
+        UsagePart { flag: "", values: ["a-task"] }, UsagePart { flag: "--accept", values: ["7K2M9QXA", " ,"] }, answer.clone(), UsagePart { flag: "--contract" }, UsagePart { flag: "--config" }, onto.clone(), reason.clone(),
+        UsagePart { flag: "--revoke" }, UsagePart { flag: "--yes" },
+    ])
+    let proposes = all_usages("propose", [UsagePart { flag: "", values: ["a-task", "Not_An_Id"] }, answer, UsagePart { flag: "--contract" }, onto, reason, UsagePart { flag: "--withdraw" }])
+    (approves, proposes)
+}
+
+/// Steps that ask for `lines`, some of them at once.
+priv fn usage_steps(lines: [Vec<str>]) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = [told(["vars"])]
+    out[0] = step("vars", [texts_object([("ARI_TEST_PRESENCE", "cancel")])])
+    let from: u64 = 0
+    while from < lines.len {
+        let to = std.num.min(from + USAGE_AT_ONCE, lines.len)
+        let asked: Vec<std.json.Value> = []
+        for line in lines[from..to] { asked.push(texts_json(line)) }
+        out.push(step("usage", asked))
+        from = to
+    }
+    out
+}
+
+/// Some of `lines`, most of them without two modes at once, because that is refused before anything else.
+priv fn sampled(seed: u64, lines: [Vec<str>]) -> Vec<Vec<str>> {
+    let g = std.rand.seeded(seed)
+    let plain: Vec<Vec<str>> = []
+    for line in lines { if line.clone().filter({ word => MODE_FLAGS.any({ flag => flag == word }) }).len() < 2 { plain.push(line.clone()) } }
+    let out: Vec<Vec<str>> = []
+    for _ in 0..USAGE_SAMPLES { out.push(lines[g.below(lines.len)].clone()) }
+    for _ in 0..PLAIN_USAGE_SAMPLES { out.push(plain[g.below(plain.len())].clone()) }
+    out
+}
+
+@timeout(ms: 1200000)
+test "propose: a proposal is filed, replaced, refused and withdrawn as in TypeScript, and names its command" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("propose")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-propose")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "filed", dir, batch_steps([], [PROPOSE_STORY])?, .Kept)?
+        assert_same_tasks(mut r, "held", dir, batch_steps([], [PROPOSED_ELSEWHERE])?, .Kept)?
+        close_recording(r)?
+    }
+}
+
+@timeout(ms: 1200000)
+test "propose: every combination of the options of both commands is refused or taken as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("propose-usage")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-usage")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let (approves, proposes) = deciding_usages()
+        let asked = sampled(1, approves)
+        asked.append_move(sampled(2, proposes))
+        assert_same_tasks(mut r, "sampled", dir, usage_steps(asked), .Kept)?
+        if is_live(r) {
+            assert_same_tasks(mut r, "approves", dir, usage_steps(approves), .Live)?
+            assert_same_tasks(mut r, "proposes", dir, usage_steps(proposes), .Live)?
+        }
+        close_recording(r)?
+    }
+}
+
+test "propose: a file that the inbox could not read is not written, and the earlier proposal stays" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-too-long")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            for line in task_lines(root, task_steps_of(r#"
+["begun","Answer it","answer-it",{}]
+["blockTask","answer-it","Which format?",true]
+"#)?)? { assert !line.starts_with("refused") }
+            let path = join_path(root, ".git/ari/proposals/answer-it.answer.json")
+            let owners: Map<str, u32> = Map.new()
+            provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners) } {
+                let _ = run_propose(ProposeFlags { answer: .Some("Plain") }, .Some("answer-it"))?
+                let earlier = read_file(path)?
+                let taken = earlier.len() - "Plain".len()
+                let most = PROPOSAL_MAX_BYTES - taken
+                let refused = try run_propose(ProposeFlags { answer: .Some("a".repeat(most + 1)) }, .Some("answer-it"))
+                assert refused is .Err(f) && f.tag == "ProposalTooLong" && f.message == "The proposal file would be ${PROPOSAL_MAX_BYTES + 1} bytes, but the inbox reads at most $PROPOSAL_MAX_BYTES" && f.hint == "Shorten the answer"
+                assert read_file(path)? == earlier
+                let _ = run_propose(ProposeFlags { answer: .Some("a".repeat(most)) }, .Some("answer-it"))?
+                assert read_file(path)?.len() == PROPOSAL_MAX_BYTES
+                assert listed_inbox(root)?.candidates.any({ own => item_of(own).proposal.is_some() })
+            }
+        }
+    }
+}

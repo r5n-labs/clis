@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import { join } from "node:path";
 import { requireOwnHome } from "./own-home";
+import { answersKeepTheirQuestion } from "./reference-answers";
 import { approvalActs } from "./reference-approvals";
+import { approveActs, prepareApprovals } from "./reference-approve";
 import { type Act, guardActs, type Step, takeStep } from "./reference-guard";
 import { hookActs } from "./reference-hook-events";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
@@ -26,6 +28,7 @@ const GIT_COMMAND = "git ";
 const RUN_VARIABLE = "ARI_RUN";
 const LEDGER = /^\.git\/ari\/run\/(logs|turns)(\/|\b)/;
 const TEMPORARY = /\b(ari-(?:base|verdicts)-)[A-Za-z0-9]{6}/g;
+const COMMAND_STEPS = ["ari", "pictured", "usage"];
 const UNFINISHED_FILE = /\/\.(?:\d+\.|ari-)[0-9a-f-]{36}\.tmp/g;
 
 const timeless = (text: string): string =>
@@ -220,6 +223,7 @@ async function actsIn(root: string): Promise<Record<string, Act>> {
     hookActs,
     (place: string) => approvalActs(place, told),
     (place: string) => loopActs(place, timeless),
+    approveActs,
   ];
   return Object.assign({}, ...(await Promise.all(groups.map((acts) => acts(root)))));
 }
@@ -236,7 +240,10 @@ export const taskQueries: Record<string, Query> = {
     };
     const lines: string[] = [];
     let before = watched(root);
-    for (const step of JSON.parse(inputFile(0)) as Step[]) {
+    const steps = JSON.parse(inputFile(0)) as Step[];
+    if (steps.some(([name]) => COMMAND_STEPS.includes(String(name)))) await prepareApprovals();
+    await answersKeepTheirQuestion();
+    for (const step of steps) {
       const told: string[] = [];
       await takeStep(step, { ...(await actsIn(place)), in: enter }, told);
       const isCommand = (line: string) => line.startsWith(GIT_COMMAND);

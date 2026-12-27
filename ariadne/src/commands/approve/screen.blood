@@ -1,0 +1,185 @@
+namespace ariadne
+
+/// `ScreenRow`: a text beside its label.
+priv struct ScreenRow {
+    label: str
+    text: str
+}
+
+/// `ScreenSection`: one decision. `task` holds the id and the title of the task that it is about.
+priv struct ScreenSection {
+    heading: str
+    task: Option<(str, str)> = .None
+    rows: Vec<ScreenRow>
+}
+
+/// `DecisionScreen`: what a person reads before they confirm.
+priv struct DecisionScreen {
+    question: str
+    sections: Vec<ScreenSection>
+}
+
+/// `ScreenEnding`: how the person confirms. `signatures` touches of the key follow, and without `challenge` they
+/// are the confirmation.
+@derive(Copy)
+priv struct ScreenEnding {
+    method: PresenceMethod
+    decisions: u64
+    signatures: u64
+    challenge: bool
+}
+
+/// The terminal that a screen is for.
+@derive(Copy)
+priv struct ScreenLook {
+    columns: u64
+    colours: bool
+}
+
+priv const SCREEN_INDENT: str = "  "
+priv const LABEL_GAP: u64 = 2
+priv const MAX_SCREEN_COLUMNS: u64 = 100
+priv const MIN_TEXT_WIDTH: u64 = 20
+
+/// What a screen on standard error looks like. With `json` nothing has a colour.
+priv fn screen_look(json: bool) -> ScreenLook needs { clikit.Console, std.sys.Env, std.sys.Stdio } {
+    let (_, columns) = clikit.Console.size()
+    ScreenLook { columns, colours: !json && colour_supported() }
+}
+
+/// `screenText`.
+priv fn screen_text(screen: DecisionScreen, ending: ScreenEnding, look: ScreenLook) -> str {
+    let width = std.u64.saturating_sub(std.num.min(look.columns, MAX_SCREEN_COLUMNS), SCREEN_INDENT.len())
+    let lines: Vec<str> = []
+    for i in 0..screen.sections.len() {
+        let position: str = if screen.sections.len() == 1 { "" } else { "${i + 1} of ${screen.sections.len()}: " }
+        lines.append_move(section_lines(screen.sections[i], position, width, look.colours))
+    }
+    lines.push("")
+    "${std.text.join(lines, "\n")}\n$SCREEN_INDENT${ending_text(screen.question, ending, look.colours)}"
+}
+
+/// `recordedText`: what was done, with `details` below it.
+priv fn recorded_text(done: str, details: [str], colours: bool) -> str {
+    let lines: Vec<str> = ["${in_colour(colours, .Green, "✓")} $done"]
+    for detail in details { lines.push(in_colour(colours, .Dim, "$SCREEN_INDENT$detail")) }
+    std.text.join(lines, "\n")
+}
+
+/// `text` in `colour` when `colours` are wanted.
+priv fn in_colour(colours: bool, colour: Colour, text: str) -> str {
+    if colours { coloured(colour, text) } else { text.clone() }
+}
+
+priv fn section_lines(section: ScreenSection, position: str, width: u64, colours: bool) -> Vec<str> {
+    let out: Vec<str> = ["", in_colour(colours, .Bold, in_colour(colours, .Cyan, "$position${section.heading}"))]
+    if section.task is .Some((id, title)) {
+        for line in screen_lines(js_collapsed(title), width) { out.push("$SCREEN_INDENT${in_colour(colours, .Bold, line)}") }
+        for line in screen_lines(id, width) { out.push("$SCREEN_INDENT${in_colour(colours, .Dim, line)}") }
+    }
+    out.push("")
+    out.append_move(row_lines(section.rows, width, colours))
+    out
+}
+
+priv fn ending_text(question: str, ending: ScreenEnding, colours: bool) -> str {
+    let signatures = ending.signatures
+    let touches = "touch your security key ${times_words(signatures)} to sign"
+    match ending.method {
+        .Terminal => {
+            let after: str = if signatures == 0 { "" } else { " Then $touches." }
+            "${in_colour(colours, .Bold, "$question$after")} [y/N] "
+        },
+        .TouchId => {
+            let after: str = if signatures == 0 { "" } else { ", then $touches" }
+            "${in_colour(colours, .Bold, "Confirm${these_words(ending.decisions)} with Touch ID$after.")}\n"
+        },
+        .Key => "${in_colour(colours, .Bold, "Touch your security key ${key_touches(ending)}.")}\n",
+    }
+}
+
+priv fn key_touches(ending: ScreenEnding) -> str {
+    let signatures = ending.signatures
+    if signatures == 0 { return "once to confirm${these_words(ending.decisions)}" }
+    if !ending.challenge { return if signatures == 1 { "once to sign the decision" } else { "$signatures times, once to sign each decision" } }
+    let signing: str = if signatures == 1 { "once to sign one decision" } else { "once for each of $signatures signatures" }
+    "${signatures + 1} times: once to confirm${these_words(ending.decisions)}, then $signing"
+}
+
+priv fn times_words(count: u64) -> str {
+    if count == 1 { "once" } else { "$count times" }
+}
+
+priv fn these_words(decisions: u64) -> str {
+    if decisions == 1 { "" } else { " these $decisions decisions" }
+}
+
+/// The rows with their texts in one column. When one of them needs more than a line, an empty one parts them.
+priv fn row_lines(rows: [ScreenRow], width: u64, colours: bool) -> Vec<str> {
+    let widest: u64 = 0
+    for row in rows { widest = std.num.max(widest, utf16_len(row.label)) }
+    let label_width = widest + LABEL_GAP
+    let texts: Vec<Vec<str>> = []
+    for row in rows { texts.push(screen_lines(row.text, std.num.max(std.u64.saturating_sub(width, label_width), MIN_TEXT_WIDTH))) }
+    let is_apart = texts.any({ lines => lines.len() > 1 })
+    let blank = " ".repeat(label_width)
+    let out: Vec<str> = []
+    for i in 0..texts.len() {
+        if is_apart && i > 0 { out.push("") }
+        let labelled = "${rows[i].label}${" ".repeat(label_width - utf16_len(rows[i].label))}"
+        for at in 0..texts[i].len() {
+            let margin = in_colour(colours, .Dim, if at == 0 { labelled } else { blank })
+            out.push(js_trimmed_end("$SCREEN_INDENT$margin${texts[i][at]}"))
+        }
+    }
+    out
+}
+
+/// `visibleLines`: `text` in lines of at most `width` cells, with nothing in it that nobody sees.
+priv fn screen_lines(text: str, width: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    for paragraph in escape_hidden(text).replace("\t", "  ").split("\n") {
+        if is_js_blank(paragraph) {
+            out.push("")
+            continue
+        }
+        for line in wrapped_words(paragraph, width) { out.append_move(broken_word(line, width)) }
+    }
+    out
+}
+
+/// `wrap` of install-render.ts: the words of one line in lines of `width` cells. A word that is wider stays whole.
+priv fn wrapped_words(line: str, width: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    let row = ""
+    for word in line.split(" ") {
+        let next: str = if row.is_empty() { word.clone() } else { "$row $word" }
+        if std.text.str_width(next) > width && !row.is_empty() {
+            out.push(row)
+            row = word.clone()
+        } else {
+            row = next
+        }
+    }
+    if !row.is_empty() { out.push(row) }
+    out
+}
+
+/// `breakLongWord`.
+priv fn broken_word(line: str, width: u64) -> Vec<str> {
+    if std.text.str_width(line) <= width { return [line.clone()] }
+    let out: Vec<str> = []
+    let part = ""
+    for c in line.chars() {
+        let next = part.clone()
+        next.push_scalar(c)
+        if !part.is_empty() && std.text.str_width(next) > width {
+            out.push(part)
+            next = ""
+            next.push_scalar(c)
+        }
+        part = next
+    }
+    out.push(part)
+    out
+}

@@ -1,0 +1,49 @@
+namespace ariadne
+
+priv const UNREACHED_COMMAND: u64 = 100_000
+priv const SIGNALLED_RUNS: u64 = 16
+
+/// Accepts the decisions `codes` in the project `root`, in front of whose git command `at` ari gets a signal.
+priv fn accept_until(root: str, codes: str, at: u64) -> Result<clikit.Outcome, clikit.Fault> needs { Deciding, std.sys.Signals } fails { std.sys.IoError } {
+    put(std.path.join(root, ".git/signal"), "$at")?
+    let owners: Map<str, u32> = Map.new()
+    provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), Interrupts.Live, std.sys.Stdio.Capture } { try run_approve(ApproveFlags { accept: .Some(codes.clone()) }, .None, true) }
+}
+
+@timeout(ms: 600000)
+test "decide: a signal at any git command leaves whole decisions in their order, and never one that was not confirmed" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-shot-decisions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        let vars = std.sys.EnvMap.set(story_user(home, .Kept)?, STAND_IN_VARIABLE, "accept")?
+        provide { std.sys.Env.Fixed(vars), JsonConsole } {
+            require_own_home(home)?
+            let program = std.path.join(home, "bin/git")
+            put(program, read_file(program)?.replace(MEDDLE, SIGNAL_AT_COMMAND))?
+            let _ = seated_project(home)?
+            build_fixture(home, "cp -Rp root kept")?
+            provide { Presence.StandIn } {
+                let names: Vec<str> = []
+                for (code, name) in code_names(root) { if !name.contains("second-part") { names.push(code.clone()) } }
+                let codes = std.text.join(names, ",")
+                let whole = (accept_until(root, codes, UNREACHED_COMMAND)?)?
+                let count = UNREACHED_COMMAND - std.num.parse_u64(js_trimmed(read_file(std.path.join(root, ".git/signal"))?))?
+                assert whole.code == 0 && still_blocked(root)? == ["second-part"].to_vec() && count > SIGNALLED_RUNS
+                let seen: Set<u64> = Set.new()
+                for run in 0..SIGNALLED_RUNS {
+                    build_fixture(home, "rm -rf root; cp -Rp kept root")?
+                    let ended = accept_until(root, codes, 1 + run * count / SIGNALLED_RUNS)?
+                    let left = still_blocked(root)?
+                    let _ = seen.insert(left.len())
+                    assert ended is .Err(f) && is_interruption(f)
+                    assert left == TASKS_OF_SEAT.to_vec() || left == ["second-part", "third-part"].to_vec() || left == ["second-part"].to_vec()
+                    for (id, entry) in [("first-part", "which-format-answer-plain-text"), ("third-part", "which-markup-answer-markdown")] { assert left.contains(id) != exists_at(std.path.join(root, ".ari/knowledge/$entry.md")) }
+                    assert temporary_leftovers(home)?.is_empty()
+                }
+                assert seen.contains(3) && seen.contains(2)
+            }
+        }
+    }
+}

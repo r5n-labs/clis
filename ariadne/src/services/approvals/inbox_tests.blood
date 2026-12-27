@@ -219,11 +219,11 @@ priv fn thrown_waiting_story(seed: u64, count: u64) -> Vec<std.json.Value> {
     out
 }
 
-/// Hears a signal once ari has waited `count` times, and at every wait from then on.
+/// Hears one signal once ari has waited `count` times, so that whoever takes it for an answer goes on.
 pub layer Interrupts.AfterWaits(count: u64): Interrupts needs { std.sys.Clock } {
     let waited: Atomic<u64> = Atomic.new(0)
     fn wait(limit_ns: u64) -> Option<Interruption> {
-        if waited.fetch_add(1, .SeqCst) >= count { return .Some(.Signal { number: 15 }) }
+        if waited.fetch_add(1, .SeqCst) == count { return .Some(.Signal { number: 15 }) }
         std.sys.Clock.sleep(std.time.Duration { ns: limit_ns.to_i64() })
         .None
     }
@@ -232,7 +232,7 @@ pub layer Interrupts.AfterWaits(count: u64): Interrupts needs { std.sys.Clock } 
 
 @timeout(ms: 1200000)
 test "approvals-inbox: what waits for a person in one working tree, and what an agent proposes for it, is that of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("approvals-inbox")?
         let t = std.r#test.TempDir.with_prefix("ariadne-inbox")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -245,7 +245,7 @@ test "approvals-inbox: what waits for a person in one working tree, and what an 
 
 @timeout(ms: 1200000)
 test "approvals-inbox: the working tree that holds a task, and the commands that nobody trusts, are those of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("approvals-trees")?
         let t = std.r#test.TempDir.with_prefix("ariadne-trees")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -256,7 +256,7 @@ test "approvals-inbox: the working tree that holds a task, and the commands that
 
 @timeout(ms: 1200000)
 test "approvals-inbox: the inbox of thrown tasks is that of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         require_own_pack()?
         let r = recording("approvals-looks")?
         let t = std.r#test.TempDir.with_prefix("ariadne-looks")?
@@ -295,7 +295,7 @@ priv const CLOSED_STORY: str = r#"
 "#
 
 test "approvals-inbox: a question of a task that is done on the default branch is not listed, and nothing else is left out" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-closed")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
@@ -312,6 +312,9 @@ test "approvals-inbox: a question of a task that is done on the default branch i
                 assert inbox_words(collect_inbox(root)?) == every
                 assert find_holding(root, "ask-first")?.held.is_some()
             }
+            build_fixture(root, "git update-ref refs/remotes/origin/main closed^{commit}; echo ask-first.json >.git/meddle.when; echo 'exit 1' >.git/meddle")?
+            assert inbox_words(listed_inbox(root)?) == every
+            assert exists_at(std.path.join(root, ".git/meddled"))
             build_fixture(root, "git update-ref -d refs/remotes/origin/main")?
             assert inbox_words(listed_inbox(root)?) == every
         }
@@ -321,7 +324,7 @@ test "approvals-inbox: a question of a task that is done on the default branch i
 /// Each count of waits ends the survey at another place: as a signal, or not at all when it was through.
 @timeout(ms: 900000)
 test "approvals-inbox: a signal while the working trees are read is a signal, and never a shorter list" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-signalled")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?

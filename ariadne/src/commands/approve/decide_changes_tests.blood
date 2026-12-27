@@ -1,0 +1,66 @@
+namespace ariadne
+
+/// Changes the question of the task in front of the git command that `.git/change` counts down to.
+priv const CHANGE_AT_COMMAND: str = r#"if [ -f .git/change ]; then
+  left=$(($(cat .git/change) - 1))
+  echo $left >.git/change
+  if [ $left -eq 0 ]; then
+    sed 's/Which format/Which colour/' .ari/tasks/first-part.json >.git/changed
+    cat .git/changed >.ari/tasks/first-part.json
+  fi
+fi
+"#
+priv const CHANGED_RUNS: u64 = 20
+
+/// One task that waits, with an answer that an agent proposed.
+priv const ONE_ANSWER: str = r#"
+["begun","First part","first-part",{}]
+["blockTask","first-part","Which format?",false]
+["ari",{},"propose","first-part","--answer","Plain text","--json"]
+"#
+
+/// A signature is the only confirmation here, so nothing asks between the screen and the touch. No recording: how many
+/// git commands stand before the screen is not the same in both versions.
+@timeout(ms: 900000)
+test "decide: a change at any git command is never signed or recorded unless the person saw it" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("decide-changes")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-changes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        let made = made_touches(mut r, home)?
+        close_recording(r)?
+        let vars = std.sys.EnvMap.set(story_user(home, .Kept)?, STAND_IN_VARIABLE, "unavailable")?
+        provide { std.sys.Env.Fixed(vars), JsonConsole } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            for line in task_lines(root, batch_steps(made, [OWN_KEY, POLICY, ONE_ANSWER])?)? { assert !line.starts_with("refused") }
+            let program = std.path.join(home, "bin/git")
+            put(program, read_file(program)?.replace(MEDDLE, CHANGE_AT_COMMAND))?
+            build_fixture(home, "cp -Rp root kept")?
+            let change = std.path.join(root, ".git/change")
+            put(change, "$UNREACHED_COMMAND")?
+            let accepted: Vec<std.json.Value> = [js_object([]), clikit.str_json("approve"), clikit.str_json("--accept"), clikit.str_json("<answer first-part>"), clikit.str_json(JSON_FLAG)]
+            let whole = compact_json(deciding_act(root, "ari", accepted)? ?? .Null)
+            let count = UNREACHED_COMMAND - std.num.parse_u64(js_trimmed(read_file(change)?))?
+            if !whole.starts_with("{\"code\":0") || count <= CHANGED_RUNS { ends_with(whole, "$count")? }
+            let (unsigned, recorded): (u64, u64) = (0, 0)
+            for run in 0..CHANGED_RUNS {
+                build_fixture(home, "rm -rf root; cp -Rp kept root")?
+                put(change, "${1 + run * count / CHANGED_RUNS}")?
+                let told = compact_json(deciding_act(root, "ari", accepted)? ?? .Null)
+                let entries = entries_shown(root)?
+                if told.starts_with("{\"code\":0") {
+                    recorded += 1
+                    let seen: str = if told.contains("Whichformat?") { "format" } else { "colour" }
+                    assert told.contains("Which$seen?") && entries == ["which-$seen-answer-plain-text: Which $seen?\n\nAnswer: Plain text"].to_vec()
+                    continue
+                }
+                assert entries.is_empty() && read_task_record(root, "first-part")?.status is .Blocked
+                if told.contains(NOTHING_SIGNED) { unsigned += 1 }
+            }
+            assert unsigned > 0 && recorded > 0
+        }
+    }
+}

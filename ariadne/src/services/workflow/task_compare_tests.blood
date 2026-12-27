@@ -2,7 +2,8 @@ namespace ariadne
 
 /// Runs the script `.git/meddle` once, before the first git command whose words hold those in
 /// `.git/meddle.when`: what another program does while ari works. The git command fails when the script does.
-priv const MEDDLE: str = r#"if [ -f .git/meddle ]; then
+/// With the script `.git/meddle.if` it waits until that one succeeds.
+priv const MEDDLE: str = r#"if [ -f .git/meddle ] && { [ ! -f .git/meddle.if ] || sh .git/meddle.if; }; then
   when=$(cat .git/meddle.when)
   case " $* " in
     *"$when"*)
@@ -45,7 +46,7 @@ priv fn meddles(steps: [std.json.Value]) -> bool {
 }
 
 /// Runs `steps` in a new repository for each version, and compares everything that `task_lines` gives.
-priv fn assert_same_tasks(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kind: StoryKind) needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+priv fn assert_same_tasks(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kind: StoryKind) needs { Storied } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let home = std.path.join(dir, title)
     let mine = std.path.join(home, "blood")
     let log = std.path.join(home, "git.log")

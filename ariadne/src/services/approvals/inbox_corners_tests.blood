@@ -1,0 +1,82 @@
+namespace ariadne
+
+/// A base that moves under an unchanged contract, a stage whose own contract waits behind one that is complete, gates
+/// that changed for a task that is done and for one that is not, and a record that was set back.
+priv const CORNERS_STORY: str = r#"
+["begun","Finish it","finish-it",{}]
+["put","src/done.txt","done\n"]
+["done"]
+["sh","git add src .ari/tasks/finish-it.md; git commit -qm finished"]
+["contract","finish-it",{"checks":{"works":{"run":"true"}},"title":"Finish it"}]
+["proposed","finish-it",{"author":"agent","kind":"contract","reason":"Quicker"}]
+["begun","Plan it","plan-it",{"pack":"spec-driven"}]
+["proposed","plan-it",{"author":"agent","kind":"contract","reason":"Moved","onto":"base"}]
+["inbox"]
+["withdrawProposals","plan-it"]
+["completeStage",null,false]
+["contract","plan-it",{"pack":"spec-driven","scope":["src/**","docs/**"]}]
+["inbox"]
+["put",".ari/config.json","{\"testGlobs\":[\"spec/**\"]}"]
+["inbox"]
+["sh","sed -i.bak 's/\"status\": \"active\"/\"status\": \"ready\"/' .ari/tasks/plan-it.json; rm .ari/tasks/plan-it.json.bak"]
+["inbox"]
+["holder","plan-it"]
+"#
+
+/// A working tree behind a symbolic link holds the task, and the place of another one has become a repository of its own.
+/// Then the main one points at the task too, where its contract cannot be read: while it is active there, and once it is
+/// done there. At last no working tree points at it: an active copy counts before one whose contract changed after the
+/// task was done, and that one before a copy which has only a proposal. The commands of two working trees that nobody
+/// trusts come in the order of their hashes, whichever tree has which.
+priv const LINKED_STORY: str = r#"
+["begun","Plan it","plan-it",{"pack":"spec-driven"}]
+["sh","git add .ari; git commit -qm started; rm .git/ari/active.json; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; git worktree add -q -b gone \"$PWD.d/gone\" 2>/dev/null; mkdir -p .git/worktrees/other/ari"]
+["put",".git/worktrees/other/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"plan-it\"}"]
+["in","other"]
+["blockTask","plan-it","Which side?",false]
+["in",null]
+["inbox"]
+["sh","mv \"$PWD.d/other\" \"$PWD.d/real\"; ln -s real \"$PWD.d/other\"; echo '{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}' >\"$PWD.d/gone/.ari/config.json\""]
+["inbox"]
+["sh","rm \"$PWD.d/gone/.git\"; git init -q \"$PWD.d/gone\""]
+["inbox"]
+["holder","plan-it"]
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"plan-it\"}"]
+["put",".ari/tasks/plan-it.md","---\ntitle: [\n---\n"]
+["inbox"]
+["sh","sed -i.bak 's/\"status\": \"active\"/\"status\": \"done\"/' .ari/tasks/plan-it.json; rm .ari/tasks/plan-it.json.bak"]
+["inbox"]
+["remove",".git/ari/active.json"]
+["remove",".git/worktrees/other/ari/active.json"]
+["contract","plan-it",{"pack":"spec-driven","scope":["docs/**"]}]
+["inbox"]
+["sh","sed -i.bak 's/\"status\": \"done\"/\"status\": \"ready\"/' .ari/tasks/plan-it.json; sed -i.bak 's/\"status\": \"blocked\"/\"status\": \"done\"/' \"$PWD.d/real/.ari/tasks/plan-it.json\"; rm .ari/tasks/plan-it.json.bak \"$PWD.d/real/.ari/tasks/plan-it.json.bak\""]
+["in","other"]
+["contract","plan-it",{"pack":"spec-driven","scope":["docs/**"]}]
+["in",null]
+["proposed","plan-it",{"author":"agent","kind":"contract","reason":"Wider"}]
+["inbox"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"small\",\"modelFlag\":\"--model\"}}}"]
+["in","other"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"]
+["in",null]
+["inbox"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"]
+["in","other"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"small\",\"modelFlag\":\"--model\"}}}"]
+["in",null]
+["inbox"]
+"#
+
+@timeout(ms: 1200000)
+test "approvals-inbox: rare states of a task and of a working tree are listed as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("approvals-corners")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-corners")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "corners", dir, task_steps_of(CORNERS_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "linked", dir, task_steps_of(LINKED_STORY)?, .Kept)?
+        close_recording(r)?
+    }
+}

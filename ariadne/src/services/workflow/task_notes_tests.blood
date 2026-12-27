@@ -117,7 +117,7 @@ priv fn thrown_note_steps(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value
 
 @timeout(ms: 900000)
 test "task-notes: what tasks left behind is listed and shown as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("task-notes")?
         let t = std.r#test.TempDir.with_prefix("ariadne-task-notes")?
         defer std.r#test.TempDir.close_quiet(move t)

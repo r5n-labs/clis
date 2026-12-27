@@ -1,0 +1,1855 @@
+=== lines
+["put","src/app.txt","v1\n"]
+ok nothing
+["put",".ari/config.json","{\"context\":{\"journalTail\":0}}"]
+ok nothing
+["put",".ari/knowledge/rule-in.md","---\nkind: \"constraint\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nKeep src files ASCII.\n"]
+ok nothing
+.ari/knowledge/rule-in.md open "---\nkind: \"constraint\"\nscope: [\"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nKeep src files ASCII.\n"
+["put",".ari/knowledge/global-decision.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases run from develop.\n"]
+ok nothing
+.ari/knowledge/global-decision.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases run from develop.\n"
+["put",".ari/tasks/fit-0.md","---\ntitle: \"Fits\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nOne line.\nyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n"]
+ok nothing
+["put",".ari/tasks/fit-0.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"fit-0\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"fit-0\"}"]
+ok nothing
+["contextSweep",{"id":"fit-0"},90,240,1]
+ok ["90 144 1,1 72a1892e","91 144 1,1 9a46d24a","92 144 1,1 69b4453c","93 144 1,1 a7400404","94 144 1,1 a5253934","95 144 1,1 4065a2dd","96 144 1,1 fc18442f","97 144 1,1 80afe02c","98 144 1,1 4cef007a","99 144 1,1 4c538bea","100 144 1,1 c6926f78","101 144 1,1 2f507db0","102 144 1,1 c7a2c751","103 144 1,1 3df886bf","104 144 1,1 b7f971ec","105 144 1,1 e29ae888","106 144 1,1 5bf0c875","107 144 1,1 7ad0d757","108 144 1,1 cdb9f413","109 144 1,1 e48f17fa","110 144 1,1 1f60a7cd","111 144 1,1 44952608","112 144 1,1 8bf81efb","113 144 1,1 f2ca993d","114 144 1,1 a761a5aa","115 144 1,1 dd683c11","116 144 1,1 2bfcf653","117 144 1,1 67eb8beb","118 144 1,1 9796b59c","119 144 1,1 47d9ccb6","120 144 1,1 b1b5286a","121 144 1,1 1a4e7fbf","122 144 1,1 f809b0ac","123 144 1,1 df0363ba","124 144 1,1 71532f33","125 144 1,1 22897064","126 144 1,1 3760ae82","127 144 1,1 ed792dbd","128 144 1,1 43a5b6ab","129 144 1,1 e35c4536","130 144 1,1 37feb032","131 144 1,1 5bed07df","132 144 1,1 9c99c7a2","133 144 1,1 87edd46a","134 144 1,1 5a2cdc28","135 144 1,1 01c08271","136 144 1,1 f6d1a9f3","137 144 1,1 e2cf9300","138 144 1,1 43691635","139 144 1,1 037e1c95","140 144 1,1 6293f848","141 144 1,1 c90ef9c9","142 144 1,1 eafe3eb9","143 144 1,1 a1d29287","144 140 1,1 d54ffa51","145 140 1,1 d396cc4a","146 140 1,1 b2c8f7ab","147 143 1,1 506df3b8","148 143 1,1 ba4dba35","149 143 1,1 4eecf2a4","150 143 1,1 f7634ee5","151 143 1,1 ef5593e1","152 143 1,1 c226875c","153 143 1,1 e81b126c","154 143 1,1 f9447dfd","155 143 1,1 641e2f03","156 143 1,1 78f4b81a","157 143 1,1 8813469f","158 143 1,1 9be7fb28","159 143 1,1 994c81bb","160 143 1,1 8eeaa35e","161 143 1,1 c773a93a","162 143 1,1 91623fe4","163 143 1,1 5a7b8678","164 143 1,1 ff1ae1de","165 143 1,1 af992ced","166 143 1,1 0abb7d3f","167 143 1,1 c954061f","168 143 1,1 22659b2d","169 143 1,1 06be77b4","170 143 1,1 1bd33deb","171 143 1,1 57679359","172 143 1,1 4ed851d9","173 143 1,1 79447a7a","174 143 1,1 3898738c","175 143 1,1 db75397d","176 143 1,1 a7e5aa1f","177 174 1,1 890e87b7","178 174 1,1 19a0ac9d","179 174 1,1 a8e72157","180 174 1,1 0535d83f","181 174 1,1 137e09f2","182 174 1,1 7873ebcd","183 174 1,1 75efe288","184 174 1,1 daef72ef","185 174 1,1 d5bc3fba","186 174 1,1 480de14f","187 174 1,1 d5c67c16","188 174 1,1 4f6ea57e","189 174 1,1 5ece4c3a","190 174 1,1 e388eefd","191 174 1,1 aa8fa7c2","192 174 1,1 e48a9f1a","193 174 1,1 4140c1db","194 174 1,1 9a58af46","195 174 1,1 3ebdac8e","196 174 1,1 d6d6f5b7","197 174 1,1 40503d8e","198 174 1,1 3c485fad","199 174 1,1 56477a46","200 174 1,1 e7bfc2d2","201 174 1,1 011c7ed2","202 174 1,1 025657f3","203 174 1,1 4ed100d2","204 174 1,1 7c4227b7","205 174 1,1 0f6da951","206 174 1,1 423a3188","207 174 1,1 f0f88d4d","208 174 1,1 7b8aaa6c","209 174 1,1 bdbfab39","210 174 1,1 1e6c2aa8","211 174 1,1 e8e2d03f","212 174 1,1 0bb66cc0","213 174 1,1 1f2770d9","214 174 1,1 1e9caba0","215 174 1,1 8ff9abf1","216 174 1,1 e76afae3","217 174 1,1 71eb770b","218 174 1,1 5c04fddc","219 174 1,1 ed90002e","220 174 1,1 4e361bc5","221 174 1,1 750388e6","222 174 1,1 2089dc74","223 174 1,1 7e685277","224 174 1,1 0bcf127c","225 174 1,1 522e7438","226 174 1,1 0fb5777e","227 174 1,1 972ee772","228 174 1,1 8f94c352","229 174 1,1 f9743d40","230 174 1,1 6f09d9f4","231 174 1,1 66fa7616","232 174 1,1 ad81cbd2","233 174 1,1 1120f872","234 174 1,1 caa6e3a8","235 174 1,1 84812fee","236 174 1,1 017bbf91","237 174 1,1 fcf9d7b5","238 174 1,1 6314b12a","239 174 1,1 72260f77","240 174 1,1 039fdc8b"]
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["put",".ari/tasks/fit-1.md","---\ntitle: \"Fits\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nOne line.\nyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n"]
+ok nothing
+["put",".ari/tasks/fit-1.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"fit-1\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"fit-1\"}"]
+ok nothing
+["contextSweep",{"id":"fit-1"},90,240,1]
+ok ["90 144 1,1 eb339e98","91 144 1,1 77588ef3","92 144 1,1 b44719ad","93 144 1,1 88210cfe","94 144 1,1 df5e5285","95 144 1,1 9b378c85","96 144 1,1 cc1b1780","97 144 1,1 2429fe75","98 144 1,1 55579979","99 144 1,1 c8bd6eb4","100 144 1,1 45832371","101 144 1,1 eed17585","102 144 1,1 aae020fb","103 144 1,1 38dad4ec","104 144 1,1 f51e48a3","105 144 1,1 d3f57269","106 144 1,1 887d0ddd","107 144 1,1 e08f9a7f","108 144 1,1 3f61826d","109 144 1,1 026f2089","110 144 1,1 bf101e1b","111 144 1,1 73ef83b8","112 144 1,1 62d7ba77","113 144 1,1 ced11621","114 144 1,1 260720c4","115 144 1,1 e7302735","116 144 1,1 d1359931","117 144 1,1 2aa341e4","118 144 1,1 aadae09c","119 144 1,1 0b5a383b","120 144 1,1 03628c20","121 144 1,1 c4b2be0d","122 144 1,1 07f90676","123 144 1,1 de98f55c","124 144 1,1 929e351c","125 144 1,1 2108a02c","126 144 1,1 e6ea743a","127 144 1,1 5ff789e8","128 144 1,1 3c467abb","129 144 1,1 3a7e2914","130 144 1,1 a7259c51","131 144 1,1 ba763137","132 144 1,1 f30f4e0b","133 144 1,1 6aa5019b","134 144 1,1 fbf30310","135 144 1,1 20fdf23d","136 144 1,1 faa98715","137 144 1,1 39eaac88","138 144 1,1 6cb969b5","139 144 1,1 1aaf5863","140 144 1,1 826fe5bb","141 144 1,1 62b51934","142 144 1,1 2dcf7870","143 144 1,1 06d416f7","144 140 1,1 bd369fba","145 140 1,1 e71c32de","146 140 1,1 e81286f1","147 143 1,1 1702831c","148 143 1,1 52027508","149 143 1,1 da29a7e8","150 143 1,1 688eea50","151 143 1,1 e9277218","152 143 1,1 f1dfb41e","153 143 1,1 a6cb0323","154 143 1,1 ff66c9f8","155 143 1,1 f0b0de90","156 143 1,1 4f64f607","157 143 1,1 26c7bf09","158 143 1,1 67acefa0","159 143 1,1 bcf67682","160 143 1,1 9170fcea","161 143 1,1 d654362f","162 143 1,1 4d3dc714","163 143 1,1 bd063f2f","164 143 1,1 ce0307ac","165 143 1,1 b6335f8b","166 143 1,1 dd687afa","167 143 1,1 43c2897f","168 143 1,1 399279de","169 143 1,1 ada52a94","170 143 1,1 5f9a60ae","171 143 1,1 121db375","172 143 1,1 5c0ffd09","173 143 1,1 b7cd0dec","174 143 1,1 99e9e4db","175 143 1,1 58b12a0d","176 143 1,1 3381f7be","177 174 1,1 22eea93a","178 174 1,1 b2332318","179 174 1,1 1e49fe60","180 174 1,1 b43ffd2c","181 174 1,1 e2108f66","182 174 1,1 0836d526","183 174 1,1 c9a4d125","184 174 1,1 cc524088","185 174 1,1 0c3bb3fc","186 174 1,1 296a79ef","187 174 1,1 05525e87","188 174 1,1 453fd5a2","189 174 1,1 36220769","190 174 1,1 81995731","191 174 1,1 83ad9b02","192 174 1,1 eb32abdf","193 174 1,1 db234ae7","194 174 1,1 4a7081b5","195 174 1,1 b280ffce","196 174 1,1 5eb5c9b1","197 174 1,1 cedfe946","198 174 1,1 de812528","199 174 1,1 55c69e79","200 174 1,1 d10183a5","201 174 1,1 f6bb3a51","202 174 1,1 14dbf331","203 174 1,1 00367735","204 174 1,1 f9a38f3a","205 174 1,1 e52991de","206 174 1,1 b46de40e","207 174 1,1 7029f5fd","208 174 1,1 99240809","209 174 1,1 0bb4b866","210 174 1,1 ee598748","211 174 1,1 c35b8138","212 174 1,1 afd93593","213 174 1,1 3290cc71","214 174 1,1 8f7aafc4","215 174 1,1 7538964c","216 174 1,1 02787685","217 174 1,1 5e1cc9a4","218 174 1,1 8ffec944","219 174 1,1 9d4f4ba0","220 174 1,1 f0c54dab","221 174 1,1 2571a64b","222 174 1,1 8ffb585a","223 174 1,1 1cca16f8","224 174 1,1 925cfddc","225 174 1,1 ed714675","226 174 1,1 1b7f6dbf","227 174 1,1 ebe38ff2","228 174 1,1 e4905f6d","229 174 1,1 8151fb6e","230 174 1,1 a3354227","231 174 1,1 b77ff3fb","232 174 1,1 b0d68b20","233 174 1,1 8b7d450f","234 174 1,1 2fcc0f90","235 174 1,1 de129026","236 174 1,1 c863bec7","237 174 1,1 139d7f31","238 174 1,1 3d6c8109","239 174 1,1 87630bf6","240 174 1,1 138e0df0"]
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["put",".ari/tasks/fit-2.md","---\ntitle: \"Fits\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nOne line.\nyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n"]
+ok nothing
+["put",".ari/tasks/fit-2.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"fit-2\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"fit-2\"}"]
+ok nothing
+["contextSweep",{"id":"fit-2"},90,240,1]
+ok ["90 144 1,1 e16ba713","91 144 1,1 a2be9e4f","92 144 1,1 cc71a7dc","93 144 1,1 c05f1271","94 144 1,1 6d1e77e1","95 144 1,1 bcd40435","96 144 1,1 cb6debb0","97 144 1,1 16a3b840","98 144 1,1 2c441d7d","99 144 1,1 fff15cd3","100 144 1,1 4c1c859e","101 144 1,1 179617e8","102 144 1,1 343a50eb","103 144 1,1 180d12ee","104 144 1,1 28259dc6","105 144 1,1 bdd09f59","106 144 1,1 828caf64","107 144 1,1 8b8587b1","108 144 1,1 baf55154","109 144 1,1 82923acb","110 144 1,1 f3ca5b83","111 144 1,1 824d2bc0","112 144 1,1 7da5eddc","113 144 1,1 c52c10f4","114 144 1,1 58d29107","115 144 1,1 eef978c2","116 144 1,1 c551fd15","117 144 1,1 0b84528c","118 144 1,1 0b5e514a","119 144 1,1 0c2dc022","120 144 1,1 d4f21fb9","121 144 1,1 b6eb7a62","122 144 1,1 e52ac49a","123 144 1,1 f6afc06c","124 144 1,1 6ca63d99","125 144 1,1 5213c2ba","126 144 1,1 9b694e24","127 144 1,1 5467e85b","128 144 1,1 aa1d6984","129 144 1,1 1b2e2f6c","130 144 1,1 37078b0f","131 144 1,1 761331b7","132 144 1,1 7f56f815","133 144 1,1 b737e0c8","134 144 1,1 56efa2aa","135 144 1,1 8816aa54","136 144 1,1 1f8b157a","137 144 1,1 7ba06ef8","138 144 1,1 dfa36fb9","139 144 1,1 ca9ef3fc","140 144 1,1 0f5ceff1","141 144 1,1 c7318968","142 144 1,1 2a73c0b7","143 144 1,1 3922ab11","144 140 1,1 2406d337","145 140 1,1 d86a0f43","146 140 1,1 cef2c37b","147 143 1,1 8f8dc428","148 143 1,1 21fb82d8","149 143 1,1 9631e250","150 143 1,1 0b349ea2","151 143 1,1 bcb7ca7f","152 143 1,1 1d0676df","153 143 1,1 86ca122e","154 143 1,1 ba617b23","155 143 1,1 66ce5e3b","156 143 1,1 8b072396","157 143 1,1 0f54213f","158 143 1,1 709deb8b","159 143 1,1 973b3b2f","160 143 1,1 b42a9c38","161 143 1,1 cbab1120","162 143 1,1 a145c4ec","163 143 1,1 4e534a32","164 143 1,1 e7f76612","165 143 1,1 8cebce0b","166 143 1,1 0ad38745","167 143 1,1 5b22d5fe","168 143 1,1 fb193df4","169 143 1,1 39964c5b","170 143 1,1 a676cdc3","171 143 1,1 228d6ea2","172 143 1,1 7e88786a","173 143 1,1 396770c8","174 143 1,1 5fccd46d","175 143 1,1 5f4c9ddc","176 143 1,1 d1c1a912","177 143 1,1 f774ded3","178 174 1,1 186bd875","179 174 1,1 9d712714","180 174 1,1 9362d6f0","181 174 1,1 25bb3468","182 174 1,1 7edfb13b","183 174 1,1 072c6028","184 174 1,1 a63b3647","185 174 1,1 9ca3c1e8","186 174 1,1 b3e71d95","187 174 1,1 1c683e22","188 174 1,1 1c8f6a22","189 174 1,1 6e420412","190 174 1,1 6302755e","191 174 1,1 ad6916dc","192 174 1,1 8624b0c6","193 174 1,1 f2705d27","194 174 1,1 c6fbfb13","195 174 1,1 a9633a2c","196 174 1,1 e97c720e","197 174 1,1 67ec03ca","198 174 1,1 2b394ab7","199 174 1,1 f9d32ef8","200 174 1,1 668ad898","201 174 1,1 7e2c983a","202 174 1,1 5a71f8e9","203 174 1,1 79f98dec","204 174 1,1 5e24268a","205 174 1,1 7e38cfb7","206 174 1,1 f61bf66d","207 174 1,1 ecb5778d","208 174 1,1 4f7e72d4","209 174 1,1 4f17ee27","210 174 1,1 1f8bab6d","211 174 1,1 e5c16c92","212 174 1,1 c52a8fa5","213 174 1,1 9d8c2bbb","214 174 1,1 8748b193","215 174 1,1 800b6002","216 174 1,1 233a81b5","217 174 1,1 8e4abb23","218 174 1,1 dc465649","219 174 1,1 0991011f","220 174 1,1 eaa7ac00","221 174 1,1 60f0be4c","222 174 1,1 72a424d6","223 174 1,1 a90590fd","224 174 1,1 0757ca44","225 174 1,1 0782acd8","226 174 1,1 8dd9bb65","227 174 1,1 63d09abe","228 174 1,1 8cd3976f","229 174 1,1 dba2d2db","230 174 1,1 7f1f2f69","231 174 1,1 c4b71cc0","232 174 1,1 2080069b","233 174 1,1 c41a2fb8","234 174 1,1 2daefa68","235 174 1,1 4cd179d5","236 174 1,1 7831282f","237 174 1,1 a53ef528","238 174 1,1 65893c46","239 174 1,1 5e37c7ee","240 174 1,1 d94ad55b"]
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["put",".ari/tasks/fit-3.md","---\ntitle: \"Fits\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nOne line.\nyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\n"]
+ok nothing
+["put",".ari/tasks/fit-3.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"fit-3\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"fit-3\"}"]
+ok nothing
+["contextSweep",{"id":"fit-3"},90,240,1]
+ok ["90 144 1,1 95c846b7","91 144 1,1 5b73a9ea","92 144 1,1 5ab3891b","93 144 1,1 613ec1d5","94 144 1,1 822901af","95 144 1,1 e9927e59","96 144 1,1 4c358294","97 144 1,1 ef6cdaed","98 144 1,1 042a86ca","99 144 1,1 99c02678","100 144 1,1 29a025f8","101 144 1,1 f664446f","102 144 1,1 5145313d","103 144 1,1 8d7bf4ae","104 144 1,1 b3deeae9","105 144 1,1 fa1b4f46","106 144 1,1 fdb0e008","107 144 1,1 7f2da43b","108 144 1,1 1f612625","109 144 1,1 5c598944","110 144 1,1 86ac25b3","111 144 1,1 775f33ed","112 144 1,1 3fe3a387","113 144 1,1 a07e7b5c","114 144 1,1 ac225a4e","115 144 1,1 18542dbe","116 144 1,1 a7fde0c0","117 144 1,1 0c17f39a","118 144 1,1 b77c094f","119 144 1,1 0f838111","120 144 1,1 f8c38f1f","121 144 1,1 5d20da05","122 144 1,1 55e77cd5","123 144 1,1 933216c1","124 144 1,1 710c94f5","125 144 1,1 fa9ab3d0","126 144 1,1 c9fdef8c","127 144 1,1 25a1eeb6","128 144 1,1 e7013bfa","129 144 1,1 8a6575c2","130 144 1,1 cf286b1d","131 144 1,1 f0e9321c","132 144 1,1 b016ae41","133 144 1,1 27b84d72","134 144 1,1 dc34c6c5","135 144 1,1 e12396ee","136 144 1,1 0d3f7ffe","137 144 1,1 81c082a9","138 144 1,1 437c2972","139 144 1,1 3f7aa034","140 144 1,1 e7d42c0f","141 144 1,1 eac685c8","142 144 1,1 e053d525","143 144 1,1 46d5c514","144 140 1,1 e9be50cf","145 140 1,1 13513ff6","146 140 1,1 b49366ad","147 143 1,1 1523f8fa","148 143 1,1 f0a9765b","149 143 1,1 c462d6b6","150 143 1,1 468544e8","151 143 1,1 0fcd6857","152 143 1,1 67504dd2","153 143 1,1 dbf2e237","154 143 1,1 501cec3c","155 143 1,1 b0967ddc","156 143 1,1 b78c653e","157 143 1,1 338d4137","158 143 1,1 6b148775","159 143 1,1 b7707afa","160 143 1,1 8cb227fb","161 143 1,1 d45564d2","162 143 1,1 5d8bf296","163 143 1,1 7bceba5d","164 143 1,1 6c47f6c0","165 143 1,1 36eea3fc","166 143 1,1 c530dcb9","167 143 1,1 b0647a9e","168 143 1,1 06f3ea8f","169 143 1,1 112babdb","170 143 1,1 8792cbed","171 143 1,1 2cb1e9ac","172 143 1,1 ba923b30","173 143 1,1 5358dbc6","174 143 1,1 36432504","175 143 1,1 2d0ce4e5","176 143 1,1 3d0a4304","177 143 1,1 a7903e25","178 174 1,1 d282ed4d","179 174 1,1 2c161be1","180 174 1,1 a3cb729f","181 174 1,1 fa09243a","182 174 1,1 a957abe6","183 174 1,1 4cf66736","184 174 1,1 471a5039","185 174 1,1 621bed87","186 174 1,1 c3cb7848","187 174 1,1 77e6ee8b","188 174 1,1 840790fc","189 174 1,1 2e21a3a9","190 174 1,1 ab2cb95a","191 174 1,1 f6efe089","192 174 1,1 6ba1c606","193 174 1,1 6148c6f3","194 174 1,1 749e18ae","195 174 1,1 444e9f8f","196 174 1,1 09921b1b","197 174 1,1 3676331d","198 174 1,1 9f7c1046","199 174 1,1 a87566c7","200 174 1,1 174d928c","201 174 1,1 b2cbcaf6","202 174 1,1 e016fe13","203 174 1,1 35cb3df7","204 174 1,1 53a969d5","205 174 1,1 5ae5b37d","206 174 1,1 8fa91bde","207 174 1,1 81a59376","208 174 1,1 7c3bede1","209 174 1,1 ee3826c2","210 174 1,1 94ef2069","211 174 1,1 5c81ad33","212 174 1,1 44326695","213 174 1,1 a9335a9f","214 174 1,1 bbc01b86","215 174 1,1 19446ce8","216 174 1,1 6a8f4b4e","217 174 1,1 fe191d9e","218 174 1,1 77004b59","219 174 1,1 584e5094","220 174 1,1 15fa6300","221 174 1,1 7c92c601","222 174 1,1 fc4b142a","223 174 1,1 babc5933","224 174 1,1 5788d76e","225 174 1,1 da3b901d","226 174 1,1 087c8133","227 174 1,1 c0b14e7f","228 174 1,1 f0b80edf","229 174 1,1 7f7f432d","230 174 1,1 0c8888e9","231 174 1,1 d1df84d4","232 174 1,1 1cad1dc8","233 174 1,1 c1debab7","234 174 1,1 6a6908c0","235 174 1,1 c19f98cf","236 174 1,1 650f2f01","237 174 1,1 3ec59e84","238 174 1,1 2449e09b","239 174 1,1 aa0cf373","240 174 1,1 4d168499"]
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |

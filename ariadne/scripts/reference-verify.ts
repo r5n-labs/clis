@@ -244,7 +244,8 @@ function commands(): string {
   const program = ["bun", "--no-env-file", "--config=/dev/null", "--preload", NO_NETWORK, join(sourceRoot, "cli.ts")];
   const texts = calls.map((words) => {
     const cwd = join(process.cwd(), directory);
-    const { exitCode, stderr, stdout } = Bun.spawnSync([...program, "verify", ...words], { cwd });
+    const env = { ...process.env, ARI_UPDATE_CHECK: "0" };
+    const { exitCode, stderr, stdout } = Bun.spawnSync([...program, "verify", ...words], { cwd, env });
     return `verify ${words.join(" ")}\nexit ${exitCode}\n${stdout}--- stderr\n${unframed(stderr.toString())}`;
   });
   return withoutMachine(plain(texts.join("\n")));

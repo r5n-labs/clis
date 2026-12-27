@@ -33,6 +33,8 @@ scratch=$(mktemp -d "${TMPDIR:-/tmp}/ariadne launcher.XXXXXX")
 systems=$(mktemp -d "${TMPDIR:-/tmp}/ariadne-systems.XXXXXX")
 trap 'rm -rf "$scratch" "$systems"' EXIT
 trap 'exit 1' HUP INT TERM
+mkdir "$scratch/home"
+export HOME="$scratch/home"
 
 failures=0
 fail() {

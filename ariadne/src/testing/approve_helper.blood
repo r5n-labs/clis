@@ -1,0 +1,27 @@
+namespace ariadne
+
+/// Runs `ari approve` in the project `args[0]` for the person at the terminal. Behind it stand `--accept` or `--answer`,
+/// each with its text, `--revoke` or the name of a task. The variable of the stand-in says whether the machine has a
+/// dialog; it never opens the real one.
+priv fn help_with_approve(args: [str]) -> u8 needs { TrustPrompt } fails { clikit.Fault } {
+    let flags = ApproveFlags {}
+    let task: Option<str> = .None
+    let at: u64 = 1
+    while at < args.len {
+        let word = args[at]
+        if word == "--revoke" {
+            flags.config = true
+            flags.revoke = true
+        } else if word.starts_with("--") {
+            at += 1
+            if word == "--accept" { flags.accept = .Some(args[at].clone()) } else { flags.answer = .Some(args[at].clone()) }
+        } else {
+            task = .Some(word.clone())
+        }
+        at += 1
+    }
+    let owners: Map<str, u32> = Map.new()
+    let outcome = provide { clikit.Sys.Fixed(args[0].clone(), clikit.Sys.euid(), owners), LocalWarnings.Once, Progress.Quiet, Presence.StandIn } { run_approve(flags, task, false)? }
+    print_line(outcome.text)
+    outcome.code
+}

@@ -1,15 +1,16 @@
 import { join } from "node:path";
 import { atTerminal, browsed, browserQueries, type Scripted, takeQuestions } from "./reference-browser";
+import { doctorActs } from "./reference-doctor";
 import type { Act } from "./reference-guard";
 import { importActs, importNames, ownEnvironment } from "./reference-import";
 import { checkout, inputFile, loadSource, type Query } from "./reference-kit";
 import { stepsQuery } from "./reference-memory";
 
 type Asked = { flags: Record<string, unknown>; json: boolean; operands: string[] };
-type Described = { commands: unknown[]; options: { default?: unknown }[]; passthrough: boolean; path: string };
+export type Described = { commands: unknown[]; options: { default?: unknown }[]; passthrough: boolean; path: string };
 type Failure = Error & { _tag?: string; exitCode?: number; hint?: string };
 type Surroundings = { env?: Record<string, string>; in?: string; tty?: boolean };
-type Told = { code: number; err: string; out: string };
+export type Told = { code: number; err: string; out: string };
 
 const STATE = ".git/ari";
 const KEPT = ["journal", "local", "locks", "sleep", "snapshots"].map((place) => `${STATE}/${place}`);
@@ -42,8 +43,9 @@ export async function told(run: () => Promise<number>): Promise<Told> {
   const [out, err]: [string[], string[]] = [[], []];
   const { stderr, stdout } = process;
   const [writeOut, writeErr] = [stdout.write, stderr.write];
-  stdout.write = (text: string | Uint8Array) => out.push(String(text)) > 0;
-  stderr.write = (text: string | Uint8Array) => err.push(String(text)) > 0;
+  const words = (text: string | Uint8Array): string => (typeof text === "string" ? text : Buffer.from(text).toString());
+  stdout.write = (text: string | Uint8Array) => out.push(words(text)) > 0;
+  stderr.write = (text: string | Uint8Array) => err.push(words(text)) > 0;
   try {
     return { code: await run(), err: err.join(""), out: out.join("") };
   } finally {
@@ -78,8 +80,10 @@ export async function memoryCommandActs(root: string): Promise<Record<string, Ac
       process.env = environment;
     }
   };
+  const { doctor } = await doctorActs();
   return {
     ...(await importActs(root)),
+    doctor: (...args) => doctor?.(root, ...args),
     ari: (asked: Surroundings, ...argv: string[]) =>
       surrounded(asked, async () => {
         const run = () => told(() => cli.run(argv));

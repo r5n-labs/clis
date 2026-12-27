@@ -82,7 +82,7 @@ priv fn thrown_event_story(seed: u64, count: u64) -> Vec<std.json.Value> fails {
 
 @timeout(ms: 3600000)
 test "event: thrown events of all agents are answered as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("hook-thrown")?
         let t = std.r#test.TempDir.with_prefix("ariadne-thrown-events")?
         defer std.r#test.TempDir.close_quiet(move t)

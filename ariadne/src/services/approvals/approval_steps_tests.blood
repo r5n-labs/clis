@@ -93,7 +93,7 @@ priv fn proposal_shown(proposal: DecisionProposal) -> std.json.Value {
     parse_js(serialise_proposal(proposal)) ?? .Null
 }
 
-priv fn told_proposals(root: str) -> std.json.Value needs { Workflow } fails { clikit.Fault } {
+priv fn told_proposals(root: str) -> std.json.Value needs { Storied } fails { clikit.Fault } {
     let listing = read_proposals(root)?
     let (all, stale, warnings, of): (Vec<std.json.Value>, Vec<std.json.Value>, Vec<str>, Vec<(str, std.json.Value)>) = ([], [], [], [])
     for proposal in listing.proposals {
@@ -115,7 +115,7 @@ priv fn told_proposals(root: str) -> std.json.Value needs { Workflow } fails { c
 
 /// Who signs the decision about the task `id` in the step `decide`: `alone` nobody, `signed` the user, and `shown`
 /// the user, but only what was shown.
-priv fn step_signing(root: str, id: str, how: str, kept: Option<str>) -> Signing needs { Workflow } fails { clikit.Fault } {
+priv fn step_signing(root: str, id: str, how: str, kept: Option<str>) -> Signing needs { Storied } fails { clikit.Fault } {
     if how == "alone" { return .Nobody }
     let .Some(signer) = decision_signer(root, id)? else { return .Nobody }
     if how == "shown" {
@@ -126,7 +126,7 @@ priv fn step_signing(root: str, id: str, how: str, kept: Option<str>) -> Signing
 }
 
 /// The steps of `approvalActs` in `scripts/reference-approvals.ts`; `.None` when TypeScript returns nothing.
-priv fn approval_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
+priv fn approval_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
     let a = text_at(args, 0)
     match name {
         "alter" => {

@@ -15,7 +15,7 @@ priv const AGENT_STAND_INS: [(str, str); 16] = [
     ("killed", "#!/bin/sh\necho 6.0.0; kill -9 $$$$\n"),
     ("complaining", "#!/bin/sh\necho 7.0.0 >&2\n"),
     ("reading", "#!/bin/sh\nread -r word || echo \"no input\"\n"),
-    ("surroundings", "#!/bin/sh\necho \"$${GIT_DIR-none} $${ARI_RUN-none} $${STAND_IN_SECRET-none} $${GIT_CONFIG_NOSYSTEM-none} $${HOME-none} $${TMPDIR-none}\"\n"),
+    ("surroundings", "#!/bin/sh\necho \"$${GIT_DIR-none} $${ARI_RUN-none} $${STAND_IN_SECRET-none} $${GIT_CONFIG_NOSYSTEM-none} $${HOME-none} $${TMPDIR+set}\"\n"),
     ("no-reader", "#!/no/such/reader\n"),
     ("unmarked", "echo 8.0.0\n"),
 ]
@@ -123,6 +123,20 @@ test "agents: several programs are asked at the same time, and none waits for an
         provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
             assert told_versions(paths, SHORT_LIMIT_MS)? == [.Some("a"), .Some("b"), .None, .Some("long"), .None, .None, .Some("last"), .None]
             assert told_versions([], SHORT_LIMIT_MS)?.is_empty()
+        }
+    }
+}
+
+test "agents: programs that never answer share one time limit" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-detect")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let paths = put_answering(dir, [LONG_SLEEP.clone(), LONG_SLEEP.clone(), LONG_SLEEP.clone(), LONG_SLEEP.clone()])?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let started_ns = std.sys.Clock.now()
+            assert told_versions(paths, SHORT_LIMIT_MS)? == [.None, .None, .None, .None]
+            assert (std.sys.Clock.now() - started_ns) / NS_PER_MS < 3 * SHORT_LIMIT_MS
         }
     }
 }

@@ -1,0 +1,44 @@
+namespace ariadne
+
+/// What removes the parts of ari 0.7.
+priv const LEGACY_UNINSTALL: str = "ari uninstall --mcp --skills"
+
+/// `RETIRED_COMMANDS`: the commands that ari no longer has, with what does their work now. An empty hint names the
+/// replacement only.
+priv const RETIRED_COMMANDS: [(str, str, str); 30] = [
+    ("mcp", LEGACY_UNINSTALL, "The ari CLI now covers every tool of the MCP server. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 registered here, and add \"--scope user\" for your home directory. A server you added to Claude Code yourself goes with \"claude mcp remove --scope user ari\"."),
+    ("skills", LEGACY_UNINSTALL, "ari's hooks and its AGENTS.md block now carry what the skills taught. Run \"ari uninstall --mcp --skills\" to remove what ari 0.7 installed here, and add \"--scope user\" for your home directory."),
+    ("setup", "ari install", "Run \"ari install\" to set ari up, then tune testGlobs, regression.setup and checkTimeoutSeconds as the README's \"Tuning ari to a repository\" section describes. \"ari uninstall --skills\" removes the ariadne-setup skill that ari 0.7 installed."),
+    ("new", "ari task --new <title>", ""),
+    ("list", "ari task", ""),
+    ("show", "ari task <id>", ""),
+    ("ready", "ari task <id> --ready", ""),
+    ("start", "ari task <id> --start", ""),
+    ("block", "ari task <id> --block <question>", ""),
+    ("resolve", "ari approve <id> --answer <text>", "A person answers a blocked task with \"ari approve <id> --answer <text>\"."),
+    ("amend", "ari approve <id> --contract --reason <text>", "A person accepts a changed contract with \"ari approve <id> --contract --reason <text>\"."),
+    ("trust", "ari approve --config", "A person reviews and trusts the configured commands with \"ari approve --config\"; \"--revoke\" removes the record."),
+    ("init", "ari install", "Run \"ari install\" instead. It creates .ari/ and the AGENTS.md block when they are missing; \"--agent <names> --hooks\" replaces \"--agents <names>\"."),
+    ("hooks install", "ari install --agent <name> --hooks", "Run \"ari install --agent <name> --hooks\" instead, or \"ari install --git-hooks\" for git."),
+    ("hooks uninstall", "ari uninstall --agent <name> --hooks", "A person removes hooks with \"ari uninstall --agent <name> --hooks\", or \"--git-hooks\" for git."),
+    ("hooks list", "ari install --dry-run", "Run \"ari install --dry-run --json\" in the repository instead; its \"agents\" and \"gitHooks\" fields list every hook integration and whether it is installed."),
+    ("hooks", "ari install", ""),
+    ("agents detect", "ari install --dry-run", "Run \"ari install --dry-run --json\" in a repository instead; its \"agents\" field lists each agent's binary, version and hooks."),
+    ("knowledge list", "ari memory", ""),
+    ("knowledge search", "ari memory --search <words>", ""),
+    ("knowledge show", "ari memory <id>", ""),
+    ("knowledge archive", "ari memory <id> --archive", ""),
+    ("knowledge restore", "ari memory <id> --unarchive", ""),
+    ("knowledge", "ari memory", ""),
+    ("snapshot list", "ari memory --snapshots", ""),
+    ("snapshot show", "ari memory --snapshots <id>", ""),
+    ("snapshot restore", "ari memory --restore <id>", "A person restores a snapshot with \"ari memory --restore <id>\"."),
+    ("snapshot", "ari memory --snapshot", ""),
+    ("sleep", "ari memory --sleep", "Run \"ari memory --sleep\" with the same options instead, for example \"ari memory --sleep --undo\"."),
+    ("replay", "ari verify --replay", ""),
+]
+
+/// The removed commands for `clikit`.
+priv fn retired_commands() -> Vec<clikit.Retired> {
+    RETIRED_COMMANDS.to_vec().map({ one => clikit.Retired { path: one.0.clone(), replacement: one.1.clone(), hint: one.2.clone() } })
+}

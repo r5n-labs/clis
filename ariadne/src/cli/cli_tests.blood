@@ -29,7 +29,7 @@ priv fn filled_lines(text: str) -> Vec<str> {
     out
 }
 
-test "cli: every line of the help is one of the TypeScript help, in its order" {
+test "cli: every line of the help is one of the TypeScript help, in its order, but how many commands it hides" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-cli")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -42,6 +42,7 @@ test "cli: every line of the help is one of the TypeScript help, in its order" {
             let parts: Vec<str> = if call.contains("--json") { ["\"exitCodes\"", "\"options\"", "\"alias\": \"-j\""] } else { ["Usage:", "--json", "Exit codes"] }
             for part in parts { assert mine.contains(part) }
             for line in filled_lines(mine) {
+                if line.starts_with("Run $PROGRAM $HELP_WORD --all") { continue }
                 while at < theirs.len() && theirs[at] != line && theirs[at] != "$line," { at += 1 }
                 if at == theirs.len() { std.sys.Stdio.eprintln("TypeScript has no `$line` there") }
                 assert at < theirs.len()
@@ -52,13 +53,16 @@ test "cli: every line of the help is one of the TypeScript help, in its order" {
     }
 }
 
-test "cli: a command is refused with exit 1 and never answered as if it were done" {
+test "cli: a command that this build lacks is refused with exit 1 and never answered as if it were done" {
     provide { std.sys.Host } {
+        let lacking = EVERY_COMMAND.to_vec().filter({ name => !ari_commands().any({ command => command.name == name }) })
+        if lacking.is_empty() { return }
+        let name = lacking[0].clone()
         let t = std.r#test.TempDir.with_prefix("ariadne-cli")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let text = ari_transcript(["task"], t.path())?
-        assert text.starts_with("exit 1\n--- stderr\nerror: This build of ari cannot answer \"task\"")
-        let document = ari_transcript(["task", "--json"], t.path())?
+        let text = ari_transcript([name.clone()], t.path())?
+        assert text.starts_with("exit 1\n--- stderr\nerror: This build of ari cannot answer \"$name\"")
+        let document = ari_transcript([name.clone(), "--json"], t.path())?
         assert document.starts_with("exit 1\n{\n  \"error\": {\n    \"_tag\": \"Exit\",")
     }
 }

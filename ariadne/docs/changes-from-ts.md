@@ -11,6 +11,8 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | Below `caused by:` stands the hint of that cause | it is left out | a failure of `clikit` keeps the messages of its causes, as the JSON document of both versions does; the hint of the failure itself is shown |
 | A warning of `ari update` stands in a frame on stdout, and with `--json` on stderr | on a plain line on stderr in both cases, as the other warnings of ari | stdout holds the answer alone |
 | Every command | `ari` answers `--version`, `--help` and the commands that its help lists, and refuses all other words with exit 1 | the commands arrive with later slices; a refusal is better than an answer that is not true |
+| `--help` or `--json` twice behind a command that stands behind `--`, as in `ari -- agents --help --no-json --json` | the help, or the refusal of an unknown command, comes first, where TypeScript says that the option can only be provided once; a command that would run is refused by both | cli-core only meets it while it reads the words a second time, and nothing runs in either case |
+| A word that is no option, such as `---x`, given twice: `-----x can only be provided once` | `Unknown option: ---x`, as when it is given once | the message of TypeScript shows a word that nobody typed; both exit with 2 |
 
 ## Signals and programs
 
@@ -54,7 +56,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A line of the journal, a record in an earlier commit or a state file such as the receipts of an installation may hold half a surrogate pair | it is read with U+FFFD in its place | such a file is no JSON for a strict reader, and ari would count or undo less without a word |
 | On macOS, a path in another case or another normal form gets the stored spelling from the system, also below a directory that may be entered but not listed | ari looks the name up in the listing of its directory, so below such a directory it keeps the spelling that was given, and also for a file with two names in one directory that differ only in letters such as `I` and `ı` | Blood has no call that names an open file |
 | On macOS, `/.vol/<device>/<inode>` becomes the path of the file | it stays as it is | no call tells ari the path of an inode |
-| A settings file, `AGENTS.md` or the configuration may hold bytes that are not UTF-8; an installation or a removal writes U+FFFD over them | the file is refused and stays as it is: `<file> is not UTF-8 text` | the file belongs to the user, and what stood there would be lost |
+| A settings file, `AGENTS.md` or the configuration may hold bytes that are not UTF-8; an installation or a removal writes U+FFFD over them, and a removal of named hooks that finds nothing of ari there answers `unchanged` | the file is refused and stays as it is: `<file> is not UTF-8 text`. A removal of everything passes over such a file when it holds nothing of ari | the file belongs to the user, and what stood there would be lost |
 
 ## Agents and runs
 
@@ -94,6 +96,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | A manifest of the user install that cannot be understood is told with the words of Bun or of its schema: `cannot be read: JSON Parse error: Expected '}'` | with words of ari: `cannot be read: The file is not valid JSON`, `cannot be read: schema must be a number` | the words belong to the engine and to a library |
+| `ari doctor` names worktrees without a lease in the order in which the system lists the directory | in the order of their names | the first one stands in the command of the hint, so the same state gives the same hint |
 | Colours have as many shades as the variables of the terminal promise | they are those of its own palette, with the codes that TypeScript uses when it cannot tell | a person has set that palette, and it is there in every terminal |
 | A name with a lone flag letter, a soft hyphen, half of a Korean syllable or a selector that has nothing to select takes the cells that Bun counts | it takes those that Blood counts, so its column may be moved by one or two cells | both follow the tables of Unicode, which leave these cases open |
 
@@ -143,7 +146,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | The payload of an event may be in UTF-16 behind its byte order mark | it is no JSON, so an edit and a command are denied and any other event goes on with a warning | ari reads UTF-8; no agent writes anything else |
 | The journal keeps the first 500 UTF-16 units of a command, and the brief of a session the first 59 of the reason for a snapshot, also when the last one is half a character | such a character is left out as a whole | texts are UTF-8 in Blood |
 | Lists and tables in the `config.toml` of Codex may lie in each other as deep as memory allows | with more than 64 levels ari says that it cannot tell whether Codex trusts the project | the limit of Blood's reader; ari never takes a project as trusted in settings that it cannot read |
-| A time in `~/.ari/seen.json` or `~/.ari/notices.json` may have any form that `Date.parse` takes, and a list counts as an object | only a time as ari writes it counts, and only an object, so ari shows the notice again and writes the file anew | only a file that somebody edited is concerned |
+| A time in `~/.ari/seen.json` or `~/.ari/notices.json` may have any form that `Date.parse` takes, and a list counts as an object | only a time as ari writes it counts, and only an object, so ari shows the notice again and writes the file anew, and `ari doctor` says until then that this agent never ran its hook | only a file that somebody edited is concerned |
 | A setting `-0` is not the `0` that a receipt records, so it stays when ari takes its settings out | they are the same number, so it goes | JSON that ari writes has no `-0`; ari records only `false` today, so no file of it is concerned |
 
 ## Knowledge and context
@@ -152,6 +155,9 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | A score adds up logarithms of the C library, which are wrong in the last bit for about one number in two thousand, and not for the same ones on macOS and Linux | each logarithm is rounded correctly | the same search gives the same order on every system; no difference in order or score showed in 230,000 generated steps |
 | `ari context --budget` takes any whole number, `1e21` too | at most 9,007,199,254,740,991 tokens; more is refused with exit code 2 | the number is printed in the answer and in the text, and above this limit it could not be kept exactly |
+| `ari approve <id> --answer <text>` records the answer alone as a decision, which `knowledge.maxEntryBytes` limits | the decision is the question, an empty line and `Answer: <text>`, and its id comes from the words of the question; the limit still counts the answer only, so an entry can be longer than `knowledge.maxEntryBytes` | a decision such as "yup" tells nobody what was decided, and a person cannot shorten what an agent asked |
+| | the characters of the question that nobody sees are written out, such as `\u001b`, and private data and local knowledge that got into the record by hand or became local after the block are taken out | the question is data of an agent, and the entry is committed |
+| The same answer to the same question of a task becomes a second entry | the active decision that holds both stays the only one; one that holds only the answer, as earlier versions wrote it, gets the question and keeps its id, scope and date. Another answer to the same question becomes an entry of its own, as before | one decision stands once in the knowledge |
 
 ## Sleep
 
@@ -172,6 +178,14 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
 | When ari may list the memory directory but not look at its files, it finds no files and says that there is nothing to import | refused: `ari cannot read Claude Code's memory directory <path> (EACCES: permission denied, lstat '<file>')` | the files are there, and nobody would hear of them |
+
+## The menu
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `ari --interactive` puts its name into a coloured box, the suggestions into a frame, and draws a line in front of everything, all on stdout | the name, the suggestions as the help shows them, and the good-bye are plain lines on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what the commands answer |
+
+Its lists look like those of the browser below.
 
 ## Browsing the memory
 
@@ -240,6 +254,9 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | `Skipped the proposal file <name>: JSON Parse error: <words>` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
 | A signal while the proposal of a recorded decision is put away ends ari at once | ari says that it was interrupted and ends with the code of the signal; the decision stands, and its proposal shows as stale | a failed clean-up is only a warning, but an interruption must not be taken for one |
 | The list of what waits for a person holds every blocked task | a question of a task that is done on the default branch (`refs/remotes/origin/HEAD`) is left out; `ari approve <id> --answer` still answers it, and when ari cannot tell, the question is shown | the branch of a merged task keeps its last state, so a clone with several working trees went on asking what nobody has to answer |
+| Enter with nothing ticked in the form of `ari approve` says "Please select at least one option." and explains Space and Enter in place of the line with the keys | it says "Pick at least one decision, or press Esc to record nothing", and the keys stay below it | who wants to record nothing looks for the way out |
+| A tab in a question of the form stands as a tab | it stands as two spaces | the width of a tab depends on the place where it starts, so a line with one could leave the frame |
+| The description of a decision in the form is cut after 99 UTF-16 units, also inside a character | it is cut in front of that character | half a character is not text |
 
 ## Presence
 

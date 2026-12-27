@@ -1,5 +1,8 @@
 namespace ariadne
 
+/// What a story of the query `tasks` needs, whose steps may be whole commands: some of those read standard input.
+priv bundle Storied = { Workflow, std.os.Libc }
+
 priv const TASK_PLACES: [str; 2] = [".ari", STATE_PLACE]
 priv const DURATION_MARKS: [str; 3] = ["durationMs\":", "durationMs\\\":", "timed out after "]
 /// The sample that a contract of the TypeScript tests holds. No file holds it in one piece.
@@ -87,7 +90,7 @@ priv fn task_filter_of(v: std.json.Value) -> TaskFilter {
 }
 
 /// Starts the task `id` whatever else has changed, as the step `begin` of the query `tasks`.
-priv fn begin_task(root: str, state: str, id: str) needs { Workflow } fails { clikit.Fault } {
+priv fn begin_task(root: str, state: str, id: str) needs { Storied } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let stored = read_task(root, id, config)?
     let contract = stored.task.contract
@@ -101,7 +104,7 @@ priv fn begin_task(root: str, state: str, id: str) needs { Workflow } fails { cl
 
 /// What Blood gives for the step `name` of the query `tasks` in the project `root`: a step of its own, or one
 /// of `loop_act`.
-priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
+priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
     let (state, a, b) = (join_path(root, STATE_PLACE), text_at(args, 0), text_at(args, 1))
     .Some(match name {
         "addNote" => told_task(note_on_task(root, a, args[1].as_bool() ?? false)?),
@@ -162,6 +165,7 @@ priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
             return .None
         },
         "read" | "review" | "reviewTask" | "turns" => review_act(root, name, args)?,
+        "ari" | "pictured" | "usage" => return deciding_act(root, name, args)?,
         "accept" | "choiceOf" | "choose" | "holder" | "inbox" | "proposed" | "refusal" => return inbox_act(root, name, args)?,
         "alter" | "decidable" | "decide" | "proposals" | "rehearse" | "sameState" | "settleProposal" | "show" | "withdrawProposals" | "writeProposal" => return approval_act(root, name, args)?,
         "hook" | "own" | "owned" | "register" => return hook_act(root, name, args)?,
@@ -231,7 +235,7 @@ priv fn task_changes(before: [(str, str)], after: [(str, str)]) -> Vec<str> {
 /// The lines of the query `tasks` for `steps`: each step, what Blood gives and the files of ari that it
 /// changes. The step `at` sets the time, `run` the run that ari believes to be in, and `in` the worktree beside
 /// `root` for the steps after it. The step `vars` adds to the variables of ari.
-priv fn task_lines(root: str, steps: [std.json.Value]) -> Vec<str> needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
+priv fn task_lines(root: str, steps: [std.json.Value]) -> Vec<str> needs { Storied } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
     let lines: Vec<str> = []
     let time = std.time.parse_rfc3339(FIRST_TIME)?
     let run: Option<str> = .None

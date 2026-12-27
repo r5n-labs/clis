@@ -45,6 +45,7 @@ priv struct SeatState {
     frame: str = ""
     is_open: bool = false
     has_answered: bool = false
+    asked: SeatQuestion = SeatQuestion {}
     next: u64 = 0
 }
 
@@ -54,6 +55,7 @@ priv service SeatControl {
 }
 
 /// A terminal whose person answers with `script`, one JSON value for each question, and then only with Escape.
+/// A question that refuses its answer is asked again, and takes the next one.
 /// An object holds an `answer` that comes once the file `gone` of the project `root` was removed. The terminal
 /// under it opens and closes.
 priv layer ScriptedSeat(move script: Vec<str>, root: str, columns: u64): clikit.Console, SeatControl needs { clikit.Console, std.sys.Fs } {
@@ -82,13 +84,12 @@ priv layer ScriptedSeat(move script: Vec<str>, root: str, columns: u64): clikit.
             answer = if given.get_view("answer") is .Some(late) { compact_json(late) } else { "null" }
         }
         let keys = std.sync.Shared.with_mutex<SeatState, str>(state, |mut s: SeatState| -> str {
-            if s.has_answered { return "" }
+            if !s.has_answered { s.asked = seat_question(s.frame) }
             s.has_answered = true
-            let question = seat_question(s.frame)
-            s.lines.push(question_line(question, answer))
-            seat_keys(question, answer)
+            s.lines.push(question_line(s.asked, answer))
+            seat_keys(s.asked, answer)
         })
-        if keys.is_empty() { .Closed } else { .Typed { bytes: std.bytes.of_str(keys) } }
+        .Typed { bytes: std.bytes.of_str(keys) }
     }
     fn close(move raw: clikit.RawConsole) fails { std.sys.IoError } {
         std.sync.Shared.with_mutex<SeatState, ()>(state, |mut s: SeatState| { s.is_open = false })
@@ -134,7 +135,13 @@ priv fn seat_question(frame: str) -> SeatQuestion {
     let q = SeatQuestion { message: painted(rows[0])[1].1.clone() }
     if keys.contains("Enter submit") {
         q.kind = .Text
-        let parts = painted(rows[1])
+        let lines: Vec<str> = []
+        for row in rows[..rows.len() - 2] {
+            let parts = painted(row)
+            lines.push(if parts.len() > 1 { parts[1].1.clone() } else { "" })
+        }
+        q.message = std.text.join(lines, "\n")
+        let parts = painted(rows[rows.len() - 2])
         if parts.len() < 2 { return q }
         let (paint, text) = parts[1].clone()
         if paint == "2" { q.placeholder = text[1..text.len() - 1].clone() } else { q.initial = text }

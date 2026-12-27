@@ -1,0 +1,63 @@
+namespace ariadne
+
+priv const ACTIVE_CHECK: str = "active task"
+priv const TASKS_CHECK: str = "tasks"
+/// How many tasks that cannot be read get a line of their own.
+priv const MAX_INVALID_ROWS: u64 = 10
+priv const LIST_TASKS_COMMAND: str = "ari task"
+
+/// `checkTasks`: whether the active task of this working tree exists, and which tasks of `root` cannot be read.
+priv fn check_tasks(root: str, config: AriConfig) -> Vec<DoctorCheck> needs { Programs } fails { clikit.Fault } {
+    let state = state_directory(root)?
+    let out: Vec<DoctorCheck> = [active_check(root, config, state)?]
+    out.append_move(task_checks(root, config)?)
+    out
+}
+
+/// `checkActive`.
+priv fn active_check(root: str, config: AriConfig, state: str) -> DoctorCheck needs { std.sys.Fs } fails { clikit.Fault } {
+    let remove = "rm ${shell_quoted(join_path(state, ACTIVE_FILE))}"
+    match (try read_active(state)) {
+        .Err(f) => {
+            if !is_exit(f) { fail f }
+            doctor_fail(ACTIVE_CHECK, "the pointer of this worktree cannot be read: ${f.message}", remove)
+        },
+        .Ok(pointer) => if pointer is .Some(own) { pointed_check(root, config, own.task, remove)? } else { doctor_pass(ACTIVE_CHECK, "no task is active in this worktree") },
+    }
+}
+
+/// `checkPointed`: what became of the task `id`, which is the active one.
+priv fn pointed_check(root: str, config: AriConfig, id: str, remove: str) -> DoctorCheck needs { std.sys.Fs } fails { clikit.Fault } {
+    let named = "the pointer of this worktree names \"$id\""
+    if !task_ids(root)?.contains(id) {
+        let known = if record_ids(root)?.contains(id) { "its contract is missing" } else { "no such task exists" }
+        return doctor_warn(ACTIVE_CHECK, "$named, but $known", remove)
+    }
+    match (try read_task(root, id, config)) {
+        .Err(f) => {
+            if !is_exit(f) { fail f }
+            doctor_fail(ACTIVE_CHECK, "$named, which cannot be read: ${f.message}", task_hint(f.hint))
+        },
+        .Ok(stored) => {
+            let record = stored.task.record
+            let status = name_of(TASK_STATUSES, record.status)
+            if record.status is .Active || record.status is .Blocked { doctor_pass(ACTIVE_CHECK, "$id ($status, stage ${record.stage})") } else { doctor_warn(ACTIVE_CHECK, "$named, which is $status", remove) }
+        },
+    }
+}
+
+/// `checkListing`.
+priv fn task_checks(root: str, config: AriConfig) -> Vec<DoctorCheck> needs { std.sys.Fs } fails { clikit.Fault } {
+    let listing = list_tasks(root, config)?
+    let invalid = listing.invalid
+    if invalid.is_empty() { return [doctor_pass(TASKS_CHECK, "${listing.tasks.len()} task(s), every contract and record is readable")] }
+    let out: Vec<DoctorCheck> = []
+    for i in 0..std.num.min(invalid.len(), MAX_INVALID_ROWS) { out.push(doctor_fail("task ${invalid[i].id}", invalid[i].problem, task_hint(invalid[i].hint))) }
+    if invalid.len() > MAX_INVALID_ROWS { out.push(doctor_fail(TASKS_CHECK, "${invalid.len() - MAX_INVALID_ROWS} more task(s) cannot be read", LIST_TASKS_COMMAND)) }
+    out
+}
+
+/// `hintFor`.
+priv fn task_hint(hint: str) -> str {
+    if hint.is_empty() { LIST_TASKS_COMMAND.clone() } else { then_doctor_again(hint) }
+}
