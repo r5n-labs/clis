@@ -220,11 +220,18 @@ priv const STANDING_STORY: str = r#"
 ["read",".git/asked"]
 "#
 
-/// The ledger of a run hears of each reviewer that ari starts in it, also of one that does not start.
+/// The ledger of a run hears of each reviewer that ari starts in it, also of one that does not start. A review
+/// of a task that the run does not work on is none of its business.
 priv const LEDGER_STORY: str = r#"
 ["configured",{}]
 ["sh","git add -A; git commit -qm 'judged pack'"]
 ["trust"]
+["begun","Other it","other-it",{"budget":{"attempts":9},"pack":"judged"}]
+["put","src/done.txt","done\n"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["done"]
+["sh","sed 's/\\(onMs\": \\)[0-9.]*/\\10/' .ari/tasks/other-it.json >.git/next.json; cp .git/next.json .ari/tasks/other-it.json"]
+["sh","rm src/done.txt; git add -A; git commit -qm 'the other task'"]
 ["begun","Run it","run-it",{"budget":{"attempts":9},"pack":"judged"}]
 ["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
 ["put",".git/ari/run/turns/20260105T120000000Z.jsonl","{\"agent\":\"worker\",\"at\":\"2026-01-05T12:00:00.000Z\",\"attempts\":0,\"command\":[\"{prompt}\"],\"cwd\":\"/r\",\"log\":\"/r/log\",\"model\":null,\"n\":1,\"role\":\"task\",\"run\":\"20260105T120000000Z\",\"stage\":\"build\",\"task\":\"run-it\",\"turn\":null,\"type\":\"launch\",\"v\":1}\n"]
@@ -233,6 +240,13 @@ priv const LEDGER_STORY: str = r#"
 ["run","20260105T120000000Z"]
 ["reviewTask",{}]
 ["turns","20260105T120000000Z"]
+["reviewTask",{"task":"other-it"}]
+["turns","20260105T120000000Z"]
+["configured",{"model":"judge-7"}]
+["trust"]
+["reviewTask",{}]
+["configured",{}]
+["trust"]
 ["put","src/done.txt","done\n"]
 ["critic","exit 3"]
 ["reviewTask",{}]

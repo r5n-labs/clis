@@ -40,7 +40,7 @@ test "review: the ledger of a run knows each reviewer that ari launched in it" {
         provide { std.sys.Env.Fixed(fixture_env(home, [(RUN_VARIABLE, LEDGER_RUN.clone())])?), JsonConsole } {
             require_own_home(home)?
             build_fixture(root, TASK_FIXTURE)?
-            take_review_steps(root, std.text.join(LEDGER_STORY.split("\n")[..7].to_vec(), "\n"))?
+            take_review_steps(root, LEDGER_STORY.split("[\"reviewTask\"")[0])?
             put(std.path.join(root, "src/done.txt"), "done\n")?
             let ledger = ledger_from_environment(root, .Some("run-it"))?
             assert ledger is .Some(_)
