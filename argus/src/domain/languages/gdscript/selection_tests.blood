@@ -222,8 +222,8 @@ priv fn tight_script_projects() -> Vec<ScriptProject> {
     ]
     let coarse: Vec<ReferenceOptions> = []
     for step in 0..SCRIPT_ALLOWANCES / 20 { coarse.push(ReferenceOptions { source_bytes: .Some(step * 20), fixtures: true }) }
-    let half = SCRIPT_UNRESOLVED_BYTES / 2 - "\"()\"".len()
-    let notes = "func fits():\n\t${repeated("a", half)}()\n\t${repeated("b", half)}()\nfunc over():\n\t${repeated("a", half)}()\n\t${repeated("c", half + 1)}()\n\td()\nfunc none():\n\t${repeated("e", SCRIPT_UNRESOLVED_BYTES)}()\n"
+    let half = UNRESOLVED_BYTES / 2 - "\"()\"".len()
+    let notes = "func fits():\n\t${repeated("a", half)}()\n\t${repeated("b", half)}()\nfunc over():\n\t${repeated("a", half)}()\n\t${repeated("c", half + 1)}()\n\td()\nfunc none():\n\t${repeated("e", UNRESOLVED_BYTES)}()\n"
     [
         ScriptProject { given: GodotSources { sources: [("notes.gd", notes)] }, options: [ReferenceOptions {}] },
         ScriptProject { given: GodotSources { sources: nearer }, options: [ReferenceOptions { depth: .Some(2) }] },

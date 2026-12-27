@@ -1,0 +1,63 @@
+namespace argus
+
+priv const BLOOD_SCALED: u64 = 40
+priv const BLOOD_DEPTH: u64 = 100000
+
+/// How often the tree of `source` was searched to read it as Blood.
+priv fn blood_searches(source: str) -> u64 needs { NativeTrees } fails { clikit.Fault } {
+    let t = parse_syntax(.Blood, "a.blood", source.clone())?
+    let _ = blood_file(mut t, "a.blood")
+    t.searches
+}
+
+/// Files that each declare a function which calls those of the next two and a type of its own.
+priv fn connected_blood_files(count: u64) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for i in 0..count { out.push(("f$i.blood", "namespace zoo\nstruct T$i { n: u64 }\nfn f$i(t: T$i) -> T$i { f${(i + 1) % count}(f${(i + 2) % count}(t)) }\n")) }
+    out
+}
+
+test "blood: a file is searched once however many declarations it holds" {
+    provide { NativeTrees.Live, TreeSitter } {
+        for count in [BLOOD_SCALED, BLOOD_SCALED * 4] {
+            let source = "namespace zoo\n"
+            for i in 0..count { source.push("/// Doc.\nfn f$i(x: T) -> T needs { S } { g(x).h() }\n") }
+            assert blood_searches(source)? == 1
+        }
+    }
+}
+
+test "blood: each declaration is followed once and measured once for a project, whatever selects it" {
+    provide { NativeTrees.Live, TreeSitter } {
+        for count in [BLOOD_SCALED, BLOOD_SCALED * 4] {
+            let p = blood_project(connected_blood_files(count))?
+            for i in 0..count {
+                for depth in 0u64..3 {
+                    let _ = selected_blood(mut p, "methods:f$i.blood:zoo.f$i", ReferenceOptions { depth: .Some(depth) })?
+                    let _ = selected_blood(mut p, "classes:f$i.blood:zoo.T$i", ReferenceOptions { depth: .Some(depth) })?
+                }
+                let target = blood_project_target(p, "methods:f$i.blood:zoo.f$i")?
+                assert blood_usages(mut p.index, target).len() == 2
+            }
+            assert p.index.memo.links.len() == count * 2
+            assert p.index.memo.bytes.len() <= count * 4
+            assert p.index.memo.gathered == 1
+        }
+    }
+}
+
+test "blood: a source of any depth is read and followed" {
+    provide { NativeTrees.Live, TreeSitter } {
+        for body in [
+            "f${repeated(".me()", BLOOD_DEPTH)}",
+            "f${repeated(".den", BLOOD_DEPTH)}.me()",
+            "f${repeated(".me()?", BLOOD_DEPTH)}",
+            "${repeated("(", BLOOD_DEPTH)}f.me()${repeated(")", BLOOD_DEPTH)}",
+            "a${repeated(".b", BLOOD_DEPTH)}()",
+        ] {
+            let p = blood_project([("a.blood", "namespace zoo\nstruct Fox { den: Fox }\nfn Fox.me(f: Fox) -> Fox { f }\nfn run(f: Fox) { $body }\n")])?
+            let s = selected_blood(mut p, "methods:a.blood:zoo.run", ReferenceOptions { source_bytes: .Some(1000) })?
+            assert s.source.contains("fn run(f: Fox)")
+        }
+    }
+}

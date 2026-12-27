@@ -6,6 +6,7 @@ namespace argus
 priv enum SourceKind {
     Script
     TypeScript
+    Blood
     Catalogue
     Resource
     Text
@@ -15,6 +16,7 @@ priv enum SourceKind {
 priv enum SourceSymbols {
     Classes(ScriptSymbols)
     Module(TsModule)
+    Declarations(BloodSymbols)
     Sections(Vec<ResourceSection>)
     Bare
 }
@@ -29,6 +31,7 @@ priv struct ParsedSource {
 priv fn source_kind(path: str) -> SourceKind {
     if path.ends_with(SCRIPT_EXTENSION) { return .Script }
     if is_typescript_path(path) { return .TypeScript }
+    if path.ends_with(BLOOD_EXTENSION) { return .Blood }
     if path.ends_with(".po") { return .Catalogue }
     if path.ends_with(".tres") || path.ends_with(SCENE_EXTENSION) { return .Resource }
     .Text
@@ -44,6 +47,10 @@ priv fn parse_source(path: str, move source: str) -> ParsedSource needs { Native
         .TypeScript => {
             let (file, module) = parse_typescript(path, move source)?
             ParsedSource { kind, file, symbols: .Module(module) }
+        },
+        .Blood => {
+            let BloodFile { file, symbols } = parse_blood_file(path, move source)?
+            ParsedSource { kind, file, symbols: .Declarations(symbols) }
         },
         .Catalogue => ParsedSource { kind, file: parse_catalogue_file(path, move source)?, symbols: .Bare },
         .Resource => {
@@ -65,6 +72,7 @@ priv fn plain_source(path: str, move source: str) -> ParsedSource {
 /// `translations` is there once a translation was asked about.
 priv struct ProjectIndexes {
     typescript: TsProject
+    blood: BloodIndex
     resources: ResourceIndex
     scripts: ScriptIndex
     settings: GodotSettings
@@ -93,6 +101,7 @@ priv fn select_references(mut indexes: ProjectIndexes, kind: SourceKind, files: 
     match kind {
         .Script => select_script(mut indexes.scripts, files, target, options),
         .TypeScript => typescript_selection(mut indexes.typescript, modules, target, options),
+        .Blood => select_blood(mut indexes.blood, files, target, options),
         .Resource => .Some(select_resource(indexes.resources, files, target, options)),
         .Catalogue | .Text => .None,
     }
@@ -104,9 +113,18 @@ priv fn reference_usages(mut indexes: ProjectIndexes, kind: SourceKind, files: S
     match kind {
         .Script => .Some(script_usages(mut indexes.scripts, files, target)),
         .TypeScript => .Some(typescript_usages(mut indexes.typescript, modules, files, target)),
+        .Blood => .Some(blood_usages(mut indexes.blood, target)),
         .Resource => .Some([]),
         .Catalogue | .Text => .None,
     }
+}
+
+/// What the caller `target` shows as an example: itself with what is local to it, or only itself in
+/// Blood, where a call says all that a class would.
+priv fn usage_source(mut indexes: ProjectIndexes, kind: SourceKind, files: SourceFiles, modules: [TsModule], target: SourceTarget) -> str {
+    if kind == .Blood { return commented_source(target) }
+    let selection = select_references(mut indexes, kind, files, modules, target, ReferenceOptions { depth: .Some(0) })
+    if selection is .Some(s) { s.source.clone() } else { target.source.clone() }
 }
 
 /// What the file at `path` declares without its methods, `declarations` of the context of `kind`.
@@ -114,7 +132,7 @@ priv fn source_declarations(indexes: ProjectIndexes, kind: SourceKind, files: So
     match kind {
         .Script => script_declarations(indexes.scripts, files, path),
         .TypeScript => typescript_declarations(indexes.typescript, modules, path),
-        .Resource | .Catalogue | .Text => .None,
+        .Blood | .Resource | .Catalogue | .Text => .None,
     }
 }
 
@@ -124,6 +142,6 @@ priv fn literal_places(indexes: ProjectIndexes, known: TranslationIndexes, kind:
         .Script => literal_usages(known.scripts, literal),
         .TypeScript => literal_usages(known.modules, literal),
         .Resource => resource_usages(indexes.resources, literal),
-        .Catalogue | .Text => [],
+        .Blood | .Catalogue | .Text => [],
     }
 }

@@ -40,6 +40,15 @@ export interface Props { title: string }
 export const Widget = () => <div>Ready</div>;
 SOURCE
 printf 'extends Node\nclass_name Player\nfunc score() -> int:\n\treturn 7\n' > "$project/player.gd"
+cat > "$project/zoo.blood" <<'SOURCE'
+namespace zoo
+
+pub struct Fox { age: u64 }
+
+pub fn Fox.older(f: Fox) -> u64 { f.age + 1 }
+
+test "a fox grows older" { assert Fox { age: 1 }.older() == 2 }
+SOURCE
 cat > "$project/settings.tres" <<'SOURCE'
 [gd_resource type="Resource" format=3]
 
@@ -64,10 +73,10 @@ printf 'extends Node\nclass_name Player\nfunc score() -> int:\n\treturn 8\n' > "
 "$@" init --root "$project" --config "$config" --preset all > /dev/null
 "$@" run --dry-run --base HEAD --config "$config" --json > "$plan"
 jq -e '
-  .skipped == [] and .summary.files == 5 and .summary.checked == 0 and .summary.blocked == 0
-  and ([.results[].group] | unique) == ["changes", "classes", "methods", "translations"]
-  and ([.results[].path] | unique) == ["messages.po", "player.gd", "widget.tsx"]
-' "$plan" > /dev/null || { jq . "$plan" >&2; fail "the plan is not the one of the five files"; }
+  .skipped == [] and .summary.files == 6 and .summary.checked == 0 and .summary.blocked == 0
+  and ([.results[].group] | unique) == ["changes", "classes", "methods", "tests", "translations"]
+  and ([.results[].path] | unique) == ["messages.po", "player.gd", "widget.tsx", "zoo.blood"]
+' "$plan" > /dev/null || { jq . "$plan" >&2; fail "the plan is not the one of the six files"; }
 
 "$@" report create --base HEAD --config "$config" > /dev/null
 "$@" report export --html "$page" --config "$config" > /dev/null

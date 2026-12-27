@@ -28,7 +28,7 @@ argus config set include '["**/*.gd", "**/*.po"]'
 argus config set exclude '["addons/**", ".godot/**", ".argus/**"]'
 ```
 
-Presets are `naming`, `architecture`, `translations`, `changes`, `comment-contradictions`, `contract-explanations`, `test-meaningfulness` and `test-promises`. `all` enables these eight checks. The broad `comments` and `tests` presets were removed; questions that they added to an existing config stay there and keep their review queues. `argus config preset` without names opens a picker in a terminal and is a usage error without one. Identical presets are skipped. Unmodified earlier naming, comment, architecture and translation rubrics are upgraded when loading a config, without rewriting the file; `argus config --json` displays the effective questions. Shared architecture and translation rubrics are framework-, format- and locale-independent; registered integrations supply specialised evidence. Custom instructions, criteria and context choices are preserved. Upgraded rubrics invalidate their old answers. Comment reviews now also cover uncommented methods; straightforward code does not require redundant comments. A preset that conflicts with a customised question stops the entire addition without changing the file. Adding `changes` or `all` requires `--base <revision>` on subsequent review commands.
+Presets are `naming`, `architecture`, `translations`, `changes`, `comment-contradictions`, `contract-explanations`, `test-meaningfulness` and `test-promises`. `all` enables these eight checks. `blood` adds the [questions about Blood](#blood-questions), which `all` leaves out. The broad `comments` and `tests` presets were removed; questions that they added to an existing config stay there and keep their review queues. `argus config preset` without names opens a picker in a terminal and is a usage error without one. Identical presets are skipped. Unmodified earlier naming, comment, architecture and translation rubrics are upgraded when loading a config, without rewriting the file; `argus config --json` displays the effective questions. Shared architecture and translation rubrics are framework-, format- and locale-independent; registered integrations supply specialised evidence. Custom instructions, criteria and context choices are preserved. Upgraded rubrics invalidate their old answers. Comment reviews now also cover uncommented methods; straightforward code does not require redundant comments. A preset that conflicts with a customised question stops the entire addition without changing the file. Adding `changes` or `all` requires `--base <revision>` on subsequent review commands.
 
 `argus config question <group>` adds a question and `argus config question <group> <id>` edits one. In a terminal, without `--file`, they open guided prompts for instructions, answer choices, code context, extra context files, target filters, the comments-only filter, flagged answers and confidence thresholds; without a terminal they need `--file`:
 
@@ -88,5 +88,30 @@ argus run --dry-run
 Removing a question retains its old cache entries. New questions require new evaluations; this is intentional, because an answer to a broad question cannot be relabelled as answers to independent questions. Checks with identical context are still batched.
 
 Each question optionally accepts `minConcernProbability`: a threshold on the sum of probabilities for its `flag` choices. This can select ambiguous candidates even when the highest-probability answer is benign. It supplements the existing winning-label/minimum-confidence rule and is disabled by default; no threshold is claimed to be calibrated. Edit it through the question editor or a JSON patch. Reporting changes reuse model answers. The report shows both the original answer and why it was selected.
+
+## Blood questions
+
+```sh
+argus config preset blood
+argus config preset blood-hidden-failure blood-trap-on-input
+```
+
+`argus config preset blood` adds eleven questions about [Blood](source-and-context.md#blood) code, and each can be added alone by its name. All of them have `include: ["**/*.blood"]`. They ask only for what needs judgement: each names what `blood check` and `blood lint` 0.0.25 decide and tells the model not to report it. So run those two first.
+
+| Question | Group | Asks whether |
+| --- | --- | --- |
+| `blood-hidden-failure` | `methods` | `??`, `.ok()`, `try` or a `catch` arm makes "could not be found out" look like "there is none" |
+| `blood-swallowed-variant` | `methods` | a default arm gives an answer that is wrong for a variant added later |
+| `blood-trap-on-input` | `methods` | an outside value reaches an index, a slice, a division or checked arithmetic without a check |
+| `blood-closure-services` | `methods` | a closure is expected to use the layer that the called helper provides, although it keeps the services of where it was written |
+| `blood-cleanup-on-failure` | `methods` | a failure leaves a temporary file, a lock file, a terminal mode or a process behind |
+| `blood-error-context` | `methods` | a failure names the operation and the input, and keeps the cause |
+| `blood-ownership-verbs` | `methods` | the name promises the borrowing, copying, consuming or changing that the function does |
+| `blood-repeated-work` | `methods` | a call inside a loop repeats work whose result does not change |
+| `blood-illegal-states` | `classes` | a type allows sentinels, excluding flags or parallel lists |
+| `blood-effect-boundary` | `classes` | a service is small, a layer keeps its contract, and a type leaves effects to its callers |
+| `blood-test-isolation` | `tests` | a test can reach the real home, environment, clock, network or a fixed path |
+
+Checks of one target go out together, so all eight questions about a function are one request. Functions in test files are asked about as well; to leave them out, set `include` of those questions to `["**/!(*_tests).blood"]`. A preset whose questions no pattern of `include` can reach is saved with a note.
 
 See [source and context](source-and-context.md) for evidence selection and request limits.

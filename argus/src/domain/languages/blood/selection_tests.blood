@@ -1,0 +1,298 @@
+namespace argus
+
+/// A project of Blood files with the index over them.
+priv struct BloodProject {
+    files: SourceFiles
+    index: BloodIndex
+}
+
+priv fn blood_project(sources: [(str, str)]) -> BloodProject needs { NativeTrees } fails { clikit.Fault } {
+    let files: Vec<SourceFile> = []
+    let symbols: Map<str, BloodSymbols> = Map.new()
+    for (path, source) in sources {
+        let parsed = parse_blood_file(path, source.clone())?
+        symbols.insert(path.clone(), parsed.symbols.clone())
+        files.push(parsed.file.clone())
+    }
+    let all = source_files(move files)
+    BloodProject { index: blood_index(all, move symbols), files: all }
+}
+
+priv fn blood_project_target(p: BloodProject, id: str) -> SourceTarget fails { std.NotFound } {
+    for file in p.files.files {
+        for target in file.targets { if target.id == id { return target.clone() } }
+    }
+    fail std.NotFound {}
+}
+
+/// What the target `id` selects.
+priv fn selected_blood(mut p: BloodProject, id: str, options: ReferenceOptions) -> ReferenceSelection fails { std.NotFound } {
+    let target = blood_project_target(p, id)?
+    let .Some(s) = select_blood(mut p.index, p.files, target, options) else { fail std.NotFound {} }
+    s
+}
+
+/// The first line of each declaration that `s` shows, each file after its path, and then the notes.
+priv fn shown_blood_lines(s: ReferenceSelection) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in s.source.split("\n\n") { out.push(part.split("\n")[0].clone()) }
+    for (path, text) in s.related {
+        out.push("== $path")
+        for part in text.split("\n\n") { out.push(part.split("\n")[0].clone()) }
+    }
+    for gap in s.unresolved ?? [] { for note in gap.expressions { out.push("!! ${gap.path}: $note") } }
+    out
+}
+
+priv const ZOO: str = """
+namespace zoo
+
+struct Food { grams: u64 }
+
+struct Fox {
+    age: u64
+    food: Food
+}
+
+fn Fox.feed(f: Fox) -> Food { weigh(f.food) }
+
+fn weigh(food: Food) -> Food { check(food) }
+
+fn check(food: Food) -> Food { food }
+"""
+priv const KEEPER: str = """
+namespace zoo
+
+const DAILY: u64 = 2
+
+/// Feeds a fox.
+fn round(f: Fox) -> u64 fails { Hungry } {
+    let meal = f.feed()
+    let weigh = 3
+    share(meal)?
+    count(weigh) * DAILY
+}
+
+fn share(food: Food) fails { Hungry } { if check(food).grams == 0 { fail .Hungry } }
+
+fn count(n: u64) -> u64 { n }
+
+enum Hungry { Hungry }
+
+fn unused() {}
+"""
+
+test "blood: a function shows its types and what it calls, in its file and by depth in others" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let p = blood_project([("zoo.blood", ZOO), ("keeper.blood", KEEPER)])?
+        let id = "methods:keeper.blood:zoo.round"
+        let own: Vec<str> = ["/// Feeds a fox.", "const DAILY: u64 = 2", "fn share(food: Food) fails { Hungry } { if check(food).grams == 0 { fail .Hungry } }", "fn count(n: u64) -> u64 { n }", "enum Hungry { Hungry }", "== zoo.blood"]
+        let near = own.clone()
+        near.append_move(["struct Fox {", "fn Fox.feed(f: Fox) -> Food", "!! keeper.blood: Used by the helpers above, outside the reference depth: zoo.Food, zoo.check"])
+        assert line_difference(shown_blood_lines(selected_blood(mut p, id, ReferenceOptions { depth: .Some(0) })?), near) == ""
+        let far = own.clone()
+        far.append_move(["struct Food { grams: u64 }", "struct Fox {", "fn Fox.feed(f: Fox) -> Food { weigh(f.food) }", "fn weigh(food: Food) -> Food { check(food) }", "fn check(food: Food) -> Food { food }"])
+        assert line_difference(shown_blood_lines(selected_blood(mut p, id, ReferenceOptions { depth: .Some(1) })?), far) == ""
+    }
+}
+
+test "blood: a local hides what its namespace declares, only while it holds" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = """
+namespace zoo
+
+fn a(b: u64) -> u64 { b }
+
+fn b() -> u64 { 1 }
+
+fn c() -> u64 { 2 }
+
+fn d(xs: Vec<u64>, x: Option<u64>) -> u64 {
+    if true {
+        let b = 1
+        a(b)
+    }
+    for c in xs { a(c) }
+    match x {
+        .Some(c) => a(c),
+        .None => c(),
+    }
+}
+"""
+        let p = blood_project([("a.blood", source)])?
+        assert line_difference(shown_blood_lines(selected_blood(mut p, "methods:a.blood:zoo.d", ReferenceOptions {})?), ["fn d(xs: Vec<u64>, x: Option<u64>) -> u64 {", "fn a(b: u64) -> u64 { b }", "fn c() -> u64 { 2 }"]) == ""
+    }
+}
+
+test "blood: the type of a receiver is that of a parameter, a field, a literal, a result or Self" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = """
+namespace zoo
+
+struct Fox { den: Den }
+
+struct Den { size: u64 }
+
+fn Den.dig(d: Den) {}
+
+fn Fox.run(f: Fox) {}
+
+fn made() -> view Fox fails { Lost } { lost() }
+
+fn by_parameter(f: view Fox) { f.den.dig() }
+
+fn by_literal() { Fox { den }.run() }
+
+fn by_result() { made()?.run() }
+
+fn by_let() {
+    let f = move made()?
+    f.run()
+}
+
+fn by_annotation() {
+    let f: Fox = .default()
+    f.run()
+}
+
+fn unknown(f: Option<Fox>) { f.run() }
+
+trait Digs { fn go(self: Self) }
+
+impl Digs for Den { fn go(self: Self) { self.dig() } }
+"""
+        let p = blood_project([("a.blood", source)])?
+        for given in [("by_parameter", "Den.dig"), ("by_literal", "Fox.run"), ("by_result", "Fox.run"), ("by_let", "Fox.run"), ("by_annotation", "Fox.run")] {
+            let s = selected_blood(mut p, "methods:a.blood:zoo.${given.0}", ReferenceOptions {})?
+            assert s.source.contains("fn ${given.1}(")
+        }
+        assert !selected_blood(mut p, "methods:a.blood:zoo.unknown", ReferenceOptions {})?.source.contains("fn Fox.run(")
+        assert selected_blood(mut p, "methods:a.blood:Digs for Den.go", ReferenceOptions {})?.source.contains("fn Den.dig(")
+    }
+}
+
+priv const CAPABILITIES: str = """
+namespace zoo
+
+service Files {
+    fn read(path: str) -> str fails { Lost }
+    fn drop(path: str)
+}
+
+struct Lost { path: str }
+
+layer Files.Live(root: str): Files needs { std.sys.Fs } {
+    fn read(path: str) -> str fails { Lost } { opened(path) }
+    fn drop(path: str) {}
+}
+
+fn opened(path: str) -> str { path }
+
+fn title(path: str) -> str needs { Files } fails { Lost } { Files.read(path)? }
+"""
+priv const CAPABILITY_TESTS: str = """
+namespace zoo
+
+layer Files.Empty: Files {
+    fn read(path: str) -> str fails { Lost } { fail .{ path } }
+    fn drop(path: str) {}
+}
+
+fn gone(path: str) -> bool needs { Files } { (try title(path)).is_err() }
+
+test "a title of a lost file is lost" { provide { Files.Empty } { assert gone("a") } }
+"""
+
+test "blood: a call of a capability shows its contract, a service its layers and an operation both" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let p = blood_project([("files.blood", CAPABILITIES), ("files_tests.blood", CAPABILITY_TESTS)])?
+        assert line_difference(shown_blood_lines(selected_blood(mut p, "methods:files.blood:zoo.title", ReferenceOptions { depth: .Some(0) })?), [
+            "fn title(path: str) -> str needs { Files } fails { Lost } { Files.read(path)? }",
+            "service Files {",
+            "struct Lost { path: str }",
+        ]) == ""
+        assert line_difference(shown_blood_lines(selected_blood(mut p, "classes:files.blood:zoo.Files", ReferenceOptions {})?), [
+            "service Files {",
+            "struct Lost { path: str }",
+            "layer Files.Live(root: str): Files needs { std.sys.Fs } {",
+            "fn opened(path: str) -> str { path }",
+            "== files_tests.blood",
+            "layer Files.Empty: Files {",
+        ]) == ""
+        assert line_difference(shown_blood_lines(selected_blood(mut p, "methods:files.blood:Files.Live.read", ReferenceOptions {})?), [
+            "    fn read(path: str) -> str fails { Lost } { opened(path) }",
+            "service Files {",
+            "struct Lost { path: str }",
+            "layer Files.Live(root: str): Files needs { std.sys.Fs }",
+            "fn opened(path: str) -> str { path }",
+        ]) == ""
+    }
+}
+
+test "blood: a test shows its helpers, the layers it provides and what it tests" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let p = blood_project([("files.blood", CAPABILITIES), ("files_tests.blood", CAPABILITY_TESTS)])?
+        assert line_difference(shown_blood_lines(selected_blood(mut p, "tests:files_tests.blood:zoo.a title of a lost file is lost", ReferenceOptions { fixtures: true })?), [
+            "test \"a title of a lost file is lost\" { provide { Files.Empty } { assert gone(\"a\") } }",
+            "layer Files.Empty: Files {",
+            "fn gone(path: str) -> bool needs { Files } { (try title(path)).is_err() }",
+            "== files.blood",
+            "service Files {",
+            "struct Lost { path: str }",
+            "fn title(path: str) -> str needs { Files } fails { Lost } { Files.read(path)? }",
+        ]) == ""
+    }
+}
+
+test "blood: a type shows its functions, its impls and three functions that make one" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "namespace zoo\n\nstruct Fox { age: u64 }\n\nfn Fox.run(f: Fox) {}\n\nfn born() -> Fox { Fox { age: 0 } }\n\nfn bought() -> Fox { Fox { age: 1 } }\n\nfn found() -> Fox { Fox { age: 2 } }\n\nfn lent() -> Fox { Fox { age: 3 } }\n\ntrait Named {}\n\nimpl Named for Fox {}\n"
+        let p = blood_project([("a.blood", source)])?
+        assert line_difference(shown_blood_lines(selected_blood(mut p, "classes:a.blood:zoo.Fox", ReferenceOptions {})?), [
+            "struct Fox { age: u64 }", "fn Fox.run(f: Fox) {}", "fn born() -> Fox { Fox { age: 0 } }", "fn bought() -> Fox { Fox { age: 1 } }", "fn found() -> Fox { Fox { age: 2 } }", "trait Named {}", "impl Named for Fox {}",
+        ]) == ""
+    }
+}
+
+test "blood: what does not fit is shown by its heading and named, the target always whole" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let long = repeated("    short()\n", 100)
+        let p = blood_project([("a.blood", "namespace zoo\n\nfn f() {\n    long()\n    short()\n}\n\n/// Takes long.\nfn long() -> u64 needs { Files } {\n${long}}\n\nfn short() {}\n")])?
+        let s = selected_blood(mut p, "methods:a.blood:zoo.f", ReferenceOptions { source_bytes: .Some(200) })?
+        assert s.source == "fn f() {\n    long()\n    short()\n}\n\n/// Takes long.\nfn long() -> u64 needs { Files }\n\nfn short() {}"
+        assert shown_blood_lines(s)[3] == "!! a.blood: Omitted by context allowance: a.blood:long"
+        assert selected_blood(mut p, "methods:a.blood:zoo.f", ReferenceOptions { source_bytes: .Some(1) })?.source == "fn f() {\n    long()\n    short()\n}"
+    }
+}
+
+test "blood: a name is looked up in its own package first, and one that only others have twice is not guessed" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let manifest = "Package { name: \"p\" }\n"
+        let p = blood_project([
+            ("one/package.blood", manifest.clone()), ("one/src/a.blood", "namespace zoo\n\nfn f() { g() }\n"), ("one/src/b.blood", "namespace zoo\n\nfn g() { one() }\n"),
+            ("two/package.blood", manifest.clone()), ("two/b.blood", "namespace zoo\n\nfn g() { two() }\n"),
+            ("three/package.blood", manifest), ("three/c.blood", "namespace den\n\nfn h() { zoo.g() + zoo.f() + far.k() + std.k() }\n"),
+        ])?
+        assert line_difference(shown_blood_lines(selected_blood(mut p, "methods:one/src/a.blood:zoo.f", ReferenceOptions {})?), ["fn f() { g() }", "== one/src/b.blood", "fn g() { one() }", "!! one/src/b.blood: Not declared in the selected files: one(…)"]) == ""
+        assert line_difference(shown_blood_lines(selected_blood(mut p, "methods:three/c.blood:den.h", ReferenceOptions {})?), [
+            "fn h() { zoo.g() + zoo.f() + far.k() + std.k() }", "== one/src/a.blood", "fn f() { g() }", "!! three/c.blood: Not declared in the selected files: far.k(…)", "!! three/c.blood: Not declared in the selected files: zoo.g(…)", "!! three/c.blood: Used by the helpers above, outside the reference depth: zoo.g",
+        ]) == ""
+    }
+}
+
+test "blood: the whole file shows what it uses of others, and its callers are functions before tests" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let p = blood_project([("files.blood", CAPABILITIES), ("files_tests.blood", CAPABILITY_TESTS), ("zoo.blood", ZOO), ("keeper.blood", KEEPER)])?
+        let s = selected_blood(mut p, "files:files_tests.blood", ReferenceOptions {})?
+        assert s.source == CAPABILITY_TESTS
+        assert line_difference(shown_blood_lines(ReferenceSelection { source: "", ..s })[1..], ["== files.blood", "service Files {", "struct Lost { path: str }", "fn title(path: str) -> str needs { Files } fails { Lost } { Files.read(path)? }"]) == ""
+        let calls: Vec<str> = []
+        for id in ["methods:zoo.blood:zoo.check", "methods:files_tests.blood:zoo.gone", "methods:files.blood:Files.read", "methods:zoo.blood:Fox.feed", "methods:keeper.blood:zoo.unused"] {
+            let target = blood_project_target(p, id)?
+            let callers: Vec<str> = []
+            for place in blood_usages(mut p.index, target) { callers.push(p.files.files[place.file].targets[place.target].name.clone()) }
+            calls.push(std.text.join(callers, " "))
+        }
+        assert line_difference(calls, ["weigh share", "a title of a lost file is lost", "title", "round", ""]) == ""
+    }
+}

@@ -1,6 +1,6 @@
 namespace argus
 
-/// tree-sitter and the four grammars, compiled in from native/.
+/// tree-sitter and the five grammars, compiled in from native/.
 pub extern service TreeSitter {
     fn open(language: u32, source: [u8]) -> u64 = "argus_syntax_open";
     fn count(handle: u64) -> u32 = "argus_syntax_count";

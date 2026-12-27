@@ -1,0 +1,16 @@
+namespace trap_on_input.good
+
+/// The part of the first argument after its three-letter prefix, `""` without one.
+pub fn main() -> () needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let arg = std.sys.Env.arg(1) ?? ""
+    let rest: str = if arg.len() >= 3 && arg.is_char_boundary(3) { arg[3..] } else { "" }
+    std.sys.Stdio.write_out(rest)?
+}
+
+namespace trap_on_input.bad
+
+/// The part of the first argument after its three-letter prefix, `""` without one.
+pub fn main() -> () needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let arg = std.sys.Env.arg(1) ?? ""
+    std.sys.Stdio.write_out(arg[3..])?
+}

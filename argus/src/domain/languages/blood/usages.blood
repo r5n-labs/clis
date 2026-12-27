@@ -1,0 +1,27 @@
+namespace argus
+
+/// The functions and then the tests that call what `target` declares, in the order of the project.
+priv fn blood_usages(mut index: BloodIndex, target: SourceTarget) -> Vec<TargetPlace> {
+    let .Some(number) = index.targets.lookup(target.id) else { return [] }
+    let memo = std.mem.replace(mut index.memo, blood_memo())
+    if memo.callers.is_none() { memo.callers = .Some(blood_callers(mut memo, index)) }
+    let found: Vec<TargetPlace> = if memo.callers is .Some(callers) { callers.get_cloned(number) ?? [] } else { [] }
+    index.memo = memo
+    found
+}
+
+/// Who calls each declaration. A layer is no caller: its operations are.
+priv fn blood_callers(mut memo: BloodMemo, index: BloodIndex) -> Map<u64, Vec<TargetPlace>> {
+    let callers: Map<u64, Vec<TargetPlace>> = Map.new()
+    for kind in [BloodKind.Function, BloodKind.Test] {
+        for number in 0..index.units.len() {
+            let u = blood_unit_at(index, number)
+            let .Some(target) = u.target else { continue }
+            if u.kind != kind { continue }
+            let caller = TargetPlace { file: index.units[number].file, target }
+            let place = followed_blood_unit(mut memo, index, number)
+            for called in memo.links[place].called { if called != number { callers.push_entry(called, caller) } }
+        }
+    }
+    callers
+}

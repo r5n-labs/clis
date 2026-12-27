@@ -2,6 +2,7 @@ namespace argus
 
 priv const QUESTION_FILE_HINT: str = "Pass --file <json-path> to 'argus config question'"
 priv const BASE_NOTE: str = "Change checks require --base <revision> on run, run --dry-run and report create (for example --base HEAD)"
+priv const BLOOD_NOTE: str = "The include patterns select no .blood file, so the questions about Blood ask nothing: add \"**/*.blood\" with 'argus config set include'"
 
 /// The configuration that a command edits, read anew for each action. `asks` says whether a person
 /// can be asked for what is left out.
@@ -20,16 +21,25 @@ priv fn act_add_presets(mut e: ConfigEditor, names: [str], asks: bool) needs { s
     let changed = add_presets(mut e, selected)?
     if changed { say_saved(e) } else { say("Selected presets are already configured") }
     if selected.any(|name| name == CHANGES_GROUP || name == "all") { say(BASE_NOTE) }
+    if selected.any({ name => name.starts_with(BLOOD_PRESET) }) && !may_select_blood(editor_config(mut e)?.include) { say(BLOOD_NOTE) }
+}
+
+/// Whether a pattern of `include` may match a `.blood` file, judged by how it ends.
+priv fn may_select_blood(include: [str]) -> bool {
+    include.any({ pattern => pattern.contains(BLOOD_PRESET) || pattern.ends_with("*") })
 }
 
 priv fn pick_presets(mut e: ConfigEditor, asks: bool) -> Vec<str> needs { clikit.Console } fails { clikit.Fault } {
     require_prompt(asks, "Name the presets: argus config preset <names...>")?
+    let names = PRESET_NAMES.to_vec()
     let choices: Vec<clikit.Choice> = []
     for entry in preset_questions(mut e.bundled, PRESET_NAMES) catch { err => fail fault_of(err) } {
-        choices.push(clikit.Choice { label: PRESET_NAMES[choices.len()].clone(), hint: "${entry.group}: ${entry.question.id}" })
+        choices.push(clikit.Choice { label: names[choices.len()].clone(), hint: "${entry.group}: ${entry.question.id}" })
     }
+    names.push(BLOOD_PRESET.clone())
+    choices.push(clikit.Choice { label: BLOOD_PRESET, hint: "${BLOOD_PRESETS.len()} questions about Blood code" })
     let picked: Vec<str> = []
-    for i in clikit.ask_many(clikit.SelectMany { message: "Add presets", choices, needed: "Select at least one preset" })? { picked.push(PRESET_NAMES[i].clone()) }
+    for i in clikit.ask_many(clikit.SelectMany { message: "Add presets", choices, needed: "Select at least one preset" })? { picked.push(names[i].clone()) }
     picked
 }
 

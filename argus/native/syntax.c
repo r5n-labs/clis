@@ -12,6 +12,7 @@ const TSLanguage *tree_sitter_typescript(void);
 const TSLanguage *tree_sitter_tsx(void);
 const TSLanguage *tree_sitter_gdscript(void);
 const TSLanguage *tree_sitter_godot_resource(void);
+const TSLanguage *tree_sitter_blood(void);
 
 /* What argus_syntax_open returns instead of a tree. No tree has so low an address. */
 enum { UNKNOWN_LANGUAGE = 1, SOURCE_TOO_LONG = 2, NO_TREE = 3, LOWEST_HANDLE = 4096 };
@@ -48,6 +49,7 @@ static const TSLanguage *language_of(uint32_t id) {
     case 1: return tree_sitter_tsx();
     case 2: return tree_sitter_gdscript();
     case 3: return tree_sitter_godot_resource();
+    case 4: return tree_sitter_blood();
     default: return NULL;
   }
 }
