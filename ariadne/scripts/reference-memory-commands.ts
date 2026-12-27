@@ -38,7 +38,7 @@ function refusal(error: unknown): string {
   return `exit ${exitCode ?? "none"} ${_tag ?? error.name} ${JSON.stringify(error.message)} | ${JSON.stringify(hint ?? "")}`;
 }
 
-async function told(run: () => Promise<number>): Promise<Told> {
+export async function told(run: () => Promise<number>): Promise<Told> {
   const [out, err]: [string[], string[]] = [[], []];
   const { stderr, stdout } = process;
   const [writeOut, writeErr] = [stdout.write, stderr.write];

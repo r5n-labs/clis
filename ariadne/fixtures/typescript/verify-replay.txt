@@ -1,0 +1,444 @@
+=== replay
+verify --replay
+exit 1
+Replayed 1 done tasks against HEAD~1 (1 changed files)
+REGRESSED one
+  works should pass: test -f src/done.txt
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --replay --json
+exit 1
+{
+  "changed": 1,
+  "commit": "eee7bd3932929a0e039c16e051375f2737a2a8ba",
+  "regressed": [
+    "one"
+  ],
+  "since": "HEAD~1",
+  "tasks": [
+    {
+      "checks": [
+        {
+          "command": "test -f src/done.txt",
+          "exitCode": 1,
+          "expect": "pass",
+          "name": "works",
+          "ok": false,
+          "outputTail": "",
+          "timedOut": false
+        }
+      ],
+      "knowledge": [],
+      "ok": false,
+      "task": "one"
+    }
+  ]
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --replay --since 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+Replayed 1 done tasks against 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c (1 changed files)
+ok two
+--- stderr
+ari verify: two checks: works started (timeout 300 s): test -f docs/done.md
+
+=== replay that passes
+verify --replay
+exit 0
+Replayed 1 done tasks against HEAD~1 (1 changed files)
+ok two
+--- stderr
+ari verify: two checks: works started (timeout 300 s): test -f docs/done.md
+
+verify --replay --json
+exit 0
+{
+  "changed": 1,
+  "commit": "eee7bd3932929a0e039c16e051375f2737a2a8ba",
+  "regressed": [],
+  "since": "HEAD~1",
+  "tasks": [
+    {
+      "checks": [
+        {
+          "command": "test -f docs/done.md",
+          "exitCode": 0,
+          "expect": "pass",
+          "name": "works",
+          "ok": true,
+          "outputTail": "",
+          "timedOut": false
+        }
+      ],
+      "knowledge": [],
+      "ok": true,
+      "task": "two"
+    }
+  ]
+}
+--- stderr
+ari verify: two checks: works started (timeout 300 s): test -f docs/done.md
+
+verify --replay --since 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+Replayed 2 done tasks against 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c (3 changed files)
+ok one
+ok two
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: two checks: works started (timeout 300 s): test -f docs/done.md
+
+=== replay with knowledge
+verify --replay
+exit 1
+--- stderr
+error: Invalid knowledge entry "from-both": created must be a YYYY-MM-DD date, got "2026-01-05T10:00:00.000Z"
+hint: Restore .ari/knowledge/from-both.md from git
+
+verify --replay --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "Invalid knowledge entry \"from-both\": created must be a YYYY-MM-DD date, got \"2026-01-05T10:00:00.000Z\"",
+    "hint": "Restore .ari/knowledge/from-both.md from git",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+--- stderr
+error: Invalid knowledge entry "from-both": created must be a YYYY-MM-DD date, got "2026-01-05T10:00:00.000Z"
+hint: Restore .ari/knowledge/from-both.md from git
+
+verify --replay --since 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+--- stderr
+error: Invalid knowledge entry "from-both": created must be a YYYY-MM-DD date, got "2026-01-05T10:00:00.000Z"
+hint: Restore .ari/knowledge/from-both.md from git
+
+=== replay of a failing check
+verify --replay
+exit 0
+Replayed 1 done tasks against HEAD~1 (1 changed files)
+ok one
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/never.txt
+ari verify: one checks: other started (timeout 300 s): true
+
+verify --replay --json
+exit 0
+{
+  "changed": 1,
+  "commit": "c2934536960c8a3b381bfab539edeaa8ee6d0558",
+  "regressed": [],
+  "since": "HEAD~1",
+  "tasks": [
+    {
+      "checks": [
+        {
+          "command": "test -f src/never.txt",
+          "exitCode": 0,
+          "expect": "pass",
+          "name": "works",
+          "ok": true,
+          "outputTail": "",
+          "timedOut": false
+        },
+        {
+          "command": "true",
+          "exitCode": 0,
+          "expect": "pass",
+          "name": "other",
+          "ok": true,
+          "outputTail": "",
+          "timedOut": false
+        }
+      ],
+      "knowledge": [],
+      "ok": true,
+      "task": "one"
+    }
+  ]
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/never.txt
+ari verify: one checks: other started (timeout 300 s): true
+
+verify --replay --since 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+Replayed 2 done tasks against 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c (4 changed files)
+ok one
+ok two
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/never.txt
+ari verify: one checks: other started (timeout 300 s): true
+ari verify: two checks: works started (timeout 300 s): test -f docs/done.md
+
+=== replay of a regression
+verify --replay
+exit 1
+Replayed 1 done tasks against HEAD~1 (1 changed files)
+REGRESSED one
+  works should pass: test -f src/done.txt
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --replay --json
+exit 1
+{
+  "changed": 1,
+  "commit": "4fc9a37bae655c15c5c71cfff8759ca77afcacec",
+  "regressed": [
+    "one"
+  ],
+  "since": "HEAD~1",
+  "tasks": [
+    {
+      "checks": [
+        {
+          "command": "test -f src/done.txt",
+          "exitCode": 1,
+          "expect": "pass",
+          "name": "works",
+          "ok": false,
+          "outputTail": "",
+          "timedOut": false
+        }
+      ],
+      "knowledge": [],
+      "ok": false,
+      "task": "one"
+    }
+  ]
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --replay --since 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+Replayed 1 done tasks against 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c (1 changed files)
+ok two
+--- stderr
+ari verify: two checks: works started (timeout 300 s): test -f docs/done.md
+
+=== replay without evidence
+verify --replay
+exit 1
+Replayed 1 done tasks against HEAD~1 (1 changed files)
+REGRESSED one
+  works should pass: test -f src/done.txt
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --replay --json
+exit 1
+{
+  "changed": 1,
+  "commit": "14096941fbe4f2921792f0e403c3daa056e739f0",
+  "regressed": [
+    "one"
+  ],
+  "since": "HEAD~1",
+  "tasks": [
+    {
+      "checks": [
+        {
+          "command": "test -f src/done.txt",
+          "exitCode": 1,
+          "expect": "pass",
+          "name": "works",
+          "ok": false,
+          "outputTail": "",
+          "timedOut": false
+        }
+      ],
+      "knowledge": [],
+      "ok": false,
+      "task": "one"
+    }
+  ]
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --replay --since 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+Replayed 1 done tasks against 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c (1 changed files)
+ok two
+--- stderr
+ari verify: two checks: works started (timeout 300 s): test -f docs/done.md
+
+=== replay of nothing
+verify --replay
+exit 0
+Replayed 0 done tasks against HEAD~1 (1 changed files)
+--- stderr
+
+verify --replay --json
+exit 0
+{
+  "changed": 1,
+  "commit": "eee7bd3932929a0e039c16e051375f2737a2a8ba",
+  "regressed": [],
+  "since": "HEAD~1",
+  "tasks": []
+}
+--- stderr
+
+verify --replay --since 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+Replayed 2 done tasks against 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c (3 changed files)
+ok one
+ok two
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: two checks: works started (timeout 300 s): test -f docs/done.md
+
+=== replay of a noisy check
+verify --replay
+exit 1
+Replayed 1 done tasks against HEAD~1 (1 changed files)
+REGRESSED one
+  works should pass: echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt
+    | first line
+    | ghp_a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2
+    | \u001b[31mred
+    | ::error::boom
+    | ##［error]boom
+    | a	b\u000dc
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --replay --json
+exit 1
+{
+  "changed": 1,
+  "commit": "28e490017699ec2876f98737a2ea139f9bae4307",
+  "regressed": [
+    "one"
+  ],
+  "since": "HEAD~1",
+  "tasks": [
+    {
+      "checks": [
+        {
+          "command": "echo 'first line'; printf '%s_%s\\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\\033[31mred\\n'; echo '::error::boom'; echo '##[error]boom'; printf 'a\\tb\\rc\\n\\n'; test -f src/gone.txt",
+          "exitCode": 1,
+          "expect": "pass",
+          "name": "works",
+          "ok": false,
+          "outputTail": "first line\nghp_a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2\n\u001b[31mred\n::error::boom\n##[error]boom\na\tb\rc\n",
+          "timedOut": false
+        }
+      ],
+      "knowledge": [],
+      "ok": false,
+      "task": "one"
+    }
+  ]
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo 'first line'; printf '%s_%s\n' ghp a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2; printf '\033[31mred\n'; echo '::error::boom'; echo '##［error]boom'; printf 'a\tb\rc\n\n'; test -f src/gone.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --replay --since 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+Replayed 1 done tasks against 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c (1 changed files)
+ok two
+--- stderr
+ari verify: two checks: works started (timeout 300 s): test -f docs/done.md
+
+=== replay with changes in the working tree
+verify --replay
+exit 1
+Replayed 1 done tasks against HEAD~1 (1 changed files)
+REGRESSED one
+  works should pass: test -f src/done.txt
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --replay --json
+exit 1
+{
+  "changed": 1,
+  "commit": "63cdda63b2e911341f1a67cfb284783eef615ffb",
+  "regressed": [
+    "one"
+  ],
+  "since": "HEAD~1",
+  "tasks": [
+    {
+      "checks": [
+        {
+          "command": "test -f src/done.txt",
+          "exitCode": 1,
+          "expect": "pass",
+          "name": "works",
+          "ok": false,
+          "outputTail": "",
+          "timedOut": false
+        }
+      ],
+      "knowledge": [],
+      "ok": false,
+      "task": "one"
+    }
+  ]
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --replay --since 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+Replayed 2 done tasks against 8c92984ae2fa5c7aae2b7b62a942f24b55c8387c (2 changed files)
+REGRESSED one
+  works should pass: test -f src/done.txt
+ok two
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+ari verify: two checks: works started (timeout 300 s): test -f docs/done.md
+
+=== replay from a name
+verify --replay --since main~2
+exit 1
+Replayed 1 done tasks against main~2 (1 changed files)
+REGRESSED one
+  works should pass: test -f src/done.txt
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --replay --since no-such-name
+exit 1
+--- stderr
+error: "no-such-name" does not name a commit
+hint: Pass a branch, tag or commit that this repository has
+
+verify --replay --since=--output=written-by-git --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "\"--output=written-by-git\" does not name a commit",
+    "hint": "Pass a branch, tag or commit that this repository has",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+--- stderr
+error: "--output=written-by-git" does not name a commit
+hint: Pass a branch, tag or commit that this repository has
+

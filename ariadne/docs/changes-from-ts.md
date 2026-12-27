@@ -8,8 +8,9 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | A failure is drawn with a frame and colours | `error:`, `hint:` and `caused by:` lines on stderr | the house style of the CLIs written in Blood; the JSON document is the same but for the next row |
 | The JSON document of a failure without a hint has no `hint` | `"hint": null` | `clikit` writes the same members for every CLI written in Blood; a reader that asks for the hint finds none in both |
+| Below `caused by:` stands the hint of that cause | it is left out | a failure of `clikit` keeps the messages of its causes, as the JSON document of both versions does; the hint of the failure itself is shown |
 | A warning of `ari update` stands in a frame on stdout, and with `--json` on stderr | on a plain line on stderr in both cases, as the other warnings of ari | stdout holds the answer alone |
-| Every command | `ari` answers `--version` and `--help` and refuses all other words with exit 1 | the commands arrive with later slices; a refusal is better than an answer that is not true |
+| Every command | `ari` answers `--version`, `--help` and the commands that its help lists, and refuses all other words with exit 1 | the commands arrive with later slices; a refusal is better than an answer that is not true |
 
 ## Signals and programs
 
@@ -84,6 +85,8 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | The request offers compressed answers | it offers none | the answer has a few hundred bytes |
 | A time in `update.json` may have any form that `Date.parse` takes | the form of RFC 3339, which ari writes; with another one the cache is old | the others depend on the time zone of the machine |
 | Bytes in `cli-state.json` that are not UTF-8 become U+FFFD and are written back | refused, and the file stays as it is | a file of the user must not change behind their back |
+| The package runs wherever Bun runs | on macOS on arm64 and on Linux with glibc on x64 and arm64; elsewhere, and where the package of the platform is missing, every command and hook ends with exit code 1 and one line that says so | the program is native, and these are the platforms that it is built for |
+| `dist/cli.js` is ari | `dist/cli.js` is left for an `ari run` that started before the update, and turns into the native ari | such a run starts its workers with Bun and this path, and a worker must be its child |
 | An ari below `node_modules/@r5n/ariadne` counts as installed by a package manager | one below `node_modules/@r5n/ariadne-<machine>` as well, for bun and npm | the program lies in the package of its platform |
 
 ## Setup

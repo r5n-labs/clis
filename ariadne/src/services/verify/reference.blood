@@ -22,7 +22,7 @@ priv struct References {
 
 /// `referenceGates`: the gates at the base, the authority, the start and the finish of `task`, and at the
 /// head; in local mode also those of the working tree.
-priv fn reference_gates(mut context: VerifyContext, history: TaskHistory, task: Task) -> References needs { Programs } fails { clikit.Fault } {
+priv fn reference_gates(mut context: VerifyContext, history: TaskHistory, task: Task) -> References needs { Reading } fails { clikit.Fault } {
     let name = task.contract.pack.clone()
     let authority = commit_in(history.authority)
     let pairs: Vec<ReferencePair> = []
@@ -47,23 +47,23 @@ priv fn reference_gates(mut context: VerifyContext, history: TaskHistory, task: 
 
 /// `gatesOf`: the gates at `commit`, read once in a run; `.None` when the commit is not here or its files
 /// cannot be read.
-priv fn gates_of(mut context: VerifyContext, commit: str, name: str) -> Option<StoredGates> needs { Programs } fails { clikit.Fault } {
+priv fn gates_of(mut context: VerifyContext, commit: str, name: str) -> Option<StoredGates> needs { Reading } fails { clikit.Fault } {
     let key = "$commit $name"
     if context.gates.get_view_str(key) is .Some(known) { return known.to_owned() }
-    let found: Option<StoredGates> = if has_commit(context.root, commit)? { gates_at(context.root, commit, name)? } else { .None }
+    let found: Option<StoredGates> = if is_known_commit(context.root, commit)? { gates_at(context.root, commit, name)? } else { .None }
     context.gates.insert(key, found.clone())
     found
 }
 
 /// The gates of those of `commits` that have some, in their order.
-priv fn gates_of_each(mut context: VerifyContext, commits: [Option<str>], name: str) -> Vec<StoredGates> needs { Programs } fails { clikit.Fault } {
+priv fn gates_of_each(mut context: VerifyContext, commits: [Option<str>], name: str) -> Vec<StoredGates> needs { Reading } fails { clikit.Fault } {
     let out: Vec<StoredGates> = []
     for commit in each_commit(commits) { if gates_of(mut context, commit, name)? is .Some(gates) { out.push(gates.clone()) } }
     out
 }
 
 /// `artifactsAt`: the designs that the pack `pack` at `commit` asks the task `id` for.
-priv fn artifacts_at(mut context: VerifyContext, commit: str, pack: str, id: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+priv fn artifacts_at(mut context: VerifyContext, commit: str, pack: str, id: str) -> Vec<str> needs { Reading } fails { clikit.Fault } {
     let .Some(gates) = gates_of(mut context, commit, pack)? else { return [] }
     design_artifacts(pack_named(gates.packs, pack), id)
 }
