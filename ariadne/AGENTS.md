@@ -37,6 +37,8 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`) |
 | `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
 | `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`), what the journal holds (`journal_reader.blood`), the entries of a ledger (`ledger_files.blood`) |
+| `services/privacy/` | the guard of every commit: the local entries that a text is compared with (`local_tier.blood`), how a copy is named (`copies.blood`), refusals, withheld texts and changed files (`guard.blood`) |
+| `services/knowledge/` | the local entries of a clone (`local_knowledge.blood`), the text of a note from a file or standard input (`note_input.blood`) |
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`) |
 | `services/doctor/` | what `ari doctor` finds (`result.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`) |
@@ -172,6 +174,34 @@ What ari commits must hold no secret, no private data and nothing of a local ent
 | `addedFindings(found, before)`, `redactFound(found)` | `added_findings(found, before)`, `redact_found(found)` |
 | `committedRedaction(root)`, a closure | `CommittedRedaction { patterns, index }` with `redact_committed(redaction, text)`; a closure cannot be returned |
 
+The guard of `privacy-guard.ts` stands on them, and everything that ari writes into a commit passes it. `root` is the root of the working tree; `revision` is the commit whose texts a local entry may repeat, and `.None` stands for that of `exemption_revision(root)`: the base of the active task, or `HEAD`.
+
+| TypeScript | Here |
+|------------|------|
+| `Committable { text, where }` | `Committable { text, place }` |
+| `readLocalTier(root, revision?)` | `read_local_tier(root, revision)` |
+| `heldLocalTier`, `localTierWith` | `held_local_tier(local, committed, strict)` for a caller that holds the lock, `local_tier_with(..)`; `strict` fails for an entry that cannot be read |
+| `committedTexts(root, revision)` | `committed_texts(root, revision)` |
+| `requireCommittable(root, texts, revision?)` | `require_committable(root, texts, revision)` |
+| `withCommittable(root, texts, revision?)`, which returns a function | `let guard = entry_guard(root, texts, revision)?` before the caller takes locks of its own, then `with_guard(guard) { => write }?` inside them |
+| `committedRedaction(root, revision?)` | `committed_redaction(root, revision)`, for `redact_committed` |
+| `withheldText(text, tier)` | `withheld_text(text, tier)` |
+| `privateDataProblems(texts)` | `private_data_problems(tier.patterns, texts)` |
+| `committableMessages(texts, tier)`, `committableFileMessages(path, text, tier)` | `committable_messages(texts, tier)`, `committable_file_messages(path, text, tier)` |
+| `localCopyMessages`, `fileCopyMessages` | `local_copy_messages(texts, tier)`, `file_copy_messages(path, text, tier)` |
+| `keptIndex(kept, tier)`, `keptCopyMessages(texts, kept)` | `kept_index(kept, tier)`, `kept_copy_messages(texts, kept)` |
+| `entryTexts(draft, where, scopeWhere)` | `entry_texts(text, scope, place, scope_place)` |
+| `changedAriFileProblems(root, base, changed, except)` | `changed_ari_file_problems(root, base, changed, except)`; `private` is the field `personal` |
+| `localDirectory(root)`, `localDirectoryIn(common)`, `localPath`, `localIds` | `local_directory(root)`, `local_directory_in(common)`, `local_path(local, id)`, `local_ids(local)` |
+| `listLocalKnowledge`, `readLocalKnowledgeLeniently`, `readLocalEntry` | `list_local_knowledge(local)`, `read_local_leniently(local)`, `read_local_entry(local, id)` |
+| `writeLocalEntry`, `rewriteLocalEntry`, `localIdFor(text, taken)` | `write_local_entry(local, entry)`, `rewrite_local_entry(local, entry)`, `local_id_for(text, mut taken)` |
+| `withLocalLock`, `withImportLock` | `with_local_lock(local) { => .. }`, `with_import_lock(local) { => .. }` |
+| `activeTextBytes`, `requireLocalBudget`, `localFixHint` | `active_text_bytes(entries)`, `require_local_budget(entries, texts, most)`, `local_fix_hint(path)` |
+| `readNoteFile(path)`, `readNoteStdin()` | `read_note_file(path)`, `read_note_stdin()` |
+
+- **The guard refuses whenever it cannot look.** A git command, a lock, a directory or a file that fails is a failure of the guard, and so is a signal. Never turn one into "nothing found": no `?? []`, no `exists_at` in front of a read, no catch that does not ask `is_exit` first. `guard_failures_tests.blood` breaks each of them for every way into the guard; add a new way to its `GUARD_ASKS`.
+- The guard needs the bundle `Guard`. `LocalWarnings` remembers for a whole command which unreadable entries ari has warned about: `main` provides `LocalWarnings.Once`, and so does a test.
+- Read the tier once for a command that checks several texts. The commit is read once for each tier, however many files are checked.
 - Build `p = privacy_patterns()` and `e = echo_patterns()` once for each command and pass them on.
 - `scan_privacy`, `redact_private`, `redact_committed` and `local_index` fail with `PrivacySearchStopped` when a search gives up. That is a refusal of the text: hand it on, and never catch it to go on as if nothing was found. The message has the length of the line or the id of the entry, and never the text itself.
 - Give `CommittedRedaction` `index: .None` in a clone without local entries, never an index of none: that one folds a text with the id of a local entry, which TypeScript leaves as it stands.
@@ -272,7 +302,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share.
-- Tests of locks and signals use short waits, and end only processes that they started, by the recorded number, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note.
+- Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.

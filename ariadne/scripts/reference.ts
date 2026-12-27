@@ -8,6 +8,7 @@ import { journalQueries } from "./reference-journal";
 import { type Query, query } from "./reference-kit";
 import { lockQueries } from "./reference-locks";
 import { markdownQueries } from "./reference-markdown";
+import { noteQueries } from "./reference-note";
 import { patternQueries } from "./reference-patterns";
 import { privacyQueries } from "./reference-privacy";
 import { processQueries } from "./reference-processes";
@@ -28,6 +29,7 @@ const queries: Record<string, Query> = {
   ...journalQueries,
   ...lockQueries,
   ...markdownQueries,
+  ...noteQueries,
   ...patternQueries,
   ...privacyQueries,
   ...processQueries,

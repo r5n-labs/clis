@@ -257,3 +257,20 @@ test "guard: a text that the search gives up on is refused by the name of its pl
         }
     }
 }
+
+test "guard: a name or a link that is not UTF-8 is a refusal, and a file that is gone is none" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = guarded_project(dir)?
+        provide { std.sys.Env.Fixed(guarded_env(dir)?) } {
+            assert changed_ari_file_problems(root, "base", [".ari/designs/gone.md"], [])? == AriFileProblems {}
+            let f = refused(try changed_ari_file_problems(root, "base", [".ari/designs/caf\u{FFFD}.md"], []))
+            assert f.message == ".ari/designs/caf\u{FFFD}.md cannot be searched for private data, because its name is not UTF-8"
+            build_fixture(root, "mkdir .ari/designs; ln -s \"$$(printf 'db7\\377')\" .ari/designs/link")?
+            let link = refused(try changed_ari_file_problems(root, "base", [".ari/designs/link"], [".ari/designs/link"]))
+            assert link.tag == ERROR_TAG && link.message.contains("readlink '$root/.ari/designs/link'")
+        }
+    }
+}

@@ -49,15 +49,16 @@ priv fn local_path(local: str, id: str) -> str {
     join_path(local_knowledge_directory(local), "$name$KNOWLEDGE_EXTENSION")
 }
 
-/// `localIds`: the ids of the local entries, sorted. It fails when it may not look into the directory,
-/// where TypeScript takes it for an empty one.
+/// `localIds`: the ids of the local entries in the order of their files, so `-2` comes before the id
+/// without a number. It fails when it may not look into the directory, where TypeScript finds none.
 priv fn local_ids(local: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let names = names_in(local_knowledge_directory(local))?
+    names.sort_by { a, b => utf16_cmp(a, b) }
     let out: Vec<str> = []
-    for name in names_in(local_knowledge_directory(local))? {
+    for name in names {
         let id = "$LOCAL_ID_PREFIX${base_name(name, KNOWLEDGE_EXTENSION)}"
         if name.ends_with(KNOWLEDGE_EXTENSION) && is_plain_local_id(id) { out.push(id) }
     }
-    out.sort_by { a, b => utf16_cmp(a, b) }
     out
 }
 
