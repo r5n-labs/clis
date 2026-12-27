@@ -1,0 +1,214 @@
+namespace ariadne
+
+/// How many thrown histories the recording keeps a digest of, and how many more a run that records compares.
+priv const MADE_HISTORIES: u64 = 10
+priv const LIVE_HISTORIES: u64 = 12
+priv const LIVE_SEED: u64 = 1_000
+priv const MADE_IDS: [str; 3] = ["one", "two", "three"]
+priv const MADE_BRANCHES: [str; 3] = ["main", "feature", "other"]
+priv const MADE_PACKS: [str; 5] = ["basic", "basic", "tdd", "sdlc", "gated"]
+priv const MADE_RUNS: [str; 3] = [WORLD_CHECK, "true", "test -f docs/done.md"]
+priv const MADE_SETTINGS: [str; 6] = [
+    "{}\n", RULES_OF_WORLD, "{\"requireTask\":true}\n", "{\"review\":{\"command\":\"true\"}}\n", "{\"requireTask\":\"yes\"}\n", "{\"checkTimeoutSeconds\":-1}\n",
+]
+priv const MADE_EDITS: [str; 5] = ["src/app.txt", "docs/readme.md", "config/prod.json", "src/done.txt", "other/stray.txt"]
+priv const MADE_DETAILS: [str; 3] = ["", "A person said so", "It (contract 12)"]
+
+priv fn made_contract(mut g: std.rand.Rng) -> WorldContract {
+    let own = WorldContract { pack: one_of(mut g, MADE_PACKS), run: one_of(mut g, MADE_RUNS) }
+    if g.below(3) == 0 { own.lock = [one_of(mut g, ["config/**", "src/**", "docs/readme.md"])] }
+    if g.below(3) == 0 { own.scope = [one_of(mut g, ["docs/**", "**"])] }
+    if g.below(4) == 0 { own.invariants = ["true"] }
+    if g.below(4) == 0 { own.criterion = "Another criterion" }
+    own
+}
+
+/// A change of the contract that the task `id` has: what a person may accept after its finish, or more.
+priv fn changed_contract(mut g: std.rand.Rng, w: World, id: str) -> WorldContract fails { clikit.Fault } {
+    let now = world_task(w, id)?
+    let own = WorldContract { title: now.title, pack: now.pack, scope: now.scope.clone(), lock: now.lock.clone(), run: "echo ${g.below(4)}", criterion: "Criterion ${g.below(3)}" }
+    match g.below(8) {
+        0 => own.scope = ["src/**", "docs/**"],
+        1 => own.title = "Another title",
+        2 => own.lock = ["src/app.txt"],
+        3 => own.body = "Another body.\n",
+        4 => own.invariants = ["true"],
+        _ => (),
+    }
+    own
+}
+
+priv fn made_hash(mut g: std.rand.Rng, digits: u64) -> str {
+    repeated(one_of(mut g, ["0", "3", "a", "f"]), digits)
+}
+
+/// The hash of a commit that is there, or of none.
+priv fn made_commit(mut g: std.rand.Rng, w: World) -> str {
+    if g.below(6) == 0 { made_hash(mut g, 40) } else { w.tips[g.below(w.tips.len())].commit.clone() }
+}
+
+/// Changes one thing in `record` past ari, as whoever edits the file can.
+priv fn forge_record(mut g: std.rand.Rng, w: World, move record: TaskRecord) -> TaskRecord {
+    let events = record.history.len()
+    match g.below(24) {
+        0 => record.base = if g.below(4) == 0 { .None } else { .Some(made_commit(mut g, w)) },
+        1 => record.contract_hash = if g.below(4) == 0 { .None } else { .Some(made_hash(mut g, DIGEST_DIGITS)) },
+        2 => record.gates_hash = if g.below(4) == 0 { .None } else { .Some(made_hash(mut g, DIGEST_DIGITS)) },
+        3 => { record.lock_hashes.insert(one_of(mut g, MADE_EDITS), made_hash(mut g, DIGEST_DIGITS)) },
+        4 => record.lock_hashes = Map.new(),
+        5 => record.status = TASK_STATUSES[g.below(TASK_STATUSES.len)].1,
+        6 => record.stage = g.below(4),
+        7 => if events > 1 { record.history = without_item(record.history, 1 + g.below(events - 1)) },
+        8 => if events > 0 { record.history[g.below(events)].at = one_of(mut g, ["2026-01-05T09:00:00.000Z", "2026-01-05T10:07:00.000Z", "2026-01-06T10:00:00.000Z", "soon"]) },
+        9 => if events > 0 { record.history[g.below(events)].detail = .Some(one_of(mut g, MADE_DETAILS)) },
+        10 => if events > 0 { record.history[g.below(events)].type_ = HISTORY_TYPES[g.below(HISTORY_TYPES.len)].1 },
+        11 => if events > 0 { record.history[0].at = "2026-01-04T10:00:0${g.below(3)}.000Z" },
+        12 => record.evidence = record.evidence[..g.below(record.evidence.len() + 1)].to_vec(),
+        13 => if !record.evidence.is_empty() { record.evidence[0].at = one_of(mut g, ["2026-01-05T10:03:00.000Z", "2027-01-01T00:00:00.000Z", "later"]) },
+        14 => if !record.evidence.is_empty() { record.evidence[0].stage = "another" },
+        15 => record.knowledge_used = ["a-fact"],
+        16 => record.question = .Some("Why?"),
+        17 => record.notes = [],
+        18 => record.attempts += 1,
+        19 => record.signatures = if g.below(2) == 0 { .None } else { .Some([SignatureEntry { kind: .Stage, at: "2026-01-05T10:00:00.000Z", signer: "SHA256:own", payload: "", signature: made_hash(mut g, 3) }]) },
+        20 | 21 => if record.history.any({ event => event.type_ is .Amended }) { record.history[events - 1].detail = .Some(forged_detail(mut g, w)) },
+        22 => record.approvals = [],
+        _ => {
+            record.history.push(HistoryEvent { at: "2026-01-05T11:00:00.000Z", type_: .Amended, detail: .Some(forged_detail(mut g, w)) })
+        },
+    }
+    record
+}
+
+/// The detail of an accepted change as `amend_record` writes it, with made-up hashes.
+priv fn forged_detail(mut g: std.rand.Rng, w: World) -> str {
+    let gates = one_of(mut g, [", gates null", ", gates ${made_hash(mut g, DIGEST_DIGITS)}"])
+    let base = if g.below(3) == 0 { ", base ${made_commit(mut g, w)} -> ${made_commit(mut g, w)}" } else { "" }
+    let locks = if g.below(3) == 0 { made_hash(mut g, DIGEST_DIGITS) } else { frozen_digest(Map.new()) }
+    "Forged (contract ${made_hash(mut g, DIGEST_DIGITS)}$gates, locks $locks, tests ${frozen_digest(Map.new())}$base)"
+}
+
+/// The next thing that ari would do with the task `id`.
+priv fn carry_on(mut g: std.rand.Rng, mut w: World, id: str) fails { clikit.Fault } {
+    if w.files.lookup(record_file(id)?).is_none() { return plan_in(mut w, id, made_contract(mut g))? }
+    match world_record(w, id)?.status {
+        .Draft => (),
+        .Ready => start_in(mut w, id)?,
+        .Blocked => answer_in(mut w, id)?,
+        .Active => match g.below(8) {
+            0 => block_in(mut w, id)?,
+            1 => accept_in(mut w, id, changed_contract(mut g, w, id)?, if g.below(2) == 0 { .Some(made_commit(mut g, w)) } else { .None })?,
+            2 => approve_in(mut w, id)?,
+            3 | 4 => pass_in(mut w, id)?,
+            _ => finish_in(mut w, id)?,
+        },
+        .Done => if g.below(3) == 0 { note_in(mut w, id, "Learnt later")? } else { accept_in(mut w, id, changed_contract(mut g, w, id)?, .None)? },
+    }
+}
+
+/// Something that a person or a program does to the files of the branch besides ari.
+priv fn meddle(mut g: std.rand.Rng, mut w: World, id: str) fails { clikit.Fault } {
+    let (record, contract) = (record_file(id)?, contract_file(id)?)
+    match g.below(11) {
+        0 | 1 | 2 | 3 => if w.files.lookup(record).is_some() { keep_record(mut w, forge_record(mut g, w, world_record(w, id)?))? },
+        4 => if w.files.lookup(contract).is_some() { write_in(mut w, contract, world_contract_text(changed_contract(mut g, w, id)?)) },
+        5 => drop_in(mut w, id)?,
+        6 => { let _gone = w.files.remove(one_of(mut g, [record, contract])) },
+        7 => write_in(mut w, CONFIG_PATH, one_of(mut g, MADE_SETTINGS)),
+        8 => write_in(mut w, ".ari/packs/gated.yaml", one_of(mut g, [GATED_PACK, GATED_PACK.replace("kind: scope", "kind: locked"), "name: gated\n"])),
+        9 => write_in(mut w, ALLOWED_SIGNERS_PATH, one_of(mut g, ["", "ice@example.test ${SIGNER_KEYS[0]}\n", "rain@example.test ${SIGNER_KEYS[1]}"])),
+        _ => write_in(mut w, record, one_of(mut g, ["{", "{}", "null"])),
+    }
+}
+
+/// Lets a step pass that the files of the world, which may be forged by now, do not allow.
+priv fn went(step: Result<(), clikit.Fault>) fails { clikit.Fault } {
+    if step is .Err(f) && !is_exit(f) { fail f.clone() }
+}
+
+/// Takes the files of another branch over: with both parents, or as a squash.
+priv fn take_over(mut g: std.rand.Rng, mut w: World) needs { Programs } fails { clikit.Fault } {
+    let name = one_of(mut g, MADE_BRANCHES)
+    if name == w.on || w.branches.get_view_str(name).is_none() { return }
+    let (other, before) = (world_tip(w, name)?, w.tips[0].clone())
+    match g.below(6) {
+        0 => (),
+        1 => w.files = other.files.clone(),
+        _ => merge_files(mut w, before, other),
+    }
+    if g.below(5) == 0 { went(try meddle(mut g, mut w, one_of(mut g, MADE_IDS)))? }
+    let parents: Vec<str> = if g.below(4) == 0 { [] } else { [other.commit.clone()] }
+    if !parents.is_empty() && g.below(6) == 0 { parents.push(w.tips[g.below(w.tips.len())].commit.clone()) }
+    save_world(mut w, "take over $name", unique_sorted(parents))?
+}
+
+/// One thing that happens in a thrown history.
+priv fn happen(mut g: std.rand.Rng, mut w: World) needs { Programs } fails { clikit.Fault } {
+    let id = one_of(mut g, MADE_IDS)
+    match g.below(16) {
+        0 | 1 | 2 | 3 | 4 | 5 => carry_on(mut g, mut w, id)?,
+        6 | 7 => meddle(mut g, mut w, id)?,
+        8 => write_in(mut w, one_of(mut g, MADE_EDITS), "edit ${g.below(5)}\n"),
+        9 => push_world(w, w.on)?,
+        10 | 11 => {
+            let name = one_of(mut g, MADE_BRANCHES)
+            let from: Option<WorldTip> = if w.branches.get_view_str(name).is_none() { .Some(w.tips[g.below(w.tips.len())].clone()) } else { .None }
+            switch_world(mut w, name, from)?
+            return
+        },
+        12 | 13 => return take_over(mut g, mut w)?,
+        _ => carry_on(mut g, mut w, "one")?,
+    }
+    if g.below(4) > 0 { save_world(mut w, "step ${w.tips.len()}", [])? }
+}
+
+/// The history that `seed` gives, in the directory `root`, and how to look at it.
+priv fn made_history(root: str, seed: u64) -> Vec<HistoryLook> needs { Store } fails { clikit.Fault, std.sys.IoError } {
+    let g = std.rand.seeded(seed)
+    let w = new_world(root)?
+    if g.below(2) == 0 { write_in(mut w, ".ari/packs/gated.yaml", GATED_PACK) }
+    if g.below(3) == 0 { write_in(mut w, CONFIG_PATH, one_of(mut g, MADE_SETTINGS)) }
+    save_world(mut w, "set up", [])?
+    for _ in 0..10 + g.below(20) {
+        went(try happen(mut g, mut w))?
+    }
+    if g.below(3) == 0 { switch_world(mut w, "main", .None)? }
+    if g.below(3) == 0 { went(try meddle(mut g, mut w, one_of(mut g, MADE_IDS)))? }
+    check_out_world(w)?
+    if g.below(3) == 0 { activate_world(w, one_of(mut g, MADE_IDS))? }
+    base_looks([w.tips[g.below(w.tips.len())].commit.clone(), w.tips[1].commit.clone()])
+}
+
+priv fn made_histories(dir: str, from: u64, count: u64) -> Vec<LookedAt> needs { Store, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let out: Vec<LookedAt> = []
+    for seed in from..from + count {
+        let looks = made_history(std.path.join(dir, "made-$seed"), seed) catch { clikit.Fault { message, .. } => {
+            std.sys.Stdio.eprintln("The history of seed $seed cannot be made: $message")
+            fail plain_fault(message)
+        }, _ => ? }
+        out.push(LookedAt { name: "made-$seed", looks })
+    }
+    out
+}
+
+test "verify: thrown and forged histories read the same as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-made")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        let r = recording("verify-made-histories")?
+        let rounds = live_rounds(LIVE_HISTORIES)
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let places = made_histories(dir, 1, MADE_HISTORIES)?
+            let own = history_lines(dir, places)?
+            assert_same_digests(mut r, "made", "verify-history", dir, looked_at_json(places), own, own)?
+            if is_live(r) {
+                let more = made_histories(dir, LIVE_SEED, rounds)?
+                let mine = history_lines(dir, more)?
+                std.sys.Stdio.eprintln("Compared ${more.len()} more histories in ${mine.len()} lines")
+                assert_same_lines("more", mine, reference_text(r, dir, "verify-history", [given_json(dir, looked_at_json(more))?])?, mine)
+            }
+        }
+        close_recording(r)?
+    }
+}
