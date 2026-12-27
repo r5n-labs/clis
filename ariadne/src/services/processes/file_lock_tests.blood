@@ -1,7 +1,7 @@
 namespace ariadne
 
 /// Lets the clock of a test go on only while the lock of a file is waited for.
-priv layer Interrupts.OnlyFileLocks: Interrupts needs { std.sys.Clock } {
+pub layer Interrupts.OnlyFileLocks: Interrupts needs { std.sys.Clock } {
     fn wait(limit_ns: u64) -> Option<Interruption> {
         if limit_ns == FILE_LOCK_POLL_MS * NS_PER_MS { std.sys.Clock.sleep(std.time.Duration { ns: limit_ns.to_i64() }) }
         .None

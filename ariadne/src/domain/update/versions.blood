@@ -3,6 +3,7 @@ namespace ariadne
 priv const VERSION_NUMBERS: u64 = 3
 
 /// `ReleaseTags`: the releases that the registry calls `latest` and `next`.
+@derive(std.Eq, std.Show)
 priv struct ReleaseTags {
     latest: Option<str> = .None
     next: Option<str> = .None

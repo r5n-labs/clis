@@ -1,0 +1,54 @@
+namespace ariadne
+
+/// `InstallMethod`: a package manager that installs ari for the whole machine.
+@derive(Copy, Eq)
+pub enum InstallMethod { Bun, Pnpm, Yarn, Npm }
+
+pub const INSTALL_METHODS: [(str, InstallMethod); 4] = [("bun", .Bun), ("pnpm", .Pnpm), ("yarn", .Yarn), ("npm", .Npm)]
+pub const PACKAGE_NAME: str = "@r5n/ariadne"
+/// What the path of an ari holds that a package manager installed. The program of a machine stands in a
+/// package of its own, `@r5n/ariadne-<machine>`, which bun puts beside `@r5n/ariadne` and npm below it.
+priv const METHOD_PLACES: [(InstallMethod, str); 6] = [
+    (.Bun, "/.bun/install/global/node_modules/@r5n/ariadne/"),
+    (.Bun, "/.bun/install/global/node_modules/@r5n/ariadne-"),
+    (.Pnpm, "/pnpm/global/"),
+    (.Yarn, "/yarn/global/"),
+    (.Npm, "/lib/node_modules/@r5n/ariadne/"),
+    (.Npm, "/lib/node_modules/@r5n/ariadne-"),
+]
+priv const FALLBACK_METHOD: InstallMethod = .Bun
+
+/// `runningEntry`: where the program of this ari is, behind every link.
+priv fn running_entry() -> str needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault } {
+    let own = self_argv([])?
+    real_path(own[0]) ?? own[0].clone()
+}
+
+/// `installMethod`: the package manager that installed the ari at `entry`, or `.None` for a copy that none
+/// of them knows.
+priv fn install_method(entry: str) -> Option<InstallMethod> {
+    for (method, place) in METHOD_PLACES { if entry.contains(place) { return .Some(method) } }
+    .None
+}
+
+/// The words with which `method` installs a package for the whole machine.
+priv fn manager_words(method: InstallMethod) -> Vec<str> {
+    match method {
+        .Bun => ["bun", "add", "-g"],
+        .Pnpm => ["pnpm", "add", "-g"],
+        .Yarn => ["yarn", "global", "add"],
+        .Npm => ["npm", "install", "-g"],
+    }
+}
+
+/// `updateArgv`: the words that install the release `version`, a number or a tag.
+priv fn update_words(method: InstallMethod, version: str) -> Vec<str> {
+    let out = manager_words(method)
+    out.push("$PACKAGE_NAME@$version")
+    out
+}
+
+/// `globalInstallCommand`: how a person installs ari, with the package manager that installed this one.
+priv fn global_install_command(method: Option<InstallMethod>) -> str {
+    "${std.text.join(manager_words(method ?? FALLBACK_METHOD), " ")} $PACKAGE_NAME"
+}
