@@ -409,6 +409,37 @@ priv const STORY_CARRIED: [str; 57] = [
     "files",
 ]
 
+/// A link to a checkout stands for the checkout, an edit renews no trust that is there, and what cannot
+/// be read stops it.
+priv const STORY_KEPT: [str; 26] = [
+    "link main link",
+    "grant link",
+    "legacy main",
+    "legacy link",
+    "hashes main/.git",
+    "files",
+    "require main run an agent",
+    "legacy-remove link",
+    "legacy main",
+    "legacy-write link $TRUST_BASE_DIGEST",
+    "legacy main",
+    "clock 1767607201000",
+    "carry main main/readme.md text",
+    "hashes main/.git",
+    "legacy main",
+    "carry main main/.ari/packs text",
+    "sh rm main/.ari/packs; chmod 000 main/.ari/config.json",
+    "carry main main/other.md text",
+    "sh chmod 644 main/.ari/config.json; test ! -e main/other.md",
+    "status main",
+    "legacy-remove main",
+    "sh f=$$(ls home/.ari/trust/repositories/*.json); rm $$f; mkfifo $$f",
+    "hashes main/.git",
+    "require main run an agent",
+    "forget main/.git all",
+    "files",
+]
+
 /// The variable for machines where the repository is trusted already: only `1` counts, and it writes no
 /// record. The commands run nothing here, and the variable never leaves the test.
 priv const STORY_VARIABLE: [str; 38] = [
@@ -475,8 +506,17 @@ test "trust: a changed, moved, copied or unreadable configuration is not trusted
         assert_same_story(mut r, "records", dir, STORY_RECORDS, true)?
         assert_same_story(mut r, "worktrees", dir, STORY_WORKTREES, true)?
         assert_same_story(mut r, "carried", dir, STORY_CARRIED, true)?
+        assert_same_story(mut r, "kept", dir, STORY_KEPT, true)?
         assert_same_story(mut r, "variable", dir, STORY_VARIABLE, true)?
         close_recording(r)?
+    }
+}
+
+test "trust: commands that could not be shown are not trusted" {
+    provide { std.sys.Host, clikit.Console.Live } {
+        provide { std.sys.Stdio.Full } {
+            assert !ask_to_trust("/checkout", [TrustedCommand { source: "review.command", command: "review" }])?
+        }
     }
 }
 

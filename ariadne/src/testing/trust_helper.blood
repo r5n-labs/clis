@@ -18,7 +18,7 @@ priv layer SwappingConsole(path: str, text: str): clikit.Console needs { clikit.
 /// - `ask <root>` asks for trust as a command does that is about to run an agent;
 /// - `json <root>` does so for a command with `--json`;
 /// - `swap <root> <path> <text>` changes the file while the question is open;
-/// - `show <root>` is `ari approve --config`.
+/// - `show <root>` is the command that shows and grants trust, and `report <root>` is it with `--json`.
 priv fn help_with_trust(args: [str]) -> u8 needs { TrustPrompt } fails { clikit.Fault } {
     let root = args[1].clone()
     let context = TrustContext { root: root.clone(), config: read_ari_config(root)? }
@@ -26,8 +26,8 @@ priv fn help_with_trust(args: [str]) -> u8 needs { TrustPrompt } fails { clikit.
         "ask" => require_trusted_config(context, "run an agent")?,
         "json" => provide { JsonConsole } { require_trusted_config(context, "run an agent")? },
         "swap" => provide { SwappingConsole(args[2], args[3]) } { require_trusted_config(context, "run an agent")? },
-        "show" => {
-            let report = show_or_grant_trust(root, false, false)?
+        "show" | "report" => {
+            let report = show_or_grant_trust(root, args[0] == "report", false)?
             let _ = clikit.write_stdout("${render_trust(report)}\n")
             return if trust_report_failed(report) { 1 } else { 0 }
         },

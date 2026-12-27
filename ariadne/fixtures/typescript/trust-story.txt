@@ -772,6 +772,65 @@ status main
 refused "Ariadne is not initialised in this repository" | "Run 'ari install'"
 files
 ok ["home/.ari open directory","home/.ari/trust open directory","home/.ari/trust/repositories open directory","home/.ari/trust/repositories/<name of main/.git>.json private \"{\\n  \\\"repository\\\": \\\"<dir>/main/.git\\\",\\n  \\\"trusted\\\": [\\n    {\\n      \\\"root\\\": \\\"<dir>/main\\\",\\n      \\\"sha256\\\": \\\"57d3fec30e33a47877ceb0f018915335c0d46449becfcebda8ed707410546f2d\\\",\\n      \\\"trustedAt\\\": \\\"2026-01-05T10:00:00.000Z\\\"\\n    },\\n    {\\n      \\\"root\\\": \\\"<dir>/main\\\",\\n      \\\"sha256\\\": \\\"e35c9d8b5cea43995f69d64b6171f7adb1ff879f04034cc8e291630c65d5dd76\\\",\\n      \\\"trustedAt\\\": \\\"2026-01-05T10:00:00.000Z\\\"\\n    },\\n    {\\n      \\\"root\\\": \\\"<dir>/main\\\",\\n      \\\"sha256\\\": \\\"a9d28f9781030f6dc442c0716eda73c4251ec015f1b9f633a46464af5ffc0b99\\\",\\n      \\\"trustedAt\\\": \\\"2026-01-05T10:00:00.000Z\\\"\\n    },\\n    {\\n      \\\"root\\\": \\\"<dir>/main\\\",\\n      \\\"sha256\\\": \\\"af02ebd461cca5f4f211902f658138d71398dff957a0f17707856ae9d80f9bb9\\\",\\n      \\\"trustedAt\\\": \\\"2026-01-05T10:00:00.000Z\\\"\\n    }\\n  ],\\n  \\\"v\\\": 1\\n}\\n\""]
+=== kept
+clock 1767607200000
+ok nothing
+put main/.ari/config.json {"agents":{"builder":{"command":["builder","{prompt}"],"roles":["task","review"]}}}
+ok nothing
+sh git init -q main; cd main; git add -A; git commit -qm base
+ok nothing
+link main link
+ok nothing
+grant link
+ok {"commands":[{"command":"builder {prompt}","environment":"the base set of variables only","source":"agents.builder.command"}],"repository":"<dir>/main/.git","root":"<dir>/main","sha256":"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f","state":"trusted","trustedAt":"2026-01-05T10:00:00.000Z","trustedSha256":"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f"}
+legacy main
+ok {"root":"<dir>/main","sha256":"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f","trustedAt":"2026-01-05T10:00:00.000Z"}
+legacy link
+ok {"root":"<dir>/main","sha256":"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f","trustedAt":"2026-01-05T10:00:00.000Z"}
+hashes main/.git
+ok [{"root":"<dir>/main","sha256":"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f","trustedAt":"2026-01-05T10:00:00.000Z"}]
+files
+ok ["home/.ari open directory","home/.ari/trust open directory","home/.ari/trust/<name of main>.json private \"{\\n  \\\"root\\\": \\\"<dir>/main\\\",\\n  \\\"sha256\\\": \\\"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f\\\",\\n  \\\"trustedAt\\\": \\\"2026-01-05T10:00:00.000Z\\\"\\n}\\n\"","home/.ari/trust/repositories open directory","home/.ari/trust/repositories/<name of main/.git>.json private \"{\\n  \\\"repository\\\": \\\"<dir>/main/.git\\\",\\n  \\\"trusted\\\": [\\n    {\\n      \\\"root\\\": \\\"<dir>/main\\\",\\n      \\\"sha256\\\": \\\"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f\\\",\\n      \\\"trustedAt\\\": \\\"2026-01-05T10:00:00.000Z\\\"\\n    }\\n  ],\\n  \\\"v\\\": 1\\n}\\n\""]
+require main run an agent
+ok nothing
+legacy-remove link
+ok true
+legacy main
+ok null
+legacy-write link de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f
+ok {"root":"<dir>/main","sha256":"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f","trustedAt":"2026-01-05T10:00:00.000Z"}
+legacy main
+ok {"root":"<dir>/main","sha256":"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f","trustedAt":"2026-01-05T10:00:00.000Z"}
+clock 1767607201000
+ok nothing
+carry main main/readme.md text
+ok "made"
+hashes main/.git
+ok [{"root":"<dir>/main","sha256":"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f","trustedAt":"2026-01-05T10:00:00.000Z"}]
+legacy main
+ok {"root":"<dir>/main","sha256":"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f","trustedAt":"2026-01-05T10:00:00.000Z"}
+carry main main/.ari/packs text
+refused "ENOTDIR: not a directory, scandir '<dir>/main/.ari/packs'"
+sh rm main/.ari/packs; chmod 000 main/.ari/config.json
+ok nothing
+carry main main/other.md text
+refused "EACCES: permission denied, open '<dir>/main/.ari/config.json'"
+sh chmod 644 main/.ari/config.json; test ! -e main/other.md
+ok nothing
+status main
+ok {"commands":[{"command":"builder {prompt}","environment":"the base set of variables only","source":"agents.builder.command"}],"repository":"<dir>/main/.git","root":"<dir>/main","sha256":"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f","state":"trusted","trustedAt":"2026-01-05T10:00:00.000Z","trustedSha256":"de6045f537ed2b9eb4d97761d81dca0d53fce8398b732458604434391813517f"}
+legacy-remove main
+ok true
+sh f=$(ls home/.ari/trust/repositories/*.json); rm $f; mkfifo $f
+ok nothing
+hashes main/.git
+ok []
+require main run an agent
+refused "Cannot run an agent: nobody has trusted the commands in .ari on this machine" | "A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set ARI_TRUST_CONFIG=1 where the repository is already trusted, such as in CI"
+forget main/.git all
+ok true
+files
+ok ["home/.ari open directory","home/.ari/trust open directory","home/.ari/trust/repositories open directory"]
 === variable
 clock 1767607200000
 ok nothing

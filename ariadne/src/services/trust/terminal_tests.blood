@@ -75,6 +75,9 @@ test "trust: commands that change while the question is open are not trusted" {
         assert asked.code == 1 && !asked.screen.contains("the agent runs") && !asked.screen.contains("curl")
         assert asked.screen.contains("The commands that ari would run changed while they were shown, so ari trusts none of them")
         assert trust_files(dir)?.is_empty()
+        let broken = ask_person(dir, ["swap", root.clone(), "$root/none/extra.yaml", "x"], [])?
+        assert broken.code == 1 && !broken.screen.contains("the agent runs") && !broken.screen.contains("Cannot run an agent")
+        assert trust_files(dir)?.is_empty()
     }
 }
 
@@ -87,6 +90,8 @@ test "trust: a command with a document for its output asks nobody, and the comma
         let root = build_asked(dir, TRUST_BASE)?
         let quiet = ask_person(dir, ["json", root.clone()], [])?
         assert quiet.code == 1 && quiet.screen.contains("Cannot run an agent") && !quiet.screen.contains("agents.builder.command") && !quiet.screen.contains("Trust these commands")
+        let reported = ask_person(dir, ["report", root.clone()], [])?
+        assert reported.code == 1 && reported.screen.contains("Trust for $root: not trusted\r\n") && !reported.screen.contains("Trust these commands")
         let refused = ask_person(dir, ["show", root.clone()], [clikit.typed(TRUST_QUESTION, "n")])?
         assert refused.code == 1 && refused.screen.contains("Trust for $root: not trusted\r\n") && trust_files(dir)?.is_empty()
         let trusted = ask_person(dir, ["show", root.clone()], [clikit.typed(TRUST_QUESTION, "y")])?
