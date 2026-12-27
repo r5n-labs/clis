@@ -1,0 +1,89 @@
+namespace ariadne
+
+/// `listings`: adds to the report what the run has not worked on: the tasks of other leases, those that wait for
+/// another one, the drafts, the ready tasks that are not on the branch of the run, and the directories among the
+/// worktrees that no lease names.
+priv fn list_the_rest(mut q: Queue) needs { Programs } fails { clikit.Fault } {
+    for lease in list_leases(q.paths)? {
+        if q.report.tasks.any({ task => task.id == lease.task }) { continue }
+        let entry = report_entry(q, lease)?
+        entry.stage = stage_there(lease.worktree, lease.task)?
+        q.report.tasks.push(entry)
+    }
+    let .Some(commit) = queue_revision(q.root, branch_ref(q.branch))? else { return }
+    let tip = read_tip(q.root, commit)?
+    q.report.waiting_on = waiting_tasks(q, tip)?
+    list_drafts(mut q, tip)?
+    q.report.not_on_branch = tasks_not_on_branch(q, tip)?
+    keep_foreign_directories(mut q)?
+}
+
+/// The status of the task `id` in `tip`, none when it has no such task.
+priv fn status_at_tip(tip: TipState, id: str) -> Option<TaskStatus> {
+    for task in tip.tasks { if task.contract.id == id { return .Some(task.record.status) } }
+    .None
+}
+
+priv fn waiting_tasks(q: Queue, tip: TipState) -> Vec<WaitingTask> needs { std.sys.Fs } fails { clikit.Fault } {
+    let leases = list_leases(q.paths)?
+    let out: Vec<WaitingTask> = []
+    for task in tip.tasks {
+        let id = task.contract.id.clone()
+        if task.record.status != .Ready || leases.any({ lease => lease.task == id }) { continue }
+        let depends_on = task.contract.depends.filter({ other => status_at_tip(tip, other) != .Some(.Done) })
+        if !depends_on.is_empty() { out.push(WaitingTask { id, depends_on }) }
+    }
+    out
+}
+
+priv fn list_drafts(mut q: Queue, tip: TipState) needs { Programs } fails { clikit.Fault } {
+    q.report.drafts = []
+    for task in tip.tasks { if task.record.status == .Draft { q.report.drafts.push(DraftTask { id: task.contract.id.clone(), worktree: .None }) } }
+    for lease in list_leases(q.paths)? {
+        if !exists_at(lease.worktree) { continue }
+        for id in drafts_in(mut q, lease)? {
+            if status_at_tip(tip, id) != .Some(.Draft) { q.report.drafts.push(DraftTask { id: id.clone(), worktree: .Some(lease.worktree.clone()) }) }
+        }
+    }
+}
+
+/// `listedDrafts`: the drafts in the worktree of `lease`. When ari cannot tell, a warning says so.
+priv fn drafts_in(mut q: Queue, lease: Lease) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let worktree = lease.worktree.clone()
+    let listed = try { list_tasks(worktree, read_ari_config(worktree)?)? }
+    match (try read_in_task_worktree(worktree, lease.task, "listing the tasks of $worktree", move listed)) {
+        .Ok(listing) => {
+            let out: Vec<str> = []
+            for task in listing.tasks { if task.record.status == .Draft { out.push(task.contract.id.clone()) } }
+            out
+        },
+        .Err(f) => {
+            if !is_exit(f) { fail f }
+            q.report.warnings.push("the drafts of the task worktree $worktree are left out: ${reason_of(f)}")
+            []
+        },
+    }
+}
+
+/// The ready tasks of the checkout that are missing on the branch of the run, or drafts there.
+priv fn tasks_not_on_branch(q: Queue, tip: TipState) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for task in list_tasks(q.root, q.config)?.tasks {
+        if task.record.status != .Ready { continue }
+        let there = status_at_tip(tip, task.contract.id)
+        if there.is_none() || there == .Some(.Draft) { out.push(task.contract.id.clone()) }
+    }
+    out
+}
+
+/// `foreignDirectories`.
+priv fn keep_foreign_directories(mut q: Queue) needs { std.sys.Fs } fails { clikit.Fault } {
+    let place = q.location.path.clone()
+    if !exists_at(place) { return }
+    let leased: Set<str> = Set.new()
+    for lease in list_leases(q.paths)? { leased.insert(canonical_or_given(lease.worktree)?) }
+    for name in names_in(place)? {
+        let directory = join_path(place, name)
+        if !leased.contains(canonical_or_given(directory)?) { keep_worktree(mut q.report.kept, directory, "no run lease names it, so ari leaves it alone") }
+    }
+}

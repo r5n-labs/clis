@@ -1,0 +1,202 @@
+namespace ariadne
+
+/// How often the run looks whether the process of an earlier one has ended.
+priv const ADOPTED_POLL_MS: u64 = 500
+
+/// `Ownership`: who has a lease now.
+priv enum LeaseOwnership {
+    Mine(Lease),
+    /// Another ari that still runs.
+    Adopted(Lease),
+    Gone,
+}
+
+/// `ownLease`: takes the lease of the task `id` over, unless the ari that wrote it still runs. After the end of the
+/// ari `ended`, the agent that it noted is forgotten when its worker left a report.
+priv fn own_lease(q: Queue, id: str, ended: Option<AdoptedTask>) -> LeaseOwnership needs { Store } fails { clikit.Fault } {
+    with_lease_lock(q.paths, id) { =>
+        let out: LeaseOwnership = .Gone
+        if read_lease(q.paths, id)? is .Some(lease) {
+            let mine = lease_owner(lease) == q.me
+            if !mine && owner_alive(lease_owner(lease))? {
+                out = .Adopted(lease.clone())
+            } else {
+                let reported = ended is .Some(before) && lease_owner(lease) == before.owner && left_report(q, lease)
+                let next = lease.clone()
+                if reported { next.agent = .None }
+                if !mine || reported {
+                    next.pid = q.me.pid.to_u64()
+                    next.start = q.me.start.clone()
+                    next.updated = iso_now()
+                    store_lease(q.paths, next)?
+                }
+                out = .Mine(next)
+            }
+        }
+        out
+    }?
+}
+
+priv fn left_report(q: Queue, lease: Lease) -> bool needs { std.sys.Fs } {
+    read_worker_result(worker_files(q.paths, lease.run, lease.task).result) is .Report(_)
+}
+
+/// `recoverOne`: the same as `recover_owned`; a failure keeps the worktree and ends nothing else.
+priv fn recover_one(mut q: Queue, lease: Lease) needs { TrustStore } fails { clikit.Fault } {
+    let .Err(f) = try recover_owned(mut q, lease) else { return }
+    if !is_exit(f) { fail f }
+    stop_if_interrupted()?
+    q.picked.insert(lease.task.clone())
+    keep_worktree(mut q.report.kept, lease.worktree, recovery_reason(lease, reason_of(f)))
+    save_report(q)?
+}
+
+priv fn recover_owned(mut q: Queue, lease: Lease) needs { TrustStore } fails { clikit.Fault } {
+    match own_lease(q, lease.task, .None)? {
+        .Gone => {},
+        .Adopted(own) => adopt_lease(mut q, own, true)?,
+        .Mine(own) => {
+            if lease_owner(lease) != q.me && exists_at(lease.worktree) {
+                if interrupted_log(q.paths, lease.run, lease.task)? is .Some(log) { q.interrupted.insert(lease.task.clone(), log.clone()) }
+            }
+            let _ = settle_recovered(mut q, own)?
+        },
+    }
+}
+
+/// `settleRecovered`: recovers the task of `lease` and notes how the run goes on with it.
+priv fn settle_recovered(mut q: Queue, lease: Lease) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
+    let recovered = recover_lease(mut q, lease)?
+    match recovered {
+        .GoesOn(mark) => pair_up(mut q.marks, lease.task, mark),
+        .Cleanup => clean_up_or_keep(mut q, lease)?,
+        .Stop | .Left => {},
+    }
+    save_report(q)?
+    recovered
+}
+
+priv fn clean_up_or_keep(mut q: Queue, lease: Lease) needs { TrustStore } fails { clikit.Fault } {
+    let .Err(f) = try clean_up_integrated(mut q, lease) else { return }
+    if !is_exit(f) { fail f }
+    keep_worktree(mut q.report.kept, lease.worktree, "integrated, but ${reason_of(f)}")
+}
+
+/// `integratedEntry`: the task of `before`, whose work is on the branch of the run.
+priv fn integrated_entry(q: Queue, before: Lease) -> ReportTask needs { std.sys.Fs } fails { clikit.Fault } {
+    let after = read_lease(q.paths, before.task)?
+    let entry = report_entry(q, if after is .Some(own) { own.clone() } else { before.clone() })?
+    entry.action = .None
+    entry.design = .None
+    entry.outcome = .Integrated
+    entry.reason = .None
+    entry.worktree = if after.is_some() { .Some(before.worktree.clone()) } else { .None }
+    entry
+}
+
+/// `adoptLive`: waits for every task on which another ari still works.
+priv fn adopt_live(mut q: Queue) needs { Store } fails { clikit.Fault } {
+    for lease in list_leases(q.paths)? {
+        if q.adopted.any({ pair => pair.0 == lease.task }) || lease_owner(lease) == q.me { continue }
+        if owner_alive(lease_owner(lease))? { adopt_lease(mut q, lease, true)? }
+    }
+}
+
+/// `endedAdoptions`: takes back the tasks whose ari has ended. `false` when there is none.
+priv fn end_adoptions(mut q: Queue) -> bool needs { TrustStore } fails { clikit.Fault } {
+    let ended = false
+    for (id, adopted) in q.adopted.clone() {
+        if owner_alive(adopted.owner)? { continue }
+        ended = true
+        within_task(mut q, id, try end_adoption(mut q, id, adopted))?
+    }
+    ended
+}
+
+/// `awaitAdopted`: waits until one of them has ended.
+priv fn await_adopted(mut q: Queue) needs { TrustStore } fails { clikit.Fault } {
+    while !end_adoptions(mut q)? { pause(ADOPTED_POLL_MS)? }
+}
+
+/// `adopt`: leaves the task of `lease` to the ari that works on it.
+priv fn adopt_lease(mut q: Queue, lease: Lease, announce: bool) needs { Store } fails { clikit.Fault } {
+    let id = lease.task.clone()
+    pair_up(mut q.adopted, id, AdoptedTask { owner: lease_owner(lease), run: lease.run.clone() })
+    q.drivers.insert(id.clone(), lease.run.clone())
+    let files = worker_files(q.paths, lease.run, id)
+    if exists_at(files.log) { q.worker.insert(id.clone(), WorkerEntry { log: files.log.clone(), result: files.result.clone() }) } else { let _ = q.worker.remove(id) }
+    if announce { note_recovered(mut q, .Some(id.clone()), .Adopted, "task \"$id\" is driven by pid ${lease.pid}; ari waits for it to end, then takes the task back") }
+    enter_task_with_stage(mut q, report_entry(q, lease)?)?
+}
+
+priv fn end_adoption(mut q: Queue, id: str, adopted: AdoptedTask) needs { TrustStore } fails { clikit.Fault } {
+    unpair(mut q.adopted, id)
+    match own_lease(q, id, .Some(adopted.clone()))? {
+        .Gone => {},
+        .Adopted(lease) => adopt_lease(mut q, lease, false)?,
+        .Mine(lease) => {
+            if settle_recovered(mut q, lease)? is .Cleanup { return enter_task_with_stage(mut q, integrated_entry(q, lease)?)? }
+            if read_lease(q.paths, id)? is .Some(after) { enter_task_with_stage(mut q, report_entry(q, after)?)? }
+        },
+    }
+}
+
+/// `recoverLeftovers`: looks again at the tasks whose agent outlived its run and at the worktrees that the run
+/// left alone.
+priv fn recover_leftovers(mut q: Queue) needs { TrustStore } fails { clikit.Fault } {
+    for lease in list_leases(q.paths)? {
+        if q.picked.contains(lease.task) || q.adopted.any({ pair => pair.0 == lease.task }) { continue }
+        if !(lease.state is .Leftover) && !is_kept_worktree(q, lease)? { continue }
+        drop_kept(mut q, lease.worktree)?
+        recover_one(mut q, lease)?
+    }
+}
+
+/// `keptWorktree`: whether the run leaves the worktree of `lease` alone.
+priv fn is_kept_worktree(q: Queue, lease: Lease) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let here = canonical_or_given(lease.worktree)?
+    for one in q.report.kept { if canonical_or_given(one.worktree)? == here { return true } }
+    false
+}
+
+/// `dropKept`: forgets the first reason to leave `worktree` alone.
+priv fn drop_kept(mut q: Queue, worktree: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let here = canonical_or_given(worktree)?
+    for i in 0..q.report.kept.len() {
+        if canonical_or_given(q.report.kept[i].worktree)? != here { continue }
+        let left: Vec<Kept> = []
+        for at in 0..q.report.kept.len() { if at != i { left.push(q.report.kept[at].clone()) } }
+        q.report.kept = left
+        return
+    }
+}
+
+/// `withinTask`: `done` is how a step for the task `id` went. When it failed, the run goes on without the task.
+priv fn within_task(mut q: Queue, id: str, move done: Result<(), clikit.Fault>) needs { Store } fails { clikit.Fault } {
+    let .Err(f) = move done else { return }
+    if !is_exit(f) { fail f }
+    stop_if_interrupted()?
+    q.picked.insert(id.clone())
+    if q.current == .Some(id.clone()) { q.current = .None }
+    let cause = reason_of(f)
+    let .Some(skipped) = skipped_lease(q, id, cause)? else { return enter_task(mut q, bare_task(id, .Skipped, cause))? }
+    enter_task_with_stage(mut q, report_entry(q, skipped)?)?
+}
+
+priv fn skipped_lease(q: Queue, id: str, cause: str) -> Option<Lease> needs { Store } fails { clikit.Fault } {
+    let written = try {
+        let after: Option<Lease> = .None
+        if read_lease(q.paths, id)? is .Some(lease) {
+            after = .Some(patch_lease(q, id, |mut own: Lease| {
+                own.action = .None
+                own.reason = .Some(skipped_reason(cause, lease.worktree))
+                own.state = .Skipped
+            })?)
+        }
+        after
+    }
+    match move written {
+        .Ok(lease) => lease,
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}

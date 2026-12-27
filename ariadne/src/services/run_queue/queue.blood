@@ -1,0 +1,167 @@
+namespace ariadne
+
+priv const RUN_CONFIG_FILES: [str; 2] = [".ari/config.json", ".ari/packs"]
+priv const RUN_CONFIG_UNCOMMITTED: str = "RunConfigUncommitted"
+priv const RUN_FAILED: str = "RunFailed"
+priv const RUN_IN_TASK_WORKTREE: str = "RunInTaskWorktree"
+priv const NODE_MODULES: str = "node_modules"
+
+/// `runQueue`: works on every ready task of the repository of `launch`, each in a worktree of its own, puts what is
+/// done on the branch of the run, and gives the report. A signal ends it with the failure of an interruption, after
+/// the report and the leases say so.
+priv fn run_queue(launch: str, options: QueueOptions) -> QueueReport needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    let root = canonical_or_given(launch)?
+    let paths = run_paths(root)?
+    let config = allowed_run_config(root, paths, options)?
+    let location = resolve_location(paths, config.run.worktrees)?
+    let head = queue_revision(root, HEAD_REVISION)? ?? ""
+    let run = next_timestamp_id(iso_now(), { id => exists_at(run_report_path(paths, id)) })
+    let me = current_process()?
+    let workers = options.workers ?? config.run.workers
+    if workers > 1 { fail not_yet_in_blood("'ari run --all' with more than one worker", "Pass --workers 1, or set run.workers to 1") }
+    if config.run.notify.is_some() { fail not_yet_in_blood("run.notify", "Take run.notify out of $CONFIG_PATH; 'ari run --report' shows what waits for a person") }
+    let branch = config.run.branch.clone()
+    let claim = RunClaim { run: run.clone(), pid: me.pid.to_u64(), start: me.start.clone(), root: root.clone(), branch: branch.clone(), started_at: iso_now() }
+    let taken = take_run_lock(paths, claim)?
+    let report = QueueReport { run: run.clone(), root: root.clone(), branch: branch.clone(), started_at: iso_now(), workers }
+    let q = Queue { root, paths, config, location, branch, run: run.clone(), me, options: options.clone(), report, tip: head.clone(), workers }
+    if taken.took_over is .Some(old) { note_recovered(mut q, .None, .Lock, "took over the lock of run ${old.run} (pid ${old.pid})") }
+    let ended = try {
+        work_or_end(mut q, head)?
+        finish_queue(mut q)?
+    }
+    if ended is .Err(f) && is_interruption(f) {
+        let noted = try { provide { Interrupts.Unheard } { note_interrupted_queue(mut q)? } }
+        if noted is .Err(e) { tell_failed_clean_up(e.message) }
+        fail f.clone()
+    }
+    release_run_lock(q.paths, run)?
+    move ended?
+    q.report
+}
+
+/// Works on the tasks. A failure other than a signal ends the run, and the report tells it.
+priv fn work_or_end(mut q: Queue, head: str) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    let .Err(f) = try work_on_queue(mut q, head) else { return }
+    if is_interruption(f) { fail f }
+    stop_if_interrupted()?
+    let ended = run_failure(f)
+    q.ended = .Some(ended.clone())
+    let .Some(id) = q.current else { return }
+    let _ = update_lease(q.paths, id) { lease =>
+        let next = lease.clone()
+        next.reason = .Some(reason_of(ended))
+        next.state = .Unavailable
+        next
+    }?
+}
+
+/// `asExit`: `f` as the failure that ends a run.
+priv fn run_failure(f: clikit.Fault) -> clikit.Fault {
+    if is_exit(f) { return f.clone() }
+    let out = clikit.fault(RUN_FAILED, "ari run --all stopped: ${f.message}", "Run 'ari run --report' to see what it reached, then 'ari run --all' again")
+    out.causes = [f.message.clone()]
+    out
+}
+
+/// `refusals`: the configuration of a run that may start in `root`.
+priv fn allowed_run_config(root: str, paths: RunPaths, options: QueueOptions) -> AriConfig needs { Workflow } fails { clikit.Fault } {
+    let loaded = try read_ari_config(root)
+    if loaded is .Err(f) && !is_exit(f) { fail f.clone() }
+    let setting: str = if loaded is .Ok(own) { own.run.worktrees.clone() } else { DEFAULT_RUN_WORKTREES.clone() }
+    let location = resolve_location(paths, setting)?
+    if inside_location(location, root)? { fail clikit.fault(RUN_IN_TASK_WORKTREE, "ari run --all runs from a checkout that is not a task worktree", "Run it in ${paths.main_checkout}") }
+    let config = move loaded?
+    for route in planned_routes(config, options.agent) { let _ = select_agent(config, AgentRequest { agent: options.agent.clone(), model: options.model.clone(), route: route.clone(), role: .Task })? }
+    let branch = config.run.branch.clone()
+    let status: Vec<str> = ["status", "--porcelain", "--untracked-files=all", "--"]
+    for file in RUN_CONFIG_FILES { status.push(file.clone()) }
+    if !js_trimmed(queue_git(root, status, GitOptions {})?.stdout).is_empty() {
+        fail clikit.fault(
+            RUN_CONFIG_UNCOMMITTED,
+            "The configuration has uncommitted changes, but task worktrees use the one committed on $branch",
+            "Commit .ari/config.json and .ari/packs/, then run 'ari run --all' again",
+        )
+    }
+    require_usable_location(paths, location)?
+    if ask_queue_git(root, ["check-ref-format", "--branch", branch.clone()])?.exit_code != SUCCESS { fail unusable_branch("run.branch \"$branch\" is not a valid branch name", "Fix run.branch in .ari/config.json") }
+    if js_trimmed(ask_queue_git(root, ["symbolic-ref", "-q", "--short", "HEAD"])?.stdout) == branch {
+        fail unusable_branch(
+            "$branch is the branch of the launch checkout $root; ari moves it only while no worktree has it",
+            "Check out another branch there, or set run.branch in .ari/config.json",
+        )
+    }
+    require_usable_branch(paths, root, branch)?
+    require_trusted_config(TrustContext { root: root.clone(), config: config.clone() }, "run tasks")?
+    refuse_live_lock(paths)?
+    config
+}
+
+/// `work`: recovers what earlier runs left, then works on one task after another until none can go on.
+priv fn work_on_queue(mut q: Queue, head: str) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    ensure_excluded(q.paths, q.location)?
+    q.report.warnings = queue_warnings(q)?
+    save_report(q)?
+    prune_reports(q.paths, q.run)?
+    prune_run_files(q.paths, q.run)?
+    for lease in list_leases(q.paths)? { recover_one(mut q, lease)? }
+    let rule = apply_start_rule(q.paths, q.root, RunStart { run: q.run.clone(), branch: q.branch.clone(), head: head.clone() })?
+    q.tip = rule.tip.clone()
+    q.report.tip = .Some(rule.tip.clone())
+    q.report.diverged = rule.diverged
+    save_report(q)?
+    while !q.stopped && q.ended.is_none() {
+        let .Some(tip) = current_tip(mut q)? else { return }
+        recover_leftovers(mut q)?
+        adopt_live(mut q)?
+        if !q.adopted.is_empty() {
+            await_adopted(mut q)?
+            continue
+        }
+        let found = queue_candidates(mut q, tip)?
+        if found.is_empty() { return }
+        start_candidate(mut q, found[0])?
+    }
+}
+
+/// `warnings`: what a person should know about the configuration.
+priv fn queue_warnings(q: Queue) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let modules = join_path(q.paths.main_checkout, NODE_MODULES)
+    if !q.config.run.setup.is_empty() || !exists_at(modules) || !is_ignored_there(q.root, "$NODE_MODULES/")? { return [] }
+    ["run.setup is empty, so packages in task worktrees resolve from $modules; set run.setup to install them in each worktree"]
+}
+
+/// `finish`: completes the report with what the run has not worked on.
+priv fn finish_queue(mut q: Queue) needs { Programs, FileMode, std.sys.Random } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    if (try list_the_rest(mut q)) is .Err(f) {
+        if is_interruption(f) { fail f }
+        if q.ended.is_none() { q.ended = .Some(run_failure(f)) }
+    }
+    stop_if_interrupted()?
+    q.report.state = if q.ended.is_none() { .Finished } else { .Failed }
+    if q.ended is .Some(f) { q.report.reason = .Some(reason_of(f)) }
+    q.report.ended_at = .Some(iso_now())
+    save_report(q)?
+}
+
+/// `interrupted`: a signal has ended the run. The leases of the tasks that it worked on and the report say so, and
+/// its agent and its lock do not outlive it.
+priv fn note_interrupted_queue(mut q: Queue) needs { Store, std.sys.Stdio } fails { clikit.Fault } {
+    let agent: Option<LeaseAgent> = .None
+    if q.current is .Some(id) && read_lease(q.paths, id)? is .Some(lease) { agent = lease.agent.clone() }
+    for id in driven_tasks(q) { mark_interrupted(q.paths, id) }
+    if agent is .Some(own) { let _ = stop_proven_group(lease_group(own))? }
+    q.report.state = .Interrupted
+    q.report.ended_at = .Some(iso_now())
+    save_report(q)?
+    release_run_lock(q.paths, q.run)?
+}
+
+/// `drivenTasks`.
+priv fn driven_tasks(q: Queue) -> Vec<str> {
+    let out: Vec<str> = []
+    if q.current is .Some(id) { out.push(id.clone()) }
+    for id in q.driving.items() { if !out.contains(id) { out.push(id.clone()) } }
+    out
+}
