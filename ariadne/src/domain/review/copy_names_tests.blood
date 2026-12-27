@@ -5,11 +5,16 @@ priv const LIVE_NAMES: u64 = 40_000
 priv const IMPORT_PIECES: [str; 34] = [
     "@docs/a.md", "@a", "@", "a@b.c", "é@x", "`", "`", "``", "```", "```\n", "```js\n", "~~~\n", "\n", "\n", " ", " ", "\\", "\\ ", "#frag", ".", ",;:", ")]}>", "**", "_'\"", "\u{2028}", "\u{A0}", "é", "@/abs", "@~/x", "\0", "\r\n", "x/", "🦊", "\u{FEFF}",
 ]
-priv const PINNED_IMPORTS: [str; 12] = [
-    "@docs/a.md, **@b.md** and (@c.md#part).", "a `@code` and ``@more ` code`` but @prose", "\\`@one` two`", "```\n@in\n```\n@out", "```\n@open fence", "~~~\n@in\n```\n@in\n~~~~\n@out", "@a\\ b.md @a\\b.md", "@#x @. @~ @/ @..", "x@y @\u{A0}z @é.md", "    ```\n@a\n    ```", "`a``b` @c", "@a@b @@c",
+priv const PINNED_IMPORTS: [str; 15] = [
+    "@docs/a.md, **@b.md** and (@c.md#part).", "a `@code` and ``@more ` code`` but @prose", "\\`@one` two`", "```\n@in\n```\n@out", "```\n@open fence", "~~~\n@in\n```\n@in\n~~~~\n@out", "@a\\ b.md @a\\b.md", "@#x @. @~ @/ @..", "x@y @\u{A0}z @é.md", "    ```\n@a\n    ```", "`a``b` @c", "@a@b @@c", "`@a\u{2028}b` @c", "```\r@in\r```\r@out", "```\r\n@in\r\n```\r\n@out",
 ]
 priv const LAUNCHER_PIECES: [str; 30] = [
     ".config", "mise", ".mise", "config", "conf.d", ".toml", ".toml", "/", "/", "/", ".", "a", ".yarn", "releases", "plugins", ".rtx", "package.json", "mise.toml", ".miserc", "miserc", "\n", "\u{2028}", ".npmrc", ".nvmrc", "rust-toolchain", "packages/app/", ".yarnrc.yml", ".node-version", "é", "ci",
+]
+priv const PINNED_LAUNCHERS: [str; 38] = [
+    ".rtx.toml", ".rtx.ci.toml", ".rtx..toml", ".rtxtoml", ".rtx.\u{2028}.toml", "rtx.toml", "mise.toml", "mise.local.toml", "mise..toml", "mise.a\nb.toml", ".mise.toml", ".mise.ci.toml", ".mise..toml", ".mise.toml.md", "a/.miserc.toml", ".config/miserc.toml", "a/.config/mise/config.toml", ".config/mise/config.ci.toml",
+    ".config/mise/conf.d/x.toml", ".config/mise/conf.d/a/x.toml", ".mise/config.toml", ".mise/config.x.toml", ".mise/conf.d/x.toml", "mise/config.toml", "b/mise/config.a.toml", "mise/conf.d/x.toml", "mise/notes.md", ".yarn/releases/a/b.cjs", ".yarn/plugins/x", ".yarn/cache/x", ".config", "a/.yarn", "mise/conf.d", "conf.d",
+    "package.json", "packages/app/package.json", "other/package.json", "a/rust-toolchain",
 ]
 priv const MANIFEST_VALUES: [str; 29] = [
     "\"a\"", "\"\\u0061\"", "1", "1.0", "100", "1e2", "-0", "0", "-0.0", "1e999", "-1e999", "null", "true", "false", "{}", "[]", "[1,2]", "[2,1]", "[1]", "{\"a\":1,\"b\":2}", "{\"b\":2,\"a\":1}", "{\"a\":1,\"a\":2}", "{\"a\":2}", "{\"__proto__\":1}", "{\"__proto__\":null}", "{\"a\":{\"b\":[1]}}", "{\"2\":1,\"1\":1}", "{\"1\":1,\"2\":1}", "{\"a\":1,\"b\":2,\"c\":3}",
@@ -46,12 +51,15 @@ test "review: the files that choose a program are the same as in TypeScript" {
         let known: Set<str> = Set.new()
         for path in manifests { let _ = known.insert(path.clone()) }
         let rules = launcher_rules(known)
-        for (title, seed, count) in [("thrown", 203u64, RECORDED_NAMES), (LIVE_TITLE, 204, live)] {
+        for (title, seed, count) in [("pinned", 0u64, PINNED_LAUNCHERS.len * 2), ("thrown", 203, RECORDED_NAMES), (LIVE_TITLE, 204, live)] {
             let g = std.rand.seeded(seed)
             let asked: Vec<std.json.Value> = []
             let own: Vec<str> = []
-            for path in thrown_texts(seed, count, LAUNCHER_PIECES, 6) {
-                let link = g.below(2) == 0
+            let paths = if title == "pinned" { PINNED_LAUNCHERS.to_vec() } else { thrown_texts(seed, count, LAUNCHER_PIECES, 6) }
+            if title == "pinned" { paths.append_move(PINNED_LAUNCHERS.to_vec()) }
+            for i in 0..paths.len() {
+                let path = paths[i].clone()
+                let link = if title == "pinned" { i < PINNED_LAUNCHERS.len } else { g.below(2) == 0 }
                 asked.push(members_json([("link", .Bool(link)), ("manifests", texts_json(manifests)), ("path", clikit.str_json(path))]))
                 own.push("${is_launcher(rules, path, link)}")
             }
