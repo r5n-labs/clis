@@ -9,8 +9,8 @@ priv const ALL_KINDS: str = "fact,decision,constraint,pattern,gotcha"
 
 /// Tours of the browser over entries of every kind. The answers stand between `;`: `<` is Escape, and
 /// `<path>` in brackets in front of an answer removes this file of the project first.
-priv const ENTRY_TOURS: [str; 26] = [
-    "Exit", "<", "Knowledge;<;Exit", "Knowledge;Back;Exit",
+priv const ENTRY_TOURS: [str; 27] = [
+    "Exit", "<", "Knowledge;<;Exit", "Knowledge;Back;Exit", "Knowledge;Filter;Status;Active and;Status;<;Back;Back;Exit",
     "Knowledge;Filter;Kinds;constraint,decision;Back;Filter;Clear;Status;Active and;Back;Filter;Clear;Paths;docs/**;Back;Filter;Kinds;fact,gotcha;Status;Active and;Tier;Committed only;Tier;Local only;Back;Filter;Tier;Committed and;Back;Back;Exit",
     "Knowledge;Filter;Kinds;$ALL_KINDS;Kinds;;Kinds;fact;Kinds;fact,pattern;Clear;Kinds;<;Back;Back;Exit", "Knowledge;Filter;Paths;src/{a,b}/**,docs/*.md;Paths;/etc/**;Paths;<;Paths;,;Paths;  ;Paths;../x;Back;Back;Exit",
     "Knowledge;Filter;Status;<;Tier;<;<;<;<", "Search;builds cache;Back;Knowledge;Filter;Status;Active and;Kinds;fact;Back;Back;Search;builds cache;<;Search;;Search;  ;Exit", "Search;<;Exit", "Search;nothing matches this;Exit", "Search;gateway;fact local;Back;constraint local;Archive;Yes;Back;Back;Exit",

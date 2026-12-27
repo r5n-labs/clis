@@ -134,7 +134,7 @@ priv fn noted_steps() -> Vec<std.json.Value> {
         own.notes = [Note { at: "2026-01-04T10:01:30.000Z", text: "Wiped \rover \u{202e}reversed", promoted: false }, Note { at: "2026-01-04T10:02:00.000Z", text: "Yes,\nand more", promoted: true }]
         own
     }]))
-    out.append_move(task_steps("drafted", "draft", "[]"))
+    for one in task_steps("drafted", "draft", "[]") { out.push(parse_js(compact_json(one).replace("Task drafted", "Task \\\\u001b[2Kdrafted")) ?? .Null) }
     out.push(told(["put", ".ari/tasks/broken-task.md", "not a contract\n"]))
     out.append_move(planned_task("sdlc"))
     out.append_move([design_step(PLAN_PATH, "v1"), save_step(), design_step(PLAN_PATH, "v2"), save_step()])
