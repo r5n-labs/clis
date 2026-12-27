@@ -18,6 +18,7 @@ type Manager = {
 const [scratchArgument = "", platform = "", helperArgument = "", formerTarball] = process.argv.slice(2);
 const SCRATCH = fs.realpathSync(scratchArgument);
 const HELPER = resolve(helperArgument);
+const PROGRAM = join(SCRATCH, "binaries", `ariadne-${platform}`);
 const PACKAGE = "@r5n/ariadne";
 const PLATFORM_PACKAGE = `${PACKAGE}-${platform}`;
 const PLATFORM_PACKAGES = "**/node_modules/@r5n/ariadne-*/package.json";
@@ -31,14 +32,14 @@ const HOST = "127.0.0.1";
 const EXECUTABLE = 0o755;
 const SYSTEM_PATH = "/usr/bin:/bin";
 const PATH = process.env.PATH ?? SYSTEM_PATH;
-const USER_MANIFEST = {
-  agents: ["claude"],
-  ariVersion: SELF_UPDATING_VERSION,
-  installedAt: "2026-01-01T00:00:00.000Z",
-  schema: 1,
-  skills: [],
-};
+const USER_INSTALL = ["install", "--scope", "user"];
+const USER_AGENT = "claude";
 const INSTALL_LOG = "installs.log";
+const QUESTION = "Write these changes?";
+const YES = "y";
+const SESSION_HOOK = "ari hook claude session-start";
+const TERMINAL_SIZE = { cols: 120, rows: 40 };
+const QUESTION_LIMIT_MS = 120_000;
 const TAGS_REQUEST = /^-\/package\/(.+)\/dist-tags$/;
 
 const releases: Record<string, Release> = {};
@@ -62,6 +63,32 @@ async function run(command: string[], env: Record<string, string>, cwd = SCRATCH
   const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
   assert.equal(await child.exited, 0, `${command.join(" ")} exited ${child.exitCode}\n${stdout}${stderr}`);
   return stdout;
+}
+
+async function answerAtTerminal(command: string[], env: Record<string, string>): Promise<void> {
+  assert.ok(env.HOME?.startsWith(`${SCRATCH}/`), `the home ${env.HOME} lies outside the test`);
+  const decoder = new TextDecoder();
+  let shown = "";
+  let answers = 0;
+  const child = Bun.spawn(command, {
+    cwd: SCRATCH,
+    env: { ...env, TERM: "xterm-256color" },
+    terminal: {
+      ...TERMINAL_SIZE,
+      data(terminal, bytes) {
+        shown += decoder.decode(bytes, { stream: true });
+        if (answers > 0 || !shown.includes(QUESTION)) return;
+        answers += 1;
+        terminal.write(YES);
+      },
+    },
+  });
+  const limit = setTimeout(() => child.kill(), QUESTION_LIMIT_MS);
+  const exitCode = await child.exited;
+  clearTimeout(limit);
+  child.terminal?.close();
+  assert.equal(exitCode, 0, `${command.join(" ")} ended with ${exitCode}\n${shown}`);
+  assert.equal(answers, 1, `ari did not ask "${QUESTION}"\n${shown}`);
 }
 
 async function publish(tarball: string): Promise<Manifest> {
@@ -117,7 +144,9 @@ async function nativeStandIn(name: string, version: string, program: string): Pr
 
 const NEWEST_PROGRAM = `#!/bin/sh
 if [ "$1" = --version ]; then echo "Ariadne ${NEWEST_VERSION}"; exit; fi
+case $HOME in '${SCRATCH}'/*) ;; *) echo "the home $HOME lies outside the test" >&2; exit 99 ;; esac
 printf '%s: %s\\n' "$PWD" "$*" >> "$HOME/${INSTALL_LOG}"
+exec '${PROGRAM}' "$@"
 `;
 
 function toolsOf(name: string, tools: Record<string, string>): string {
@@ -134,8 +163,7 @@ function homeOf(name: string): string {
   return home;
 }
 
-function managerWithBun(): Manager {
-  const home = homeOf("bun");
+function managerWithBun(home = homeOf("bun")): Manager {
   const root = join(home, ".bun");
   const bins = join(root, "bin");
   return {
@@ -160,8 +188,7 @@ function managerWithBun(): Manager {
   };
 }
 
-async function managerWithNpm(): Promise<Manager> {
-  const home = homeOf("npm");
+async function managerWithNpm(home = homeOf("npm")): Promise<Manager> {
   const root = join(home, "prefix");
   const bins = join(root, "bin");
   const node = (await run(["node", "-p", "process.execPath"], process.env as Record<string, string>)).trim();
@@ -189,6 +216,19 @@ async function managerWithNpm(): Promise<Manager> {
 }
 
 const withoutBun = ({ home }: Manager) => ({ HOME: home, PATH: SYSTEM_PATH });
+
+async function formerUpdatesItself(manager: Manager, former: Manifest, latest: Manifest): Promise<void> {
+  const { addGlobal, bins, home } = manager;
+  const ari = join(bins, "ari");
+  const env = { ...manager.env, PATH: `${manager.env.PATH}:${dirname(process.execPath)}` };
+  const installed = () => JSON.parse(fs.readFileSync(join(home, ".ari/user-install.json"), "utf8"));
+  await run([...addGlobal, `${PACKAGE}@${former.version}`], env);
+  await answerAtTerminal([ari, ...USER_INSTALL, "--agent", USER_AGENT, "--hooks"], env);
+  assert.deepEqual([installed().agents, installed().ariVersion], [[USER_AGENT], former.version]);
+  await answerAtTerminal([ari, "update", "--apply"], env);
+  assert.equal(await run([ari, "--version"], withoutBun(manager)), `Ariadne ${latest.version}\n`);
+  assert.deepEqual([installed().agents, installed().ariVersion], [[USER_AGENT], latest.version]);
+}
 
 async function survivesUpdate(manager: Manager, former: Manifest, latest: Manifest): Promise<void> {
   const { addGlobal, bins, env, root } = manager;
@@ -222,24 +262,43 @@ async function survivesUpdate(manager: Manager, former: Manifest, latest: Manife
   );
 }
 
-async function updatesItself(manager: Manager): Promise<void> {
+async function updatesItself(manager: Manager, current: Manifest): Promise<void> {
   const { addGlobal, bins, env, home, name } = manager;
   const ari = join(bins, "ari");
-  const update = (seat: string, ...options: string[]) =>
-    run([ari, "update", "own", SELF_UPDATING_VERSION, seat, ...options], env);
+  const update = (seat: string, ...options: string[]) => [
+    ari,
+    "update",
+    "own",
+    SELF_UPDATING_VERSION,
+    seat,
+    ...options,
+  ];
+  const manifest = join(home, ".ari/user-install.json");
+  await answerAtTerminal([ari, ...USER_INSTALL, "--agent", USER_AGENT, "--hooks"], env);
+  const before = JSON.parse(fs.readFileSync(manifest, "utf8"));
+  assert.deepEqual([before.agents, before.skills, before.ariVersion], [[USER_AGENT], [], current.version]);
+  fs.writeFileSync(manifest, JSON.stringify({ ...before, ariVersion: SELF_UPDATING_VERSION }));
+
   await run([...addGlobal, `${PACKAGE}@${SELF_UPDATING_VERSION}`], env);
-  const { command, latest, method } = JSON.parse(await update("pipe", "--dry-run", "--json"));
+  const { command, latest, method } = JSON.parse(await run(update("pipe", "--dry-run", "--json"), env));
   const words = addGlobal.filter((word) => !word.startsWith("--"));
   assert.deepEqual(
     [method, latest, command],
     [name, NEWEST_VERSION, `${words.join(" ")} ${PACKAGE}@${NEWEST_VERSION}`],
   );
 
-  fs.mkdirSync(join(home, ".ari"), { recursive: true });
-  fs.writeFileSync(join(home, ".ari/user-install.json"), JSON.stringify(USER_MANIFEST));
-  await update("terminal", "--apply");
+  await answerAtTerminal(update("terminal", "--apply"), env);
   assert.equal(await run([ari, "--version"], withoutBun(manager)), `Ariadne ${NEWEST_VERSION}\n`);
-  assert.equal(fs.readFileSync(join(home, INSTALL_LOG), "utf8"), `${home}: install --scope user\n`);
+  assert.equal(fs.readFileSync(join(home, INSTALL_LOG), "utf8"), `${home}: ${USER_INSTALL.join(" ")}\n`);
+  const installed = JSON.parse(fs.readFileSync(manifest, "utf8"));
+  assert.deepEqual([installed.agents, installed.ariVersion], [[USER_AGENT], current.version]);
+  assert.notDeepEqual(installed.skills, []);
+  const settings = JSON.parse(fs.readFileSync(join(home, ".claude/settings.json"), "utf8"));
+  const hooks = (settings.hooks.SessionStart as { hooks: { command: string }[] }[]).flatMap((entry) => entry.hooks);
+  assert.ok(
+    hooks.some(({ command }) => command.includes(SESSION_HOOK)),
+    JSON.stringify(settings),
+  );
 }
 
 async function survivesMove(manager: Manager, latest: Manifest): Promise<void> {
@@ -271,11 +330,17 @@ try {
   for (const tarball of packed) manifests.push(await publish(tarball));
   const latest = manifests.find(({ name }) => name === PACKAGE) ?? assert.fail(`${PACKAGE} was not packed`);
   assert.notEqual(latest.version, former.version);
+  if (formerTarball) {
+    for (const manager of [managerWithBun(homeOf("bun before")), await managerWithNpm(homeOf("npm before"))]) {
+      await formerUpdatesItself(manager, former, latest);
+      console.log(`upgrade-test: Ariadne ${former.version} updated itself with ${manager.name}`);
+    }
+  }
   await nativeStandIn("self-updating", SELF_UPDATING_VERSION, "");
   await nativeStandIn("newest", NEWEST_VERSION, NEWEST_PROGRAM);
   for (const manager of [managerWithBun(), await managerWithNpm()]) {
     await survivesUpdate(manager, former, latest);
-    await updatesItself(manager);
+    await updatesItself(manager, latest);
     await survivesMove(manager, latest);
     console.log(`upgrade-test: ${manager.name} done, from ${former.version} to ${latest.version}`);
   }
