@@ -58,15 +58,17 @@ priv fn thrown_task_step(mut g: std.rand.Rng) -> std.json.Value {
     match g.below(32) {
         0 | 1 => thrown_task_contract(mut g, id),
         2 | 3 => told(["readyTask", id]),
-        4 | 5 | 6 => told(["begin", id]),
+        4 | 5 => told(["startTask", id]),
+        6 => told(["begin", id]),
         7 | 8 | 9 | 10 | 11 | 12 | 13 => step("completeStage", [.Null, .Bool(g.below(3) == 0)]),
-        14 | 15 => told(["checkActive"]),
+        14 => told(["checkActive"]),
+        15 => told([if g.below(2) == 0 { "next" } else { "checkActive" }]),
         16 | 17 => step("approveStage", [clikit.str_json(id), clikit.str_json(one_of(mut g, ["Ada", "Ada", " "])), .Bool(false)]),
         18 | 19 => step("amendTask", [clikit.str_json(id), clikit.str_json("Change ${g.below(3)}"), if g.below(4) == 0 { clikit.str_json(one_of(mut g, ["base", "gone"])) } else { .Null }, .Bool(false)]),
         20 => step("blockTask", [clikit.str_json(id), clikit.str_json("Which one?"), .Bool(g.below(2) == 0)]),
         21 | 22 => step("resolveTask", [clikit.str_json(id), clikit.str_json("The answer ${g.below(3)}"), .Bool(false)]),
         23 => step("addNote", [clikit.str_json("Note ${g.below(4)}"), .Bool(false)]),
-        24 => told(["showTask", id]),
+        24 => if g.below(2) == 0 { told(["showTask", id]) } else { told(["next"]) },
         25 => step("listTasks", [js_object([])]),
         26 | 27 | 28 => {
             let (path, text) = THROWN_FILES[g.below(THROWN_FILES.len)]

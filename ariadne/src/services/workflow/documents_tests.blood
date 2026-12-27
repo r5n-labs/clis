@@ -42,7 +42,10 @@ priv fn document_act(root: str, name: str, args: [std.json.Value]) -> Option<std
             for status in parse_statuses(texts_of(args[0]))? { names.push(name_of(TASK_STATUSES, status)) }
             texts_json(names)
         },
+        "next" => document_text(next_action_json(next_action_for(root)?)),
         "readyDocument" => document_text(ready_task_json(ready_task(root, a)?)),
+        "startDocument" => document_text(started_task_json(start_task(root, a)?)),
+        "startDraftDocument" => document_text(started_task_json(start_draft_task(root, a)?)),
         "viewDocument" => document_text(task_view_json(show_task(root, a)?)),
         _ => return memory_act(root, name, args)?,
     })

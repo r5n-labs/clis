@@ -13,7 +13,8 @@ type Files = Map<string, string>;
 const FIRST_TIME = "2026-01-05T10:00:00.000Z";
 const STATE = ".git/ari";
 const WATCHED = [".ari", STATE];
-const RECORD_FILE = /^\.ari\/tasks\/[^/]+\.json$/;
+const OTHER_WORKTREES = ".d";
+const RECORD_FILE = /(^|\/)\.ari\/tasks\/[^/]+\.json$/;
 const DURATION = /(durationMs\\?":|timed out after ) ?\d+/g;
 const SAMPLE_TOKEN = `gh${"p_"}${"A".repeat(36)}`;
 const DIGEST_SHOWN = 12;
@@ -24,8 +25,20 @@ const timeless = (text: string): string =>
   text.replaceAll(DURATION, (_, mark: string) => `${mark}0`).replaceAll(SAMPLE_TOKEN, "<token>");
 const now = (): string => new Date().toISOString();
 
+function filesOf(root: string, paths: readonly string[]): string[] {
+  return paths.filter((path) => fs.existsSync(join(root, path))).flatMap((path) => filesUnder(root, path));
+}
+
 function watched(root: string): Files {
-  const lines = WATCHED.filter((path) => fs.existsSync(join(root, path))).flatMap((path) => filesUnder(root, path));
+  const others = `${root}${OTHER_WORKTREES}`;
+  const names = fs.existsSync(others) ? fs.readdirSync(others).sort() : [];
+  const lines = [
+    ...filesOf(root, [...WATCHED, ...names.map((name) => `.git/worktrees/${name}/ari`)]),
+    ...filesOf(
+      others,
+      names.map((name) => `${name}/.ari`),
+    ),
+  ];
   return new Map(lines.map((line) => [line.slice(0, line.indexOf(" ")), timeless(line.slice(line.indexOf(" ") + 1))]));
 }
 
@@ -129,6 +142,10 @@ async function taskActs(root: string): Promise<Record<string, Act>> {
       const { task, ...view } = await workflow.showTask(root, id);
       return { ...view, task: told(task) };
     },
+    startTask: async (id) => {
+      const { task, ...started } = await workflow.startTask(root, id);
+      return { ...started, task: told(task) };
+    },
     trust: () => {
       const config = store.readConfig(root);
       grantTrust(root, config, trustStatus(root, config));
@@ -138,7 +155,7 @@ async function taskActs(root: string): Promise<Record<string, Act>> {
 
 async function documentActs(root: string): Promise<Record<string, Act>> {
   const documents = await loadSource("services/documents.ts");
-  const { showTask } = await loadSource("services/workflow.ts");
+  const { next, showTask } = await loadSource("services/workflow.ts");
 
   return {
     blockDocument: async (id, reason) => JSON.stringify(await documents.blockDocument(root, id, reason)),
@@ -155,14 +172,22 @@ async function documentActs(root: string): Promise<Record<string, Act>> {
       JSON.stringify(await documents.newTaskDocument(root, { scope: [], ...input })),
     noteDocument: async (input: Json, text) =>
       JSON.stringify(await documents.noteDocument(root, { global: false, ...input, readText: async () => text })),
+    next: async () => JSON.stringify(await next(root)),
     parseStatuses: (values) => documents.parseStatuses(values),
     readyDocument: async (id) => JSON.stringify(await documents.readyDocument(root, id)),
     run: (id) => {
       if (id === null) delete process.env[RUN_VARIABLE];
       else process.env[RUN_VARIABLE] = id;
     },
+    startDocument: async (id) => JSON.stringify(await documents.startDocument(root, id)),
+    startDraftDocument: async (id) => JSON.stringify(await documents.startDraftDocument(root, id)),
     viewDocument: async (id) => JSON.stringify(await showTask(root, id)),
   };
+}
+
+async function actsIn(root: string): Promise<Record<string, Act>> {
+  const groups = [guardActs, memoryActs, taskActs, documentActs];
+  return Object.assign({}, ...(await Promise.all(groups.map((acts) => acts(root)))));
 }
 
 export const taskQueries: Record<string, Query> = {
@@ -171,13 +196,15 @@ export const taskQueries: Record<string, Query> = {
     globalThis.Date = StandingDate as DateConstructor;
     standAt(FIRST_TIME);
     const root = join(process.cwd(), "typescript");
-    const groups = [guardActs, memoryActs, taskActs, documentActs];
-    const known: Record<string, Act> = Object.assign({}, ...(await Promise.all(groups.map((acts) => acts(root)))));
+    let place = root;
+    const enter: Act = (name) => {
+      place = name === null ? root : join(`${root}${OTHER_WORKTREES}`, name);
+    };
     const lines: string[] = [];
     let before = watched(root);
     for (const step of JSON.parse(inputFile(0)) as Step[]) {
       const told: string[] = [];
-      await takeStep(step, known, told);
+      await takeStep(step, { ...(await actsIn(place)), in: enter }, told);
       const isCommand = (line: string) => line.startsWith(GIT_COMMAND);
       lines.push(...told.filter((line) => !isCommand(line)), ...told.filter(isCommand).sort());
       const after = watched(root);

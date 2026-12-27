@@ -40,8 +40,8 @@ ok nothing
 ok nothing
 ["at","2026-01-05T11:00:21.000Z"]
 ok nothing
-["begin","two"]
-refused Exit "Task \"two\" has a contract but no record at .ari/tasks/two.json" | "Restore .ari/tasks/two.json from git; only ari writes it"
+["startTask","two"]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:00:28.000Z"]
 ok nothing
 ["readyTask","two"]
@@ -85,123 +85,123 @@ ok nothing
 refused Exit "Task \"one\" has a contract but no record at .ari/tasks/one.json" | "Restore .ari/tasks/one.json from git; only ari writes it"
 ["at","2026-01-05T11:01:38.000Z"]
 ok nothing
-["begin","one"]
-refused Exit "Task \"one\" has a contract but no record at .ari/tasks/one.json" | "Restore .ari/tasks/one.json from git; only ari writes it"
+["startTask","one"]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:01:45.000Z"]
 ok nothing
 ["resolveTask","one","The answer 2",false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:01:52.000Z"]
 ok nothing
-["showTask","two"]
+["next"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:01:59.000Z"]
 ok nothing
-["addNote","Note 0",false]
+["blockTask","two","Which one?",false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:02:06.000Z"]
 ok nothing
-["completeStage",null,false]
+["showTask","one"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:02:13.000Z"]
 ok nothing
-["showTask","two"]
+["startTask","three"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:02:20.000Z"]
 ok nothing
-["approveStage","one"," ",false]
+["approveStage","two","Ada",false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:02:27.000Z"]
 ok nothing
-["begin","one"]
-refused Exit "Task \"one\" has a contract but no record at .ari/tasks/one.json" | "Restore .ari/tasks/one.json from git; only ari writes it"
+["completeStage",null,true]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:02:34.000Z"]
 ok nothing
-["checkActive"]
+["next"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:02:41.000Z"]
 ok nothing
-["checkActive"]
+["next"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:02:48.000Z"]
 ok nothing
-["listTasks",{}]
+["checkActive"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:02:55.000Z"]
 ok nothing
-["amendTask","two","Change 1",null,false]
+["approveStage","two","Ada",false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:03:02.000Z"]
 ok nothing
-["approveStage","two","Ada",false]
+["addNote","Note 3",false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:03:09.000Z"]
 ok nothing
-["addNote","Note 3",false]
+["startTask","one"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:03:16.000Z"]
 ok nothing
-["begin","one"]
-refused Exit "Task \"one\" has a contract but no record at .ari/tasks/one.json" | "Restore .ari/tasks/one.json from git; only ari writes it"
+["addNote","Note 0",false]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:03:23.000Z"]
 ok nothing
-["addNote","Note 0",false]
+["completeStage",null,true]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:03:30.000Z"]
 ok nothing
-["completeStage",null,true]
-refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:03:37.000Z"]
-ok nothing
 ["put","src/done.txt","done\n"]
 ok nothing
-["at","2026-01-05T11:03:44.000Z"]
+["at","2026-01-05T11:03:37.000Z"]
 ok nothing
 ["completeStage",null,false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:03:51.000Z"]
+["at","2026-01-05T11:03:44.000Z"]
 ok nothing
 ["listTasks",{}]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:03:58.000Z"]
+["at","2026-01-05T11:03:51.000Z"]
 ok nothing
 ["approveStage","two"," ",false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:04:05.000Z"]
+["at","2026-01-05T11:03:58.000Z"]
 ok nothing
 ["completeStage",null,false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:04:12.000Z"]
+["at","2026-01-05T11:04:05.000Z"]
 ok nothing
 ["approveStage","two","Ada",false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:04:19.000Z"]
+["at","2026-01-05T11:04:12.000Z"]
 ok nothing
 ["amendTask","two","Change 2","base",false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:04:26.000Z"]
+["at","2026-01-05T11:04:19.000Z"]
 ok nothing
 ["completeStage",null,true]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:04:33.000Z"]
+["at","2026-01-05T11:04:26.000Z"]
 ok nothing
 ["begin","two"]
 refused Exit "Task \"two\" has a contract but no record at .ari/tasks/two.json" | "Restore .ari/tasks/two.json from git; only ari writes it"
-["at","2026-01-05T11:04:40.000Z"]
+["at","2026-01-05T11:04:33.000Z"]
 ok nothing
 ["completeStage",null,true]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:04:47.000Z"]
+["at","2026-01-05T11:04:40.000Z"]
 ok nothing
 ["sh","mkdir -p docs other src"]
 ok nothing
-["at","2026-01-05T11:04:54.000Z"]
+["at","2026-01-05T11:04:47.000Z"]
 ok nothing
 ["readyTask","two"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:05:01.000Z"]
+["at","2026-01-05T11:04:54.000Z"]
 ok nothing
 ["amendTask","two","Change 1",null,false]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
+["at","2026-01-05T11:05:01.000Z"]
+ok nothing
+["completeStage",null,false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:05:08.000Z"]
 ok nothing
@@ -209,28 +209,28 @@ ok nothing
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:05:15.000Z"]
 ok nothing
-["completeStage",null,false]
-refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:05:22.000Z"]
-ok nothing
 ["put",".ari/tasks/three.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task three\"\nbudget: {\"attempts\":4}\nchecks: {\"works\":{\"run\":\"false\"}}\npack: \"basic\"\n---\nA task used by the Ariadne service tests.\n"]
 ok nothing
 .ari/tasks/three.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task three\"\nbudget: {\"attempts\":4}\nchecks: {\"works\":{\"run\":\"false\"}}\npack: \"basic\"\n---\nA task used by the Ariadne service tests.\n"
-["at","2026-01-05T11:05:29.000Z"]
+["at","2026-01-05T11:05:22.000Z"]
 ok nothing
 ["completeStage",null,false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:05:36.000Z"]
+["at","2026-01-05T11:05:29.000Z"]
 ok nothing
 ["amendTask","two","Change 0",null,false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:05:43.000Z"]
+["at","2026-01-05T11:05:36.000Z"]
 ok nothing
 ["resolveTask","one","The answer 1",false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:05:50.000Z"]
+["at","2026-01-05T11:05:43.000Z"]
 ok nothing
 ["resolveTask","two","The answer 0",false]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
+["at","2026-01-05T11:05:50.000Z"]
+ok nothing
+["completeStage",null,false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:05:57.000Z"]
 ok nothing
@@ -238,159 +238,160 @@ ok nothing
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:06:04.000Z"]
 ok nothing
-["completeStage",null,false]
+["listTasks",{}]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:06:11.000Z"]
 ok nothing
-["listTasks",{}]
-refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:06:18.000Z"]
-ok nothing
 ["sh","rm -f .git/ari/active.json"]
 ok nothing
-["at","2026-01-05T11:06:25.000Z"]
+["at","2026-01-05T11:06:18.000Z"]
 ok nothing
 ["completeStage",null,false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:06:32.000Z"]
+["at","2026-01-05T11:06:25.000Z"]
 ok nothing
 ["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 197) >.ari/designs/two.md"]
 ok nothing
 .ari/designs open directory
 .ari/designs/two.md open "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+["at","2026-01-05T11:06:32.000Z"]
+ok nothing
+["startTask","three"]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:06:39.000Z"]
 ok nothing
-["begin","three"]
-refused Exit "Task \"three\" has a contract but no record at .ari/tasks/three.json" | "Restore .ari/tasks/three.json from git; only ari writes it"
+["startTask","two"]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:06:46.000Z"]
-ok nothing
-["begin","two"]
-refused Exit "Task \"two\" has a contract but no record at .ari/tasks/two.json" | "Restore .ari/tasks/two.json from git; only ari writes it"
-["at","2026-01-05T11:06:53.000Z"]
 ok nothing
 ["readyTask","three"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:07:00.000Z"]
+["at","2026-01-05T11:06:53.000Z"]
 ok nothing
 ["approveStage","one"," ",false]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
+["at","2026-01-05T11:07:00.000Z"]
+ok nothing
+["checkActive"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:07:07.000Z"]
 ok nothing
-["checkActive"]
+["completeStage",null,false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:07:14.000Z"]
 ok nothing
-["completeStage",null,false]
+["resolveTask","one","The answer 1",false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:07:21.000Z"]
 ok nothing
-["resolveTask","one","The answer 1",false]
-refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:07:28.000Z"]
-ok nothing
 ["put","src/done.txt","done\n"]
 ok nothing
-["at","2026-01-05T11:07:35.000Z"]
+["at","2026-01-05T11:07:28.000Z"]
 ok nothing
 ["sh","git config user.name 'Grace Example'"]
 ok nothing
+["at","2026-01-05T11:07:35.000Z"]
+ok nothing
+["next"]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:07:42.000Z"]
 ok nothing
-["showTask","three"]
-refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 207) >.ari/designs/three.md"]
+ok nothing
+.ari/designs/three.md open "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
 ["at","2026-01-05T11:07:49.000Z"]
 ok nothing
-["begin","one"]
-refused Exit "Task \"one\" has a contract but no record at .ari/tasks/one.json" | "Restore .ari/tasks/one.json from git; only ari writes it"
+["startTask","one"]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:07:56.000Z"]
+ok nothing
+["put",".ari/packs/own.yaml","name: own\nstages:\n  - name: first\n    instruction: Do the first half.\n    gates:\n      - { kind: criteria }\n      - { kind: checks, select: all, expect: fail }\n      - { kind: scope }\n  - name: second\n    instruction: Do the second half.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: invariants }\n      - { kind: lock }\n      - { kind: approval, by: human }\n"]
+ok nothing
+.ari/packs/own.yaml open "name: own\nstages:\n  - name: first\n    instruction: Do the first half.\n    gates:\n      - { kind: criteria }\n      - { kind: checks, select: all, expect: fail }\n      - { kind: scope }\n  - name: second\n    instruction: Do the second half.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: invariants }\n      - { kind: lock }\n      - { kind: approval, by: human }\n"
+["at","2026-01-05T11:08:03.000Z"]
+ok nothing
+["resolveTask","two","The answer 0",false]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
+["at","2026-01-05T11:08:10.000Z"]
+ok nothing
+["amendTask","three","Change 2","gone",false]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
+["at","2026-01-05T11:08:17.000Z"]
+ok nothing
+["put",".ari/tasks/two.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task two\"\nbudget: {\"attempts\":4}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/two.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task two\"\nbudget: {\"attempts\":4}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\n---\nA task used by the Ariadne service tests.\n"
+["at","2026-01-05T11:08:24.000Z"]
 ok nothing
 ["completeStage",null,true]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:08:03.000Z"]
-ok nothing
-["put",".ari/tasks/one.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task one\"\nbudget: {\"attempts\":3}\nchecks: {\"works\":{\"run\":\"false\"}}\npack: \"own\"\nlock: [\"src/app.txt\"]\n---\nA task used by the Ariadne service tests.\n"]
-ok nothing
-.ari/tasks/one.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task one\"\nbudget: {\"attempts\":3}\nchecks: {\"works\":{\"run\":\"false\"}}\npack: \"own\"\nlock: [\"src/app.txt\"]\n---\nA task used by the Ariadne service tests.\n"
-["at","2026-01-05T11:08:10.000Z"]
-ok nothing
-["put",".ari/tasks/two.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task two\"\nbudget: {\"attempts\":6}\nchecks: {\"works\":{\"run\":\"test -s docs/guide.md\"}}\npack: \"spec-driven\"\nlock: [\"docs/**\"]\n---\nA task used by the Ariadne service tests.\n"]
-ok nothing
-.ari/tasks/two.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task two\"\nbudget: {\"attempts\":6}\nchecks: {\"works\":{\"run\":\"test -s docs/guide.md\"}}\npack: \"spec-driven\"\nlock: [\"docs/**\"]\n---\nA task used by the Ariadne service tests.\n"
-["at","2026-01-05T11:08:17.000Z"]
-ok nothing
-["approveStage","two","Ada",false]
-refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:08:24.000Z"]
-ok nothing
-["checkActive"]
-refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:08:31.000Z"]
 ok nothing
-["approveStage","one"," ",false]
+["completeStage",null,false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:08:38.000Z"]
 ok nothing
-["showTask","three"]
-refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 194) >.ari/designs/three.md"]
+ok nothing
+.ari/designs/three.md open "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
 ["at","2026-01-05T11:08:45.000Z"]
 ok nothing
 ["showTask","two"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:08:52.000Z"]
 ok nothing
-["resolveTask","three","The answer 0",false]
+["completeStage",null,true]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:08:59.000Z"]
 ok nothing
-["begin","one"]
-refused Exit "Task \"one\" has a contract but no record at .ari/tasks/one.json" | "Restore .ari/tasks/one.json from git; only ari writes it"
+["begin","two"]
+refused Exit "Task \"two\" has a contract but no record at .ari/tasks/two.json" | "Restore .ari/tasks/two.json from git; only ari writes it"
 ["at","2026-01-05T11:09:06.000Z"]
 ok nothing
-["listTasks",{}]
-refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
+["begin","three"]
+refused Exit "Task \"three\" has a contract but no record at .ari/tasks/three.json" | "Restore .ari/tasks/three.json from git; only ari writes it"
 ["at","2026-01-05T11:09:13.000Z"]
 ok nothing
-["showTask","one"]
-refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
+["put","src/app.txt","v1\n"]
+ok nothing
 ["at","2026-01-05T11:09:20.000Z"]
 ok nothing
-["put",".ari/tasks/one.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task one\"\nbudget: {\"attempts\":6}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\nscope: [\"docs/**\",\"src/done.txt\"]\n---\nA task used by the Ariadne service tests.\n"]
-ok nothing
-.ari/tasks/one.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task one\"\nbudget: {\"attempts\":6}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\nscope: [\"docs/**\",\"src/done.txt\"]\n---\nA task used by the Ariadne service tests.\n"
+["completeStage",null,false]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:09:27.000Z"]
 ok nothing
-["readyTask","one"]
+["checkActive"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:09:34.000Z"]
 ok nothing
-["amendTask","one","Change 2","gone",false]
+["approveStage","one","Ada",false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:09:41.000Z"]
 ok nothing
-["completeStage",null,true]
+["readyTask","one"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:09:48.000Z"]
+ok nothing
+["amendTask","one","Change 2","gone",false]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
+["at","2026-01-05T11:09:55.000Z"]
+ok nothing
+["completeStage",null,true]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
+["at","2026-01-05T11:10:02.000Z"]
 ok nothing
 ["put",".ari/tasks/three.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task three\"\nbudget: {\"attempts\":3}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\n---\nA task used by the Ariadne service tests.\n"]
 ok nothing
 .ari/tasks/three.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task three\"\nbudget: {\"attempts\":3}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\n---\nA task used by the Ariadne service tests.\n"
-["at","2026-01-05T11:09:55.000Z"]
+["at","2026-01-05T11:10:09.000Z"]
 ok nothing
 ["readyTask","one"]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
-["at","2026-01-05T11:10:02.000Z"]
-ok nothing
-["begin","one"]
-refused Exit "Task \"one\" has a contract but no record at .ari/tasks/one.json" | "Restore .ari/tasks/one.json from git; only ari writes it"
-["at","2026-01-05T11:10:09.000Z"]
-ok nothing
-["amendTask","two","Change 0","base",false]
-refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:10:16.000Z"]
 ok nothing
-["put","src/app.txt","v2\n"]
-ok nothing
+["startTask","one"]
+refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"
 ["at","2026-01-05T11:10:23.000Z"]
 ok nothing
-["blockTask","three","Which one?",true]
+["amendTask","two","Change 0","base",false]
 refused Exit "Invalid .ari/packs/own.yaml: stages[1].gates[2].kind must be one of approval, artifact, checks, command, criteria, invariants, locked, regression, review, scope, tests-unchanged" | "Fix the pack file; see the packs section of the Ariadne design"

@@ -5,6 +5,8 @@ priv const DURATION_MARKS: [str; 3] = ["durationMs\":", "durationMs\\\":", "time
 /// The sample that a contract of the TypeScript tests holds. No file holds it in one piece.
 priv const SAMPLE_TOKEN: str = "gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 priv const TASK_DIGEST: u64 = 12
+/// The linked worktrees of a story stand in a directory named like the repository with this behind it.
+priv const OTHER_WORKTREES: str = ".d"
 
 /// `text` with 0 for every time that a command took and a placeholder for the sample.
 priv fn timeless(text: str) -> str {
@@ -129,6 +131,10 @@ priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
             let (instruction, stage): (Option<str>, Option<str>) = if view.next is .Some(own) { (.Some(own.instruction.clone()), .Some(own.stage.clone())) } else { (.None, .None) }
             js_object([("active", .Bool(view.active)), ("instruction", clikit.opt_json(instruction)), ("stage", clikit.opt_json(stage)), ("task", told_task(view.task))])
         },
+        "startTask" => {
+            let started = start_task(root, a)?
+            js_object([("instruction", clikit.str_json(started.next.instruction)), ("stage", clikit.str_json(started.next.stage)), ("task", told_task(started.task))])
+        },
         "trust" => {
             let config = read_ari_config(root)?
             let _ = grant_trust(root, config, trust_status(root, config)?)?
@@ -138,12 +144,19 @@ priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.jso
     })
 }
 
-/// The files of ari in `root`: each path with how others may reach it and what it holds.
+/// The files of ari in `root` and in the worktrees beside it: each path with how others may reach it and what
+/// it holds.
 priv fn task_files(root: str) -> Vec<(str, str)> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let others = "$root$OTHER_WORKTREES"
+    let places: Vec<(str, str)> = []
+    for place in TASK_PLACES { places.push((root.clone(), place.clone())) }
+    let names: Vec<str> = if exists_at(others) { names_in(others)? } else { [] }
+    for name in names { places.push((root.clone(), ".git/worktrees/$name/ari")) }
+    for name in names { places.push((others.clone(), "$name/.ari")) }
     let out: Vec<(str, str)> = []
-    for place in TASK_PLACES {
-        if !exists_at(join_path(root, place)) { continue }
-        for line in files_under(root, place)? {
+    for (base, place) in places {
+        if !exists_at(join_path(base, place)) { continue }
+        for line in files_under(base, place)? {
             let path = path_of(line)
             out.push((path.clone(), timeless(line[path.len() + 1..].clone())))
         }
@@ -170,7 +183,7 @@ priv fn task_changes(before: [(str, str)], after: [(str, str)]) -> Vec<str> {
         let earlier = ""
         for old in before { if old.0 == own.0 { earlier = old.1.clone() } }
         if earlier == own.1 { continue }
-        let record: Option<std.json.Value> = if own.0.starts_with(".ari/tasks/") && own.0.ends_with(".json") { told_members(own.1) } else { .None }
+        let record: Option<std.json.Value> = if own.0.contains(".ari/tasks/") && own.0.ends_with(".json") { told_members(own.1) } else { .None }
         let .Some(members) = record else {
             out.push("${own.0} ${own.1}")
             continue
@@ -190,12 +203,14 @@ priv fn task_changes(before: [(str, str)], after: [(str, str)]) -> Vec<str> {
 }
 
 /// The lines of the query `tasks` for `steps`: each step, what Blood gives and the files of ari that it
-/// changes. The step `at` sets the time, and `run` the run that ari believes to be in.
+/// changes. The step `at` sets the time, `run` the run that ari believes to be in, and `in` the worktree beside
+/// `root` for the steps after it.
 priv fn task_lines(root: str, steps: [std.json.Value]) -> Vec<str> needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
     let lines: Vec<str> = []
     let time = std.time.parse_rfc3339(FIRST_TIME)?
     let run: Option<str> = .None
     let home = dir_name(root)
+    let place = root.clone()
     let before = task_files(root)?
     for step in steps {
         let words = items_of(parse_js(sample(compact_json(step)))?)
@@ -203,6 +218,11 @@ priv fn task_lines(root: str, steps: [std.json.Value]) -> Vec<str> needs { Workf
         lines.push(compact_json(step))
         if name == "run" {
             run = given_text(words, 1)
+            lines.push("ok nothing")
+            continue
+        }
+        if name == "in" {
+            place = if given_text(words, 1) is .Some(other) { "$root$OTHER_WORKTREES/$other" } else { root.clone() }
             lines.push("ok nothing")
             continue
         }
@@ -214,7 +234,7 @@ priv fn task_lines(root: str, steps: [std.json.Value]) -> Vec<str> needs { Workf
         let vars: Vec<(str, str)> = if run is .Some(id) { [(RUN_VARIABLE, id.clone())] } else { [] }
         provide { StandingClock(time), std.sys.Env.Fixed(fixture_env(home, vars)?) } {
             require_own_home(home)?
-            lines.push(timeless(without_reasons(guard_line(try task_act(root, name, words[1..].to_vec())))))
+            lines.push(timeless(without_reasons(guard_line(try task_act(place, name, words[1..].to_vec())))))
         }
         lines.append_move(step_commands(std.path.join(home, "git.log")))
         let after = task_files(root)?

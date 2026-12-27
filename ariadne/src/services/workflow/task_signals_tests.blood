@@ -17,7 +17,9 @@ priv const SIGNALLED_STORY: str = r#"
 ["createTask","Hear it",{"pack":"sdlc"}]
 ["contract","hear-it",{"budget":{"attempts":9},"lock":["src/app.txt"],"pack":"sdlc"}]
 ["readyTask","hear-it"]
-["begin","hear-it"]
+["next"]
+["startTask","hear-it"]
+["next"]
 ["checkActive"]
 ["done"]
 ["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/hear-it.md"]
@@ -33,7 +35,7 @@ priv const SIGNALLED_STORY: str = r#"
 ["approveStage","hear-it","Ada",false]
 ["done"]
 "#
-priv const UNSIGNALLED_STEPS: [str; 3] = ["put", "sh", "begin"]
+priv const UNSIGNALLED_STEPS: [str; 2] = ["put", "sh"]
 
 /// What the directory for temporary files of `home` still holds of ari.
 priv fn temporary_leftovers(home: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
