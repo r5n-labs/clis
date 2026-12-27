@@ -163,6 +163,10 @@ priv fn evaluated_gates_json(gates: [GateResult]) -> std.json.Value {
     for result in gates {
         let checks: Vec<std.json.Value> = []
         for check in result.checks {
+            if check.name.starts_with(REVIEW_CHECK_PREFIX) {
+                checks.push(check_evidence_json(check))
+                continue
+            }
             let done = check.outcome
             checks.push(js_object([
                 ("command", clikit.str_json(done.command)), ("durationMs", count_json(done.duration_ms)), ("exitCode", if done.exit_code is .Some(code) { count_json(code) } else { .Null }),
