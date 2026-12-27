@@ -338,7 +338,7 @@ priv const STORY_SETUP: [str; 95] = [
 ]
 
 /// The records and contracts of earlier commits, and texts that are checked for another purpose.
-priv const STORY_PAST: [str; 51] = [
+priv const STORY_PAST: [str; 53] = [
     "versions main one HEAD",
     "record-at main HEAD one",
     "sh cd main; git add -A; git commit -qm started",
@@ -390,6 +390,8 @@ priv const STORY_PAST: [str; 51] = [
     "sh cd main; git add -A; git commit -qm widened",
     "versions main one HEAD",
     "contract-at main HEAD one",
+    "same main HEAD one",
+    "same main HEAD~5 one",
 ]
 
 /// `count` random steps with one task: decisions made in every way, changes to its record by hand, and

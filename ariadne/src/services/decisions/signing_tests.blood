@@ -9,6 +9,9 @@ priv const LOUD_SIGNER: str = "#!/bin/sh\nhead -c 300000 /dev/zero | tr '\\0' o\
 /// One that leaves a process behind, which holds the standard output of the signer.
 priv const LEAVING_SIGNER: str = "#!/bin/sh\nsleep 20 2>&- &\necho $$! >\"$$(dirname \"$$0\")/left.pid\"\necho touched >\"$$7.sig\"\n"
 
+/// One that Ctrl-C ends before it ends ari.
+priv const EARLY_SIGNER: str = "#!/bin/sh\n(sleep 0.3; kill -INT \"$$PPID\") >/dev/null 2>&1 &\nexit 130\n"
+
 /// The stand-in `text` for a signing program in `dir`.
 priv fn signer_in(dir: str, text: str) -> str needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
     let path = std.path.join(dir, "signer")
@@ -29,7 +32,7 @@ priv fn left_in(dir: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault 
 }
 
 /// Signs in `dir` as a person who says yes, who says no, whose ari gets a signal, and who presses Ctrl-C.
-priv fn sign_as_person(dir: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Groups } fails { clikit.Fault, std.sys.IoError } {
+priv fn sign_as_person(dir: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, FileMode, Groups } fails { clikit.Fault, std.sys.IoError } {
     let signed = sign_at_terminal(dir, [clikit.typed(SIGNING_QUESTION, "yes\r")])?
     assert signed.code == 0 && signed.restored
     assert signed.screen.contains("heard yes") && signed.screen.contains("signed: touched")
@@ -44,6 +47,10 @@ priv fn sign_as_person(dir: str) needs { std.sys.Fs, std.sys.Process, std.sys.En
         let pid = leading_integer(read_file("$dir/signer.pid")?) ?? 0
         assert pid > 1 && (try Groups.signal(pid.to_i32(), 0)) is .Err(_)
     }
+    let _ = signer_in(dir, EARLY_SIGNER)?
+    let late = sign_at_terminal(dir, [])?
+    assert late.code == 130 && !late.screen.contains("could not sign")
+    assert left_in(dir)?.is_empty()
 }
 
 @timeout(ms: 600000)
