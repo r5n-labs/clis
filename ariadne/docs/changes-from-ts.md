@@ -6,7 +6,8 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| A failure is drawn with a frame and colours | `error:`, `hint:` and `caused by:` lines on stderr | the house style of the CLIs written in Blood; the JSON document is the same |
+| A failure is drawn with a frame and colours | `error:`, `hint:` and `caused by:` lines on stderr | the house style of the CLIs written in Blood; the JSON document is the same but for the next row |
+| The JSON document of a failure without a hint has no `hint` | `"hint": null` | `clikit` writes the same members for every CLI written in Blood; a reader that asks for the hint finds none in both |
 | Every command | `ari` answers `--version` and `--help` and refuses all other words with exit 1 | the commands arrive with later slices; a refusal is better than an answer that is not true |
 
 ## Signals and programs
@@ -136,7 +137,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| The browser draws a line in front of everything, a frame around the text of an entry or a snapshot, and coloured signs in front of messages, all on stdout | the text stands below its title on plain lines, and messages are plain lines, with `warning:` and `hint:` in front of those about a failure; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
+| The browser draws a line in front of everything, a frame around the text of an entry or a snapshot, and coloured signs in front of messages, all on stdout | the text stands below its title on plain lines, whose long ones the terminal breaks, and messages are plain lines, with `warning:` and `hint:` in front of those about a failure; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
 | A list shows the hint of the choice under the pointer | the hint of every choice stands beside its label, and a label with a hint is cut to half of the terminal | `clikit` draws every list like this; without the cut a long entry would leave no room for its hint |
 
 ## Configuration

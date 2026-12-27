@@ -6,7 +6,6 @@ priv const LIVE_TOURS: u64 = 60
 priv const TOUR_LENGTH: u64 = 22
 priv const TOUR_ANSWERS: u64 = 5040
 priv const ALL_KINDS: str = "fact,decision,constraint,pattern,gotcha"
-priv const HIDDEN_TEXT: str = "\u{1b}[31mred\u{7} and \u{202e}reversed"
 
 /// Tours of the browser over entries of every kind. The answers stand between `;`: `<` is Escape, and
 /// `<path>` in brackets in front of an answer removes this file of the project first.
@@ -48,7 +47,7 @@ priv fn entry_tours_story() -> Vec<std.json.Value> {
     let story: Vec<std.json.Value> = []
     for tour in ["Knowledge;Filter;Back;Back;Search;x;Snapshots;Back;Exit", "Knowledge;Filter;Paths;src/**;Back;Back;Exit"] { story.push(tour_step(tour, "")) }
     story.append_move(kinds_steps())
-    story.push(stored("hidden", .Constraint, HIDDEN_TEXT) { entry => KnowledgeEntry { id: entry.id.clone(), kind: entry.kind, text: entry.text.clone(), created: entry.created.clone(), sources: ["task\rinjected"] } })
+    story.push(hidden_entry())
     story.append_move(line_steps(["note --local The~VPN~gateway~is~db.example.internal.", "note --local --kind constraint Ask~before~the~gateway~restarts."], []))
     for tour in ENTRY_TOURS { story.push(tour_step(tour, "")) }
     story.append_move([told(["put", ".ari/knowledge/broken.md", "x"]), tour_step("Knowledge;Exit", ""), tour_step("Snapshots;Back;Search", "")])
@@ -159,10 +158,7 @@ priv fn check_unfinished() needs { Seated } fails { clikit.Fault, std.sys.IoErro
     let home = real_path(t.path())?
     provide { std.sys.Env.Fixed(logged_git(home)?) } {
         let root = new_projects(home)?
-        for step in kinds_steps() {
-            let words = items_of(step)
-            let _ = command_act(root, words[0].as_str() ?? "", words[1..].to_vec())?
-        }
+        prepared(root, kinds_steps())?
         let before = files_in(root, COMMAND_PLACES)?
         let hint = "\"say\":\"hint: Use the released Ariadne; the port to Blood is not finished.\""
         for (tour, command) in [("Knowledge;Filter;=Task;Back;Back;Exit", "ari memory --notes"), ("Knowledge;fact task-fact;=Open task guarded;Back;Back;Exit", "ari memory --notes guarded")] {
@@ -181,4 +177,51 @@ priv fn check_unfinished() needs { Seated } fails { clikit.Fault, std.sys.IoErro
 
 test "command: what needs the notes of the tasks is refused with a clear message, and the browser goes on" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { check_unfinished()? } } }
+}
+
+/// What people type at the terminal of the browser, each time once a text appears, and whether a list of entries opens.
+priv fn seated_browsers() -> Vec<Vec<clikit.Move>> {
+    let escape = clikit.ESCAPE
+    [
+        [
+            clikit.typed("Memory", clikit.ENTER), clikit.typed("Knowledge entries", "${clikit.DOWN}${clikit.ENTER}"), clikit.typed("Entry long-constraint", escape), clikit.typed("Knowledge entries", escape),
+            clikit.typed("Memory", escape),
+        ],
+        [clikit.typed("Memory", "\u{4}")],
+        [clikit.typed("Memory", "\u{3}")],
+    ]
+}
+
+priv fn check_terminal() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let t = std.r#test.TempDir.with_prefix("ariadne-browser")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let home = real_path(t.path())?
+    let helper = "${package_root()?}/.build/helper"
+    provide { std.sys.Env.Fixed(logged_git(home)?) } {
+        let root = new_projects(home)?
+        let text = "Keep every line short"
+        for _ in 0u64..22 { text = "$text and readable" }
+        let entries: Vec<std.json.Value> = [plain_entry("long-constraint", .Constraint, text)]
+        for i in 1u64..40 { entries.push(plain_entry("fact-$i", .Fact, "Fact number $i of the fixture.")) }
+        prepared(root, entries)?
+        let before = files_in(root, COMMAND_PLACES)?
+        for moves in seated_browsers() {
+            let session = seated_at(root, SeatedPerson { title: "a browser" }, clikit.Seat { rows: 24, columns: 80 }, [helper.clone(), "browse"], moves)?
+            let ended = session.code == 0 && session.restored && session.screen.contains("Closed ari memory")
+            if !ended { std.sys.Stdio.eprintln("exit ${session.code}, restored: ${session.restored}\n${session.screen}") }
+            assert ended
+            if moves.len() == 1 { continue }
+            assert session.screen.contains("constraint long-constraint: Keep") && session.screen.contains("…") && session.screen.contains("Used by done tasks: 0")
+            for line in session.screen.replace("\r", "\n").split("\n") {
+                let fits = line.contains(text) || std.text.str_width(line) <= 80
+                if !fits { std.sys.Stdio.eprintln("${std.text.str_width(line)} columns: $line") }
+                assert fits
+            }
+        }
+        assert files_in(root, COMMAND_PLACES)? == before
+    }
+}
+
+test "command: a person at a real terminal browses the memory in 80 columns and leaves with Escape, Ctrl-D or Ctrl-C" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { check_terminal()? } } }
 }

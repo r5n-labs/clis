@@ -135,6 +135,18 @@ priv fn command_act(root: str, name: str, args: [std.json.Value]) -> Option<std.
     }
 }
 
+/// Runs `steps` in the project `root` before a test that looks at something else, and says why one of them failed.
+priv fn prepared(root: str, steps: [std.json.Value]) needs { Seated } fails { clikit.Fault } {
+    for step in steps {
+        let words = items_of(step)
+        let done = try command_act(root, words[0].as_str() ?? "", words[1..].to_vec())
+        if done is .Err(f) {
+            std.sys.Stdio.eprintln("${compact_json(step)} failed: ${f.message}")
+            fail f.clone()
+        }
+    }
+}
+
 /// A step that runs the command line `words`.
 priv fn ran(words: [str]) -> std.json.Value {
     ran_with([], words)
