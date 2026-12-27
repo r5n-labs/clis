@@ -110,6 +110,29 @@ test "event: a payload may hold more levels than ari follows" {
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
+test "event: a session in a directory that is named by its numbers hears of ari only where ari is installed" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-numbered-session")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_UPDATE_CHECK", "0")])?) } {
+            require_own_home(dir)?
+            let claude = adapter_of(.Claude)
+            std.sys.Fs.make_dir_all("$dir/none")?
+            std.sys.Fs.make_dir_all("$dir/hooked/.git")?
+            put("$dir/hooked/${claude.file}", agent_hooks_text(claude, .None)?)?
+            for (name, installed) in [("none", false), ("hooked", true)] {
+                let place = std.sys.Fs.stat("$dir/$name")?
+                let numbered = "/.vol/${place.dev}/${place.inode}"
+                let told = respond_to_hook(HookQuestion { agent: "claude", event: "session-start", payload: "{\"cwd\":${js_string(numbered)}}", cwd: dir.clone() })?
+                let reached = installed && exists_at(numbered)
+                assert told.stdout.contains("ari cannot tell which file $numbered is (Name the file by its path)") == reached
+                assert told.stdout.is_empty() == !reached && told.warning.is_none() == !reached
+            }
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
 test "event: a file that is named by its numbers is not edited" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } { try {
         let t = std.r#test.TempDir.with_prefix("ariadne-numbers")?
