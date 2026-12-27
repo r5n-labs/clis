@@ -409,7 +409,7 @@ test "update: a curl that is missing, breaks or hangs leaves a reason, and no pr
 }
 
 /// Hears a signal as soon as the file `path` is there.
-priv layer Interrupts.OnceThere(path: str): Interrupts needs { std.sys.Clock, std.sys.Fs } {
+pub layer Interrupts.OnceThere(path: str): Interrupts needs { std.sys.Clock, std.sys.Fs } {
     fn wait(limit_ns: u64) -> Option<Interruption> {
         if exists_at(path) { return .Some(.Late) }
         std.sys.Clock.sleep(std.time.Duration { ns: std.num.min(limit_ns, NS_PER_MS).to_i64() })

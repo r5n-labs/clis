@@ -1,0 +1,120 @@
+namespace ariadne
+
+priv const AGENTS_KEY: str = "agents"
+
+/// `AddAgentOptions`: the agent that a person adds.
+priv struct NewAgent {
+    preset: str
+    name: Option<str> = .None
+    model: Option<str> = .None
+    role: PresetRole = .Task
+}
+
+/// `AgentChange`: what happened to the agent `name`. The preset and the entry belong to an agent that was added.
+@derive(std.Eq)
+priv struct AgentChange {
+    name: str
+    action: InstallAction
+    preset: Option<str> = .None
+    entry: Option<AgentConfig> = .None
+}
+
+/// `AgentListing`: the agents of a configuration by name, and which of them takes what.
+priv struct AgentListing {
+    agents: Vec<(str, AgentConfig)>
+    routing: Routing
+}
+
+/// The configuration of a repository as people wrote it, and the agents in it.
+priv struct WrittenAgents {
+    settings: Vec<(str, std.json.Value)>
+    agents: Vec<(str, std.json.Value)>
+}
+
+/// `addAgent`: writes an agent from a preset into the configuration of `root`. The same agent once more changes
+/// nothing, and one with other settings is never replaced.
+priv fn add_agent(root: str, asked: NewAgent) -> AgentChange needs { Store } fails { clikit.Fault } {
+    let preset = require_preset(asked.preset)?
+    let name = asked.name ?? preset.name.clone()
+    let entry = preset_entry(preset, asked.role, asked.model)?
+    let own = agent_config_json(entry)
+    let written = written_agents(root)?
+    let change = AgentChange { name: name.clone(), action: .Unchanged, preset: .Some(preset.name.clone()), entry: .Some(entry) }
+    let standing = member_value(written.agents, name)
+    if standing is .Some(there) && is_same_json(there, own) { return change }
+    if standing.is_some() {
+        fail clikit.fault("AgentExists", "agents.$name already exists with other settings", "Choose another name with --name, or run 'ari agents remove $name' first")
+    }
+    let agents = js_object(with_members(written.agents, [(name.clone(), own)]))
+    let next = js_object(with_members(written.settings, [(AGENTS_KEY.clone(), agents)]))
+    require_valid_agents(next, "ari cannot add agent \"$name\"", "Choose another name with --name")?
+    change.action = write_json_object(root, CONFIG_PATH, next)?
+    change
+}
+
+/// `removeAgent`: takes the agent `name` out of the configuration of `root`, unless the routing or the review
+/// still names it.
+priv fn remove_agent(root: str, name: str) -> AgentChange needs { Store } fails { clikit.Fault } {
+    let written = written_agents(root)?
+    if member_value(written.agents, name).is_none() { return AgentChange { name: name.clone(), action: .Unchanged } }
+    let agents = js_object(written.agents.filter({ entry => entry.0 != name }))
+    let next = js_object(with_members(written.settings, [(AGENTS_KEY.clone(), agents)]))
+    require_valid_agents(next, "ari cannot remove agent \"$name\"", "Change the routing and review settings that name \"$name\" in $CONFIG_PATH first")?
+    let _ = write_json_object(root, CONFIG_PATH, next)?
+    AgentChange { name: name.clone(), action: .Removed }
+}
+
+/// `listAgents`.
+priv fn list_agents(root: str) -> AgentListing needs { std.sys.Fs } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let agents: Vec<(str, AgentConfig)> = []
+    for i in 0..config.agents.len() { agents.push((config.agents.keys_view()[i].clone(), config.agents.values_view()[i].clone())) }
+    agents.sort_by { a, b => utf16_cmp(a.0, b.0) }
+    AgentListing { agents, routing: config.routing.clone() }
+}
+
+/// `describeRef`: an agent of the routing, with its model.
+priv fn describe_ref(given: Option<AgentRef>) -> str {
+    let .Some(named) = given else { return "none" }
+    if named.model is .Some(model) { "${named.agent} ($model)" } else { named.agent.clone() }
+}
+
+/// `configObject`: the configuration of `root` once it is known to be valid.
+priv fn written_agents(root: str) -> WrittenAgents needs { std.sys.Fs } fails { clikit.Fault } {
+    let _ = read_ari_config(root)?
+    let settings = json_members(read_json_object(root, CONFIG_PATH)? ?? js_object([]))
+    WrittenAgents { agents: json_members(member_value(settings, AGENTS_KEY) ?? .Null), settings }
+}
+
+/// `requireValid`: refuses the configuration `next` before it is written.
+priv fn require_valid_agents(next: std.json.Value, message: str, hint: str) fails { clikit.Fault } {
+    if config_problem(next) is .Some(problem) { fail clikit.fault(INVALID_CONFIG_TAG, "$message: $problem", hint) }
+}
+
+priv fn agent_change_json(change: AgentChange) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [("action", clikit.str_json(name_of(INSTALL_ACTIONS, change.action)))]
+    if change.entry is .Some(entry) { out.push(("entry", agent_config_json(entry))) }
+    out.push(("name", clikit.str_json(change.name)))
+    if change.preset is .Some(preset) { out.push(("preset", clikit.str_json(preset))) }
+    js_object(out)
+}
+
+priv fn agent_listing_json(listing: AgentListing) -> std.json.Value {
+    let agents: Vec<std.json.Value> = []
+    for (name, agent) in listing.agents {
+        let roles: Vec<str> = []
+        for role in agent_roles(agent) { roles.push(name_of(AGENT_ROLES, role)) }
+        agents.push(js_object([
+            ("command", texts_json(agent.command)),
+            ("env", texts_json(agent.env ?? [])),
+            ("inheritEnv", .Bool(agent.inherit_env == .Some(true))),
+            ("model", clikit.opt_json(agent.model)),
+            ("modelFlag", clikit.opt_json(agent.model_flag)),
+            ("name", clikit.str_json(name)),
+            ("reviewCommand", if agent.review_command is .Some(command) { texts_json(command) } else { .Null }),
+            ("roles", texts_json(roles)),
+            ("timeoutSeconds", if agent.timeout_seconds is .Some(seconds) { number_json(seconds) } else { .Null }),
+        ]))
+    }
+    js_object([("agents", js_list(agents)), ("routing", routing_json(listing.routing))])
+}
