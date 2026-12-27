@@ -147,7 +147,7 @@ priv fn changed_usages(seed: u64, count: u64) -> Vec<UsageCase> fails { std.json
 }
 
 test "usage: what an agent used is read from its output as in TypeScript" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.os.Libc } {
         let r = recording("run-usages")?
         let t = std.r#test.TempDir.with_prefix("ariadne-usages")?
         defer std.r#test.TempDir.close_quiet(move t)

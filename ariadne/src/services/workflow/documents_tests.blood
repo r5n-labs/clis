@@ -18,7 +18,7 @@ priv fn note_input_of(v: std.json.Value) -> NoteInput {
 
 /// What Blood gives for the step `name` of the query `tasks` that asks for a document, or for one of the query
 /// `memory`.
-priv fn document_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
+priv fn document_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
     let (a, b) = (text_at(args, 0), text_at(args, 1))
     .Some(match name {
         "blockDocument" => document_text(blocked_task_json(block_task(root, a, b, false)?)),
@@ -144,7 +144,7 @@ priv const RUN_STORY: str = r#"
 "#
 
 test "document: the documents of the commands are those of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("task-documents")?
         let t = std.r#test.TempDir.with_prefix("ariadne-documents")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -156,7 +156,7 @@ test "document: the documents of the commands are those of TypeScript" {
 }
 
 test "document: a budget that a whole number cannot hold is refused before the task is read" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
         for (asked, shown) in [(1e21f64, "1e+21"), (9007199254740992.0f64, "9007199254740992")] {
             let f = refused(try context_document("/nowhere", .None, .Some(asked)))
             assert f.message == "--budget must be at most 9007199254740991 tokens, got $shown" && f.code == 2

@@ -232,7 +232,7 @@ pub layer Interrupts.AfterWaits(count: u64): Interrupts needs { std.sys.Clock } 
 
 @timeout(ms: 1200000)
 test "approvals-inbox: what waits for a person in one working tree, and what an agent proposes for it, is that of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("approvals-inbox")?
         let t = std.r#test.TempDir.with_prefix("ariadne-inbox")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -245,7 +245,7 @@ test "approvals-inbox: what waits for a person in one working tree, and what an 
 
 @timeout(ms: 1200000)
 test "approvals-inbox: the working tree that holds a task, and the commands that nobody trusts, are those of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("approvals-trees")?
         let t = std.r#test.TempDir.with_prefix("ariadne-trees")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -256,7 +256,7 @@ test "approvals-inbox: the working tree that holds a task, and the commands that
 
 @timeout(ms: 1200000)
 test "approvals-inbox: the inbox of thrown tasks is that of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         require_own_pack()?
         let r = recording("approvals-looks")?
         let t = std.r#test.TempDir.with_prefix("ariadne-looks")?
@@ -295,7 +295,7 @@ priv const CLOSED_STORY: str = r#"
 "#
 
 test "approvals-inbox: a question of a task that is done on the default branch is not listed, and nothing else is left out" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-closed")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
@@ -324,7 +324,7 @@ test "approvals-inbox: a question of a task that is done on the default branch i
 /// Each count of waits ends the survey at another place: as a signal, or not at all when it was through.
 @timeout(ms: 900000)
 test "approvals-inbox: a signal while the working trees are read is a signal, and never a shorter list" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-signalled")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?

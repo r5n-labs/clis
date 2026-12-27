@@ -238,7 +238,7 @@ priv const ENDS_STORY: str = r#"
 "#
 
 test "gate: every gate of a stage gives what TypeScript gives" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("stage-gates")?
         let t = std.r#test.TempDir.with_prefix("ariadne-gates")?
         defer std.r#test.TempDir.close_quiet(move t)

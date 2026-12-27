@@ -25,7 +25,7 @@ priv const SCREEN_START: str = "1 of 2: "
 priv const SEAT_WIDTHS: [u64; 2] = [80, 40]
 
 /// A project with the three blocked tasks and proposals for the first and the third one, in `<home>/root`.
-priv fn seated_project(home: str) -> str needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+priv fn seated_project(home: str) -> str needs { Storied } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let root = std.path.join(home, "root")
     build_fixture(root, TASK_FIXTURE)?
     for line in task_lines(root, task_steps_of(SEATED_STORY.replace("<question>", LONG_QUESTION))?)? { assert !line.starts_with("refused") }
@@ -71,7 +71,7 @@ priv fn assert_framed(session: clikit.Session, columns: u64) needs { std.sys.Std
 
 @timeout(ms: 600000)
 test "decide: at a terminal one key confirms, and every other key or a signal records nothing" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, Presence.StandIn } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, Presence.StandIn } {
         let t = std.r#test.TempDir.with_prefix("ariadne-seated")?
         defer std.r#test.TempDir.close_quiet(move t)
         let (home, helper) = (real_path(t.path())?, "${package_root()?}/.build/helper")
@@ -102,7 +102,7 @@ test "decide: at a terminal one key confirms, and every other key or a signal re
 
 @timeout(ms: 600000)
 test "decide: the form at a terminal keeps every line in its frame, takes no empty answer and records what was picked" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, Presence.StandIn } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, Presence.StandIn } {
         for columns in SEAT_WIDTHS {
             let t = std.r#test.TempDir.with_prefix("ariadne-picked")?
             defer std.r#test.TempDir.close_quiet(move t)

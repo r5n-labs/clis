@@ -12,7 +12,7 @@ priv fn accept_until(root: str, codes: str, at: u64) -> Result<clikit.Outcome, c
 
 @timeout(ms: 600000)
 test "decide: a signal at any git command leaves whole decisions in their order, and never one that was not confirmed" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-shot-decisions")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?

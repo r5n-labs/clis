@@ -24,7 +24,7 @@ priv layer RunHooks.Shooting(log: str, shot: str): RunHooks needs { std.sys.Fs, 
 
 /// The last run hears no signal: it waits between its turns as long as the settings say.
 test "run: a signal ends a run during a turn, between two turns and while the gates are judged, and nothing is recorded for it" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-run-signals")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?

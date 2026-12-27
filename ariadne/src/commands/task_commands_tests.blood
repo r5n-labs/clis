@@ -242,7 +242,7 @@ priv fn base_steps() -> Vec<std.json.Value> fails { std.json.Bad } {
 
 @timeout(ms: 1200000)
 test "work: the commands task, next, check, done and scope say and do what they do in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("work-stories")?
         let t = std.r#test.TempDir.with_prefix("ariadne-work")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -320,7 +320,7 @@ priv fn thrown_command_story(seed: u64, count: u64) -> Vec<std.json.Value> fails
 
 @timeout(ms: 1200000)
 test "work: every combination of the options of ari task is refused or taken as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("work-usage")?
         let t = std.r#test.TempDir.with_prefix("ariadne-work-usage")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -344,7 +344,7 @@ test "work: every combination of the options of ari task is refused or taken as 
 
 @timeout(ms: 1200000)
 test "work: thrown command lines about three tasks go as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         require_own_pack()?
         let r = recording("work-thrown")?
         let t = std.r#test.TempDir.with_prefix("ariadne-thrown-work")?

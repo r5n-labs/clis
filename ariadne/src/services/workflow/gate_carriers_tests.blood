@@ -114,7 +114,7 @@ priv fn signing_steps() -> str {
 
 @timeout(ms: 600000)
 test "gate: one gate tells of the files of ari, and a review counts only for what it saw" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("carried-gates")?
         let t = std.r#test.TempDir.with_prefix("ariadne-carriers")?
         defer std.r#test.TempDir.close_quiet(move t)

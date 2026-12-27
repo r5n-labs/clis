@@ -2,11 +2,8 @@ namespace ariadne
 
 /// What a person asked `ari update` for.
 priv struct UpdateOptions {
-    /// `--apply`: "Update ari through the package manager that installed it; a person runs it in a terminal".
     apply: bool = false
-    /// `--dry-run`, `-d`: "Show the command that --apply would run, and run nothing".
     dry_run: bool = false
-    /// `--notify`: "Turn the update notices and the daily check on or off: on or off".
     notify: Option<str> = .None
     json: bool = false
 }
@@ -14,8 +11,25 @@ priv struct UpdateOptions {
 /// What `ari update` answers: the setting of the notices with `--notify`, a report without it.
 priv enum UpdateAnswer { Notices { setting: NotifySetting }, Report { report: UpdateReport } }
 
-/// `runUpdate`: "Check for a newer ari, or update it with --apply", for ari `current` that runs from
-/// `entry`.
+priv fn update_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "update",
+        description: "Check for a newer ari, or update it with --apply",
+        tier: ADVANCED_TIER,
+        options: [
+            clikit.OptionDoc { flag: "--apply", negatable: true, description: "Update ari through the package manager that installed it; a person runs it in a terminal" },
+            clikit.OptionDoc { flag: "--dry-run", short: "-d", negatable: true, description: "Show the command that --apply would run, and run nothing" },
+            clikit.OptionDoc { flag: "--notify", value: "value", description: "Turn the update notices and the daily check on or off: on or off" },
+        ],
+        examples: ["ari update", "ari update --json", "ari update --dry-run", "ari update --apply", "ari update --notify off"],
+    }
+}
+
+priv fn asked_update_options(call: CommandCall) -> UpdateOptions {
+    UpdateOptions { apply: is_on(call.options, "apply"), dry_run: is_on(call.options, "dryRun"), notify: flag_text(call.options, "notify"), json: call.json }
+}
+
+/// `runUpdate`: `ari update` for the ari `current` that runs from `entry`.
 priv fn run_update(current: str, entry: str, options: UpdateOptions) -> UpdateAnswer needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
     if options.notify is .Some(value) { return .Notices { setting: store_notify(value, options.apply || options.dry_run)? } }
     let applies = options.apply && !options.dry_run
@@ -87,10 +101,9 @@ priv fn require_attended(json: bool) needs { std.sys.Env, std.sys.Stdio } fails 
     )
 }
 
-/// What `answer` prints: a document with `--json`, a text without it.
-priv fn update_answer_text(answer: UpdateAnswer, json: bool) -> str {
+priv fn update_outcome(answer: UpdateAnswer) -> clikit.Outcome {
     match answer {
-        .Notices { setting } => if json { clikit.pretty(notify_json(setting)) } else { "${render_notify(setting)}\n" },
-        .Report { report } => if json { clikit.pretty(update_report_json(report)) } else { "${render_update(report)}\n" },
+        .Notices { setting } => clikit.Outcome { doc: notify_json(setting), text: render_notify(setting) },
+        .Report { report } => clikit.Outcome { doc: update_report_json(report), text: render_update(report) },
     }
 }

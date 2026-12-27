@@ -113,7 +113,7 @@ priv const COMMANDS_STORY: str = r#"
 "#
 
 test "task: decisions about a finished task and signed decisions are those of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("task-decisions")?
         let t = std.r#test.TempDir.with_prefix("ariadne-decided")?
         defer std.r#test.TempDir.close_quiet(move t)
