@@ -1,0 +1,47 @@
+namespace ariadne
+
+/// Command lines for the rules of `shell_policy.blood` that neither the strings of the TypeScript tests nor
+/// the made lines reach.
+priv const RULE_COMMANDS: [str; 22] = [
+    "cd ..; cd work; ari approve x", "cd ..; cd work; python3 -c 'open(\".ari/x\")'", "cd <dir>/work && ls; cd <dir>/idle && python3 -c 'open(\".ari/x\")'", "cd <dir>/idle && ls; cd <dir>/work && python3 -c 'open(\".ari/x\")'", "ari amend x; ari trust", "ari trust; ari amend x",
+    "echo uninstall ari hooks list", "echo restore ari snapshot list", "echo --restore ari memory list", "echo --signing ari install", "echo -d ari install --scope user", "echo --check ari install --scope=user", "echo --scope user ari install", "echo --scope=user ari uninstall", "echo --apply ari update", "echo --dry-run ari update --apply",
+    "echo a,<dir>/work,b; ari approve x", "find . -type f; mytool src/locked.ts", "echo bash; mytool src/locked.ts", "echo python3; mytool src/locked.ts", "node --print 'read(\"src/locked.ts\")'", "node --eval 'read(\"src/locked.ts\")'",
+]
+
+/// The same for `shell_mentions.blood`. `python3 -c y` is a program that may write anything.
+priv const MENTION_COMMANDS: [str; 50] = [
+    "python3 -c 'x(\"../src/locked.ts\")'; python3 -c 'x(\"src/locked.ts\")'", "python3 -c 'x(\"src/locked.ts\")'; python3 -c 'x(\"../src/locked.ts\")'", "eval cp .ari/config.json /tmp/x; python3 -c y", "eval eval cp .ari/config.json /tmp/x; python3 -c y", "eval eval eval cp .ari/config.json /tmp/x; python3 -c y", "eval eval eval eval cp .ari/config.json /tmp/x; python3 -c y",
+    "(cd .ari/tasks && cat <x.json); python3 -c y", "(cd .ari/tasks && cat x.json); python3 -c y", "tee src/out.txt <<'E'\n.ari/config.json\nE\npython3 -c y", "tee src/out.txt <<'E' | cat\n.ari/config.json\nE\npython3 -c y", "sed 's#a#.ari/config.json#' docs/guide.md | python3 -c y", "sed 's#a#.ari/config.json#' 's#a#.ari/config.json#' | python3 -c y", "sed 's#.ari/x#b#w src/x' docs/guide.md | python3 -c y",
+    "D=.ari; eval 'python3 -c y $$D/config.json'", "D=.ari; bash -c 'python3 -c y $$D/config.json'", "export D=.ari; bash -c 'python3 -c y $$D/config.json'", "bash -c 'cat .ari/config.json' | python3 -c y", "bash -c 'cat .ari/config.json'; python3 -c y", "export GIT_WORK_TREE=<dir>/work; git log -- .ari/config.json; python3 -c y", "GIT_WORK_TREE=<dir>/work git log -- .ari/config.json; python3 -c y", "cd <dir>/plain; export GIT_DIR=x; git log -- .ari/x; python3 -c y", "cd <dir>/plain; GIT_DIR=x git log -- .ari/x; python3 -c y", "cd <dir>/plain; git log -- .ari/x; python3 -c y",
+    "cd <dir>/plain; python3 -c y; mytool *.ari/config.json", "cd <dir>/plain; python3 -c y; mytool x.ari/config.json", "python3 -c y \"$$(pwd)/docs/.ari/config.json\"", "python3 -c y /docs/.ari/config.json", "python3 -c y /docs//.ari/config.json", "python3 -c y docs//.ari/config.json", "python3 -c 'a(\"<dir>/work/$$D\"); b(\".ari/config.json\")'", "python3 -c 'a(\"<dir>/work/D\"); b(\".ari/config.json\")'", "python3 -c 'a(\"<dir>/idle/D\"); b(\".ari/config.json\")'", "python3 -c y src/linked-state", "cd .ari/designs && python3 -c y ../../src/linked-state", "git -C src log locked.ts; python3 -c y",
+    "ls; cd src; git -C ../docs log locked.ts; python3 -c y", "cd ../docs; python3 -c y locked.ts", "cd src; ls; cd ../docs && python3 -c y locked.ts", "python3 -c y .ari/tasks/zażółć/x.json", "python3 -c y .ari/a:b/c", "python3 -c y .ari/tasks/a#b/c", "python3 -c y .ari/tasks/*.md", "python3 -c y .ari/tasks/a?.md", "python3 -c y .ari/tasks/*.json", "python3 -c y .ari/des*/x",
+    "python3 -c y; mytool .ari/tasks/*.md", "python3 -c y; mytool .ari/tasks/a[0-9].md", "python3 -c y; mytool .ari/tasks/*", "python3 -c y; mytool .ari/designs/*", "python3 -c y; mytool .a*",
+]
+
+/// What may stand in the place of the codes of an approval.
+priv const ANSWERED_CODES: [str; 24] = [
+    "7K2M9QXA", "7K2M9QX", "7K2M9QXAB", "7K2M9QXI", "7K2M9QXL", "7K2M9QXO", "7K2M9QXU", "7k2m9qxa", "7K2M9QX-", "7K2M9QXé", "7K2M9QXA,", ",7K2M9QXA", "7K2M9QXA,,7K2M9QXB", "7K2M9QXA,3FW8R1TB,00000000", "7K2M9QXA,bad", "bad,7K2M9QXA", "7K2M9QXA, 3FW8R1TB", " 7K2M9QXA", "'7K2M9QXA'", "\"7K2M9QXA\"", "7K2M9QXA --json --json", "7K2M9QXA  --json", "7K2M9QXA --json --yes", "--json 7K2M9QXA",
+]
+
+/// Lines that start the approval dialog, or nearly do.
+priv fn dialog_lines() -> Vec<str> {
+    let out: Vec<str> = []
+    for codes in ANSWERED_CODES { out.push("ari approve --accept $codes") }
+    out.append_move(["ari approve", "ari  approve", "ari approve --json", "\u{a0}ari approve\u{feff}", "ari approve\n\n", "ari approve\t--json", "ari approve --accept", "ari approve --accept --json", "ari approve --accept  7K2M9QXA", "Ari approve", "ari approve --JSON", "ari approve#", "ari approve \\"])
+    out
+}
+
+test "policy: rules that need a line of their own" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy-rules")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        build_policy_fixture(dir)?
+        build_fixture("$dir$PLACES_LEVELS/work", "ln -s ../.ari/config.json src/linked-state")?
+        let places = ["work", "work/src", "plain", "idle", "outer/inner"]
+        let groups = case_groups(["home"], places, RULE_COMMANDS, [])
+        groups.append_move(case_groups(["home"], places, MENTION_COMMANDS, []))
+        groups.append_move(case_groups([PERMITTED_HOME, "damaged"], ["work"], dialog_lines(), []))
+        assert_same_cases("policy-rules", dir, groups)?
+    }
+}
