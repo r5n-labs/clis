@@ -105,6 +105,10 @@ ok [0,"Review of \"ask-argus\" by critic (judge-1): pass\n  ~ argus gave no evid
 refused ArgusUnavailable "argus was requested with --argus, but the argus config ../argus/config.json does not exist" | "Fix review.argus in .ari/config.json, run the argus command yourself to see why it fails, or leave out --argus to review without it"
 ["put","../argus/config.json","{}"]
 ok nothing
+["put",".git/argus/check.sh","yes '' | head -c 16000000"]
+ok nothing
+["review",{}]
+ok [0,"Review of \"ask-argus\" by critic (judge-1): pass\n  ~ argus (cached): 0 candidates in the changed files, 0 added to the prompt; 0 checks answered, 0 without an answer, 0 blocked"]
 ["put",".git/argus/check.sh","yes | head -c 17000000"]
 ok nothing
 ["review",{}]

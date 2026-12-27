@@ -47,6 +47,8 @@ priv const EVIDENCE_STORY: str = r#"
 ["review",{}]
 ["review",{"argus":true}]
 ["put","../argus/config.json","{}"]
+["put",".git/argus/check.sh","yes '' | head -c 16000000"]
+["review",{}]
 ["put",".git/argus/check.sh","yes | head -c 17000000"]
 ["review",{}]
 ["put",".git/argus/check.sh","exec sleep 20"]
