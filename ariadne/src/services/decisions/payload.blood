@@ -256,12 +256,8 @@ priv fn payload_place(v: std.json.Value, kind: DecisionKind) -> u64 fails { Vali
         .Stage => DECISION_STAGE_KEYS.to_vec(),
     })
     let index = field(read_object(.Some(v), DECISION_PAYLOAD_FIELD, keys)?, "index")
-    if index is .Some(given) && given is .Number(n) && is_beyond_counts(js_number_value(n.text)) { return std.u64.MAX }
+    if index is .Some(given) && given is .Number(n) && js_number_value(n.text) >= COUNT_END { return std.u64.MAX }
     read_non_negative_integer(index, "index")?
-}
-
-priv fn is_beyond_counts(x: f64) -> bool {
-    x.is_finite() && x >= COUNT_END
 }
 
 priv fn text_digest(text: str) -> str {

@@ -128,10 +128,27 @@ priv fn task_with_all_decisions() -> TaskRecord fails { clikit.Fault } {
     signed_contract(record, "e", .Some(repeated("7", DIGEST_DIGITS)), "-", "10.000Z")?
 }
 
-/// That task, once as it is and then with every member of every signed payload changed once in each way.
+/// A task with three approvals at the same time, of which each differs from another one only in its stage or
+/// in the person.
+priv fn task_with_twin_approvals() -> TaskRecord fails { clikit.Fault } {
+    let at = "${DECISION_STEP_TIME}02.000Z"
+    let record = start_record(mark_ready(new_record("one", at), at)?, repeated("1", 40), decision_frozen(), at)?
+    for (stage, by) in [("design", "Ada"), ("review", "Ada"), ("review", "Eve")] {
+        let approved = decision_reviewed(stage)
+        approved.by = by.clone()
+        record = signed_newest(record, approve_record(record, approved, at)?, .Stage)?
+    }
+    record
+}
+
+/// The task with all decisions, once as it is and then with every member of every signed payload changed once in each way.
 priv fn aimed_decisions() -> Vec<AskedDecision> fails { clikit.Fault, std.json.Bad } {
     let whole = task_with_all_decisions()?
-    let out: Vec<AskedDecision> = [AskedDecision { prior: whole.clone(), record: whole.clone(), signer: DECISION_SIGNER_NAME }]
+    let twins = task_with_twin_approvals()?
+    let out: Vec<AskedDecision> = [
+        AskedDecision { prior: whole.clone(), record: whole.clone(), signer: DECISION_SIGNER_NAME },
+        AskedDecision { prior: twins.clone(), record: twins, signer: DECISION_SIGNER_NAME },
+    ]
     let .Some(entries) = whole.signatures.clone() else { fail plain_fault("The task has no signatures") }
     for at in 0..entries.len() {
         let .Object { keys, values } = parse_js(entries[at].payload)? else { continue }
