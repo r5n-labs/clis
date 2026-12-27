@@ -1,0 +1,93 @@
+namespace ariadne
+
+pub const PERMISSION_COMMAND: str = "ari install --presence"
+pub const PERMISSION_UNDO: str = "ari uninstall --presence"
+priv const PERMISSION_FILE: str = "agent-approvals.json"
+priv const PERMISSION_VERSION: u64 = 1
+priv const PERMISSION_KEYS: [str; 4] = ["v", "method", "publicKey", "setAt"]
+
+/// `AgentPermission`: a person lets agents start the approval dialog. Only `method` confirms a decision
+/// from then on, and only the key `public_key` when it is a security key.
+@derive(std.Eq, std.Show)
+priv struct AgentPermission {
+    method: PresenceMethod
+    public_key: Option<str>
+    set_at: str
+}
+
+/// `HomeMatch`: whether `HOME` is the home that the account of the user has.
+@derive(std.Eq, std.Show)
+priv enum HomeMatch {
+    Same,
+    Unknown,
+    /// It is not; this is the home of the account.
+    Other(str),
+}
+
+/// `agentPermissionPath`.
+priv fn agent_permission_path() -> str needs { UserPlaces } fails { clikit.Fault } {
+    home_file_path(PERMISSION_FILE)?
+}
+
+/// `readAgentPermission`.
+priv fn read_agent_permission() -> HomeFileRead<AgentPermission> needs { UserPlaces } fails { clikit.Fault } {
+    read_home_file(agent_permission_path()?, "permission for agents", { value => try parse_agent_permission(value) })
+}
+
+/// `agentsMayStart`: whether agents may start the approval dialog. A damaged permission permits nothing.
+priv fn agents_may_start() -> bool needs { UserPlaces } fails { clikit.Fault } {
+    read_agent_permission()? is .Valid(_)
+}
+
+/// `agentsMayOpenDialog`: the same for the agent that runs this ari. One of `ari run` never may.
+priv fn agents_may_open_dialog() -> bool needs { UserPlaces } fails { clikit.Fault } {
+    !inside_run() && agents_may_start()?
+}
+
+/// `accountHomeMatch`.
+priv fn account_home_match() -> HomeMatch needs { UserPlaces, Presence } fails { clikit.Fault } {
+    let .Some(account) = Presence.account_home()? else { return .Unknown }
+    let home = home_directory()?
+    if account == home || (real_path(account) ?? account) == (real_path(home) ?? home) { .Same } else { .Other(account) }
+}
+
+/// `hiddenPermission`: the permission in the home of the account when `HOME` leads to another one, so that
+/// changing the variable does not get around it. One that cannot be looked at counts as present.
+priv fn hidden_permission() -> Option<str> needs { UserPlaces, Presence } fails { clikit.Fault } {
+    let .Other(account) = account_home_match()? else { return .None }
+    let path = join_path(join_path(account, USER_STATE), PERMISSION_FILE)
+    let looked = try std.sys.Fs.lstat(path)
+    if looked is .Err(e) && e.kind is .NotFound { .None } else { .Some(path) }
+}
+
+/// `writeAgentPermission`: records now that agents may start the dialog.
+priv fn write_agent_permission(method: PresenceMethod, public_key: Option<str>) -> AgentPermission needs { TrustStore } fails { clikit.Fault } {
+    let permission = AgentPermission { method, public_key: public_key.clone(), set_at: iso_now() }
+    let path = agent_permission_path()?
+    make_dirs(dir_name(path), PRIVATE_DIRECTORY_MODE)?
+    let document = js_object([
+        ("method", clikit.str_json(name_of(STORED_METHODS, method))),
+        ("publicKey", clikit.opt_json(public_key)),
+        ("setAt", clikit.str_json(permission.set_at)),
+        ("v", count_json(PERMISSION_VERSION)),
+    ])
+    write_file_atomically(path, std.bytes.of_str("${compact_json(document)}\n"), AtomicWrite { mode: .Some(PRIVATE_FILE_MODE), durable: true })?
+    permission
+}
+
+/// `removeAgentPermission`: whether there was one, also a damaged one.
+priv fn remove_agent_permission() -> bool needs { UserPlaces } fails { clikit.Fault } {
+    let present = !(read_agent_permission()? is .Absent)
+    remove_file(agent_permission_path()?)?
+    present
+}
+
+/// `parseAgentPermission`.
+priv fn parse_agent_permission(value: std.json.Value) -> AgentPermission fails { ValidationError } {
+    let raw = read_object(.Some(value), "permission", PERMISSION_KEYS)?
+    require_home_version(field(raw, "v"), "permission.v", PERMISSION_VERSION)?
+    let method = read_enum(STORED_METHODS, required(field(raw, "method"), "permission.method")?, "permission.method")?
+    let public_key = optional_string(field(raw, "publicKey"), "permission.publicKey")?
+    if (method is .Key) != public_key.is_some() { fail invalid("permission.publicKey belongs to the method key, and only to it") }
+    AgentPermission { method, public_key, set_at: read_non_empty_string(required(field(raw, "setAt"), "permission.setAt")?, "permission.setAt")? }
+}

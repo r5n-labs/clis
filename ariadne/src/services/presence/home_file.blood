@@ -1,0 +1,45 @@
+namespace ariadne
+
+/// `HomeFileRead`: a file of the user below `~/.ari`. One that is there and cannot be read is never taken
+/// for an absent one, because it may hold what a person has chosen.
+@derive(std.Eq, std.Show)
+priv enum HomeFileRead<T> {
+    Absent,
+    Valid(T),
+    Invalid(str),
+}
+
+/// The path of the file `name` below `~/.ari`.
+priv fn home_file_path(name: str) -> str needs { UserPlaces } fails { clikit.Fault } {
+    join_path(join_path(home_directory()?, USER_STATE), name)
+}
+
+/// `readHomeFile`: reads `path` with `parse`; `name` says what it should be.
+priv fn read_home_file<T>(path: str, name: str, parse: std.json.Value -> Result<T, ValidationError>) -> HomeFileRead<T> needs { std.sys.Fs } {
+    let read = try read_file_if_there(path)
+    let found = match read {
+        .Ok(found) => found.clone(),
+        .Err(f) => return .Invalid("$path cannot be read: Error: ${f.message}"),
+    }
+    let .Some(text) = found else { return .Absent }
+    let parsed = try parse_js(text)
+    let value = match parsed {
+        .Ok(own) => own.clone(),
+        .Err(e) => return .Invalid("$path is not a valid $name: JSON Parse error: ${e.format_in(std.bytes.of_str(text))}"),
+    }
+    match parse(value) {
+        .Ok(own) => .Valid(own),
+        .Err(e) => .Invalid("$path is not a valid $name: ${e.message}"),
+    }
+}
+
+/// `readRequired` of the member `v`, which must be the number `version`.
+priv fn require_home_version(v: Option<view std.json.Value>, path: str, version: u64) fails { ValidationError } {
+    let same = v is .Some(value) && value is .Number(n) && js_number_value(n.text) == version.to_f64()
+    if !same { fail invalid("$path must be $version") }
+}
+
+/// `readNullableString(v ?? null)`: the text, or `.None` for a member that is absent or `null`.
+priv fn optional_string(v: Option<view std.json.Value>, path: str) -> Option<str> fails { ValidationError } {
+    if is_missing(v) { .None } else { read_nullable_string(v, path)? }
+}

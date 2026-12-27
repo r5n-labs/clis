@@ -1,0 +1,25 @@
+namespace ariadne
+
+priv const TOUCH_LOCK_FILE: str = "confirm.lock"
+
+/// `touchLockPath`.
+priv fn touch_lock_path() -> str needs { UserPlaces } fails { clikit.Fault } {
+    home_file_path(TOUCH_LOCK_FILE)?
+}
+
+/// `oneTouchAtATime`: runs `use`, which asks for a touch or for Touch ID, unless another ari of this user
+/// waits for one: a person who touches the key once must not answer two requests with it. A key press
+/// goes to one terminal only and waits for nobody.
+priv fn one_touch_at_a_time<T>(method: PresenceMethod, kept: str, use: () -> T fails E) -> T needs { UserPlaces } fails { clikit.Fault, E } {
+    if method is .Terminal { return use()? }
+    let path = touch_lock_path()?
+    with_lock_now(path, presence_busy(path, kept), { cause => presence_unavailable(.Some(method), "the lock $path cannot be taken: $cause", kept, OTHER_METHODS) }, use)?
+}
+
+priv fn presence_busy(path: str, kept: str) -> clikit.Fault {
+    clikit.fault(
+        "PresenceBusy",
+        "Another ari process waits for a touch or for Touch ID, and one touch must not answer two requests, so $kept",
+        "Finish or cancel the other request, then run the command again; if no ari process is running, delete $path",
+    )
+}

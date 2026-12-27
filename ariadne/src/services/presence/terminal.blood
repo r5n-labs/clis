@@ -1,0 +1,75 @@
+namespace ariadne
+
+/// How long keys that were typed before the question are dropped, however many there are.
+priv const TYPE_AHEAD_NS: u64 = 100_000_000
+
+/// `hasTerminals`: whether standard input and standard output are terminals.
+priv fn has_terminals() -> bool needs { std.sys.Stdio } {
+    std.sys.Stdio.is_tty(0) && std.sys.Stdio.is_tty(1)
+}
+
+/// `confirmAtTerminal`: shows `screen` and waits for one key. Only a `y` that comes alone confirms: what
+/// comes in one piece with more is a paste. Everything else ends in a cancel that says what was `kept`.
+priv fn confirm_at_terminal(screen: str, kept: str) needs { clikit.Console, std.sys.Stdio, std.sys.Clock, Interrupts } fails { clikit.Fault } {
+    if !has_terminals() { fail needs_terminal() }
+    let key = ask_for_key(screen)?
+    std.sys.Stdio.eprintln(if is_printable_key(key) { key.clone() } else { "" })
+    if key == "y" || key == "Y" { return }
+    let message = "Not confirmed, so $kept"
+    std.sys.Stdio.eprintln(message)
+    fail clikit.Fault { tag: clikit.CANCEL_TAG, message, code: 0, quiet: true }
+}
+
+/// `askForKey`: what the person types first after `screen` has appeared; nothing when their input ends.
+priv fn ask_for_key(screen: str) -> str needs { clikit.Console, std.sys.Clock, Interrupts } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    let raw = clikit.Console.open() catch { e => fail terminal_fault(e) }
+    let heard = try hear_key(mut raw, screen)
+    let closed = try clikit.Console.close(move raw)
+    let key = heard?
+    if closed is .Err(e) { fail terminal_fault(e) }
+    key
+}
+
+/// Shows `screen` once the keys typed before it are dropped, and waits for one after it. A terminal in raw
+/// mode does not go back to the start of a line by itself.
+priv fn hear_key(mut raw: clikit.RawConsole, screen: str) -> str needs { clikit.Console, std.sys.Clock } fails { clikit.Fault } {
+    let ended = drops_type_ahead(mut raw)?
+    clikit.Console.draw(screen.replace("\n", "\r\n")) catch { e => fail terminal_fault(e) }
+    if ended { "" } else { hear_typed(mut raw, .None)? ?? "" }
+}
+
+/// Drops what the person types for a moment, and tells whether their input has ended.
+priv fn drops_type_ahead(mut raw: clikit.RawConsole) -> bool needs { clikit.Console, std.sys.Clock } fails { clikit.Fault } {
+    let deadline = std.sys.Clock.now() + TYPE_AHEAD_NS
+    loop {
+        let left = std.u64.saturating_sub(deadline, std.sys.Clock.now())
+        if left == 0 { return false }
+        if hear_typed(mut raw, .Some(left))? is .Some(typed) && typed.is_empty() { return true }
+    }
+}
+
+/// What the person types within `limit`: nothing at all when that is over, and an empty text when their
+/// input has ended.
+priv fn hear_typed(mut raw: clikit.RawConsole, limit: Option<u64>) -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
+    match (clikit.Console.hear(mut raw, limit) catch { e => fail terminal_fault(e) }) {
+        .Typed { bytes } => .Some(decoded(bytes)),
+        .Quiet => .None,
+        .Closed => .Some(""),
+        .Signal { number } => fail interruption_fault(.Signal { number }),
+    }
+}
+
+priv fn terminal_fault(e: std.sys.IoError) -> clikit.Fault {
+    plain_fault("Cannot ask at the terminal: ${system_words(e.kind)}")
+}
+
+/// `PRINTABLE_KEY`: whether `key` is one character that a terminal shows.
+priv fn is_printable_key(key: str) -> bool {
+    let shown: u64 = 0
+    for c in key.chars() {
+        if in_ranges(CLASS_C, c) { return false }
+        shown += 1
+    }
+    shown == 1
+}

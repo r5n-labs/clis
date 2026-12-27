@@ -23,6 +23,8 @@ priv struct DecisionSigner {
     summary: str
     policy: DecisionPolicy
     setup: SigningSetup
+    /// What the signature has to show when the person confirms with it that they are there.
+    touch: Option<TouchDemand> = .None
 }
 
 /// `SigningInput`: the task that a person decides about. `signer` is what `decision_signer` gave before
@@ -71,8 +73,16 @@ priv fn seal_decision(fresh: TaskRecord, signed: Option<SignedDecision>, kind: D
     )
 }
 
-/// `sign` of a `DecisionSigner`: signs `decision` and checks at once that everybody will accept it.
+/// `sign` of a `DecisionSigner`: `accepted_signature` that shows the touch which `signer` demands.
 priv fn signed_by(signer: DecisionSigner, decision: Decision) -> SignedDecision needs { DecisionSigning } fails { clikit.Fault } {
+    let .Some(demand) = signer.touch else { return accepted_signature(signer, decision)? }
+    let signed = accepted_signature(signer, decision) catch { f => fail touch_fault(f, demand.kept) }
+    require_touch(signed.entry.signature, DECISION_NAMESPACE, demand)?
+    signed
+}
+
+/// Signs `decision` and checks at once that everybody will accept it.
+priv fn accepted_signature(signer: DecisionSigner, decision: Decision) -> SignedDecision needs { DecisionSigning } fails { clikit.Fault } {
     let policy = signer.policy
     let setup = signer.setup
     let payload = decision_payload(decision.applied, decision.kind, setup.principal, decision.prior)?

@@ -1,0 +1,37 @@
+namespace ariadne
+
+priv const PREFERENCE_FILE: str = "confirm.json"
+priv const PREFERENCE_VERSION: u64 = 1
+priv const PREFERENCE_KEYS: [str; 5] = ["v", "method", "publicKey", "requireVerified", "setAt"]
+
+/// `PresencePreference`: the way to confirm that a person has chosen for themselves. With
+/// `require_verified` a security key has to ask for a PIN or a finger too.
+@derive(std.Eq, std.Show)
+priv struct PresencePreference {
+    method: PresenceMethod
+    public_key: Option<str>
+    require_verified: bool
+    set_at: str
+}
+
+/// `presencePreferencePath`.
+priv fn presence_preference_path() -> str needs { UserPlaces } fails { clikit.Fault } {
+    home_file_path(PREFERENCE_FILE)?
+}
+
+/// `readPresencePreference`.
+priv fn read_presence_preference() -> HomeFileRead<PresencePreference> needs { UserPlaces } fails { clikit.Fault } {
+    read_home_file(presence_preference_path()?, "presence setting", { value => try parse_preference(value) })
+}
+
+/// `parsePreference`.
+priv fn parse_preference(value: std.json.Value) -> PresencePreference fails { ValidationError } {
+    let raw = read_object(.Some(value), "confirm", PREFERENCE_KEYS)?
+    require_home_version(field(raw, "v"), "confirm.v", PREFERENCE_VERSION)?
+    PresencePreference {
+        method: read_enum(STORED_METHODS, required(field(raw, "method"), "confirm.method")?, "confirm.method")?,
+        public_key: optional_string(field(raw, "publicKey"), "confirm.publicKey")?,
+        require_verified: read_boolean(required(field(raw, "requireVerified"), "confirm.requireVerified")?, "confirm.requireVerified")?,
+        set_at: read_non_empty_string(required(field(raw, "setAt"), "confirm.setAt")?, "confirm.setAt")?,
+    }
+}

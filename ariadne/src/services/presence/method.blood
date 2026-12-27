@@ -1,0 +1,109 @@
+namespace ariadne
+
+priv const PINNED_HINT: str = "While agents may start the approval dialog, only the method that was set up with it confirms a decision; a person turns that off with '$PERMISSION_UNDO'"
+priv const ONE_KEY_HINT: str = "Keep the key that was set up as user.signingkey in your global git config, and unset another one in that worktree"
+priv const OTHER_HOME_HINT: str = "Run the command with HOME set to this account's own home directory"
+
+/// The way to confirm that a person has chosen for good.
+priv struct MethodRule {
+    method: PresenceMethod
+    public_key: Option<str>
+    require_verified: bool
+}
+
+/// `resolvePresence`: how the person confirms a decision in the checkout `root`. A way that was chosen for
+/// good never gives way to another one, and a choice that cannot be read refuses all of them. Without a
+/// choice a security key comes first, then Touch ID, and last a key press at a terminal of no agent.
+priv fn resolve_presence(root: str) -> PresenceChoice needs { PresencePrompt } fails { clikit.Fault } {
+    if hidden_permission()? is .Some(hidden) {
+        let cause = "HOME is ${home_directory()?}, but $hidden in this account's home says which method confirms a decision"
+        fail presence_unavailable(.None, cause, NOTHING_RECORDED, OTHER_HOME_HINT)
+    }
+    match read_agent_permission()? {
+        .Valid(permission) => pinned_presence(root, permission)?,
+        .Invalid(why) => fail presence_unavailable(.None, why, NOTHING_RECORDED, PINNED_HINT),
+        .Absent => own_presence(root)?,
+    }
+}
+
+/// `requirePinnedKeys`: fails unless each of the checkouts `roots` signs with the key that was chosen for
+/// good, when one was.
+priv fn require_pinned_keys(choice: PresenceChoice, roots: [str]) needs { UserPlaces } fails { clikit.Fault } {
+    let .Key { pinned, .. } = choice else { return }
+    let .Some(chosen) = pinned else { return }
+    for i in 0..roots.len {
+        let root = roots[i].clone()
+        if roots[..i].any({ earlier => earlier == root }) { continue }
+        let cause = match presence_key(root)? {
+            .Ready(setup) => if setup.public_key == chosen { continue } else { other_key(setup.fingerprint) },
+            .Unready(why) => why.clone(),
+        }
+        fail presence_unavailable(.Some(.Key), "$cause (in $root)", NOTHING_RECORDED, ONE_KEY_HINT)
+    }
+}
+
+priv fn other_key(fingerprint: str) -> str {
+    "the signing key $fingerprint is not the key that was set up"
+}
+
+/// `pinnedPresence`: the way that was set up when a person let agents start the dialog. Their own setting
+/// may only ask for more.
+priv fn pinned_presence(root: str, permission: AgentPermission) -> PresenceChoice needs { PresencePrompt } fails { clikit.Fault } {
+    let require_verified = match read_presence_preference()? {
+        .Valid(own) => {
+            if !agrees_with(own, permission) {
+                let cause = "${presence_preference_path()?} asks for another method than ${agent_permission_path()?}"
+                fail presence_unavailable(.None, cause, NOTHING_RECORDED, PINNED_HINT)
+            }
+            own.require_verified
+        },
+        .Invalid(why) => fail presence_unavailable(.None, why, NOTHING_RECORDED, OTHER_METHODS),
+        .Absent => false,
+    }
+    required_presence(root, MethodRule { method: permission.method, public_key: permission.public_key.clone(), require_verified }, PINNED_HINT)?
+}
+
+priv fn agrees_with(own: PresencePreference, permission: AgentPermission) -> bool {
+    own.method == permission.method && (own.public_key.is_none() || own.public_key == permission.public_key)
+}
+
+/// `ownPresence`.
+priv fn own_presence(root: str) -> PresenceChoice needs { PresencePrompt } fails { clikit.Fault } {
+    match read_presence_preference()? {
+        .Valid(own) => required_presence(root, MethodRule { method: own.method, public_key: own.public_key.clone(), require_verified: own.require_verified }, OTHER_METHODS)?,
+        .Invalid(why) => fail presence_unavailable(.None, why, NOTHING_RECORDED, OTHER_METHODS),
+        .Absent => first_presence(root)?,
+    }
+}
+
+/// `requiredPresence`: the way of `rule`, or the failure that says why it cannot be had.
+priv fn required_presence(root: str, rule: MethodRule, hint: str) -> PresenceChoice needs { PresencePrompt } fails { clikit.Fault } {
+    if !(rule.method is .Key) {
+        if touch_id_problem()? is .Some(why) { fail presence_unavailable(.Some(.TouchId), why, NOTHING_RECORDED, hint) }
+        return .TouchId
+    }
+    let setup = match presence_key(root)? {
+        .Ready(found) => found.clone(),
+        .Unready(why) => fail presence_unavailable(.Some(.Key), why, NOTHING_RECORDED, hint),
+    }
+    if rule.public_key is .Some(chosen) && chosen != setup.public_key { fail presence_unavailable(.Some(.Key), other_key(setup.fingerprint), NOTHING_RECORDED, hint) }
+    .Key { setup, require_verified: rule.require_verified, pinned: rule.public_key.clone() }
+}
+
+/// `firstPresence`: the first way that this machine has.
+priv fn first_presence(root: str) -> PresenceChoice needs { PresencePrompt } fails { clikit.Fault } {
+    if presence_key(root)? is .Ready(setup) { return .Key { setup: setup.clone(), require_verified: false, pinned: .None } }
+    if touch_id_problem()?.is_none() { return .TouchId }
+    if !has_terminals() { fail needs_terminal() }
+    if agent_variable() is .Some(name) { fail agent_terminal(name) }
+    .Terminal
+}
+
+/// Why Touch ID cannot ask here, or `.None` when it can.
+priv fn touch_id_problem() -> Option<str> needs { Presence } fails { clikit.Fault } {
+    match Presence.touch_id(.Check, "")? {
+        .Confirmed => .None,
+        .Refused(why) => .Some(why.clone()),
+        .Unavailable(why) => .Some(why.clone()),
+    }
+}
