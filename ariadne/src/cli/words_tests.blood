@@ -35,7 +35,7 @@ priv fn known_commands() -> Vec<clikit.CommandDoc> {
 /// Runs the command line `words`, without the name of the program, as the program itself reads and runs it.
 priv fn run_words(words: [str]) -> clikit.Outcome needs { Deciding, std.os.Libc } fails { clikit.Fault } {
     match read_request(words, ari_commands())? {
-        .Say(text) => clikit.Outcome { doc: .Null, text, raw: true },
+        .Say { text, .. } => clikit.Outcome { doc: .Null, text, raw: true },
         .Run(name, call) => run_named_command(name, call)?,
         _ => fail plain_fault("No command in ${std.text.join(words.to_vec(), " ")}"),
     }
@@ -104,7 +104,7 @@ priv fn told_known_refusal(args: [str], f: clikit.Fault) -> str {
 /// What `args` ask of a program with `known_commands`, as the query `cli-words` writes it.
 priv fn told_words(args: [str]) -> str {
     let told = match (try read_request(args, known_commands())) {
-        .Ok(.Say(text)) => "exit 0 ${clikit.strip_vt(text).replace(VERSION, "0")}",
+        .Ok(.Say { text, .. }) => "exit 0 ${clikit.strip_vt(text).replace(VERSION, "0")}",
         .Ok(.Overview { .. }) => "exit 0 the help",
         .Ok(.Menu { .. }) => "exit 0 the menu",
         .Ok(.Run(name, call)) => "exit 0 ${if call.json { clikit.pretty(told_call(name, call)) } else { "${compact_json(told_call(name, call))}\n" }}",

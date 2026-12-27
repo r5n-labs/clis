@@ -29,7 +29,7 @@ test "clikit: the fault document carries _tag, message, hint, exitCode and cause
 }
 
 test "clikit: report_fault writes people's lines to stderr and returns the exit code" {
-    provide { std.sys.Stdio.Capture } {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Fixed(env_with("/", [])) } {
         assert report_fault(sample_fault(), false) == 3
         assert stdout_of() == ""
         assert stderr_of() == "error: It failed\nhint: Fix it\ncaused by: first\ncaused by: second\n"
@@ -37,7 +37,7 @@ test "clikit: report_fault writes people's lines to stderr and returns the exit 
 }
 
 test "clikit: report_fault in JSON mode adds the document on stdout" {
-    provide { std.sys.Stdio.Capture } {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Fixed(env_with("/", [])) } {
         assert report_fault(sample_fault(), true) == 3
         assert error_field(stdout_of(), "_tag") == "ThingFailed"
         assert stderr_of().starts_with("error: It failed\n")
@@ -47,10 +47,21 @@ test "clikit: report_fault in JSON mode adds the document on stdout" {
 test "clikit: a failure whose document is already written gets no second one" {
     let f = sample_fault()
     f.reported = true
-    provide { std.sys.Stdio.Capture } {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Fixed(env_with("/", [])) } {
         assert report_fault(f, true) == 3
         assert stdout_of() == ""
         assert stderr_of() == "error: It failed\nhint: Fix it\ncaused by: first\ncaused by: second\n"
+    }
+}
+
+test "clikit: a failure has colours only for a person at a terminal that shows them" {
+    let plain = "error: It failed\nhint: Fix it\ncaused by: first\ncaused by: second\n"
+    let coloured = "\u{1b}[31merror:\u{1b}[0m It failed\n\u{1b}[2mhint: Fix it\u{1b}[0m\ncaused by: first\ncaused by: second\n"
+    for (name, value, json, has_colours) in [("TERM", "xterm", false, true), ("TERM", "xterm", true, false), ("TERM", "dumb", false, false), ("NO_COLOR", "1", false, false), ("NO_COLOR", "", false, true)] {
+        provide { std.sys.Stdio.Capture, std.sys.Env.Fixed(env_with("/", [(name.clone(), value.clone())])) } {
+            provide { AtTerminal } { assert report_fault(sample_fault(), json) == 3 }
+            assert stderr_of() == if has_colours { coloured } else { plain }
+        }
     }
 }
 

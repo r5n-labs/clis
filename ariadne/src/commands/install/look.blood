@@ -71,8 +71,8 @@ priv fn say_problem(label: str, colour: Colour, message: str, fix: str, colours:
     let (_, columns) = clikit.Console.size()
     let margin = std.text.repeat(" ", label.len() + 1)
     let width = std.num.min(INSTALL_WIDTH, columns - std.num.min(columns, margin.len()))
-    let lines = wrapped(message, width)
-    for line in wrapped(fix, width) { lines.push(tinted(colours, .Dim, line)) }
+    let lines = clikit.wrap_words(message, width)
+    for line in clikit.wrap_words(fix, width) { lines.push(tinted(colours, .Dim, line)) }
     say("${tinted(colours, colour, label)} ${std.text.join(lines, "\n$margin")}")
 }
 

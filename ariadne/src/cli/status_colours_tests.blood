@@ -1,0 +1,31 @@
+namespace ariadne
+
+/// `text` with the colours of the terminal as words.
+priv fn told_colours(text: str) -> str {
+    text.replace("\u{1b}[32m", "<green>").replace("\u{1b}[31m", "<red>").replace("\u{1b}[33m", "<yellow>").replace(COLOUR_OFF, "</>")
+}
+
+test "cli: a status has its colour, and no other word" {
+    let tasks = "a-task  done  basic  Done  done\nblocked  blocked  basic  A title\nc  ready  basic  blocked\nd  unreadable  no JSON"
+    assert told_colours(with_status_colours("task", tasks)) == "a-task  <green>done</>  basic  Done  done\nblocked  <yellow>blocked</>  basic  A title\nc  ready  basic  blocked\nd  <red>unreadable</>  no JSON"
+    assert told_colours(with_status_colours("task", "a: done\nStatus: blocked  Pack: basic\nStatus: draft  Pack: basic")) == "a: done\nStatus: <yellow>blocked</>  Pack: basic\nStatus: draft  Pack: basic"
+    let gates = "pass scope: fine\nFAIL checks: 1 failed\n    pass is what it printed\npassed"
+    assert told_colours(with_status_colours("check", gates)) == "<green>pass</> scope: fine\n<red>FAIL</> checks: 1 failed\n    pass is what it printed\npassed"
+    assert with_status_colours("memory", "done  done") == "done  done"
+}
+
+test "cli: only a terminal gets the colours of a status" {
+    for (terminal, value, has_colours) in [(true, "", true), (true, "1", false), (false, "", false)] {
+        provide { std.sys.Stdio.Capture, std.sys.Env.Fixed(clikit.env_with("/", [("NO_COLOR", value.clone())])) } {
+            let answer = clikit.Outcome { doc: .Null, text: "FAIL scope: 1", code: 1 }
+            let code = if terminal { provide { SeenTerminal } { report_answer("check", answer) } } else { report_answer("check", answer) }
+            assert code == 1 && clikit.captured(0).out == if has_colours { "\u{1b}[31mFAIL$COLOUR_OFF scope: 1\n" } else { "FAIL scope: 1\n" }
+        }
+    }
+}
+
+/// The streams of a person at a terminal, with what is written kept for the test.
+priv layer SeenTerminal: std.sys.Stdio needs { std.sys.Stdio } {
+    fn is_tty(_fd: i32) -> bool { true }
+    ..
+}

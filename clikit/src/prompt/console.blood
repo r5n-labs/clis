@@ -52,10 +52,7 @@ pub service Console default Console.Live {
 /// The process's own terminal: read from stdin, drawn on stderr.
 pub layer Console.Live: Console needs { std.sys.Stdio, std.sys.Env, std.sys.Tty, std.sys.Signals, std.sys.Poll } {
     fn attended() -> bool { std.sys.Stdio.is_tty(STDIN) && std.sys.Stdio.is_tty(STDOUT) && std.sys.Stdio.is_tty(STDERR) }
-    fn colour() -> bool {
-        let refused: str = std.sys.Env.var("NO_COLOR") ?? ""
-        refused.is_empty() && std.sys.Env.var("TERM") != .Some("dumb")
-    }
+    fn colour() -> bool { allows_colours() }
     fn size() -> (u64, u64) { terminal_size() }
     fn open() -> RawConsole fails { std.sys.IoError } { open_raw()? }
     fn draw(text: str) fails { std.sys.IoError } { std.sys.Stdio.write_err_bytes_no_sigpipe(std.bytes.of_str(text))? }

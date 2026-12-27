@@ -2,8 +2,6 @@ namespace ariadne
 
 /// What a list leaves free beside its longest label.
 priv const LABEL_MARGIN: u64 = 6
-/// The part of the terminal that a label may take when a hint stands beside it.
-priv const LABEL_SHARE: u64 = 2
 priv const LABEL_ELLIPSIS: str = "…"
 /// The kinds in the order in which the browser lists them.
 priv const KIND_ORDER: [KnowledgeKind; 5] = [.Constraint, .Decision, .Gotcha, .Pattern, .Fact]
@@ -23,8 +21,7 @@ priv fn visible_text(text: str) -> str {
 /// `option`: a choice with `label`, cut to the terminal, and `hint` when it is not empty.
 priv fn browse_choice(label: str, hint: str, disabled: bool) -> clikit.Choice needs { clikit.Console } {
     let (_, columns) = clikit.Console.size()
-    let room = if hint.is_empty() { columns - std.num.min(columns, LABEL_MARGIN) } else { columns / LABEL_SHARE }
-    clikit.Choice { label: cut_label(visible_text(label), room), hint: visible_text(hint), disabled }
+    clikit.Choice { label: cut_label(visible_text(label), columns - std.num.min(columns, LABEL_MARGIN)), hint: visible_text(hint), disabled }
 }
 
 /// `label` in `room` cells, with an ellipsis at the end when something is missing. A wide character that

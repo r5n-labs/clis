@@ -145,7 +145,7 @@ priv fn save_sample(state: str, step: ShellStep) needs { std.sys.Fs, FileMode } 
 
 /// `replans` with the code of Blood: what the command does around the plan, on the plan itself.
 priv fn shell_replan(root: str, words: [str], step: ShellStep) -> Vec<str> needs { std.sys.Fs, FileMode } fails { std.Malformed } {
-    provide { std.sys.Stdio.Capture, std.sys.Clock.Fixed } {
+    provide { std.sys.Stdio.Capture, std.sys.Clock.Fixed, std.sys.Env.Fixed(clikit.env_with("/", [])) } {
         let json = asks_for_json(words)
         let done = try { planned_outcome(root, words, step)? }
         let code: u8 = match done {

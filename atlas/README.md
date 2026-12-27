@@ -196,7 +196,7 @@ Atlas reads no `.env` file of its own: the binary starts with exactly the enviro
 - Every expected failure carries a specific `_tag`; nothing uses the generic `Exit` any more.
 - Former prototype names such as `constructor` and `__proto__` are ordinary profile names.
 - A repeated boolean flag, such as `-f -f`, is accepted.
-- Text output has no colour.
+- Text output has no colour, except that a terminal shows `error:` in red and dims the hint of a failure. `NO_COLOR` and `TERM=dumb` turn that off.
 - `HOME` must be set; 0.8 fell back to the password database.
 - Atlas no longer needs Bun, and no Bun flags are needed to keep `.env` files out: the binary reads none.
 - `atlas run` checks for signals every 10 ms while the command runs instead of reacting at once.

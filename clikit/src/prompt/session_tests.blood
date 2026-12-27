@@ -193,7 +193,7 @@ test "clikit: prompt questions need a person at the terminal and something to ch
 }
 
 test "clikit: prompt endings the person chose are not written about" {
-    provide { std.sys.Stdio.Capture } {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Fixed(env_with("/", [])) } {
         assert report_fault(cancelled(), false) == 0 && report_fault(interrupted(15), false) == 143
         let r = captured(0)
         assert r.out.is_empty() && r.err.is_empty()

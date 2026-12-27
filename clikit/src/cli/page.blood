@@ -1,0 +1,115 @@
+namespace clikit
+
+/// In a terminal with fewer cells in a row a description stands below what it describes.
+priv const LEAST_SIDE_BY_SIDE: u64 = 60
+priv const BELOW_INDENT: u64 = 8
+priv const COLUMN_GAP: u64 = 2
+
+/// A line of a page. `left` is all of it, or its first column when it has two.
+priv struct PageLine {
+    left: str
+    right: str = ""
+    /// The cell in which `right` starts, 0 when the line has one column.
+    column: u64 = 0
+}
+
+/// Writes a help page to stdout and returns the exit code that leaves. A person at a terminal gets it
+/// in the width of that terminal; every other reader gets `page` byte for byte.
+pub fn write_page(page: str) -> u8 needs { std.sys.Stdio, std.sys.Tty } {
+    write_stdout(shown_page(page))
+}
+
+/// `page` as `write_page` writes it.
+pub fn shown_page(page: str) -> str needs { std.sys.Stdio, std.sys.Tty } {
+    if page_columns() is .Some(columns) { fit_page(page, columns) } else { page.clone() }
+}
+
+/// The cells in a row of the terminal behind stdout, or nothing when it is none or does not tell.
+priv fn page_columns() -> Option<u64> needs { std.sys.Stdio, std.sys.Tty } {
+    if !std.sys.Stdio.is_tty(STDOUT) { return .None }
+    let fd = std.os.from_raw(STDOUT)
+    defer { let _ = std.os.into_raw(move fd) }
+    let .Ok(size) = try std.sys.Tty.winsize(fd) else { return .None }
+    if size.cols == 0 { .None } else { .Some(size.cols.to_u64()) }
+}
+
+/// `page` for a terminal with `columns` cells in a row. A description that is too long goes on below
+/// its own column, and one behind a command that would push all others away starts below that command.
+/// A command keeps its line, so that a person can copy it.
+pub fn fit_page(page: str, columns: u64) -> str {
+    let lines: Vec<PageLine> = []
+    for line in page.split("\n") { lines.push(page_line(line)) }
+    let fitted: Map<u64, u64> = Map.new()
+    for line in lines {
+        if line.column > 0 && !fitted.contains(line.column) { fitted.insert(line.column, fitted_column(lines, line.column, columns)) }
+    }
+    let out: Vec<str> = []
+    for line in lines {
+        if line.column == 0 {
+            if line.left.starts_with(" ") || shown_cells(line.left) <= columns { out.push(line.left.clone()) } else { out.append_move(wrap_words(line.left, columns)) }
+            continue
+        }
+        let column = fitted.get(line.column) ?? line.column
+        let texts = wrap_words(line.right, std.num.max(left_of(columns, column), 1))
+        let start = line.left.clone()
+        if shown_cells(start) + COLUMN_GAP > column {
+            out.push(start)
+            start = ""
+        }
+        for text in texts {
+            out.push("$start${" ".repeat(column - shown_cells(start))}$text")
+            start = ""
+        }
+    }
+    std.text.join(out, "\n")
+}
+
+/// `text` in lines of at most `width` cells, broken between words. A wider word has a line of its own.
+pub fn wrap_words(text: str, width: u64) -> Vec<str> {
+    let lines: Vec<str> = []
+    for paragraph in text.split("\n") {
+        let line = ""
+        for word in paragraph.split(" ") {
+            let next = if line.is_empty() { word.clone() } else { "$line $word" }
+            if !line.is_empty() && shown_cells(next) > width {
+                lines.push(line)
+                line = word.clone()
+            } else {
+                line = next
+            }
+        }
+        if !line.is_empty() { lines.push(line) }
+    }
+    lines
+}
+
+/// The cells that `text` takes in a row. A colour takes none.
+pub fn shown_cells(text: str) -> u64 {
+    std.text.str_width(strip_vt(text))
+}
+
+/// `line` with its second column, which stands behind an indented first one and at least two spaces.
+priv fn page_line(line: str) -> PageLine {
+    let indent = line.len() - line.trim_start().len()
+    if indent < COLUMN_GAP { return PageLine { left: line.clone() } }
+    let gap = line[indent..].find("  ") ?? line.len()
+    if gap == line.len() { return PageLine { left: line.clone() } }
+    let behind: str = line[indent + gap..].clone()
+    let right: str = behind.trim_start().clone()
+    if right.is_empty() { return PageLine { left: line.clone() } }
+    let left: str = line[..indent + gap].clone()
+    let column = shown_cells(left) + behind.len() - right.len()
+    PageLine { left, right, column }
+}
+
+/// Where the second column of the lines whose second column starts in `column` starts in a terminal
+/// with `columns` cells in a row: behind the widest first column that leaves half of the row free.
+priv fn fitted_column(lines: [PageLine], column: u64, columns: u64) -> u64 {
+    if lines.all({ line => line.column != column || column + shown_cells(line.right) <= columns }) { return column }
+    let widest: u64 = 0
+    for line in lines {
+        let cells = shown_cells(line.left) + COLUMN_GAP
+        if line.column == column && cells <= columns / 2 { widest = std.num.max(widest, cells) }
+    }
+    if columns < LEAST_SIDE_BY_SIDE || widest == 0 { BELOW_INDENT } else { widest }
+}

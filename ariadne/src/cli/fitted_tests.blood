@@ -19,22 +19,10 @@ test "cli: a text that is fitted to the terminal keeps its words, its indents an
         let text = std.text.join(lines, "\n")
         let shown = fitted(text, columns)
         assert typed_words(shown) == typed_words(text)
-        for row in shown.split("\n") { assert shown_cells(row) <= columns || !row.trim().contains(" ") }
-        for line in lines { if shown_cells(line) <= columns { assert shown.split("\n").any({ row => row == line }) } }
+        for row in shown.split("\n") { assert clikit.shown_cells(row) <= columns || !row.trim().contains(" ") }
+        for line in lines { if clikit.shown_cells(line) <= columns { assert shown.split("\n").any({ row => row == line }) } }
     }
     assert fitted("  one two three", 9) == "  one two\n  three"
-}
-
-test "cli: columns that are fitted to the terminal are those of the help until a row is too long" {
-    let short: [(str, str); 2] = [("ari next", "the next step"), ("ari task", "every task")]
-    assert fitted_columns(short, NARROW) == help_columns(short)
-    let reason = "a person answers what the task waits for before anything else can go on"
-    let beside = fitted_columns([("ari next", "the next step"), ("ari task import --start", reason.clone())], NARROW)
-    assert beside.len() == 3 && beside.all({ row => shown_cells(row) <= NARROW })
-    assert beside[2].len() - beside[2].trim_start().len() == (beside[0].find("the next step") ?? 0)
-    let below = fitted_columns([("ari next", "the next step"), ("ari task ${std.text.repeat("long-", 12)}id", reason.clone())], NARROW)
-    assert below[0] == "  ari next" && below[1] == "      the next step" && below[2].ends_with("-id")
-    assert below[3..].all({ row => shown_cells(row) <= NARROW && row.starts_with("      ") })
 }
 
 test "installing: a problem stays beside its label in a narrow terminal" {
@@ -44,7 +32,7 @@ test "installing: a problem stays beside its label in a narrow terminal" {
         let said = member_text(parse_js(SeatControl.lines()[0])?, "say")
         let rows = said.split("\n")
         assert rows.len() == 3 && rows[0].starts_with("warning: .claude") && typed_words(said).len() == typed_words(text).len() + 8
-        for row in rows { assert shown_cells(row) <= NARROW }
+        for row in rows { assert clikit.shown_cells(row) <= NARROW }
         for row in rows[1..] { assert row.starts_with("         ") && !row.starts_with("          ") }
     } } } }
 }

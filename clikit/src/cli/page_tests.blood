@@ -1,0 +1,101 @@
+namespace clikit
+
+priv const TASKS: str = "Tasks\n\nCommands:\n  next    Show the next step and why it is the next one\n  verify  Check that a branch holds what its tasks promise\n\nOptions:\n  -j, --json    Write one JSON document to stdout\n      --all     List everything\n"
+
+/// The streams of a person at a terminal, with what is written kept for the test.
+priv layer AtTerminal: std.sys.Stdio needs { std.sys.Stdio } {
+    fn is_tty(_fd: i32) -> bool { true }
+    ..
+}
+
+/// A terminal with `columns` cells in a row.
+priv layer CellsInRow(columns: u16): std.sys.Tty {
+    fn winsize(_fd: std.os.Fd) -> std.sys.Winsize fails { std.sys.IoError } { std.sys.Winsize { rows: 24, cols: columns, x_pixels: 0, y_pixels: 0 } }
+    fn raw_mode(_fd: std.os.Fd) -> std.sys.TtyMode fails { std.sys.IoError } { std.sys.TtyMode { words: [0; 9] } }
+    fn restore(_fd: std.os.Fd, _mode: std.sys.TtyMode) fails { std.sys.IoError } {}
+}
+
+priv fn page_words(text: str) -> Vec<str> {
+    text.replace("\n", " ").split(" ").filter({ word => !word.is_empty() })
+}
+
+test "clikit: page: a description goes on below its own column" {
+    assert_screen(fit_page(TASKS, 40).trim_end(), """
+        Tasks
+
+        Commands:
+          next  Show the next step and why it is
+                the next one
+          verify
+                Check that a branch holds what
+                its tasks promise
+
+        Options:
+          -j, --json
+                Write one JSON document to
+                stdout
+              --all
+                List everything
+        """)
+    let wide = TASKS.replace("promise", "promise to everybody who reads them")
+    assert_screen(fit_page(wide, 60).trim_end(), """
+        Tasks
+
+        Commands:
+          next    Show the next step and why it is the next one
+          verify  Check that a branch holds what its tasks promise
+                  to everybody who reads them
+
+        Options:
+          -j, --json    Write one JSON document to stdout
+              --all     List everything
+        """)
+    assert fit_page(TASKS, 60) == TASKS && fit_page("a line of words", 6) == "a line\nof\nwords"
+}
+
+test "clikit: page: one long command does not push the others away" {
+    let suggested = columns([("toy next", "see the next step"), ("toy answer a-task-with-a-long-id --text <answer>", "a person answers what this task waits for")])
+    assert_screen(fit_page("Suggested:\n${std.text.join(suggested, "\n")}", 80), """
+        Suggested:
+          toy next  see the next step
+          toy answer a-task-with-a-long-id --text <answer>
+                    a person answers what this task waits for
+        """)
+    let command = "  toy make --new \"A title that is longer than the row of this terminal\" --pack basic"
+    assert fit_page("Examples:\n$command", 60) == "Examples:\n$command"
+}
+
+test "clikit: page: every word stays, and only words that no row can hold are too wide" {
+    let g = std.rand.seeded(11)
+    let words: [str; 6] = ["a", "words", "`toy make`", "日本語", "\u{1b}[2mdim\u{1b}[0m", "https://example.com/a/long/address"]
+    for _ in 0..300 {
+        let width = 8 + g.below(120)
+        let rows: Vec<(str, str)> = []
+        for _ in 0..1 + g.below(5) {
+            let text: Vec<str> = []
+            for _ in 0..1 + g.below(20) { text.push(words[g.below(6)].clone()) }
+            rows.push(("c".repeat(1 + g.below(30)), std.text.join(text, " ")))
+        }
+        let page = "Title\n${std.text.join(columns(rows), "\n")}"
+        let shown = fit_page(page, width)
+        assert page_words(shown) == page_words(page)
+        for row in shown.split("\n") { assert shown_cells(row) <= width || page_words(row).len() == if row.starts_with("  c") && row.trim_end().contains("c ") { 2 } else { 1 } }
+    }
+}
+
+test "clikit: page: only a terminal that tells its width changes a page" {
+    provide { CellsInRow(40) } {
+        provide { std.sys.Stdio.Capture } {
+            assert write_page(TASKS) == 0
+            assert captured(0).out == TASKS
+        }
+        provide { std.sys.Stdio.Capture } {
+            provide { AtTerminal } { assert write_page(TASKS) == 0 }
+            assert captured(0).out == fit_page(TASKS, 40)
+        }
+    }
+    provide { CellsInRow(0), std.sys.Stdio.Capture } {
+        provide { AtTerminal } { assert write_page(TASKS) == 0 }
+        assert captured(0).out == TASKS
+    }
+}

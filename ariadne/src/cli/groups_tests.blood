@@ -47,7 +47,7 @@ priv fn told_group_line(args: [str]) -> str fails { std.json.Bad } {
     let commands: Vec<clikit.CommandDoc> = [agents_command()]
     commands.append_move(agents_commands())
     let told: str = match (try read_request(args, commands)) {
-        .Ok(.Say(text)) => "exit 0 ${told_page(text)?}",
+        .Ok(.Say { text, .. }) => "exit 0 ${told_page(text)?}",
         .Ok(.Overview { all, json }) => "exit 0 ${told_page(root_page(commands, [], all, json))?}",
         .Ok(.Menu { .. }) => "exit 0 the menu",
         .Ok(.Run(name, call)) => "runs ${compact_json(js_object([("args", copied(call.options)), ("command", clikit.str_json(name)), ("json", .Bool(call.json)), ("operands", texts_json(call.operands))]))}",
