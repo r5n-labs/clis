@@ -3,7 +3,107 @@
   "attempts": 0,
   "base": "e62d77a21168e76baa53d9d5e98d3c91cb8f881b",
   "contractHash": "762ad8cbe2b35a7a22b01c5625de8fc10db775e11be46dc167096d27652eabf0",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-27T21:24:46.670Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "6 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "sh clikit/scripts/test.sh",
+              "durationMs": 6769,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "clikit",
+              "ok": true,
+              "outputSha256": "138bcc0787a856da7fb2984f51eceadc08a1a2c2ac5107c8a9c042d7174610b6",
+              "outputTail": "ok listed=0 picked=84 executed=41 passed=84 failed=0 skipped=0 refused=0 cached=43",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k 'cli: a status' -k 'cli: only a terminal' -k 'cli: a text that is fitted' -k 'cli: the menu asks' -k 'command: a label of the browser' -k 'command: a person at a real terminal' -k 'installing: a problem stays'",
+              "durationMs": 80471,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "ariadne",
+              "ok": true,
+              "outputSha256": "faa05362e9b2885259b0b5bbb2bc100ab296eeb741bec0bacb10deb7b202e816",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=7 executed=5 passed=7 failed=0 skipped=0 refused=0 cached=2",
+              "timedOut": false
+            },
+            {
+              "command": "git diff --exit-code --stat 040dabd7 -- sisyphus/fixtures hydra/fixtures argus/fixtures ariadne/fixtures",
+              "durationMs": 60,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "out=$(~/.blood/bin/blood check 2>&1); status=$?; printf '%s\\n' \"$out\" | tail -n 30; [ \"$status\" = 0 ] && printf '%s\\n' \"$out\" | tail -n 1 | grep -qx 'ok: check'",
+              "durationMs": 181,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "check",
+              "ok": true,
+              "outputSha256": "6df7c4d4ff013dba756ec601a2aac50f7db529170292416bc0225f84d008ad90",
+              "outputTail": "ok: check",
+              "timedOut": false
+            },
+            {
+              "command": "out=$(~/.blood/bin/blood lint 2>&1); status=$?; printf '%s\\n' \"$out\" | tail -n 30; [ \"$status\" = 0 ] && printf '%s\\n' \"$out\" | tail -n 1 | grep -qx 'ok: 0 lint findings'",
+              "durationMs": 168,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "lint",
+              "ok": true,
+              "outputSha256": "cf91613732aa6e3b7774242d9ee18dc4664dfb3294a670db91fae1fb80e0b58a",
+              "outputTail": "ok: 0 lint findings",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "5 of 5 checks passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "0 of 0 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "52 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "1629 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {},
+      "treeHash": "2314a9b41fa156cd38d76e857390daa6fd9721c5"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +126,22 @@
       "detail": "e62d77a21168e76baa53d9d5e98d3c91cb8f881b",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T21:24:46.670Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "show-help-failures-and-lists-well-on-a",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 220024938808047
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -1667,5 +1779,5 @@
   "question": null,
   "stage": 0,
   "stageTestHashes": {},
-  "status": "active"
+  "status": "done"
 }
