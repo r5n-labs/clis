@@ -168,6 +168,7 @@ told files ls .git/ari/run
 rm .git/ari/run/reports
 mv "$HOME/reports" .git/ari/run/reports
 told lease cat .git/ari/run/tasks/b.json
+: >"$HOME/never"
 ari run --all --workers 2 --json
 "#)])?
     }
