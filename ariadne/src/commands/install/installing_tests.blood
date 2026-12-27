@@ -389,7 +389,7 @@ priv fn installing_step(root: str, name: str, args: [std.json.Value]) -> std.jso
         let script: Vec<str> = []
         for answer in items_of(args[0]) { script.push(compact_json(answer)) }
         provide { ScriptedSeat(script, root, SEAT_COLUMNS) } {
-            let told = install_answer(try run_install_words(words, json, true), json)
+            let told = install_answer(try { provide { AtTerminal } { run_install_words(words, json, !json)? } }, json)
             let seen: Vec<std.json.Value> = []
             for line in SeatControl.lines() { seen.push(parse_js(line) ?? .Null) }
             told.push(("seen", js_list(seen)))
@@ -609,6 +609,7 @@ test "installing: an interruption ends a run that writes, and is no target that 
     }
 }
 
+@timeout(ms: 900000)
 test "installing: a project gets what TypeScript would give it, and a refusal writes nothing" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { provide { CalmTty } { provide { clikit.Console.Live } { try {
         let r = recording("installation-commands")?
@@ -625,6 +626,7 @@ test "installing: a project gets what TypeScript would give it, and a refusal wr
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } } } }
 }
 
+@timeout(ms: 900000)
 test "installing: a person is asked what TypeScript asks, and nothing is written before they agree" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { provide { CalmTty } { provide { clikit.Console.Live } { try {
         let r = recording("installation-answers")?

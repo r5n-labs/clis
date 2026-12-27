@@ -110,7 +110,7 @@ priv fn is_flag_on(options: std.json.Value, name: str) -> bool {
 /// at the terminal sees the plan and is asked for what `request` leaves open.
 priv fn run_install(request: InstallRequest, version: str, visual: bool, colours: bool) -> clikit.Outcome needs { Installing } fails { clikit.Fault } {
     if request.presence { fail unported("install --presence") }
-    if require_scope(request.scope)? is .User { fail unported("install --scope user") }
+    if require_scope(request.scope)? is .User { return run_user_install(request, version, visual, colours)? }
     if request.flags.run_setup.is_some() { require_outside_run(RUN_SETUP_COMMAND, .None)? }
     if request.flags.signing == .Some(true) { require_outside_run(SIGNING_COMMAND, .None)? }
     let root = project_root()?
