@@ -3,11 +3,13 @@ namespace ariadne
 priv const NOTING_PROGRAM: str = "#!/bin/sh\necho \"$$*\" >>\"$${0%/*}/../calls\"\n"
 priv const HANGING_ARI: str = "#!/bin/sh\nexec /bin/sleep 60\n"
 priv const VERSION_PATIENCE_MS: u64 = 30_000
+priv const LOOKS_FOR_CALLS: u64 = 200
 
-/// Hears a signal only where ari looks whether one came, and never while it waits for a program.
-priv layer Interrupts.AtALook: Interrupts needs { std.sys.Clock } {
+/// Hears a signal where ari looks whether one came, unless a program is there that writes `calls`: it gets
+/// the time to do so, because ari kills it at the next look.
+priv layer Interrupts.BeforeAProgram(calls: str): Interrupts needs { std.sys.Clock, std.sys.Fs } {
     fn wait(limit_ns: u64) -> Option<Interruption> {
-        if limit_ns == 0 { return .Some(.Late) }
+        if limit_ns == 0 { return if appears(calls, LOOKS_FOR_CALLS) { .None } else { .Some(.Late) } }
         std.sys.Clock.sleep(std.time.Duration { ns: std.num.min(limit_ns, NS_PER_MS).to_i64() })
         .None
     }
@@ -24,10 +26,11 @@ test "update: after a signal the package manager does not start" {
             empty_state(dir, std.path.join(dir, "home"))?
             let run = manager_run(.Bun, "99.0.0")?
             assert run.argv[0] == "bun" && own_program("bun")? == .Some(std.path.join(dir, "bin/bun"))
-            provide { Interrupts.AtALook } { assert is_interruption(refused(try run_manager(run))) }
-            assert !exists_at(std.path.join(dir, "calls"))
+            let calls = std.path.join(dir, "calls")
+            provide { Interrupts.BeforeAProgram(calls) } { assert is_interruption(refused(try run_manager(run))) }
+            assert !exists_at(calls)
             run_manager(run)?
-            assert read_file(std.path.join(dir, "calls"))? == "add -g @r5n/ariadne@99.0.0\n"
+            assert read_file(calls)? == "add -g @r5n/ariadne@99.0.0\n"
         }
     }
 }
