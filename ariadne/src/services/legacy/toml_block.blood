@@ -1,0 +1,42 @@
+namespace ariadne
+
+priv const TOML_BLOCK_BEGIN: str = "# ari:begin"
+priv const TOML_BLOCK_END: str = "# ari:end"
+
+/// `hasTomlBlock`: whether `text` holds the start of the block that ari 0.7 wrote.
+priv fn has_toml_block(text: Option<str>) -> bool {
+    (text ?? "").split("\n").any({ line => is_toml_marker(line, TOML_BLOCK_BEGIN) })
+}
+
+/// `withoutTomlBlock`: the settings `text` without the block of ari and the empty line before it, or `.None`
+/// when nothing else is left. `file` names them to the user.
+priv fn without_toml_block(file: str, text: str) -> Option<str> fails { clikit.Fault } {
+    let .Some((start, end)) = toml_block_span(file, text)? else { return .Some(text.clone()) }
+    let after = if text[end..].starts_with("\r\n") { text[end + 2..] } else if text[end..].starts_with("\n") { text[end + 1..] } else { text[end..] }
+    let before = if text[..start].ends_with("\r\n\r\n") { text[..start - 2] } else if text[..start].ends_with("\n\n") { text[..start - 1] } else { text[..start] }
+    let remaining = "$before$after"
+    if is_js_blank(remaining) { .None } else { .Some(remaining) }
+}
+
+/// Where the block starts, and where its last line ends without its line break.
+priv fn toml_block_span(file: str, text: str) -> Option<(u64, u64)> fails { clikit.Fault } {
+    let begins: Vec<(u64, u64)> = []
+    let ends: Vec<(u64, u64)> = []
+    let offset: u64 = 0
+    for line in text.split("\n") {
+        let end = offset + (if line.ends_with("\r") { line.len() - 1 } else { line.len() })
+        if is_toml_marker(line, TOML_BLOCK_BEGIN) { begins.push((offset, end)) } else if is_toml_marker(line, TOML_BLOCK_END) { ends.push((offset, end)) }
+        offset += line.len() + 1
+    }
+    if begins.is_empty() && ends.is_empty() { return .None }
+    if begins.len() == 1 && ends.len() == 1 && begins[0].0 < ends[0].0 { return .Some((begins[0].0, ends[0].1)) }
+    fail exit_fault(
+        "$file has a damaged ari block: expect one '$TOML_BLOCK_BEGIN' line followed by one '$TOML_BLOCK_END' line",
+        "Remove the ari marker lines and the lines between them from $file, then run the command again",
+    )
+}
+
+priv fn is_toml_marker(line: str, marker: str) -> bool {
+    let text = js_trimmed(line)
+    text == marker || text.starts_with("$marker ")
+}
