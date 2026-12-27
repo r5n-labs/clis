@@ -78,7 +78,7 @@ priv fn git_calls_of(dir: str, cwd: str, command: str) -> Vec<str> needs { UserP
     let log = std.path.join(dir, "git.log")
     remove_file(log)?
     let finder = ProjectFinder {}
-    let _ = shell_decision(mut finder, command, cwd, false)?
+    let _ = shell_decision(mut finder, command, cwd)?
     let .Some(calls) = read_file_if_there(log)? else { return [] }
     calls.trim_end().split("\n").map({ line => line.clone() })
 }
@@ -123,12 +123,12 @@ test "policy: what ari cannot follow ends in a failure, which the hook turns int
                 ("echo \"$nested\"", "The command holds too much code inside other code for ari to read it"),
                 ("${repeated("eval ", 1100)}ls", "More than 1,000 commands stand inside each other"),
             ]
-            for (command, message) in cases { assert_same("the refusal", message, refused(try shell_decision(mut finder, command, dir, false)).message) }
-            assert shell_decision(mut finder, "echo $nested", dir, false)? is .Allow
-            assert shell_decision(mut finder, repeated("echo one; ", 3000), dir, false)? is .Allow
-            assert shell_decision(mut finder, "echo ${repeated("a", 200_000)}", dir, false)? is .Allow
-            assert shell_decision(mut finder, "rm ${repeated("{a,b}", 30)}", "$dir/plain", false)? is .Allow
-            assert shell_decision(mut finder, "rm ${repeated("{a,b}", 30)}", dir, false)? is .Deny { .. }
+            for (command, message) in cases { assert_same("the refusal", message, refused(try shell_decision(mut finder, command, dir)).message) }
+            assert shell_decision(mut finder, "echo $nested", dir)? is .Allow
+            assert shell_decision(mut finder, repeated("echo one; ", 3000), dir)? is .Allow
+            assert shell_decision(mut finder, "echo ${repeated("a", 200_000)}", dir)? is .Allow
+            assert shell_decision(mut finder, "rm ${repeated("{a,b}", 30)}", "$dir/plain")? is .Allow
+            assert shell_decision(mut finder, "rm ${repeated("{a,b}", 30)}", dir)? is .Deny { .. }
         }
     }
 }

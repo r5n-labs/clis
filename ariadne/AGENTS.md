@@ -530,7 +530,7 @@ priv struct FinishedStage {
 | `placeCommands(commands, startAt(cwd, roots))`, `childNames(from, assigned, inherits)` | `place_shell_commands(mut placer, commands, shell_start(cwd))?` with one `ShellPlacer { roots }` for everything on a command line, `shell_child_names(..)` |
 | `ariName(path, globs)` | `shell_ari_name(path, globs)` gives `ShellAriName { prefix, suffix, loose }` |
 | `commandLines(text)` of home-guard.ts | `shell_command_lines_in(text)?` |
-| `shellDecision(projects, command, cwd)` | `shell_decision(mut finder, command, cwd, dialog)?` |
+| `shellDecision(projects, command, cwd)` | `shell_decision(mut finder, command, cwd)?` |
 | `editProblem(projects, path)`, `writeProblems(projects, targets)` | `edit_problem(mut finder, path)?`, `write_problems(mut finder, targets)?` |
 | `homeProblem(projects, path)`, `homeShellProblem(projects, text, cwd)` | `home_problem(mut finder, path)?`, `home_shell_problem(mut finder, text, cwd)?` |
 | `mentionOf(..)`, `mentionReason(..)` | `mention_of(mut finder, commands, query, writer)?`, `mention_reason(mention, writer)` |
