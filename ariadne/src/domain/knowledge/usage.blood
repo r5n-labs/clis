@@ -1,0 +1,105 @@
+namespace ariadne
+
+priv const CONTEXT_STAT: str = "context"
+
+/// What a task that is done says about the entries that it used.
+@derive(std.Eq, std.Show)
+priv struct FinishedTask {
+    id: str
+    /// The time of its first event.
+    started: str
+    /// The time at which it was done, or that of its last event.
+    finished: str
+    used: Vec<str>
+    /// Whether it built a context, so that `used` says what it read.
+    measured: bool
+}
+
+/// `doneTasks`: those of `tasks` that are done, the last one first.
+priv fn finished_tasks(tasks: [Task]) -> Vec<FinishedTask> {
+    let out: Vec<FinishedTask> = []
+    for task in tasks {
+        let record = task.record
+        if !(record.status is .Done) { continue }
+        let finished = ""
+        for event in record.history { finished = event.at.clone() }
+        for event in record.history { if event.type_ is .Done { finished = event.at.clone() } }
+        out.push(FinishedTask {
+            id: task.contract.id.clone(),
+            started: if record.history.is_empty() { "" } else { record.history[0].at.clone() },
+            finished,
+            used: record.knowledge_used.clone(),
+            measured: built_context_pack(record),
+        })
+    }
+    out.sort_by { a, b =>
+        let order = utf16_cmp(b.finished, a.finished)
+        if order == .Equal { utf16_cmp(a.id, b.id) } else { order }
+    }
+    out
+}
+
+/// The last `count` of `tasks` that are done and built a context, the last one first.
+priv fn measured_tasks(tasks: [Task], count: u64) -> Vec<FinishedTask> {
+    let out = finished_tasks(tasks)
+    out.retain { task => task.measured }
+    out.truncate(count)
+    out
+}
+
+/// `builtContextPack`.
+priv fn built_context_pack(record: TaskRecord) -> bool {
+    let contexts: u64 = if record.journal_stats is .Some(stats) { stats.lookup(CONTEXT_STAT) ?? 0 } else { 0 }
+    !record.knowledge_used.is_empty() || contexts > 0
+}
+
+/// `creditedUses`: the entries that hold now for those in `used`, each once.
+priv fn credited_uses(used: [str], entries: Map<str, KnowledgeEntry>) -> Vec<str> {
+    let out: Vec<str> = []
+    for id in used {
+        let now = last_successor(id, entries)
+        if !out.contains(now) { out.push(now) }
+    }
+    out
+}
+
+/// The entry at the end of the successors of `id` that exist.
+priv fn last_successor(id: str, entries: Map<str, KnowledgeEntry>) -> str {
+    let seen: Set<str> = Set.new()
+    let current = id.clone()
+    loop {
+        seen.insert(current.clone())
+        let next: Option<str> = if entries.get_view(current) is .Some(entry) { entry.superseded_by.clone() } else { .None }
+        let .Some(successor) = next else { return current }
+        if seen.contains(successor) || entries.get_view(successor).is_none() { return current }
+        current = successor
+    }
+}
+
+/// The new entries of each entry that they say they replace.
+priv fn replacements(entries: Map<str, KnowledgeEntry>) -> Map<str, Vec<str>> {
+    let out: Map<str, Vec<str>> = Map.new()
+    for entry in entries.values_view() {
+        for old in entry.supersedes {
+            let ids = out.get_cloned(old) ?? []
+            ids.push(entry.id.clone())
+            out.insert(old.clone(), ids)
+        }
+    }
+    out
+}
+
+/// `survivorFinder`: whether `id` is active, or an entry is that replaced it directly or in steps. `replaced_by`
+/// comes from `replacements(entries)`.
+priv fn has_survivor(id: str, entries: Map<str, KnowledgeEntry>, replaced_by: Map<str, Vec<str>>) -> bool {
+    let seen: Set<str> = Set.new()
+    let pending: Vec<str> = [id.clone()]
+    while (try pending.pop()) is .Ok(current) {
+        if !seen.insert(current.clone()) { continue }
+        let .Some(entry) = entries.get_view(current) else { continue }
+        if entry.status is .Active { return true }
+        if entry.superseded_by is .Some(successor) { pending.push(successor.clone()) }
+        pending.append_move(replaced_by.get_cloned(current) ?? [])
+    }
+    false
+}

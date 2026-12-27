@@ -6,7 +6,7 @@ no-ari checkScope [true]
 ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\"task\":null}"
 
 idle openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/idle\",\"requireTask\":false,\"root\":\"<dir>/idle\",\"state\":\"<dir>/idle/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/idle/.git/ari/local\",\"mainCheckout\":\"<dir>/idle\",\"requireTask\":false,\"root\":\"<dir>/idle\",\"state\":\"<dir>/idle/.git/ari\",\"task\":null}"
 
 <dir>/idle git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/idle git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -30,7 +30,7 @@ broken-config checkScope [true]
 refused "Invalid config: pack must be a string" | "Fix the reported value in .ari/config.json"
 
 inside openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/inside\",\"requireTask\":false,\"root\":\"<dir>/inside\",\"state\":\"<dir>/inside/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/inside/.git/ari/local\",\"mainCheckout\":\"<dir>/inside\",\"requireTask\":false,\"root\":\"<dir>/inside\",\"state\":\"<dir>/inside/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/inside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/inside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -51,7 +51,7 @@ ok "{\"checked\":[\"src/a.txt\"],\"ok\":true,\"outside\":[],\"reason\":null,\"st
 <dir>/inside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/inside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 outside openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/outside\",\"requireTask\":false,\"root\":\"<dir>/outside\",\"state\":\"<dir>/outside/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/outside/.git/ari/local\",\"mainCheckout\":\"<dir>/outside\",\"requireTask\":false,\"root\":\"<dir>/outside\",\"state\":\"<dir>/outside/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/outside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/outside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -72,7 +72,7 @@ ok "{\"checked\":[\"docs/d.md\"],\"ok\":false,\"outside\":[\"docs/d.md\"],\"reas
 <dir>/outside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/outside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 staged-differs openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/staged-differs\",\"requireTask\":false,\"root\":\"<dir>/staged-differs\",\"state\":\"<dir>/staged-differs/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/staged-differs/.git/ari/local\",\"mainCheckout\":\"<dir>/staged-differs\",\"requireTask\":false,\"root\":\"<dir>/staged-differs\",\"state\":\"<dir>/staged-differs/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/staged-differs git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/staged-differs git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -93,7 +93,7 @@ ok "{\"checked\":[\"docs/d.md\"],\"ok\":false,\"outside\":[\"docs/d.md\"],\"reas
 <dir>/staged-differs git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/staged-differs git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 moved-in openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/moved-in\",\"requireTask\":false,\"root\":\"<dir>/moved-in\",\"state\":\"<dir>/moved-in/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/moved-in/.git/ari/local\",\"mainCheckout\":\"<dir>/moved-in\",\"requireTask\":false,\"root\":\"<dir>/moved-in\",\"state\":\"<dir>/moved-in/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/moved-in git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/moved-in git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -114,7 +114,7 @@ ok "{\"checked\":[\"docs/d.md\",\"src/d.md\"],\"ok\":false,\"outside\":[\"docs/d
 <dir>/moved-in git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/moved-in git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 moved-out openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/moved-out\",\"requireTask\":false,\"root\":\"<dir>/moved-out\",\"state\":\"<dir>/moved-out/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/moved-out/.git/ari/local\",\"mainCheckout\":\"<dir>/moved-out\",\"requireTask\":false,\"root\":\"<dir>/moved-out\",\"state\":\"<dir>/moved-out/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/moved-out git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/moved-out git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -135,7 +135,7 @@ ok "{\"checked\":[\"docs/a.txt\",\"src/a.txt\"],\"ok\":false,\"outside\":[\"docs
 <dir>/moved-out git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/moved-out git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 moved-and-committed openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/moved-and-committed\",\"requireTask\":false,\"root\":\"<dir>/moved-and-committed\",\"state\":\"<dir>/moved-and-committed/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/moved-and-committed/.git/ari/local\",\"mainCheckout\":\"<dir>/moved-and-committed\",\"requireTask\":false,\"root\":\"<dir>/moved-and-committed\",\"state\":\"<dir>/moved-and-committed/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/moved-and-committed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/moved-and-committed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -156,7 +156,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/moved-and-committed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/moved-and-committed git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 deleted openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/deleted\",\"requireTask\":false,\"root\":\"<dir>/deleted\",\"state\":\"<dir>/deleted/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/deleted/.git/ari/local\",\"mainCheckout\":\"<dir>/deleted\",\"requireTask\":false,\"root\":\"<dir>/deleted\",\"state\":\"<dir>/deleted/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/deleted git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/deleted git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -177,7 +177,7 @@ ok "{\"checked\":[\"docs/d.md\"],\"ok\":false,\"outside\":[\"docs/d.md\"],\"reas
 <dir>/deleted git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/deleted git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 deleted-and-back openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/deleted-and-back\",\"requireTask\":false,\"root\":\"<dir>/deleted-and-back\",\"state\":\"<dir>/deleted-and-back/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/deleted-and-back/.git/ari/local\",\"mainCheckout\":\"<dir>/deleted-and-back\",\"requireTask\":false,\"root\":\"<dir>/deleted-and-back\",\"state\":\"<dir>/deleted-and-back/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/deleted-and-back git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/deleted-and-back git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -198,7 +198,7 @@ ok "{\"checked\":[\"docs/d.md\",\"src/a.txt\"],\"ok\":false,\"outside\":[\"docs/
 <dir>/deleted-and-back git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/deleted-and-back git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 intent-to-add openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/intent-to-add\",\"requireTask\":false,\"root\":\"<dir>/intent-to-add\",\"state\":\"<dir>/intent-to-add/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/intent-to-add/.git/ari/local\",\"mainCheckout\":\"<dir>/intent-to-add\",\"requireTask\":false,\"root\":\"<dir>/intent-to-add\",\"state\":\"<dir>/intent-to-add/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/intent-to-add git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/intent-to-add git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -219,7 +219,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/intent-to-add git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/intent-to-add git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 case openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/case\",\"requireTask\":false,\"root\":\"<dir>/case\",\"state\":\"<dir>/case/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"Src/**\",\"docs/D.md\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/case/.git/ari/local\",\"mainCheckout\":\"<dir>/case\",\"requireTask\":false,\"root\":\"<dir>/case\",\"state\":\"<dir>/case/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"Src/**\",\"docs/D.md\"],\"status\":\"active\"}}"
 
 <dir>/case git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/case git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -240,7 +240,7 @@ ok "{\"checked\":[\"docs/d.md\",\"src/a.txt\"],\"ok\":false,\"outside\":[\"docs/
 <dir>/case git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/case git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 links openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/links\",\"requireTask\":false,\"root\":\"<dir>/links\",\"state\":\"<dir>/links/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/links/.git/ari/local\",\"mainCheckout\":\"<dir>/links\",\"requireTask\":false,\"root\":\"<dir>/links\",\"state\":\"<dir>/links/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -261,7 +261,7 @@ ok "{\"checked\":[\"docs/d.md\",\"src/docs\",\"src/out\",\"top\"],\"ok\":false,\
 <dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/links git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 file-becomes-link openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/file-becomes-link\",\"requireTask\":false,\"root\":\"<dir>/file-becomes-link\",\"state\":\"<dir>/file-becomes-link/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/file-becomes-link/.git/ari/local\",\"mainCheckout\":\"<dir>/file-becomes-link\",\"requireTask\":false,\"root\":\"<dir>/file-becomes-link\",\"state\":\"<dir>/file-becomes-link/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/file-becomes-link git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/file-becomes-link git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -282,7 +282,7 @@ ok "{\"checked\":[\"docs/d.md\",\"src/a.txt\"],\"ok\":false,\"outside\":[\"docs/
 <dir>/file-becomes-link git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/file-becomes-link git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 directory-becomes-link openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/directory-becomes-link\",\"requireTask\":false,\"root\":\"<dir>/directory-becomes-link\",\"state\":\"<dir>/directory-becomes-link/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/directory-becomes-link/.git/ari/local\",\"mainCheckout\":\"<dir>/directory-becomes-link\",\"requireTask\":false,\"root\":\"<dir>/directory-becomes-link\",\"state\":\"<dir>/directory-becomes-link/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/directory-becomes-link git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/directory-becomes-link git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -303,7 +303,7 @@ ok "{\"checked\":[\"docs\",\"docs/d.md\"],\"ok\":false,\"outside\":[\"docs\",\"d
 <dir>/directory-becomes-link git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/directory-becomes-link git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 names openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/names\",\"requireTask\":false,\"root\":\"<dir>/names\",\"state\":\"<dir>/names/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\",\"..notes/*\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/names/.git/ari/local\",\"mainCheckout\":\"<dir>/names\",\"requireTask\":false,\"root\":\"<dir>/names\",\"state\":\"<dir>/names/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\",\"..notes/*\"],\"status\":\"active\"}}"
 
 <dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -324,7 +324,7 @@ ok "{\"checked\":[\"..notes/x\",\"docs/\\\"q\\\".md\",\"docs/-n\",\"docs/[x].md\
 <dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/names git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 negated-scope openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/negated-scope\",\"requireTask\":false,\"root\":\"<dir>/negated-scope\",\"state\":\"<dir>/negated-scope/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\",\"!src/b.txt\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/negated-scope/.git/ari/local\",\"mainCheckout\":\"<dir>/negated-scope\",\"requireTask\":false,\"root\":\"<dir>/negated-scope\",\"state\":\"<dir>/negated-scope/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\",\"!src/b.txt\"],\"status\":\"active\"}}"
 
 <dir>/negated-scope git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/negated-scope git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -345,7 +345,7 @@ ok "{\"checked\":[\"docs/d.md\",\"src/a.txt\",\"src/b.txt\"],\"ok\":true,\"outsi
 <dir>/negated-scope git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/negated-scope git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 everything openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/everything\",\"requireTask\":false,\"root\":\"<dir>/everything\",\"state\":\"<dir>/everything/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/everything/.git/ari/local\",\"mainCheckout\":\"<dir>/everything\",\"requireTask\":false,\"root\":\"<dir>/everything\",\"state\":\"<dir>/everything/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"**\"],\"status\":\"active\"}}"
 
 <dir>/everything git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/everything git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -366,7 +366,7 @@ ok "{\"checked\":[\".dot/x\",\".hidden\",\"docs/d.md\"],\"ok\":true,\"outside\":
 <dir>/everything git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/everything git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 shallow openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/shallow\",\"requireTask\":false,\"root\":\"<dir>/shallow\",\"state\":\"<dir>/shallow/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/*\",\"*.md\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/shallow/.git/ari/local\",\"mainCheckout\":\"<dir>/shallow\",\"requireTask\":false,\"root\":\"<dir>/shallow\",\"state\":\"<dir>/shallow/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/*\",\"*.md\"],\"status\":\"active\"}}"
 
 <dir>/shallow git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/shallow git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -387,7 +387,7 @@ ok "{\"checked\":[\"docs/x.md\",\"src/deep/x\",\"x.md\"],\"ok\":false,\"outside\
 <dir>/shallow git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/shallow git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 ari-files openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/ari-files\",\"requireTask\":false,\"root\":\"<dir>/ari-files\",\"state\":\"<dir>/ari-files/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/ari-files/.git/ari/local\",\"mainCheckout\":\"<dir>/ari-files\",\"requireTask\":false,\"root\":\"<dir>/ari-files\",\"state\":\"<dir>/ari-files/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/ari-files git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/ari-files git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -408,7 +408,7 @@ ok "{\"checked\":[\".ari/designs/sneaky.test.ts\",\".ari/designs/sub/CLAUDE.md\"
 <dir>/ari-files git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/ari-files git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 submodule openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/submodule\",\"requireTask\":false,\"root\":\"<dir>/submodule\",\"state\":\"<dir>/submodule/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/submodule/.git/ari/local\",\"mainCheckout\":\"<dir>/submodule\",\"requireTask\":false,\"root\":\"<dir>/submodule\",\"state\":\"<dir>/submodule/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/submodule git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/submodule git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -429,7 +429,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/submodule git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/submodule git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 ignored-submodule openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/ignored-submodule\",\"requireTask\":false,\"root\":\"<dir>/ignored-submodule\",\"state\":\"<dir>/ignored-submodule/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/ignored-submodule/.git/ari/local\",\"mainCheckout\":\"<dir>/ignored-submodule\",\"requireTask\":false,\"root\":\"<dir>/ignored-submodule\",\"state\":\"<dir>/ignored-submodule/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/ignored-submodule git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/ignored-submodule git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -450,7 +450,7 @@ ok "{\"checked\":[\"docs/module\"],\"ok\":false,\"outside\":[\"docs/module\"],\"
 <dir>/ignored-submodule git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/ignored-submodule git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 changed-contract openActiveWorkspace []
-ok "{\"drift\":\"the contract of task \\\"work\\\" changed after it was frozen; ask a person to accept the change ('ari approve work --contract --reason <text>') or restore .ari/tasks/work.md\",\"mainCheckout\":\"<dir>/changed-contract\",\"requireTask\":false,\"root\":\"<dir>/changed-contract\",\"state\":\"<dir>/changed-contract/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":\"the contract of task \\\"work\\\" changed after it was frozen; ask a person to accept the change ('ari approve work --contract --reason <text>') or restore .ari/tasks/work.md\",\"local\":\"<dir>/changed-contract/.git/ari/local\",\"mainCheckout\":\"<dir>/changed-contract\",\"requireTask\":false,\"root\":\"<dir>/changed-contract\",\"state\":\"<dir>/changed-contract/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/changed-contract git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/changed-contract git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -471,7 +471,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/changed-contract git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/changed-contract git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 changed-contract-outside openActiveWorkspace []
-ok "{\"drift\":\"the contract of task \\\"work\\\" changed after it was frozen; ask a person to accept the change ('ari approve work --contract --reason <text>') or restore .ari/tasks/work.md\",\"mainCheckout\":\"<dir>/changed-contract-outside\",\"requireTask\":false,\"root\":\"<dir>/changed-contract-outside\",\"state\":\"<dir>/changed-contract-outside/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":\"the contract of task \\\"work\\\" changed after it was frozen; ask a person to accept the change ('ari approve work --contract --reason <text>') or restore .ari/tasks/work.md\",\"local\":\"<dir>/changed-contract-outside/.git/ari/local\",\"mainCheckout\":\"<dir>/changed-contract-outside\",\"requireTask\":false,\"root\":\"<dir>/changed-contract-outside\",\"state\":\"<dir>/changed-contract-outside/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/changed-contract-outside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/changed-contract-outside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -492,7 +492,7 @@ ok "{\"checked\":[\"docs/d.md\"],\"ok\":false,\"outside\":[\"docs/d.md\"],\"reas
 <dir>/changed-contract-outside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/changed-contract-outside git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 changed-contract-only openActiveWorkspace []
-ok "{\"drift\":\"the contract of task \\\"work\\\" changed after it was frozen; ask a person to accept the change ('ari approve work --contract --reason <text>') or restore .ari/tasks/work.md\",\"mainCheckout\":\"<dir>/changed-contract-only\",\"requireTask\":false,\"root\":\"<dir>/changed-contract-only\",\"state\":\"<dir>/changed-contract-only/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":\"the contract of task \\\"work\\\" changed after it was frozen; ask a person to accept the change ('ari approve work --contract --reason <text>') or restore .ari/tasks/work.md\",\"local\":\"<dir>/changed-contract-only/.git/ari/local\",\"mainCheckout\":\"<dir>/changed-contract-only\",\"requireTask\":false,\"root\":\"<dir>/changed-contract-only\",\"state\":\"<dir>/changed-contract-only/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/changed-contract-only git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/changed-contract-only git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -513,7 +513,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/changed-contract-only git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/changed-contract-only git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 contract-with-other-line-ends openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/contract-with-other-line-ends\",\"requireTask\":false,\"root\":\"<dir>/contract-with-other-line-ends\",\"state\":\"<dir>/contract-with-other-line-ends/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/contract-with-other-line-ends/.git/ari/local\",\"mainCheckout\":\"<dir>/contract-with-other-line-ends\",\"requireTask\":false,\"root\":\"<dir>/contract-with-other-line-ends\",\"state\":\"<dir>/contract-with-other-line-ends/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/contract-with-other-line-ends git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/contract-with-other-line-ends git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -564,7 +564,7 @@ refused "Task \"work\" has a contract but no record at .ari/tasks/work.json" | "
 <dir>/record-gone git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/record-gone git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 both-gone openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/both-gone\",\"requireTask\":false,\"root\":\"<dir>/both-gone\",\"state\":\"<dir>/both-gone/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/both-gone/.git/ari/local\",\"mainCheckout\":\"<dir>/both-gone\",\"requireTask\":false,\"root\":\"<dir>/both-gone\",\"state\":\"<dir>/both-gone/.git/ari\",\"task\":null}"
 
 <dir>/both-gone git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/both-gone git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -624,7 +624,7 @@ refused "Invalid active task pointer: since must be a string" | "Delete <dir>/br
 <dir>/broken-pointer git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/broken-pointer git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 empty-scope openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/empty-scope\",\"requireTask\":false,\"root\":\"<dir>/empty-scope\",\"state\":\"<dir>/empty-scope/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/empty-scope/.git/ari/local\",\"mainCheckout\":\"<dir>/empty-scope\",\"requireTask\":false,\"root\":\"<dir>/empty-scope\",\"state\":\"<dir>/empty-scope/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[],\"status\":\"active\"}}"
 
 <dir>/empty-scope git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/empty-scope git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -645,7 +645,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/empty-scope git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/empty-scope git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 worktree openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/worktree\",\"requireTask\":false,\"root\":\"<dir>/worktree\",\"state\":\"<dir>/worktree/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/worktree/.git/ari/local\",\"mainCheckout\":\"<dir>/worktree\",\"requireTask\":false,\"root\":\"<dir>/worktree\",\"state\":\"<dir>/worktree/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/worktree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/worktree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -666,7 +666,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/worktree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/worktree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 worktree-linked openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/worktree\",\"requireTask\":false,\"root\":\"<dir>/worktree-linked\",\"state\":\"<dir>/worktree/.git/worktrees/worktree-linked/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/worktree/.git/ari/local\",\"mainCheckout\":\"<dir>/worktree\",\"requireTask\":false,\"root\":\"<dir>/worktree-linked\",\"state\":\"<dir>/worktree/.git/worktrees/worktree-linked/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/worktree-linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/worktree-linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -687,7 +687,7 @@ ok "{\"checked\":[\"src/a.txt\"],\"ok\":true,\"outside\":[],\"reason\":null,\"st
 <dir>/worktree-linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/worktree-linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 status-draft openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/status-draft\",\"requireTask\":false,\"root\":\"<dir>/status-draft\",\"state\":\"<dir>/status-draft/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/status-draft/.git/ari/local\",\"mainCheckout\":\"<dir>/status-draft\",\"requireTask\":false,\"root\":\"<dir>/status-draft\",\"state\":\"<dir>/status-draft/.git/ari\",\"task\":null}"
 
 <dir>/status-draft git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/status-draft git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -702,7 +702,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/status-draft git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/status-draft git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 gone-draft openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/gone-draft\",\"requireTask\":false,\"root\":\"<dir>/gone-draft\",\"state\":\"<dir>/gone-draft/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/gone-draft/.git/ari/local\",\"mainCheckout\":\"<dir>/gone-draft\",\"requireTask\":false,\"root\":\"<dir>/gone-draft\",\"state\":\"<dir>/gone-draft/.git/ari\",\"task\":null}"
 
 <dir>/gone-draft git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/gone-draft git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -717,7 +717,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/gone-draft git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/gone-draft git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 status-ready openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/status-ready\",\"requireTask\":false,\"root\":\"<dir>/status-ready\",\"state\":\"<dir>/status-ready/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/status-ready/.git/ari/local\",\"mainCheckout\":\"<dir>/status-ready\",\"requireTask\":false,\"root\":\"<dir>/status-ready\",\"state\":\"<dir>/status-ready/.git/ari\",\"task\":null}"
 
 <dir>/status-ready git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/status-ready git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -732,7 +732,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/status-ready git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/status-ready git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 gone-ready openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/gone-ready\",\"requireTask\":false,\"root\":\"<dir>/gone-ready\",\"state\":\"<dir>/gone-ready/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/gone-ready/.git/ari/local\",\"mainCheckout\":\"<dir>/gone-ready\",\"requireTask\":false,\"root\":\"<dir>/gone-ready\",\"state\":\"<dir>/gone-ready/.git/ari\",\"task\":null}"
 
 <dir>/gone-ready git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/gone-ready git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -747,7 +747,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/gone-ready git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/gone-ready git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 status-blocked openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/status-blocked\",\"requireTask\":false,\"root\":\"<dir>/status-blocked\",\"state\":\"<dir>/status-blocked/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"blocked\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/status-blocked/.git/ari/local\",\"mainCheckout\":\"<dir>/status-blocked\",\"requireTask\":false,\"root\":\"<dir>/status-blocked\",\"state\":\"<dir>/status-blocked/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"blocked\"}}"
 
 <dir>/status-blocked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/status-blocked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -783,7 +783,7 @@ refused "the contract of the active task \"work\" is missing" | "Restore .ari/ta
 <dir>/gone-blocked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/gone-blocked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 status-done openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/status-done\",\"requireTask\":false,\"root\":\"<dir>/status-done\",\"state\":\"<dir>/status-done/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/status-done/.git/ari/local\",\"mainCheckout\":\"<dir>/status-done\",\"requireTask\":false,\"root\":\"<dir>/status-done\",\"state\":\"<dir>/status-done/.git/ari\",\"task\":null}"
 
 <dir>/status-done git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/status-done git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -798,7 +798,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/status-done git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/status-done git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 gone-done openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/gone-done\",\"requireTask\":false,\"root\":\"<dir>/gone-done\",\"state\":\"<dir>/gone-done/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/gone-done/.git/ari/local\",\"mainCheckout\":\"<dir>/gone-done\",\"requireTask\":false,\"root\":\"<dir>/gone-done\",\"state\":\"<dir>/gone-done/.git/ari\",\"task\":null}"
 
 <dir>/gone-done git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/gone-done git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -813,7 +813,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/gone-done git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/gone-done git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 no-base openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/no-base\",\"requireTask\":false,\"root\":\"<dir>/no-base\",\"state\":\"<dir>/no-base/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/no-base/.git/ari/local\",\"mainCheckout\":\"<dir>/no-base\",\"requireTask\":false,\"root\":\"<dir>/no-base\",\"state\":\"<dir>/no-base/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/no-base git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/no-base git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -840,7 +840,7 @@ ok "{\"checked\":[\"docs/d.md\"],\"ok\":false,\"outside\":[\"docs/d.md\"],\"reas
 <dir>/wrong-base git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/wrong-base git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 pack-sdlc openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/pack-sdlc\",\"requireTask\":false,\"root\":\"<dir>/pack-sdlc\",\"state\":\"<dir>/pack-sdlc/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/pack-sdlc/.git/ari/local\",\"mainCheckout\":\"<dir>/pack-sdlc\",\"requireTask\":false,\"root\":\"<dir>/pack-sdlc\",\"state\":\"<dir>/pack-sdlc/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/pack-sdlc git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/pack-sdlc git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -861,7 +861,7 @@ ok "{\"checked\":[\".ari/designs/work.svg\",\"docs/work.md\"],\"ok\":false,\"out
 <dir>/pack-sdlc git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/pack-sdlc git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 pack-unknown-pack openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/pack-unknown-pack\",\"requireTask\":false,\"root\":\"<dir>/pack-unknown-pack\",\"state\":\"<dir>/pack-unknown-pack/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/pack-unknown-pack/.git/ari/local\",\"mainCheckout\":\"<dir>/pack-unknown-pack\",\"requireTask\":false,\"root\":\"<dir>/pack-unknown-pack\",\"state\":\"<dir>/pack-unknown-pack/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/pack-unknown-pack git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/pack-unknown-pack git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -882,7 +882,7 @@ ok "{\"checked\":[\".ari/designs/work.svg\",\"docs/work.md\"],\"ok\":false,\"out
 <dir>/pack-unknown-pack git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/pack-unknown-pack git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 pack-own-pack openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/pack-own-pack\",\"requireTask\":false,\"root\":\"<dir>/pack-own-pack\",\"state\":\"<dir>/pack-own-pack/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/pack-own-pack/.git/ari/local\",\"mainCheckout\":\"<dir>/pack-own-pack\",\"requireTask\":false,\"root\":\"<dir>/pack-own-pack\",\"state\":\"<dir>/pack-own-pack/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/pack-own-pack git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/pack-own-pack git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -903,7 +903,7 @@ ok "{\"checked\":[\"docs/work.md\"],\"ok\":false,\"outside\":[\"docs/work.md\"],
 <dir>/pack-own-pack git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/pack-own-pack git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 pack-broken-pack openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/pack-broken-pack\",\"requireTask\":false,\"root\":\"<dir>/pack-broken-pack\",\"state\":\"<dir>/pack-broken-pack/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
+ok "{\"drift\":null,\"local\":\"<dir>/pack-broken-pack/.git/ari/local\",\"mainCheckout\":\"<dir>/pack-broken-pack\",\"requireTask\":false,\"root\":\"<dir>/pack-broken-pack\",\"state\":\"<dir>/pack-broken-pack/.git/ari\",\"task\":{\"id\":\"work\",\"scope\":[\"src/**\"],\"status\":\"active\"}}"
 
 <dir>/pack-broken-pack git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/pack-broken-pack git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -924,7 +924,7 @@ ok "{\"checked\":[\".ari/designs/work.svg\",\"docs/work.md\"],\"ok\":false,\"out
 <dir>/pack-broken-pack git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/pack-broken-pack git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 required-clean openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/required-clean\",\"requireTask\":true,\"root\":\"<dir>/required-clean\",\"state\":\"<dir>/required-clean/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/required-clean/.git/ari/local\",\"mainCheckout\":\"<dir>/required-clean\",\"requireTask\":true,\"root\":\"<dir>/required-clean\",\"state\":\"<dir>/required-clean/.git/ari\",\"task\":null}"
 
 <dir>/required-clean git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/required-clean git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -940,7 +940,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/required-clean git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/required-clean git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 required-unstaged openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/required-unstaged\",\"requireTask\":true,\"root\":\"<dir>/required-unstaged\",\"state\":\"<dir>/required-unstaged/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/required-unstaged/.git/ari/local\",\"mainCheckout\":\"<dir>/required-unstaged\",\"requireTask\":true,\"root\":\"<dir>/required-unstaged\",\"state\":\"<dir>/required-unstaged/.git/ari\",\"task\":null}"
 
 <dir>/required-unstaged git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/required-unstaged git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -956,7 +956,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/required-unstaged git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/required-unstaged git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 required-staged openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/required-staged\",\"requireTask\":true,\"root\":\"<dir>/required-staged\",\"state\":\"<dir>/required-staged/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/required-staged/.git/ari/local\",\"mainCheckout\":\"<dir>/required-staged\",\"requireTask\":true,\"root\":\"<dir>/required-staged\",\"state\":\"<dir>/required-staged/.git/ari\",\"task\":null}"
 
 <dir>/required-staged git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/required-staged git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -972,7 +972,7 @@ ok "{\"checked\":[],\"ok\":false,\"outside\":[],\"reason\":\"config.requireTask 
 <dir>/required-staged git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/required-staged git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 required-ari-only openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/required-ari-only\",\"requireTask\":true,\"root\":\"<dir>/required-ari-only\",\"state\":\"<dir>/required-ari-only/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/required-ari-only/.git/ari/local\",\"mainCheckout\":\"<dir>/required-ari-only\",\"requireTask\":true,\"root\":\"<dir>/required-ari-only\",\"state\":\"<dir>/required-ari-only/.git/ari\",\"task\":null}"
 
 <dir>/required-ari-only git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/required-ari-only git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -988,7 +988,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/required-ari-only git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/required-ari-only git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 required-draft openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/required-draft\",\"requireTask\":true,\"root\":\"<dir>/required-draft\",\"state\":\"<dir>/required-draft/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/required-draft/.git/ari/local\",\"mainCheckout\":\"<dir>/required-draft\",\"requireTask\":true,\"root\":\"<dir>/required-draft\",\"state\":\"<dir>/required-draft/.git/ari\",\"task\":null}"
 
 <dir>/required-draft git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/required-draft git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1005,7 +1005,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/required-draft git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 <dir>/required-draft git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.json> |
 finishing openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing\",\"requireTask\":true,\"root\":\"<dir>/finishing\",\"state\":\"<dir>/finishing/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing\",\"requireTask\":true,\"root\":\"<dir>/finishing\",\"state\":\"<dir>/finishing/.git/ari\",\"task\":null}"
 
 <dir>/finishing git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1024,7 +1024,7 @@ ok "{\"checked\":[\"src/a.txt\"],\"ok\":true,\"outside\":[],\"reason\":null,\"st
 <dir>/finishing git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.md> |
 <dir>/finishing git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <HEAD:.ari/tasks/work.json> |
 finishing-stray openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-stray\",\"requireTask\":true,\"root\":\"<dir>/finishing-stray\",\"state\":\"<dir>/finishing-stray/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-stray/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-stray\",\"requireTask\":true,\"root\":\"<dir>/finishing-stray\",\"state\":\"<dir>/finishing-stray/.git/ari\",\"task\":null}"
 
 <dir>/finishing-stray git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-stray git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1043,7 +1043,7 @@ ok "{\"checked\":[\".ari/sneaky.ts\",\"docs/d.md\",\"src/a.txt\"],\"ok\":false,\
 <dir>/finishing-stray git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.md> |
 <dir>/finishing-stray git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <HEAD:.ari/tasks/work.json> |
 finishing-unstaged-stray openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-unstaged-stray\",\"requireTask\":true,\"root\":\"<dir>/finishing-unstaged-stray\",\"state\":\"<dir>/finishing-unstaged-stray/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-unstaged-stray/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-unstaged-stray\",\"requireTask\":true,\"root\":\"<dir>/finishing-unstaged-stray\",\"state\":\"<dir>/finishing-unstaged-stray/.git/ari\",\"task\":null}"
 
 <dir>/finishing-unstaged-stray git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-unstaged-stray git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1062,7 +1062,7 @@ ok "{\"checked\":[\"src/a.txt\"],\"ok\":true,\"outside\":[],\"reason\":null,\"st
 <dir>/finishing-unstaged-stray git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.md> |
 <dir>/finishing-unstaged-stray git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <HEAD:.ari/tasks/work.json> |
 finishing-new-task openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-new-task\",\"requireTask\":true,\"root\":\"<dir>/finishing-new-task\",\"state\":\"<dir>/finishing-new-task/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-new-task/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-new-task\",\"requireTask\":true,\"root\":\"<dir>/finishing-new-task\",\"state\":\"<dir>/finishing-new-task/.git/ari\",\"task\":null}"
 
 <dir>/finishing-new-task git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-new-task git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1081,7 +1081,7 @@ ok "{\"checked\":[\"src/a.txt\"],\"ok\":true,\"outside\":[],\"reason\":null,\"st
 <dir>/finishing-new-task git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.md> |
 <dir>/finishing-new-task git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <HEAD:.ari/tasks/work.json> |
 finishing-two openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-two\",\"requireTask\":true,\"root\":\"<dir>/finishing-two\",\"state\":\"<dir>/finishing-two/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-two/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-two\",\"requireTask\":true,\"root\":\"<dir>/finishing-two\",\"state\":\"<dir>/finishing-two/.git/ari\",\"task\":null}"
 
 <dir>/finishing-two git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-two git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1097,7 +1097,7 @@ ok "{\"checked\":[],\"ok\":false,\"outside\":[],\"reason\":\"config.requireTask 
 <dir>/finishing-two git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-two git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 finishing-again openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-again\",\"requireTask\":true,\"root\":\"<dir>/finishing-again\",\"state\":\"<dir>/finishing-again/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-again/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-again\",\"requireTask\":true,\"root\":\"<dir>/finishing-again\",\"state\":\"<dir>/finishing-again/.git/ari\",\"task\":null}"
 
 <dir>/finishing-again git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-again git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1115,7 +1115,7 @@ ok "{\"checked\":[],\"ok\":false,\"outside\":[],\"reason\":\"config.requireTask 
 <dir>/finishing-again git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.json> |
 <dir>/finishing-again git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <HEAD:.ari/tasks/work.json> |
 finishing-without-contract openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-without-contract\",\"requireTask\":true,\"root\":\"<dir>/finishing-without-contract\",\"state\":\"<dir>/finishing-without-contract/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-without-contract/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-without-contract\",\"requireTask\":true,\"root\":\"<dir>/finishing-without-contract\",\"state\":\"<dir>/finishing-without-contract/.git/ari\",\"task\":null}"
 
 <dir>/finishing-without-contract git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-without-contract git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1134,7 +1134,7 @@ ok "{\"checked\":[],\"ok\":false,\"outside\":[],\"reason\":\"config.requireTask 
 <dir>/finishing-without-contract git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.md> |
 <dir>/finishing-without-contract git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <HEAD:.ari/tasks/work.json> |
 finishing-broken-contract openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-broken-contract\",\"requireTask\":true,\"root\":\"<dir>/finishing-broken-contract\",\"state\":\"<dir>/finishing-broken-contract/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-broken-contract/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-broken-contract\",\"requireTask\":true,\"root\":\"<dir>/finishing-broken-contract\",\"state\":\"<dir>/finishing-broken-contract/.git/ari\",\"task\":null}"
 
 <dir>/finishing-broken-contract git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-broken-contract git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1153,7 +1153,7 @@ refused "Invalid contract \"work\": the file must start with a \"---\" line that
 <dir>/finishing-broken-contract git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.md> |
 <dir>/finishing-broken-contract git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <HEAD:.ari/tasks/work.json> |
 finishing-broken-record openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-broken-record\",\"requireTask\":true,\"root\":\"<dir>/finishing-broken-record\",\"state\":\"<dir>/finishing-broken-record/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-broken-record/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-broken-record\",\"requireTask\":true,\"root\":\"<dir>/finishing-broken-record\",\"state\":\"<dir>/finishing-broken-record/.git/ari\",\"task\":null}"
 
 <dir>/finishing-broken-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-broken-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1170,7 +1170,7 @@ ok "{\"checked\":[],\"ok\":false,\"outside\":[],\"reason\":\"config.requireTask 
 <dir>/finishing-broken-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 <dir>/finishing-broken-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.json> |
 finishing-other-record openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-other-record\",\"requireTask\":true,\"root\":\"<dir>/finishing-other-record\",\"state\":\"<dir>/finishing-other-record/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-other-record/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-other-record\",\"requireTask\":true,\"root\":\"<dir>/finishing-other-record\",\"state\":\"<dir>/finishing-other-record/.git/ari\",\"task\":null}"
 
 <dir>/finishing-other-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-other-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1187,7 +1187,7 @@ ok "{\"checked\":[],\"ok\":false,\"outside\":[],\"reason\":\"config.requireTask 
 <dir>/finishing-other-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 <dir>/finishing-other-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.json> |
 finishing-null-record openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-null-record\",\"requireTask\":true,\"root\":\"<dir>/finishing-null-record\",\"state\":\"<dir>/finishing-null-record/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-null-record/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-null-record\",\"requireTask\":true,\"root\":\"<dir>/finishing-null-record\",\"state\":\"<dir>/finishing-null-record/.git/ari\",\"task\":null}"
 
 <dir>/finishing-null-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-null-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1204,7 +1204,7 @@ ok "{\"checked\":[],\"ok\":false,\"outside\":[],\"reason\":\"config.requireTask 
 <dir>/finishing-null-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 <dir>/finishing-null-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.json> |
 finishing-minimal-record openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-minimal-record\",\"requireTask\":true,\"root\":\"<dir>/finishing-minimal-record\",\"state\":\"<dir>/finishing-minimal-record/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-minimal-record/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-minimal-record\",\"requireTask\":true,\"root\":\"<dir>/finishing-minimal-record\",\"state\":\"<dir>/finishing-minimal-record/.git/ari\",\"task\":null}"
 
 <dir>/finishing-minimal-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-minimal-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1223,7 +1223,7 @@ ok "{\"checked\":[\"src/a.txt\"],\"ok\":true,\"outside\":[],\"reason\":null,\"st
 <dir>/finishing-minimal-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.md> |
 <dir>/finishing-minimal-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <HEAD:.ari/tasks/work.json> |
 finishing-odd-name openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-odd-name\",\"requireTask\":true,\"root\":\"<dir>/finishing-odd-name\",\"state\":\"<dir>/finishing-odd-name/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-odd-name/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-odd-name\",\"requireTask\":true,\"root\":\"<dir>/finishing-odd-name\",\"state\":\"<dir>/finishing-odd-name/.git/ari\",\"task\":null}"
 
 <dir>/finishing-odd-name git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-odd-name git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1239,7 +1239,7 @@ ok "{\"checked\":[],\"ok\":false,\"outside\":[],\"reason\":\"config.requireTask 
 <dir>/finishing-odd-name git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-odd-name git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 finishing-deleted-record openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-deleted-record\",\"requireTask\":true,\"root\":\"<dir>/finishing-deleted-record\",\"state\":\"<dir>/finishing-deleted-record/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-deleted-record/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-deleted-record\",\"requireTask\":true,\"root\":\"<dir>/finishing-deleted-record\",\"state\":\"<dir>/finishing-deleted-record/.git/ari\",\"task\":null}"
 
 <dir>/finishing-deleted-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-deleted-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1256,7 +1256,7 @@ ok "{\"checked\":[],\"ok\":false,\"outside\":[],\"reason\":\"config.requireTask 
 <dir>/finishing-deleted-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 <dir>/finishing-deleted-record git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <:.ari/tasks/work.json> |
 finishing-first-commit openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-first-commit\",\"requireTask\":true,\"root\":\"<dir>/finishing-first-commit\",\"state\":\"<dir>/finishing-first-commit/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-first-commit/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-first-commit\",\"requireTask\":true,\"root\":\"<dir>/finishing-first-commit\",\"state\":\"<dir>/finishing-first-commit/.git/ari\",\"task\":null}"
 
 <dir>/finishing-first-commit git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-first-commit git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
@@ -1272,7 +1272,7 @@ ok "{\"checked\":[],\"ok\":true,\"outside\":[],\"reason\":null,\"staged\":true,\
 <dir>/finishing-first-commit git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-first-commit git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |
 finishing-unborn openActiveWorkspace []
-ok "{\"drift\":null,\"mainCheckout\":\"<dir>/finishing-unborn\",\"requireTask\":true,\"root\":\"<dir>/finishing-unborn\",\"state\":\"<dir>/finishing-unborn/.git/ari\",\"task\":null}"
+ok "{\"drift\":null,\"local\":\"<dir>/finishing-unborn/.git/ari/local\",\"mainCheckout\":\"<dir>/finishing-unborn\",\"requireTask\":true,\"root\":\"<dir>/finishing-unborn\",\"state\":\"<dir>/finishing-unborn/.git/ari\",\"task\":null}"
 
 <dir>/finishing-unborn git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-common-dir> |
 <dir>/finishing-unborn git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <ari> |

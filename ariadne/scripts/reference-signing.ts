@@ -64,7 +64,9 @@ function replaced(path: string, words: string[]): void {
 }
 
 async function acts(): Promise<Record<string, Act>> {
-  const { contractAt, incarnationOf, recordAt, recordVersions } = await loadSource("services/verify/record-history.ts");
+  const { contractAt, incarnationOf, recordAt, recordVersions, sameIncarnation } = await loadSource(
+    "services/verify/record-history.ts",
+  );
   const { countedApprovals, requireSignedDecisions } = await loadSource("services/decisions/local-check.ts");
   const { decisionPolicy } = await loadSource("services/decisions/policy.ts");
   const { decisionSigner, sealDecision, signedDecision } = await loadSource("services/decisions/recording.ts");
@@ -149,6 +151,7 @@ async function acts(): Promise<Record<string, Act>> {
     },
     replace: ([path = "", ...words]) => replaced(path, words),
     required: ([place, id]) => requireSignedDecisions(local(place, id)),
+    same: async ([place, rev, id]) => sameIncarnation(await recordAt(at(place), rev, id), local(place, id).record),
     setup: async ([place]) => signingSetup(at(place)),
     sh: (words) => shell(words.join(" ")),
     "sign-message": async ([place, namespace, subject, ...words]) =>

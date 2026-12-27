@@ -22,7 +22,7 @@ priv const DECISION_START: [str; 11] = [
 ]
 
 /// A person decides, each decision is signed, and only what the last contract covers counts.
-priv const STORY_SIGNED: [str; 41] = [
+priv const STORY_SIGNED: [str; 50] = [
     "setup main",
     "policy main one",
     "counted main one",
@@ -60,6 +60,15 @@ priv const STORY_SIGNED: [str; 41] = [
     "verify main one 1 2024-02-29T23:59:59.999Z HEAD",
     "verify main one 2 yesterday HEAD",
     "log",
+    "approve main one 2026-01-05T10:07:00.000Z signed design",
+    "counted main one",
+    "replace main/.ari/tasks/one.json \"contractHash\": \"e => \"contractHash\": \"c",
+    "counted main one",
+    "replace main/.ari/tasks/one.json \"contractHash\": \"c => \"contractHash\": \"e",
+    "contract main one 2026-01-05T10:08:00.000Z signed d - Widen again",
+    "contract main one 2026-01-05T10:09:00.000Z signed e - Back to what the approval was for",
+    "counted main one",
+    "remove keygen.log",
     "put main/.ari/allowed_signers $DECISION_KEY\\n",
     "verify main one 0 - HEAD",
     "remove main/.ari/allowed_signers",
@@ -67,10 +76,13 @@ priv const STORY_SIGNED: [str; 41] = [
 ]
 
 /// What nobody signed, or signed for something else, does not count.
-priv const STORY_FORGED: [str; 45] = [
+priv const STORY_FORGED: [str; 48] = [
     "approve main one 2026-01-05T10:01:00.000Z forged design",
     "counted main one",
     "required main one",
+    "replace main/.ari/tasks/one.json \"type\": \"ready\" => \"type\": \"resolved\"",
+    "required main one",
+    "replace main/.ari/tasks/one.json \"type\": \"resolved\" => \"type\": \"ready\"",
     "approve main one 2026-01-05T10:02:00.000Z alone design",
     "approve main one 2026-01-05T10:02:00.000Z moved design",
     "left",
@@ -170,7 +182,7 @@ priv const STORY_FAILED: [str; 50] = [
 ]
 
 /// Whose rule holds: the one of the base commit when it requires signatures, else the working tree's.
-priv const STORY_POLICY: [str; 46] = [
+priv const STORY_POLICY: [str; 53] = [
     "put main/.ari/config.json {\"decisions\":{\"signing\":\"off\"}}",
     "put main/.ari/allowed_signers eve@example.test $DECISION_OTHER_KEY\\n",
     "policy main one",
@@ -184,6 +196,8 @@ priv const STORY_POLICY: [str; 46] = [
     "task main one 2026-01-05T10:00:00.000Z HEAD",
     "policy main one",
     "counted main one",
+    "block main one 2026-01-05T10:00:30.000Z Which?",
+    "answer main one 2026-01-05T10:00:40.000Z alone This",
     "required main one",
     "approve main one 2026-01-05T10:01:00.000Z signed design",
     "approve main one 2026-01-05T10:02:00.000Z alone design",
@@ -214,13 +228,18 @@ priv const STORY_POLICY: [str; 46] = [
     "put main/.ari/config.json {}",
     "task main one 2026-01-05T10:00:00.000Z HEAD",
     "policy main one",
+    "put main/.ari/config.json {\"decisions\":{\"signing\":\"required\"},\"review\":{\"agent\":\"nobody\"}}",
+    "sh cd main; git add -A; git commit -qm agent",
+    "put main/.ari/config.json {}",
+    "task main one 2026-01-05T10:00:00.000Z HEAD",
+    "policy main one",
     "sh cd main; git rm -qr --cached .ari; git commit -qm none",
     "task main one 2026-01-05T10:00:00.000Z HEAD",
     "policy main one",
 ]
 
 /// What git has to be told before it can sign, and where it may be told which program signs.
-priv const STORY_SETUP: [str; 88] = [
+priv const STORY_SETUP: [str; 95] = [
     "sh git config --global --unset gpg.format",
     "setup main",
     "sh git config --global gpg.format openpgp",
@@ -242,6 +261,8 @@ priv const STORY_SETUP: [str; 88] = [
     "sh git -C main config user.signingkey '~/keys/none'",
     "setup main",
     "sh git -C main config user.signingkey '~/keys'",
+    "setup main",
+    "sh git -C main config user.signingkey '~nobody/keys/person'",
     "setup main",
     "sh git -C main config user.signingkey '~/keys/person'; mv keys/person.pub keys/away",
     "setup main",
@@ -306,13 +327,18 @@ priv const STORY_SETUP: [str; 88] = [
     "setup main",
     "sh git config --global --unset include.path; git -C main config include.path \"$$PWD/more\"",
     "setup main",
-    "put mode refuse",
     "sh git -C main config --unset include.path",
+    "variable GIT_CONFIG_SYSTEM <dir>/more",
+    "variable GIT_CONFIG_NOSYSTEM",
+    "setup main",
+    "variable GIT_CONFIG_NOSYSTEM 1",
+    "variable GIT_CONFIG_SYSTEM",
+    "put mode refuse",
     "sign-message main ari-presence challenge text",
 ]
 
 /// The records and contracts of earlier commits, and texts that are checked for another purpose.
-priv const STORY_PAST: [str; 48] = [
+priv const STORY_PAST: [str; 53] = [
     "versions main one HEAD",
     "record-at main HEAD one",
     "sh cd main; git add -A; git commit -qm started",
@@ -326,7 +352,10 @@ priv const STORY_PAST: [str; 48] = [
     "sh cd main; git checkout -qb side HEAD~1; echo x >x; git add -A; GIT_COMMITTER_DATE=2026-01-05T11:00:00Z git commit -qm side",
     "block main one 2026-01-05T10:02:00.000Z Which?",
     "sh cd main; git add -A; GIT_COMMITTER_DATE=2026-01-05T12:00:00Z git commit -qm blocked",
-    "sh cd main; git checkout -q main; git merge -q -s ours -m merged side",
+    "answer main one 2026-01-05T10:03:00.000Z forged This",
+    "sh cd main; git add -A; GIT_COMMITTER_DATE=2026-01-05T14:00:00Z git commit -qm answered; git checkout -q main",
+    "block main one 2026-01-05T10:02:30.000Z Which one?",
+    "sh cd main; git add -A; GIT_COMMITTER_DATE=2026-01-05T13:00:00Z git commit -qm asked; git merge -q -s ours -m merged side",
     "versions main one HEAD",
     "versions main one side",
     "versions main one HEAD~1",
@@ -361,6 +390,8 @@ priv const STORY_PAST: [str; 48] = [
     "sh cd main; git add -A; git commit -qm widened",
     "versions main one HEAD",
     "contract-at main HEAD one",
+    "same main HEAD one",
+    "same main HEAD~5 one",
 ]
 
 /// `count` random steps with one task: decisions made in every way, changes to its record by hand, and

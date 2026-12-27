@@ -148,7 +148,7 @@ priv fn shown_workspace(w: ActiveWorkspace) -> std.json.Value {
     let task: std.json.Value = .Null
     if w.task is .Some(t) { task = js_object([("id", clikit.str_json(t.contract.id)), ("scope", texts_json(t.contract.scope)), ("status", clikit.str_json(name_of(TASK_STATUSES, t.record.status)))]) }
     js_object([
-        ("drift", clikit.opt_json(w.drift)), ("mainCheckout", clikit.str_json(w.main_checkout)), ("requireTask", .Bool(w.config.require_task)), ("root", clikit.str_json(w.root)),
+        ("drift", clikit.opt_json(w.drift)), ("local", clikit.str_json(w.local)), ("mainCheckout", clikit.str_json(w.main_checkout)), ("requireTask", .Bool(w.config.require_task)), ("root", clikit.str_json(w.root)),
         ("state", clikit.str_json(w.state)), ("task", task),
     ])
 }

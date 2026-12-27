@@ -55,7 +55,7 @@ priv fn candidate_json(candidate: ArgusCandidate) -> std.json.Value {
     js_object(members)
 }
 
-priv fn candidates_json(candidates: [ArgusCandidate]) -> std.json.Value {
+priv fn argus_candidates_json(candidates: [ArgusCandidate]) -> std.json.Value {
     let out: Vec<std.json.Value> = []
     for candidate in candidates { out.push(candidate_json(candidate)) }
     js_list(out)
@@ -68,7 +68,7 @@ priv fn argus_reading_json(reading: ArgusReading) -> std.json.Value {
         .Report(report) => {
             let counts = members_json([("blocked", count_json(report.counts.blocked)), ("checked", count_json(report.counts.checked)), ("pending", count_json(report.counts.pending))])
             let snapshot: std.json.Value = if report.snapshot is .Some(kept) { members_json([("id", clikit.str_json(kept.id)), ("verdictFile", clikit.str_json(kept.verdict_file))]) } else { .Null }
-            members_json([("candidates", candidates_json(report.candidates)), ("counts", counts), ("kind", clikit.str_json("report")), ("root", clikit.str_json(report.root)), ("skipped", texts_json(report.skipped)), ("snapshot", snapshot)])
+            members_json([("candidates", argus_candidates_json(report.candidates)), ("counts", counts), ("kind", clikit.str_json("report")), ("root", clikit.str_json(report.root)), ("skipped", texts_json(report.skipped)), ("snapshot", snapshot)])
         },
     }
 }
@@ -178,7 +178,7 @@ test "review: the prompt lists the candidates of argus as in TypeScript" {
             for _ in 0..count {
                 let candidates = thrown_candidates(mut g, 9)
                 let max_bytes = 300 + g.below(3_500)
-                asked.push(members_json([("candidates", candidates_json(candidates)), ("maxBytes", count_json(max_bytes))]))
+                asked.push(members_json([("candidates", argus_candidates_json(candidates)), ("maxBytes", count_json(max_bytes))]))
                 own.push(compact_json(section_json(argus_section(candidates, max_bytes))))
             }
             compare_lines(mut r, t.path(), title, "argus-sections", asked, own)?

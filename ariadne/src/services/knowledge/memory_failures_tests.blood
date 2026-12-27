@@ -37,7 +37,7 @@ priv struct Meanwhile {
     to: str
 }
 
-priv layer Interrupts.Beside(other: Meanwhile): Interrupts needs { std.sys.Fs } {
+pub layer Interrupts.Beside(other: Meanwhile): Interrupts needs { std.sys.Fs } {
     fn wait(limit_ns: u64) -> Option<Interruption> {
         if limit_ns == LOCK_POLL_MS * NS_PER_MS && exists_at(other.from) {
             std.sys.Fs.rename(other.from, other.to) ?? ()

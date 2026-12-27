@@ -1,0 +1,54 @@
+namespace ariadne
+
+/// An entry that recent tasks used and that would be lost.
+@derive(std.Eq, std.Show)
+priv struct RehearsalProblem {
+    entry: str
+    tasks: Vec<str>
+}
+
+/// `rehearse`: which entries that `tasks` used are active now, or replaced by an active one, and would no
+/// longer be after `proposal`.
+priv fn rehearse(proposal: Proposal, entries: Map<str, KnowledgeEntry>, tasks: [FinishedTask]) -> Vec<RehearsalProblem> {
+    let after = after_proposal(proposal, entries)
+    let (replaced_before, replaced_after) = (replacements(entries), replacements(after))
+    let lost: Map<str, Vec<str>> = Map.new()
+    for task in tasks {
+        for id in task.used {
+            if !has_survivor(id, entries, replaced_before) || has_survivor(id, after, replaced_after) { continue }
+            let using = lost.get_cloned(id) ?? []
+            using.push(task.id.clone())
+            lost.insert(id.clone(), using)
+        }
+    }
+    let out: Vec<RehearsalProblem> = []
+    for i in 0..lost.len() { out.push(RehearsalProblem { entry: lost.keys_view()[i].clone(), tasks: lost.values_view()[i].clone() }) }
+    out.sort_by { a, b => utf16_cmp(a.entry, b.entry) }
+    out
+}
+
+/// `rehearsalMessage`.
+priv fn rehearsal_message(problem: RehearsalProblem) -> str {
+    let tasks: Vec<str> = []
+    for task in problem.tasks { tasks.push("\"$task\"") }
+    let noun = if tasks.len() == 1 { "task" } else { "tasks" }
+    "\"${problem.entry}\" would no longer be active or replaced by an active entry, but $noun ${std.text.join(tasks, ", ")} used it"
+}
+
+/// `afterProposal`: `entries` as `proposal` would leave them. A new entry has no id yet and gets one that no
+/// file can have.
+priv fn after_proposal(proposal: Proposal, entries: Map<str, KnowledgeEntry>) -> Map<str, KnowledgeEntry> {
+    let after = entries.clone()
+    for i in 0..proposal.merges.len() {
+        let merge = proposal.merges[i]
+        let id = "(merged entry $i)"
+        after.insert(id.clone(), entry_from(merge.entry, id, EntryOrigin { created: "", supersedes: merge.replace.clone() }))
+        for replaced in merge.replace { retire_if_known(mut after, replaced, .Some(id.clone())) }
+    }
+    for id in proposal.archive { retire_if_known(mut after, id, .None) }
+    after
+}
+
+priv fn retire_if_known(mut entries: Map<str, KnowledgeEntry>, id: str, superseded_by: Option<str>) {
+    if entries.get_cloned(id) is .Some(entry) { entries.insert(id.clone(), archived_entry(entry, superseded_by)) }
+}

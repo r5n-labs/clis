@@ -10,6 +10,7 @@ import { hookQueries } from "./reference-hooks";
 import { journalQueries } from "./reference-journal";
 import { type Query, query } from "./reference-kit";
 import { lockQueries } from "./reference-locks";
+import { managedQueries } from "./reference-managed";
 import { markdownQueries } from "./reference-markdown";
 import { memoryQueries } from "./reference-memory";
 import { noteQueries } from "./reference-note";
@@ -24,6 +25,7 @@ import { searchQueries } from "./reference-search";
 import { settingsQueries } from "./reference-settings";
 import { shellQueries } from "./reference-shell";
 import { signingQueries } from "./reference-signing";
+import { sleepQueries } from "./reference-sleep";
 import { spellingQueries } from "./reference-spelling";
 import { storeQueries } from "./reference-store";
 import { textQueries } from "./reference-text";
@@ -45,6 +47,7 @@ const queries: Record<string, Query> = {
   ...hookQueries,
   ...journalQueries,
   ...lockQueries,
+  ...managedQueries,
   ...markdownQueries,
   ...memoryQueries,
   ...noteQueries,
@@ -59,6 +62,7 @@ const queries: Record<string, Query> = {
   ...settingsQueries,
   ...shellQueries,
   ...signingQueries,
+  ...sleepQueries,
   ...spellingQueries,
   ...storeQueries,
   ...textQueries,

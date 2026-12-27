@@ -34,7 +34,7 @@ test "review: a reviewer may answer the same candidates of argus as in TypeScrip
                 for i in 0..g.below(6) { candidates.push(ArgusCandidate { review_id: REVIEW_HASHES[g.below(REVIEW_HASHES.len)].clone(), path: "p$i", line: 1.0, target: "t", question: "q", answer: "a", confidence: 0.5 }) }
                 let snapshot = ArgusSnapshot { id: "s", verdict_file: std.path.join(dir, place) }
                 let included = g.below(6)
-                asked.push(members_json([("candidates", candidates_json(candidates)), ("included", count_json(included)), ("snapshot", members_json([("id", clikit.str_json(snapshot.id)), ("verdictFile", clikit.str_json(snapshot.verdict_file))]))]))
+                asked.push(members_json([("candidates", argus_candidates_json(candidates)), ("included", count_json(included)), ("snapshot", members_json([("id", clikit.str_json(snapshot.id)), ("verdictFile", clikit.str_json(snapshot.verdict_file))]))]))
                 own.push(match try read_offer(snapshot, candidates, location) {
                     .Ok(read) => compact_json(list_json([offered_json(read), pairs_json(offered_ids(read.candidates, included))])),
                     .Err(e) => js_string(e.why),
@@ -48,7 +48,7 @@ test "review: a reviewer may answer the same candidates of argus as in TypeScrip
 
 priv fn offered_json(read: ArgusOffered) -> std.json.Value {
     let offer = members_json([("configPath", clikit.str_json(read.offer.config_path)), ("promptVersion", clikit.str_json(read.offer.prompt_version)), ("reviewIds", texts_json(read.offer.review_ids)), ("snapshotId", clikit.str_json(read.offer.snapshot_id))])
-    members_json([("candidates", candidates_json(read.candidates)), ("offer", offer)])
+    members_json([("candidates", argus_candidates_json(read.candidates)), ("offer", offer)])
 }
 
 priv fn pairs_json(pairs: Map<str, str>) -> std.json.Value {

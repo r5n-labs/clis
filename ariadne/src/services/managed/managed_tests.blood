@@ -1,0 +1,336 @@
+namespace ariadne
+
+priv const LIVE_MANAGED_STORIES: u64 = 60
+priv const MANAGED_STORY_STEPS: u64 = 40
+/// The commands of hooks that the thrown settings hold: ones of ari, old and new, and ones that only look like
+/// it. `<agent>` stands for an agent.
+priv const HOOK_COMMANDS: [str; 14] = [
+    "ari hook <agent> before-shell", "ari hook <agent> stop", "ari hook <agent> session-start", "ari hook <agent> gone-event", "ari hook <agent>", "ari hooks <agent> stop", " ari hook <agent> stop",
+    "command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook <agent> session-start", "sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook <agent> session-start'",
+    "ARI_HOOK_SCOPE=user exec ari hook <agent> old", "./guard.sh", "echo // mine", "ari hook other stop", "",
+]
+priv const HOOK_EVENT_NAMES: [str; 10] = ["PreToolUse", "SessionStart", "Stop", "BeforeTool", "sessionStart", "beforeShellExecution", "preToolUse", "Mine", "7", "__proto__"]
+priv const MANAGED_EDITS: [(str, str); 12] = [
+    ("{", "{ // mine\n"), ("{", "{\"mine\": 1.0,"), ("\"timeout\"", "\"timeOut\""), ("\"type\"", "\"type\" /* t */ "), ("[", "[ {\"command\":\"./x\"}, "), ("false", "true"), ("autoMemoryEnabled", "autoMemory"),
+    ("before-shell", "before-shell "), ("\n", "\r\n"), ("}", ""), ("\"hooks\"", "\"Hooks\""), ("session-start", "session-stop"),
+]
+priv const VIEW_NAMES: [str; 4] = ["disk", "links", "overlay", "canonical"]
+
+/// A step with one text.
+priv fn plain_step(name: str, first: str) -> std.json.Value {
+    js_list([clikit.str_json(name), clikit.str_json(first)])
+}
+
+/// A step with a path and the text that belongs there.
+priv fn text_step(name: str, path: str, text: str) -> std.json.Value {
+    js_list([clikit.str_json(name), clikit.str_json(path), clikit.str_json(text)])
+}
+
+/// A step that puts `to` in the place of the first `from` in the file `path`.
+priv fn edit_step(path: str, from: str, to: str) -> std.json.Value {
+    js_list([clikit.str_json("edit"), clikit.str_json(path), clikit.str_json(from), clikit.str_json(to)])
+}
+
+/// A step that removes something through the view `view`.
+priv fn removal_step(name: str, agent: str, view: str, forget: bool) -> std.json.Value {
+    js_list([clikit.str_json(name), clikit.str_json(agent), clikit.str_json(view), .Bool(forget)])
+}
+
+/// The settings file of `agent`, below the root of a story: the one of the project or the one of the user.
+priv fn settings_place(agent: HookAgent, user: bool) -> str {
+    if !user { return "$TEST_PROJECT/${adapter_of(agent).file}" }
+    let file = match agent {
+        .Claude => ".claude/settings.json",
+        .Codex => ".codex/hooks.json",
+        .Gemini => ".gemini/settings.json",
+        .Cursor => ".cursor/hooks.json",
+        .Copilot => ".copilot/hooks/ari.json",
+    }
+    "$TEST_HOME/$file"
+}
+
+/// A handler that runs one of `HOOK_COMMANDS`.
+priv fn thrown_handler(mut g: std.rand.Rng, agent: str) -> std.json.Value {
+    let command = HOOK_COMMANDS[g.below(HOOK_COMMANDS.len)].replace("<agent>", agent)
+    let key = ["command", "command", "command", "bash", "powershell", "note"][g.below(6)]
+    let members: Vec<(str, std.json.Value)> = [(key.clone(), clikit.str_json(command))]
+    if g.below(2) == 0 { members.push(("type", clikit.str_json("command"))) }
+    if g.below(4) == 0 { members.push(("timeout", count_json(g.below(90)))) }
+    js_object(members)
+}
+
+/// Settings with hooks of others and of ari, in the layout of either kind of agent.
+priv fn thrown_hook_settings(mut g: std.rand.Rng, agent: str) -> std.json.Value {
+    let events: Vec<(str, std.json.Value)> = []
+    for _ in 0..g.below(4) {
+        let name = HOOK_EVENT_NAMES[g.below(HOOK_EVENT_NAMES.len)].clone()
+        if events.any({ entry => entry.0 == name }) { continue }
+        let entries: Vec<std.json.Value> = []
+        for _ in 0..g.below(4) {
+            if g.below(3) == 0 {
+                entries.push(thrown_handler(mut g, agent))
+                continue
+            }
+            let handlers: Vec<std.json.Value> = []
+            for _ in 0..g.below(4) { handlers.push(thrown_handler(mut g, agent)) }
+            let hooks = js_list(handlers)
+            let matcher = clikit.str_json("Bash")
+            entries.push(js_object(match g.below(4) {
+                0 => [("matcher", matcher), ("hooks", hooks)],
+                1 => [("hooks", hooks), ("matcher", matcher)],
+                _ => [("hooks", hooks)],
+            }))
+        }
+        events.push((name, js_list(entries)))
+    }
+    let members: Vec<(str, std.json.Value)> = [("model", clikit.str_json("opus"))]
+    if g.below(4) == 0 { members.push(("autoMemoryEnabled", .Bool(g.below(2) == 0))) }
+    if g.below(4) == 0 { members.push(("version", count_json(g.below(3)))) }
+    if g.below(6) == 0 { return js_object(members) }
+    let hooks: (str, std.json.Value) = ("hooks", js_object(events))
+    let at = g.below(members.len() + 1)
+    let out = members[..at].to_vec()
+    out.push(hooks)
+    for member in members[at..] { out.push(member.clone()) }
+    js_object(out)
+}
+
+/// The text of a settings file as an agent or a person may have left it; now and then it is none.
+priv fn thrown_settings_text(mut g: std.rand.Rng, agent: str) -> str fails { std.json.Bad } {
+    let v = thrown_hook_settings(mut g, agent)
+    if g.below(3) == 0 { v = mangled(mut g, v, EDIT_POOL, EDIT_NAMES)? }
+    let text = untidy(mut g, v, INDENTS[g.below(INDENTS.len)], ["\n", "\n", "\r\n"][g.below(3)], [0u64, 1, 5][g.below(3)], 0)
+    if g.below(12) == 0 { "\u{feff}$text" } else if g.below(3) == 0 { "$text\n" } else { text }
+}
+
+/// `count` steps on the settings of few agents, so that installations, removals and edits meet.
+priv fn thrown_managed_story(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = []
+    let chosen = g.below(HOOK_AGENTS.len)
+    for i in 0..count {
+        if g.below(12) == 0 { chosen = g.below(HOOK_AGENTS.len) }
+        let (name, agent) = HOOK_AGENTS[chosen].clone()
+        let place = settings_place(agent, g.below(3) == 0)
+        let view = VIEW_NAMES[g.below(VIEW_NAMES.len)]
+        let turn = if i == 0 { 0 } else { g.below(20) }
+        out.push(match turn {
+            0 | 1 | 2 => text_step("put", place, thrown_settings_text(mut g, name)?),
+            3 | 4 | 5 | 6 => plain_step("install", name),
+            7 | 8 => plain_step("uninstall", name),
+            9 => removal_step("removeAgent", name, view, g.below(2) == 0),
+            10 | 11 => plain_step("installUser", name),
+            12 | 13 => removal_step("removeUser", name, view, g.below(2) == 0),
+            14 | 15 => {
+                let (from, to) = MANAGED_EDITS[g.below(MANAGED_EDITS.len)].clone()
+                edit_step(place, from, to)
+            },
+            16 => plain_step("plan", name),
+            17 => plain_step(["installed", "pending", "userState"][g.below(3)], name),
+            18 => plain_step("remove", place),
+            _ => plain_step("inspect", ["hooks.json", "user-hooks.json"][g.below(2)]),
+        })
+    }
+    out
+}
+
+/// `managed_lines` for a user whose home lies in the tree `root`. The environment is given to the call itself:
+/// a closure would keep the one of the place where it was written, which is the real home.
+priv fn managed_lines_at_home(root: str, steps: [std.json.Value]) -> str needs { Store, clikit.Sys } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+    let env = fixture_env(root, [("HOME", join_path(root, TEST_HOME))])?
+    provide { std.sys.Env.Fixed(env) } { managed_lines(root, steps)? }
+}
+
+/// The two trees of a story, each with the directories that it starts with.
+priv fn managed_trees(dir: str, title: str) -> (str, str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let (theirs, mine) = (std.path.join(dir, "$title/typescript"), std.path.join(dir, "$title/blood"))
+    for root in [theirs.clone(), mine.clone()] {
+        for place in [TEST_PROJECT, TEST_STATE, TEST_HOME] { std.sys.Fs.make_dir_all(std.path.join(root, place))? }
+    }
+    (theirs, mine)
+}
+
+/// Compares what both versions do for `steps`, each in a tree of its own.
+priv fn assert_same_managed(mut r: Recording, title: str, dir: str, steps: [std.json.Value]) needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+    let (theirs, mine) = managed_trees(dir, title)?
+    let expected = answer(mut r, title, theirs, "managed", [given_json(theirs, js_list(steps.to_vec()))?])?
+    assert_same(title, expected, managed_lines_at_home(mine, steps)?)
+}
+
+/// Compares `steps` with TypeScript, and lets each version go on where the other one stopped after `turn` steps.
+priv fn assert_same_turns(r: Recording, title: str, dir: str, steps: [std.json.Value], turn: u64) needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+    let (whole, own) = managed_trees(dir, "$title-whole")?
+    let expected = reference_text(r, whole, "managed", [given_json(whole, js_list(steps.to_vec()))?])?
+    assert_same(title, expected, managed_lines_at_home(own, steps)?)
+    let rest = std.text.join(expected.split("\n")[2 * turn..].to_vec(), "\n")
+    let (theirs, mine) = managed_trees(dir, "$title-turns")?
+    let (first, second) = (js_list(steps[..turn].to_vec()), js_list(steps[turn..].to_vec()))
+    let _ = reference_text(r, theirs, "managed", [given_json(theirs, first)?])?
+    assert_same("$title, Blood after TypeScript", rest, managed_lines_at_home(theirs, steps[turn..])?)
+    let _ = managed_lines_at_home(mine, steps[..turn])?
+    assert_same("$title, TypeScript after Blood", rest, reference_text(r, mine, "managed", [given_json(mine, second)?])?)
+}
+
+/// What installing and removing must leave alone, each file with what a person wrote there.
+priv fn managed_story() -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    let mine = "{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"
+    let flat = "{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"
+    for (name, agent) in HOOK_AGENTS {
+        let (project, user) = (settings_place(agent, false), settings_place(agent, true))
+        for text in ["", mine.clone(), flat.clone()] {
+            if !text.is_empty() {
+                out.push(text_step("put", project, text))
+                out.push(text_step("put", user, text))
+            }
+            for act in ["plan", "pending", "install", "installed", "plan", "install", "pending"] { out.push(plain_step(act, name)) }
+            for act in ["userPath", "userState", "installUser", "userState", "installUser"] { out.push(plain_step(act, name)) }
+            for store in ["hooks.json", "user-hooks.json"] { out.push(plain_step("inspect", store)) }
+            for view in ["overlay", "canonical"] {
+                out.push(removal_step("removeAgent", name, view, false))
+                out.push(removal_step("removeUser", name, view, false))
+            }
+            out.push(plain_step("recordedKeys", adapter_of(agent).file))
+            out.push(plain_step("uninstall", name))
+            out.push(removal_step("removeUser", name, "disk", true))
+            for act in ["installed", "uninstall", "install", "installUser"] { out.push(plain_step(act, name)) }
+            out.push(edit_step(project, "{", "{ \"later\": [1, 2],"))
+            out.push(edit_step(user, "{", "{ \"later\": [1, 2],"))
+            out.push(removal_step("removeAgent", name, "overlay", false))
+            out.push(plain_step("uninstall", name))
+            out.push(removal_step("removeUser", name, "links", true))
+            out.push(plain_step("remove", project))
+            out.push(plain_step("remove", user))
+        }
+    }
+    out
+}
+
+/// Files that are not what ari expects, links, and state that somebody changed.
+priv fn broken_story() -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = []
+    let claude = settings_place(.Claude, false)
+    let texts: [str; 15] = [
+        "{\"hooks\":{\"PreToolUse\":[{\"hooks\":[{\"command\":\"ari hook claude before-shell\"},{\"command\":\"./mine\"}]},{\"hooks\":[{\"command\":\"./x\"}]},{\"hooks\":[{\"command\":\"ari hook claude before-edit\"}]},{\"hooks\":[{\"command\":\"./y\"}]}]}}",
+        "", "no json", "[]", "null", "{\"hooks\":null}", "{\"hooks\":[]}", "{\"hooks\":\"x\"}", "{\"hooks\":{\"Stop\":{}}}", "{\"hooks\":{\"Stop\":null,\"Mine\":null}}", "{\"hooks\":{\"Stop\":7}}", "{\"a\":1,}",
+        "{\"hooks\":{\"Stop\":[null,7,\"ari hook claude stop\",[],{\"hooks\":{}},{\"hooks\":[7,null,\"ari hook claude stop\"]}]}}", "\u{feff}{}", "{\"model\":\"a\",\"model\":\"b\",\"hooks\":{},\"hooks\":{\"Stop\":[]}}",
+    ]
+    for text in texts {
+        out.push(text_step("put", claude, text))
+        for act in ["plan", "pending", "installed", "install", "installed", "uninstall"] { out.push(plain_step(act, "claude")) }
+        out.push(plain_step("remove", TEST_STATE))
+    }
+    for text in ["{\"version\":null,\"hooks\":{\"stop\":\"ari hook cursor stop\"}}", "{\"hooks\":{\"stop\":{\"command\":\"ari hook cursor stop\"}},\"version\":2}", "{\"version\":\"1\",\"hooks\":{}}"] {
+        out.push(text_step("put", settings_place(.Cursor, false), text))
+        for act in ["plan", "installed", "install", "uninstall"] { out.push(plain_step(act, "cursor")) }
+    }
+    out.push(plain_step("remove", claude))
+    out.push(plain_step("makeDirectory", claude))
+    for act in ["plan", "installed", "install", "uninstall"] { out.push(plain_step(act, "claude")) }
+    out.push(plain_step("remove", claude))
+    out.push(text_step("put", "$TEST_PROJECT/team.json", "{ \"model\": \"opus\" }"))
+    out.push(text_step("link", claude, "../team.json"))
+    for act in ["install", "installed", "uninstall", "install"] { out.push(plain_step(act, "claude")) }
+    out.push(plain_step("remove", "$TEST_PROJECT/team.json"))
+    for act in ["plan", "install", "uninstall", "install"] { out.push(plain_step(act, "claude")) }
+    out.push(removal_step("removeAgent", "claude", "links", true))
+    for text in ["{", "[]", "[{\"a\":1}]", "{\".claude/settings.json\":[false]}", "{\".claude/settings.json\":7}", "{\"other\":7,\".claude/settings.json\":{\"model\":\"opus\"}}", "{\".claude/settings.json\":{\"autoMemoryEnabled\":true,\"model\":\"opus\"}}", "{\"other\":{\"a\":{\"b\":1}},\"__proto__\":{\"x\":1}}"] {
+        out.push(text_step("put", "$TEST_STATE/settings-keys.json", text))
+        out.push(text_step("put", claude, "{\"model\":\"opus\",\"autoMemoryEnabled\":false}"))
+        out.push(plain_step("recordedKeys", ".claude/settings.json"))
+        out.push(js_list([clikit.str_json("recordKeys"), clikit.str_json("more"), parse_js("{\"b\":[1,{\"c\":null}],\"a\":-0}")?]))
+        out.push(js_list([clikit.str_json("recordKeys"), clikit.str_json("more"), parse_js("{\"c\":true,\"b\":2}")?]))
+        out.push(plain_step("recordedKeys", "more"))
+        out.push(plain_step("uninstall", "claude"))
+        out.push(js_list([clikit.str_json("recordKeys"), clikit.str_json("third"), parse_js("{\"k\":[]}")?]))
+        out.push(plain_step("forgetKeys", "more"))
+        out.push(plain_step("recordedKeys", "third"))
+        out.push(plain_step("forgetKeys", "none"))
+    }
+    for text in ["{", "[]", "[{\"installed\":\"x\",\"original\":null}]", "{\"a\":{\"installed\":\"x\"}}", "{\"a\":{\"installed\":7,\"original\":null}}", "{\"a\":{\"installed\":\"x\",\"original\":null,\"more\":1},\"b\":{\"original\":\"o\",\"installed\":\"i\"}}", "{\"a\":{\"installed\":\"x\",\"original\":false}}"] {
+        out.push(text_step("put", "$TEST_STATE/hooks.json", text))
+        out.push(plain_step("inspect", "hooks.json"))
+        out.push(text_step("readReceipt", "a", "hooks.json"))
+        out.push(js_list([clikit.str_json("writeReceipt"), clikit.str_json("none"), .Null, clikit.str_json("hooks.json")]))
+        out.push(js_list([clikit.str_json("writeReceipt"), clikit.str_json("c"), parse_js("{\"installed\":\"é\\n\",\"original\":null}")?, clikit.str_json("hooks.json")]))
+        out.push(js_list([clikit.str_json("writeReceipt"), clikit.str_json("a"), .Null, clikit.str_json("hooks.json")]))
+    }
+    out.push(plain_step("makeDirectory", "$TEST_STATE/folder.json"))
+    out.push(plain_step("inspect", "folder.json"))
+    out.push(js_list([clikit.str_json("writeReceipt"), clikit.str_json("a"), parse_js("{\"installed\":\"x\",\"original\":null}")?, clikit.str_json("folder.json")]))
+    let user = settings_place(.Codex, true)
+    out.push(text_step("put", "files/elsewhere/real.json", "{}"))
+    out.push(plain_step("makeDirectory", "$TEST_HOME/.codex"))
+    out.push(text_step("link", user, "../../elsewhere/real.json"))
+    out.push(plain_step("installUser", "codex"))
+    for view in ["overlay", "canonical", "links"] {
+        out.push(js_list([clikit.str_json("removeLink"), clikit.str_json("codex"), .Bool(false), clikit.str_json(view), .Bool(false)]))
+        out.push(js_list([clikit.str_json("removeLink"), clikit.str_json("codex"), .Bool(true), clikit.str_json(view), .Bool(true)]))
+    }
+    out.push(plain_step("installUser", "codex"))
+    out.push(js_list([clikit.str_json("removeLink"), clikit.str_json("codex"), .Bool(true), clikit.str_json("links"), .Bool(false)]))
+    out.push(plain_step("inspect", "user-hooks.json"))
+    out.push(js_list([clikit.str_json("removeLink"), clikit.str_json("codex"), .Bool(true), clikit.str_json("disk"), .Bool(false)]))
+    out.push(text_step("link", "$TEST_HOME/.gemini", "../elsewhere"))
+    for act in ["userPath", "installUser", "userState"] { out.push(plain_step(act, "gemini")) }
+    out.push(removal_step("removeUser", "gemini", "canonical", false))
+    out.push(removal_step("removeUser", "gemini", "disk", true))
+    for name in ["git", "amp", "nobody"] { out.push(plain_step("install", name)) }
+    out.push(plain_step("remove", settings_place(.Cursor, false)))
+    out.push(text_step("link", settings_place(.Cursor, false), "../made-by-ari.json"))
+    for act in ["install", "uninstall"] { out.push(plain_step(act, "cursor")) }
+    out.push(plain_step("makeDirectory", "files/ways/first"))
+    out.push(text_step("link", "files/ways/second", "first"))
+    for view in VIEW_NAMES {
+        out.push(js_list([clikit.str_json("twoWays"), clikit.str_json(view), clikit.str_json("files/ways/first/a.json"), clikit.str_json("files/ways/second/a.json"), clikit.str_json("{}")]))
+    }
+    out
+}
+
+test "hookfile: hooks are put into the settings of every agent and taken out again as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let r = recording("hook-files")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-hook-files")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_managed(mut r, "agents", dir, managed_story())?
+        let g = std.rand.seeded(41)
+        for i in 0..4u64 { assert_same_managed(mut r, "thrown-$i", dir, thrown_managed_story(mut g, MANAGED_STORY_STEPS)?)? }
+        if is_live(r) {
+            for i in 0..live_rounds(LIVE_MANAGED_STORIES) { assert_same_turns(r, "more-$i", dir, thrown_managed_story(mut g, 3 * MANAGED_STORY_STEPS)?, g.below(3 * MANAGED_STORY_STEPS))? }
+        }
+        close_recording(r)?
+    }
+}
+
+test "home-guard: a story starts only for a home inside its tree" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-home-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = real_path(t.path())?
+        let (_, mine) = managed_trees(root, "home")?
+        assert refused(try require_user_files_inside(mine)).message.contains("which lies outside")
+        assert !managed_lines_at_home(mine, [plain_step("installUser", "codex")])?.contains("refused")
+        let elsewhere = join_path(root, "elsewhere")
+        std.sys.Fs.make_dir_all(elsewhere)?
+        std.sys.Fs.symlink(elsewhere, join_path(mine, "$TEST_HOME/.cursor"))?
+        let told: Option<str> = try managed_lines_at_home(mine, [plain_step("installUser", "cursor")])
+        assert told.is_none() && names_in(elsewhere)?.is_empty()
+    }
+}
+
+test "managed: broken files, links and state are treated as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let r = recording("managed-files")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-managed")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_managed(mut r, "broken", dir, broken_story()?)?
+        let nothing: Vec<std.json.Value> = [plain_step("remove", TEST_STATE)]
+        for (name, _) in HOOK_AGENTS {
+            nothing.push(plain_step("uninstall", name))
+            nothing.push(removal_step("removeUser", name, "disk", true))
+        }
+        assert_same_managed(mut r, "never installed", dir, nothing)?
+        close_recording(r)?
+    }
+}
