@@ -15,6 +15,11 @@ priv fn colour_supported() -> bool needs { std.sys.Env, std.sys.Stdio } {
     std.sys.Stdio.is_tty(1)
 }
 
+/// `text` in `colour`, or as it is without colours.
+priv fn tinted(colours: bool, colour: Colour, text: str) -> str {
+    if colours { coloured(colour, text) } else { text.clone() }
+}
+
 /// `text` in `colour`.
 priv fn coloured(colour: Colour, text: str) -> str {
     let code: u64 = match colour {

@@ -60,10 +60,11 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/managed/` | files that ari shares with their owner: installing and removing (`managed_file.blood`), the receipts for that (`receipts.blood`), the settings that ari adds beside its hooks (`settings_keys.blood`), dry runs (`file_view.blood`), the base of a project and of a user (`scope_base.blood`) |
 | `services/agents/` | the agents of a repository: what ari knows of each (`presets.blood`), which of them are on the machine (`detect.blood`), adding and removing them (`manage.blood`), and the choice of who works and who reviews (`routing_setup.blood`) |
 | `services/doctor/` | what `ari doctor` finds (`result.blood`), whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
-| `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`); what an installation in a project knows (`state.blood`), plans (`planner.blood`) and checks at the end (`self_check.blood`), the commands that repeat or undo a step (`commands.blood`), and the types of all of them (`types.blood`) |
+| `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`); what an installation in a project knows (`state.blood`), plans (`planner.blood`) and checks at the end (`self_check.blood`), the commands that repeat or undo a step (`commands.blood`), what the flags ask for (`answers.blood`, `setup.blood`), how a plan is carried out (`apply.blood`), what follows from it (`report.blood`, `resume.blood`), and the types of all of them (`types.blood`) |
 | `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
 | `services/setup_check/` | what is wrong with a setup: the checks and their result (`check.blood`), those of a user (`user_probes.blood`) and of a project (`project_probes.blood`), and the few files that they may read (`reader.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`, `doctor_render.blood`) |
+| `commands/install/` | `ari install` in a project (`install.blood`), its questions (`questions.blood`), what `--check` finds different (`drift.blood`), and the texts: the state (`status_text.blood`), the plan (`plan_text.blood`), the result (`report_text.blood`), and how lines fit into the terminal (`look.blood`) |
 | `commands/memory/` | `ari note` (`note.blood`), `ari context` (`context.blood`), `ari verify` (`verify.blood`, `verify_render.blood`) and `ari memory` (`memory.blood`): what its options ask for (`modes.blood`), the texts for a person (`render.blood`, `sleep_render.blood`, `import_render.blood`, and `commands/snapshot_render.blood`), and the browser (`browse.blood`, `browse_knowledge.blood`, `browse_tasks.blood`, `browse_format.blood`) |
 | `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/decisions/` | what a person decides about a task and signs: the signed text (`payload.blood`), whether signatures are required (`policy.blood`), the settings of git (`git_signing.blood`), signing and checking (`sign.blood`, `verify_signature.blood`), what a signature backs (`backing.blood`), and what commands call (`recording.blood`, `local_check.blood`) |
@@ -84,7 +85,8 @@ What the TypeScript Ariadne does and this build does not. Whoever finishes an en
 - The program answers `--help`, `--version` and the commands of `ari_commands()` in `cli/commands.blood`, and refuses every other command. What is in `commands/` for the others is called by its tests.
 - The help does not suggest `ari run --report` when tasks of the last run wait for a person. That row of `suggest.ts` (`reportRow`) needs the saved reports of the queue; its place is behind the state of the task in `project_rows`.
 - `ari run` works on one task. The queue of `--all`, its worktrees and the integration are missing.
-- `ari install` and `ari uninstall` have the parts that write and remove files, and no plan, no questions and no command.
+- `ari install` refuses `--scope user` and `--presence` with `unported`; the parts that write files for a user are there.
+- `ari uninstall` has the parts that remove files, and no plan, no questions and no command.
 
 ## Text
 
@@ -843,7 +845,26 @@ What a person and an installation write below `agents`, `routing` and `review` o
 - **A state is read once and names every agent.** `agent_info` and `option_of` assert that; build a state with `install_state_with` and never by hand outside a test.
 - **A file that ari cannot work with is a problem of its target, not of the command.** `problem_of` takes a refusal of ari and the errors in `FILE_ERRORS`. Any other failure, an interruption too, ends the command.
 - **A target that git does not know is asked for in one go** (`untracked_files`). A file behind a link or in a submodule belongs to another repository, so ari says nothing about it.
-- **Nothing here writes.** What a plan does to the files is the work of the step that carries it out.
+- **Nothing here writes.** What a plan does to the files is the work of `execute_plan`.
+
+## The installation in a project
+
+| TypeScript | Blood |
+|------------|-------|
+| the command `install`, `ctx.args` | `install_command_doc()`, `asked_install(options)`, which gives an `InstallRequest` |
+| `runInstall(ctx)` | `run_install(request, version, visual, colours)?` gives a `clikit.Outcome` |
+| `flagAnswers`, `unattendedAnswers`, `needsSetup` | the same names in snake case, in `answers.blood`; `kind_flags` holds the targets that the flags name |
+| `promptAnswers(state, fixed)` | `ask_answers(state, fixed, colours)?` |
+| `executePlan(root, plan, mode, events)` | `execute_plan(root, plan, mode, tell)?` gives an `Execution`; `tell` hears an `ExecutionStep` after each target |
+| `parseSetupCommand(text)` | `parse_setup_command(text)?` |
+| `resumeCommands(root)`, `integrationReport(state)` | `resume_commands(root)`, `integration_report(state)` |
+| `planDrift(state, rows, flags)` | `plan_drift(state, rows, flags)`, with the `InstallFlags` of the request |
+
+- **Nothing is written before a person agrees.** `run_install` carries a plan out as `ExecutionMode.Preview` first, shows what that found and asks. `--dry-run` and `--check` end there. A question that a person leaves is `clikit.cancelled()`, and nothing has changed.
+- **A run that stops half way says what it has written.** `execute_plan` stops at the first target that fails: the rows before it keep what was done, its own says why it failed, and all others are `pending`. A target of several files fails as a whole, so its row does not name those of its files that were written before.
+- **`carry_trust` surrounds the writing, not the preview.** Without it every change of ari itself would take the trust of a person away. `--run-setup` alone never gives trust.
+- **`--signing` needs a person who confirms the plan.** `--yes`, a stream that is no terminal and an unattended run are refused before ari reads anything.
+- What a person sees goes to stderr in the layouts of `look.blood`: nothing is wider than the terminal, and a cut never splits a character or a colour.
 - A story of an installation runs with `install_lines_at_home`: its search path holds git and the programs of the story, and it proves before every step that could lead out that the home and the hooks of git lie in its own directory.
 
 ## The setup of a user and of a project

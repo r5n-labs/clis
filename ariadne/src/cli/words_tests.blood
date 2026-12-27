@@ -7,7 +7,7 @@ priv const ODD_WORDS: [str; 32] = [
 ]
 priv const OPTION_VALUES: [str; 16] = ["1", "0", "-5", "1.5", "0x10", "0b2", "1e3", "1e999", " 7 ", "x", "true", "false", "é", "-", "a=b", ""]
 /// Command lines with a rule of their own.
-priv const SPELT_LINES: [str; 82] = [
+priv const SPELT_LINES: [str; 92] = [
     "", "--help", "--version", "-v", "--version --json", "-j -v", "--json", "-hv", "--bogus", "-x", "--no-version", "--json --json", "--version note", "note -v", "-i note", "-j note a", "note a -j", "note -- -j",
     "-- note a", "-- -- note a", "note --help", "note --help --json", "context --help", "memory --help", "memory -h --json", "verify -h", "help", "help verify", "help --all", "help --bogus", "help verify --json",
     "help --json verify more", "help -- verify", "--help=false context", "--no-json context --json", "context a b", "context a b --bogus", "context --budget", "context --budget=", "context --budget x", "context --budget 0x10 --json",
@@ -17,6 +17,8 @@ priv const SPELT_LINES: [str; 82] = [
     "memory -=h -h", "memory -=h", "-j memory -=j", "memory --no-help -=h", "--no-help memory -=h", "memory -=h --help", "memory -=h --no-h",
     "memory -=h -=h", "memory -=j --no-json --if-due=1.5",
     "context -=x -=x --budget", "context --=x --=y", "context --= --budget 1 --=", "context -=x -=x", "note a -=x -x", "note -=j -j", "-=j -j note", "context ---x ---x", "context -no-x -no-x", "context -a_b -a_b=1 -1 -=1", "verify -=ab -=ba --all=2", "hook -no-x -no-x",
+    "install", "install --no-signing --yes", "install --no-yes", "install --no-pack", "install --help", "install claude --hooks",
+    "memory --json -=j -=j", "memory -=j --json -=j", "memory --no-json -=j -=j", "context -=h -=j -=h --help",
 ]
 /// What the document of a failure without a hint has here and not in TypeScript.
 priv const NO_HINT: str = "    \"hint\": null,\n"
@@ -26,7 +28,7 @@ priv const WORDS_SEED: u64 = 3_100
 priv fn known_commands() -> Vec<clikit.CommandDoc> {
     [
         next_command(), task_command(), check_command(), done_command(), approve_command(), propose_command(), note_command(),
-        context_command(), memory_command(), update_command(), verify_command(), hook_command(), scope_command(),
+        context_command(), memory_command(), install_command_doc(), update_command(), verify_command(), hook_command(), scope_command(),
     ]
 }
 

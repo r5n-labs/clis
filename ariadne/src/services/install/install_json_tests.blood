@@ -85,11 +85,6 @@ priv fn install_state_json(state: InstallState) -> std.json.Value {
     ])
 }
 
-priv fn routing_choice_json(routing: Option<RoutingChoice>) -> std.json.Value {
-    let .Some(choice) = routing else { return .Null }
-    js_object([("review", agent_ref_json(.Some(choice.review.clone()))), ("task", agent_ref_json(.Some(choice.task.clone())))])
-}
-
 /// `answers` as TypeScript holds them. The setup of the signatures only passes through a plan, so it is a mark.
 priv fn install_answers_json(answers: InstallAnswers) -> std.json.Value {
     let members: Vec<(str, std.json.Value)> = [

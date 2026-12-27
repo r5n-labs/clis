@@ -4,7 +4,7 @@ import { requireOwnHome } from "./own-home";
 import { atTerminal, browsed, type Scripted, takeQuestions } from "./reference-browser";
 import type { Act } from "./reference-guard";
 import { checkout, inputFile, inputLines, loadSource, outcome, type Query } from "./reference-kit";
-import { type Described, describedCommand, type Told, told } from "./reference-memory-commands";
+import { described, type Told, told } from "./reference-memory-commands";
 import { standInForPeople } from "./reference-presence";
 
 type Json = Record<string, unknown>;
@@ -233,15 +233,11 @@ const errorFrom = async ({ hint, message, tag }: Json): Promise<Error> => {
 
 export const approveQueries: Record<string, Query> = {
   "approve-documents": async () => {
-    const { describeCommand } = await import(join(checkout, "packages/core/src/cli/describe.ts"));
     const { approve } = await loadSource("commands/approve.ts");
     const { propose } = await loadSource("commands/propose.ts");
     const { task } = await loadSource("commands/task.ts");
     const { check, done, next, scope } = await loadSource("commands/gates.ts");
-    const { stableStringify } = await loadSource("domain/json.ts");
-    return [approve, propose, task, next, check, done, scope]
-      .map((command) => describedCommand(describeCommand(command, command.name) as Described, stableStringify))
-      .join("\n");
+    return (await Promise.all([approve, propose, task, next, check, done, scope].map(described))).join("\n");
   },
   "approve-items": async () => {
     const { renderInbox, renderRefused } = await loadSource("commands/approve-render.ts");

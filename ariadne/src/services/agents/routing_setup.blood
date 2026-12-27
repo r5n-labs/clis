@@ -160,3 +160,8 @@ priv fn routing_edit_json(edit: RoutingEdit) -> std.json.Value {
     for change in edit.changes { changes.push(js_object([("action", clikit.str_json(name_of(INSTALL_ACTIONS, change.action))), ("agent", clikit.str_json(change.agent)), ("detail", clikit.str_json(change.detail)), ("key", clikit.str_json(change.key))])) }
     js_object([("changes", js_list(changes)), ("next", clikit.str_json(edit.next))])
 }
+
+priv fn routing_choice_json(routing: Option<RoutingChoice>) -> std.json.Value {
+    let .Some(choice) = routing else { return .Null }
+    js_object([("review", agent_ref_json(.Some(choice.review.clone()))), ("task", agent_ref_json(.Some(choice.task.clone())))])
+}

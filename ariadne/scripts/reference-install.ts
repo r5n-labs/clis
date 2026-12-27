@@ -1,9 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
-import { inputFile, loadSource, plain, type Query } from "./reference-kit";
+import { browsed, type Scripted, takeQuestions, takeSpinner } from "./reference-browser";
+import { unframed } from "./reference-cli";
+import { checkout, inputFile, loadSource, plain, type Query } from "./reference-kit";
 import { managedActs } from "./reference-managed";
+import { described, told as printed } from "./reference-memory-commands";
 import { answered, filesUnder, TEMPORARY_NAME, withoutReasons } from "./reference-store";
 
 type Step = [name: string, ...args: never[]];
@@ -20,6 +23,9 @@ const TARGET_KINDS = ["hooks", "config", "git", "routing", "memory", "signing"];
 const WHOLE_PATH = "WHOLE_PATH";
 const GIT_DIRECTORY = `${PROJECT}/.git/`;
 const GIT_WORDS = / with exit code \d+: [^"]*"/g;
+const PLACE_AND_TIME = /\b[0-9a-f]{64}(?=\.json)|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g;
+/** The rows for a person that hold a path and are cut to the width of the text. */
+const CUT_PLACES = /(Repository|ari on PATH) {2,}[^"\\]*/g;
 const OWN_GIT_FILES = /^files\/project\/\.git\/(hooks\/pre-(commit|push) |ari[ /])/;
 
 function atHome(root: string): string | null {
@@ -48,14 +54,76 @@ const shell = (root: string, script: string): void => {
   execFileSync("/bin/sh", ["-euc", script], { cwd: join(root, PROJECT), env, stdio: ["ignore", "ignore", "inherit"] });
 };
 
+const shown = ({ code, err, out }: { code: number; err: string; out: string }) => ({
+  code,
+  err: unframed(Bun.stripANSI(err)),
+  out,
+});
+
+const linksUnder = (path: string): string[] =>
+  readdirSync(path, { withFileTypes: true }).flatMap((entry) => {
+    const place = join(path, entry.name);
+    if (entry.isSymbolicLink()) return [place];
+    return entry.isDirectory() ? linksUnder(place) : [];
+  });
+
+/** Fails unless the home, every link of the story and the hooks of git lead to a place below `root`. */
+function requireStoryInside(root: string): void {
+  requireOwnHome(root);
+  const git = [join(root, GIT_PROGRAM, "git"), "rev-parse", "--path-format=absolute", "--git-path", "hooks"];
+  const { exitCode, stdout } = Bun.spawnSync(git, { cwd: join(root, PROJECT), env: process.env, stderr: "ignore" });
+  const hooks = exitCode === 0 ? [stdout.toString().trim()] : [];
+  for (const path of [...linksUnder(join(root, FILES)), ...hooks]) requireInside(root, path);
+}
+
+/** The command lines of the installation, and those that a person at a terminal answers with a script. */
+async function commandActs(root: string): Promise<Record<string, Act>> {
+  const { defineCli } = await import(join(checkout, "packages/core/index.ts"));
+  const { install } = await loadSource("commands/install.ts");
+  const cli = defineCli({ bin: "ari", commands: [install], description: "x", name: "x", version: "0" });
+  const inProject = async <T>(run: () => Promise<T>): Promise<T> => {
+    requireStoryInside(root);
+    const directory = process.cwd();
+    process.chdir(join(root, PROJECT));
+    try {
+      return await run();
+    } finally {
+      process.chdir(directory);
+    }
+  };
+  const ari = (...words: string[]) => inProject(async () => shown(await printed(() => cli.run(["install", ...words]))));
+  const person = (script: Scripted[], ...words: string[]) =>
+    inProject(async () => {
+      const { ran, seen } = await browsed(root, script, () => printed(() => cli.run(["install", ...words])));
+      return { ...shown(ran), seen };
+    });
+  return {
+    ari,
+    person,
+    "run-ari": (...words: string[]) => inRun(() => ari(...words)),
+    "run-person": (script: Scripted[], ...words: string[]) => inRun(() => person(script, ...words)),
+  };
+}
+
+async function inRun<T>(act: () => Promise<T>): Promise<T> {
+  process.env.ARI_RUN = "run-1";
+  try {
+    return await act();
+  } finally {
+    delete process.env.ARI_RUN;
+  }
+}
+
 async function installActs(root: string): Promise<Record<string, Act>> {
   const project = join(root, PROJECT);
   const state = await loadSource("services/install/state.ts");
   const { installCommand, undoCommand } = await loadSource("services/install/commands.ts");
   const { selfCheck } = await loadSource("services/install/self-check.ts");
   const { readConfig } = await loadSource("services/store.ts");
+  const { grantTrust, needsTrust, trustStatus } = await loadSource("services/trust/status.ts");
   return {
     ...(await managedActs(root)),
+    ...(await commandActs(root)),
     commands: () =>
       TARGET_KINDS.flatMap((kind) =>
         [null, "codex"].map((agent) => [installCommand({ agent, kind }), undoCommand({ agent, kind })]),
@@ -65,6 +133,12 @@ async function installActs(root: string): Promise<Record<string, Act>> {
     selfCheck: (rows) => selfCheck(project, rows),
     shell: (script) => shell(root, script),
     state: () => state.detectInstallState(project),
+    trust: () => {
+      const config = readConfig(project);
+      const status = trustStatus(project, config);
+      if (needsTrust(status)) grantTrust(project, config, status);
+      return status.state;
+    },
   };
 }
 
@@ -85,6 +159,7 @@ async function told(run: () => unknown): Promise<string> {
 }
 
 export const installQueries: Record<string, Query> = {
+  "installation-document": async () => described((await loadSource("commands/install.ts")).install),
   "installation-plans": async () => {
     const planner = await loadSource("services/install/planner.ts");
     const lines: string[] = [];
@@ -105,11 +180,19 @@ export const installQueries: Record<string, Query> = {
     }
     return lines.join("\n");
   },
+  "installation-setup-commands": async () => {
+    const { parseSetupCommand } = await loadSource("services/install/setup.ts");
+    const lines: string[] = [];
+    for (const text of JSON.parse(inputFile(0)) as string[]) lines.push(await told(() => parseSetupCommand(text)));
+    return lines.join("\n");
+  },
   "installation-steps": async () => {
     const root = process.cwd();
     const answer = atHome(root);
     if (answer !== null) return answer;
     requireOwnHome(root);
+    await takeQuestions();
+    takeSpinner();
     const known = await installActs(root);
     const lines: string[] = [];
     for (const [name, ...args] of JSON.parse(inputFile(0)) as Step[]) {
@@ -119,6 +202,8 @@ export const installQueries: Record<string, Query> = {
     }
     return plain([...lines, ...installedFiles(root)].join("\n"))
       .replaceAll(TEMPORARY_NAME, "/<temporary>")
-      .replaceAll(GIT_WORDS, ' with exit code <words>"');
+      .replaceAll(GIT_WORDS, ' with exit code <words>"')
+      .replaceAll(PLACE_AND_TIME, "<place or time>")
+      .replaceAll(CUT_PLACES, "$1  <cut>");
   },
 };
