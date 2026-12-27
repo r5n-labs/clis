@@ -2,6 +2,7 @@
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@clack/prompts": "catalog:",
+    "@r5n/argus": "catalog:",
     "@r5n/sisyphus": "catalog:",
     "@types/bun": "catalog:",
     "lefthook": "catalog:",
@@ -22,8 +23,7 @@
     "release:roll": "bun sis roll",
     "release:version": "bun sis version",
     "sis": "sis",
-    "argus": "bun --bun packages/argus/src/cli.ts",
-    "argus:dbg": "bun --inspect-brk packages/argus/src/cli.ts",
+    "argus": "argus",
     "ari": "bun --bun packages/ariadne/src/cli.ts",
     "ari:dbg": "bun --inspect-brk packages/ariadne/src/cli.ts",
     "test": "bun test --parallel --timeout 30000"
@@ -34,24 +34,20 @@
     "catalog": {
       "@biomejs/biome": "2.6.11",
       "@clack/prompts": "1.9.0",
+      "@r5n/argus": "0.7.4",
       "@r5n/sisyphus": "0.17.1",
       "@types/bun": "1.5.0",
-      "@types/gettext-parser": "9.0.0",
       "@types/prismjs": "1.26.6",
       "@types/react": "19.3.4",
       "@types/react-dom": "19.3.0",
       "banditypes": "0.3.0",
       "fastest-levenshtein": "1.0.16",
-      "gettext-parser": "10.0.4",
       "lefthook": "2.3.3",
       "mri": "1.2.0",
       "prismjs": "1.30.0",
       "react": "19.3.1",
       "react-dom": "19.3.1",
-      "tree-sitter-wasm": "2.0.5",
-      "typescript": "7.1.2",
-      "web-tree-sitter": "0.27.3"
+      "typescript": "7.1.2"
     }
-  },
-  "patchedDependencies": { "gettext-parser@10.0.0": "patches/gettext-parser@10.0.0.patch" }
+  }
 }

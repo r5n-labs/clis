@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Language, Node, Parser as TreeParser } from "web-tree-sitter";
 import { checkout, eachCase, input, inputs, loadPackage, loadSource, type Query } from "./reference-kit";
+import type { Language, Node, TreeParser } from "./reference-types";
 
 type Source = readonly [language: string, path: string, text: string];
 type Reader = { read<T>(path: string, source: string, extract: (root: Node) => T): T };

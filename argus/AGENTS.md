@@ -1,6 +1,8 @@
 # Argus (Blood) - Agent Guidelines
 
-Argus written in Blood: one package, namespace `argus`, built to one native executable. It replaces [`packages/argus`](../packages/argus/AGENTS.md) once it ships; until then the TypeScript package stays the released Argus and is not changed for the port. The root [AGENTS.md](../AGENTS.md) and [docs/blood-layout.md](../docs/blood-layout.md) still apply; this guide covers what is particular to Argus. Every deliberate difference from the TypeScript Argus is listed in [docs/changes-from-ts.md](docs/changes-from-ts.md), and a difference that is not listed there is a bug.
+Argus, the incremental code reviewer, written in Blood: one package, namespace `argus`, built to one native executable. The root [AGENTS.md](../AGENTS.md) and [docs/blood-layout.md](../docs/blood-layout.md) still apply; this guide covers what is particular to Argus. User-facing behaviour belongs in [README.md](README.md) and [docs/](docs).
+
+It replaced a TypeScript package of the same name (up to 0.7.6), whose sources are in the history of `packages/argus`. People on Windows, Intel Macs and musl still run that one, and a project's `.argus/` may be used by both, so keep the commands, `_tag`s, messages, JSON documents, hashes and files on disk; [docs/changes-from-ts.md](docs/changes-from-ts.md) lists every deliberate difference with its reason, and a difference that is not listed there is a bug.
 
 ## Toolchain
 
@@ -10,7 +12,7 @@ Argus written in Blood: one package, namespace `argus`, built to one native exec
 | Type check, then lint (must report no findings) | `~/.blood/bin/blood check`, `~/.blood/bin/blood lint` |
 | Run every test | `sh argus/scripts/test.sh` |
 | Run one area | `sh argus/scripts/test.sh -k state:` |
-| Record what TypeScript gives | `sh argus/scripts/record.sh "$PWD"` |
+| Record what TypeScript gives | `sh argus/scripts/record.sh <checkout>` |
 | Build the release binary, and pack the npm packages | `sh argus/scripts/build-release.sh <output>`, `sh argus/scripts/pack.sh --dry-run` |
 | Test the npm launcher, and the update from the TypeScript Argus | `sh argus/scripts/launcher-test.sh`, `sh argus/scripts/upgrade-test.sh` |
 
@@ -27,7 +29,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `main.blood`, `cli/` | the entry point, the version and the command line: `cli/commands.blood` is the table of every command, option and removed path |
 | `commands/` | what the commands do (`commands/`): `init.blood`, `config/` with its menu and questions, `review.blood` with the arguments, the plan and the end of every command that reviews, `run.blood`, `report/` with a file for each `argus report` command |
 | `domain/json/` | JSON as JavaScript has it: number and string spelling, member order, key comparison, compact and pretty text, building and reading members, the size of a text as JSON (`analysis/json-bytes.ts`) |
-| `domain/config/` | the configuration (`config/types.ts`), questions, validation in the TypeScript order (`config/validation.ts`), review models (`providers/models.ts`), presets and the bundled questions with their upgrades and review queues (`presets/`); `preset_texts.blood` is generated from `packages/argus/src/presets/*.json` |
+| `domain/config/` | the configuration (`config/types.ts`), questions, validation in the TypeScript order (`config/validation.ts`), review models (`providers/models.ts`), presets and the bundled questions with their upgrades and review queues (`presets/`); `preset_texts.blood` holds the texts of the bundled questions as JSON, and a changed text asks its question again everywhere |
 | `domain/review/` | answers and evaluations (`schemas.ts`, `domain/evaluation.ts`), fingerprints (`storage/fingerprints.ts`), the types of a review plan (`domain/review-plan.ts`) |
 | `domain/source/` | targets and parsed files (`domain/source-target.ts`), the files of a project by path, the evidence that languages and frameworks give (`analysis/contracts.ts`, `contexts/SupportingContext.ts`) |
 | `domain/syntax/` | the syntax engine: trees and their navigation, groups of nodes, positions and syntax failures (`syntax/`) |
@@ -85,7 +87,7 @@ Rules live in `domain/`, which reads at most; files, locks and processes live in
 - Documents keep JavaScript's member order (array-index keys first, a repeated key's last value at its first position), so a saved configuration matches the TypeScript editor's output byte for byte.
 - Every state file goes through `services/state/files.blood`: written beside its target and renamed over it, directories 0700, files 0600. `write_compact` hands a document to its file in pieces of about one MiB; never build the text of a run report as one string.
 - One parse of a configuration reads each bundled question at most once. Pass the `Bundled` of the operation on instead of making another; `Bundled.parses` counts the reads and the tests bound it.
-- `run.lock` is overwritten in place, never moved, and only under `run.lock.reclaim`. Whoever changes `run_lock.blood` runs `record.sh "$PWD" -k state:`, whose races mix Blood with TypeScript processes.
+- `run.lock` is overwritten in place, never moved, and only under `run.lock.reclaim`. Whoever changes `run_lock.blood` runs `record.sh <checkout> -k state:`, whose races mix Blood with TypeScript processes.
 - `lock_cache` watches for signals before the lock file exists, and `unlock_cache` stops watching. A command that holds the lock needs nothing else: SIGINT, SIGTERM, SIGHUP and SIGQUIT then delete the lock if it still names this process, end the running requests, and end Argus by the same signal without a word.
 
 ## Syntax
@@ -115,8 +117,8 @@ This API is what the TypeScript and GDScript extractors are written against. It 
 - Search a file once with `find_groups(mut t, [("calls", ["call_expression"]), ..])` and ask the result about each declaration with `grouped_within`. `t.searches` counts the searches; the scaling tests of an extractor assert that it does not grow with the declarations. A node means nothing in another tree.
 - A source can nest a hundred thousand levels deep. Walk with a loop and a list of nodes, or over `find_groups`: a recursive function overflows the stack.
 - The sources in `native/` are third-party code: never edit them; `native/README.md` says how to change a patch or a version. `syntax.c` is ours and treats its input as hostile: it refuses a handle that is no tree, a table that is too small and a source over 2 GiB. `NativeTree` in `native.blood` is linear, so the compiler refuses code that forgets to close a tree or uses one afterwards.
-- `native/include/wctype.h` is ours too: it answers `iswspace` and its like as the WebAssembly builds do, where the libc of macOS and glibc know only ASCII. `sh argus/scripts/character-classes.sh` compares it for every code point; run it after a change to `include_dirs`, the header or a version in `native/`.
-- Whoever changes `native/`, `native.blood` or `tree.blood` compares real files too: `ARGUS_SYNTAX_CORPUS=<list> sh argus/scripts/record.sh "$PWD" -k syntax:`, where each line of the list is a language (`TypeScript`, `TSX`, `GDScript` or `Godot resource`), a tab and an absolute path. Every node of every file, each of its fields included, must be the one that web-tree-sitter gives.
+- `native/include/wctype.h` is ours too: it answers `iswspace` and its like as the WebAssembly builds do, where the libc of macOS and glibc know only ASCII. `sh argus/scripts/character-classes.sh <checkout>` compares it for every code point; run it after a change to `include_dirs`, the header or a version in `native/`.
+- Whoever changes `native/`, `native.blood` or `tree.blood` compares real files too: `ARGUS_SYNTAX_CORPUS=<list> sh argus/scripts/record.sh <checkout> -k syntax:`, where each line of the list is a language (`TypeScript`, `TSX`, `GDScript` or `Godot resource`), a tab and an absolute path. Every node of every file, each of its fields included, must be the one that web-tree-sitter gives.
 
 ## TypeScript
 
@@ -127,7 +129,7 @@ This API is what the TypeScript and GDScript extractors are written against. It 
 - A name is followed by `ts_follow`, step by step with a list of what waits. Never make it recursive: chains of aliases, types and modules can be as long as a source makes them.
 - A test runner is known through `test_call_role`, a fixed set for bun:test, vitest and jest, so nothing is handed to the extraction.
 - `fixtures/typescript-projects.txt` holds the samples: a line `=== <title>` for each project and `--- <path>` for each file. `scripts/reference-typescript.ts` parses them with TypeScript, `shown_tests.blood` writes the same text from Blood. Add a sample for every rule you change and record again.
-- Whoever changes the extraction compares real files too: `ARGUS_TYPESCRIPT_CORPUS=<list> sh argus/scripts/record.sh "$PWD" -k typescript:`, where each line of the list is an absolute path. `ARGUS_TYPESCRIPT_SHOW=<directory>` keeps what Blood gave for each file. Whoever changes the references compares a whole project with `ARGUS_TYPESCRIPT_PROJECT=<root>` beside it, a list of paths below that root and `-k ts-references:`; `ARGUS_TYPESCRIPT_TARGETS=<count>` says above how many targets each takes one set of options in turn. Never copy a file of another project into the samples.
+- Whoever changes the extraction compares real files too: `ARGUS_TYPESCRIPT_CORPUS=<list> sh argus/scripts/record.sh <checkout> -k typescript:`, where each line of the list is an absolute path. `ARGUS_TYPESCRIPT_SHOW=<directory>` keeps what Blood gave for each file. Whoever changes the references compares a whole project with `ARGUS_TYPESCRIPT_PROJECT=<root>` beside it, a list of paths below that root and `-k ts-references:`; `ARGUS_TYPESCRIPT_TARGETS=<count>` says above how many targets each takes one set of options in turn. Never copy a file of another project into the samples.
 
 ## Formats
 
@@ -172,7 +174,7 @@ A script is followed without running it: what a method calls, what its class inh
 
 A review reads the project once, and everything later works on what was read. The order of the calls is the order of `ProjectScanner.scan` and `collectChanges`:
 
-1. `selection_of(config)` parses the globs of the configuration once; pass the `Selection` on. Every pattern goes through `glob_matches`, also those of a question and of `--only`. Nothing describes what `Bun.Glob` does at the edges, so after a change compare with it: `ARGUS_GLOB_ROUNDS=100 sh argus/scripts/record.sh "$PWD" -k "project: while recording" --show-output` takes under a minute and says how many pairs differ.
+1. `selection_of(config)` parses the globs of the configuration once; pass the `Selection` on. Every pattern goes through `glob_matches`, also those of a question and of `--only`. Nothing describes what `Bun.Glob` does at the edges, so after a change compare with it: `ARGUS_GLOB_ROUNDS=100 sh argus/scripts/record.sh <checkout> -k "project: while recording" --show-output` takes under a minute and says how many pairs differ.
 2. With `--base`, `capture_git_snapshot(root, base)` comes before any file is read.
 3. `read_sources(root, selection, snapshot, needs_file)` gives the files in the order of the walk. `needs_file` is where a framework asks for a file that the configuration does not include, which is `project.godot`: `AnalysisServices.needsFile`. Such a file is configuration and no source: only what `any_glob_matches(selection.wanted, path)` is parsed, and only what `is_reviewed` gives targets.
 4. `read_baseline_sources(root, selection, snapshot, needs_file)` gives the same files of the base commit. One that does not parse is supplied as plain text, with a note that starts with `baseline_label(commit)`.
@@ -195,15 +197,16 @@ A review reads the project once, and everything later works on what was read. Th
 - The languages and formats are a closed set. A new one is a member of `SourceKind` in `registry.blood`, and the compiler then names every `match` that has to say something about it: what reads a file, how references are selected, who calls a method. Nothing registers itself. Beside the registry only `contexts/translations.blood` asks for a language by its name, because TypeScript searches every module for a literal and only the scripts that the configuration includes.
 - Every index lives in `ProjectIndexes` for the whole run. Both versions share `ProjectVersions.modules`, and a base file with the text of the current one is taken from there, so it is parsed once; its references still lead to files of its own version.
 - `build_context` adds evidence in the order of `ContextBuilder.build`: notes, translations, scenes, callers, then the files that the question names. The allowance is shared, so another order leaves out something else.
-- A context goes into the hash that finds a cached answer. Any difference from TypeScript, a note or the order of related files included, asks every question again: run `record.sh "$PWD" -k contexts:` after a change.
+- Evidence says what it lacks: what was left out, was not found or could not be followed becomes a note in the context. Nothing claims to be complete. Text that belongs to one language or format is normalised there and never by the code that hashes.
+- A context goes into the hash that finds a cached answer. Any difference from TypeScript, a note or the order of related files included, asks every question again: run `record.sh <checkout> -k contexts:` after a change.
 - Go through the targets in their order. What a target rests on is kept until the next one comes (`ContextBuilder.selected` counts), and a context is a value of its own that nobody may change afterwards.
-- `fixtures/context-projects.txt` holds the sample projects, in two versions each; `samples_tests.blood` describes the format. Add a sample for every rule you change. To compare whole projects of this machine as well, name them in a list, `ARGUS_CONTEXT_PROJECTS=<list> sh argus/scripts/record.sh "$PWD" -k contexts:`, where each line is the path of a configuration, a base revision or nothing, the limit of a request and `n` for every n-th target, with tabs between them. Never commit anything of such a project.
+- `fixtures/context-projects.txt` holds the sample projects, in two versions each; `samples_tests.blood` describes the format. Add a sample for every rule you change. To compare whole projects of this machine as well, name them in a list, `ARGUS_CONTEXT_PROJECTS=<list> sh argus/scripts/record.sh <checkout> -k contexts:`, where each line is the path of a configuration, a base revision or nothing, the limit of a request and `n` for every n-th target, with tabs between them. Never commit anything of such a project.
 
 ## Reports and snapshots
 
 `report_data(move plan, requests, iso_time(now))` makes the report of a plan. `argus report create` then calls `join_verdicts`, `save_snapshot` with the files that `capture_files` gave before the plan was made, and `save_verdict_template`; `run` only joins the verdicts. `argus report verify` calls `resolve_verdicts` and `import_verdicts`, `list` calls `read_snapshot_index`, and everything that shows a saved review calls `read_snapshot` and `attach_verdict_template`.
 
-- A review id, a context id and a snapshot id are fingerprints, and a snapshot is refused when its content does not give its hash. Any change of a document in `report_json.blood` or `review_snapshots.blood` therefore loses every saved verdict and snapshot; `record.sh "$PWD" -k snapshot:` has to agree first.
+- A review id, a context id and a snapshot id are fingerprints, and a snapshot is refused when its content does not give its hash. Any change of a document in `report_json.blood` or `review_snapshots.blood` therefore loses every saved verdict and snapshot; `record.sh <checkout> -k snapshot:` has to agree first.
 - A report owns its contexts, and its results name them by their place. Never copy a context to look at it, never make one value or one string of a whole report: `emit_report` and `report_hash` go through the contexts and the results one at a time.
 - `PlanIds.hashed`, `SharedEvidence.hashed` and `RestoredReport.hashed` count fingerprints. The tests bound them: each context of a snapshot, question and piece of evidence once. The contexts of a plan bring their ids, so a new report hashes none.
 - `handoff_batches` gives the parts of a handoff and `handoff_part_text` writes one. The length of a bundle is the sum of its members, so a new member of `handoff_bundle` has to be counted there too; the tests compare the sum with the written length, and `HandoffBatches.measured` bounds the work.
@@ -216,7 +219,6 @@ A review reads the project once, and everything later works on what was read. Th
 - After any change below `viewer/src`, to `viewer/bundle.ts` or to the version of a bundled package, bundle again with the Bun release that CI pins: `<path of bun 1.4.5>/bun argus/viewer/bundle.ts`. Another release gives other bytes, so the script refuses it. Never edit the generated file.
 - `bun test argus/viewer` fails under every Bun release when the digest of the inputs or of the content does not fit, and with the pinned release it bundles again and compares the bytes, which CI does on macOS and Linux. Move `VIEWER_BUN_VERSION` in `viewer/viewer-source.ts` with `BUN_VERSION` in CI, and bundle again.
 - A page is text from foreign projects inside HTML. Report text goes through `inline_json` only, the policy allows the one script with the nonce of the page and no request, and `tests/page.test.ts` reads recorded pages with an HTML parser. Keep all three.
-- `packages/argus` keeps its own viewer until the switch, and `tests/until-switch.test.ts` fails when the two differ in more than their imports. The switch deletes that test.
 
 ## Model calls
 
@@ -227,6 +229,8 @@ A review reads the project once, and everything later works on what was read. Th
 - The key and the body reach curl on standard input: the script puts the settings, the key among them, into a shell variable that is not exported, and pipes it to `curl --config -`. Never put a key into an argument, a variable, a file, a message or a debug text, and never pass on what curl prints as an error, which may repeat an address with a password. `curl_key_tests.blood` looks for a made-up key in all of these places.
 - A child gets the variables it needs and no others: curl those of `CURL_VARIABLES`, git everything but `KEY_VARIABLES`. A new variable that holds a key goes into that list.
 - Redirects are refused, so a key never goes to another host, and nothing turns the check of certificates off.
+- Addresses and keys come from the environment and never from a configuration, which lies in the reviewed project and could send both the key and the sources elsewhere. A failure names the variable, never its value (`endpoint.blood`). An address of one's own joins the hashes of questions and requests; without one they keep their bytes, so saved answers stay valid.
+- A new model is a `Provider` in `domain/config/models.blood` with its limits and a `ModelClient` in `domain/models/client.blood`. Its answer goes through `parse_model_response`, like every other. A chat model, whose text would have to be read as a probability, does not fit.
 - A test of the loop runs under `ModelWire.Scripted` and `std.sys.Clock.Test`, so no time passes. A test of curl itself plays a server of this machine with `testing/loopback_tests.blood`. Neither ever names a real provider.
 
 ## Review plans
@@ -237,8 +241,8 @@ A review reads the project once, and everything later works on what was read. Th
 - `plan.contexts` holds each context with its id. The planner hashes it once to find its answers, and batches, receipts and reports take the id from there. Only `identified` and the planner make that pair.
 - `plan_review` drops the contexts that a follow-up question replaced, because nobody knows their places yet. `refresh_plan` appends and moves nothing.
 - A question gets one follow-up at most. One that would show nothing new, or be too large, keeps its answer and a note, and is not built again (`ReviewPlanner.built` counts).
-- The notes and the text around a question are part of what TypeScript saves and hashes: after a change run `record.sh "$PWD" -k planner:`. `testing/planner_tests.blood` compares plans, two rounds of answers and the next plan; `testing/planner_sessions_tests.blood` plays whole runs, one project for each step and one cache.
-- To compare whole projects of this machine, name them in a list, `ARGUS_PLANNER_PROJECTS=<list> sh argus/scripts/record.sh "$PWD" -k planner:`, where each line is the path of a configuration, a base revision, the limit of a request, a glob for `--only` and an endpoint, with tabs between them and nothing where one is not wanted. Never commit anything of such a project.
+- The notes and the text around a question are part of what TypeScript saves and hashes: after a change run `record.sh <checkout> -k planner:`. `testing/planner_tests.blood` compares plans, two rounds of answers and the next plan; `testing/planner_sessions_tests.blood` plays whole runs, one project for each step and one cache.
+- To compare whole projects of this machine, name them in a list, `ARGUS_PLANNER_PROJECTS=<list> sh argus/scripts/record.sh <checkout> -k planner:`, where each line is the path of a configuration, a base revision, the limit of a request, a glob for `--only` and an endpoint, with tabs between them and nothing where one is not wanted. Never commit anything of such a project.
 
 ## Review runs
 
@@ -257,8 +261,9 @@ A review reads the project once, and everything later works on what was read. Th
 
 Expected documents, messages, hints and files come from the TypeScript Argus, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
 
-- `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor `packages/argus`.
-- `scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. Read the diff of the fixtures before you commit it.
+- `scripts/test.sh` reads the answers from `fixtures/typescript/<name>.txt`, so the tests need neither Bun nor the TypeScript code.
+- `sh argus/scripts/record.sh <checkout>` lets the TypeScript code in `<checkout>` answer, asserts that Blood agrees, and then writes the answers. `<checkout>` is a checkout of a commit that still has the TypeScript `packages/argus`, such as the tag `@r5n/argus@0.7.6`, with its dependencies installed. Read the diff of the fixtures before you commit it.
+- `sh argus/scripts/character-classes.sh <checkout>` takes the same checkout, because web-tree-sitter comes from there.
 - A query runs with a temporary directory as its working directory and home, and with no other variables than `HOME`, `PATH`, `TMPDIR` and two that keep git from settings and repositories outside that directory; `scripts/reference-network.ts` makes every `fetch` fail. Never add a query that calls a model. `model-proxies` alone starts a second Bun that may `fetch`, from addresses of this machine only.
 - `scripts/reference-cli.ts` (with `reference-terminal.ts`, which reads a screen), `scripts/reference-config.ts`, `scripts/reference-state.ts`, `scripts/reference-syntax.ts`, `scripts/reference-typescript.ts`, `scripts/reference-formats.ts`, `scripts/reference-gdscript.ts`, `scripts/reference-godot.ts`, `scripts/reference-project.ts`, `scripts/reference-contexts.ts`, `scripts/reference-planner.ts`, `scripts/reference-models.ts`, `scripts/reference-runner.ts` and `scripts/reference-reports.ts` hold the queries by area; `scripts/reference-kit.ts` holds what they share.
 
@@ -272,9 +277,13 @@ Expected documents, messages, hints and files come from the TypeScript Argus, ne
 
 ## Packaging
 
-`npm/` holds the four npm packages, as [atlas](../atlas/AGENTS.md#packaging) has them: `npm/argus` (`@r5n/argus`, a POSIX `sh` launcher) and `npm/argus-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. `scripts/build-release.sh`, `scripts/launcher-test.sh` and `scripts/pack.sh` call the shared scripts in `tools/blood/` with the settings in `release.conf`. CI builds, packs and tests the packages, but nothing releases them: `packages/argus` still owns the name `@r5n/argus`, so `.sisyphus/config.json` has no release unit for this directory, and the README and the schema are packed from there.
+`npm/` holds the four npm packages, as [atlas](../atlas/AGENTS.md#packaging) has them: `npm/argus` (`@r5n/argus`, a POSIX `sh` launcher) and `npm/argus-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. `scripts/build-release.sh`, `scripts/launcher-test.sh` and `scripts/pack.sh` call the shared scripts in `tools/blood/` with the settings in `release.conf`. They are the members of the `argus` release unit in `.sisyphus/config.json`, and [atlas's release guide](../atlas/docs/release.md) covers what the Blood CLIs share: the packages, the binaries and the publication. Nobody publishes them by hand.
 
-- The release binary has a budget of 8 MB (8,388,608 bytes). The grammars alone take 3.3 MB, and a binary holds them only once a command parses sources, so one built before `argus run` works is far smaller. Lower the budget once the finished binary is measured on all three platforms.
+- The release binary has a budget of 7 MiB (7,340,032 bytes). The grammars alone take 3.3 MB. CI measured 6,021,584 bytes on Linux x64, 5,679,976 on Linux arm64 and 5,571,823 on macOS.
+- `sh scripts/smoke-test.sh <program> [<argument>...]` plans, saves and exports the review of a small project with a file of every language and format. CI runs it with each release binary, on Linux x64 under `qemu-x86_64 -cpu qemu64`, so an instruction that an old CPU lacks shows up in the parsers and not only in `--version`.
 - `notices` in `release.conf` names `THIRD_PARTY_NOTICES.md`, and every package ships it, because the licences of tree-sitter and of the grammars ask for their notice in each copy. Whoever compiles in other people's code adds its licence there.
-- `sh scripts/upgrade-test.sh [<release binary> [<npm tarball of the TypeScript Argus>]]` packs the packages, serves them from a registry on the loopback address, and updates a global install of the TypeScript Argus to them with `bun add -g` and with `npm install -g`. Then it runs the program, without Bun on `PATH`, in a project that the TypeScript Argus set up. Without a tarball a stand-in that writes the recorded configuration takes the place of the TypeScript Argus, so the test needs neither a network nor `packages/argus`.
-- The version is in `package.blood`, `src/cli/version.blood` and every manifest under `npm/`. `pack.sh` fails when they differ.
+- `sh scripts/upgrade-test.sh [<release binary> [<npm tarball of the TypeScript Argus>]]` packs the packages, serves them from a registry on the loopback address, and updates a global install of the TypeScript Argus to them with `bun add -g` and with `npm install -g`. Then it runs the program, without Bun on `PATH`, in a project that the TypeScript Argus set up. Without a tarball a stand-in that writes the recorded configuration takes the place of the TypeScript Argus, so the test needs no network.
+- The version is in `package.blood`, `src/cli/version.blood` and every manifest under `npm/`. Sisyphus writes it on release; never change it by hand. When another file starts to record it, add the file to `versionFiles` in the same change: `tools/scripts/repository-units.test.ts` fails until you do.
+- `CHANGELOG.md` is Argus's changelog for `@r5n/argus`; the entries up to 0.7.6 describe the TypeScript package. Every commit that touches a file in this directory releases the unit, with the bump that the commit's type gives.
+- `packages/argus/schema.json` stays and refers to `schema.json` here, because a config may name that address.
+- `bun argus` at the root runs the published Argus that the catalog in the root `package.json` pins, not these sources. Move the pin after a release; `tools/scripts/argus-config.test.ts` plans this repository's own questions with it.
