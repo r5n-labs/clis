@@ -1,9 +1,146 @@
 {
   "approvals": [],
-  "attempts": 0,
+  "attempts": 1,
   "base": "c18f81d04567984d4103b3e541d2bd035e044f24",
   "contractHash": "b02465f1bac228e0ebfbfd09516cdbca8dae9fbfe528e9fc48d829e67cea87e5",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-27T03:05:17.720Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 2266,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k hook:",
+              "durationMs": 7493,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "hook",
+              "ok": true,
+              "outputSha256": "6273b922208d34014d42ac064eef18ab6ef6e5d80ccf0dae138ff3a3f9ebdb63",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k scope:",
+              "durationMs": 39918,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "scope",
+              "ok": true,
+              "outputSha256": "fd6f25d7fcc6ff8fe268963cab7a3b3a5470a7ea135c0e2ff4fb5db704387d09",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=1 executed=1 passed=1 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k project:",
+              "durationMs": 8284,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "project",
+              "ok": true,
+              "outputSha256": "6273b922208d34014d42ac064eef18ab6ef6e5d80ccf0dae138ff3a3f9ebdb63",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "test -s ariadne/fixtures/typescript/hook-adapters.txt && test -s ariadne/fixtures/typescript/scope-answers.txt",
+              "durationMs": 3,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'check_scope' ariadne/AGENTS.md",
+              "durationMs": 5,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "6 of 6 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 124,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "a1cb5322e03891602d04402fe9ad70c247c6710fcd19b06d251ffeb0a13cdeb8",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1174 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 645,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "1390f0b18e041eb0b5ebb23cb3cd25102cd15ab68d4d227e0addd89b150bafbb",
+              "outputTail": "Checked 1300 files in 562ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "32 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "2177 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+      },
+      "treeHash": "13cf4188783dc00e2b37bd4ad01d84c4b4727a4d"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +163,29 @@
       "detail": "c18f81d04567984d4103b3e541d2bd035e044f24",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T03:02:58.376Z",
+      "by": null,
+      "detail": "attempt 1 of 4: checks",
+      "stage": "implement",
+      "type": "failed"
+    },
+    {
+      "at": "2026-12-27T03:05:17.720Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "hook-adapters-active-workspace-and-scope-of-ari",
-  "journalStats": null,
+  "journalStats": {
+    "done": 2,
+    "failedAttempts": 1,
+    "foldedDigest": 200748441407898,
+    "shell": 2
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -2218,5 +2374,5 @@
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
     "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
   },
-  "status": "active"
+  "status": "done"
 }
