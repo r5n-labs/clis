@@ -61,13 +61,14 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`), the block of ari in `AGENTS.md` and the first configuration (`agents_md.blood`) |
 | `services/managed/` | files that ari shares with their owner: installing and removing (`managed_file.blood`), the receipts for that (`receipts.blood`), the settings that ari adds beside its hooks (`settings_keys.blood`), dry runs (`file_view.blood`), the base of a project and of a user (`scope_base.blood`) |
 | `services/agents/` | the agents of a repository: what ari knows of each (`presets.blood`), which of them are on the machine (`detect.blood`), adding and removing them (`manage.blood`), and the choice of who works and who reviews (`routing_setup.blood`) |
-| `services/doctor/` | what `ari doctor` finds: the shape of a check (`result.blood`), a file for each group of checks, whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
+| `services/doctor/` | what `ari doctor` finds: the shape of a check (`result.blood`), a file for each group of checks, their order and what happens to one that stops (`run.blood`), whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
 | `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`); what an installation in a project knows (`state.blood`), plans (`planner.blood`) and checks at the end (`self_check.blood`), the commands that repeat or undo a step (`commands.blood`), what the flags ask for (`answers.blood`, `setup.blood`), how a plan is carried out (`apply.blood`), what follows from it (`report.blood`, `resume.blood`), and the types of all of them (`types.blood`) |
 | `services/uninstall/` | taking away what ari installed: what there is to remove (`plan.blood`), the removal of each target and what a row says about it (`execute.blood`), the hooks, the skill and the manifest of a user (`user.blood`), and what ari keeps for the user (`user_state.blood`) |
 | `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
 | `services/setup_check/` | what is wrong with a setup: the checks and their result (`check.blood`), those of a user (`user_probes.blood`) and of a project (`project_probes.blood`), and the few files that they may read (`reader.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`, `doctor_render.blood`) |
-| `commands/install/` | `ari install` in a project (`install.blood`), its questions (`questions.blood`), what `--check` finds different (`drift.blood`), and the texts: the state (`status_text.blood`), the plan (`plan_text.blood`), the result (`report_text.blood`), and how lines fit into the terminal (`look.blood`); `ari install --scope user` (`install_user.blood`) and its texts (`user_report.blood`) |
+| `commands/install/` | `ari install` in a project (`install.blood`), its questions (`questions.blood`), what `--check` finds different (`drift.blood`), and the texts: the state (`status_text.blood`), the plan (`plan_text.blood`), the result (`report_text.blood`), and how lines fit into the terminal (`look.blood`); `ari install --scope user` (`install_user.blood`) and its texts (`user_report.blood`); `--presence` of both commands (`install_presence.blood`) |
+| `commands/uninstall/` | `ari uninstall` for a project and a user (`uninstall.blood`) and its texts (`report.blood`) |
 | `commands/memory/` | `ari note` (`note.blood`), `ari context` (`context.blood`), `ari verify` (`verify.blood`, `verify_render.blood`) and `ari memory` (`memory.blood`): what its options ask for (`modes.blood`), the texts for a person (`render.blood`, `sleep_render.blood`, `import_render.blood`, and `commands/snapshot_render.blood`), and the browser (`browse.blood`, `browse_knowledge.blood`, `browse_tasks.blood`, `browse_format.blood`) |
 | `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/decisions/` | what a person decides about a task and signs: the signed text (`payload.blood`), whether signatures are required (`policy.blood`), the settings of git (`git_signing.blood`), signing and checking (`sign.blood`, `verify_signature.blood`), what a signature backs (`backing.blood`), and what commands call (`recording.blood`, `local_check.blood`) |
@@ -83,11 +84,9 @@ Rules live in `domain/`, which reads at most; files, locks and processes live in
 
 ## Unfinished
 
-What the TypeScript Ariadne does and this build does not. Whoever finishes an entry takes it out. The section itself stays: checks of closed tasks look for it.
+What the TypeScript Ariadne does and this build does not. Whoever finds a gap writes it down here, and whoever closes it takes the entry out. The section itself stays: checks of closed tasks look for it.
 
-- The program answers `--help`, `--version` and the commands of `ari_commands()` in `cli/commands.blood`, and refuses every other command. What is in `commands/` for the others is called by its tests.
-- `ari install` refuses `--presence` with `unported`.
-- `ari uninstall` has the parts that remove files, and no plan, no questions and no command.
+No gap is known: every command of TypeScript is in `ari_commands()` in `cli/commands.blood`, in the same order.
 
 ## Text
 
@@ -858,6 +857,8 @@ What a person and an installation write below `agents`, `routing` and `review` o
 | the command `install`, `ctx.args` | `install_command_doc()`, `asked_install(options)`, which gives an `InstallRequest` |
 | `runInstall(ctx)` | `run_install(request, version, visual, colours)?` gives a `clikit.Outcome` |
 | `runUserInstall(ctx)`, `renderUserReport(report)` | `run_user_install(request, version, visual, colours)?`, which `run_install` calls for `--scope user`; `render_user_install(report)` |
+| `runUninstall(ctx)`, `renderUninstall(report)` | `run_uninstall(request, version, visual, colours)?`, `render_uninstall(report, colours)` |
+| `allowAgents(output, flags)`, `disallowAgents(output, flags)` | `allow_agents(given, colours)?`, `disallow_agents(given, colours)?`; `given` names every option of the command line, also one that is `false` |
 | `flagAnswers`, `unattendedAnswers`, `needsSetup` | the same names in snake case, in `answers.blood`; `kind_flags` holds the targets that the flags name |
 | `promptAnswers(state, fixed)` | `ask_answers(state, fixed, colours)?` |
 | `executePlan(root, plan, mode, events)` | `execute_plan(root, plan, mode, tell)?` gives an `Execution`; `tell` hears an `ExecutionStep` after each target |
@@ -897,6 +898,8 @@ What a person and an installation write below `agents`, `routing` and `review` o
 
 | TypeScript | Here |
 |------------|------|
+| `runDoctor({ cwd, version })`, which gives a `DoctorReport`; the command `doctor` | `run_doctor(cwd, version)`, with `doctor_report_json(report)` and `render_doctor(checks, skipped, colours)`; `doctor_command()`, `run_doctor_command()` |
+| `attempt(name, run)`, `stopped(name, error)` | `attempted_checks(name, try …)` for a list of checks and `attempted_check(name, try …)` for one; `stopped_check(name, f)` |
 | `checkMemory(root)`, `checkTasks(root, config)` | `check_memory(root)`, `check_tasks(root, config)`, each a list of checks |
 | `checkSnapshots(root)`, `checkReceipts(scopes)`, `checkSigning(root, config)` | `check_snapshots(root)`, `check_receipts(scopes)`, `check_signing(root, config)`, each one check |
 | `checkUpdate(current, env)`, `checkUserSetup(env, now)` | `check_update(current)`, `check_user_setup()`, lists that are empty when there is nothing to say |
@@ -905,9 +908,11 @@ What a person and an installation write below `agents`, `routing` and `review` o
 | `accessSync(path, constants.W_OK)` | `may_write(path)` in `platform/access.blood`, which asks the shell |
 
 - **A check only looks.** It writes nothing, starts no program that signs and asks no registry. A failure for a person becomes a check with the state `fail`; only one that nobody expected leaves the function, and the report turns it into a check too.
+- **The order of the report is that of `run_doctor`, not that in which the checks run.** `REPOSITORY_ONLY` and `NEEDS_CONFIGURATION` name what is left out, with a reason for each. Give a new check its place there, and a name for the case that it stops.
+- **A check that stops never ends the report.** Call it through `attempted_checks` or `attempted_check`; they let only an interruption pass.
 - `check_signing` never proves that a key signs. It compares the settings of git with `.ari/allowed_signers`, and says of a key without a touch that any process can use it.
 - The groups of `run_state_checks` come from the leases. A group counts as left behind when the run of its lease has ended and something of the group still runs. `ari run` stops it only while its first process is there, because the number may belong to someone else later; without it the hint names the commands for a person.
-- The tests are the step `doctor` of `scripts/reference-doctor.ts`, in the stories of the queue and of the memory commands, and the steps `checkReceipts` and `checkUserSetup` of the managed stories. Each step asks for the home first. In a live run, `with_checks` and `with_setup_checks` put a check behind every step of the stories of other areas.
+- The tests are the step `doctor` of `scripts/reference-doctor.ts`, in the stories of the queue and of the memory commands, and the steps `checkReceipts` and `checkUserSetup` of the managed stories. Each step asks for the home first. In a live run, `with_checks` and `with_setup_checks` put a check behind every step of the stories of other areas. The whole report is the step `doctor` of the stories of an installation. A test of it needs a search path without the real agents of the machine, because the report asks each of them for its version: `lone_env` gives one.
 
 ## What ari doctor says about an installation
 
@@ -1154,5 +1159,5 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 - `sh scripts/launcher-test.sh [<binary>]` is ariadne's own, not the one in `tools/blood/`: it also counts the programs that the launcher starts, moves the installations, and plays other systems with copies whose paths of the loaders lead into a fixture.
 - `npm/ariadne/run-entry.js` ships as `dist/cli.js`, the path with which an `ari run` of Ariadne 0.18 starts its workers and passes, also after an update. **It has to become the native ari and must not start it as a child**, because a worker accepts its task only when its parent holds the lease. `process.execve` exists only from Bun 1.3.14 on, so it calls `execv` through `bun:ffi`, and first gives SIGPIPE and SIGXFSZ, which Bun ignores, their usual effect again. It also marks every descriptor above 2 to close at the start, because Bun 1.2.20 leaves 3 and 10 open on Linux and ari would hand them to every agent; it uses `ioctl` with `FIOCLEX`, since `fcntl` is variadic and `bun:ffi` calls it wrongly on macOS arm64. `sh scripts/entry-test.sh <Bun>...` tests it with a stand-in: that signals, the signal mask and the open files are those of a direct start, and that each way to fail gives one line and exit code 1. It passed with 1.2.23, 1.3.0, 1.3.13, 1.4.5 and 1.5.0. Never drop or move the file.
 - `sh scripts/upgrade-test.sh [<release binary> [<npm tarball of the TypeScript Ariadne>]]` packs the packages, serves them from a registry on the loopback address, and updates a global install of the TypeScript Ariadne to them with `bun add -g` and with `npm install -g`. Then a native ari updates itself through both: until `ari update` is a command of the program, `.build/helper` takes its place in the package, with `own` as its entry. Last, it moves the installations. Every home lies in the fixture.
-- `sh scripts/smoke-test.sh <program> [<argument>...]` asks a release binary what it answers for itself and lets it verify a small git repository, once without a change and once with a file that no task covers, which `requireTask` makes a failure. Extend it with a task from start to end once the commands exist.
+- `sh scripts/smoke-test.sh <program> [<argument>...]` asks a release binary what it answers for itself and lets it verify a small git repository, once without a change and once with a file that no task covers, which `requireTask` makes a failure. Then it installs ari there with the hooks of Claude Code, takes a task from its title to `ari done` and verifies that. It asks the hook for an edit as Claude Code does, with the command that the settings file names, and `ari` stands on `PATH` in the fixture only.
 - The release binary has a budget of 6 MiB (6,291,456 bytes). The program that ships holds only its help so far (270 kB). The helper program, which reaches about four fifths of the sources, has 3.3 MB as a release build, and its build takes about 100 seconds of processor time.

@@ -3,16 +3,25 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runProcess } from "./test-support";
 
-type Job = { steps: { env?: Record<string, string>; name?: string; run?: string }[] };
+type Job = { steps: { env?: Record<string, string>; name?: string; run?: string; with?: Record<string, unknown> }[] };
 
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const RUNNER_TEMP = "/runner temp";
-const SMOKE_STEP = "Ask the release binary of ariadne what it is";
+const SMOKE_STEP = "Take a task to its end with the release binary of ariadne";
+const UPLOAD_STEP = "Upload the release binary of ariadne";
 const PROGRAM = (platform: string) =>
   `ariadne/scripts/smoke-test.sh|${RUNNER_TEMP}/ariadne-release/ariadne-${platform}|`;
 const EMULATED = PROGRAM("linux-x64").replace("smoke-test.sh|", "smoke-test.sh|qemu-x86_64|-cpu|qemu64|");
+const LAUNCHER = "ariadne/npm/ariadne/bin/ariadne";
+const UPGRADE_GUIDE = "ariadne/docs/upgrading.md";
+const TYPESCRIPT_MANIFEST = "packages/ariadne/package.json";
+const LINE_OF_A_VERSION = /^\d+\.\d+/;
+const NAMED_LINES = /@r5n\/ariadne@(\d[\w.-]*)/g;
+const LOST_PLATFORMS = ["Windows", "Intel Macs", "Alpine"];
 const read = (path: string) => readFileSync(join(REPOSITORY_ROOT, path), "utf8");
 const { jobs } = Bun.YAML.parse(read(".github/workflows/ci.yml")) as { jobs: Record<string, Job> };
+const [lastTypeScriptLine = ""] =
+  LINE_OF_A_VERSION.exec((JSON.parse(read(TYPESCRIPT_MANIFEST)) as { version: string }).version) ?? [];
 
 describe("the packages of the Blood ariadne in CI", () => {
   test.each([
@@ -31,5 +40,27 @@ describe("the packages of the Blood ariadne in CI", () => {
     const step = jobs["linux-launchers"]?.steps.find(({ env }) => env?.BUN_IMAGES !== undefined);
     const perImage = step?.run?.split("for image in $BUN_IMAGES; do")[1];
     expect(perImage).toContain('--entrypoint sh "$image" /repo/ariadne/scripts/entry-test.sh bun');
+  });
+
+  test("keeps the release binary that it built, as for the other CLIs", () => {
+    const step = jobs.blood?.steps.find(({ name }) => name === UPLOAD_STEP);
+    const platform = "$" + "{{ steps.release.outputs.platform }}";
+    expect(step?.with).toMatchObject({
+      "if-no-files-found": "error",
+      name: `ariadne-${platform}`,
+      path: `$${"{{ runner.temp }}"}/ariadne-release/ariadne-${platform}`,
+    });
+  });
+});
+
+describe("the people whose platform has no native ariadne", () => {
+  test.each([LAUNCHER, UPGRADE_GUIDE])("read in %s which line is the last one in TypeScript", (path) => {
+    const named = [...read(path).matchAll(NAMED_LINES)].map((match) => match[1]);
+    expect(named).not.toEqual([]);
+    expect(new Set(named)).toEqual(new Set([lastTypeScriptLine]));
+  });
+
+  test("find every lost platform in the upgrade guide", () => {
+    for (const platform of LOST_PLATFORMS) expect(read(UPGRADE_GUIDE)).toContain(platform);
   });
 });

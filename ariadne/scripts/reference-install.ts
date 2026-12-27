@@ -22,6 +22,7 @@ const PROGRAMS = `${FILES}/bin`;
 const GIT_PROGRAM = "bin";
 const TARGET_KINDS = ["hooks", "config", "git", "routing", "memory", "signing"];
 const WHOLE_PATH = "WHOLE_PATH";
+const DOCTOR_RUNNING = "0.9.1";
 const GIT_DIRECTORY = `${PROJECT}/.git/`;
 const GIT_WORDS = / with exit code \d+: [^"]*"/g;
 const PLACE_AND_TIME = /\b[0-9a-f]{64}(?=\.json)|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g;
@@ -83,7 +84,8 @@ function requireStoryInside(root: string): void {
 async function commandActs(root: string): Promise<Record<string, Act>> {
   const { defineCli } = await import(join(checkout, "packages/core/index.ts"));
   const { install } = await loadSource("commands/install.ts");
-  const cli = defineCli({ bin: "ari", commands: [install], description: "x", name: "x", version: "0" });
+  const { uninstall } = await loadSource("commands/uninstall.ts");
+  const cli = defineCli({ bin: "ari", commands: [install, uninstall], description: "x", name: "x", version: "0" });
   const inProject = async <T>(run: () => Promise<T>): Promise<T> => {
     requireStoryInside(root);
     const directory = process.cwd();
@@ -94,18 +96,28 @@ async function commandActs(root: string): Promise<Record<string, Act>> {
       process.chdir(directory);
     }
   };
-  const ari = (...words: string[]) => inProject(async () => shown(await printed(() => cli.run(["install", ...words]))));
-  const person = (script: Scripted[], ...words: string[]) =>
-    inProject(async () => {
-      const { ran, seen } = await browsed(root, script, () => printed(() => cli.run(["install", ...words])));
-      return { ...shown(ran), seen };
-    });
-  return {
-    ari,
-    person,
-    "run-ari": (...words: string[]) => inRun(() => ari(...words)),
-    "run-person": (script: Scripted[], ...words: string[]) => inRun(() => person(script, ...words)),
+  const alone =
+    (command: string) =>
+    (...words: string[]) =>
+      inProject(async () => shown(await printed(() => cli.run([command, ...words]))));
+  const seated =
+    (command: string) =>
+    (script: Scripted[], ...words: string[]) =>
+      inProject(async () => {
+        const { ran, seen } = await browsed(root, script, () => printed(() => cli.run([command, ...words])));
+        return { ...shown(ran), seen };
+      });
+  const acts: Record<string, Act> = {
+    ari: alone("install"),
+    person: seated("install"),
+    "person-take": seated("uninstall"),
+    take: alone("uninstall"),
   };
+  const inside = Object.entries(acts).map(([name, act]): [string, Act] => [
+    `run-${name}`,
+    (...given) => inRun(async () => act(...given)),
+  ]);
+  return { ...acts, ...Object.fromEntries(inside) };
 }
 
 async function inRun<T>(act: () => Promise<T>): Promise<T> {
@@ -124,6 +136,8 @@ async function installActs(root: string): Promise<Record<string, Act>> {
   const { selfCheck } = await loadSource("services/install/self-check.ts");
   const { readConfig } = await loadSource("services/store.ts");
   const { grantTrust, needsTrust, trustStatus } = await loadSource("services/trust/status.ts");
+  const { runDoctor } = await loadSource("services/doctor/run.ts");
+  const { renderDoctor } = await loadSource("commands/doctor-render.ts");
   return {
     ...(await managedActs(root)),
     ...(await doctorSetupActs(root)),
@@ -132,6 +146,10 @@ async function installActs(root: string): Promise<Record<string, Act>> {
       TARGET_KINDS.flatMap((kind) =>
         [null, "codex"].map((agent) => [installCommand({ agent, kind }), undoCommand({ agent, kind })]),
       ),
+    doctor: async (cwd = PROJECT) => {
+      const report = await runDoctor({ cwd: join(root, cwd), version: DOCTOR_RUNNING });
+      return { report, text: renderDoctor(report) };
+    },
     known: (given: boolean) => state.detectInstallState(project, given ? readConfig(project) : null),
     legacyState: (inProject: boolean) => state.detectLegacyState(inProject ? project : null),
     selfCheck: (rows) => selfCheck(project, rows),
@@ -164,6 +182,7 @@ async function told(run: () => unknown): Promise<string> {
 
 export const installQueries: Record<string, Query> = {
   "installation-document": async () => described((await loadSource("commands/install.ts")).install),
+  "uninstalling-document": async () => described((await loadSource("commands/uninstall.ts")).uninstall),
   "installation-plans": async () => {
     const planner = await loadSource("services/install/planner.ts");
     const lines: string[] = [];

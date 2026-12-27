@@ -1,0 +1,150 @@
+namespace ariadne
+
+priv const REPORT_RUNNING: str = "0.9.1"
+/// Programs called ari that are the one that runs, another one, and one that says nothing.
+priv const REPORT_ARIS: [str; 3] = ["#!/bin/sh\necho 'ari 0.9.1'\n", "#!/bin/sh\necho 0.8.0-rc.1\n", "#!/bin/sh\n"]
+
+/// `story` with the report of ari doctor wherever it looks at the state of the installation.
+priv fn reported_steps(story: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+    written_steps(story.replace("[\"state\"]", "[\"doctor\"]"))?
+}
+
+/// The report of ari doctor in the directory `cwd`, as a document and as a person sees it.
+priv fn report_step(cwd: str) -> std.json.Value needs { UserPlaces } fails { clikit.Fault } {
+    let report = run_doctor(cwd, REPORT_RUNNING)?
+    js_object([("report", doctor_report_json(report)), ("text", clikit.str_json(render_doctor(report.checks, report.skipped, false)))])
+}
+
+/// The programs of agents in `given` and the ari that `REPORT_ARIS` has at `ari`.
+priv fn report_programs(ari: u64, given: [(str, u64)]) -> Vec<(str, str)> {
+    let out = agent_programs(given)
+    out.push(("ari", REPORT_ARIS[ari].clone()))
+    out
+}
+
+test "doctor: the whole report is told as in TypeScript, in the same order" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, clikit.Console.Live } { try {
+        let r = recording("doctor-report")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-doctor-report")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_install(mut r, "whole", dir, report_programs(0, [("claude", 0), ("codex", 1)]), written_steps(REPORT_STORY)?)?
+        assert_same_install(mut r, "found", dir, report_programs(1, [("claude", 0), ("codex", 1)]), reported_steps(FOUND_STORY)?)?
+        assert_same_install(mut r, "hooks", dir, report_programs(2, [("claude", 3), ("codex", 4)]), reported_steps(HOOK_FILES_STORY)?)?
+        assert_same_install(mut r, "places", dir, [], reported_steps(PLACES_STORY)?)?
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+/// A project from before ari until nothing is missing, then what a person or an interruption breaks in it, and at last
+/// a machine without ari and without git. It commits before the git hooks are there, because a script has the search
+/// path of the machine, and a hook would start the ari of its owner.
+priv const REPORT_STORY: str = r##"
+["makeDirectory","files/project"]
+["doctor"]
+["shell","git init -q"]
+["doctor"]
+["doctor","files"]
+["put","files/project/.ari/config.json","{}"]
+["agentsBlock"]
+["install","claude"]
+["install","codex"]
+["shell","git add -A; git commit -qm one; mkdir -p deep/er"]
+["gitHook","pre-commit","755"]
+["gitHook","pre-push","755"]
+["doctor"]
+["doctor","files/project/deep/er"]
+["put","files/project/.claude/CLAUDE.md","Mine\n"]
+["doctor"]
+["put","files/project/.ari/config.json","{\"agents\":{\"ghost\":{\"command\":[\"no-such-agent-binary\",\"{prompt}\"]}}}"]
+["doctor"]
+["put","files/project/.ari/config.json","{\"agents\":{\"ghost\":{\"command\":[\"no-such-agent-binary\",\"{prompt}\"]}},\"routing\":{\"default\":\"ghost\"}}"]
+["doctor"]
+["put","files/project/.ari/config.json","{\"decisions\":{\"signing\":\"required\"}}"]
+["put","files/project/.git/ari/active.json","{"]
+["put","files/project/.ari/tasks/break-it.md","no front matter at all\n"]
+["put","files/project/.ari/knowledge/broken.md","no front matter\n"]
+["put","files/project/.git/ari/run/lock.json","{"]
+["put","files/project/.git/ari/hooks.json","{"]
+["doctor"]
+["remove","files/project/.ari/tasks"]
+["put","files/project/.ari/tasks","a file"]
+["remove","files/project/.ari/knowledge"]
+["put","files/project/.ari/knowledge","a file"]
+["remove","files/project/.git/ari/snapshots"]
+["put","files/project/.git/ari/snapshots","a file"]
+["doctor"]
+["put","files/project/.ari/config.json","{"]
+["doctor"]
+["remove","files/project/.ari/config.json"]
+["doctor"]
+["remove","files/bin/ari"]
+["doctor"]
+["remove","bin/git"]
+["doctor"]
+"##
+
+/// The environment of the user whose home is `home`, with git and an ari of this version on the search path and
+/// nothing else of this machine.
+priv fn lone_env(home: str) -> std.sys.EnvMap needs { std.sys.Fs, std.sys.Env, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let .Some(git) = absolute_program("git") else { fail plain_fault("There is no git") }
+    let programs = join_path(home, "bin")
+    for (name, script) in [("git", "exec '$git' \"$$@\""), ("ari", "echo $VERSION")] {
+        put(join_path(programs, name), "#!/bin/sh\n$script\n")?
+        change_mode(join_path(programs, name), 0o755)?
+    }
+    fixture_env(home, [("PATH", programs)])?
+}
+
+/// The exit code and the output of the program for `words` in the directory `cwd`, at the home `home`.
+priv fn told_by_program(home: str, cwd: str, words: [str]) -> (i64, str) needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let cmd = std.sys.command(released_program(words)?)
+    for word in words { cmd.args.push(word.clone()) }
+    cmd.cwd = cwd.clone()
+    cmd.env = .Some(["HOME=$home", "PATH=$home/bin", "TMPDIR=$home", "GIT_CONFIG_NOSYSTEM=1", "GIT_CEILING_DIRECTORIES=$home"])
+    let ran = std.sys.Process.run_status(cmd) catch { std.sys.IoError { kind, .. } => fail plain_fault("Could not run ari: ${kind.message()}") }
+    (exit_code(ran.status), ran.stdout.clone())
+}
+
+test "doctor: the program tells the report and ends with 1 when a check fails" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-doctor-program")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = join_path(home, "work")
+        make_scene(home, DOCTOR_PROJECT)?
+        let endings: [(str, i64); 2] = [("{}", 0), ("{", 1)]
+        for (settings, code) in endings {
+            put(join_path(root, CONFIG_PATH), settings)?
+            let report = provide { std.sys.Env.Fixed(lone_env(home)?) } {
+                require_own_home(home)?
+                run_doctor(root, VERSION)?
+            }
+            let (ended, document) = told_by_program(home, root, ["doctor", "--json"])?
+            assert ended == code
+            assert_same("document", compact_json(doctor_report_json(report)), compact_json(parse_js(document)?))
+            let (_, text) = told_by_program(home, root, ["doctor"])?
+            assert_same("text", "${render_doctor(report.checks, report.skipped, false)}\n", text)
+        }
+    }
+}
+
+test "doctor: a report goes on behind a check that fails, and ends with an interruption" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-doctor-stop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        make_scene(home, DOCTOR_PROJECT)?
+        provide { std.sys.Env.Fixed(lone_env(home)?) } {
+            require_own_home(home)?
+            provide { Interrupts.OnceThere(join_path(home, "work")) } {
+                let stop = refused(try run_doctor(join_path(home, "work"), VERSION))
+                assert is_interruption(stop)
+                assert is_interruption(refused(try attempted_checks("tasks", .Err(stop.clone()))))
+            }
+        }
+        assert attempted_checks("tasks", .Err(plain_fault("why")))? == [doctor_fail("tasks", "the check stopped unexpectedly: why", "ari doctor --json")]
+        assert attempted_checks("tasks", .Err(exit_fault("why", "Do it.")))? == [doctor_fail("tasks", "why", "Do it, then run 'ari doctor' again")]
+        assert attempted_checks("tasks", .Err(exit_fault("why", "")))? == [doctor_fail("tasks", "why", "Fix it by hand, then run 'ari doctor' again")]
+    }
+}

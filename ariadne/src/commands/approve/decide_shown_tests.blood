@@ -21,9 +21,11 @@ priv struct MadeChoice {
 
 priv const MADE_ROOTS: [str; 4] = ["/work/shop", "/work/shop.d/other", "/work/a place with blanks/and-a-directory-whose-name-is-longer-than-most-terminals-are-wide-so-that-it-breaks/shop", "/w"]
 priv const MADE_IDS_SHOWN: [str; 4] = ["plan-it", "add-profile-inheritance", "a", "a-task-whose-name-somebody-made-longer-than-the-dialog-has-room-for-and-then-longer"]
-priv const MADE_PIECES: [str; 34] = [
+/// The last ones hold every character that looks like a quotation mark, between its neighbours.
+priv const MADE_PIECES: [str; 45] = [
     "Plain", "text", " ", " ", " ", "  ", "\n", "\n\n", "\t", "and", "a-word-that-is-longer-than-a-narrow-terminal-is-wide", "\u{65e5}\u{672c}\u{8a9e}", "e\u{301}", "\u{1f600}", "\u{1f468}\u{200d}\u{1f4bb}", "\u{202e}", "\u{200b}", "\u{7f}",
     "\u{1b}[31m", "\\n", "\"", "\u{201c}", "\u{201d}", "\u{ff02}", "'", "`", "$$", "Question", "Answer    Yes", "[y/N]", "\u{a0}", "\u{2028}", "\u{feff}", ", then",
+    "\u{aa}\u{ab}\u{ac}", "\u{ba}\u{bb}\u{bc}", "\u{2b9}\u{2ba}\u{2bb}", "\u{2dc}\u{2dd}\u{2de}", "\u{2ed}\u{2ee}\u{2ef}", "\u{201b}\u{201c}\u{201d}\u{201e}\u{201f}\u{2020}", "\u{2032}\u{2033}\u{2034}", "\u{2035}\u{2036}\u{2037}", "\u{275c}\u{275d}\u{275e}\u{275f}", "\u{301c}\u{301d}\u{301e}\u{301f}\u{3020}", "\u{ff01}\u{ff02}\u{ff03}",
 ]
 priv const MADE_COLUMNS: [u64; 12] = [20, 24, 30, 40, 41, 60, 79, 80, 99, 100, 101, 240]
 priv const MADE_COMMANDS: [str; 6] = ["true {prompt}", "bun run build --filter 'a b'", "sh -c \"echo \u{201c}hi\u{201d}\"", "claude -p {prompt} --model small --dangerously-long-option with many words after it", "a\nb", "\u{202e}eurt"]
@@ -200,6 +202,16 @@ test "decide: what a person reads before they confirm, and what the dialog says,
             compare_made(mut r, dir, "approve-reasons", (SHOWN_REASONS, DIGESTED_REASONS), made_reasons)?
         }
         close_recording(r)?
+    }
+}
+
+test "decide: the screen of a call with --json has no colour, at a terminal either" {
+    provide { std.sys.Host, clikit.Console.Live } {
+        provide { std.sys.Stdio.Capture, std.sys.Env.Fixed(std.sys.EnvMap.from([])?) } {
+            std.sys.Stdio.Capture.set_tty(true)
+            assert screen_look(false).colours
+            assert !screen_look(true).colours
+        }
     }
 }
 

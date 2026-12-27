@@ -1,0 +1,153 @@
+namespace ariadne
+
+priv const PERMISSION_KEPT: str = "agents may still not start 'ari approve'"
+priv const PERMISSION_STAYS: str = "the permission stays"
+priv const PERMISSION_REASON: str = "let agents on this machine start ari's approval dialog"
+priv const PERMISSION_HEADING: str = "Let agents start the approval dialog"
+priv const AGENTS_MAY: str = "start 'ari approve' and 'ari approve --accept <codes>', never inside 'ari run' and never another form; each decision still needs your touch"
+priv const NO_KEY_PRESS: str = "from now on a key press in a terminal records no approval, answer or accepted contract on this machine, not even yours; it still trusts commands where ari asks for that, as 'ari approve --config --yes' does"
+priv const PERMISSION_LIMIT: str = "an agent that gets past ari's shell hook has the rights of your account: it can hide what it is and undo this, or run a program of its own"
+priv const PRESENCE_OPTION: str = "presence"
+
+/// `PermissionReport`: whether agents may start the approval dialog now.
+priv struct PermissionReport {
+    permission: Option<AgentPermission>
+    changed: bool
+    path: str
+}
+
+/// `allowAgents`: `ari install --presence` with the options that `given` names. A person confirms it twice: with a key
+/// press after they have read what it means, and with the method that confirms every decision from then on.
+priv fn allow_agents(given: [str], colours: bool) -> clikit.Outcome needs { PresencePrompt, UserPlaces } fails { clikit.Fault } {
+    require_presence_alone(PERMISSION_COMMAND, given)?
+    require_outside_run(PERMISSION_COMMAND, .None)?
+    require_person(PERMISSION_COMMAND, PERMISSION_KEPT)?
+    require_account_home(true)?
+    match read_agent_permission()? {
+        .Valid(permission) => return permission_outcome(.Some(permission.clone()), false, colours)?,
+        .Invalid(why) => fail clikit.fault("AgentPermissionInvalid", why, "Run '$PERMISSION_UNDO', then '$PERMISSION_COMMAND' again"),
+        .Absent => {},
+    }
+    if !has_terminals() {
+        fail clikit.fault("InstallPresenceNeedsTerminal", "'$PERMISSION_COMMAND' needs a terminal: stdin and stdout must both be terminals", "A person runs '$PERMISSION_COMMAND' in a terminal")
+    }
+    let choice = resolve_presence(clikit.Sys.cwd() catch { e => fail file_fault("getcwd", "", e) })?
+    let method = method_of(choice)
+    if method is .Terminal {
+        fail clikit.fault(
+            "InstallPresenceUnavailable",
+            "Agents may start the dialog only where a security key or Touch ID confirms a decision, and neither is ready here, so $PERMISSION_KEPT",
+            "Set an sk- key as user.signingkey in your global git config, or use a Mac with Touch ID, then run the command again",
+        )
+    }
+    confirm_at_terminal(screen_text(permission_screen(choice), ScreenEnding { method: .Terminal, decisions: 1, signatures: 0, challenge: true }, permission_look(colours)), PERMISSION_KEPT)?
+    let permission = one_touch_at_a_time(method, PERMISSION_KEPT) { => confirmed_permission(choice, colours)? }?
+    permission_outcome(.Some(permission), true, colours)?
+}
+
+/// `disallowAgents`: `ari uninstall --presence` with the options that `given` names. It asks nothing, because it only
+/// takes something away from agents.
+priv fn disallow_agents(given: [str], colours: bool) -> clikit.Outcome needs { PresencePrompt, UserPlaces } fails { clikit.Fault } {
+    require_presence_alone(PERMISSION_UNDO, given)?
+    require_outside_run(PERMISSION_UNDO, .None)?
+    require_person(PERMISSION_UNDO, PERMISSION_STAYS)?
+    require_account_home(false)?
+    permission_outcome(.None, remove_agent_permission()?, colours)?
+}
+
+/// `confirmed`: the permission, once the person has confirmed it with the method that it names.
+priv fn confirmed_permission(choice: PresenceChoice, colours: bool) -> AgentPermission needs { PresencePrompt, UserPlaces } fails { clikit.Fault } {
+    let method = method_of(choice)
+    let public_key: Option<str> = if choice is .Key { setup, .. } { .Some(setup.public_key.clone()) } else { .None }
+    let asked = js_object([("allowAgents", js_object([("method", clikit.str_json(name_of(PRESENCE_METHODS, method))), ("publicKey", clikit.opt_json(public_key))]))])
+    let request = PresenceRequest {
+        digest: sha256_hex(std.bytes.of_str(stable_line(asked))),
+        reason: PERMISSION_REASON,
+        screen: screen_text(DecisionScreen { question: "", sections: [] }, ScreenEnding { method, decisions: 1, signatures: 0, challenge: true }, permission_look(colours)),
+        kept: PERMISSION_KEPT,
+    }
+    let _ = confirm_presence(choice, request)?
+    write_agent_permission(method, public_key)?
+}
+
+/// `requireAlone`: an option that was given counts also when it is `false`.
+priv fn require_presence_alone(command: str, given: [str]) fails { clikit.Fault } {
+    if given.any({ name => name != PRESENCE_OPTION }) { fail clikit.usage_error("--presence takes no other option", "Run '$command' on its own") }
+}
+
+/// `requirePerson`: an agent must not decide what agents may do.
+priv fn require_person(command: str, kept: str) needs { std.sys.Env } fails { clikit.Fault } {
+    let .Some(variable) = agent_variable() else { return }
+    fail clikit.fault(
+        "InstallPresenceForPeople",
+        "'$command' decides what agents may do, and $variable shows that an agent started it, so $kept",
+        "A person runs '$command' in a terminal of their own, outside an agent's session",
+    )
+}
+
+/// `requireOwnHome`: the permission counts only in the home of the account. With `known_only` a system that does not
+/// know that home is refused too.
+priv fn require_account_home(known_only: bool) needs { UserPlaces, Presence } fails { clikit.Fault } {
+    let cause = match account_home_match()? {
+        .Same => return,
+        .Unknown => {
+            if !known_only { return }
+            "the system does not know the home directory of this account"
+        },
+        .Other(account) => "HOME is ${home_directory()?}, but this account's home is $account",
+    }
+    fail clikit.fault(
+        "InstallPresenceOtherHome",
+        "The permission belongs in the home directory of this account, and $cause, so nothing changed",
+        "Run the command as the account whose agents it is about, with HOME set to that account's home",
+    )
+}
+
+/// `setupScreen`: what the permission means, for the method `choice`.
+priv fn permission_screen(choice: PresenceChoice) -> DecisionScreen {
+    let only = "only ${method_words(method_of(choice))}"
+    let confirm = if choice is .Key { setup, .. } { "$only, ${setup.key_type} ${setup.fingerprint}" } else { only }
+    let rows: Vec<ScreenRow> = []
+    for (label, text) in [("Agents may", AGENTS_MAY.clone()), ("Confirm", confirm), ("Instead", NO_KEY_PRESS.clone()), ("Limit", PERMISSION_LIMIT.clone()), ("Undo", PERMISSION_UNDO.clone())] {
+        rows.push(ScreenRow { label: label.clone(), text: text.clone() })
+    }
+    DecisionScreen { question: "$PERMISSION_HEADING?", sections: [ScreenSection { heading: PERMISSION_HEADING, rows }] }
+}
+
+priv fn permission_outcome(move permission: Option<AgentPermission>, changed: bool, colours: bool) -> clikit.Outcome needs { UserPlaces } fails { clikit.Fault } {
+    let report = PermissionReport { permission, changed, path: agent_permission_path()? }
+    clikit.Outcome { doc: permission_document(report), text: render_permission(report, colours) }
+}
+
+/// `renderPermission`.
+priv fn render_permission(report: PermissionReport, colours: bool) -> str {
+    let .Some(permission) = report.permission else {
+        if report.changed { return recorded_text("Agents may no longer start 'ari approve'", [], colours) }
+        return in_colour(colours, .Dim, "Agents could not start 'ari approve' before either; nothing changed")
+    }
+    let done = if report.changed { "Agents may start 'ari approve' now" } else { "Agents may start 'ari approve' since ${permission.set_at}" }
+    recorded_text(done, ["Only ${method_words(permission.method)} records an approval, an answer or a contract", "To undo: $PERMISSION_UNDO"], colours)
+}
+
+/// The report as both commands print it with `--json`.
+priv fn permission_document(report: PermissionReport) -> std.json.Value {
+    let (method, set_at): (Option<str>, Option<str>) = if report.permission is .Some(own) { (.Some(name_of(PRESENCE_METHODS, own.method)), .Some(own.set_at.clone())) } else { (.None, .None) }
+    js_object([
+        ("agentApprovals", clikit.str_json(if report.permission.is_some() { "on" } else { "off" })),
+        ("changed", .Bool { value: report.changed }),
+        ("method", clikit.opt_json(method)),
+        ("path", clikit.str_json(report.path)),
+        ("setAt", clikit.opt_json(set_at)),
+    ])
+}
+
+priv fn permission_look(colours: bool) -> ScreenLook needs { clikit.Console, std.sys.Env, std.sys.Stdio } {
+    ScreenLook { columns: screen_look(true).columns, colours }
+}
+
+/// The names of the options that `options_json` holds.
+priv fn option_names(options: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    for (name, _) in json_members(options) { out.push(name.clone()) }
+    out
+}

@@ -12,23 +12,25 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mari[0m [35m[command][0m [35m[options][0m
 
 [1m[33mCommands:[0m[0m
-  [36mnext[0m     Print the one next action
-  [36mtask[0m     List, show, create, ready, start and block tasks
-  [36mcheck[0m    Evaluate the active task's current stage without recording an attempt
-  [36mdone[0m     Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt
-  [36mapprove[0m  Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
-  [36mpropose[0m  Propose an answer or a contract change that a person may accept; a proposal records nothing
+  [36mnext[0m       Print the one next action
+  [36mtask[0m       List, show, create, ready, start and block tasks
+  [36mcheck[0m      Evaluate the active task's current stage without recording an attempt
+  [36mdone[0m       Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt
+  [36mapprove[0m    Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
+  [36mpropose[0m    Propose an answer or a contract change that a person may accept; a proposal records nothing
 
 [1m[33mMore commands:[0m[0m
-  [36mnote[0m     Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
-  [36mcontext[0m  Print the context pack of a task within a token budget
-  [36mmemory[0m   Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
-  [36minstall[0m  Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step
-  [36mupdate[0m   Check for a newer ari, or update it with --apply
-  [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
-  [36mrun[0m      Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
-  [36mreview[0m   Have a review agent judge a task's change in a temporary copy; any doubt fails the review
-  [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
+  [36mnote[0m       Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+  [36mcontext[0m    Print the context pack of a task within a token budget
+  [36mmemory[0m     Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+  [36minstall[0m    Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step
+  [36muninstall[0m  Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was
+  [36mdoctor[0m     Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
+  [36mupdate[0m     Check for a newer ari, or update it with --apply
+  [36mverify[0m     Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36mrun[0m        Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+  [36mreview[0m     Have a review agent judge a task's change in a temporary copy; any doubt fails the review
+  [36magents[0m     Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mOptions:[0m[0m
   [32m-h[0m, [32m--help[0m         Show help
@@ -57,23 +59,25 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mari[0m [35m[command][0m [35m[options][0m
 
 [1m[33mCommands:[0m[0m
-  [36mnext[0m     Print the one next action
-  [36mtask[0m     List, show, create, ready, start and block tasks
-  [36mcheck[0m    Evaluate the active task's current stage without recording an attempt
-  [36mdone[0m     Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt
-  [36mapprove[0m  Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
-  [36mpropose[0m  Propose an answer or a contract change that a person may accept; a proposal records nothing
+  [36mnext[0m       Print the one next action
+  [36mtask[0m       List, show, create, ready, start and block tasks
+  [36mcheck[0m      Evaluate the active task's current stage without recording an attempt
+  [36mdone[0m       Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt
+  [36mapprove[0m    Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
+  [36mpropose[0m    Propose an answer or a contract change that a person may accept; a proposal records nothing
 
 [1m[33mMore commands:[0m[0m
-  [36mnote[0m     Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
-  [36mcontext[0m  Print the context pack of a task within a token budget
-  [36mmemory[0m   Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
-  [36minstall[0m  Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step
-  [36mupdate[0m   Check for a newer ari, or update it with --apply
-  [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
-  [36mrun[0m      Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
-  [36mreview[0m   Have a review agent judge a task's change in a temporary copy; any doubt fails the review
-  [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
+  [36mnote[0m       Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+  [36mcontext[0m    Print the context pack of a task within a token budget
+  [36mmemory[0m     Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+  [36minstall[0m    Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step
+  [36muninstall[0m  Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was
+  [36mdoctor[0m     Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
+  [36mupdate[0m     Check for a newer ari, or update it with --apply
+  [36mverify[0m     Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36mrun[0m        Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+  [36mreview[0m     Have a review agent judge a task's change in a temporary copy; any doubt fails the review
+  [36magents[0m     Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mOptions:[0m[0m
   [32m-h[0m, [32m--help[0m         Show help
@@ -102,23 +106,25 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mari[0m [35m[command][0m [35m[options][0m
 
 [1m[33mCommands:[0m[0m
-  [36mnext[0m     Print the one next action
-  [36mtask[0m     List, show, create, ready, start and block tasks
-  [36mcheck[0m    Evaluate the active task's current stage without recording an attempt
-  [36mdone[0m     Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt
-  [36mapprove[0m  Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
-  [36mpropose[0m  Propose an answer or a contract change that a person may accept; a proposal records nothing
+  [36mnext[0m       Print the one next action
+  [36mtask[0m       List, show, create, ready, start and block tasks
+  [36mcheck[0m      Evaluate the active task's current stage without recording an attempt
+  [36mdone[0m       Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt
+  [36mapprove[0m    Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
+  [36mpropose[0m    Propose an answer or a contract change that a person may accept; a proposal records nothing
 
 [1m[33mMore commands:[0m[0m
-  [36mnote[0m     Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
-  [36mcontext[0m  Print the context pack of a task within a token budget
-  [36mmemory[0m   Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
-  [36minstall[0m  Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step
-  [36mupdate[0m   Check for a newer ari, or update it with --apply
-  [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
-  [36mrun[0m      Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
-  [36mreview[0m   Have a review agent judge a task's change in a temporary copy; any doubt fails the review
-  [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
+  [36mnote[0m       Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+  [36mcontext[0m    Print the context pack of a task within a token budget
+  [36mmemory[0m     Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+  [36minstall[0m    Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step
+  [36muninstall[0m  Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was
+  [36mdoctor[0m     Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
+  [36mupdate[0m     Check for a newer ari, or update it with --apply
+  [36mverify[0m     Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36mrun[0m        Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+  [36mreview[0m     Have a review agent judge a task's change in a temporary copy; any doubt fails the review
+  [36magents[0m     Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mOptions:[0m[0m
   [32m-h[0m, [32m--help[0m         Show help
@@ -147,27 +153,29 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mari[0m [35m[command][0m [35m[options][0m
 
 [1m[33mCommands:[0m[0m
-  [36mnext[0m     Print the one next action
-  [36mtask[0m     List, show, create, ready, start and block tasks
-  [36mcheck[0m    Evaluate the active task's current stage without recording an attempt
-  [36mdone[0m     Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt
-  [36mapprove[0m  Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
-  [36mpropose[0m  Propose an answer or a contract change that a person may accept; a proposal records nothing
+  [36mnext[0m       Print the one next action
+  [36mtask[0m       List, show, create, ready, start and block tasks
+  [36mcheck[0m      Evaluate the active task's current stage without recording an attempt
+  [36mdone[0m       Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt
+  [36mapprove[0m    Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
+  [36mpropose[0m    Propose an answer or a contract change that a person may accept; a proposal records nothing
 
 [1m[33mMore commands:[0m[0m
-  [36mnote[0m     Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
-  [36mcontext[0m  Print the context pack of a task within a token budget
-  [36mmemory[0m   Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
-  [36minstall[0m  Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step
-  [36mupdate[0m   Check for a newer ari, or update it with --apply
-  [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
-  [36mrun[0m      Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
-  [36mreview[0m   Have a review agent judge a task's change in a temporary copy; any doubt fails the review
-  [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
+  [36mnote[0m       Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+  [36mcontext[0m    Print the context pack of a task within a token budget
+  [36mmemory[0m     Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+  [36minstall[0m    Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step
+  [36muninstall[0m  Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was
+  [36mdoctor[0m     Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
+  [36mupdate[0m     Check for a newer ari, or update it with --apply
+  [36mverify[0m     Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36mrun[0m        Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+  [36mreview[0m     Have a review agent judge a task's change in a temporary copy; any doubt fails the review
+  [36magents[0m     Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mInternal commands:[0m[0m
-  [36mhook[0m     Answer an agent hook: reads the agent's JSON payload on stdin and prints its decision
-  [36mscope[0m    Check that changed files lie inside the active task's scope
+  [36mhook[0m       Answer an agent hook: reads the agent's JSON payload on stdin and prints its decision
+  [36mscope[0m      Check that changed files lie inside the active task's scope
 
 [1m[33mOptions:[0m[0m
   [32m-h[0m, [32m--help[0m         Show help
@@ -928,6 +936,99 @@ exit 0 {
         "ari install --dry-run --json",
         "ari install --scope user --dry-run",
         "ari install --agent claude,codex --hooks --task-agent claude --review-agent codex --review-model gpt-5.5"
+      ],
+      "commands": []
+    },
+    {
+      "name": "uninstall",
+      "path": "ari uninstall",
+      "description": "Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was",
+      "tier": "advanced",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "agent",
+          "flag": "--agent",
+          "type": "string",
+          "description": "Only these agents, comma-separated: claude, codex, gemini, cursor, copilot"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-d",
+          "type": "boolean",
+          "description": "Show what would be removed and write nothing"
+        },
+        {
+          "name": "gitHooks",
+          "flag": "--git-hooks",
+          "type": "boolean",
+          "description": "Remove the pre-commit and pre-push git hooks"
+        },
+        {
+          "name": "hooks",
+          "flag": "--hooks",
+          "type": "boolean",
+          "description": "Remove each agent's hooks, and the auto memory setting ari added for Claude Code"
+        },
+        {
+          "name": "mcp",
+          "flag": "--mcp",
+          "type": "boolean",
+          "description": "Remove the MCP server entries that ari 0.7 registered"
+        },
+        {
+          "name": "presence",
+          "flag": "--presence",
+          "type": "boolean",
+          "description": "Undo 'ari install --presence': agents may no longer start the approval dialog; takes no other option"
+        },
+        {
+          "name": "scope",
+          "flag": "--scope",
+          "type": "string",
+          "description": "Where to remove from: project (default), or user, your home directory, which holds ari's user hooks and guidance and what ari 0.7 put there"
+        },
+        {
+          "name": "skills",
+          "flag": "--skills",
+          "type": "boolean",
+          "description": "Remove the skills that ari 0.7 installed, and at user scope ari's own skill"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "description": "Remove without asking"
+        }
+      ],
+      "examples": [
+        "ari uninstall --dry-run",
+        "ari uninstall --yes",
+        "ari uninstall --agent claude --yes",
+        "ari uninstall --mcp --skills --scope user --yes",
+        "ari uninstall --scope user --dry-run",
+        "ari uninstall --presence"
+      ],
+      "commands": []
+    },
+    {
+      "name": "doctor",
+      "path": "ari doctor",
+      "description": "Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [
+        "ari doctor",
+        "ari doctor --json"
       ],
       "commands": []
     },
@@ -2171,6 +2272,99 @@ exit 0 {
       "commands": []
     },
     {
+      "name": "uninstall",
+      "path": "ari uninstall",
+      "description": "Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was",
+      "tier": "advanced",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "agent",
+          "flag": "--agent",
+          "type": "string",
+          "description": "Only these agents, comma-separated: claude, codex, gemini, cursor, copilot"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-d",
+          "type": "boolean",
+          "description": "Show what would be removed and write nothing"
+        },
+        {
+          "name": "gitHooks",
+          "flag": "--git-hooks",
+          "type": "boolean",
+          "description": "Remove the pre-commit and pre-push git hooks"
+        },
+        {
+          "name": "hooks",
+          "flag": "--hooks",
+          "type": "boolean",
+          "description": "Remove each agent's hooks, and the auto memory setting ari added for Claude Code"
+        },
+        {
+          "name": "mcp",
+          "flag": "--mcp",
+          "type": "boolean",
+          "description": "Remove the MCP server entries that ari 0.7 registered"
+        },
+        {
+          "name": "presence",
+          "flag": "--presence",
+          "type": "boolean",
+          "description": "Undo 'ari install --presence': agents may no longer start the approval dialog; takes no other option"
+        },
+        {
+          "name": "scope",
+          "flag": "--scope",
+          "type": "string",
+          "description": "Where to remove from: project (default), or user, your home directory, which holds ari's user hooks and guidance and what ari 0.7 put there"
+        },
+        {
+          "name": "skills",
+          "flag": "--skills",
+          "type": "boolean",
+          "description": "Remove the skills that ari 0.7 installed, and at user scope ari's own skill"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "description": "Remove without asking"
+        }
+      ],
+      "examples": [
+        "ari uninstall --dry-run",
+        "ari uninstall --yes",
+        "ari uninstall --agent claude --yes",
+        "ari uninstall --mcp --skills --scope user --yes",
+        "ari uninstall --scope user --dry-run",
+        "ari uninstall --presence"
+      ],
+      "commands": []
+    },
+    {
+      "name": "doctor",
+      "path": "ari doctor",
+      "description": "Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [
+        "ari doctor",
+        "ari doctor --json"
+      ],
+      "commands": []
+    },
+    {
       "name": "update",
       "path": "ari update",
       "description": "Check for a newer ari, or update it with --apply",
@@ -2683,23 +2877,25 @@ Task contracts, CLI-evaluated gates and tiered memory for coding agents
   [36mari[0m [35m[command][0m [35m[options][0m
 
 [1m[33mCommands:[0m[0m
-  [36mnext[0m     Print the one next action
-  [36mtask[0m     List, show, create, ready, start and block tasks
-  [36mcheck[0m    Evaluate the active task's current stage without recording an attempt
-  [36mdone[0m     Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt
-  [36mapprove[0m  Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
-  [36mpropose[0m  Propose an answer or a contract change that a person may accept; a proposal records nothing
+  [36mnext[0m       Print the one next action
+  [36mtask[0m       List, show, create, ready, start and block tasks
+  [36mcheck[0m      Evaluate the active task's current stage without recording an attempt
+  [36mdone[0m       Evaluate the current stage's gates, record evidence and advance; waiting for a person or for a reviewer's verdict spends no attempt
+  [36mapprove[0m    Decide what waits for a person: pick from the list, or approve a stage, answer a blocked task, accept a contract, trust commands
+  [36mpropose[0m    Propose an answer or a contract change that a person may accept; a proposal records nothing
 
 [1m[33mMore commands:[0m[0m
-  [36mnote[0m     Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
-  [36mcontext[0m  Print the context pack of a task within a token budget
-  [36mmemory[0m   Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
-  [36minstall[0m  Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step
-  [36mupdate[0m   Check for a newer ari, or update it with --apply
-  [36mverify[0m   Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
-  [36mrun[0m      Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
-  [36mreview[0m   Have a review agent judge a task's change in a temporary copy; any doubt fails the review
-  [36magents[0m   Configure the agents that 'ari run' and 'ari review' start
+  [36mnote[0m       Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local
+  [36mcontext[0m    Print the context pack of a task within a token budget
+  [36mmemory[0m     Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory
+  [36minstall[0m    Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, agent routing and decision signing, in one guided step
+  [36muninstall[0m  Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was
+  [36mdoctor[0m     Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
+  [36mupdate[0m     Check for a newer ari, or update it with --apply
+  [36mverify[0m     Check tasks against git history: recompute the gates git can prove, list the rest as attested and fail changes that no task covers; or replay checks with --replay
+  [36mrun[0m        Drive a task headlessly with agents until it is done, blocked, waiting for a person or unavailable; --all runs every ready task in its own worktree, --watch keeps it running as new work arrives, --report shows the last such run
+  [36mreview[0m     Have a review agent judge a task's change in a temporary copy; any doubt fails the review
+  [36magents[0m     Configure the agents that 'ari run' and 'ari review' start
 
 [1m[33mOptions:[0m[0m
   [32m-h[0m, [32m--help[0m         Show help
@@ -3461,6 +3657,99 @@ exit 0 {
         "ari install --dry-run --json",
         "ari install --scope user --dry-run",
         "ari install --agent claude,codex --hooks --task-agent claude --review-agent codex --review-model gpt-5.5"
+      ],
+      "commands": []
+    },
+    {
+      "name": "uninstall",
+      "path": "ari uninstall",
+      "description": "Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was",
+      "tier": "advanced",
+      "json": true,
+      "prompts": true,
+      "passthrough": false,
+      "positionals": [],
+      "options": [
+        {
+          "name": "agent",
+          "flag": "--agent",
+          "type": "string",
+          "description": "Only these agents, comma-separated: claude, codex, gemini, cursor, copilot"
+        },
+        {
+          "name": "dryRun",
+          "flag": "--dry-run",
+          "alias": "-d",
+          "type": "boolean",
+          "description": "Show what would be removed and write nothing"
+        },
+        {
+          "name": "gitHooks",
+          "flag": "--git-hooks",
+          "type": "boolean",
+          "description": "Remove the pre-commit and pre-push git hooks"
+        },
+        {
+          "name": "hooks",
+          "flag": "--hooks",
+          "type": "boolean",
+          "description": "Remove each agent's hooks, and the auto memory setting ari added for Claude Code"
+        },
+        {
+          "name": "mcp",
+          "flag": "--mcp",
+          "type": "boolean",
+          "description": "Remove the MCP server entries that ari 0.7 registered"
+        },
+        {
+          "name": "presence",
+          "flag": "--presence",
+          "type": "boolean",
+          "description": "Undo 'ari install --presence': agents may no longer start the approval dialog; takes no other option"
+        },
+        {
+          "name": "scope",
+          "flag": "--scope",
+          "type": "string",
+          "description": "Where to remove from: project (default), or user, your home directory, which holds ari's user hooks and guidance and what ari 0.7 put there"
+        },
+        {
+          "name": "skills",
+          "flag": "--skills",
+          "type": "boolean",
+          "description": "Remove the skills that ari 0.7 installed, and at user scope ari's own skill"
+        },
+        {
+          "name": "yes",
+          "flag": "--yes",
+          "alias": "-y",
+          "type": "boolean",
+          "description": "Remove without asking"
+        }
+      ],
+      "examples": [
+        "ari uninstall --dry-run",
+        "ari uninstall --yes",
+        "ari uninstall --agent claude --yes",
+        "ari uninstall --mcp --skills --scope user --yes",
+        "ari uninstall --scope user --dry-run",
+        "ari uninstall --presence"
+      ],
+      "commands": []
+    },
+    {
+      "name": "doctor",
+      "path": "ari doctor",
+      "description": "Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory",
+      "tier": "advanced",
+      "json": true,
+      "prompts": false,
+      "passthrough": false,
+      "positionals": [],
+      "options": [],
+      "examples": [
+        "ari doctor",
+        "ari doctor --json"
       ],
       "commands": []
     },
@@ -4909,6 +5198,161 @@ Set up ari here: configuration, the AGENTS.md block, agent hooks, git hooks, age
   [36mari install --dry-run --json[0m
   [36mari install --scope user --dry-run[0m
   [36mari install --agent claude,codex --hooks --task-agent claude --review-agent codex --review-model gpt-5.5[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== uninstall
+$ ari ["help","uninstall"]
+exit 0 [1m[36mari uninstall[0m[0m
+Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was
+
+[1m[33mUsage:[0m[0m
+  [36mari uninstall[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--agent[0m [35m<value>[0m  Only these agents, comma-separated: claude, codex, gemini, cursor, copilot
+  [32m-d[0m, [32m--dry-run[0m        Show what would be removed and write nothing
+      [32m--git-hooks[0m      Remove the pre-commit and pre-push git hooks
+      [32m--hooks[0m          Remove each agent's hooks, and the auto memory setting ari added for Claude Code
+      [32m--mcp[0m            Remove the MCP server entries that ari 0.7 registered
+      [32m--presence[0m       Undo 'ari install --presence': agents may no longer start the approval dialog; takes no other option
+      [32m--scope[0m [35m<value>[0m  Where to remove from: project (default), or user, your home directory, which holds ari's user hooks and guidance and what ari 0.7 put there
+      [32m--skills[0m         Remove the skills that ari 0.7 installed, and at user scope ari's own skill
+  [32m-y[0m, [32m--yes[0m            Remove without asking
+  [32m-j[0m, [32m--json[0m           Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari uninstall --dry-run[0m
+  [36mari uninstall --yes[0m
+  [36mari uninstall --agent claude --yes[0m
+  [36mari uninstall --mcp --skills --scope user --yes[0m
+  [36mari uninstall --scope user --dry-run[0m
+  [36mari uninstall --presence[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","uninstall"]
+exit 0 [1m[36mari uninstall[0m[0m
+Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was
+
+[1m[33mUsage:[0m[0m
+  [36mari uninstall[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--agent[0m [35m<value>[0m  Only these agents, comma-separated: claude, codex, gemini, cursor, copilot
+  [32m-d[0m, [32m--dry-run[0m        Show what would be removed and write nothing
+      [32m--git-hooks[0m      Remove the pre-commit and pre-push git hooks
+      [32m--hooks[0m          Remove each agent's hooks, and the auto memory setting ari added for Claude Code
+      [32m--mcp[0m            Remove the MCP server entries that ari 0.7 registered
+      [32m--presence[0m       Undo 'ari install --presence': agents may no longer start the approval dialog; takes no other option
+      [32m--scope[0m [35m<value>[0m  Where to remove from: project (default), or user, your home directory, which holds ari's user hooks and guidance and what ari 0.7 put there
+      [32m--skills[0m         Remove the skills that ari 0.7 installed, and at user scope ari's own skill
+  [32m-y[0m, [32m--yes[0m            Remove without asking
+  [32m-j[0m, [32m--json[0m           Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari uninstall --dry-run[0m
+  [36mari uninstall --yes[0m
+  [36mari uninstall --agent claude --yes[0m
+  [36mari uninstall --mcp --skills --scope user --yes[0m
+  [36mari uninstall --scope user --dry-run[0m
+  [36mari uninstall --presence[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["uninstall","--help"]
+exit 0 [1m[36mari uninstall[0m[0m
+Remove what 'ari install' put here, agent and git hooks, and the MCP server entries and skills of ari 0.7, giving every file back as it was
+
+[1m[33mUsage:[0m[0m
+  [36mari uninstall[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+      [32m--agent[0m [35m<value>[0m  Only these agents, comma-separated: claude, codex, gemini, cursor, copilot
+  [32m-d[0m, [32m--dry-run[0m        Show what would be removed and write nothing
+      [32m--git-hooks[0m      Remove the pre-commit and pre-push git hooks
+      [32m--hooks[0m          Remove each agent's hooks, and the auto memory setting ari added for Claude Code
+      [32m--mcp[0m            Remove the MCP server entries that ari 0.7 registered
+      [32m--presence[0m       Undo 'ari install --presence': agents may no longer start the approval dialog; takes no other option
+      [32m--scope[0m [35m<value>[0m  Where to remove from: project (default), or user, your home directory, which holds ari's user hooks and guidance and what ari 0.7 put there
+      [32m--skills[0m         Remove the skills that ari 0.7 installed, and at user scope ari's own skill
+  [32m-y[0m, [32m--yes[0m            Remove without asking
+  [32m-j[0m, [32m--json[0m           Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari uninstall --dry-run[0m
+  [36mari uninstall --yes[0m
+  [36mari uninstall --agent claude --yes[0m
+  [36mari uninstall --mcp --skills --scope user --yes[0m
+  [36mari uninstall --scope user --dry-run[0m
+  [36mari uninstall --presence[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+=== doctor
+$ ari ["help","doctor"]
+exit 0 [1m[36mari doctor[0m[0m
+Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
+
+[1m[33mUsage:[0m[0m
+  [36mari doctor[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+  [32m-j[0m, [32m--json[0m  Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari doctor[0m
+  [36mari doctor --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["help","--all","doctor"]
+exit 0 [1m[36mari doctor[0m[0m
+Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
+
+[1m[33mUsage:[0m[0m
+  [36mari doctor[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+  [32m-j[0m, [32m--json[0m  Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari doctor[0m
+  [36mari doctor --json[0m
+
+[1m[33mExit codes:[0m[0m
+  0  success
+  1  failure
+  2  usage error
+
+$ ari ["doctor","--help"]
+exit 0 [1m[36mari doctor[0m[0m
+Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory
+
+[1m[33mUsage:[0m[0m
+  [36mari doctor[0m [35m[options][0m
+
+[1m[33mOptions:[0m[0m
+  [32m-j[0m, [32m--json[0m  Write one JSON document to stdout
+
+[1m[33mExamples:[0m[0m
+  [36mari doctor[0m
+  [36mari doctor --json[0m
 
 [1m[33mExit codes:[0m[0m
   0  success

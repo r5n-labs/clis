@@ -35,6 +35,15 @@ priv fn js_key_order(keys: [str]) -> Vec<u64> {
     out
 }
 
+/// Whether an object with `keys` is in JavaScript's shape as it stands: sorted, as in the files that ari writes, so that
+/// a repeated key would stand beside its double, and without a key that looks like an array index.
+priv fn are_settled(keys: [str]) -> bool {
+    for i in 0..keys.len {
+        if array_index(keys[i]).is_some() || (i > 0 && keys[i - 1] >= keys[i]) { return false }
+    }
+    true
+}
+
 /// `v` as JavaScript holds it after `JSON.parse`, at every depth: a repeated key keeps its first
 /// place and its last value, the keys that look like an array index come first, and a number is
 /// spelled as `JSON.stringify` spells it. This is "JavaScript's shape", which every function here
@@ -43,15 +52,16 @@ priv fn js_value(move v: std.json.Value) -> std.json.Value {
     match move v {
         .Number(n) => std.json.Value.Number(std.json.Number { text: js_number_text(n.text) }),
         .List { items } => {
-            let out = std.buf.new<std.json.Value>()
-            for i in 0..items.len() { out.push(js_value(std.mem.replace(mut items[i], .Null))) }
-            .List { items: move out }
+            for i in 0..items.len() { items[i] = js_value(std.mem.replace(mut items[i], .Null)) }
+            .List { items: move items }
         },
         .Object { keys, values } => {
+            for i in 0..values.len() { values[i] = js_value(std.mem.replace(mut values[i], .Null)) }
+            if are_settled(keys.view_of()) { return .Object { keys: move keys, values: move values } }
             let pairs: Vec<(str, std.json.Value)> = []
             let places: Map<str, u64> = Map.new()
             for i in 0..keys.len() {
-                let value = js_value(std.mem.replace(mut values[i], .Null))
+                let value = std.mem.replace(mut values[i], .Null)
                 match places.lookup(keys[i]) {
                     .Some(at) => { pairs[at].1 = move value },
                     .None => {

@@ -18,12 +18,12 @@ priv fn tasks_matching(root: str, filter: TaskFilter) -> TaskListing needs { Pro
     let workspace = open_workspace(root)?
     let listing = list_tasks(root, workspace.config)?
     let kept: Vec<Task> = []
-    for task in listing.tasks {
+    for task in move listing.tasks {
         if filter.statuses is .Some(statuses) && !statuses.contains(task.record.status) { continue }
         if filter.labels is .Some(labels) && !has_any_label(task.contract, labels) { continue }
-        kept.push(task.clone())
+        kept.push(move task)
     }
-    TaskListing { tasks: kept, invalid: listing.invalid.clone() }
+    TaskListing { tasks: kept, invalid: listing.invalid }
 }
 
 /// `showTask`.
