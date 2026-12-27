@@ -1,0 +1,108 @@
+namespace ariadne
+
+priv const VERIFY_PROGRESS_PREFIX: str = "ari verify: "
+priv const REPORT_GUTTER: str = "      | "
+priv const REPLAY_GUTTER: str = "    | "
+/// What starts a command of a workflow in a log of Azure Pipelines, which GitHub's runner still reads, and the
+/// same with a bracket that starts none.
+priv const LEGACY_WORKFLOW_COMMAND: str = "##["
+priv const INERT_LEGACY_COMMAND: str = "##\u{ff3b}"
+
+/// Tells on standard error which commands `ari verify` runs, a line for each message.
+pub layer Progress.Verifying: Progress needs { std.sys.Stdio } {
+    fn tell(message: str) { clikit.write_stderr("$VERIFY_PROGRESS_PREFIX${without_log_commands(verify_line(message))}") }
+}
+
+/// `renderVerify`.
+priv fn render_verify(report: VerifyReport) -> str {
+    if report.tasks.is_empty() && report.config_changes.is_empty() && report.uncovered.is_empty() { return "No task to verify" }
+    let lines = verified_task_lines(report)
+    for change in report.config_changes {
+        lines.push("configuration changed: ${change.path}")
+        for detail in change.details { lines.push("  $detail") }
+    }
+    let policy = report.reference.clone() ?? "the pushed commits that the unpushed ones build on"
+    for one in report.uncovered {
+        lines.push("uncovered ${short_commit(one.commit)} ${one.path}: no task's scope and window covers it (requireTask is true at $policy)")
+    }
+    std.text.join(lines.map({ line => verify_line(line) }), "\n")
+}
+
+/// `taskLines`: each task, and below it what is wrong with it and what git cannot prove.
+priv fn verified_task_lines(report: VerifyReport) -> Vec<str> {
+    let shown: Map<str, str> = Map.new()
+    let out: Vec<str> = []
+    for task in report.tasks {
+        let stage: str = if task.stage is .Some(name) { " ($name)" } else { "" }
+        let skipped = task.attested.any({ gate => gate.reason == NOT_RERUN })
+        let empty = if task.ok && task.gates.is_empty() && !skipped { " (nothing to reproduce)" } else { "" }
+        out.push("${if task.ok { "ok" } else { "FAILED" }} ${task.task}$stage$empty")
+        for problem in task.problems { out.push("  $problem") }
+        for gate in task.gates {
+            if gate.ok { continue }
+            let name = name_of(GATE_KINDS, gate.gate)
+            out.push("  $name: recorded ${verdict_word(gate.recorded)}, now ${verdict_word(gate.current)}")
+            for detail in gate.details { out.push("    $detail") }
+            for run in gate.failing { out.append_move(run_output_lines(run, "${task.task} $name", mut shown)) }
+        }
+        for one in task.attested {
+            let at: str = if one.stage.is_empty() { "" } else { " (${one.stage})" }
+            out.push("  attested: ${attested_name(one.gate)}$at: ${one.reason}")
+        }
+    }
+    out
+}
+
+/// `outputLines`: what `run` printed, or where in the report the same output stands already.
+priv fn run_output_lines(run: CheckRun, at: str, mut shown: Map<str, str>) -> Vec<str> {
+    let heading = "    ${run.name} (${run.command})"
+    let code: std.json.Value = if run.exit_code is .Some(n) { count_json(n) } else { .Null }
+    let key = compact_json(js_list([clikit.str_json(run.command), clikit.str_json(name_of(STAGE_EXPECTATIONS, run.expect)), code, .Bool(run.timed_out), clikit.str_json(run.output_tail)]))
+    if shown.lookup(key) is .Some(first) { return [without_log_commands("$heading output: shown above under $first")] }
+    shown.insert(key, at.clone())
+    let tail = gutter_lines(run.output_tail, REPORT_GUTTER)
+    if tail.is_empty() { return [without_log_commands("$heading printed no output")] }
+    let out: Vec<str> = [without_log_commands("$heading output:")]
+    for line in tail { out.push(without_log_commands(line)) }
+    out
+}
+
+/// `tailLines`: the lines of `text` behind `gutter`.
+priv fn gutter_lines(text: str, gutter: str) -> Vec<str> {
+    let trimmed = js_trimmed_end(text)
+    if trimmed.is_empty() { return [] }
+    trimmed.split("\n").map({ line => "$gutter$line" })
+}
+
+/// `inert`: `line` without the start of a command that a log of a workflow would follow.
+priv fn without_log_commands(line: str) -> str {
+    line.replace(LEGACY_WORKFLOW_COMMAND, INERT_LEGACY_COMMAND)
+}
+
+/// `oneLine` of commands/memory/verify.ts: `text` on one line, with an escape for what nobody sees.
+priv fn verify_line(text: str) -> str {
+    escape_hidden(text).replace("\n", unicode_escape('\n'))
+}
+
+/// `renderReplay`.
+priv fn render_replay(report: ReplayReport) -> str {
+    let lines: Vec<str> = ["Replayed ${report.tasks.len()} done tasks against ${report.since} (${report.changed} changed files)"]
+    for task in report.tasks {
+        if task.ok {
+            lines.push("ok ${task.task}")
+            continue
+        }
+        lines.push("REGRESSED ${task.task}")
+        for check in task.checks {
+            if check.ok { continue }
+            lines.push("  ${check.name} should ${name_of(STAGE_EXPECTATIONS, check.expect)}: ${check.command}")
+            lines.append_move(gutter_lines(check.output_tail, REPLAY_GUTTER))
+        }
+        if !task.knowledge.is_empty() { lines.push("  cited by: ${std.text.join(task.knowledge, ", ")}") }
+    }
+    std.text.join(lines.map({ line => without_log_commands(verify_line(line)) }), "\n")
+}
+
+priv fn verdict_word(ok: bool) -> str {
+    if ok { "passed" } else { "failed" }
+}

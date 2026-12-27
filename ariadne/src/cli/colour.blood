@@ -1,8 +1,8 @@
 namespace ariadne
 
-/// A colour of the terminal, from its own palette, as `BASIC_FOREGROUND` of cli-core has it.
+/// A colour of the terminal, from its own palette, as `BASIC_FOREGROUND` of cli-core has it, or a weight of its letters.
 @derive(Copy, std.Eq, std.Show)
-priv enum Colour { Green, Yellow, Red }
+priv enum Colour { Green, Yellow, Red, Cyan, Bold, Dim }
 
 priv const COLOUR_OFF: str = "\u{1b}[0m"
 priv const FORCED_OFF: [str; 2] = ["0", "false"]
@@ -21,6 +21,9 @@ priv fn coloured(colour: Colour, text: str) -> str {
         .Green => 32,
         .Yellow => 33,
         .Red => 31,
+        .Cyan => 36,
+        .Bold => 1,
+        .Dim => 2,
     }
     "\u{1b}[${code}m$text$COLOUR_OFF"
 }

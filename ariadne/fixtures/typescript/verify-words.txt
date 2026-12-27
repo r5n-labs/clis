@@ -1,0 +1,321 @@
+=== bare
+verify 
+exit 1
+--- stderr
+error: <dir>/bare is not inside a git working tree
+hint: Run ari from inside a git repository
+
+verify --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "<dir>/bare is not inside a git working tree",
+    "hint": "Run ari from inside a git repository",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+--- stderr
+error: <dir>/bare is not inside a git working tree
+hint: Run ari from inside a git repository
+
+verify --all
+exit 1
+--- stderr
+error: <dir>/bare is not inside a git working tree
+hint: Run ari from inside a git repository
+
+verify --base main
+exit 1
+--- stderr
+error: <dir>/bare is not inside a git working tree
+hint: Run ari from inside a git repository
+
+verify --base gone --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "<dir>/bare is not inside a git working tree",
+    "hint": "Run ari from inside a git repository",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+--- stderr
+error: <dir>/bare is not inside a git working tree
+hint: Run ari from inside a git repository
+
+verify --replay
+exit 1
+--- stderr
+error: <dir>/bare is not inside a git working tree
+hint: Run ari from inside a git repository
+
+verify --replay --since main
+exit 1
+--- stderr
+error: <dir>/bare is not inside a git working tree
+hint: Run ari from inside a git repository
+
+verify --replay --all
+exit 2
+--- stderr
+error: --replay cannot be combined with --all
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --replay --base main
+exit 2
+--- stderr
+error: --replay cannot be combined with --base
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --replay --all --base main
+exit 2
+--- stderr
+error: --replay cannot be combined with --all
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --since main
+exit 2
+--- stderr
+error: --since applies only with --replay
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --since main --all
+exit 2
+--- stderr
+error: --since applies only with --replay
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --all --base main
+exit 2
+--- stderr
+error: --all and --base exclude each other
+hint: Pass one of them
+
+verify --since main --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--since applies only with --replay",
+    "hint": "Run 'ari verify --replay [--since <ref>]'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+--- stderr
+error: --since applies only with --replay
+hint: Run 'ari verify --replay [--since <ref>]'
+
+=== empty
+verify 
+exit 0
+No task to verify
+--- stderr
+
+verify --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "local",
+  "ref": null,
+  "tasks": [],
+  "uncovered": []
+}
+--- stderr
+
+verify --all
+exit 0
+No task to verify
+--- stderr
+
+verify --base main
+exit 0
+No task to verify
+--- stderr
+
+verify --base gone --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "gone",
+  "tasks": [],
+  "uncovered": []
+}
+--- stderr
+
+verify --replay
+exit 1
+--- stderr
+error: Ariadne is not initialised in this repository
+hint: Run 'ari install'
+
+verify --replay --since main
+exit 1
+--- stderr
+error: Ariadne is not initialised in this repository
+hint: Run 'ari install'
+
+verify --replay --all
+exit 2
+--- stderr
+error: --replay cannot be combined with --all
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --replay --base main
+exit 2
+--- stderr
+error: --replay cannot be combined with --base
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --replay --all --base main
+exit 2
+--- stderr
+error: --replay cannot be combined with --all
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --since main
+exit 2
+--- stderr
+error: --since applies only with --replay
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --since main --all
+exit 2
+--- stderr
+error: --since applies only with --replay
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --all --base main
+exit 2
+--- stderr
+error: --all and --base exclude each other
+hint: Pass one of them
+
+verify --since main --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--since applies only with --replay",
+    "hint": "Run 'ari verify --replay [--since <ref>]'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+--- stderr
+error: --since applies only with --replay
+hint: Run 'ari verify --replay [--since <ref>]'
+
+=== seeded
+verify 
+exit 0
+No task to verify
+--- stderr
+
+verify --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "local",
+  "ref": null,
+  "tasks": [],
+  "uncovered": []
+}
+--- stderr
+
+verify --all
+exit 0
+No task to verify
+--- stderr
+
+verify --base main
+exit 0
+No task to verify
+--- stderr
+
+verify --base gone --json
+exit 1
+{
+  "error": {
+    "_tag": "Exit",
+    "message": "\"gone\" does not name a commit",
+    "hint": "Pass a branch, tag or commit that this repository has",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+--- stderr
+error: "gone" does not name a commit
+hint: Pass a branch, tag or commit that this repository has
+
+verify --replay
+exit 1
+--- stderr
+error: Ariadne is not initialised in this repository
+hint: Run 'ari install'
+
+verify --replay --since main
+exit 1
+--- stderr
+error: Ariadne is not initialised in this repository
+hint: Run 'ari install'
+
+verify --replay --all
+exit 2
+--- stderr
+error: --replay cannot be combined with --all
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --replay --base main
+exit 2
+--- stderr
+error: --replay cannot be combined with --base
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --replay --all --base main
+exit 2
+--- stderr
+error: --replay cannot be combined with --all
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --since main
+exit 2
+--- stderr
+error: --since applies only with --replay
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --since main --all
+exit 2
+--- stderr
+error: --since applies only with --replay
+hint: Run 'ari verify --replay [--since <ref>]'
+
+verify --all --base main
+exit 2
+--- stderr
+error: --all and --base exclude each other
+hint: Pass one of them
+
+verify --since main --json
+exit 2
+{
+  "error": {
+    "_tag": "UsageError",
+    "message": "--since applies only with --replay",
+    "hint": "Run 'ari verify --replay [--since <ref>]'",
+    "exitCode": 2,
+    "causes": []
+  }
+}
+--- stderr
+error: --since applies only with --replay
+hint: Run 'ari verify --replay [--since <ref>]'
+

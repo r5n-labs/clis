@@ -90,9 +90,9 @@ ok {"candidates":[{"afterContract":false,"decision":{"id":"fix-it","kind":"contr
 ["at","2026-01-05T10:02:00.000Z"]
 ok nothing
 ["resolveTask","fix-it","Another one",false]
-ok {"knowledgeId":"another-one","task":["fix-it","active","5c2baf20bdb5"]}
+ok {"knowledgeId":"which-format-say-it-plainly-answer","task":["fix-it","active","5c2baf20bdb5"]}
 .ari/knowledge open directory
-.ari/knowledge/another-one.md open "---\nkind: \"decision\"\nscope: [\"src/**\", \"docs/**\"]\nsources: [\"fix-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nAnother one\n"
+.ari/knowledge/which-format-say-it-plainly-answer.md open "---\nkind: \"decision\"\nscope: [\"src/**\", \"docs/**\"]\nsources: [\"fix-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nWhich format?\nSay it plainly\n\nAnswer: Another one\n"
 .ari/tasks/fix-it.json open 5c2baf20bdb5 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"Which format?\nSay it plainly","stage":null,"type":"blocked"},{"at":"2026-01-05T10:02:00.000Z","by":null,"detail":"Another one","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T10:02:00.000Z","promoted":true,"text":"Another one"}],"question":null,"status":"active"}
 .git/ari/local private directory
 .git/ari/local/locks private directory

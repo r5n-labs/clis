@@ -1,0 +1,18 @@
+{
+  "author": "@ice-chillios",
+  "bin": { "ari": "bin/ariadne", "ariadne": "bin/ariadne" },
+  "description": "Ariadne CLI - Task contracts, CLI-evaluated gates and tiered memory for coding agents",
+  "files": ["bin", "dist/cli.js"],
+  "keywords": ["cli", "agents", "ai", "contracts", "gates", "tdd", "workflow", "memory"],
+  "license": "Apache-2.0",
+  "name": "@r5n/ariadne",
+  "optionalDependencies": {
+    "@r5n/ariadne-darwin-arm64": "0.18.2",
+    "@r5n/ariadne-linux-arm64": "0.18.2",
+    "@r5n/ariadne-linux-x64": "0.18.2"
+  },
+  "os": ["darwin", "linux"],
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "repository": { "type": "git", "url": "git+https://github.com/r5n-labs/clis.git" },
+  "version": "0.18.2"
+}

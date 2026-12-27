@@ -1,0 +1,337 @@
+namespace ariadne
+
+/// Forgets what an earlier story or the other version left in the home that they share.
+priv const FRESH_HOME: str = r#"["sh","rm -f ../.ari/agent-approvals.json ../.ari/confirm.json ../mode ../touch-* ../meddle*; git config --global --unset-all user.signingkey || true"]"#
+
+/// Two blocked tasks in two working trees, with an answer that an agent proposes for each.
+priv const TWO_ANSWERS: str = r#"
+["begun","First part","first-part",{}]
+["sh","git add .ari; git commit -qm first; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari"]
+["blockTask","first-part","Which format?",false]
+["in","other"]
+["createTask","Second part","second-part",{}]
+["contract","second-part",{"title":"Second part"}]
+["readyTask","second-part"]
+["startTask","second-part"]
+["blockTask","second-part","Which markup?",false]
+["in",null]
+["ari",{},"propose","first-part","--answer","Plain text","--json"]
+["ari",{},"propose","second-part","--answer","Markdown"]
+"#
+
+/// Codes of the list, alone and together, from both working trees.
+priv const CODES_STORY: str = r#"
+["begun","First part","first-part",{}]
+["sh","git add .ari; git commit -qm first; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari"]
+["blockTask","first-part","Which format?",false]
+["in","other"]
+["createTask","Second part","second-part",{}]
+["contract","second-part",{"title":"Second part","pack":"spec-driven"}]
+["readyTask","second-part"]
+["startTask","second-part"]
+["blockTask","second-part","Which markup?\nAnswer: Yes\u202e",false]
+["ari",{},"approve"]
+["in",null]
+["ari",{},"approve"]
+["ari",{},"approve","--accept","<answer first-part>","--json"]
+["ari",{},"propose","first-part","--answer","Plain text","--json"]
+["ari",{},"propose","second-part","--answer","Markdown"]
+["ari",{},"approve","--json"]
+["ari",{},"approve"]
+["ari",{},"approve","--accept","7K2M9QXA","--json"]
+["ari",{},"approve","--accept","<answer first-part>,7K2M9QXA","--json"]
+["ari",{},"approve","--accept","<answer first-part>, ,7K2M9QXA","--json"]
+["ari",{},"approve","--accept"," , ","--json"]
+["ari",{},"approve","--accept","<answer first-part>","first-part","--json"]
+["vars",{"ARI_TEST_PRESENCE":"cancel"}]
+["ari",{},"approve","--accept","<answer first-part>,<answer second-part>","--json"]
+["vars",{"ARI_TEST_PRESENCE":"unavailable"}]
+["ari",{},"approve","--accept","<answer first-part>,<answer second-part>","--json"]
+["vars",{"ARI_TEST_PRESENCE":"accept"}]
+["ari",{},"approve","--accept","<answer second-part>,<answer first-part>,<answer second-part>"]
+["ari",{},"approve","--json"]
+["run","run-1"]
+["ari",{},"approve","--accept","7K2M9QXA","--json"]
+["run",null]
+"#
+
+/// A stage with the changed contract that it waits for, and the commands of the configuration beside it.
+priv const TOGETHER_STORY: str = r#"
+["begun","Plan it","plan-it",{"pack":"spec-driven"}]
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/plan-it.md"]
+["completeStage",null,false]
+["ari",{},"approve"]
+["contract","plan-it",{"pack":"spec-driven","scope":["src/**","docs/**"]}]
+["ari",{},"approve"]
+["ari",{},"approve","--accept","<stage plan-it>","--json"]
+["ari",{},"approve","--accept","<contract plan-it>,<stage plan-it>","--json"]
+["ari",{},"propose","plan-it","--contract","--reason","Widen it\nfor the docs"]
+["ari",{},"approve"]
+["ari",{},"approve","--accept","<stage plan-it>","--json"]
+["ari",{},"approve","--accept","<stage plan-it>,<contract plan-it>","--json"]
+["at","2026-01-05T10:10:00.000Z"]
+["begun","Answer it","answer-it",{}]
+["blockTask","answer-it","Which format?",false]
+["contract","answer-it",{"scope":["src/**","docs/**"]}]
+["ari",{},"propose","answer-it","--answer","Plain"]
+["run","run-1"]
+["ari",{},"propose","answer-it","--contract","--reason","Moved","--onto","base","--json"]
+["run",null]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"small\"}}}"]
+["ari",{},"approve"]
+["pictured","approve","--accept","<answer answer-it>,<contract answer-it>,<config <root>>"]
+["ari",{},"approve","--accept","<answer answer-it>,<contract answer-it>,<config <root>>"]
+["ari",{},"approve","--config"]
+["ari",{},"approve","--json"]
+["put",".git/ari/proposals/answer-it.answer.json","{}"]
+["ari",{},"approve","--json"]
+"#
+
+/// The changed contract of another task does not let a stage through that waits for its own.
+priv const APART_STORY: str = r#"
+["begun","First part","first-part",{"pack":"spec-driven"}]
+["sh","git add .ari; git commit -qm first; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/first-part.md"]
+["completeStage",null,false]
+["contract","first-part",{"title":"First part","pack":"spec-driven","scope":["src/**","docs/**"]}]
+["in","other"]
+["createTask","Second part","second-part",{}]
+["contract","second-part",{"title":"Second part"}]
+["readyTask","second-part"]
+["startTask","second-part"]
+["contract","second-part",{"title":"Second part","scope":["src/**","docs/**"]}]
+["in",null]
+["ari",{},"propose","first-part","--contract","--reason","Wider","--json"]
+["ari",{},"propose","second-part","--contract","--reason","Wider too","--json"]
+["ari",{},"approve"]
+["ari",{},"approve","--accept","<stage first-part>,<contract second-part>","--json"]
+["sh","rm -rf .git/ari/snapshots; echo in the way >.git/ari/snapshots"]
+["ari",{},"approve","--accept","<stage first-part>,<contract second-part>,<contract first-part>","--json"]
+"#
+
+/// An agent may start the dialog, so it quotes what the person decides about.
+priv const AGENTS_STORY: str = r#"
+["put","../.ari/agent-approvals.json","{\"v\":1,\"method\":\"touch-id\",\"publicKey\":null,\"setAt\":\"2026-01-05T10:00:00.000Z\"}"]
+["begun","Answer it","answer-it",{}]
+["blockTask","answer-it","Which format?",false]
+["ari",{},"propose","answer-it","--answer","Plain \"text\"\nand more","--json"]
+["ari",{},"propose","answer-it","--answer","Plain \"text\"\nand more"]
+["ari",{},"approve"]
+["run","run-1"]
+["ari",{},"propose","answer-it","--answer","Plain \"text\"\nand more","--json"]
+["run",null]
+["ari",{},"approve","answer-it","--answer","Typed here","--json"]
+["blockTask","answer-it","Which one?",false]
+["ari",{},"propose","answer-it","--answer","Plain \"text\"\nand more"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"small\"}}}"]
+["ari",{},"approve","--accept","<answer answer-it>","--json"]
+["contract","answer-it",{"scope":["src/**","docs/**"]}]
+["ari",{},"approve","answer-it","--contract","--reason","Wider","--onto","base","--json"]
+["ari",{},"approve","answer-it","--json"]
+["ari",{},"approve","--config","--revoke","--json"]
+["put","../.ari/agent-approvals.json","{}"]
+["contract","answer-it",{"scope":["src/**"]}]
+["ari",{},"propose","answer-it","--contract","--reason","Narrower","--json"]
+["ari",{},"approve","--accept","<contract answer-it>","--json"]
+["remove","../.ari/agent-approvals.json"]
+"#
+
+/// The security key of the person, in the configuration that all their repositories share.
+priv const OWN_KEY: str = r#"
+["sh","mkdir -p ../keys; echo '<touch-key> a security key' >../keys/touch.pub; echo handle >../keys/touch; git config --global gpg.format ssh; git config --global gpg.ssh.program \"$(cd ../bin; pwd)/ssh-keygen\"; git config --global user.signingkey \"$(cd ../keys; pwd)/touch\"; echo anything >../mode"]
+["put","../touch-ari-presence","<touched>"]
+"#
+
+/// One touch of a security key confirms, and what changes while it waits is not recorded.
+priv const KEY_STORY: str = r#"
+["begun","Plan it","plan-it",{"pack":"spec-driven"}]
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/plan-it.md"]
+["pictured","approve","plan-it"]
+["put","../touch-ari-presence","<untouched>"]
+["ari",{},"approve","plan-it","--json"]
+["put","../touch-ari-presence","<touched>"]
+["sh","echo refuse >../mode"]
+["ari",{},"approve","plan-it","--json"]
+["sh","echo anything >../mode"]
+["sh","echo \"echo late >'$PWD/src/late.txt'\" >../meddle-ari-presence"]
+["ari",{},"approve","plan-it","--json"]
+["sh","echo \"sed -i.bak 's/src/lib/' '$PWD/.ari/tasks/plan-it.md'; rm '$PWD/.ari/tasks/plan-it.md.bak'\" >../meddle-ari-presence"]
+["ari",{},"approve","plan-it","--json"]
+["contract","plan-it",{"title":"Plan it","pack":"spec-driven"}]
+["sh","echo \"echo more >>'$PWD/.ari/designs/plan-it.md'; echo later >'$PWD/src/late.txt'\" >../meddle-ari-presence"]
+["ari",{},"approve","plan-it","--json"]
+["ari",{},"approve","plan-it","--json"]
+["blockTask","plan-it","Which format?",false]
+["pictured","approve","plan-it","--answer","Plain"]
+["pictured","approve","plan-it","--contract","--reason","Again","--onto","base"]
+["sh","echo \"sed -i.bak 's/Which format/Which colour/' '$PWD/.ari/tasks/plan-it.json'; rm '$PWD/.ari/tasks/plan-it.json.bak'\" >../meddle-ari-presence"]
+["ari",{},"approve","plan-it","--answer","Plain","--json"]
+["sh","echo \"sed -i.bak 's/T10:00:00.000Z/T09:00:00.000Z/' '$PWD/.ari/tasks/plan-it.json'; rm '$PWD/.ari/tasks/plan-it.json.bak'\" >../meddle-ari-presence"]
+["ari",{},"approve","plan-it","--answer","Plain","--json"]
+["ari",{},"approve","plan-it","--answer","Plain"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"small\"}}}"]
+["pictured","approve","--config","--revoke"]
+["ari",{},"approve","--config","--revoke","--json"]
+["put","../touch-ari-presence","<untouched>"]
+["ari",{},"approve","--config","--revoke","--json"]
+["put","../touch-ari-presence","<touched>"]
+["sh","echo \"sed -i.bak s/true/false/ '$PWD/.ari/config.json'; rm '$PWD/.ari/config.json.bak'\" >../meddle-ari-presence"]
+["ari",{},"approve","--accept","<config <root>>","--json"]
+["ari",{},"approve","--accept","<config <root>>","--json"]
+["ari",{},"approve","--config"]
+"#
+
+/// The design of a stage and the working tree change together while the key waits.
+priv const DESIGN_KEY_STORY: str = r#"
+["begun","Draw it","draw-it",{"pack":"sdlc"}]
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 300) >.ari/designs/draw-it.md"]
+["completeStage",null,false]
+["put","../touch-ari-presence","<touched>"]
+["sh","echo anything >../mode"]
+["sh","echo \"echo more >>'$PWD/.ari/designs/draw-it.md'; echo later >'$PWD/src/late.txt'\" >../meddle-ari-presence"]
+["ari",{},"approve","draw-it","--json"]
+["ari",{},"approve","draw-it","--json"]
+"#
+
+/// Under a signing policy the signature of a decision is the touch that confirms it.
+priv const POLICY: str = r#"
+["put",".ari/config.json","{\"decisions\":{\"signing\":\"required\"}}"]
+["put",".ari/allowed_signers","ari@example.test <touch-key>\n"]
+["sh","git add -A; git commit -qm signed"]
+["put","../touch-ari-decision","<decision>"]
+"#
+
+/// The second working tree has a key of its own although one key was chosen for good.
+priv const PINNED_STORY: str = r#"
+["put","../.ari/agent-approvals.json","{\"v\":1,\"method\":\"key\",\"publicKey\":\"<touch-key>\",\"setAt\":\"2026-01-05T10:00:00.000Z\"}"]
+["sh","sed 's/./X/70; s/./Y/71' ../keys/touch.pub >../keys/other.pub; echo handle >../keys/other; git config extensions.worktreeConfig true; git -C \"$PWD.d/other\" config --worktree user.signingkey \"$(cd ../keys; pwd)/other\""]
+["ari",{},"approve","--accept","<answer first-part>,<answer second-part>","--json"]
+["ari",{},"approve","--accept","<answer second-part>","--json"]
+["ari",{},"approve","--json"]
+["sh","git -C \"$PWD.d/other\" config --worktree --unset user.signingkey"]
+["ari",{},"approve","--accept","<answer first-part>,<answer second-part>","--json"]
+["remove","../.ari/agent-approvals.json"]
+"#
+
+priv const POLICY_STORY: str = r#"
+["ari",{},"approve","--accept","<answer first-part>","--json"]
+["ari",{},"propose","second-part","--answer","Markdown again"]
+["put","../touch-ari-decision","<decision-untouched>"]
+["ari",{},"approve","--accept","<answer second-part>","--json"]
+["put","../touch-ari-decision","<decision>"]
+["contract","first-part",{"scope":["src/**","docs/**"]}]
+["ari",{},"propose","first-part","--contract","--reason","Wider"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"small\"}},\"decisions\":{\"signing\":\"required\"}}"]
+["ari",{},"approve"]
+["ari",{},"approve","--accept","<contract first-part>,<config <root>>","--json"]
+["contract","first-part",{"scope":["src/**"]}]
+["ari",{},"propose","first-part","--contract","--reason","Narrower"]
+["sh","git config --global --unset user.signingkey; git config user.signingkey \"$(cd ../keys; pwd)/touch\""]
+["ari",{},"approve","--accept","<contract first-part>","--json"]
+["contract","first-part",{"scope":["src/**","docs/**"]}]
+["ari",{},"approve","first-part","--contract","--reason","Wider again","--json"]
+["blockTask","first-part","Which one?",false]
+["contract","first-part",{"scope":["src/**"]}]
+["ari",{},"propose","first-part","--contract","--reason","Narrower"]
+["ari",{},"propose","first-part","--answer","This one"]
+["ari",{},"approve","--accept","<contract first-part>,<answer first-part>","--json"]
+["blockTask","first-part","Which last?",false]
+["ari",{},"propose","first-part","--answer","The last one"]
+["sh","echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA no security key' >../keys/plain.pub; echo handle >../keys/plain; git config user.signingkey \"$(cd ../keys; pwd)/plain\""]
+["pictured","approve","--accept","<answer first-part>"]
+["ari",{},"approve","--accept","<answer first-part>","--json"]
+"#
+
+/// The three decisions of `HALF_STEPS`: a contract and an answer of one task, and the answer of another one.
+priv const HALF_START: str = r#"
+["contract","first-part",{"scope":["src/**","docs/**"]}]
+["ari",{},"propose","first-part","--contract","--reason","Wider","--json"]
+["ari",{},"propose","first-part","--answer","Plain text"]
+["ari",{},"approve","--json"]
+"#
+
+/// The second signature is refused, a task changes behind the first signature, and the first one fails.
+priv const HALF_STORIES: [(str, str); 4] = [
+    ("refused", r#"
+["sh","echo \"echo refuse >'$(cd ..; pwd)/mode'\" >../later"]
+["sh","echo \"cp '$(cd ..; pwd)/later' '$(cd ..; pwd)/meddle-ari-decision'\" >../meddle-ari-decision"]
+["ari",{},"approve","--accept","<answer second-part>,<answer first-part>,<contract first-part>","--json"]
+["ari",{},"approve"]
+["ari",{},"propose","first-part","--answer","Plain text"]
+["sh","echo refuse >../mode"]
+["ari",{},"approve","--accept","<answer second-part>,<answer first-part>","--json"]
+["sh","echo anything >../mode"]
+["sh","echo \"echo refuse >'$(cd ..; pwd)/mode'\" >../later"]
+["sh","echo \"cp '$(cd ..; pwd)/later' '$(cd ..; pwd)/meddle-ari-decision'\" >../meddle-ari-decision"]
+["ari",{},"approve","--accept","<answer second-part>,<answer first-part>"]
+"#),
+    ("asked", r#"
+["sh","echo \"sed -i.bak 's/Which markup/Which colour/' '$PWD.d/other/.ari/tasks/second-part.json'; rm '$PWD.d/other/.ari/tasks/second-part.json.bak'\" >../meddle-ari-decision"]
+["ari",{},"approve","--accept","<answer second-part>,<answer first-part>,<contract first-part>","--json"]
+["ari",{},"approve"]
+"#),
+    ("replaced", r#"
+["sh","echo \"sed -i.bak 's/Which format/Which colour/' '$PWD/.ari/tasks/first-part.json'; rm '$PWD/.ari/tasks/first-part.json.bak'\" >../meddle-ari-decision"]
+["ari",{},"approve","--accept","<answer second-part>,<answer first-part>,<contract first-part>"]
+["ari",{},"approve"]
+"#),
+    ("untouched", r#"
+["sh","echo \"cp '$(cd ..; pwd)/untouched' '$(cd ..; pwd)/touch-ari-decision'\" >../later"]
+["put","../untouched","<decision-untouched>"]
+["sh","echo \"cp '$(cd ..; pwd)/later' '$(cd ..; pwd)/meddle-ari-decision'\" >../meddle-ari-decision"]
+["ari",{},"approve","--accept","<answer second-part>,<answer first-part>,<contract first-part>","--json"]
+"#),
+]
+
+/// Without a signature nothing waits between two decisions, so git is what gives another program its time.
+priv const BETWEEN_STORY: str = r#"
+["put",".git/meddle.when"," "]
+["put",".git/meddle.if","grep -q '\"status\": \"active\"' .ari/tasks/first-part.json"]
+["sh","echo \"sed -i.bak 's/Which markup/Which colour/' '$PWD.d/other/.ari/tasks/second-part.json'; rm '$PWD.d/other/.ari/tasks/second-part.json.bak'\" >.git/meddle"]
+["ari",{},"approve","--accept","<answer second-part>,<answer first-part>","--json"]
+["blockTask","first-part","Which one?",false]
+["ari",{},"propose","first-part","--answer","This one"]
+["put",".git/meddle","exit 1"]
+["ari",{},"approve","--accept","<answer first-part>","--json"]
+["ari",{},"approve"]
+"#
+
+/// `steps` with the keys and signatures of `made`, for a person who accepts in a home without traces.
+priv fn batch_steps(made: [(str, str)], parts: [str]) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let text = "$PERSON\n$FRESH_HOME"
+    for part in parts { text.push("\n${part.trim()}") }
+    for (name, value) in made { text = text.replace(name, value.replace("\n", "\\n")) }
+    task_steps_of(text)?
+}
+
+@timeout(ms: 1200000)
+test "decide: decisions that are accepted together go as in TypeScript, from both working trees and in one order" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("decide-batches")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-batches")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "codes", dir, batch_steps([], [CODES_STORY])?, .Kept)?
+        assert_same_tasks(mut r, "together", dir, batch_steps([], [TOGETHER_STORY])?, .Kept)?
+        assert_same_tasks(mut r, "apart", dir, batch_steps([], [APART_STORY])?, .Kept)?
+        assert_same_tasks(mut r, "agents", dir, batch_steps([], [AGENTS_STORY])?, .Kept)?
+        assert_same_tasks(mut r, "between", dir, batch_steps([], [TWO_ANSWERS, BETWEEN_STORY])?, .Kept)?
+        close_recording(r)?
+    }
+}
+
+@timeout(ms: 1200000)
+test "decide: a security key confirms and signs as in TypeScript, and what fails halfway is told" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("decide-keys")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-keys")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let made = made_touches(mut r, dir)?
+        assert_same_tasks(mut r, "key", dir, batch_steps(made, [OWN_KEY, KEY_STORY])?, .Kept)?
+        assert_same_tasks(mut r, "design", dir, batch_steps(made, [OWN_KEY, DESIGN_KEY_STORY])?, .Kept)?
+        assert_same_tasks(mut r, "pinned", dir, batch_steps(made, [OWN_KEY, POLICY, TWO_ANSWERS, PINNED_STORY])?, .Kept)?
+        assert_same_tasks(mut r, "policy", dir, batch_steps(made, [OWN_KEY, POLICY, TWO_ANSWERS, POLICY_STORY])?, .Kept)?
+        for (name, steps) in HALF_STORIES { assert_same_tasks(mut r, name, dir, batch_steps(made, [OWN_KEY, POLICY, TWO_ANSWERS, HALF_START, steps.clone()])?, .Kept)? }
+        close_recording(r)?
+    }
+}

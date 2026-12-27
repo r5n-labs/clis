@@ -1,5 +1,5 @@
 import { mock } from "bun:test";
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { checkout, inputFile, loadSource, type Query } from "./reference-kit";
 
@@ -15,6 +15,7 @@ type Sized = { columns: number; label: string };
 
 /** The end of the line about keys that cli-core writes above a question. */
 const LAST_KEY_HINT = "Esc cancel";
+const FRAMED_PROMPTS = "packages/core/src/framed-prompts.ts";
 const TYPED_WORDS = [
   "builds",
   "bun npm",
@@ -96,6 +97,12 @@ function pickedAt(choices: readonly Choice[], answer: Answer): number | null {
 const wanted = (label: string, index: number, answer: number | string): boolean =>
   typeof answer === "number" ? ((answer >> index) & 1) === 1 : answer.split(",").includes(label);
 
+type Typed = {
+  initialValue?: string;
+  message: string;
+  placeholder?: string;
+  validate?: (value: string) => string | undefined;
+};
 type Said = (...words: string[]) => unknown;
 type Prompts = Record<string, unknown> & { intro: Said; log: Record<string, Said>; note: Said; outro: Said };
 
@@ -143,12 +150,14 @@ function scripted(original: Prompts): Record<string, unknown> {
       const at = pickedAt(asked.choices, seated().ask(asked));
       return at === null ? cancelled : given.options[at]?.value;
     },
-    text: async (given: { initialValue?: string; message: string; placeholder?: string }) => {
-      const initial = given.initialValue ?? "";
-      const placeholder = initial === "" ? (given.placeholder ?? "") : "";
-      const answer = seated().ask({ at: 0, choices: [], initial, kind: "text", message: given.message, placeholder });
-      if (answer === null) return cancelled;
-      return typeof answer === "number" ? TYPED_WORDS[answer % TYPED_WORDS.length] : answer;
+    text: async ({ initialValue: initial = "", message, placeholder: shown = "", validate }: Typed) => {
+      const placeholder = initial === "" ? shown : "";
+      for (;;) {
+        const answer = seated().ask({ at: 0, choices: [], initial, kind: "text", message, placeholder });
+        if (answer === null) return cancelled;
+        const typed = typeof answer === "number" ? (TYPED_WORDS[answer % TYPED_WORDS.length] ?? "") : answer;
+        if (validate?.(typed) === undefined) return typed;
+      }
     },
   };
 }
@@ -157,7 +166,10 @@ function scripted(original: Prompts): Record<string, unknown> {
 export async function takeQuestions(): Promise<void> {
   const prompts = Bun.resolveSync("@clack/prompts", join(checkout, "packages/core"));
   const original = { ...(await import(prompts)) };
-  mock.module(prompts, () => scripted(original));
+  const own = scripted(original);
+  mock.module(prompts, () => own);
+  const framed = join(checkout, FRAMED_PROMPTS);
+  if (existsSync(framed)) mock.module(framed, () => ({ confirm: own.confirm, text: own.text }));
 }
 
 /** Runs `run` for a person at a terminal who gives the answers `script`, and returns what they saw. */

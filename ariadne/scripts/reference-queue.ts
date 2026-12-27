@@ -11,6 +11,7 @@ import {
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
+import { answersKeepTheirQuestion } from "./reference-answers";
 import { checkout, input, inputFile, inputLines, inputs, loadSource, plain, type Query } from "./reference-kit";
 
 type Act = [place: string, name: string, ...args: unknown[]];
@@ -383,6 +384,7 @@ export const queueQueries: Record<string, Query> = {
   "story-person": async () => {
     requireOwnHome(process.env.HOME ?? "");
     requireInside(process.env.HOME ?? "", home());
+    await answersKeepTheirQuestion();
     const { trustConfig } = await agentActs();
     const { amendTask, approveStage, resolveTask } = await loadSource("services/workflow.ts");
     const [act = "", id = "", text = ""] = inputs;

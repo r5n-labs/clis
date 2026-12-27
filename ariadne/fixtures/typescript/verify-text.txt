@@ -1,0 +1,927 @@
+=== finished
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+ok one (implement)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": true,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --all
+exit 0
+ok one (implement)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify 
+exit 0
+No task to verify
+--- stderr
+
+verify --base=326f94edf972177adcb0a3221693bd8dff19f84b
+exit 0
+No task to verify
+--- stderr
+
+=== rules
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+No task to verify
+--- stderr
+
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [],
+  "uncovered": []
+}
+--- stderr
+
+verify --all
+exit 0
+No task to verify
+--- stderr
+
+verify 
+exit 1
+configuration changed: .ari/config.json
+uncovered bbe7b2b8b518 src/stray.txt: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+--- stderr
+
+verify --base=d7c70ae50bbd25c3972f6d4053c7ab6706f9a0a9
+exit 1
+configuration changed: .ari/config.json
+uncovered bbe7b2b8b518 src/stray.txt: no task's scope and window covers it (requireTask is true at d7c70ae50bbd25c3972f6d4053c7ab6706f9a0a9)
+--- stderr
+
+verify --base=83ff48d798684f727acc6f30bdddd123a44bba91
+exit 1
+configuration changed: .ari/config.json
+uncovered bbe7b2b8b518 src/stray.txt: no task's scope and window covers it (requireTask is true at 83ff48d798684f727acc6f30bdddd123a44bba91)
+--- stderr
+
+=== rules broken at the base
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+No task to verify
+--- stderr
+
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [],
+  "uncovered": []
+}
+--- stderr
+
+verify --all
+exit 0
+No task to verify
+--- stderr
+
+verify 
+exit 1
+--- stderr
+error: the configuration at 4209e8010a61 cannot be read: Invalid config: requireTask must be true or false
+hint: Fix .ari/config.json at 4209e8010a61, or pass a ref whose configuration parses, then run 'ari verify' again
+caused by: Invalid config: requireTask must be true or false
+
+verify --base=4209e8010a6100cbf380729d98cfb44eb6843fa2
+exit 1
+--- stderr
+error: the configuration at 4209e8010a6100cbf380729d98cfb44eb6843fa2 cannot be read: Invalid config: requireTask must be true or false
+hint: Fix .ari/config.json at 4209e8010a6100cbf380729d98cfb44eb6843fa2, or pass a ref whose configuration parses, then run 'ari verify --base 4209e8010a6100cbf380729d98cfb44eb6843fa2' again
+caused by: Invalid config: requireTask must be true or false
+
+verify --base=89706b9d8d99d76ea054b3b99e7debf4d21ec75c
+exit 1
+--- stderr
+error: the configuration at 89706b9d8d99d76ea054b3b99e7debf4d21ec75c cannot be read: Invalid config: decisions.signing must be one of off, required
+hint: Fix .ari/config.json at 89706b9d8d99d76ea054b3b99e7debf4d21ec75c, or pass a ref whose configuration parses, then run 'ari verify --base 89706b9d8d99d76ea054b3b99e7debf4d21ec75c' again
+caused by: Invalid config: decisions.signing must be one of off, required
+
+verify --base=broken
+exit 1
+--- stderr
+error: the configuration at broken cannot be read: Invalid config: requireTask must be true or false
+hint: Fix .ari/config.json at broken, or pass a ref whose configuration parses, then run 'ari verify --base broken' again
+caused by: Invalid config: requireTask must be true or false
+
+=== notes only
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+ok one (implement)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": true,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --all
+exit 0
+ok one (implement)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify 
+exit 0
+ok one (implement) (nothing to reproduce)
+--- stderr
+
+verify --base=326f94edf972177adcb0a3221693bd8dff19f84b
+exit 0
+ok one (implement) (nothing to reproduce)
+--- stderr
+
+=== every task gone
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one
+  the record of done task one was deleted in 499510cc3eda; a done task stays in .ari/tasks
+FAILED two
+  the record of done task two was deleted in 499510cc3eda; a done task stays in .ari/tasks
+--- stderr
+
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one",
+    "two"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "invalid",
+      "task": "one",
+      "attested": [],
+      "gates": [],
+      "ok": false,
+      "problems": [
+        "the record of done task one was deleted in 499510cc3eda; a done task stays in .ari/tasks"
+      ],
+      "stage": null
+    },
+    {
+      "status": "invalid",
+      "task": "two",
+      "attested": [],
+      "gates": [],
+      "ok": false,
+      "problems": [
+        "the record of done task two was deleted in 499510cc3eda; a done task stays in .ari/tasks"
+      ],
+      "stage": null
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+
+verify --all
+exit 1
+FAILED one
+  the record of done task one was deleted in 499510cc3eda; a done task stays in .ari/tasks
+FAILED two
+  the record of done task two was deleted in 499510cc3eda; a done task stays in .ari/tasks
+--- stderr
+
+verify 
+exit 1
+FAILED one
+  the record of done task one was deleted in 499510cc3eda; a done task stays in .ari/tasks
+FAILED two
+  the record of done task two was deleted in 499510cc3eda; a done task stays in .ari/tasks
+--- stderr
+
+=== references that are none
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 0
+ok one (implement)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": true,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --all
+exit 0
+ok one (implement)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify 
+exit 0
+No task to verify
+--- stderr
+
+verify --base=nowhere
+exit 1
+--- stderr
+error: "nowhere" does not name a commit
+hint: Pass a branch, tag or commit that this repository has
+
+verify --base=--output=forged
+exit 1
+--- stderr
+error: "--output=forged" does not name a commit
+hint: Pass a branch, tag or commit that this repository has
+
+verify --base=HEAD:src
+exit 1
+--- stderr
+error: "HEAD:src" does not name a commit
+hint: Pass a branch, tag or commit that this repository has
+
+verify --base=${HOME}
+exit 1
+--- stderr
+error: "${HOME}" does not name a commit
+hint: Pass a branch, tag or commit that this repository has
+
+=== approvals without events
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one (review)
+  the record changed after the task finished in be3d8d81e0f7: history; a done record changes only in notes, journalStats and knowledgeUsed
+  the approval of stage "design" by Ari Tester at 2026-01-05T10:04:00.000Z has no approved event in the history
+  the approval of stage "review" by Ari Tester at 2026-01-05T10:07:00.000Z has no approved event in the history
+  attested: approval (design): approved by Ari Tester at 2026-01-05T10:04:00.000Z; the approval is not signed
+  attested: review (review): approved by Ari Tester at 2026-01-05T10:07:00.000Z; the approval is not signed
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [
+        {
+          "gate": "approval",
+          "reason": "approved by Ari Tester at 2026-01-05T10:04:00.000Z; the approval is not signed",
+          "stage": "design"
+        },
+        {
+          "gate": "review",
+          "reason": "approved by Ari Tester at 2026-01-05T10:07:00.000Z; the approval is not signed",
+          "stage": "review"
+        }
+      ],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [
+        "the record changed after the task finished in be3d8d81e0f7: history; a done record changes only in notes, journalStats and knowledgeUsed",
+        "the approval of stage \"design\" by Ari Tester at 2026-01-05T10:04:00.000Z has no approved event in the history",
+        "the approval of stage \"review\" by Ari Tester at 2026-01-05T10:07:00.000Z has no approved event in the history"
+      ],
+      "stage": "review"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --all
+exit 1
+FAILED one (review)
+  the record changed after the task finished in be3d8d81e0f7: history; a done record changes only in notes, journalStats and knowledgeUsed
+  the approval of stage "design" by Ari Tester at 2026-01-05T10:04:00.000Z has no approved event in the history
+  the approval of stage "review" by Ari Tester at 2026-01-05T10:07:00.000Z has no approved event in the history
+  attested: approval (design): approved by Ari Tester at 2026-01-05T10:04:00.000Z; the approval is not signed
+  attested: review (review): approved by Ari Tester at 2026-01-05T10:07:00.000Z; the approval is not signed
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify 
+exit 0
+No task to verify
+--- stderr
+
+=== design with private data
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one (review)
+  artifact: recorded passed, now failed
+    .ari/designs/one.md does not exist
+    Write .ari/designs/one.md with the sections: Problem, Context, Options, Decision, Acceptance criteria, Scope, Risks and open questions
+  attested: approval (design): approved by Ari Tester at 2026-01-05T10:04:00.000Z; the approval is not signed
+  attested: review (review): approved by Ari Tester at 2026-01-05T10:07:00.000Z; the approval is not signed
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [
+        {
+          "gate": "approval",
+          "reason": "approved by Ari Tester at 2026-01-05T10:04:00.000Z; the approval is not signed",
+          "stage": "design"
+        },
+        {
+          "gate": "review",
+          "reason": "approved by Ari Tester at 2026-01-05T10:07:00.000Z; the approval is not signed",
+          "stage": "review"
+        }
+      ],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": false,
+          "details": [
+            ".ari/designs/one.md does not exist",
+            "Write .ari/designs/one.md with the sections: Problem, Context, Options, Decision, Acceptance criteria, Scope, Risks and open questions"
+          ],
+          "gate": "artifact",
+          "ok": false,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "review"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --all
+exit 1
+FAILED one (review)
+  artifact: recorded passed, now failed
+    .ari/designs/one.md does not exist
+    Write .ari/designs/one.md with the sections: Problem, Context, Options, Decision, Acceptance criteria, Scope, Risks and open questions
+  attested: approval (design): approved by Ari Tester at 2026-01-05T10:04:00.000Z; the approval is not signed
+  attested: review (review): approved by Ari Tester at 2026-01-05T10:07:00.000Z; the approval is not signed
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify 
+exit 0
+No task to verify
+--- stderr
+
+=== gates left out
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one (review)
+  the record changed after the task finished in 5545cc02f78d: evidence; a done record changes only in notes, journalStats and knowledgeUsed
+  the evidence of stage "design" records the gates [], but the pack runs [artifact, approval]
+  the evidence of stage "review" records the gates [checks, invariants, scope, locked], but the pack runs [review, checks, invariants, scope, locked]
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one invariants: invariants[0] started (timeout 300 s): test -f src/app.txt
+
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [
+        "the record changed after the task finished in 5545cc02f78d: evidence; a done record changes only in notes, journalStats and knowledgeUsed",
+        "the evidence of stage \"design\" records the gates [], but the pack runs [artifact, approval]",
+        "the evidence of stage \"review\" records the gates [checks, invariants, scope, locked], but the pack runs [review, checks, invariants, scope, locked]"
+      ],
+      "stage": "review"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one invariants: invariants[0] started (timeout 300 s): test -f src/app.txt
+
+verify --all
+exit 1
+FAILED one (review)
+  the record changed after the task finished in 5545cc02f78d: evidence; a done record changes only in notes, journalStats and knowledgeUsed
+  the evidence of stage "design" records the gates [], but the pack runs [artifact, approval]
+  the evidence of stage "review" records the gates [checks, invariants, scope, locked], but the pack runs [review, checks, invariants, scope, locked]
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one invariants: invariants[0] started (timeout 300 s): test -f src/app.txt
+
+verify 
+exit 0
+No task to verify
+--- stderr
+
+=== outside the scope
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one (implement)
+  scope: recorded passed, now failed
+    outside the scope: docs/done.md
+    outside the scope: other/stray.txt
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": false,
+          "details": [
+            "outside the scope: docs/done.md",
+            "outside the scope: other/stray.txt"
+          ],
+          "gate": "scope",
+          "ok": false,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --all
+exit 1
+FAILED one (implement)
+  scope: recorded passed, now failed
+    outside the scope: docs/done.md
+    outside the scope: other/stray.txt
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify 
+exit 0
+No task to verify
+--- stderr
+
+verify --base=3b795aae23782cd7b177c706b74196cb2540852d
+exit 0
+No task to verify
+--- stderr
+
+=== lock changed
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one (implement)
+  scope: recorded passed, now failed
+    outside the scope: config/prod.json
+  locked: recorded passed, now failed
+    changed config/prod.json
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": false,
+          "details": [
+            "outside the scope: config/prod.json"
+          ],
+          "gate": "scope",
+          "ok": false,
+          "recorded": true
+        },
+        {
+          "current": false,
+          "details": [
+            "changed config/prod.json"
+          ],
+          "gate": "locked",
+          "ok": false,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --all
+exit 1
+FAILED one (implement)
+  scope: recorded passed, now failed
+    outside the scope: config/prod.json
+  locked: recorded passed, now failed
+    changed config/prod.json
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify 
+exit 0
+No task to verify
+--- stderr
+
+verify --base=d45b638bc87ebc18ceacd34beaa41bcf26d2d5b8
+exit 1
+FAILED one (implement)
+  scope: recorded passed, now failed
+    outside the scope: config/prod.json
+  locked: recorded passed, now failed
+    changed config/prod.json
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+=== nothing signed
+verify --base=c22e6525d8dfec55b00c80846cd78ec1989b3849
+exit 1
+FAILED one (review)
+  the stage decision of "one" at 2026-01-05T10:04:00.000Z (stage design) carries no signature, but decisions.signing is required at c22e6525d8dfec55b00c80846cd78ec1989b3849
+  the answer decision of "one" at 2026-01-05T10:07:00.000Z carries no signature, but decisions.signing is required at c22e6525d8dfec55b00c80846cd78ec1989b3849
+  the contract decision of "one" at 2026-01-05T10:08:00.000Z carries no signature, but decisions.signing is required at c22e6525d8dfec55b00c80846cd78ec1989b3849
+  the stage decision of "one" at 2026-01-05T10:10:00.000Z (stage review) carries no signature, but decisions.signing is required at c22e6525d8dfec55b00c80846cd78ec1989b3849
+  stage design of "one" passed without a signed approval made after its last accepted change
+  stage review of "one" passed without a signed approval made after its last accepted change
+  attested: approval (design): approved by Ari Tester at 2026-01-05T10:04:00.000Z; the approval is not signed
+  attested: review (review): approved by Ari Tester at 2026-01-05T10:10:00.000Z; the approval is not signed
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=c22e6525d8dfec55b00c80846cd78ec1989b3849 --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "c22e6525d8dfec55b00c80846cd78ec1989b3849",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [
+        {
+          "gate": "approval",
+          "reason": "approved by Ari Tester at 2026-01-05T10:04:00.000Z; the approval is not signed",
+          "stage": "design"
+        },
+        {
+          "gate": "review",
+          "reason": "approved by Ari Tester at 2026-01-05T10:10:00.000Z; the approval is not signed",
+          "stage": "review"
+        }
+      ],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "artifact",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [
+        "the stage decision of \"one\" at 2026-01-05T10:04:00.000Z (stage design) carries no signature, but decisions.signing is required at c22e6525d8dfec55b00c80846cd78ec1989b3849",
+        "the answer decision of \"one\" at 2026-01-05T10:07:00.000Z carries no signature, but decisions.signing is required at c22e6525d8dfec55b00c80846cd78ec1989b3849",
+        "the contract decision of \"one\" at 2026-01-05T10:08:00.000Z carries no signature, but decisions.signing is required at c22e6525d8dfec55b00c80846cd78ec1989b3849",
+        "the stage decision of \"one\" at 2026-01-05T10:10:00.000Z (stage review) carries no signature, but decisions.signing is required at c22e6525d8dfec55b00c80846cd78ec1989b3849",
+        "stage design of \"one\" passed without a signed approval made after its last accepted change",
+        "stage review of \"one\" passed without a signed approval made after its last accepted change"
+      ],
+      "stage": "review"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --all
+exit 0
+ok one (review)
+  attested: approval (design): approved by Ari Tester at 2026-01-05T10:04:00.000Z; the approval is not signed
+  attested: review (review): approved by Ari Tester at 2026-01-05T10:10:00.000Z; the approval is not signed
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify 
+exit 0
+No task to verify
+--- stderr
+
+verify --base=f7813dd6921d6e3c394e17745ea72d4d46f8042d
+exit 0
+No task to verify
+--- stderr
+

@@ -1,0 +1,115 @@
+namespace ariadne
+
+/// A person who accepts, and the file that keeps what the dialog said.
+priv const PERSON: str = r#"["vars",{"ARI_TEST_PRESENCE":"accept","ARI_TEST_PRESENCE_REASONS":"<root>/../reasons.log"}]"#
+
+/// Every mode once with a person who confirms, one who cancels and nobody.
+priv const MODES_STORY: str = r#"
+["ari",{},"approve"]
+["ari",{},"approve","--json"]
+["begun","Plan it","plan-it",{"pack":"spec-driven"}]
+["ari",{},"approve","plan-it","--json"]
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/plan-it.md"]
+["vars",{"ARI_TEST_PRESENCE":"cancel"}]
+["ari",{},"approve","plan-it","--json"]
+["vars",{"ARI_TEST_PRESENCE":"unavailable"}]
+["ari",{},"approve","plan-it","--json"]
+["ari",{},"approve","plan-it"]
+["vars",{"ARI_TEST_PRESENCE":"accept"}]
+["sh","git config user.name ''"]
+["ari",{},"approve","plan-it","--json"]
+["sh","git config user.name 'Grace Example'"]
+["ari",{},"approve","plan-it","--json"]
+["ari",{},"approve","plan-it","--json"]
+["begun","Answer it","answer-it",{}]
+["ari",{},"approve","answer-it","--answer","Plain","--json"]
+["ari",{},"approve","answer-it","--json"]
+["blockTask","answer-it","Which format?\nReally\u202e?",false]
+["vars",{"ARI_TEST_PRESENCE":"cancel"}]
+["ari",{},"approve","answer-it","--answer","Plain","--json"]
+["vars",{"ARI_TEST_PRESENCE":"unavailable"}]
+["ari",{},"approve","answer-it","--answer","Plain","--json"]
+["vars",{"ARI_TEST_PRESENCE":"accept"}]
+["at","2026-01-05T10:05:00.000Z"]
+["ari",{},"approve","answer-it","--answer"," Plain\ntext\t\n"]
+["at","2026-01-05T10:06:00.000Z"]
+["blockTask","answer-it","Which colour?",true]
+["ari",{},"approve","answer-it","--answer","Green"]
+["ari",{},"approve","answer-it","--contract","--reason","Wider","--json"]
+["contract","answer-it",{"scope":["src/**","docs/**"]}]
+["ari",{},"approve","answer-it","--answer","Green","--json"]
+["vars",{"ARI_TEST_PRESENCE":"cancel"}]
+["ari",{},"approve","answer-it","--contract","--reason","Wider","--json"]
+["vars",{"ARI_TEST_PRESENCE":"accept"}]
+["ari",{},"approve","answer-it","--contract","--reason","Wider","--onto","gone","--json"]
+["ari",{},"approve","answer-it","--contract","--reason"," Wider "]
+["sh","git commit -q --allow-empty -m next"]
+["ari",{},"approve","answer-it","--contract","--reason","Moved","--onto","HEAD","--json"]
+["ari",{},"approve","ghost","--json"]
+["ari",{},"approve","ghost","--answer","Yes","--json"]
+["ari",{},"approve","Not An Id","--json"]
+["run","run-1"]
+["ari",{},"approve","--json"]
+["ari",{},"approve","--config","--yes","--json"]
+["run",null]
+["put","src/done.txt","done\n"]
+["done"]
+["contract","answer-it",{"checks":{"works":{"run":"true"}},"scope":["src/**","docs/**"]}]
+["ari",{},"approve","answer-it","--contract","--reason","Its check changed","--json"]
+["contract","answer-it",{"scope":["src/**","docs/**"]}]
+["sh","git add src .ari/tasks/answer-it.md; git commit -qm finished"]
+["ari",{},"approve","answer-it","--contract","--reason","Its check changed","--onto","base","--json"]
+["contract","answer-it",{"checks":{"works":{"run":"test -d src"}},"scope":["src/**","docs/**"]}]
+["ari",{},"approve"]
+["ari",{},"approve","answer-it","--contract","--reason","Its check changed"]
+["ari",{},"approve","answer-it","--json"]
+"#
+
+/// The commands of a repository: shown, trusted and forgotten.
+priv const TRUST_STORY: str = r#"
+["ari",{},"approve","--config"]
+["ari",{},"approve","--config","--json"]
+["ari",{},"approve","--config","--yes","--json"]
+["ari",{},"approve","--config","--revoke","--json"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"small\"}}}"]
+["ari",{},"approve","--config"]
+["ari",{},"approve","--config","--json"]
+["ari",{},"approve","--config","--yes"]
+["ari",{},"approve","--config","--yes","--json"]
+["ari",{},"approve","--config"]
+["vars",{"ARI_TEST_PRESENCE":"cancel"}]
+["ari",{},"approve","--config","--revoke","--json"]
+["vars",{"ARI_TEST_PRESENCE":"unavailable"}]
+["ari",{},"approve","--config","--revoke","--json"]
+["vars",{"ARI_TEST_PRESENCE":"accept"}]
+["ari",{},"approve","--config","--revoke"]
+["ari",{},"approve","--config","--revoke"]
+["ari",{},"approve","--config","--yes","--json"]
+["put",".ari/config.json","{"]
+["ari",{},"approve","--config","--json"]
+["ari",{},"approve","--config","--revoke","--json"]
+["put",".ari/config.json","{\"agents\":5}"]
+["ari",{},"approve","--json"]
+["sh","mv .ari .gone"]
+["ari",{},"approve","--config","--revoke","--json"]
+["ari",{},"approve","--config","--json"]
+["ari",{},"approve","--json"]
+"#
+
+/// `steps`, after the person who accepts.
+priv fn decided_steps(text: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+    task_steps_of("$PERSON\n${text.trim()}")?
+}
+
+@timeout(ms: 1200000)
+test "decide: every mode of the command gives what TypeScript gives, whether the person confirms or not" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("decide-commands")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-decide")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "modes", dir, decided_steps(MODES_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "trust", dir, decided_steps(TRUST_STORY)?, .Kept)?
+        close_recording(r)?
+    }
+}

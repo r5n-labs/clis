@@ -8,10 +8,13 @@ import { filesUnder } from "./reference-store";
 type Payload = string | object;
 type Asked = [agent: string, event: string, file: string];
 
+export const NO_UPDATE_CHECK = { ARI_UPDATE_CHECK: "0" };
+
 const NO_NETWORK = join(import.meta.dir, "reference-network.ts");
 const ROOT_MARK = "<root>";
 const HOME_SUFFIX = ".home";
 const USER_STATE = ".ari";
+const UPDATE_CACHE = join(USER_STATE, "update.json");
 
 export async function hookActs(root: string): Promise<Record<string, Act>> {
   const { agentHooksText } = await loadSource("services/hooks/install.ts");
@@ -62,8 +65,10 @@ function ranHook([agent, event, file]: Asked): string {
   const words = ["bun", "--no-env-file", "--preload", NO_NETWORK, join(sourceRoot, "cli.ts"), "hook", agent, event];
   const { exitCode, stderr, stdout } = Bun.spawnSync(words, {
     cwd: join(process.cwd(), "work"),
+    env: { ...process.env, ...NO_UPDATE_CHECK },
     stdin: Bun.file(input),
   });
+  if (fs.existsSync(join(process.cwd(), UPDATE_CACHE))) throw new Error(`ari hook ${event} asked for a newer release`);
   const warned = stderr.toString();
   return JSON.stringify([agent, event, file, exitCode, stdout.toString(), exitCode === 0 ? warned : reported(warned)]);
 }

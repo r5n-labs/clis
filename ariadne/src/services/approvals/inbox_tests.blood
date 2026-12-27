@@ -219,11 +219,11 @@ priv fn thrown_waiting_story(seed: u64, count: u64) -> Vec<std.json.Value> {
     out
 }
 
-/// Hears a signal once ari has waited `count` times, and at every wait from then on.
+/// Hears one signal once ari has waited `count` times, so that whoever takes it for an answer goes on.
 pub layer Interrupts.AfterWaits(count: u64): Interrupts needs { std.sys.Clock } {
     let waited: Atomic<u64> = Atomic.new(0)
     fn wait(limit_ns: u64) -> Option<Interruption> {
-        if waited.fetch_add(1, .SeqCst) >= count { return .Some(.Signal { number: 15 }) }
+        if waited.fetch_add(1, .SeqCst) == count { return .Some(.Signal { number: 15 }) }
         std.sys.Clock.sleep(std.time.Duration { ns: limit_ns.to_i64() })
         .None
     }
@@ -312,6 +312,9 @@ test "approvals-inbox: a question of a task that is done on the default branch i
                 assert inbox_words(collect_inbox(root)?) == every
                 assert find_holding(root, "ask-first")?.held.is_some()
             }
+            build_fixture(root, "git update-ref refs/remotes/origin/main closed^{commit}; echo ask-first.json >.git/meddle.when; echo 'exit 1' >.git/meddle")?
+            assert inbox_words(listed_inbox(root)?) == every
+            assert exists_at(std.path.join(root, ".git/meddled"))
             build_fixture(root, "git update-ref -d refs/remotes/origin/main")?
             assert inbox_words(listed_inbox(root)?) == every
         }

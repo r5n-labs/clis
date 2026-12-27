@@ -1,5 +1,61 @@
 # Changelog
 
+## 2026-12-27 - @r5n/argus@0.9.0, @r5n/ariadne@0.18.2, @r5n/cli-core@0.8.8, @r5n/tools@0.14.0
+
+**Packages**
+- ✨ `@r5n/argus` 0.8.0 → 0.9.0
+- 🐛 `@r5n/ariadne` 0.18.1 → 0.18.2
+- 📦 `@r5n/cli-core` 0.8.7 → 0.8.8
+- ✨ `@r5n/tools` 0.13.0 → 0.14.0
+
+### 🪨 Features
+**Packages:** `@r5n/argus` · `@r5n/tools`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`feb40a7`](https://github.com/r5n-labs/clis/commit/feb40a7) feat(argus): review Blood code (#265)
+  <details>
+  <summary>Details</summary>
+
+  Argus reads Blood sources and has eleven questions about them in the preset
+  blood: failures that turn into ordinary values, default arms that swallow a
+  variant, traps on outside input, closures that miss the layer of their
+  helper, cleanup, error context, ownership in names, repeated work, illegal
+  states, effect boundaries and tests that touch the machine.
+  
+  A configuration without an include reviews .blood files from now on, which
+  costs requests. To leave them out, add **/*.blood to exclude. Saved answers
+  keep counting, except for .blood files that were already included.
+  
+  The tables of the grammars are stored sparsely, so the binary grows by less
+  than a megabyte.
+  </details>
+
+</details>
+
+### 🪨 Build
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`e0b1bbb`](https://github.com/r5n-labs/clis/commit/e0b1bbb) build(deps): use argus 0.8.0 and sisyphus 0.18.2 (#266)
+  <details>
+  <summary>Details</summary>
+
+  The repository releases with its own sisyphus and reviews with its own argus.
+  Both pins still named the last TypeScript versions. From here on the native
+  sisyphus cuts and publishes the releases.
+  
+  Both versions of sisyphus cut the release of #260 again with the same files,
+  and plan the same publication. Both versions of argus plan the same review. The
+  test of ari review with a real argus starts the program itself instead of a
+  script in Bun.
+  </details>
+
+</details>
+
 ## 2026-12-27 - @r5n/argus@0.8.0, @r5n/ariadne@0.18.1, @r5n/atlas@0.10.2, @r5n/cli-core@0.8.7, @r5n/hydra@3.0.2, @r5n/sisyphus@0.18.2, @r5n/tools@0.13.0
 
 **Packages**

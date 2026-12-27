@@ -38,6 +38,7 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `regression <root> <base> <command>` evaluates the regression gate of one check and prints its summary.
 /// - `trust <act> <root>` asks a person whether they trust the commands of a checkout; `help_with_trust`
 ///   has the acts.
+/// - `approve <root> <word>..` is `ari approve` in the project `<root>`; `help_with_approve` has the words.
 /// - `loop-ari <time> <act> ..` is what an agent of a story calls instead of `ari`; `stand_in_ari` has the acts.
 /// - `ari <word>..` is ari itself in a story about `ari run --all`; `story_command` has the commands.
 /// - `presence <act> <word>` asks for the presence of a person; `help_with_presence` has the acts.
@@ -120,6 +121,10 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, 
         "presence" => {
             require_own_home(clikit.Sys.cwd() ?? "")?
             return help_with_presence(args[1..])?
+        },
+        "approve" => {
+            require_own_home(clikit.Sys.cwd() ?? "")?
+            return help_with_approve(args[1..])?
         },
         "loop-ari" => stand_in_ari(args[1..])?,
         "ari" => return story_command(args[1..])?,

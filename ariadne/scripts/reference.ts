@@ -1,4 +1,6 @@
+import { agentQueries } from "./reference-agents";
 import { approvalQueries } from "./reference-approvals";
+import { approveQueries } from "./reference-approve";
 import { cliQueries } from "./reference-cli";
 import { commandQueries } from "./reference-commands";
 import { decisionQueries } from "./reference-decisions";
@@ -10,6 +12,8 @@ import { guardQueries } from "./reference-guard";
 import { hookEventQueries } from "./reference-hook-events";
 import { hookQueries } from "./reference-hooks";
 import { importQueries } from "./reference-import";
+import { installQueries } from "./reference-install";
+import { installationQueries } from "./reference-installation";
 import { journalQueries } from "./reference-journal";
 import { type Query, query } from "./reference-kit";
 import { lockQueries } from "./reference-locks";
@@ -48,7 +52,9 @@ import { workflowQueries } from "./reference-workflow";
 import { yamlQueries } from "./reference-yaml";
 
 const queries: Record<string, Query> = {
+  ...agentQueries,
   ...approvalQueries,
+  ...approveQueries,
   ...cliQueries,
   ...commandQueries,
   ...decisionQueries,
@@ -60,6 +66,8 @@ const queries: Record<string, Query> = {
   ...hookEventQueries,
   ...hookQueries,
   ...importQueries,
+  ...installQueries,
+  ...installationQueries,
   ...journalQueries,
   ...lockQueries,
   ...loopQueries,
