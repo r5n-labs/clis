@@ -3,7 +3,112 @@
   "attempts": 0,
   "base": "d1b5f6f3b92f2e687c66feee422976ebe8c28a9b",
   "contractHash": "e4c7297d37e4cced3fdfeb224f447e1ced6eec92dddabb31edc83cdb8ad7e4f2",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-27T09:48:47.217Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "4 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 148,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k 'policy: the permission'",
+              "durationMs": 5736,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "permission",
+              "ok": true,
+              "outputSha256": "b065e1ddbb0df02c7acb3a501b331691aa7f9d398514f7fdfae90e6f340d5ded",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=2 executed=2 passed=2 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "test -s ariadne/fixtures/typescript/policy-permission.txt",
+              "durationMs": 3,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "recordings",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 113,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "3ed6512dd66cb39621caad244de5fd946a8ec698239690db5ddefaf17d238a8b",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1208 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 578,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "0fb534c8f5cf24b7e67aafc39d1c2e61658e961cd7e34e38608b4d29ab0bd5b0",
+              "outputTail": "Checked 1334 files in 509ms. No fixes applied.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "7 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/own-home.test.ts": "580c019f8ab89b0534e2fb63d7398a949d1f295b147bf173eeff04bdc41321d1",
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+      },
+      "treeHash": "5052cf6ea0b229a5bfa5dfaf3f061f0b06039d07"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +131,22 @@
       "detail": "d1b5f6f3b92f2e687c66feee422976ebe8c28a9b",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T09:48:47.217Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "permission-of-a-person-in-the-shell-policy",
-  "journalStats": null,
+  "journalStats": {
+    "check": 1,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 146872772379829
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {},
@@ -41,5 +158,5 @@
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
     "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
   },
-  "status": "active"
+  "status": "done"
 }
