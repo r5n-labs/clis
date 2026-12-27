@@ -22,6 +22,8 @@ pub bundle Programs = { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock,
 pub struct Program {
     /// Its name or path, then its arguments.
     argv: Vec<str>
+    /// Where its name was found, for a caller that has asked `absolute_program` before.
+    found: Option<str> = .None
     /// The directory it runs in; ari's own when empty.
     cwd: str = ""
     /// What differs from ari's environment: a new value, or none for a variable that it must not get. The
@@ -123,7 +125,7 @@ priv fn absolute_program(program: str) -> Option<str> needs { std.sys.Fs, std.sy
 priv fn start_child(p: Program) -> std.sys.IoChild needs { std.sys.Fs, std.sys.Env, std.sys.Process, Interrupts } fails { clikit.Fault } {
     stop_if_interrupted()?
     let what = "Could not run ${std.text.join(p.argv, " ")} in ${p.cwd}"
-    let found: Option<str> = if p.argv[0].contains("/") { .Some(p.argv[0].clone()) } else { absolute_program(p.argv[0]) }
+    let found: Option<str> = if p.argv[0].contains("/") { .Some(p.argv[0].clone()) } else if p.found.is_some() { p.found.clone() } else { absolute_program(p.argv[0]) }
     let .Some(program) = found else { fail clikit.Fault { tag: ERROR_TAG, message: what, causes: ["Executable not found in $$PATH: \"${p.argv[0]}\""] } }
     start_child_as(p, program) catch { e => fail clikit.io_fault(ERROR_TAG, what, "", e) }
 }
