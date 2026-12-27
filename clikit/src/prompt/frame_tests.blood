@@ -94,6 +94,45 @@ test "clikit: prompt frames fit any terminal" {
     assert plain(list_of("Pick", labels, 14), 60, 6) == "? Pick\n    package-12 with a long name\n    package-13 with a long name\n  › package-14 with a long name\n    package-15 with a long name\n  15 of 30 · KEYS"
 }
 
+/// The rows that name the keys of `a`, without their indent: the ones that are neither a question of
+/// one row, a choice, a typed line nor a complaint.
+priv fn shown_keys(a: Asked, width: u64, height: u64) -> Vec<str> {
+    let rows: Vec<str> = []
+    for r in frame_of(a, Look { width, height, colour: false }).rows {
+        if !["? ", "    ", "  › ", "  ! "].any({ start => r.text.starts_with(start) }) { rows.push(r.text[INDENT.len()..].clone()) }
+    }
+    rows
+}
+
+test "clikit: prompt frames name every key whole, and Enter and Esc longest" {
+    for keys in [CONFIRM_KEYS, SELECT_KEYS, MANY_KEYS, TEXT_KEYS] {
+        for count in [0u64, 2, 30] {
+            let a = list_of("Which?", [], 0)
+            a.keys = keys.clone()
+            for i in 0..count { a.choices.push(Choice { label: "package-$i" }) }
+            a.list.count = count
+            for width in 12..70 {
+                for height in 3..30 {
+                    let shown = shown_keys(a, width, height)
+                    assert shown.len() > 0 && shown[shown.len() - 1].ends_with("Esc cancel") && !std.text.join(shown, "").contains(ELLIPSIS)
+                    if width >= 28 { assert std.text.join(shown, KEY_GAP).contains("Enter ") }
+                    if width >= 16 && height >= 12 { assert std.text.join(shown, KEY_GAP).ends_with(keys) }
+                }
+            }
+        }
+    }
+    let many = list_of("Pick", ["one", "two"], 0)
+    many.keys = MANY_KEYS
+    assert shown_keys(many, 39, 24) == ["↑↓ navigate · Space toggle · a all", "Enter confirm · Esc cancel"]
+    assert shown_keys(many, 80, 24) == [MANY_KEYS]
+    assert shown_keys(many, 39, 4) == ["a all · Enter confirm · Esc cancel"]
+    assert shown_keys(many, 39, 3) == ["1 of 2 · Enter confirm · Esc cancel"]
+    assert shown_keys(many, 30, 3) == ["Enter confirm · Esc cancel"] && shown_keys(many, 20, 3) == ["Esc cancel"]
+    many.list.complaint = "Pick one"
+    assert plain(many, 39, 5) == "? Pick\n  › one\n    two\n  ! Pick one\n  a all · Enter confirm · Esc cancel"
+    assert plain(many, 39, 6) == "? Pick\n  › one\n    two\n  ! Pick one\n  ↑↓ navigate · Space toggle · a all\n  Enter confirm · Esc cancel"
+}
+
 /// The text of `rows` without the two cells in front of each row and without spaces.
 priv fn words_in(rows: [Row]) -> str {
     let out = ""

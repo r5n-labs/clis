@@ -5,8 +5,12 @@ priv const INDENT: str = "  "
 priv const CSI: str = "\u{1b}["
 priv const SHOW_CURSOR: str = "\u{1b}[?25h"
 priv const HIDE_CURSOR: str = "\u{1b}[?25l"
-/// The rows a frame needs besides the question itself: a choice and the key hint.
-priv const ROWS_BELOW_QUESTION: u64 = 2
+/// What stands between two keys.
+priv const KEY_GAP: str = " · "
+/// The keys at the end of every question, Enter and Esc, which stay longest where room is short.
+priv const LAST_KEYS: u64 = 2
+/// The choices that are in sight before the keys may take a second row.
+priv const LEAST_CHOICES: u64 = 3
 /// The cells of the widest character.
 priv const WIDEST_CHARACTER: u64 = 2
 
@@ -201,21 +205,23 @@ priv fn whole_question(a: Asked, look: Look) -> Vec<Row> {
 /// the rows that fit.
 priv fn frame_of(a: Asked, look: Look) -> Frame {
     let complaint: str = if a.choices.is_empty() { a.line.complaint.clone() } else { a.list.complaint.clone() }
-    let below = ROWS_BELOW_QUESTION + (if complaint.is_empty() { 0 } else { 1 })
-    let most: u64 = if look.height > below { look.height - below } else { 0 }
+    let complained: u64 = if complaint.is_empty() { 0 } else { 1 }
     let message = shown_message(a)
     let parts = wrap(message, text_width(look))
+    let answers = std.num.clamp(a.choices.len(), 1, LEAST_CHOICES)
+    let key_room = std.num.max(left_of(look.height, parts.len() + answers + complained), 1)
+    let keys = key_lines("", a.keys, key_room, look)
+    let most = left_of(look.height, 1 + complained + keys.len())
     let rows = question_rows(message, parts, most, look)
     let cursor: Option<(u64, u64)> = .None
-    let place = ""
     if a.choices.is_empty() {
         let (row, cell) = text_row(a, look)
         cursor = .Some((rows.len(), cell))
         rows.push(row)
     } else {
-        let taken = rows.len() + (if complaint.is_empty() { 1 } else { 2 })
-        let room: u64 = if look.height > taken { look.height - taken } else { 1 }
-        if a.choices.len() > room { place = "${a.list.at + 1} of ${a.choices.len()} · " }
+        let taken = rows.len() + complained
+        if a.choices.len() > left_of(look.height, taken + keys.len()) { keys = key_lines("${a.list.at + 1} of ${a.choices.len()}", a.keys, key_room, look) }
+        let room = std.num.max(left_of(look.height, taken + keys.len()), 1)
         let start = window_start(a.choices.len(), a.list.at, room)
         let widest = widest_label(a.choices)
         for i in start..std.num.min(start + room, a.choices.len()) { rows.push(choice_row(a, i, widest, look)) }
@@ -225,10 +231,51 @@ priv fn frame_of(a: Asked, look: Look) -> Frame {
         add(mut row, look, .Bad, "$INDENT! $complaint")
         rows.push(row)
     }
-    let keys = Row {}
-    add(mut keys, look, .Dim, "$INDENT$place${a.keys}")
-    rows.push(keys)
+    for line in keys {
+        let row = Row {}
+        add(mut row, look, .Dim, "$INDENT$line")
+        rows.push(row)
+    }
     Frame { rows, cursor, is_cut: parts.len() > most }
+}
+
+/// What is left of `all` after `taken`, never less than nothing.
+priv fn left_of(all: u64, taken: u64) -> u64 {
+    if all > taken { all - taken } else { 0 }
+}
+
+/// The rows that tell the `place` in a list and the `keys`, at most `most` of them. A row ends only
+/// between two keys. Where not everything has room the keys in front are left out first, then the
+/// place, and Esc never.
+priv fn key_lines(place: str, keys: str, most: u64, look: Look) -> Vec<str> {
+    let all: Vec<str> = []
+    for key in keys.split(KEY_GAP) { all.push(key.clone()) }
+    let width = text_width(look)
+    let is_placed = !place.is_empty()
+    let from: u64 = 0
+    loop {
+        let told: Vec<str> = []
+        if is_placed { told.push(place.clone()) }
+        for key in all[from..] { told.push(key.clone()) }
+        let lines = joined_keys(told, width)
+        if told.len() == 1 || lines.len() <= most && lines.all({ l => fits(l, width) }) { return lines }
+        if is_placed && from + LAST_KEYS >= all.len() { is_placed = false } else { from += 1 }
+    }
+}
+
+/// `keys` with as many in one row as fit in `width` cells.
+priv fn joined_keys(keys: [str], width: u64) -> Vec<str> {
+    let lines: Vec<str> = []
+    let line = ""
+    for key in keys {
+        if !line.is_empty() && !fits("$line$KEY_GAP$key", width) {
+            lines.push(line)
+            line = ""
+        }
+        line = if line.is_empty() { key.clone() } else { "$line$KEY_GAP$key" }
+    }
+    lines.push(line)
+    lines
 }
 
 /// The cells of the widest label, which the hints stand behind; 0 when there is no hint.

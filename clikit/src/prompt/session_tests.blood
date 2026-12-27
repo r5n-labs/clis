@@ -87,7 +87,7 @@ test "clikit: prompt questions return the answer and leave one line that records
         assert ask_select(size_question())? == 1
         let s = ConsoleControl.seen()
         assert s.opened == 1 && s.closed == 1
-        assert s.drawn.ends_with("\r\u{1b}[3A\u{1b}[J\u{1b}[?25l✓ Which size? large\r\n\u{1b}[?25h")
+        assert s.drawn.ends_with("\r\u{1b}[4A\u{1b}[J\u{1b}[?25l✓ Which size? large\r\n\u{1b}[?25h")
     }
     provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "n" }], true, SMALL) } { assert !ask_confirm(Confirm { message: "Go?" })? }
     provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true, SMALL) } { assert ask_confirm(Confirm { message: "Go?" })? }
