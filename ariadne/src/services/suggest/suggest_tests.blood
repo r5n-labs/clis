@@ -73,7 +73,7 @@ priv const SUGGEST_PARTS: [(str, str); 52] = [
 ]
 
 /// States with a rule of their own: parts, then variables, then `@` and the directory where ari runs.
-priv const SUGGEST_CASES: [str; 96] = [
+priv const SUGGEST_CASES: [str; 108] = [
     "", "mcp,skills", "user mcp", "user skills,user install,newer ari", "git", "git;@docs", "git;GIT_DIR=.git", "git;GIT_WORK_TREE=.", "git;GIT_DIR=;GIT_WORK_TREE=;GIT_COMMON_DIR=", "git;GIT_COMMON_DIR=.git", "git,skills;GIT_COMMON_DIR=.git", "git,mcp,skills;GIT_DIR=x", "lost worktree,ari",
     "git,bare ari", "git,broken config", "git,wrong config", "git,largest config", "git,large config", "git,config directory", "git,ari", "git,ari;@docs", "git,ari,pack", "git,ari,broken pack", "git,ari,large pack", "git,ari,block", "git,ari,old block", "git,ari,half block", "git,ari,own notes", "git,ari,large block",
     "git,ari,block,draft task", "git,ari,block,ready task", "git,ari,block,active task", "git,ari,block,changed task", "git,ari,block,waiting task", "git,ari,block,blocked task", "git,ari,block,silent task", "git,ari,block,long task", "git,ari,block,blocked task,no pointer", "git,ari,block,active task,no pointer",
@@ -85,6 +85,9 @@ priv const SUGGEST_CASES: [str; 96] = [
     "git,ari,block,claude hooks,project memory on", "git,ari,block,claude hooks,no memory key,local memory on", "git,ari,block,claude hooks,local memory on", "git,ari,block,claude hooks,odd local memory", "git,ari,block,claude hooks,broken local settings", "git,ari,block,claude hooks,project memory on,local memory off",
     "git,ari,block,commands", "git,ari,block,commands,trusted", "git,ari,block,commands,trusted,other commands", "git,commands,broken pack", "git,ari,block,notes", "git,ari,block,claude hooks,notes", "git,ari,block,claude hooks,no memory key,notes", "worktree,ari,block,notes",
     "git,ari,block,user install", "git,ari,block,whole user install,newer ari", "git,ari,block,newer ari;ARI_UPDATE_CHECK=0", "git,mcp,skills,ari,gemini directory",
+    "git,ari,block,waiting report", "git,ari,block,quiet report", "git,ari,block,waiting report,quiet report", "git,ari,block,waiting report,broken report",
+    "git,ari,block,waiting report,later report", "git,ari,block,largest report", "git,ari,block,large report", "worktree,ari,block,waiting report",
+    "git,ari,ready task,waiting report,codex directory", "git,ari,block,broken pack,waiting report", "git,broken config,waiting report", "git,waiting report",
 ]
 
 /// What a thrown state is made of, one of each line. The first lines come first.
@@ -136,15 +139,38 @@ priv fn suggested_task_steps(name: str) -> Vec<std.json.Value> {
     out
 }
 
+/// Steps that save the report of a run, as `name` tells of it, in the repository of `checkout`.
+priv fn saved_report_steps(checkout: str, name: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let (run, version): (str, u64) = match name {
+        "waiting report" => ("20260105T100000000Z", 1),
+        "later report" => ("20260106T100000000Z", 2),
+        _ => ("20260106T100000000Z", 1),
+    }
+    let action = if name == "quiet report" { "null" } else { "{\"command\":\"ari next\",\"cwd\":\"/project\"}" }
+    let tasks: Vec<str> = []
+    for (id, own) in [("first", action.clone()), ("second", action.clone()), ("third", "null")] {
+        tasks.push("{\"id\":\"$id\",\"outcome\":\"waiting\",\"stage\":null,\"reason\":null,\"worktree\":null,\"branch\":null,\"commit\":null,\"changed\":false,\"design\":null,\"action\":$own,\"log\":null}")
+    }
+    let lists = "\"drafts\":[],\"kept\":[],\"notOnBranch\":[],\"recovered\":[],\"waitingOn\":[],\"warnings\":[]"
+    let about = "\"version\":$version,\"run\":\"$run\",\"state\":\"finished\",\"root\":\"/project\",\"branch\":\"ari/run\",\"tip\":null,\"diverged\":false"
+    let text = "{$about,\"startedAt\":\"$TASK_TIME\",\"endedAt\":null,\"reason\":null,$lists,\"tasks\":[${std.text.join(tasks, ",")}]}"
+    let path = "$checkout/.git/ari/run/reports/$run.json"
+    let out: Vec<std.json.Value> = [text_step("put", path, if name == "broken report" { "{" } else { text.clone() })]
+    if name == "largest report" { out.append_move(steps_in("[\"fill\",\"$path\",${js_string(text)},262144]")?) }
+    if name == "large report" { out.append_move(steps_in("[\"fill\",\"$path\",${js_string(text)},262145]")?) }
+    out
+}
+
 /// The steps that make the part `name` of a state in the tree `root`.
 priv fn suggest_part(root: str, name: str) -> Vec<std.json.Value> needs { std.sys.Fs } fails { clikit.Fault, std.json.Bad } {
     for (known, steps) in SUGGEST_PARTS {
         if known == name { return steps_in(steps.replace("\"<cache>\"", js_string(cache_text(TASK_TIME, .Some(TASK_TIME.clone()), "https://registry.npmjs.org/", .Some("99.0.0"), .None, .None, 0))))? }
     }
     if name == "no pointer" { return [plain_step("remove", "$TEST_PROJECT/.git/ari/$ACTIVE_FILE"), plain_step("remove", "files/main/.git/worktrees/tree/ari/$ACTIVE_FILE")] }
+    let git = join_path(root, "$TEST_PROJECT/.git")
+    let checkout = if exists_at(git) && !is_directory(git)? { "files/main" } else { TEST_PROJECT }
+    if name.ends_with(" report") { return saved_report_steps(checkout, name)? }
     if name == "notes" {
-        let git = join_path(root, "$TEST_PROJECT/.git")
-        let checkout = if exists_at(git) && !is_directory(git)? { "files/main" } else { TEST_PROJECT }
         return [text_step("put", "$TEST_HOME/.claude/projects/${encoded_project_name(join_path(root, checkout))}/memory/feedback_testing.md", FEEDBACK)]
     }
     suggested_task_steps(name)

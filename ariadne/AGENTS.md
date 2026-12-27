@@ -84,7 +84,6 @@ Rules live in `domain/`, which reads at most; files, locks and processes live in
 What the TypeScript Ariadne does and this build does not. Whoever finishes an entry takes it out. The section itself stays: checks of closed tasks look for it.
 
 - The program answers `--help`, `--version` and the commands of `ari_commands()` in `cli/commands.blood`, and refuses every other command. What is in `commands/` for the others is called by its tests.
-- The help does not suggest `ari run --report` when tasks of the last run wait for a person. That row of `suggest.ts` (`reportRow`) needs the saved reports of the queue; its place is behind the state of the task in `project_rows`.
 - `ari run --all` has one worker and tells nobody when a task waits: more workers, `run.notify` and `--watch` are refused.
 - `ari install` refuses `--scope user` and `--presence` with `unported`; the parts that write files for a user are there.
 - `ari uninstall` has the parts that remove files, and no plan, no questions and no command.
