@@ -104,6 +104,7 @@ Add `--config <path>` when using an external configuration. `--only <globs>` lim
 
 - Argus reads Blood. A configuration without an `include` reviews `.blood` files from now on, which asks new questions and costs requests. A configuration with an `include`, which `argus init` writes, stays as it is. To leave Blood out, add `"**/*.blood"` to `exclude`, or name what you want in `include`; `argus run --dry-run` shows what a run would ask.
 - Saved answers keep counting. Only `.blood` files that a configuration already included are asked about again, because Argus read them as plain text before.
+- `argus config preset blood` adds [eleven questions about Blood code](https://github.com/r5n-labs/clis/blob/develop/argus/docs/configuration.md#blood-questions). `all` does not include them.
 - In Blood, Argus does not know the type of a receiver behind an `Option`, a list, a closure or a pattern, and it does not show the standard library. What is missing from a context for this reason is no finding.
 
 ## Changes from 0.7
