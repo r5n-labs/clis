@@ -42,8 +42,7 @@ test "cli: every line of the help is one of the TypeScript help, in its order" {
             let parts: Vec<str> = if call.contains("--json") { ["\"exitCodes\"", "\"options\"", "\"alias\": \"-j\""] } else { ["Usage:", "--json", "Exit codes"] }
             for part in parts { assert mine.contains(part) }
             for line in filled_lines(mine) {
-                let wanted: str = if line == OWN_USAGE { THEIR_USAGE } else { line.clone() }
-                while at < theirs.len() && theirs[at] != wanted && theirs[at] != "$wanted," { at += 1 }
+                while at < theirs.len() && theirs[at] != line && theirs[at] != "$line," { at += 1 }
                 if at == theirs.len() { std.sys.Stdio.eprintln("TypeScript has no `$line` there") }
                 assert at < theirs.len()
                 at += 1
@@ -57,9 +56,9 @@ test "cli: a command is refused with exit 1 and never answered as if it were don
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-cli")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let text = ari_transcript(["verify"], t.path())?
-        assert text.starts_with("exit 1\n--- stderr\nerror: This build of ari cannot answer \"verify\"")
-        let document = ari_transcript(["verify", "--version", "--json"], t.path())?
+        let text = ari_transcript(["task"], t.path())?
+        assert text.starts_with("exit 1\n--- stderr\nerror: This build of ari cannot answer \"task\"")
+        let document = ari_transcript(["task", "--json"], t.path())?
         assert document.starts_with("exit 1\n{\n  \"error\": {\n    \"_tag\": \"Exit\",")
     }
 }

@@ -1,8 +1,31 @@
 namespace ariadne
 
+priv const HELP_WORD: str = "help"
+
+/// The first look at a command line: the command, the global options wherever they stand, and the words after
+/// the command.
+priv struct Opening {
+    command: Option<str>
+    given: Words
+    rest: Vec<str>
+}
+
+/// What a command line asks for: a text that is there already, or a command that has to run.
+priv enum Request {
+    Say(str),
+    Run(str, CommandCall),
+}
+
 /// Runs Ariadne on the command-line words `args` and returns the exit code.
-priv fn exec(args: [str]) -> u8 needs { std.sys.Stdio, Interrupts } {
-    finished(try route(args), asks(args, "--json", "-j"))
+priv fn exec(args: [str]) -> u8 needs { Workflow, UserPlaces } {
+    finished(try answered(args), asks_for_json(args))
+}
+
+priv fn answered(args: [str]) -> u8 needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    match read_request(args, ari_commands())? {
+        .Say(text) => clikit.write_stdout(text),
+        .Run(name, call) => clikit.report_outcome(run_named_command(name, call)?, call.json),
+    }
 }
 
 /// The exit code of a program that made `ran`, whose failure it reports: 129, 130 or 143 once SIGHUP,
@@ -15,24 +38,107 @@ priv fn finished(ran: Result<u8, clikit.Fault>, json: bool) -> u8 needs { std.sy
     }
 }
 
-/// Whether `args` hold an option in its long or its short form.
-priv fn asks(args: [str], long: str, short: str) -> bool {
-    args.any(|a| a == long || a == short)
+/// `route` of cli-core: what `args` ask of a program with `commands`.
+priv fn read_request(args: [str], commands: [clikit.CommandDoc]) -> Request fails { clikit.Fault } {
+    let opening = open_words(args)?
+    let json = is_switched_on(opening.given, "json")
+    let is_help = is_switched_on(opening.given, "help")
+    let is_version = is_switched_on(opening.given, "version")
+    let is_menu = is_switched_on(opening.given, "interactive")
+    let .Some(name) = opening.command.clone() else {
+        if is_menu && !is_help && !is_version { fail unported("--interactive") }
+        if is_version && !is_help { return .Say(if json { clikit.pretty(version_document()) } else { "$NAME $VERSION\n" }) }
+        return .Say(root_page(commands, json))
+    }
+    if is_menu || is_version {
+        let misplaced = if is_menu { "--interactive" } else { "--version" }
+        fail clikit.usage_error("$misplaced cannot be combined with a command", "Run \"$PROGRAM $misplaced\" on its own.")
+    }
+    if name == HELP_WORD {
+        let words = help_words(opening.rest)?
+        return .Say(if words.is_empty() { root_page(commands, json) } else { command_page(command_named(commands, words[0])?, json) })
+    }
+    let command = command_named(commands, name)?
+    if is_help { return .Say(command_page(command, json)) }
+    .Run(name, command_call(command, opening.rest, json)?)
 }
 
-/// Answers for the program itself, and refuses every command, because this build has none.
-priv fn route(args: [str]) -> u8 needs { std.sys.Stdio } fails { clikit.Fault } {
-    let json = asks(args, "--json", "-j")
-    let help = asks(args, "--help", "-h")
-    let version = asks(args, "--version", "-v")
-    for a in args {
-        if !asks(["--json", "-j", "--help", "-h", "--version", "-v"], a, a) { fail unported(a) }
+priv fn command_named(commands: [clikit.CommandDoc], name: str) -> clikit.CommandDoc fails { clikit.Fault } {
+    for command in commands { if command.name == name { return command.clone() } }
+    fail unported(name)
+}
+
+/// `helpRequest`: the command that the words behind `ari help` name, or nothing.
+priv fn help_words(words: [str]) -> Vec<str> fails { clikit.Fault } {
+    let options = shared_options()
+    options.push(clikit.OptionDoc { flag: "--all", description: "Include internal commands" })
+    refuse_unknown(parse_words(words, options)?, options, "Run \"$PROGRAM $HELP_WORD [command]\" for usage.")?
+    if read_words(words, options).first_operand is .Some(at) { [words[at].clone()] } else { [] }
+}
+
+/// `parseGlobalArgs`: splits `args` at the command, which is their first operand. What only the command can
+/// know is left to `command_call`.
+priv fn open_words(args: [str]) -> Opening fails { clikit.Fault } {
+    let globals = parsed_globals()
+    let shared = shared_options()
+    let at: u64 = read_words(args, globals).first_operand ?? args.len
+    let before = args[..at].to_vec()
+    let rest: Vec<str> = if at < args.len { args[at + 1..].to_vec() } else { [] }
+    refuse_repeated(before, globals, true)?
+    refuse_repeated(args, shared, true)?
+    refuse_bad_values(before, globals)?
+    let given = read_words(before, globals)
+    refuse_unknown(given, globals, "Place command options after the command name")?
+    for option in read_words(rest, shared).given { if option.known { given.given.push(option.clone()) } }
+    Opening { command: if at < args.len { .Some(args[at].clone()) } else { .None }, given, rest }
+}
+
+/// The global options that ari reads before a command: those of the help, and the one that opens a menu in
+/// TypeScript.
+priv fn parsed_globals() -> Vec<clikit.OptionDoc> {
+    let out = ari_info().globals
+    out.push(clikit.OptionDoc { flag: "--interactive", short: "-i", description: "Open interactive mode" })
+    out
+}
+
+/// The global options that also stand behind a command.
+priv fn shared_options() -> Vec<clikit.OptionDoc> {
+    ari_info().globals.filter({ option => option.flag == "--help" || option.flag == "--json" })
+}
+
+/// Reads the words behind `command`, and refuses what it does not take.
+priv fn command_call(command: clikit.CommandDoc, words: [str], json: bool) -> CommandCall fails { clikit.Fault } {
+    let hint = "Run \"$PROGRAM ${command.name} --help\" for usage."
+    let options = command.options.clone()
+    options.append_move(shared_options())
+    let read = parse_words(words, options)?
+    refuse_unknown(read, options.filter({ option => command.json || option.flag != "--json" }), hint)?
+    if json && !command.json { fail clikit.usage_error("$PROGRAM ${command.name} does not support --json", hint) }
+    let takes = command.positionals.len()
+    if read.operands.len() > takes && !command.positionals.any({ one => one.variadic }) { fail clikit.usage_error("Unexpected argument: ${read.operands[takes]}", hint) }
+    for i in 0..takes {
+        let one = command.positionals[i].clone()
+        let is_missing = i >= read.operands.len() || (!one.variadic && read.operands[i].is_empty())
+        if one.required && is_missing { fail clikit.usage_error("Missing required argument: <${positional_name(one)}>", hint) }
     }
-    if version && !help { return clikit.write_stdout(if json { clikit.pretty(version_document()) } else { "$NAME $VERSION\n" }) }
-    clikit.write_stdout(if json { clikit.pretty(root_document()) } else { root_help() })
+    CommandCall { options: options_json(read, command.options), operands: read.operands.clone(), json }
+}
+
+/// Whether `args` ask for JSON, also when they cannot be read.
+priv fn asks_for_json(args: [str]) -> bool {
+    let at: u64 = read_words(args, parsed_globals()).first_operand ?? args.len
+    let (before, rest) = (args[..at].to_vec(), if at < args.len { args[at + 1..].to_vec() } else { [] })
+    before[..options_end(before)].any({ word => is_json_word(word) }) || rest[..options_end(rest)].any({ word => is_json_word(word) })
+}
+
+/// Whether `word` turns JSON on: `--json`, `--json=true` or a cluster with `j`.
+priv fn is_json_word(word: str) -> bool {
+    let body: str = if word.ends_with("=true") { word[..word.len() - "=true".len()].clone() } else { word.clone() }
+    body == "--json" || (body.starts_with("-") && !body.contains("=") && !body[1..].contains("-") && body.contains("j"))
 }
 
 /// The refusal of `word`, which the TypeScript Ariadne may well understand.
 priv fn unported(word: str) -> clikit.Fault {
-    clikit.fault("Exit", "This build of $PROGRAM cannot answer \"$word\": it has only --help and --version", "Use the released Ariadne; the port to Blood is not finished.")
+    let names = ari_commands().map({ doc => doc.name.clone() })
+    clikit.fault("Exit", "This build of $PROGRAM cannot answer \"$word\": it has only --help, --version and ${std.text.join(names, ", ")}", "Use the released Ariadne; the port to Blood is not finished.")
 }
