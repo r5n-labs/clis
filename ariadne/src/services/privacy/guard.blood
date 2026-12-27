@@ -35,7 +35,7 @@ priv fn entry_texts(text: str, scope: [str], place: str, scope_place: str) -> Ve
     out
 }
 
-/// What `searched_text` gives, with the place of the text in front of a refusal: a search that gave up
+/// What a search gives, with the place of the text in front of a refusal: a search that gave up
 /// does not know what it read.
 priv fn at_place<T>(place: str, move result: Result<T, clikit.Fault>) -> T fails { clikit.Fault } {
     match move result {
