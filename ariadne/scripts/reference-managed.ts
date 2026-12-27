@@ -186,6 +186,10 @@ export const managedQueries: Record<string, Query> = {
       answered(() => scope.requireScope(name)).then((line) => line),
     );
     const shown = ["project", "user"].map((name) => scope.displayPath(name, "a/b"));
-    return [...(await Promise.all(lines)), ...shown].join("\n");
+    const bases = ["project", "user"].map(async (name) => {
+      const { base, receipts } = await scope.scopeBase(name, join(process.cwd(), "repository/deep"));
+      return `${base} ${receipts}`;
+    });
+    return plain([...(await Promise.all(lines)), ...shown, ...(await Promise.all(bases))].join("\n"));
   },
 };
