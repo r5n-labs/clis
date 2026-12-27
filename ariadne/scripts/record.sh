@@ -19,7 +19,7 @@ mkdir -p "$here/.build"
 ARIADNE_REFERENCE="$here/.build/reference"
 cat > "$ARIADNE_REFERENCE" <<END
 #!/bin/sh
-exec bun --no-env-file --config=/dev/null "$here/scripts/reference.ts" "$checkout" "\$@"
+exec bun --no-env-file --config=/dev/null --preload "$here/scripts/fence-preload.ts" "$here/scripts/reference.ts" "$checkout" "\$@"
 END
 chmod 755 "$ARIADNE_REFERENCE"
 export ARIADNE_REFERENCE
