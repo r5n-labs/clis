@@ -152,6 +152,16 @@ export const updateQueries: Record<string, Query> = {
       outcome(() => updateJson(text, { ...JSON.parse(text), [key]: value })),
     );
   },
+  "dropped-members": async () => {
+    const { updateJson } = await import(join(checkout, "packages/core/src/util/json-format.ts"));
+    return inputLines(([text, key]: [string, string]) =>
+      outcome(() => {
+        const stored = JSON.parse(text);
+        delete stored[key];
+        return updateJson(text, stored);
+      }),
+    );
+  },
   "cli-state": async () => {
     const { ConfigManager } = await import(join(checkout, "packages/core/src/config-manager.ts"));
     const home = join(process.cwd(), "home");

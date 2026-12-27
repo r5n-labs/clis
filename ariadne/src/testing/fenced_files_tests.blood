@@ -1,15 +1,30 @@
 namespace ariadne
 
-/// How the fence is asked to change something: the name of the change, and whether it follows a link at its end.
-priv const FENCED_CHANGES: [(str, bool); 14] = [
-    ("write", true), ("write_os", true), ("open", true), ("open_mode_os", true), ("copy", true), ("make", true), ("make_all", true),
-    ("remove", false), ("remove_os", false), ("remove_tree", false), ("rename", false), ("rename_os", false), ("link", false), ("symlink", false),
+/// How the fence is asked to change something: the name of the change, and whether it follows a link at its end. A
+/// change of two paths is asked once with each of them as the one that leads out, and a name begins with what the
+/// fence notes.
+priv const FENCED_CHANGES: [(str, bool); 22] = [
+    ("write", true), ("write_os", true), ("open", true), ("open_mode_os", true), ("copy", true), ("make", true), ("make_os", true), ("make_all", true), ("touch", true),
+    ("touch_link", false), ("remove", false), ("remove_os", false), ("remove_tree", false), ("rename", false), ("rename_to", false), ("rename_os", false), ("rename_os_from", false),
+    ("rename_both", false), ("rename_both_to", false), ("link", false), ("link_to", false), ("symlink", false),
 ]
+/// The changes that need a file at their path, and those that move the file of the fixture there.
+priv const CHANGES_OF_A_FILE: [str; 10] = ["touch", "touch_link", "remove", "remove_os", "remove_tree", "rename", "rename_os_from", "rename_both", "rename_both_to", "link"]
+priv const CHANGES_THAT_MOVE: [str; 2] = ["rename_to", "rename_os"]
 
 /// Asks for the change `name` of `path`; `own` is a file in the fixture.
 priv fn ask_change(name: str, own: str, path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     let there = std.path.OsPath.from_str(path)
+    let time: std.sys.FileTime = .At { value: std.time.Timestamp { ns: OLDEST_INDEX_NS } }
     match name {
+        "make_os" => std.sys.Fs.create_dir_mode_os(there, DIRECTORY_MODE)?,
+        "touch" => std.sys.Fs.set_times(path, time, time)?,
+        "touch_link" => std.sys.Fs.set_times_nofollow(path, time, time)?,
+        "rename_to" => std.sys.Fs.rename(own, path)?,
+        "rename_os_from" => std.sys.Fs.rename_os(there, std.path.OsPath.from_str("$own-moved"))?,
+        "rename_both" => std.sys.Fs.exchange(path, own)?,
+        "rename_both_to" => std.sys.Fs.exchange(own, path)?,
+        "link_to" => std.sys.Fs.link_os(std.path.OsPath.from_str(own), there)?,
         "write" => std.sys.Fs.write(path, std.bytes.of_str("changed"))?,
         "write_os" => std.sys.Fs.write_os(there, std.bytes.of_str("changed"))?,
         "open" => std.sys.Fs.close_quiet(std.sys.Fs.open(path, .Truncate)?),
@@ -43,7 +58,7 @@ test "install-guard: a fence lets nothing change outside of the fixture, whichev
         let notes = join_path(own, FENCE_NOTES)
         for (name, follows) in FENCED_CHANGES {
             let paths: Vec<str> = ["$outside/kept", "$outside/new", "$outside/empty", outside.clone(), dir.clone(), "$own/../own-too/kept", "$own/up/kept", "$own/up/new", "$own/up/..", "$own/up/../kept", "own/file", ""]
-            if follows { paths.append_move(["$own/linked", "$own/dangling"]) }
+            if follows { paths.append_move(["$own/linked", "$own/dangling"]) } else { paths.push("$own/.") }
             for path in paths {
                 provide { FencedFiles(own) } {
                     let told: str = match (try ask_change(name, "$own/file", path)) {
@@ -78,11 +93,12 @@ test "install-guard: a fence lets everything change inside of the fixture" {
         std.sys.Fs.symlink("/", "$own/out")?
         for (name, _) in FENCED_CHANGES {
             let path = "$own/$name"
-            if name.starts_with("remove") || name == "rename" || name == "link" { put(path, name)? }
+            if CHANGES_OF_A_FILE.any({ change => change == name }) { put(path, name)? }
+            let moves = CHANGES_THAT_MOVE.any({ change => change == name })
             provide { FencedFiles(own) } {
                 ask_change(name, "$own/file", path)?
-                assert std.sys.Fs.exists("$own/file")? || name == "rename_os"
-                if name == "rename_os" { std.sys.Fs.rename(path, "$own/file")? }
+                assert std.sys.Fs.exists("$own/file")? != moves
+                if moves { std.sys.Fs.rename(path, "$own/file")? }
             }
         }
         provide { FencedFiles(own) } {
