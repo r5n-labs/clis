@@ -50,7 +50,7 @@ priv const OVERTAKEN_STORY: str = r#"
 ["done"]
 ["remove",".git/ari/active.json"]
 ["begun","Keep it","keep-it",{"budget":{"attempts":9},"checks":{"works":{"run":"sed 's/\"knowledgeUsed\": \\[\\]/\"knowledgeUsed\": [\"some-fact\"]/' .ari/tasks/keep-it.json >.git/next.json; cp .git/next.json .ari/tasks/keep-it.json; exit 1"}}}]
-["appendJournal",{"at":"2026-01-05T10:01:30.000Z","detail":{"contextIds":["zeta-fact","some-fact"]},"task":"keep-it","type":"context"}]
+["appendJournal",{"at":"2026-01-05T10:01:30.000Z","detail":{"ids":["zeta-fact","some-fact"]},"task":"keep-it","type":"context"}]
 ["done"]
 ["showTask","keep-it"]
 ["remove",".ari/tasks/keep-it.json"]
