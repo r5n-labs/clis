@@ -184,3 +184,17 @@ test "settings: files are read, followed and written as in TypeScript" {
         close_recording(r)?
     }
 }
+
+test "settings: a file that already has its text is not written again" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-unchanged")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "settings.json")
+        put(path, "{ \"a\": 1 }")?
+        let before = std.sys.Fs.stat(path)?.inode
+        assert write_json_object(t.path(), "settings.json", parse_js("{\"a\":1}")?)? == .Unchanged
+        assert std.sys.Fs.stat(path)?.inode == before
+        assert write_json_object(t.path(), "settings.json", parse_js("{\"a\":2}")?)? == .Updated
+        assert std.sys.Fs.stat(path)?.inode != before
+    }
+}

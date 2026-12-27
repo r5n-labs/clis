@@ -4,7 +4,7 @@ priv const RECORDED_EDITS: u64 = 160
 priv const LIVE_EDITS: u64 = 20_000
 
 /// The settings files that the TypeScript tests edit, each with the value it gets.
-priv const PINNED_EDITS: [(str, str); 28] = [
+priv const PINNED_EDITS: [(str, str); 30] = [
     ("{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"SessionStart\": [{ \"hooks\": [{ \"command\": \"echo mine\", \"type\": \"command\" }] }]\n  }\n}\n", "{\"model\":\"opus\",\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"command\":\"echo mine\",\"type\":\"command\"}]},{\"hooks\":[{\"command\":\"ari\",\"timeout\":30,\"type\":\"command\"}],\"matcher\":\"startup\"}]}}"),
     ("{\n  \"version\": 1,\n  \"hooks\": {\n    \"sessionStart\": [{ \"command\": \"echo mine\" }]\n  }\n}\n", "{\"version\":1,\"hooks\":{\"sessionStart\":[{\"command\":\"echo mine\"},{\"command\":\"ari\"}],\"stop\":[]}}"),
     ("{\n  // the team's theme\n  \"theme\": \"GitHub\", // dark\n  \"hooks\": {\n    \"BeforeTool\": [\n      { \"matcher\": \"write_file\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] } // ours\n    ]\n    /* more to come */\n  },\n  \"url\": \"https://example.com/*not-a-comment*/\"\n}\n", "{\"theme\":\"GitHub\",\"hooks\":{\"BeforeTool\":[{\"matcher\":\"write_file\",\"hooks\":[{\"type\":\"command\",\"command\":\"./guard.sh\"}]},{\"hooks\":[]}],\"AfterAgent\":[{\"hooks\":[{\"type\":\"command\"}]}]},\"url\":\"https://example.com/*not-a-comment*/\"}"),
@@ -32,6 +32,8 @@ priv const PINNED_EDITS: [(str, str); 28] = [
     ("{\n  // one\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3\n}\n", "{\"b\":2,\"c\":3}"),
     ("{\n  // one\n  \"a\": 1,\n  // two\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4\n}\n", "{\"c\":3,\"d\":5}"),
     ("{\n     \n \"a\": 1\n}", "{\"a\":1,\"b\":{\"c\":2}}"),
+    ("{\r   \"a\": 1\r}", "{\"a\":1,\"b\":{\"c\":2}}"),
+    ("{\r\n  // one\r\n  \"a\": 1,\r\n  \"b\": 2\r\n}\r\n", "{\"b\":2}"),
     ("{\"é\":\"€😀\" /* 😀 */ }", "{\"é\":\"€\",\"x\":\"\u{2028}\"}"),
 ]
 
