@@ -13,6 +13,7 @@ Ariadne written in Blood: one package, namespace `ariadne`, built to one native 
 | Record what TypeScript gives | `sh ariadne/scripts/record.sh "$PWD"` |
 
 - `scripts/test.sh` builds `.build/ari` and `.build/helper` and runs the tests with `ARIADNE_BIN` naming the first, so always run tests through the script. Set `BLOOD` to use another compiler path.
+- `scripts/test.sh` runs the tests with an empty temporary directory as HOME (`scripts/throwaway-home.sh`), and `scripts/record.sh` with it. That is the second barrier only: a test that writes below a home gives its own code a home inside its fixture. Provide that environment directly around the code, never around a closure that was passed in, because a closure keeps the services of the place where it was written.
 - Never put `.build/ari` on `PATH`: the hooks of this repository call the released `ari` by its bare name.
 - `.blood/` and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.
 
