@@ -1,12 +1,13 @@
 namespace ariadne
 
 /// The stories of `tell_coverage`: which task covers what the commits of a range change.
-priv const COVERAGE_STORIES: [str; 34] = [
+priv const COVERAGE_STORIES: [str; 37] = [
     "stray commit", "stray commit under other rules", "names like those of a log", "state and configuration alone", "work under way", "work that the base knows", "work outside the window",
     "squash merged", "squash merged back", "squash merged and pulled", "note on an old task", "rebased onto main", "clean merge", "merge with more", "merge of three", "merge on an old git",
     "stray and pushed", "pushed by others", "rules in the unpushed commits", "contract changed at the head", "contract that nobody can read", "two tasks for one path", "design of the pack", "finished on two sides",
     "finished again", "base that nobody has", "deleted task", "draft that covers nothing", "stray after a finish elsewhere", "record without a contract",
-    "submodule that git ignores", "task erased with a strange name", "path that an older task covers too", "ready task that claims a base",
+    "submodule that git ignores", "task erased with a strange name", "path that an older task covers too", "ready task that claims a base", "started on a side branch too",
+    "made again and finished in one commit", "design in a directory of the task",
 ]
 
 priv const REQUIRE_TASK: str = "{\"requireTask\":true}\n"
@@ -89,6 +90,46 @@ priv fn tell_coverage(mut w: World, name: str) -> Vec<VerifyMode> needs { Store 
             keep_record(mut w, record)?
             save_world(mut w, "forge a start", [])?
             let _stray = stray_commit(mut w, "src/evil.txt")?
+        },
+        "started on a side branch too" => {
+            plan_in(mut w, "one", WorldContract {})?
+            let planned = commit_world(mut w, "plan one", [])?
+            let tip = world_tip(w, "feature")?
+            switch_world(mut w, "side", .Some(tip))?
+            start_in(mut w, "one")?
+            let side = commit_world(mut w, "start one here", [])?
+            switch_world(mut w, "feature", .None)?
+            let _stray = stray_commit(mut w, "src/early.txt")?
+            let _two = work_on(mut w, "two", docs_contract(), [docs_done])?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.base = .Some(planned)
+            keep_record(mut w, record)?
+            save_world(mut w, "start one there", [])?
+            write_in(mut w, done.0, done.1)
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+            save_world(mut w, "merge side", [side])?
+        },
+        "made again and finished in one commit" => {
+            switch_world(mut w, "main", .None)?
+            let _one = work_on(mut w, "one", WorldContract {}, [done])?
+            let tip = world_tip(w, "main")?
+            push_world(w, "main")?
+            switch_world(mut w, "feature", .Some(tip))?
+            drop_in(mut w, "one")?
+            plan_in(mut w, "one", WorldContract { title: "Do it again", run: "test -d src" })?
+            start_in(mut w, "one")?
+            write_in(mut w, "src/again.txt", "again\n")
+            finish_in(mut w, "one")?
+            save_world(mut w, "do it again", [])?
+        },
+        "design in a directory of the task" => {
+            write_in(mut w, ".ari/packs/written.yaml", WRITTEN_PACK)
+            plan_in(mut w, "one", WorldContract { pack: "written" })?
+            start_in(mut w, "one")?
+            for id in ["one", "two"] { write_in(mut w, ".ari/designs/$id/plan.txt", traced_design()) }
+            save_world(mut w, "design one", [])?
         },
         "squash merged" | "squash merged back" | "squash merged and pulled" => {
             let _one = work_on(mut w, "one", WorldContract {}, [done])?

@@ -214,7 +214,13 @@ test "verify: the paths of merges and of changed rules are covered as in TypeScr
 
 test "verify: the paths of a range with odd tasks are covered as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
-        assert_same_reports(.Coverage, "verify-run-uncovered", COVERAGE_STORIES[22..])?
+        assert_same_reports(.Coverage, "verify-run-uncovered", COVERAGE_STORIES[22..32])?
+    }
+}
+
+test "verify: the paths of older and repeated tasks are covered as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.Coverage, "verify-run-repeated", COVERAGE_STORIES[32..])?
     }
 }
 
@@ -232,7 +238,13 @@ test "verify: signed decisions that somebody changed are judged as in TypeScript
 
 test "verify: signed decisions that moved or that nobody asked for are judged as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
-        assert_same_reports(.Signed, "verify-run-signatures", SIGNED_STORIES[23..])?
+        assert_same_reports(.Signed, "verify-run-signatures", SIGNED_STORIES[23..34])?
+    }
+}
+
+test "verify: signatures that a base knows or that came too late are judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reports(.Signed, "verify-run-known", SIGNED_STORIES[34..])?
     }
 }
 

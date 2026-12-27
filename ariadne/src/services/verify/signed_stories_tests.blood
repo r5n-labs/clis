@@ -1,12 +1,14 @@
 namespace ariadne
 
 /// The stories of `tell_signed`: tasks whose decisions people signed, or did not.
-priv const SIGNED_STORIES: [str; 34] = [
+priv const SIGNED_STORIES: [str; 40] = [
     "everything signed", "nothing signed", "nothing signed and nothing asked for", "signed though nobody asks", "one approval unsigned", "answer unsigned", "contract unsigned",
     "another key", "another signer", "signer gone at the base", "signer added in the range", "signer rotated later", "signer gone later", "signer for a time", "no signers",
     "changed name of the approver", "changed time", "changed reason", "changed tree", "changed evidence", "changed signature", "payload that is none", "signature of another task", "signature of another decision",
     "signature moved to another event", "signature twice", "approval before a change", "approval before and after a change", "approval that a change took back", "decisions that the base knows", "work of the range on a known task",
     "signed after the finish", "person gate that nobody recorded", "program that nobody has",
+    "unsigned approval that the base knows", "unsigned approval of a ready task at the base", "approval after its stage passed", "signer for a time and decisions that the base knows",
+    "changed tree though nobody asks", "late approval of a signer who is gone",
 ]
 
 priv const WORLD_SIGNER: str = "ari@example.test"
@@ -52,14 +54,16 @@ priv fn accept_signed(mut w: World, own: WorldContract, by: Option<(str, str)>) 
 priv fn tell_signed(mut w: World, name: str) -> Vec<VerifyMode> needs { Programs } fails { clikit.Fault, std.sys.IoError } {
     let ada: (str, str) = (WORLD_SIGNER, DECISION_KEY)
     let other: (str, str) = (WORLD_SIGNER, DECISION_OTHER_KEY)
-    let asked = name != "nothing signed and nothing asked for" && name != "signed though nobody asks"
+    let asked = name != "nothing signed and nothing asked for" && !name.ends_with("though nobody asks")
     write_in(mut w, CONFIG_PATH, if asked { SIGNED_ONLY } else { "{}\n" })
     match name {
         "no signers" => (),
         "signer added in the range" => write_in(mut w, ALLOWED_SIGNERS_PATH, signer_list("bob@example.test", DECISION_OTHER_KEY, "")),
         "signer for a time" => write_in(mut w, ALLOWED_SIGNERS_PATH, signer_list(WORLD_SIGNER, DECISION_KEY, ",valid-before=\"20260102\"")),
+        "signer for a time and decisions that the base knows" => write_in(mut w, ALLOWED_SIGNERS_PATH, signer_list(WORLD_SIGNER, DECISION_KEY, ",valid-before=\"20260201\"")),
         _ => write_in(mut w, ALLOWED_SIGNERS_PATH, signer_list(WORLD_SIGNER, DECISION_KEY, "")),
     }
+    let late = name == "approval after its stage passed" || name == "late approval of a signer who is gone"
     let looks = base_looks([commit_world(mut w, "ask for signatures", [])?])
     let sdlc = WorldContract { pack: "sdlc" }
     let wider = WorldContract { pack: "sdlc", scope: ["src/**", DOCS_SCOPE] }
@@ -75,20 +79,37 @@ priv fn tell_signed(mut w: World, name: str) -> Vec<VerifyMode> needs { Programs
     start_in(mut w, "one")?
     write_in(mut w, design_of("one"), traced_design())
     save_world(mut w, "start one", [])?
-    let early = if name == "one approval unsigned" { nobody.clone() } else { by.clone() }
-    approve_signed(mut w, early)?
+    let early = if name == "one approval unsigned" || name.starts_with("unsigned approval") { nobody.clone() } else { by.clone() }
+    if !late { approve_signed(mut w, early)? }
     if name == "approval before a change" || name == "approval before and after a change" || name == "approval that a change took back" {
         accept_signed(mut w, wider, by)?
         if name == "approval before and after a change" { approve_signed(mut w, by)? }
     }
     if name == "approval that a change took back" { looks.push(.Base(commit_world(mut w, "take the approval back", [])?)) } else { pass_in(mut w, "one")? }
-    if name == "decisions that the base knows" || name == "work of the range on a known task" { looks.push(.Base(commit_world(mut w, "design one", [])?)) }
+    if name.ends_with("decisions that the base knows") || name == "work of the range on a known task" { looks.push(.Base(commit_world(mut w, "design one", [])?)) }
     if name == "approval that a change took back" { check_out_world(w)?; return looks }
+    if late {
+        for stage in [0u64, 1] {
+            let record = world_record(w, "one")?
+            record.stage = stage
+            keep_record(mut w, record)?
+            if stage == 0 { approve_signed(mut w, by)? }
+        }
+    }
+    if name.starts_with("unsigned approval") {
+        let record = world_record(w, "one")?
+        let status = record.status
+        if name.contains("ready") { record.status = .Ready }
+        keep_record(mut w, record)?
+        looks.push(.Base(commit_world(mut w, "design one", [])?))
+        record.status = status
+        keep_record(mut w, record)?
+    }
     answer_signed(mut w, if name == "answer unsigned" { nobody.clone() } else { by.clone() })?
     accept_signed(mut w, WorldContract { pack: "sdlc", scope: ["src/**", "other/**"] }, if name == "contract unsigned" { nobody.clone() } else { by.clone() })?
     write_in(mut w, "src/done.txt", "done\n")
     pass_in(mut w, "one")?
-    if name == "decisions that the base knows" { looks.push(.Base(commit_world(mut w, "implement one", [])?)) }
+    if name.ends_with("decisions that the base knows") { looks.push(.Base(commit_world(mut w, "implement one", [])?)) }
     if name != "person gate that nobody recorded" { approve_signed(mut w, by)? }
     pass_in(mut w, "one")?
     let record = world_record(w, "one")?
@@ -102,7 +123,7 @@ priv fn tell_signed(mut w: World, name: str) -> Vec<VerifyMode> needs { Programs
         keep_record(mut w, done)?
     }
     looks.push(.Base(commit_world(mut w, "finish one", [])?))
-    if name == "signer rotated later" || name == "signer gone later" || name == "signer gone at the base" {
+    if name == "signer rotated later" || name == "signer gone later" || name == "signer gone at the base" || name.ends_with("who is gone") {
         write_in(mut w, ALLOWED_SIGNERS_PATH, if name == "signer rotated later" { signer_list(WORLD_SIGNER, DECISION_OTHER_KEY, "") } else { signer_list("bob@example.test", DECISION_KEY, "") })
         looks.push(.Base(commit_world(mut w, "change the signers", [])?))
         if name == "signer gone at the base" {
@@ -128,7 +149,7 @@ priv fn forge_signed(mut record: TaskRecord, name: str) {
             record.approvals[last].at = "2026-01-05T23:00:00.000Z"
         },
         "changed reason" => { for i in 0..record.history.len() { if record.history[i].type_ is .Amended { record.history[i].detail = .Some("Another reason") } } },
-        "changed tree" => record.approvals[last].state.tree_hash = .Some(repeated("9", 40)),
+        "changed tree" | "changed tree though nobody asks" => record.approvals[last].state.tree_hash = .Some(repeated("9", 40)),
         "changed evidence" => { for i in 0..record.evidence.len() { record.evidence[i].tree_hash = repeated("9", 40) } },
         "changed signature" => entries[0].signature = entries[0].signature.replace("ari-decision", "ari-presence"),
         "payload that is none" => {
