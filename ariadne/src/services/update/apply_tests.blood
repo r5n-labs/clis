@@ -1,0 +1,50 @@
+namespace ariadne
+
+priv const NOTING_PROGRAM: str = "#!/bin/sh\necho \"$$*\" >>\"$${0%/*}/../calls\"\n"
+priv const HANGING_ARI: str = "#!/bin/sh\nexec /bin/sleep 60\n"
+priv const VERSION_PATIENCE_MS: u64 = 30_000
+
+/// Hears a signal only where ari looks whether one came, and never while it waits for a program.
+priv layer Interrupts.AtALook: Interrupts needs { std.sys.Clock } {
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        if limit_ns == 0 { return .Some(.Late) }
+        std.sys.Clock.sleep(std.time.Duration { ns: std.num.min(limit_ns, NS_PER_MS).to_i64() })
+        .None
+    }
+    fn hears_signals() -> bool { false }
+}
+
+test "update: after a signal the package manager does not start" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-unstarted")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        put_program(std.path.join(dir, "bin/bun"), NOTING_PROGRAM)?
+        provide { std.sys.Env.Fixed(update_env(std.path.join(dir, "home"), [("PATH", "${std.path.join(dir, "bin")}:/usr/bin:/bin")])?) } {
+            empty_state(dir, std.path.join(dir, "home"))?
+            let run = manager_run(.Bun, "99.0.0")?
+            assert run.argv[0] == "bun" && own_program("bun")? == .Some(std.path.join(dir, "bin/bun"))
+            provide { Interrupts.AtALook } { assert is_interruption(refused(try run_manager(run))) }
+            assert !exists_at(std.path.join(dir, "calls"))
+            run_manager(run)?
+            assert read_file(std.path.join(dir, "calls"))? == "add -g @r5n/ariadne@99.0.0\n"
+        }
+    }
+}
+
+test "update: a new ari that hangs before it tells its version does not hold this one up" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-hanging")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let program = std.path.join(dir, "bin/ari")
+        put_program(program, HANGING_ARI)?
+        provide { std.sys.Env.Fixed(update_env(std.path.join(dir, "home"), [("PATH", "${std.path.join(dir, "bin")}:/usr/bin:/bin")])?) } {
+            empty_state(dir, std.path.join(dir, "home"))?
+            let began = std.sys.Clock.now()
+            let f = refused(try continue_user_install(.Some("99.0.0")))
+            assert f.tag == "UpdateNotOnPath" && f.message.starts_with("$program did not report a version after the update")
+            assert std.sys.Clock.now() - began < VERSION_PATIENCE_MS * NS_PER_MS
+        }
+    }
+}
