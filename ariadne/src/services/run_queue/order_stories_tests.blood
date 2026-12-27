@@ -42,6 +42,23 @@ ari run --all --json
 ari run --all
 state
 "#),
+("start-refused", r#"project
+agent "$WORK"
+for id in a b c d e; do ready "$id"; done
+commit tasks
+git switch -q -c ari/task/a
+echo work >work.txt
+commit 'work of a person'
+git switch -q main
+git branch ari/task/b
+mkdir -p .ari-worktrees/c
+echo mine >.ari-worktrees/c/notes.txt
+git worktree add -q -b by-hand "$HOME/by-hand"
+(cd "$HOME/by-hand" && person trust && ari task d --start >/dev/null)
+ari run --all --json
+state
+told notes cat .ari-worktrees/c/notes.txt
+"#),
 ("trust-differs", r#"project
 agent "$WORK"
 ready a
@@ -125,34 +142,6 @@ ari run --report --json
 state
 turns
 "#),
-("waits-contract", r#"project
-agent 'if [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task "$id" --block "May I also touch docs/?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
-ready q
-commit tasks
-ari run --all --json
-sed 's|^scope: .*|scope: ["q/**","docs/**"]|' .ari-worktrees/q/.ari/tasks/q.md >"$HOME/contract"
-cp "$HOME/contract" .ari-worktrees/q/.ari/tasks/q.md
-(cd .ari-worktrees/q && person answer q 'Yes, docs/ too')
-ari run --all --json
-(cd .ari-worktrees/q && person accept q 'Widened to docs/')
-ari run --all --json
-state
-turns
-"#),
-("waits-trust", r#"project
-agent 'if [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task "$id" --block "May I also touch docs/?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
-ready q
-commit tasks
-ari run --all --json
-(cd .ari-worktrees/q && person answer q 'The new one')
-mkdir -p .ari-worktrees/q/.ari/packs
-printf 'name: extra\ndescription: A pack that only the task worktree holds\nstages:\n  - name: implement\n    instruction: Implement it.\n    gates:\n      - { kind: command, run: echo extra }\n' >.ari-worktrees/q/.ari/packs/extra.yaml
-ari run --all --json
-(cd .ari-worktrees/q && person trust)
-ari run --all --json
-state
-turns
-"#),
 ("guard-done", r#"project
 agent "$WORK"
 ready a
@@ -189,6 +178,67 @@ git -C home/alice/trees/k checkout -q -- .ari/config.json
 (cd home/alice/trees/k && person answer k 'The configuration is restored')
 ari run --all --json
 state
+"#)])?
+    }
+}
+
+test "queue: a task whose contract or configuration changed waits for a person, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-waits", [
+("waits-contract", r#"project
+agent 'if [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task "$id" --block "May I also touch docs/?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready q
+commit tasks
+ari run --all --json
+sed 's|^scope: .*|scope: ["q/**","docs/**"]|' .ari-worktrees/q/.ari/tasks/q.md >"$HOME/contract"
+cp "$HOME/contract" .ari-worktrees/q/.ari/tasks/q.md
+(cd .ari-worktrees/q && person answer q 'Yes, docs/ too')
+ari run --all --json
+(cd .ari-worktrees/q && person accept q 'Widened to docs/')
+ari run --all --json
+state
+turns
+"#),
+("waits-own-contract", r#"project
+agent "$WORK"'; sed "s|^scope: .*|scope: [\"$id/**\",\"docs/**\"]|" ".ari/tasks/$id.md" >"$HOME/contract"; cp "$HOME/contract" ".ari/tasks/$id.md"'
+ready q
+ready r
+commit tasks
+ari run --all --json
+(cd .ari-worktrees/q && person accept q 'Widened to docs/')
+agent "$WORK"
+ari run --all --json
+state
+"#),
+("waits-trust", r#"project
+agent 'if [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task "$id" --block "May I also touch docs/?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready q
+commit tasks
+ari run --all --json
+(cd .ari-worktrees/q && person answer q 'The new one')
+mkdir -p .ari-worktrees/q/.ari/packs
+printf 'name: extra\ndescription: A pack that only the task worktree holds\nstages:\n  - name: implement\n    instruction: Implement it.\n    gates:\n      - { kind: command, run: echo extra }\n' >.ari-worktrees/q/.ari/packs/extra.yaml
+ari run --all --json
+(cd .ari-worktrees/q && person trust)
+ari run --all --json
+state
+turns
+"#),
+("waits-setup-config", r#"project ",\"run\":{\"setup\":[[\"sh\",\"$HOME/setup.sh\"]]}"
+cat >"$HOME/setup.sh" <<X
+[ ! -e "$HOME/once" ] || exit 0
+: >"$HOME/once"
+sed 's/{prompt}/{prompt}","more/' .ari/config.json >"$HOME/config"
+cp "$HOME/config" .ari/config.json
+X
+agent "$WORK"
+ready q
+ready r
+commit tasks
+ari run --all --json
+state
+(cd .ari-worktrees/q && person trust)
+ari run --all --json
 "#)])?
     }
 }
@@ -271,6 +321,7 @@ state
 : >"$HOME/fixed"
 ari run --all --json
 state
+told trusted sh -c 'grep -h "\"root\"" "$HOME"/.ari/trust/*.json'
 "#),
 ("setup-junk", r#"project ',"run":{"setup":[["sh","-c","echo x > junk.txt"]]}'
 agent "$WORK"

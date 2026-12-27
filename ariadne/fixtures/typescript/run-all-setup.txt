@@ -635,6 +635,8 @@ branch refs/heads/main
 ./reports/<run 3>.json
 ./turns/<run 3>.jsonl
 -- checkout
+-- trusted
+  "root": "<home>/project",
 exit 0
 === setup-junk
 $ ari run --all --json
