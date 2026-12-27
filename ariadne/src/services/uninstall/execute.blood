@@ -1,0 +1,268 @@
+namespace ariadne
+
+/// `SkillFile`: a skill of ari 0.7 before anything is removed.
+priv struct SurveyedLegacySkill {
+    file: LegacySkillFile
+    place: SkillPlace
+    /// Whether the file itself is a link.
+    is_link: bool
+    /// Whether it holds the marker of ari.
+    held: bool
+}
+
+priv const UNINSTALL_RETRY_HINT: str = "Fix the cause, then run 'ari uninstall' again; it keeps what is already done"
+priv const ORIGINAL_DETAIL: str = "as it was before the install, byte for byte"
+priv const ENTRIES_DETAIL: str = "only ari's entries: the file changed after the install, so your edits stay"
+priv const KEY_YOURS: str = "ari did not write this value, so it stays"
+priv const KEY_CHANGED: str = "the value changed after the install, so it stays"
+priv const DIRECTORY_KEPT: str = "the directory stays: it holds other files or is reached through a link"
+priv const SKILL_BEHIND_LINK: str = "it is reached through a link into another agent's skills or out of the scope, so ari leaves it"
+
+/// `executeUninstall`: removes the targets of `plan` below `base`, or tells what that would do. A target that fails
+/// does not stop the others. The skills are looked at before the first removal, since one can be a link to another.
+priv fn execute_uninstall(plan: UninstallPlan, base: ScopeBase, mode: UninstallMode) -> Vec<UninstallRow> needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault } {
+    let surveys: Vec<Result<Vec<SurveyedLegacySkill>, clikit.Fault>> = []
+    for target in plan.targets { surveys.push(survey_legacy_skills(target, base)?) }
+    let user: Option<UserSurvey> = if plan.scope == .User { .Some(survey_user()?) } else { .None }
+    let preview = if user.is_none() { overlay_view() } else { canonical_overlay_view() }
+    let outcomes: Vec<(UninstallTarget, UninstallRow)> = []
+    for i in 0..plan.targets.len() {
+        let target = plan.targets[i]
+        let own = overlay_view()
+        let done = if mode == .Preview { try remove_target(target, base, surveys[i], user, mut preview, mode) } else { try remove_target(target, base, surveys[i], user, mut own, mode) }
+        match done {
+            .Ok(rows) => for row in rows { outcomes.push((target.clone(), row.clone())) },
+            .Err(f) => outcomes.push((target.clone(), failed_removal(target, f)?)),
+        }
+    }
+    let out: Vec<UninstallRow> = []
+    for (_, row) in outcomes { out.push(row.clone()) }
+    if mode == .Apply {
+        for i in 0..plan.targets.len() {
+            let forgotten = try forget_vanished_skills(surveys[i])
+            if forgotten is .Err(f) { out.push(failed_removal(plan.targets[i], f)?) }
+        }
+    }
+    if user is .Some(survey) { if manifest_row(survey, outcomes, mode, plan.clears_state)? is .Some(row) { out.push(row.clone()) } }
+    out
+}
+
+/// `removeTarget`: the rows of `target`.
+priv fn remove_target(target: UninstallTarget, base: ScopeBase, surveyed: Result<Vec<SurveyedLegacySkill>, clikit.Fault>, user: Option<UserSurvey>, mut view: FileView, mode: UninstallMode) -> Vec<UninstallRow> needs { Store, clikit.Sys } fails { clikit.Fault } {
+    if target.skip is .Some(why) {
+        let row = uninstall_row(target, .Skipped)
+        row.reason = .Some(why.clone())
+        if target.kind == .UserSkill { row.file = .Some(user_target_file(target)?) }
+        return [row]
+    }
+    if target.kind == .Git { return git_hook_rows(target, base.base, mode)? }
+    if target.kind == .UserSkill {
+        let survey = user ?? fail plain_fault("ari's user skill needs the user scope")
+        let place = surveyed_place(survey, target.skill) ?? fail plain_fault("ari's user skill needs the user scope")
+        return [user_outcome_row(target, remove_user_skill(place, mut view, mode)?)]
+    }
+    let agent = target.agent ?? fail plain_fault("This uninstall target needs an agent")
+    if target.kind == .Hooks && target.scope == .User { return [user_outcome_row(target, remove_user_hooks(agent, mut view, mode)?)] }
+    if target.kind == .Hooks { return project_hook_rows(target, agent, base, mut view, mode)? }
+    if target.kind == .Skill { return legacy_skill_rows(target, surveyed.clone()?, agent, mut view, mode)? }
+    [legacy_mcp_row(target, agent, base, mut view, mode)?]
+}
+
+/// `failedRow`. An interruption is no failure of a target and ends the uninstall.
+priv fn failed_removal(target: UninstallTarget, f: clikit.Fault) -> UninstallRow needs { UserPlaces } fails { clikit.Fault } {
+    if is_interruption(f) { fail f.clone() }
+    let row = uninstall_row(target, .Failed)
+    row.reason = .Some(f.message.clone())
+    row.hint = .Some(hint_or(f, UNINSTALL_RETRY_HINT))
+    let for_user = target.kind == .UserSkill || (target.scope == .User && target.kind == .Hooks)
+    if for_user { row.file = .Some(user_target_file(target)?) }
+    if !for_user && target.agent is .Some(agent) { row.file = .Some(shown_removal_file(target, agent)) }
+    row
+}
+
+/// `filePath`: the file or directory of `target` as a row shows it.
+priv fn shown_removal_file(target: UninstallTarget, agent: HookAgent) -> str {
+    display_path(target.scope, removal_file(target.kind, agent, target.scope) ?? "")
+}
+
+/// `fileRow`.
+priv fn removed_row(target: UninstallTarget, removed: Removed, file: str) -> UninstallRow {
+    let action: UninstallAction = match removed.action {
+        .Removed => .Removed,
+        .Unchanged => .Unchanged,
+        .Created | .Updated => .Restored,
+    }
+    let row = uninstall_row(target, action)
+    row.file = .Some(file.clone())
+    if removed.restored is .Some(from) { row.detail = .Some(if from == .Original { ORIGINAL_DETAIL.clone() } else { ENTRIES_DETAIL.clone() }) }
+    row
+}
+
+/// `userRow`.
+priv fn user_outcome_row(target: UninstallTarget, outcome: UserOutcome) -> UninstallRow {
+    match outcome {
+        .Removed { file, removed } => removed_row(target, removed, file),
+        .Left { file, why } => {
+            let row = uninstall_row(target, .Skipped)
+            row.file = .Some(file.clone())
+            row.reason = .Some(why.clone())
+            row
+        },
+    }
+}
+
+priv fn surveyed_place(survey: UserSurvey, skill: Option<UserSkill>) -> Option<SurveyedSkill> {
+    for place in survey.skills { if skill == .Some(place.skill) { return .Some(place.clone()) } }
+    .None
+}
+
+/// `manifestRows`.
+priv fn manifest_row(survey: UserSurvey, outcomes: [(UninstallTarget, UninstallRow)], mode: UninstallMode, clears_state: bool) -> Option<UninstallRow> needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault } {
+    let row = UninstallRow { agent: .None, kind: .Manifest, scope: .User, action: .Failed }
+    let told = try manifest_outcome(survey, outcomes, mode, clears_state)
+    match told {
+        .Ok(found) => {
+            let .Some(outcome) = found else { return .None }
+            row.action = outcome.action
+            row.detail = outcome.detail.clone()
+            row.file = .Some(outcome.file.clone())
+        },
+        .Err(f) => {
+            if is_interruption(f) { fail f.clone() }
+            row.file = .Some(home_display(user_manifest_path()?)?)
+            row.reason = .Some(f.message.clone())
+            row.hint = .Some(hint_or(f, UNINSTALL_RETRY_HINT))
+        },
+    }
+    .Some(row)
+}
+
+/// `surveySkills`: the skills of ari 0.7 for `target`, none when it is about something else. What cannot be looked at
+/// becomes the failure of its target.
+priv fn survey_legacy_skills(target: UninstallTarget, base: ScopeBase) -> Result<Vec<SurveyedLegacySkill>, clikit.Fault> needs { std.sys.Fs } fails { clikit.Fault } {
+    if target.kind != .Skill || target.skip.is_some() { return .Ok([]) }
+    let .Some(agent) = target.agent else { return .Ok([]) }
+    let .Some(skills) = legacy_skill_target(agent) else { return .Ok([]) }
+    let found = try {
+        let out: Vec<SurveyedLegacySkill> = []
+        for file in legacy_skill_files(skills, base) {
+            let held = managed_state(file)?
+            let entry = entry_at(join_path(file.at.base, file.at.file))?
+            out.push(SurveyedLegacySkill { file: file.clone(), place: skill_place(file.at, agent)?, is_link: entry is .Some(s) && s.kind is .Symlink, held })
+        }
+        out
+    }
+    if found is .Err(f) && is_interruption(f) { fail f.clone() }
+    found
+}
+
+/// `skillRows`.
+priv fn legacy_skill_rows(target: UninstallTarget, skills: [SurveyedLegacySkill], agent: HookAgent, mut view: FileView, mode: UninstallMode) -> Vec<UninstallRow> needs { Store } fails { clikit.Fault } {
+    let rows: Vec<UninstallRow> = []
+    for skill in skills {
+        if is_behind_link(skill) {
+            let row = uninstall_row(target, .Skipped)
+            row.reason = .Some(SKILL_BEHIND_LINK.clone())
+            row.file = .Some(display_path(target.scope, dir_name(skill.file.at.file)))
+            rows.push(row)
+            continue
+        }
+        let removed = take_legacy_skill(skill, mut view, false)?
+        if removed.action != .Unchanged { rows.push(legacy_skill_row(target, removed, skill)?) }
+    }
+    if mode == .Apply { remove_legacy_skills(skills)? }
+    if rows.is_empty() { [removed_row(target, Removed { action: .Unchanged }, shown_removal_file(target, agent))] } else { rows }
+}
+
+/// `skillRow`: names the directory when the skill was all that it held.
+priv fn legacy_skill_row(target: UninstallTarget, removed: Removed, skill: SurveyedLegacySkill) -> UninstallRow needs { std.sys.Fs } fails { clikit.Fault } {
+    let at = skill.file.at
+    let directory = dir_name(at.file)
+    let is_removed = removed.action == .Removed
+    let is_gone = is_removed && skill.place == .InPlace && !names_in(join_path(at.base, directory))?.any({ name => name != SKILL_FILE })
+    let row = removed_row(target, removed, display_path(target.scope, if is_gone { directory } else { at.file.clone() }))
+    if is_removed && !is_gone { row.detail = .Some(DIRECTORY_KEPT.clone()) }
+    row
+}
+
+/// `applySkills`.
+priv fn remove_legacy_skills(skills: [SurveyedLegacySkill]) needs { Store } fails { clikit.Fault } {
+    for skill in skills {
+        if is_behind_link(skill) { continue }
+        let disk = link_safe_view()
+        let removed = take_legacy_skill(skill, mut disk, true)?
+        if removed.action == .Removed && skill.place == .InPlace { remove_empty_directories(skill.file.at.base, dir_name(skill.file.at.file))? }
+    }
+}
+
+/// `removeSkill`: a link goes as a link.
+priv fn take_legacy_skill(skill: SurveyedLegacySkill, mut view: FileView, forget: bool) -> Removed needs { Store } fails { clikit.Fault } {
+    if skill.is_link { remove_managed_link(skill.file.at, skill.held, mut view, forget)? } else { remove_managed_file(skill.file, mut view, forget)? }
+}
+
+/// `behindLink`: whether the skill belongs to another agent, or stands outside of the project or home.
+priv fn is_behind_link(skill: SurveyedLegacySkill) -> bool {
+    skill.place == .Foreign && skill.held
+}
+
+/// `forgetVanishedSkills`: forgets a skill behind a link when the removal of another agent took it away.
+priv fn forget_vanished_skills(surveyed: Result<Vec<SurveyedLegacySkill>, clikit.Fault>) needs { Store } fails { clikit.Fault } {
+    let .Ok(skills) = surveyed else { return }
+    for skill in skills { if is_behind_link(skill) && !managed_state(skill.file)? { forget_managed_file(skill.file.at)? } }
+}
+
+priv fn legacy_mcp_row(target: UninstallTarget, agent: HookAgent, base: ScopeBase, mut view: FileView, mode: UninstallMode) -> UninstallRow needs { Store } fails { clikit.Fault } {
+    let removed = Removed { action: .Unchanged }
+    if legacy_mcp_target(agent) is .Some(servers) && legacy_mcp_file(servers, base) is .Some(file) {
+        removed = remove_managed_file(file, mut view, false)?
+        if mode == .Apply {
+            let disk = disk_view()
+            let _ = remove_managed_file(file, mut disk, true)?
+        }
+    }
+    removed_row(target, removed, shown_removal_file(target, agent))
+}
+
+/// `hookRows`: the hooks of a project, and a row for every setting that ari wants beside them.
+priv fn project_hook_rows(target: UninstallTarget, agent: HookAgent, base: ScopeBase, mut view: FileView, mode: UninstallMode) -> Vec<UninstallRow> needs { Store } fails { clikit.Fault } {
+    let adapter = adapter_of(agent)
+    let before = view_text(view, base.base, adapter.file)?
+    let removed = remove_agent_hooks(base.base, adapter, base.receipts, mut view, false)?.hooks
+    let after = view_text(view, base.base, adapter.file)?
+    let rows: Vec<UninstallRow> = [removed_row(target, removed, adapter.file)]
+    let recorded = recorded_keys(base.receipts, adapter.file)
+    let (had, kept) = (keys_in(adapter.file, before), keys_in(adapter.file, after))
+    for (key, _) in adapter.defaults {
+        let is_recorded = member_value(recorded, key).is_some()
+        if !had.contains(key) && !is_recorded { continue }
+        let stays = kept.contains(key)
+        let row = uninstall_row(target, if stays { .Unchanged } else { .Removed })
+        row.kind = .Memory
+        row.file = .Some(adapter.file.clone())
+        row.detail = .Some(key.clone())
+        if stays { row.reason = .Some(if is_recorded { KEY_CHANGED.clone() } else { KEY_YOURS.clone() }) }
+        rows.push(row)
+    }
+    if mode == .Apply { let _ = uninstall_agent_hooks(base.base, adapter, base.receipts)? }
+    rows
+}
+
+/// `keysIn`: the settings in `text`, none when it cannot be read.
+priv fn keys_in(file: str, text: Option<str>) -> Vec<str> {
+    let .Some(own) = text else { return [] }
+    let settings = try parse_json_object(file, own)
+    if settings is .Ok(found) { json_members(found).map({ entry => entry.0.clone() }) } else { [] }
+}
+
+/// `gitRows`.
+priv fn git_hook_rows(target: UninstallTarget, root: str, mode: UninstallMode) -> Vec<UninstallRow> needs { Programs } fails { clikit.Fault } {
+    let planned = plan_git_hook_removal(root)?
+    if mode == .Apply { let _ = uninstall_git_hooks(root)? }
+    let out: Vec<UninstallRow> = []
+    for hook in planned {
+        let row = uninstall_row(target, if hook.file.action == .Removed { .Removed } else { .Unchanged })
+        row.file = .Some(hook.file.path.clone())
+        out.push(row)
+    }
+    out
+}

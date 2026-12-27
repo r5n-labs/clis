@@ -1,0 +1,301 @@
+namespace ariadne
+
+/// Whether an uninstall only says what it would do.
+@derive(Copy, std.Eq, std.Show)
+priv enum UninstallMode { Preview, Apply }
+
+@derive(Copy, std.Eq, std.Show)
+priv enum AgentHeld { Held, Unreadable, Free }
+
+/// `SurveyedAgent`: the hook of a user for `agent` before anything is removed.
+@derive(Copy)
+priv struct SurveyedAgent {
+    agent: HookAgent
+    held: AgentHeld
+    has_receipt: bool
+}
+
+/// `SurveyedSkill`: one place of the skill of a user before anything is removed.
+priv struct SurveyedSkill {
+    skill: UserSkill
+    file: str
+    exists: bool
+    /// Whether the file itself is a link.
+    is_link: bool
+    /// Whether it holds the marker of ari.
+    held: bool
+    text: Option<str>
+    /// Why it cannot be read.
+    failure: Option<clikit.Fault>
+    receipt: Option<InstallReceipt>
+    /// Where the file really stands.
+    real: str
+}
+
+/// `UserSurvey`.
+priv struct UserSurvey {
+    agents: Vec<SurveyedAgent>
+    skills: Vec<SurveyedSkill>
+    manifest: Option<UserManifest>
+}
+
+/// `UserOutcome`: what became of a file, or why it stays.
+priv enum UserOutcome {
+    Removed { file: str, removed: Removed },
+    Left { file: str, why: str },
+}
+
+/// `ManifestOutcome`.
+priv struct ManifestOutcome {
+    action: UninstallAction
+    detail: Option<str>
+    file: str
+}
+
+priv const SKILL_YOURS: str = "it no longer holds ari's marker, so it is yours now and stays"
+priv const SKILL_EDITED: str = "it changed after ari wrote it, so it stays; delete it yourself"
+priv const MANIFEST_LISTS: str = "it now lists only what is still installed"
+
+/// `surveyUser`: what stands there. Every decision about what goes rests on this and not on what a removal before it
+/// left.
+priv fn survey_user() -> UserSurvey needs { UserPlaces } fails { clikit.Fault } {
+    let agents: Vec<SurveyedAgent> = []
+    for (_, agent) in HOOK_AGENTS { agents.push(survey_agent(agent)?) }
+    let skills: Vec<SurveyedSkill> = []
+    for (_, skill) in USER_SKILLS { skills.push(survey_skill(skill)?) }
+    UserSurvey { agents, skills, manifest: read_user_manifest()? }
+}
+
+priv fn survey_agent(agent: HookAgent) -> SurveyedAgent needs { UserPlaces } fails { clikit.Fault } {
+    let file = user_hook_path(agent)?
+    let has_receipt = read_receipt(user_receipts()?, file, USER_RECEIPTS_STORE).is_some()
+    let read = try { user_hooks_in_text(agent, removable_text(file)?)? }
+    let held: AgentHeld = match read {
+        .Ok(holds) => if holds { .Held } else { .Free },
+        .Err(f) => if is_interruption(f) { fail f.clone() } else { .Unreadable },
+    }
+    SurveyedAgent { agent, held, has_receipt }
+}
+
+priv fn survey_skill(skill: UserSkill) -> SurveyedSkill needs { UserPlaces } fails { clikit.Fault } {
+    let at = user_skill_file(skill)?.place()
+    let entry = entry_at(at.file)?
+    let read = try removable_text(at.file)
+    if read is .Err(f) && is_interruption(f) { fail f.clone() }
+    let text: Option<str> = if read is .Ok(found) { found.clone() } else { .None }
+    SurveyedSkill {
+        skill,
+        file: at.file.clone(),
+        exists: entry.is_some(),
+        is_link: entry is .Some(s) && s.kind is .Symlink,
+        held: is_user_skill(text),
+        text,
+        failure: if read is .Err(f) { .Some(f.clone()) } else { .None },
+        receipt: read_receipt(at.receipts, at.file, at.store),
+        real: canonical_path(at.file),
+    }
+}
+
+/// `settingsText` for a question about the absolute path `file`: bytes that are not UTF-8 become U+FFFD, since nothing
+/// writes this text back.
+priv fn removable_text(file: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let read = try settings_text(SEPARATOR, file)
+    if read is .Err(_) && loose_text(file) is .Some(text) { return .Some(text.clone()) }
+    read?
+}
+
+/// `leftBehind`: whether something of ari stands in `file`, or ari remembers that it wrote there. A file about which
+/// that cannot be told counts, so that the removal says what is wrong with it.
+priv fn is_left_behind<T: RemovableFile>(file: T) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let at = file.place()
+    let holds = try { file.is_managed(removable_text(join_path(at.base, at.file))?)? }
+    match holds {
+        .Ok(managed) => managed || read_receipt(at.receipts, at.file, at.store).is_some(),
+        .Err(f) => if is_interruption(f) { fail f.clone() } else { true },
+    }
+}
+
+/// `userHookTargets`: the last agent first.
+priv fn user_hook_targets(selection: UninstallSelection) -> Vec<UninstallTarget> needs { UserPlaces } fails { clikit.Fault } {
+    let named = selection.agents.is_some() && selects_kind(selection, .Hooks) && selection.kinds.is_some()
+    let out: Vec<UninstallTarget> = []
+    for agent in removal_order() {
+        if !selects_agent(selection, agent) { continue }
+        if is_left_behind(user_hooks_file(agent)?)? || named { out.push(UninstallTarget { agent: .Some(agent), kind: .Hooks, scope: .User }) }
+    }
+    out
+}
+
+/// `userSkillTargets`: when both places are one file, the row of the first removes it.
+priv fn user_skill_targets(selection: UninstallSelection) -> Vec<UninstallTarget> needs { UserPlaces } fails { clikit.Fault } {
+    let places: Vec<UserSkill> = []
+    for (_, skill) in USER_SKILLS {
+        let read = user_skill_readers(skill).any({ reader => selects_agent(selection, reader) })
+        if read && is_left_behind(user_skill_file(skill)?)? { places.push(skill) }
+    }
+    let shared = places.contains(.Claude) && user_skill_path(.Claude)? == user_skill_path(.Agents)?
+    let out: Vec<UninstallTarget> = []
+    for skill in places {
+        let skip: Option<str> = if shared && skill == .Agents { .Some("${home_display(user_skill_path(skill)?)?} is the Claude Code skill's file through a linked skills directory, and the row of that skill removes it") } else { .None }
+        out.push(UninstallTarget { kind: .UserSkill, scope: .User, skip, skill: .Some(skill) })
+    }
+    out
+}
+
+priv fn selects_agent(selection: UninstallSelection, agent: HookAgent) -> bool {
+    if selection.agents is .Some(named) { named.contains(agent) } else { true }
+}
+
+priv fn selects_kind(selection: UninstallSelection, kind: UninstallKind) -> bool {
+    if selection.kinds is .Some(named) { named.contains(kind) } else { true }
+}
+
+/// `REMOVAL_ORDER`: the agents, the last one first.
+priv fn removal_order() -> Vec<HookAgent> {
+    let out: Vec<HookAgent> = []
+    for i in 0..HOOK_AGENTS.len { out.push(HOOK_AGENTS[HOOK_AGENTS.len - 1 - i].1) }
+    out
+}
+
+/// `removeUserHooks`.
+priv fn remove_user_hooks(agent: HookAgent, mut view: FileView, mode: UninstallMode) -> UserOutcome needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let managed = user_hooks_file(agent)?
+    let removed = remove_managed_file(managed, mut view, false)?
+    if mode == .Apply {
+        under_user_lock { =>
+            let disk = disk_view()
+            let _ = remove_managed_file(managed, mut disk, true)?
+        }?
+    }
+    .Removed { file: home_display(managed.file)?, removed }
+}
+
+/// `removeUserSkill`: a link goes as a link, and what it leads to stays. A file without the marker of ari is not ari's
+/// any more, and one that somebody edited stays with its receipt.
+priv fn remove_user_skill(place: SurveyedSkill, mut view: FileView, mode: UninstallMode) -> UserOutcome needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let managed = user_skill_file(place.skill)?
+    let file = home_display(place.file)?
+    if place.failure is .Some(f) { fail f.clone() }
+    if !place.is_link && (!place.exists || !place.held) {
+        if mode == .Apply { under_user_lock { => forget_managed_file(managed.place())? }? }
+        return if place.exists { .Left { file, why: SKILL_YOURS } } else { .Removed { file, removed: Removed { action: .Unchanged } } }
+    }
+    if !place.is_link && !is_as_written(place) { return .Left { file, why: SKILL_EDITED } }
+    let removed = take_skill(managed, place, mut view, false)?
+    if mode == .Apply {
+        under_user_lock { =>
+            let disk = link_safe_view()
+            let gone = take_skill(managed, place, mut disk, true)?
+            if gone.action == .Removed { remove_if_empty(dir_name(place.file))? }
+        }?
+    }
+    .Removed { file, removed }
+}
+
+priv fn take_skill(managed: UserSkillFile, place: SurveyedSkill, mut view: FileView, forget: bool) -> Removed needs { Store } fails { clikit.Fault } {
+    if place.is_link { remove_managed_link(managed.place(), place.held, mut view, forget)? } else { remove_managed_file(managed, mut view, forget)? }
+}
+
+/// Whether the skill at `place` is the text of this ari, or the one that ari remembers to have written.
+priv fn is_as_written(place: SurveyedSkill) -> bool {
+    let .Some(text) = place.text else { return false }
+    text == USER_SKILL_TEXT || (place.receipt is .Some(receipt) && receipt.installed == text)
+}
+
+/// `afterRemoval`: removes `directory` when it holds nothing.
+priv fn remove_if_empty(directory: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    if exists_at(directory) && names_in(directory)?.is_empty() { remove_empty_directory(directory)? }
+}
+
+/// `manifestOutcome`: brings the manifest in line with what stays installed after `rows`. When nothing does, the
+/// manifest goes with the state of the user and the empty directories that ari made. `.None` when it stays as it is.
+priv fn manifest_outcome(survey: UserSurvey, rows: [(UninstallTarget, UninstallRow)], mode: UninstallMode, clears_state: bool) -> Option<ManifestOutcome> needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault } {
+    if survey.manifest.is_none() && !clears_state { return .None }
+    let (agents, skills) = (kept_agents(survey, rows), kept_skills(survey, rows))
+    let file = home_display(user_manifest_path()?)?
+    if agents.is_empty() && skills.is_empty() {
+        let state = user_state_parts()?
+        let detail = user_state_detail(state)
+        if mode == .Apply { clear_user_install(state)? }
+        return if survey.manifest.is_none() && detail.is_none() { .None } else { .Some(ManifestOutcome { action: .Removed, detail, file }) }
+    }
+    let .Some(listed) = survey.manifest else { return .None }
+    if has_same_members(agents, listed.agents) && has_same_members(skills, listed.skills) { return .None }
+    if mode == .Apply {
+        let next = listed.clone()
+        next.agents = agents
+        next.skills = skills
+        under_user_lock { => rewrite_user_manifest(next)? }?
+    }
+    .Some(ManifestOutcome { action: .Restored, detail: .Some(MANIFEST_LISTS), file })
+}
+
+/// The agents whose hook stays: it was not to go, or it could not be removed and is ari's.
+priv fn kept_agents(survey: UserSurvey, rows: [(UninstallTarget, UninstallRow)]) -> Vec<HookAgent> {
+    let out: Vec<HookAgent> = []
+    for state in survey.agents {
+        let listed = survey.manifest is .Some(manifest) && manifest.agents.contains(state.agent)
+        let is_ours = state.held == .Held || listed || state.has_receipt
+        let action: Option<UninstallAction> = .None
+        for (target, row) in rows { if action.is_none() && target.kind == .Hooks && target.scope == .User && target.agent == .Some(state.agent) { action = .Some(row.action) } }
+        let stays = if action is .Some(done) { done == .Failed && is_ours } else { state.held == .Held || (state.held == .Unreadable && is_ours) }
+        if stays { out.push(state.agent) }
+    }
+    out
+}
+
+/// The places whose skill stays, except where another place led to the same file, which is gone.
+priv fn kept_skills(survey: UserSurvey, rows: [(UninstallTarget, UninstallRow)]) -> Vec<UserSkill> {
+    let deleted: Vec<str> = []
+    for place in survey.skills { if skill_action(rows, place.skill) == .Some(.Removed) && !place.is_link { deleted.push(place.real.clone()) } }
+    let out: Vec<UserSkill> = []
+    for place in survey.skills {
+        let listed = survey.manifest is .Some(manifest) && manifest.skills.contains(place.skill)
+        let stays = match skill_action(rows, place.skill) {
+            .Some(.Failed) => place.held || listed || place.receipt.is_some(),
+            .Some(.Skipped) | .None => place.held && !deleted.contains(place.real),
+            .Some(_) => false,
+        }
+        if stays { out.push(place.skill) }
+    }
+    out
+}
+
+priv fn skill_action(rows: [(UninstallTarget, UninstallRow)], skill: UserSkill) -> Option<UninstallAction> {
+    for (target, row) in rows { if target.kind == .UserSkill && target.skill == .Some(skill) { return .Some(row.action) } }
+    .None
+}
+
+/// `clearUserInstall`.
+priv fn clear_user_install(state: UserStateParts) needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let created = under_user_lock { =>
+        clear_user_state(state)?
+        remove_user_manifest()?
+        take_created_directories()?
+    }?
+    remove_empty_created(created)
+}
+
+/// `underLock`: runs `run` while no installation writes. Without a directory for receipts there is none to wait for,
+/// and a removal makes no such directory.
+priv fn under_user_lock<T>(run: () -> T fails E) -> T needs { Store, clikit.Sys } fails { clikit.Fault, E } {
+    let receipts = user_receipts()?
+    if exists_at(receipts) { with_file_lock(join_path(receipts, USER_INSTALL_LOCK), run)? } else { run()? }
+}
+
+priv fn has_same_members<T: std.Eq>(left: [T], right: [T]) -> bool {
+    left.len == right.len && left.all({ item => right.any({ other => other == item }) })
+}
+
+/// `homeDisplay`: `file` as a message shows it, from the home of the user when it lies there.
+priv fn home_display(file: str) -> str needs { UserPlaces } fails { clikit.Fault } {
+    let home = canonical_path(user_home()?)
+    let below = relative_path(home, join_path(canonical_path(dir_name(file)), base_name(file, "")))
+    if below.is_empty() || below.starts_with("..") || below.starts_with(SEPARATOR) { file.clone() } else { "~/$below" }
+}
+
+/// `userTargetFile`.
+priv fn user_target_file(target: UninstallTarget) -> str needs { UserPlaces } fails { clikit.Fault } {
+    if target.kind == .UserSkill { return home_display(user_skill_path(target.skill ?? .Claude)?)? }
+    if target.agent is .Some(agent) { home_display(user_hook_path(agent)?)? } else { "" }
+}
