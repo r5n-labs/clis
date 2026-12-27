@@ -1,0 +1,62 @@
+=== started on a side branch that took the other
+started-on-a-side-branch-that-took-the-other base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+started-on-a-side-branch-that-took-the-other base main told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+started-on-a-side-branch-that-took-the-other base main: {"failed":["one"],"mode":"base","ref":"main"}
+started-on-a-side-branch-that-took-the-other base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record rewrote history that 3a73d2c3b79b already held"],"stage":"implement"}
+started-on-a-side-branch-that-took-the-other base main task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+started-on-a-side-branch-that-took-the-other base main uncovered: {"commit":"92c8f6cd153e","path":"src/early.txt"}
+started-on-a-side-branch-that-took-the-other base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+started-on-a-side-branch-that-took-the-other base 59d6430ec62d told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+started-on-a-side-branch-that-took-the-other base 59d6430ec62d: {"failed":["one"],"mode":"base","ref":"59d6430ec62d"}
+started-on-a-side-branch-that-took-the-other base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record rewrote history that 3a73d2c3b79b already held"],"stage":"implement"}
+started-on-a-side-branch-that-took-the-other base 59d6430ec62d task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+started-on-a-side-branch-that-took-the-other base 59d6430ec62d uncovered: {"commit":"92c8f6cd153e","path":"src/early.txt"}
+started-on-a-side-branch-that-took-the-other all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+started-on-a-side-branch-that-took-the-other all told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+started-on-a-side-branch-that-took-the-other all: {"failed":["one"],"mode":"all","ref":null}
+started-on-a-side-branch-that-took-the-other all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record rewrote history that 3a73d2c3b79b already held"],"stage":"implement"}
+started-on-a-side-branch-that-took-the-other all task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+started-on-a-side-branch-that-took-the-other local: {"failed":["one"],"mode":"local","ref":null}
+started-on-a-side-branch-that-took-the-other local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":false,"details":["outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record rewrote history that 3a73d2c3b79b already held"],"stage":"implement"}
+started-on-a-side-branch-that-took-the-other local task: {"status":"done","task":"two","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+started-on-a-side-branch-that-took-the-other local uncovered: {"commit":"92c8f6cd153e","path":"src/early.txt"}
+=== contract widened before the finish
+contract-widened-before-the-finish base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+contract-widened-before-the-finish base main: {"failed":["one"],"mode":"base","ref":"main"}
+contract-widened-before-the-finish base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: other/stray.txt"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'"],"stage":"implement"}
+contract-widened-before-the-finish base main uncovered: {"commit":"1cef01fe9019","path":"other/stray.txt"}
+contract-widened-before-the-finish base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+contract-widened-before-the-finish base 59d6430ec62d: {"failed":["one"],"mode":"base","ref":"59d6430ec62d"}
+contract-widened-before-the-finish base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: other/stray.txt"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'"],"stage":"implement"}
+contract-widened-before-the-finish base 59d6430ec62d uncovered: {"commit":"1cef01fe9019","path":"other/stray.txt"}
+contract-widened-before-the-finish all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+contract-widened-before-the-finish all: {"failed":["one"],"mode":"all","ref":null}
+contract-widened-before-the-finish all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: other/stray.txt"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'"],"stage":"implement"}
+contract-widened-before-the-finish local: {"failed":["one"],"mode":"local","ref":null}
+contract-widened-before-the-finish local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":false,"details":["outside the scope: other/stray.txt"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'"],"stage":"implement"}
+contract-widened-before-the-finish local uncovered: {"commit":"1cef01fe9019","path":"other/stray.txt"}
+=== unrelated branch merged
+unrelated-branch-merged base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+unrelated-branch-merged base main: {"failed":[],"mode":"base","ref":"main"}
+unrelated-branch-merged base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+unrelated-branch-merged base main uncovered: {"commit":"068d7bf6b5f4","path":"config/prod.json"}
+unrelated-branch-merged base main uncovered: {"commit":"068d7bf6b5f4","path":"docs/readme.md"}
+unrelated-branch-merged base main uncovered: {"commit":"068d7bf6b5f4","path":"src/app.txt"}
+unrelated-branch-merged base main uncovered: {"commit":"38f6497d6d39","path":"src/early.txt"}
+unrelated-branch-merged base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+unrelated-branch-merged base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+unrelated-branch-merged base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+unrelated-branch-merged base 59d6430ec62d uncovered: {"commit":"068d7bf6b5f4","path":"config/prod.json"}
+unrelated-branch-merged base 59d6430ec62d uncovered: {"commit":"068d7bf6b5f4","path":"docs/readme.md"}
+unrelated-branch-merged base 59d6430ec62d uncovered: {"commit":"068d7bf6b5f4","path":"src/app.txt"}
+unrelated-branch-merged base 59d6430ec62d uncovered: {"commit":"38f6497d6d39","path":"src/early.txt"}
+unrelated-branch-merged all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+unrelated-branch-merged all: {"failed":[],"mode":"all","ref":null}
+unrelated-branch-merged all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+unrelated-branch-merged local: {"failed":[],"mode":"local","ref":null}
+unrelated-branch-merged local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+unrelated-branch-merged local configuration: {"details":[],"path":".ari/config.json"}
+unrelated-branch-merged local uncovered: {"commit":"068d7bf6b5f4","path":"config/prod.json"}
+unrelated-branch-merged local uncovered: {"commit":"068d7bf6b5f4","path":"docs/readme.md"}
+unrelated-branch-merged local uncovered: {"commit":"068d7bf6b5f4","path":"src/app.txt"}
+unrelated-branch-merged local uncovered: {"commit":"38f6497d6d39","path":"src/early.txt"}
