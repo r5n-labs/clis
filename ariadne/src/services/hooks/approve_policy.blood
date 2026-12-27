@@ -6,10 +6,15 @@ priv const JSON_OPTION: str = " --json"
 priv const PEOPLE_DECIDE: str = "'ari approve' records a person's decision: a stage approval, an answer, an accepted contract or trust in the configured commands; file an answer or a contract reason with 'ari propose' and tell the person the one command that it prints, and pass text that contains these words in a file, as in 'git commit -F <file>'"
 priv const DIALOG_FORMS: str = "this person lets agents start exactly 'ari approve' and 'ari approve --accept <code>[,<code>...]', alone on the command line, with --json at most"
 
-/// `approveReason`: why an agent must not run `ari approve`. `dialog` says that this person lets agents
-/// start the approval dialog.
-priv fn approve_reason(dialog: bool) -> str {
-    if dialog { "$PEOPLE_DECIDE; $DIALOG_FORMS" } else { PEOPLE_DECIDE.clone() }
+/// `approveReason`: why an agent must not run `ari approve`.
+priv fn approve_reason() -> str needs { UserPlaces } fails { clikit.Fault } {
+    if agents_may_open_dialog()? { "$PEOPLE_DECIDE; $DIALOG_FORMS" } else { PEOPLE_DECIDE.clone() }
+}
+
+/// `opensDialogOnly`: whether `command` does nothing but start the approval dialog, and this person lets
+/// agents do that.
+priv fn opens_dialog_only(command: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    is_dialog_line(command) && agents_may_open_dialog()?
 }
 
 /// `DIALOG_LINE`: whether `command` does nothing but start the approval dialog.

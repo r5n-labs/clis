@@ -41,16 +41,15 @@ priv struct Forbidden {
     hooks: bool = false
 }
 
-/// `shellDecision`: whether an agent may run `command` in `cwd`. `dialog` says that this person lets agents
-/// start the approval dialog: `agentsMayOpenDialog` of TypeScript.
-priv fn shell_decision(mut finder: ProjectFinder, command: str, cwd: str, dialog: bool) -> HookDecision needs { UserPlaces, Interrupts } fails { clikit.Fault } {
+/// `shellDecision`: whether an agent may run `command` in `cwd`.
+priv fn shell_decision(mut finder: ProjectFinder, command: str, cwd: str) -> HookDecision needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     let commands = shell_commands(command)
     let known = shell_steps(commands, cwd)?
     let every = shell_every_command(command)?
     if personal_reason(shell_command_lines_in(command)?) is .Some(reason) { return .Deny { reason } }
     let home = governing_projects(mut finder, cwd)?
     for at in governing_projects(mut finder, known.directory)? { if !home.contains(at) { home.push(at) } }
-    let forbidden: Option<str> = if dialog && is_dialog_line(command) { .None } else { forbidden_reason(every, dialog) }
+    let forbidden: Option<str> = if opens_dialog_only(command)? { .None } else { forbidden_reason(every)? }
     if forbidden is .Some(reason) && (!home.is_empty() || names_project(mut finder, command, cwd)?) { return .Deny { reason } }
     if home_shell_problem(mut finder, command, cwd)? is .Some(reason) { return .Deny { reason } }
     let targets: Vec<WriteTarget> = []
@@ -68,10 +67,10 @@ priv fn shell_decision(mut finder: ProjectFinder, command: str, cwd: str, dialog
 }
 
 /// `forbiddenReason`: why an agent must not run one of `commands`, whatever it writes.
-priv fn forbidden_reason(commands: [ShellCommand], dialog: bool) -> Option<str> {
+priv fn forbidden_reason(commands: [ShellCommand]) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     let found = Forbidden {}
     for command in commands { found.add(command.words) }
-    if found.approve { return .Some(approve_reason(dialog)) }
+    if found.approve { return .Some(approve_reason()?) }
     if found.restore { return .Some(RESTORE_REASON) }
     if found.signing { return .Some(SIGNING_REASON) }
     if found.presence { return .Some(PRESENCE_REASON) }

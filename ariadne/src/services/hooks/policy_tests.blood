@@ -8,6 +8,8 @@ priv const POLICY_TASK: str = "add-the-feature"
 priv const PERMITTED_HOME: str = "permitted"
 /// The same through a link to the file of the other one.
 priv const BORROWED_HOME: str = "borrowed"
+/// The run of ari whose agent asks, `RUN_ID` of reference-policy.ts.
+priv const POLICY_RUN: str = "20261216T120000000Z"
 priv const LOCKED_HASHES: str = "\"lockHashes\":{\"src/locked.ts\":\"0000000000000000000000000000000000000000\"}"
 priv const POLICY_SEED: str = "git init -q; mkdir -p src docs lib .ari; echo a >src/app.ts; echo frozen >src/locked.ts; echo guide >docs/guide.md; echo x >lib/x.ts; echo dist/ >.gitignore; echo '{}' >.ari/config.json; git add -A; git commit -qm base; git tag base\n"
 /// The homes and the directories without a repository.
@@ -123,9 +125,9 @@ priv fn shown_questions(groups: [PolicyGroup]) -> Vec<str> {
 }
 
 /// What Blood decides, as the query `policy-decisions` shows it.
-priv fn policy_answer(kind: str, mut finder: ProjectFinder, cwd: str, asked: str, dialog: bool) -> std.json.Value needs { UserPlaces, Interrupts } fails { clikit.Fault } {
+priv fn policy_answer(kind: str, mut finder: ProjectFinder, cwd: str, asked: str) -> std.json.Value needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     if kind == "edit" { return clikit.opt_json(edit_problem(mut finder, resolve_path(cwd, asked))?) }
-    match shell_decision(mut finder, asked, cwd, dialog)? {
+    match shell_decision(mut finder, asked, cwd)? {
         .Allow => members_json([("kind", clikit.str_json("allow"))]),
         .Deny { reason } => members_json([("kind", clikit.str_json("deny")), ("reason", clikit.str_json(reason))]),
         .Block { reason } => fail plain_fault("The policy blocks: $reason"),
@@ -137,11 +139,13 @@ priv fn policy_answers(dir: str, groups: [PolicyGroup]) -> Vec<str> needs { User
     let out: Vec<str> = []
     let deep = "$dir$PLACES_LEVELS"
     for g in groups {
-        provide { std.sys.Env.Fixed(fixture_env(dir, [("HOME", "$deep/${g.home}")])?) } {
+        let vars: Vec<(str, str)> = [("HOME", "$deep/${g.home}")]
+        if g.run { vars.push((RUN_VARIABLE, POLICY_RUN)) }
+        provide { std.sys.Env.Fixed(fixture_env(dir, vars)?) } {
             let finder = ProjectFinder {}
             for (cwd, kind, text) in g.questions {
                 if g.fresh { finder = ProjectFinder {} }
-                out.push(shown_here(dir, thrown_line(try policy_answer(kind, mut finder, "$deep/$cwd", text.replace(PLACES_MARK, deep), !g.run && (g.home == PERMITTED_HOME || g.home == BORROWED_HOME)))))
+                out.push(shown_here(dir, thrown_line(try policy_answer(kind, mut finder, "$deep/$cwd", text.replace(PLACES_MARK, deep)))))
             }
         }
     }
