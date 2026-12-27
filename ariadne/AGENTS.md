@@ -633,6 +633,8 @@ priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_t
 - **A failure of `shell_decision`, `edit_problem` or anything below them ends in a denial, never in an answer of the part that was read.** They fail when the time is over, when a line holds too much code inside other code, and when its directories double too often. Each `cd` that may fail doubles the directories in which the next command may run, so twenty-five of them are enough for that.
 - What ari cannot tell counts as guarded: a pattern that cannot be translated matches, a directory that is not known may be the one of a project, and a project whose state cannot be read is one with a task.
 - `scripts/reference-policy.ts` asks TypeScript for whole decisions over the repositories and homes of `policy_tests.blood`. After a change of a rule compare made command lines with `ARIADNE_ROUNDS=20000 sh ariadne/scripts/record.sh <checkout> -k policy:`. The commands are only read, never run.
+- Made lines rarely meet a rule that needs three things at once, so `policy_rules_tests.blood` holds lines for one rule each. Add one for a new rule, and see that the test fails without the rule. A test asks with one finder for a whole group; ask with `fresh: true` where it matters which projects are open already.
+- A name in another case has two recordings, `policy-any-case` and `policy-exact-case`, because file systems differ. Record both after a change: on macOS the second one needs `TMPDIR` on a case-sensitive volume, in a directory whose name holds `.blood-tmp-`.
 
 ## Trust
 
