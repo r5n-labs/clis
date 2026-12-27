@@ -43,6 +43,10 @@ priv fn changed_since(base: str, changed: [str], except: [str]) -> std.json.Valu
     js_list([clikit.str_json("changedAriFileProblems"), clikit.str_json(base), texts_json(changed), texts_json(except)])
 }
 
+priv fn redaction_step(texts: [str]) -> std.json.Value {
+    js_list([clikit.str_json("committedRedaction"), .Null, texts_json(texts)])
+}
+
 /// What the tests of TypeScript check of texts that ari is about to commit.
 priv fn writes_story() -> Vec<std.json.Value> {
     let copies = [
@@ -57,7 +61,7 @@ priv fn writes_story() -> Vec<std.json.Value> {
         ("CI uses token=$TOKEN_SAMPLE", "The entry"), ("Call the on-call phone +44 20 7946 0958 first", "The note"), ("hosts/cache9.corp.internal/**", "The scope"),
         ("Use https://deploy:Sup3r·SecretValue@registry.example.com/ for CI", "The answer"), ("one\ntwo 10.20.30.40\nsomeone@acme-corp.io at /Users/alice/x", "the contract"), ("API_TOKEN=test-token-123 true", "the contract"),
     ]
-    let story: Vec<std.json.Value> = [told(["localDirectory"]), told(["exemptionRevision"]), told(["readLocalTier"])]
+    let story: Vec<std.json.Value> = [told(["localDirectory"]), told(["exemptionRevision"]), told(["readLocalTier"]), redaction_step(["see local:0123456789ab at db7.corp.internal"])]
     for c in copies { story.push(refusal_of(c.0, c.1)) }
     for (id, text, status) in [
         ("0123456789ab", STAGING_NOTE.clone(), "active"), ("0123456789ac", GATEWAY_NOTE.clone(), "active"), ("0123456789ad", VAULT_NOTE.clone(), "archived"), ("0123456789ae", KEYS_NOTE.clone(), "active"),
@@ -80,7 +84,9 @@ priv fn writes_story() -> Vec<std.json.Value> {
         "Is this deploy key still valid?\n$KEY_SAMPLE", "Task \"x\" ended unavailable in 3 runs in a row (cannot start /Users/alice/bin/claude). Answer once the cause is fixed.", "Nothing.", "",
         "db7.corp.internal, gate.example.corp, 10.20.30.40 and local:fedcba987654",
     ] { story.push(told(["withheldText", t.clone()])) }
-    story.push(js_list([clikit.str_json("committedRedaction"), .Null, texts_json([STAGING_NOTE, "see local:0123456789ab at db7.corp.internal", "token=$TOKEN_SAMPLE at /Users/alice/repo", "Nothing."])]))
+    story.push(redaction_step([STAGING_NOTE, "see local:0123456789ab at db7.corp.internal", "token=$TOKEN_SAMPLE at /Users/alice/repo", "Nothing."]))
+    story.push(local_file("0123456789ab-2", "Another service on db7.corp.internal", "active"))
+    story.push(asked("localCopyMessages", [("db7.corp.internal", "A"), ("SHORT phrase, here", "A")], []))
     for write in [("Harmless.", "a.txt"), ("Followed db7.corp.internal", "b.txt"), ("at 10.20.30.40", "c.txt")] {
         story.push(asked("withCommittable", [("Fine.", "The entry"), (write.0.clone(), "The scope")], [.Null, clikit.str_json(write.1)]))
         story.push(told(["sh", "test -e ${write.1} && git add ${write.1} || :"]))
@@ -90,6 +96,8 @@ priv fn writes_story() -> Vec<std.json.Value> {
     for t in ["Point the build cache at cache9.corp.internal.", "entries[0] only", SUITE_RULE, "Nothing."] {
         story.push(asked("keptCopyMessages", [(t.clone(), "entries[1]"), (t.clone(), "entries[1]")], [items_of(kept)[1].clone()]))
     }
+    let others = asked("x", [("entries[2]", "One cache9.corp.internal"), ("entries[10]", "Two cache9.corp.internal")], [])
+    story.push(asked("keptCopyMessages", [("cache9.corp.internal", "entries[1]")], [items_of(others)[1].clone()]))
     story.push(asked("keptCopyMessages", [("x", "y")], [js_list([])]))
     story
 }
@@ -100,7 +108,9 @@ priv fn changes_story() -> Vec<std.json.Value> {
     let story: Vec<std.json.Value> = [
         changed_since("base", everything, []),
         told(["put", "AGENTS.md", "# Rules\n\n- $SUITE_RULE\n"]), knowledge_file("changelog", "Write the changelog entry before you tag a release of any package."), told(["put", ".ari/knowledge/deep/x.md", "$VAULT_NOTE\n"]), told(["put", "src/app.txt", "$KEYS_NOTE\n"]),
-        told(["sh", "$COMMIT_ALL; git tag -f base"]), told(["committedTexts", "HEAD"]), told(["committedTexts", "nowhere"]),
+        told(["sh", "$COMMIT_ALL; git tag -f base"]), told(["committedTexts", "HEAD"]), asked("keptCopyMessages", [(SUITE_RULE, "entries[1]")], [js_list([texts_json(["entries[0]", SUITE_NOTE])])]),
+        told(["put", ".ari/knowledge/plain.txt", "$GATEWAY_NOTE\n"]), told(["sh", "$COMMIT_ALL; git update-index --add --cacheinfo 160000,$$(git rev-parse HEAD),.ari/knowledge/linked.md; git commit -qm linked"]), told(["committedTexts", "HEAD"]),
+        told(["sh", "rm .ari/knowledge/plain.txt; $COMMIT_ALL"]), told(["committedTexts", "nowhere"]),
         local_file("0123456789b3", SUITE_NOTE, "active"), local_file("0123456789b4", "Remember to write the changelog entry before you tag a release of any package, as agreed.", "active"), local_file("0123456789ab", STAGING_NOTE, "active"),
         local_file("0123456789ad", VAULT_NOTE, "active"), local_file("0123456789ae", KEYS_NOTE, "active"),
         refusal_of(SUITE_RULE, "The entry"), refusal_of("Always write the changelog entry before you tag a release of any package.", "The entry"), refusal_of(VAULT_NOTE, "The entry"), refusal_of(KEYS_NOTE, "The entry"),
