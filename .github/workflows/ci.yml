@@ -464,7 +464,7 @@ jobs:
           fi
           sh argus/scripts/smoke-test.sh "$@"
 
-      - name: Ask the release binary of ariadne what it is
+      - name: Take a task to its end with the release binary of ariadne
         env:
           PLATFORM: ${{ steps.release.outputs.platform }}
         run: |

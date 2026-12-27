@@ -7,7 +7,7 @@ type Job = { steps: { env?: Record<string, string>; name?: string; run?: string;
 
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const RUNNER_TEMP = "/runner temp";
-const SMOKE_STEP = "Ask the release binary of ariadne what it is";
+const SMOKE_STEP = "Take a task to its end with the release binary of ariadne";
 const UPLOAD_STEP = "Upload the release binary of ariadne";
 const PROGRAM = (platform: string) =>
   `ariadne/scripts/smoke-test.sh|${RUNNER_TEMP}/ariadne-release/ariadne-${platform}|`;
