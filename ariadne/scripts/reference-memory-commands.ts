@@ -51,10 +51,12 @@ export async function told(run: () => Promise<number>): Promise<Told> {
   }
 }
 
-async function memoryCommandActs(root: string): Promise<Record<string, Act>> {
+export async function memoryCommandActs(root: string): Promise<Record<string, Act>> {
   const { defineCli } = await import(join(checkout, "packages/core/index.ts"));
   const { context, memory, note } = (await loadSource("commands/memory/index.ts")).memoryCommands;
-  const cli = defineCli({ bin: "ari", commands: [note, context, memory], description: "x", name: "x", version: "0" });
+  const { agents } = await loadSource("commands/agents.ts");
+  const commands = [note, context, memory, agents];
+  const cli = defineCli({ bin: "ari", commands, description: "x", name: "x", version: "0" });
   const surrounded = async <T>(asked: Surroundings, run: () => Promise<T>): Promise<T> => {
     const [environment, directory] = [process.env, process.cwd()];
     process.env = ownEnvironment(asked.env);

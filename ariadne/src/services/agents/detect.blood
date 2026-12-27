@@ -1,0 +1,108 @@
+namespace ariadne
+
+priv const DETECT_VERSION_FLAG: str = "--version"
+priv const DETECT_LIMIT_MS: u64 = 5000
+/// How long a program has at least once ari listens to it: it may have waited with a long answer until then.
+priv const DETECT_GRACE_MS: u64 = 200
+priv const MAX_VERSION_UNITS: u64 = 200
+
+/// A program that stands on the search path of ari, or the first name that was looked for when none does.
+@derive(std.Eq, std.Show)
+priv struct DetectedBinary {
+    binary: str
+    path: Option<str> = .None
+    version: Option<str> = .None
+}
+
+/// A program that was asked for its version, and none when it did not start.
+priv struct AskedProgram {
+    child: Option<std.sys.IoChild>
+    argv: Vec<str>
+    started_ns: u64
+}
+
+/// `detectBinary`: the first of `binaries` that is on the search path of ari, and the version that it tells.
+priv fn detect_binary(binaries: [str]) -> DetectedBinary needs { UserPlaces } fails { clikit.Fault } {
+    detect_binaries([binaries.to_vec()])?[0].clone()
+}
+
+/// `detect_binary` for each of `lists`. All programs are asked at the same time, so that a slow one costs no more
+/// than it does alone.
+priv fn detect_binaries(lists: [Vec<str>]) -> Vec<DetectedBinary> needs { UserPlaces } fails { clikit.Fault } {
+    let out: Vec<DetectedBinary> = []
+    let paths: Vec<str> = []
+    for binaries in lists {
+        let found = first_program(binaries)?
+        if found.path is .Some(path) { paths.push(path.clone()) }
+        out.push(found)
+    }
+    let versions = told_versions(paths, DETECT_LIMIT_MS)?
+    let at: u64 = 0
+    for i in 0..out.len() {
+        if out[i].path.is_none() { continue }
+        out[i].version = versions[at].clone()
+        at += 1
+    }
+    out
+}
+
+priv fn first_program(binaries: [str]) -> DetectedBinary needs { UserPlaces } fails { clikit.Fault } {
+    for binary in binaries {
+        if own_program(binary)? is .Some(path) { return DetectedBinary { binary: binary.clone(), path: .Some(path.clone()) } }
+    }
+    DetectedBinary { binary: if binaries.len == 0 { "" } else { binaries[0].clone() } }
+}
+
+/// `versionOf`: the first line that each of the programs `paths` answers to `--version`, or `.None` for one that does
+/// not start, does not succeed or takes longer than `limit_ms`. It gets the base variables only, and whatever it
+/// started ends with it.
+priv fn told_versions(paths: [str], limit_ms: u64) -> Vec<Option<str>> needs { UserPlaces } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    let vars = minimal_environment([])
+    let asked: Vec<AskedProgram> = []
+    for path in paths { asked.push(ask_version(path, vars)) }
+    let out: Vec<Option<str>> = []
+    let failure: Option<clikit.Fault> = .None
+    for program in move asked {
+        let AskedProgram { child, argv, started_ns } = move program
+        let .Some(running) = move child else {
+            out.push(.None)
+            continue
+        }
+        if failure.is_some() {
+            let pid = running.pid()
+            stop_child(move running, pid, true, 0)
+            continue
+        }
+        let spent_ms = (std.sys.Clock.now() - started_ns) / NS_PER_MS
+        let left_ms: u64 = if spent_ms + DETECT_GRACE_MS < limit_ms { limit_ms - spent_ms } else { DETECT_GRACE_MS }
+        match (try finish_program(move running, Program { argv, limit_ms: left_ms, apart: true })) {
+            .Ok(ran) => out.push(if exit_number(ran.exit) == SUCCESS { version_line(decoded(ran.stdout.view_of())) } else { .None }),
+            .Err(f) => { failure = .Some(f.clone()) },
+        }
+    }
+    if failure is .Some(f) { fail f.clone() }
+    out
+}
+
+/// Starts the program `path` with the variables `vars`. The system refuses a text that does not say which program
+/// reads it; here a shell would take it for a script.
+priv fn ask_version(path: str, vars: [(str, str)]) -> AskedProgram needs { Programs } {
+    let argv: Vec<str> = [path.clone(), DETECT_VERSION_FLAG.clone()]
+    let started_ns = std.sys.Clock.now()
+    if is_text_without_shebang(path) { return AskedProgram { child: .None, argv, started_ns } }
+    let options = std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Null, own_group: false, reset_sigpipe: true }
+    match (try start_apart(argv, "", vars, options)) {
+        .Ok(child) => AskedProgram { child: .Some(move child), argv, started_ns },
+        .Err(_) => AskedProgram { child: .None, argv, started_ns },
+    }
+}
+
+/// The first line of `said` that is not blank.
+priv fn version_line(said: str) -> Option<str> {
+    for part in said.split("\n") {
+        let line = js_trimmed(part)
+        if !line.is_empty() { return .Some(utf16_prefix(line, MAX_VERSION_UNITS).to_owned()) }
+    }
+    .None
+}
