@@ -195,6 +195,12 @@ refused Exit "The proposal file <root>/ignored/broken.json does not exist" | "Fi
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
+["sh","mkdir -p docs; ls -ld .git/ari/local/imports | cut -c1-10 >docs/rights.txt; ls -l .git/ari/local/imports | tail -n +2 | cut -c1-10 | sort -u >>docs/rights.txt"]
+ok nothing
+docs/rights.txt open "drwx------\n-rw-------\n"
+["sh","chmod 755 .git/ari/local/imports"]
+ok nothing
+.git/ari/local/imports open directory
 ["applyImport",{},"ignored/p.json"]
 ok {"created":[],"imported":[],"ledger":"20260105T100000000Z-3","rejected":["cb1b7e9a55e5ac097c9c3e7c99404aaba5710bf42ecdd46d060c903819a521da"]}
 git <check-ignore> <--quiet> <--> <<root>/ignored/p.json> |
@@ -204,6 +210,9 @@ git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-path> <ari> |
 git <worktree> <list> <--porcelain> <-z> |
 .git/ari/local/imports/20260105T100000000Z-3.json private "{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"directory\": \"<home>/.claude/projects/<project>/memory\",\n  \"files\": [\n    {\n      \"decision\": \"rejected\",\n      \"name\": \"MEMORY.md\",\n      \"sha256\": \"cb1b7e9a55e5ac097c9c3e7c99404aaba5710bf42ecdd46d060c903819a521da\"\n    }\n  ],\n  \"id\": \"20260105T100000000Z-3\",\n  \"kind\": \"import\",\n  \"proposal\": {\n    \"sha256\": \"8b844bc836ade71ff8bac6728454d883176c8a05fb651fe31f457fcf7979e785\"\n  },\n  \"reason\": null,\n  \"source\": \"claude\",\n  \"version\": 1,\n  \"worktree\": \"<root>\"\n}\n"
+["sh","mkdir -p docs; ls -ld .git/ari/local/imports | cut -c1-10 >docs/rights.txt; ls -l .git/ari/local/imports | tail -n +2 | cut -c1-10 | sort -u >>docs/rights.txt"]
+ok nothing
+docs/rights.txt open "drwxr-xr-x\n-rw-------\n"
 ["readImportLedger"]
 ok [{"at":"2026-01-05T10:00:00.000Z","created":[{"from":["0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3","29c309a86c59fad8f612cbc472edd8a10dd328dfa829f575d3d28dbff44472c4"],"id":"run-the-whole-suite","kind":"constraint","sha256":"03f17d9112fa7d65969e1958c14d8da795753de6ccd635b3e8fcf2159d061e84","tier":"committed"}],"directory":"<home>/.claude/projects/<project>/memory","files":[{"decision":"rejected","name":"MEMORY.md","sha256":"cb1b7e9a55e5ac097c9c3e7c99404aaba5710bf42ecdd46d060c903819a521da"},{"decision":"imported","name":"feedback_testing.md","sha256":"0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3"},{"decision":"imported","name":"new_name.md","sha256":"29c309a86c59fad8f612cbc472edd8a10dd328dfa829f575d3d28dbff44472c4"},{"decision":"imported","name":"project_db.md","sha256":"29c309a86c59fad8f612cbc472edd8a10dd328dfa829f575d3d28dbff44472c4"}],"id":"20260105T100000000Z","kind":"import","proposal":{"sha256":"7950bc9a3558a8007d1a8932bb9066310584e111f950452202abcb23e2dd4eab"},"reason":null,"source":"claude","version":1,"worktree":"<home>/linked"},{"at":"2026-01-05T10:00:00.000Z","id":"20260105T100000000Z-2","kind":"undo","removed":[],"reopened":["0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3","29c309a86c59fad8f612cbc472edd8a10dd328dfa829f575d3d28dbff44472c4","cb1b7e9a55e5ac097c9c3e7c99404aaba5710bf42ecdd46d060c903819a521da"],"undoes":"20260105T100000000Z","version":1},{"at":"2026-01-05T10:00:00.000Z","created":[],"directory":"<home>/.claude/projects/<project>/memory","files":[{"decision":"rejected","name":"MEMORY.md","sha256":"cb1b7e9a55e5ac097c9c3e7c99404aaba5710bf42ecdd46d060c903819a521da"}],"id":"20260105T100000000Z-3","kind":"import","proposal":{"sha256":"8b844bc836ade71ff8bac6728454d883176c8a05fb651fe31f457fcf7979e785"},"reason":null,"source":"claude","version":1,"worktree":"<root>"}]
 ["put",".ari/config.json","{"]
@@ -761,6 +770,28 @@ git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <worktree> <list> <--porcelain> <-z> |
+["put","../proposals/p.json","{\"source\":\"claude\",\"entries\":[{\"kind\":\"fact\",\"local\":true,\"text\":\"yyyyyy\",\"from\":[\"0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3\"]}]}"]
+ok nothing
+["previewImport",{},"../proposals/p.json"]
+ok {"created":[{"from":["0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3"],"id":"local:96ee59df0b58","kind":"fact","tier":"local"}],"dryRun":true,"imported":["0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3"],"rejected":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <worktree> <list> <--porcelain> <-z> |
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":20,\"maxEntryBytes\":20}}"]
+ok nothing
+["put","../proposals/p.json","{\"source\":\"claude\",\"entries\":[{\"kind\":\"fact\",\"local\":false,\"text\":\"A short fact.\",\"from\":[\"0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3\"]}]}"]
+ok nothing
+["previewImport",{},"../proposals/p.json"]
+ok {"created":[{"from":["0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3"],"id":"a-short-fact","kind":"fact","tier":"committed"}],"dryRun":true,"imported":["0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3"],"rejected":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <worktree> <list> <--porcelain> <-z> |
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":60,\"maxEntryBytes\":40}}"]
+ok nothing
+["put","../proposals/p.json","{\"source\":\"claude\",\"entries\":[{\"kind\":\"fact\",\"local\":true,\"text\":\"yyyy\",\"from\":[\"0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3\"]},{\"kind\":\"fact\",\"local\":true,\"text\":\"zzz\",\"from\":[\"0f4f6d3e6dee6e54b00db75ec403641db1a03ce903abe22eafb465f9ce2f6ee3\"]}]}"]
+ok nothing
 ["put",".ari/knowledge/broken.md","<<<<<<< ours\n"]
 ok nothing
 .ari/knowledge/broken.md open "<<<<<<< ours\n"
@@ -1007,6 +1038,71 @@ git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 ["readImportLedger"]
 refused Exit "The import ledger entry <root>/.git/ari/local/imports/20270105T100000004Z.json declares the id \"20260105T100000000Z\"" | "Restore the file from a backup, or delete it to forget that import"
+["remove",".git/ari/local/imports"]
+ok nothing
+gone .git/ari/local/imports
+gone .git/ari/local/imports/20260105T100000000Z-2.json
+gone .git/ari/local/imports/20260105T100000000Z-3.json
+gone .git/ari/local/imports/20260105T100000000Z-4.json
+gone .git/ari/local/imports/20260105T100000000Z-5.json
+gone .git/ari/local/imports/20260105T100000000Z-6.json
+gone .git/ari/local/imports/20260105T100000000Z-7.json
+gone .git/ari/local/imports/20260105T100000000Z.json
+gone .git/ari/local/imports/20270105T100000004Z.json
+gone .git/ari/local/imports/other.json
+["remove",".ari/knowledge/builds-run-on-bun.md"]
+ok nothing
+["sh","ln -s \"$(pwd -P)\" ../alias"]
+ok nothing
+["put","../proposals/p.json","{\"source\":\"claude\",\"entries\":[{\"kind\":\"fact\",\"local\":false,\"text\":\"Builds run on bun.\",\"from\":[\"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb\"]}]}"]
+ok nothing
+["applyImport",{"in":"../alias","from":"<home>/.claude/projects/<project>/memory"},"../proposals/p.json"]
+ok {"created":[{"from":["ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"],"id":"builds-run-on-bun","kind":"fact","tier":"committed"}],"imported":["ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"],"ledger":"20260105T100000000Z","rejected":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <worktree> <list> <--porcelain> <-z> |
+.ari/knowledge/builds-run-on-bun.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"claude-memory:ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBuilds run on bun.\n"
+.git/ari/local/imports private directory
+.git/ari/local/imports/20260105T100000000Z.json private "{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"from\": [\n        \"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb\"\n      ],\n      \"id\": \"builds-run-on-bun\",\n      \"kind\": \"fact\",\n      \"sha256\": \"98574322db44468140b48008b7a5d1ab61a6a83f249296bc638bc8ef6580c380\",\n      \"tier\": \"committed\"\n    }\n  ],\n  \"directory\": \"<home>/.claude/projects/<project>/memory\",\n  \"files\": [\n    {\n      \"decision\": \"imported\",\n      \"name\": \"a.md\",\n      \"sha256\": \"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb\"\n    }\n  ],\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"import\",\n  \"proposal\": {\n    \"sha256\": \"1aec07a4f2e6cdaaa2d3a46c9aca74f123635ea88a9172e388449c11739ac081\"\n  },\n  \"reason\": null,\n  \"source\": \"claude\",\n  \"version\": 1,\n  \"worktree\": \"<home>/alias\"\n}\n"
+["readImportLedger"]
+ok [{"at":"2026-01-05T10:00:00.000Z","created":[{"from":["ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"],"id":"builds-run-on-bun","kind":"fact","sha256":"98574322db44468140b48008b7a5d1ab61a6a83f249296bc638bc8ef6580c380","tier":"committed"}],"directory":"<home>/.claude/projects/<project>/memory","files":[{"decision":"imported","name":"a.md","sha256":"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"}],"id":"20260105T100000000Z","kind":"import","proposal":{"sha256":"1aec07a4f2e6cdaaa2d3a46c9aca74f123635ea88a9172e388449c11739ac081"},"reason":null,"source":"claude","version":1,"worktree":"<home>/alias"}]
+["remove",".ari/knowledge/builds-run-on-bun.md"]
+ok nothing
+gone .ari/knowledge/builds-run-on-bun.md
+["previewImportUndo",{},null]
+ok {"dryRun":true,"removed":[],"reopened":["ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"],"undoes":"20260105T100000000Z"}
+git <rev-parse> <--git-common-dir> |
+["undoImport",{},null]
+ok {"ledger":"20260105T100000000Z-2","removed":[],"reopened":["ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"],"undoes":"20260105T100000000Z"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+.git/ari/local/imports/20260105T100000000Z-2.json private "{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"undo\",\n  \"removed\": [],\n  \"reopened\": [\n    \"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb\"\n  ],\n  \"undoes\": \"20260105T100000000Z\",\n  \"version\": 1\n}\n"
+["sh","rm ../alias; git worktree add -q -b linked ../linked; mkdir -p ../linked/.ari"]
+ok nothing
+["put","../proposals/p.json","{\"source\":\"claude\",\"entries\":[{\"kind\":\"fact\",\"local\":true,\"text\":\"The cache host is cache.example.internal.\",\"from\":[\"3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d\"]}]}"]
+ok nothing
+["applyImport",{"in":"../linked"},"../proposals/p.json"]
+ok {"created":[{"from":["3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d"],"id":"local:4ddc54f19a19","kind":"fact","tier":"local"}],"imported":["3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d"],"ledger":"20260105T100000000Z-3","rejected":[]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <worktree> <list> <--porcelain> <-z> |
+.git/ari/local/imports/20260105T100000000Z-3.json private "{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"from\": [\n        \"3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d\"\n      ],\n      \"id\": \"local:4ddc54f19a19\",\n      \"kind\": \"fact\",\n      \"sha256\": \"bc2e1c47e91803d2114970feb55787454be8946d1bfb1a87d13ac8d57948dfc9\",\n      \"tier\": \"local\"\n    }\n  ],\n  \"directory\": \"<home>/.claude/projects/<project>/memory\",\n  \"files\": [\n    {\n      \"decision\": \"imported\",\n      \"name\": \"b.md\",\n      \"sha256\": \"3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d\"\n    }\n  ],\n  \"id\": \"20260105T100000000Z-3\",\n  \"kind\": \"import\",\n  \"proposal\": {\n    \"sha256\": \"c3b0a5d90ff27a633451e223128792b338c1e68b6b7655fa3a6343deca8cfc54\"\n  },\n  \"reason\": null,\n  \"source\": \"claude\",\n  \"version\": 1,\n  \"worktree\": \"<home>/linked\"\n}\n"
+.git/ari/local/knowledge/4ddc54f19a19.md private "---\nkind: \"fact\"\nscope: []\nsources: [\"claude-memory:3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe cache host is cache.example.internal.\n"
+["remove",".git/ari/local/knowledge/4ddc54f19a19.md"]
+ok nothing
+gone .git/ari/local/knowledge/4ddc54f19a19.md
+["previewImportUndo",{},null]
+ok {"dryRun":true,"removed":[],"reopened":["3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d"],"undoes":"20260105T100000000Z-3"}
+git <rev-parse> <--git-common-dir> |
+["undoImport",{},null]
+ok {"ledger":"20260105T100000000Z-4","removed":[],"reopened":["3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d"],"undoes":"20260105T100000000Z-3"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+.git/ari/local/imports/20260105T100000000Z-4.json private "{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"id\": \"20260105T100000000Z-4\",\n  \"kind\": \"undo\",\n  \"removed\": [],\n  \"reopened\": [\n    \"3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d\"\n  ],\n  \"undoes\": \"20260105T100000000Z-3\",\n  \"version\": 1\n}\n"
 === hints
 ["remove","../.claude"]
 ok nothing
@@ -1034,6 +1130,18 @@ git <rev-parse> <--git-common-dir> |
 ["pendingCapped",{}]
 ok null
 git <rev-parse> <--git-common-dir> |
+["put",".claude/settings.json","{\"autoMemoryEnabled\":false}"]
+ok nothing
+["put",".git/ari/local/imports/20250101T000000000Z.json","{"]
+ok nothing
+.git/ari/local/imports open directory
+.git/ari/local/imports/20250101T000000000Z.json open "{"
+["pendingImport",{}]
+ok null
+git <rev-parse> <--git-common-dir> |
+["pendingCapped",{}]
+ok null
+git <rev-parse> <--git-common-dir> |
 ["put","../.claude/projects/<project>/memory/MEMORY.md","- [Testing](feedback_testing.md)\n"]
 ok nothing
 ["put","../.claude/projects/<project>/memory/feedback_testing.md","---\nname: testing\ntype: feedback\n---\nRun the whole suite before a commit."]
@@ -1041,6 +1149,14 @@ ok nothing
 ["put","../.claude/projects/<project>/memory/project_db.md","---\ntype: project\n---\nThe staging database is db.example.internal."]
 ok nothing
 ["put","../.claude/projects/<project>/memory/user_role.md","---\ntype: user\n---\nThe person reviews infrastructure changes."]
+ok nothing
+["pendingImport",{}]
+refused Exit "The import ledger entry <root>/.git/ari/local/imports/20250101T000000000Z.json is not valid JSON (<reason>)" | "Restore the file from a backup, or delete it to forget that import"
+git <rev-parse> <--git-common-dir> |
+["remove",".git/ari/local/imports/20250101T000000000Z.json"]
+ok nothing
+gone .git/ari/local/imports/20250101T000000000Z.json
+["remove",".claude/settings.json"]
 ok nothing
 ["autoMemory",{}]
 ok {"by":"nothing","decides":true,"off":false}
@@ -1248,19 +1364,33 @@ git <rev-parse> <--git-common-dir> |
 ["pendingCapped",{}]
 refused Exit ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
 git <rev-parse> <--git-common-dir> |
+["put",".claude/settings.json","{\"other\":1}"]
+ok nothing
+["autoMemory",{}]
+ok {"by":"nothing","decides":true,"off":false}
+git <rev-parse> <--git-common-dir> |
+["checkAutoMemory",{}]
+ok {"detail":"nothing turns it off, so Claude Code keeps a memory beside ari's (managed settings and --settings are not checked)","hint":"ari install --agent claude --hooks","name":"Claude Code auto memory","status":"warn"}
+git <rev-parse> <--path-format=absolute> <--git-common-dir> |
+["pendingImport",{}]
+ok null
+git <rev-parse> <--git-common-dir> |
+["pendingCapped",{}]
+ok null
+git <rev-parse> <--git-common-dir> |
 ["put","../.claude/settings.json","{\"autoMemoryEnabled\":false}"]
 ok nothing
 ["autoMemory",{}]
-refused Exit ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+ok {"by":"settings","decides":false,"label":"~/.claude/settings.json","off":true,"scope":"user","value":false}
 git <rev-parse> <--git-common-dir> |
 ["checkAutoMemory",{}]
-refused Exit ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+ok {"detail":"~/.claude/settings.json sets autoMemoryEnabled to false (managed settings and --settings are not checked)","hint":null,"name":"Claude Code auto memory","status":"ok"}
 git <rev-parse> <--path-format=absolute> <--git-common-dir> |
 ["pendingImport",{}]
-refused Exit ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+ok 4
 git <rev-parse> <--git-common-dir> |
 ["pendingCapped",{}]
-refused Exit ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+ok 4
 git <rev-parse> <--git-common-dir> |
 ["put",".claude/settings.json","["]
 ok nothing
@@ -1378,7 +1508,6 @@ git <rev-parse> <--git-common-dir> |
 ok nothing
 ["sh","mkdir -p .git/ari/local/imports; i=100; while [ $i -lt 200 ]; do id=20250101T000000${i}Z; echo '{\"at\":\"x\",\"id\":\"ID\",\"kind\":\"undo\",\"removed\":[],\"reopened\":[],\"undoes\":\"none\",\"version\":1}' | sed \"s/ID/$id/\" >.git/ari/local/imports/$id.json; i=$((i+1)); done"]
 ok nothing
-.git/ari/local/imports open directory
 .git/ari/local/imports/20250101T000000100Z.json open "{\"at\":\"x\",\"id\":\"20250101T000000100Z\",\"kind\":\"undo\",\"removed\":[],\"reopened\":[],\"undoes\":\"none\",\"version\":1}\n"
 .git/ari/local/imports/20250101T000000101Z.json open "{\"at\":\"x\",\"id\":\"20250101T000000101Z\",\"kind\":\"undo\",\"removed\":[],\"reopened\":[],\"undoes\":\"none\",\"version\":1}\n"
 .git/ari/local/imports/20250101T000000102Z.json open "{\"at\":\"x\",\"id\":\"20250101T000000102Z\",\"kind\":\"undo\",\"removed\":[],\"reopened\":[],\"undoes\":\"none\",\"version\":1}\n"

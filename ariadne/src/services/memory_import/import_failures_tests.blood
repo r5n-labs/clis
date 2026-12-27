@@ -130,6 +130,17 @@ test "import: an import that stops half way is taken back by an undo" {
     }
 }
 
+test "import: a signal while the entries are written stays a signal, and a failure keeps its causes" {
+    provide { std.sys.Host, Interrupts.Live } {
+        signal_self(std.os.SIGTERM)
+        let heard = refused(try pause(60_000))
+        let ended = import_interruption("20260105T100000000Z", heard)
+        assert is_interruption(ended) && ended.code == heard.code
+        let deep = import_interruption("20260105T100000000Z", clikit.Fault { causes: ["the second", "the third"], ..plain_fault("the first") })
+        assert deep.tag == IMPORT_INTERRUPTED && deep.causes == ["the first", "the second", "the third"]
+    }
+}
+
 test "import: a memory that may not be read, or that the search gives up on, is a refusal and no empty list" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
         let t = std.r#test.TempDir.with_prefix("ariadne-import")?

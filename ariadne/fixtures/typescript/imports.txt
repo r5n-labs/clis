@@ -205,6 +205,13 @@ ok nothing
 ["locateMemory",{}]
 ok {"directory":"<home>/.claude/projects/<project>/memory","looked":["<home>/.claude/projects/<project>/memory"],"notes":[],"shared":false,"via":"project"}
 git <rev-parse> <--git-common-dir> |
+["sh","mkdir -p .claude; echo '{}' >.claude/settings.json; chmod 000 .claude"]
+ok nothing
+["locateMemory",{}]
+ok {"directory":"<home>/.claude/projects/<project>/memory","looked":["<home>/.claude/projects/<project>/memory"],"notes":[],"shared":false,"via":"project"}
+git <rev-parse> <--git-common-dir> |
+["sh","chmod 755 .claude; rm .claude/settings.json"]
+ok nothing
 ["remove","../.claude/settings.json"]
 ok nothing
 ["put",".claude/settings.json","{\"autoMemoryDirectory\":\"<home>/anywhere/memory\"}"]
