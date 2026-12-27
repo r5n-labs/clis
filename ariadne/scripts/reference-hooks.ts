@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { realpathSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { type Ask, answersTo } from "./reference-git";
 import { inputLines, loadSource, outcome, plain, type Query } from "./reference-kit";
 
@@ -95,7 +96,7 @@ export const hookQueries: Record<string, Query> = {
           return `${adapter.name} ${event} ${parsed}`;
         }).join("; "),
       ).join("; ");
-    return plain(inputLines(read));
+    return plain(inputLines(read)).replaceAll(dirname(realpathSync(process.cwd())), "<above>");
   },
   "path-relations": async () => {
     const { relative } = await import("node:path");
