@@ -1,0 +1,206 @@
+namespace ariadne
+
+/// The tier of the commands that help lists after the primary ones.
+priv const ADVANCED_TIER: str = "advanced"
+priv const BROWSE_POINTER: str = "Browse interactively with 'ari memory --browse'."
+priv const MEMORY_LINK_COMMAND: str = "ari memory --archive --superseded-by"
+
+priv fn memory_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "memory",
+        description: "Search, show, filter and archive knowledge, browse memory, read task notes, save and show snapshots, run the sleep pass and import Claude Code's auto memory",
+        tier: ADVANCED_TIER,
+        options: [
+            clikit.OptionDoc { flag: "--all", description: "With the list or --search: include archived entries" },
+            clikit.OptionDoc { flag: "--apply", value: "value", description: "With --sleep: apply a validated JSON proposal of merges, promotions and archives; with --import: apply an import proposal" },
+            clikit.OptionDoc { flag: "--archive", description: "Archive the knowledge entry <id>" },
+            clikit.OptionDoc { flag: "--browse", description: "Browse knowledge, task notes and snapshots interactively; needs a terminal" },
+            clikit.OptionDoc { flag: "--dry-run", description: "With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing" },
+            clikit.OptionDoc { flag: "--force", description: "With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them" },
+            clikit.OptionDoc { flag: "--from", value: "value", description: "With --import: read Claude Code's auto memory from this directory instead of looking it up" },
+            clikit.OptionDoc { flag: "--if-due", description: "With --sleep: run the pass only when sleep is due, otherwise say that nothing is due" },
+            clikit.OptionDoc { flag: "--import", description: "Read Claude Code's auto memory for this repository and print the files to judge; writes nothing" },
+            clikit.OptionDoc { flag: "--kind", value: "value", description: "With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)" },
+            clikit.OptionDoc { flag: "--notes", description: "List the tasks with counts of their notes, answers and entries, or show task <task>'s in full" },
+            clikit.OptionDoc { flag: "--path", value: "value", description: "With the list or --search: only entries whose scope covers these paths or globs, separated by commas" },
+            clikit.OptionDoc { flag: "--reason", value: "value", description: "With --snapshot: why the snapshot is taken" },
+            clikit.OptionDoc { flag: "--restore", description: "Write snapshot <id>'s design files back and print its context pack (people only)" },
+            clikit.OptionDoc { flag: "--search", description: "Rank the knowledge entries against the words with BM25" },
+            clikit.OptionDoc { flag: "--sleep", description: "Consolidate memory: prune journals, archive exact duplicates, decay and enforce the budget" },
+            clikit.OptionDoc { flag: "--snapshot", description: "Save the plan and context pack of a task" },
+            clikit.OptionDoc { flag: "--snapshots", description: "List saved snapshots and restores, or show snapshot <id>" },
+            clikit.OptionDoc { flag: "--superseded-by", value: "value", description: "With --archive: the active committed entry that replaces it, recorded as its supersededBy" },
+            clikit.OptionDoc { flag: "--task", value: "value", description: "With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)" },
+            clikit.OptionDoc { flag: "--tier", value: "value", description: "With the list or --search: only committed or only local entries" },
+            clikit.OptionDoc { flag: "--unarchive", description: "Give an archived entry back, byte for byte when the sleep ledger holds its original" },
+            clikit.OptionDoc { flag: "--undo", description: "With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import" },
+        ],
+        positionals: [clikit.PositionalDoc { name: "operands", variadic: true, description: "Entry id, search words, task id, snapshot id or sleep ledger id, by mode" }],
+        examples: [
+            "ari memory",
+            "ari memory --browse",
+            "ari memory --kind constraint,decision --path src/profile.ts",
+            "ari memory --search profile resolution",
+            "ari memory --notes",
+            "ari memory --notes add-profile-inheritance",
+            "ari memory build-uses-bun",
+            "ari memory --snapshot --reason \"Before the design review\"",
+            "ari memory --snapshots",
+            "ari memory --snapshots 20261202T101530123Z --json",
+            "ari memory --sleep --dry-run",
+            "ari memory --sleep --undo",
+            "ari memory --import",
+            "ari memory --import --apply /tmp/import-proposal.json",
+        ],
+    }
+}
+
+/// `ari memory`: does what `flags` and `operands` ask for. `json` says whether stdout is kept for a document.
+priv fn run_memory(flags: MemoryFlags, operands: [str], json: bool) -> clikit.Outcome needs { Guard, Store, UserPlaces, clikit.Console } fails { clikit.Fault } {
+    let request = memory_request(flags, operands, json)?
+    if request is .Restore { .. } { require_outside_run("ari memory --restore", .None)? }
+    if request is .Archive { superseded_by, .. } && superseded_by.is_some() { require_outside_run(MEMORY_LINK_COMMAND, .Some(SUPERSEDE_IN_RUN_HINT))? }
+    if request is .Browse && !clikit.can_ask(json) { fail clikit.usage_error("ari memory --browse needs a terminal", BROWSE_TERMINAL_HINT) }
+    memory_outcome(project_root()?, request, json)?
+}
+
+priv fn memory_outcome(root: str, request: MemoryRequest, json: bool) -> clikit.Outcome needs { Guard, Store, UserPlaces, clikit.Console } fails { clikit.Fault } {
+    match request {
+        .List { all, filter } => {
+            let entries = list_entries(root, local_directory(root)?, list_options(root, all, filter)?)?
+            let outcome = clikit.Outcome { doc: js_object([("entries", entry_documents(entries))]), text: render_entries(entries) }
+            if clikit.can_ask(json) { pointed(outcome) } else { outcome }
+        },
+        .Show { id } => {
+            let listing = tasks_matching(root, TaskFilter {})?
+            let view = show_knowledge(root, local_directory(root)?, id, listing.tasks)?
+            clikit.Outcome { doc: js_object([("entry", entry_json(view.entry)), ("uses", count_json(view.uses))]), text: render_entry(view) }
+        },
+        .Search { query, all, filter } => {
+            let matches = search_knowledge(root, local_directory(root)?, query, list_options(root, all, filter)?)?
+            let documents: Vec<std.json.Value> = []
+            for one in matches { documents.push(js_object([("entry", entry_json(one.entry)), ("score", number_json(one.score))])) }
+            clikit.Outcome { doc: js_object([("matches", js_list(documents)), ("query", clikit.str_json(query))]), text: render_search(query, matches) }
+        },
+        .Notes { id } => fail task_notes_missing(if id is .Some(task) { "ari memory --notes $task" } else { "ari memory --notes" }),
+        .Browse => {
+            let _ = browse_memory(root)?
+            clikit.Outcome { doc: .Null, text: "", raw: true }
+        },
+        .Archive { id, force, superseded_by } => {
+            let entry = archive_knowledge(root, local_directory(root)?, id, ArchiveOptions { force, superseded_by: superseded_by.clone() })?
+            clikit.Outcome { doc: entry_json(entry), text: render_archived(entry) }
+        },
+        .Unarchive { id } => {
+            let entry = restore_knowledge(root, local_directory(root)?, id)?
+            clikit.Outcome { doc: entry_json(entry), text: render_unarchived(entry) }
+        },
+        .Import(wanted) => import_outcome(root, wanted)?,
+        .Snapshot { reason, task } => {
+            let saved = save_snapshot(root, SnapshotOptions { reason: reason.clone(), task: task.clone() })?
+            clikit.Outcome { doc: saved_snapshot_json(saved), text: render_saved_snapshot(saved) }
+        },
+        .Snapshots { task } => {
+            let listing = list_snapshots(root, task)?
+            clikit.Outcome { doc: snapshot_listing_json(listing), text: render_snapshots(listing) }
+        },
+        .SnapshotView { id } => {
+            let view = show_snapshot(root, id)?
+            clikit.Outcome { doc: snapshot_view_json(view), text: render_snapshot(view) }
+        },
+        .Restore { id, dry_run } => {
+            let report = restore_snapshot(root, id, dry_run)?
+            clikit.Outcome { doc: restore_report_json(report), text: render_restore(report) }
+        },
+        .Sleep(wanted) => sleep_outcome(root, wanted)?,
+    }
+}
+
+/// `outcome` once its text and, on stderr, the hint to the browser are written, in this order.
+priv fn pointed(outcome: clikit.Outcome) -> clikit.Outcome needs { std.sys.Stdio } {
+    let code = clikit.write_stdout("${outcome.text}\n")
+    clikit.write_stderr(BROWSE_POINTER)
+    clikit.Outcome { doc: copied(outcome.doc), text: "", raw: true, code }
+}
+
+priv fn list_options(root: str, all: bool, filter: EntryFilter) -> ListOptions needs { Programs } fails { clikit.Fault } {
+    let files: Vec<str> = if needs_files(filter) { repository_files(root)? } else { [] }
+    ListOptions { all, filter: filter.clone(), files }
+}
+
+priv fn entry_documents(entries: [KnowledgeEntry]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for entry in entries { out.push(entry_json(entry)) }
+    js_list(out)
+}
+
+/// The refusal of `command`, which needs the notes of the tasks: Blood cannot read those yet.
+priv fn task_notes_missing(command: str) -> clikit.Fault {
+    clikit.fault("Exit", "This build of $PROGRAM cannot answer \"$command\": it cannot read the notes of tasks yet", "Use the released Ariadne; the port to Blood is not finished.")
+}
+
+/// `runSleep`.
+priv fn sleep_outcome(root: str, wanted: SleepRequest) -> clikit.Outcome needs { Guard, Store, UserPlaces } fails { clikit.Fault } {
+    if wanted.undo {
+        let report = if wanted.dry_run { preview_undo(root, wanted.ledger)? } else { undo_sleep(root, wanted.ledger)? }
+        if !wanted.dry_run { write_warnings(report.warnings) }
+        return clikit.Outcome { doc: if wanted.dry_run { undo_preview_json(report) } else { undo_report_json(report) }, text: render_sleep_undo(report, wanted.dry_run) }
+    }
+    if wanted.apply is .Some(file) { return proposal_outcome(root, given_path(file)?, wanted)? }
+    if !wanted.if_due { return pass_outcome(root, wanted.dry_run)? }
+    let facts = read_sleep_facts(root, true)?
+    let due = sleep_due_json(facts)
+    if sleep_due(facts).is_empty() { return clikit.Outcome { doc: js_object([("due", due), ("sleep", .Null)]), text: render_not_due(facts) } }
+    let passed = pass_outcome(root, wanted.dry_run)?
+    clikit.Outcome { doc: js_object([("due", due), ("sleep", copied(passed.doc))]), text: render_due(facts, passed.text) }
+}
+
+/// `consolidate`: runs the sleep pass, or shows what it would do.
+priv fn pass_outcome(root: str, dry_run: bool) -> clikit.Outcome needs { Store, std.sys.Stdio } fails { clikit.Fault } {
+    if dry_run {
+        let preview = preview_sleep_pass(root)?
+        return clikit.Outcome { doc: sleep_preview_json(preview), text: render_sleep_preview(preview) }
+    }
+    let report = run_sleep_pass(root)?
+    write_warnings(report.warnings)
+    clikit.Outcome { doc: sleep_report_json(report), text: render_sleep(report) }
+}
+
+priv fn proposal_outcome(root: str, file: str, wanted: SleepRequest) -> clikit.Outcome needs { Guard, Store } fails { clikit.Fault } {
+    if wanted.dry_run {
+        let preview = preview_proposal(root, file, wanted.force)?
+        return clikit.Outcome { doc: proposal_preview_json(preview), text: render_proposal_preview(preview) }
+    }
+    let applied = apply_proposal(root, file, wanted.force)?
+    write_warnings(applied.warnings)
+    clikit.Outcome { doc: applied_proposal_json(applied), text: render_proposal(applied) }
+}
+
+/// `runImport`.
+priv fn import_outcome(root: str, wanted: ImportRequest) -> clikit.Outcome needs { Guard, Store, UserPlaces } fails { clikit.Fault } {
+    let context = import_context(root, working_directory()?)?
+    match wanted {
+        .Candidates { from } => {
+            let found = import_candidates(context, from)?
+            clikit.Outcome { doc: import_candidates_json(found), text: render_import_candidates(found) }
+        },
+        .Apply { file, from, dry_run } => {
+            let path = given_path(file)?
+            let applied = if dry_run { preview_import(context, path, from)? } else { apply_import(context, path, from)? }
+            clikit.Outcome { doc: applied_import_json(applied), text: render_import(applied) }
+        },
+        .Undo { ledger, dry_run } => {
+            let done = if dry_run { preview_import_undo(context, ledger)? } else { undo_import(context, ledger)? }
+            clikit.Outcome { doc: undone_import_json(done), text: render_import_undo(done) }
+        },
+    }
+}
+
+/// `path` as a file that somebody names on the command line.
+priv fn given_path(path: str) -> str needs { clikit.Sys } fails { clikit.Fault } {
+    resolve_path(working_directory()?, path)
+}
+
+priv fn working_directory() -> str needs { clikit.Sys } fails { clikit.Fault } {
+    clikit.Sys.cwd() catch { e => fail file_fault("getcwd", "", e) }
+}

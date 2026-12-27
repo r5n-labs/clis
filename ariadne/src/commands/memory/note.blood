@@ -1,0 +1,88 @@
+namespace ariadne
+
+priv const NOTE_SOURCES_HINT: str = "Pass the text as arguments, with --file <path> or with --stdin"
+priv const NOTE_SUPERSEDE_COMMAND: str = "ari note --supersedes"
+
+/// The options of `ari note`, as the command line gives them.
+@derive(std.Eq, std.Show)
+priv struct NoteFlags {
+    file: Option<str> = .None
+    force: bool = false
+    global: bool = false
+    kind: Option<str> = .None
+    local: bool = false
+    scope: Option<str> = .None
+    stdin: bool = false
+    supersedes: Option<str> = .None
+}
+
+priv fn note_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "note",
+        description: "Add a note to the active task, a project knowledge entry with --global, or a local one that stays in this clone with --local",
+        tier: ADVANCED_TIER,
+        options: [
+            clikit.OptionDoc { flag: "--file", value: "value", description: "Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments" },
+            clikit.OptionDoc { flag: "--force", description: "With --supersedes: allow superseding a constraint or decision" },
+            clikit.OptionDoc { flag: "--global", description: "Write a project knowledge entry instead of a task note" },
+            clikit.OptionDoc { flag: "--kind", value: "value", description: "Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)" },
+            clikit.OptionDoc { flag: "--local", description: "Write a local knowledge entry that stays in this clone and is never committed" },
+            clikit.OptionDoc { flag: "--scope", value: "value", description: "Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)" },
+            clikit.OptionDoc { flag: "--stdin", description: "Read the note text from standard input (UTF-8, at most 64 KiB) instead of the arguments" },
+            clikit.OptionDoc { flag: "--supersedes", value: "value", description: "With --global: archive this committed entry in the same command, superseded by the new one, which keeps its kind and scope unless --kind or --scope is given" },
+        ],
+        positionals: [clikit.PositionalDoc { name: "text", variadic: true, description: "The note text, unless --file or --stdin gives it" }],
+        examples: [
+            "ari note \"The fixture needs a real git repository\"",
+            "ari note --global --kind constraint --scope \"packages/atlas/src/**\" \"Profile resolution stays synchronous\"",
+            "ari note --global --supersedes builds-use-npm \"Builds use Bun, not npm\"",
+            "ari note --local \"The staging database answers on a private host\"",
+            "ari note --global --kind gotcha --file notes/finding.md",
+        ],
+    }
+}
+
+/// `ari note`: writes the text that `flags` or `words` give into the task or the knowledge.
+priv fn run_note(flags: NoteFlags, words: [str]) -> clikit.Outcome needs { Workflow, UserPlaces, std.os.Libc } fails { clikit.Fault } {
+    if flags.supersedes.is_some() { require_outside_run(NOTE_SUPERSEDE_COMMAND, .Some(SUPERSEDE_IN_RUN_HINT))? }
+    require_one_source(flags, words)?
+    let input = NoteInput {
+        global: flags.global,
+        local: flags.local,
+        kind: flags.kind.clone(),
+        scope: if flags.scope is .Some(globs) { .Some(split_glob_list(globs)) } else { .None },
+        supersedes: optional_text(flags.supersedes, "--supersedes")?,
+        force: flags.force,
+    }
+    let root = project_root()?
+    let written = note_document<clikit.Fault>(root, input, { => note_source_text(flags, words)? })?
+    if written is .Superseded(result) { write_warnings(result.warnings) }
+    clikit.Outcome { doc: note_document_json(written), text: render_note(written) }
+}
+
+/// `noteSource`: refuses a note that has no text or more than one.
+priv fn require_one_source(flags: NoteFlags, words: [str]) fails { clikit.Fault } {
+    let elsewhere = flags.file.is_some() || flags.stdin
+    if flags.file.is_some() && flags.stdin { fail clikit.usage_error("--file and --stdin exclude each other", "Pass one of them") }
+    if elsewhere && words.len > 0 { fail clikit.usage_error("--file and --stdin take the place of the note text", "$NOTE_SOURCES_HINT, only one of them") }
+    if !elsewhere && words.len == 0 { fail clikit.usage_error("ari note needs text", NOTE_SOURCES_HINT) }
+}
+
+priv fn note_source_text(flags: NoteFlags, words: [str]) -> str needs { std.sys.Fs, std.os.Libc, Interrupts } fails { clikit.Fault } {
+    if flags.file is .Some(path) { return read_note_file(path)? }
+    if flags.stdin { read_note_stdin()? } else { std.text.join(words.to_vec(), " ") }
+}
+
+/// `renderNote`.
+priv fn render_note(written: NoteDocument) -> str {
+    match written {
+        .Task { task, index, .. } => "Added note $index to $task",
+        .Knowledge(entry) => "Added ${name_of(KNOWLEDGE_KINDS, entry.kind)} ${entry.id} to .ari/knowledge",
+        .Superseded(result) => {
+            let added = "Added ${name_of(KNOWLEDGE_KINDS, result.entry.kind)} ${result.entry.id} to .ari/knowledge"
+            if result.superseded.is_empty() { return added }
+            "$added; it supersedes ${result.superseded[0].id}, now archived. Undo both with 'ari memory --sleep --undo ${result.ledger}'"
+        },
+        .Local(entry) => "Added ${name_of(KNOWLEDGE_KINDS, entry.kind)} ${entry.id} to local knowledge (this clone only, never committed)",
+    }
+}

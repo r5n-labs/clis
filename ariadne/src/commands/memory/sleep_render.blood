@@ -1,0 +1,120 @@
+namespace ariadne
+
+priv const DRY_RUN_NOTICE: str = "Dry run: nothing was written"
+
+/// `renderReport` of what a pass did.
+priv fn render_sleep(report: SleepReport) -> str {
+    let lines = sleep_lines(report)
+    lines.push("Ledger entry: ${report.ledger ?? "none, nothing changed"}")
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+/// `renderReport` of what a pass would do.
+priv fn render_sleep_preview(preview: SleepPreview) -> str {
+    let lines: Vec<str> = [DRY_RUN_NOTICE.clone()]
+    lines.append_move(sleep_lines(preview.report))
+    lines.append_move(change_lines(preview.changes))
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+priv fn sleep_lines(report: SleepReport) -> Vec<str> {
+    let pruned: Vec<str> = []
+    for journal in report.pruned { pruned.push(journal.task.clone()) }
+    let lines: Vec<str> = ["Pruned journals: ${listed_or_none(pruned)}", if report.archived.is_empty() { "Archived entries: $NOTHING_LISTED" } else { "Archived entries:" }]
+    for one in report.archived {
+        let successor = if one.after.superseded_by is .Some(id) { " of $id" } else { "" }
+        lines.push("  ${one.after.id} (${name_of(RETIRE_REASONS, one.reason)}$successor)")
+    }
+    lines.push("Active knowledge: ${report.active_bytes} of ${report.max_bytes} bytes")
+    if report.protected_bytes is .Some(held) {
+        lines.push("Constraints and decisions alone hold $held bytes, over knowledge.maxBytes (${report.max_bytes}), so the pass archived nothing for the budget; a person archives a constraint or decision, or raises knowledge.maxBytes")
+    }
+    let found = report.candidates
+    lines.push("Candidates: ${found.clusters.len()} merge clusters, ${found.notes.len()} unpromoted notes, ${found.decisions.len()} overlapping decision pairs")
+    for cluster in found.clusters {
+        let names: Vec<str> = []
+        for difference in cluster.differences { names.push(name_of(ENTRY_DIFFERENCES, difference)) }
+        let differed = if names.is_empty() { "" } else { "; differs in ${std.text.join(names, ", ")}" }
+        lines.push("  merge? ${std.text.join(cluster.ids, ", ")} (similarity ${js_number(cluster.similarity)}$differed)")
+    }
+    for note in found.notes { lines.push("  promote? ${note.task} note ${note.note}: ${first_line_of(note.text)}") }
+    for (left, right) in found.decisions { lines.push("  reconcile? $left and $right") }
+    lines
+}
+
+/// `renderDue` when no pass is due.
+priv fn render_not_due(facts: SleepFacts) -> str {
+    "Sleep is not due: no journals of done tasks, ${facts.active_bytes} of ${facts.max_bytes} bytes of active knowledge, no stale entries, no candidates"
+}
+
+/// `renderDue`: `rendered`, the text of the pass that `facts` made due.
+priv fn render_due(facts: SleepFacts, rendered: str) -> str {
+    let reasons: Vec<str> = []
+    for reason in sleep_due(facts) { reasons.push(name_of(SLEEP_DUE_REASONS, reason)) }
+    "Sleep is due: ${std.text.join(reasons, ", ")}\n$rendered"
+}
+
+/// `renderApplied` of a proposal that was carried out.
+priv fn render_proposal(applied: AppliedProposal) -> str {
+    let lines = proposal_lines(applied)
+    if applied.ledger is .Some(id) { lines.push("Ledger entry: $id") }
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+/// `renderApplied` of what a proposal would do.
+priv fn render_proposal_preview(preview: ProposalPreview) -> str {
+    let lines: Vec<str> = [DRY_RUN_NOTICE.clone()]
+    lines.append_move(proposal_lines(preview.applied))
+    lines.append_move(change_lines(preview.changes))
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+priv fn proposal_lines(applied: AppliedProposal) -> Vec<str> {
+    let (archived, created): (Vec<str>, Vec<str>) = ([], [])
+    for one in applied.archived { archived.push(one.after.id.clone()) }
+    for one in applied.created { created.push(one.entry.id.clone()) }
+    ["Created: ${listed_or_none(created)}", "Archived: ${listed_or_none(archived)}", "Promoted notes: ${promoted_text(applied.promoted)}"]
+}
+
+/// `renderUndone`: what an undo gave back, or would give back when `dry_run`.
+priv fn render_sleep_undo(report: UndoReport, dry_run: bool) -> str {
+    let undo = report.undo
+    let lines: Vec<str> = if dry_run { [DRY_RUN_NOTICE.clone()] } else { [] }
+    lines.append_move([
+        "Undoing sleep entry ${undo.undoes}",
+        "Restored: ${file_names(undo.restored)}",
+        "Removed: ${file_names(undo.removed)}",
+        "Reopened notes: ${promoted_text(undo.unpromoted)}",
+    ])
+    if !report.journals_not_restored.is_empty() { lines.push("Pruned journals are not restored: ${std.text.join(report.journals_not_restored, ", ")}") }
+    if report.ledger is .Some(id) { lines.push("Ledger entry: $id") }
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+priv fn file_names(files: [LedgerFile]) -> str {
+    let ids: Vec<str> = []
+    for file in files { ids.push(file.id.clone()) }
+    listed_or_none(ids)
+}
+
+/// The numbers of `notes`, task for task.
+priv fn promoted_text(notes: [PromotedNotes]) -> str {
+    let parts: Vec<str> = []
+    for one in notes {
+        let numbers: Vec<str> = []
+        for number in one.notes { numbers.push("$number") }
+        parts.push("${one.task} ${std.text.join(numbers, ", ")}")
+    }
+    if parts.is_empty() { NOTHING_LISTED.clone() } else { std.text.join(parts, "; ") }
+}
+
+/// `renderChanges`: each of `changes` with the lines that would come and go.
+priv fn change_lines(changes: [EntryChange]) -> Vec<str> {
+    let lines: Vec<str> = []
+    for one in changes {
+        let successor = if one.superseded_by is .Some(id) { " by $id" } else { "" }
+        lines.push("${name_of(CHANGE_KINDS, one.change)} ${one.id} (${one.reason}$successor)")
+        for line in one.diff { lines.push("  $line") }
+    }
+    lines
+}

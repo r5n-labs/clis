@@ -1,0 +1,123 @@
+namespace ariadne
+
+/// What the browser of ari's memory reads, asks and changes.
+pub bundle Browsing = { Guard, Store, UserPlaces, clikit.Console }
+
+/// The project that a person browses, and which entries of its knowledge they want to see.
+priv struct BrowseSession {
+    root: str
+    /// The directory of the local entries.
+    local: str
+    filter: EntryFilter = EntryFilter {}
+    /// Whether archived entries are shown as well.
+    all: bool = false
+}
+
+@derive(Copy)
+priv enum RootChoice {
+    Knowledge,
+    Search,
+    Tasks,
+    Snapshots,
+    Exit,
+}
+
+/// `browseMemory`: lets a person at the terminal look through the memory of `root` until they leave.
+priv fn browse_memory(root: str) needs { Browsing } fails { clikit.Fault } {
+    let s = BrowseSession { root: root.clone(), local: local_directory(root)? }
+    say("ari memory")
+    while true {
+        let choices: Vec<clikit.Choice> = []
+        let leads: Vec<RootChoice> = []
+        for (choice, lead) in root_choices(s)? {
+            choices.push(choice.clone())
+            leads.push(lead)
+        }
+        let picked = picked_at("Memory", choices, 0)?
+        let lead: RootChoice = if picked is .Some(at) { leads[at] } else { .Exit }
+        match lead {
+            .Knowledge => browse_entries(mut s)?,
+            .Search => browse_search(mut s)?,
+            .Tasks => browse_tasks()?,
+            .Snapshots => browse_snapshots(s, .None)?,
+            .Exit => break,
+        }
+    }
+    say("Closed ari memory")
+}
+
+/// `rootOptions`: what there is to look at, with how much of it, or why it cannot be read.
+priv fn root_choices(s: BrowseSession) -> Vec<(clikit.Choice, RootChoice)> needs { Browsing } fails { clikit.Fault } {
+    let (knowledge, has_knowledge) = readable_hint(try knowledge_hint(s))?
+    let (tasks, has_tasks) = readable_hint(try tasks_hint())?
+    let (snapshots, has_snapshots) = readable_hint(try snapshots_hint(s))?
+    [
+        (browse_choice("Knowledge", knowledge, !has_knowledge), .Knowledge),
+        (browse_choice("Search knowledge", if has_knowledge { "" } else { knowledge }, !has_knowledge), .Search),
+        (browse_choice("Tasks", tasks, !has_tasks), .Tasks),
+        (browse_choice("Snapshots", snapshots, !has_snapshots), .Snapshots),
+        (browse_choice("Exit", "", false), .Exit),
+    ]
+}
+
+/// `readable`: the hint, or what went wrong with it and `false`.
+priv fn readable_hint(hint: Result<str, clikit.Fault>) -> (str, bool) fails { clikit.Fault } {
+    match hint {
+        .Ok(text) => (text.clone(), true),
+        .Err(f) => if f.quiet { fail f.clone() } else { ("unreadable: ${f.message}", false) },
+    }
+}
+
+priv fn knowledge_hint(s: BrowseSession) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let (active, archived, local): (u64, u64, u64) = (0, 0, 0)
+    for entry in list_entries(s.root, s.local, ListOptions { all: true })? {
+        if entry.status is .Active { active += 1 } else { archived += 1 }
+        if is_local_id(entry.id) { local += 1 }
+    }
+    "$active active, $archived archived${if local == 0 { "" } else { ", $local local" }}"
+}
+
+priv fn tasks_hint() -> str fails { clikit.Fault } {
+    fail task_notes_missing("ari memory --notes")
+}
+
+priv fn snapshots_hint(s: BrowseSession) -> str needs { Programs } fails { clikit.Fault } {
+    "${list_snapshots(s.root, .None)?.entries.len()} in this worktree"
+}
+
+/// `ask` of a list: the choice that the person picks, or `.None` when they go back.
+priv fn picked_at(message: str, choices: Vec<clikit.Choice>, initial: u64) -> Option<u64> needs { clikit.Console } fails { clikit.Fault } {
+    answered_or_back(try clikit.ask_select(clikit.Select { message: visible_text(message), choices: choices.clone(), initial }))?
+}
+
+/// `ask`: the answer to a question, or `.None` when the person cancelled it.
+priv fn answered_or_back<T>(move answer: Result<T, clikit.Fault>) -> Option<T> fails { clikit.Fault } {
+    match move answer {
+        .Ok(value) => .Some(value),
+        .Err(f) => if clikit.is_cancel(f) { .None } else { fail f },
+    }
+}
+
+/// `guarded`: what was read or done, or `.None` once the person knows why it failed. A signal and a fault
+/// of ari itself end the browser.
+priv fn guarded<T>(move done: Result<T, clikit.Fault>) -> Option<T> needs { clikit.Console } fails { clikit.Fault } {
+    match move done {
+        .Ok(value) => .Some(value),
+        .Err(f) => {
+            if f.quiet || f.tag == ERROR_TAG { fail f }
+            say("warning: ${visible_text(f.message)}")
+            if !f.hint.is_empty() { say("hint: ${visible_text(f.hint)}") }
+            .None
+        },
+    }
+}
+
+/// Writes `line` where the questions are. A terminal that went away is noticed by the question that follows.
+priv fn say(line: str) needs { clikit.Console } {
+    clikit.Console.draw("$line\n") ?? ()
+}
+
+/// `note`: writes `text` below `title`, with an empty line around both.
+priv fn say_note(title: str, text: str) needs { clikit.Console } {
+    say("\n${visible_text(title)}\n\n$text\n")
+}

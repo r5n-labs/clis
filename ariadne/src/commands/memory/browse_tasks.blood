@@ -1,0 +1,31 @@
+namespace ariadne
+
+/// `taskList` and the choice of a task to filter by, which need the notes of every task.
+priv fn browse_tasks() needs { clikit.Console } fails { clikit.Fault } {
+    let missing: Result<(), clikit.Fault> = .Err(task_notes_missing("ari memory --notes"))
+    let _ = guarded(move missing)?
+}
+
+/// `taskView`, which needs the notes of `task`.
+priv fn browse_task(task: str) needs { clikit.Console } fails { clikit.Fault } {
+    let missing: Result<(), clikit.Fault> = .Err(task_notes_missing("ari memory --notes $task"))
+    let _ = guarded(move missing)?
+}
+
+/// `snapshotList`: the snapshots of `task`, or of every task, the newest first.
+priv fn browse_snapshots(s: BrowseSession, task: Option<str>) needs { Browsing } fails { clikit.Fault } {
+    let message = if task is .Some(id) { "Snapshots of $id in this worktree" } else { "Snapshots in this worktree" }
+    while true {
+        let .Some(listing) = guarded(try list_snapshots(s.root, task))? else { return }
+        let newest: Vec<SnapshotEntry> = []
+        for i in 0..listing.entries.len() { newest.push(listing.entries[listing.entries.len() - 1 - i].clone()) }
+        let choices: Vec<clikit.Choice> = []
+        for entry in newest { choices.push(snapshot_choice(entry)) }
+        for broken in listing.unreadable { choices.push(browse_choice(broken.id, "unreadable: ${broken.problem}", true)) }
+        choices.push(browse_choice("Back", "", false))
+        let .Some(at) = picked_at(message, choices, 0)? else { return }
+        if at >= newest.len() { return }
+        let id = newest[at].id.clone()
+        if guarded(try show_snapshot(s.root, id))? is .Some(view) { say_note(id, render_snapshot(view)) }
+    }
+}

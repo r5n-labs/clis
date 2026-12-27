@@ -1,0 +1,220 @@
+namespace ariadne
+
+/// The size of the terminal of a scripted person, at which no question is cut.
+priv const SEAT_ROWS: u64 = 1000
+priv const SEAT_COLUMNS: u64 = 5000
+priv const SEAT_PAINT: str = "\u{1b}["
+priv const SEAT_POINTER: str = "›"
+priv const DOWN_KEY: str = "\u{1b}[B"
+priv const CLEAR_KEY: str = "\u{15}"
+priv const ENTER_KEY: str = "\r"
+/// What stands for the hint of a choice that this build of ari cannot offer yet.
+priv const UNFINISHED_HINT: str = "<unfinished>"
+/// What a scripted person types when the answer is a number.
+priv const TYPED_WORDS: [str; 12] = ["builds", "bun npm", "", "  ", "src/**", "src/a/x.ts,docs/*.md", "/etc/**", "../x", "nothing matches this", "cache, scope", ",", "the"]
+
+@derive(Copy)
+priv enum SeatKind {
+    Select,
+    Confirm,
+    Many,
+    Text,
+}
+
+/// A choice of a question as it stands on the terminal.
+priv struct SeatChoice {
+    label: str
+    hint: str = ""
+    disabled: bool = false
+    ticked: bool = false
+}
+
+/// A question as it stands on the terminal.
+priv struct SeatQuestion {
+    kind: SeatKind = .Select
+    message: str = ""
+    choices: Vec<SeatChoice> = []
+    at: u64 = 0
+    initial: str = ""
+    placeholder: str = ""
+}
+
+/// What a scripted person saw, and where they are.
+priv struct SeatState {
+    lines: Vec<str> = []
+    frame: str = ""
+    is_open: bool = false
+    has_answered: bool = false
+    next: u64 = 0
+}
+
+/// Lets a test read what a scripted person saw.
+priv service SeatControl {
+    fn lines() -> Vec<str>;
+}
+
+/// A terminal whose person answers with `script`, one JSON value for each question, and then only with Escape.
+/// An object holds an `answer` that comes once the file `gone` of the project `root` was removed. The terminal
+/// under it opens and closes.
+priv layer ScriptedSeat(move script: Vec<str>, root: str, columns: u64): clikit.Console, SeatControl needs { clikit.Console, std.sys.Fs } {
+    let state: std.sync.Shared<std.sync.Mutex<SeatState>> = std.sync.Shared.new_mutex<SeatState>(SeatState {})
+    fn attended() -> bool { true }
+    fn colour() -> bool { true }
+    fn size() -> (u64, u64) { (SEAT_ROWS, columns) }
+    fn open() -> clikit.RawConsole fails { std.sys.IoError } {
+        std.sync.Shared.with_mutex<SeatState, ()>(state, |mut s: SeatState| {
+            s.is_open = true
+            s.has_answered = false
+        })
+        clikit.Console.open()?
+    }
+    fn draw(text: str) fails { std.sys.IoError } {
+        std.sync.Shared.with_mutex<SeatState, ()>(state, |mut s: SeatState| {
+            if s.is_open { s.frame = text.clone() } else { s.lines.push(said_line(text)) }
+        })
+    }
+    fn hear(mut _raw: clikit.RawConsole, limit: Option<u64>) -> clikit.Heard fails { std.sys.IoError } {
+        if limit is .Some(_) { return .Quiet }
+        let at = std.sync.Shared.with_mutex<SeatState, u64>(state, |mut s: SeatState| -> u64 { s.next += 1; s.next - 1 })
+        let answer: str = if at < script.len() { script[at].clone() } else { "null" }
+        if (try parse_js(answer)) is .Ok(given) && given is .Object { .. } {
+            std.sys.Fs.remove(join_path(root, member_text(given, "gone")))?
+            answer = if given.get_view("answer") is .Some(late) { compact_json(late) } else { "null" }
+        }
+        let keys = std.sync.Shared.with_mutex<SeatState, str>(state, |mut s: SeatState| -> str {
+            if s.has_answered { return "" }
+            s.has_answered = true
+            let question = seat_question(s.frame)
+            s.lines.push(question_line(question, answer))
+            seat_keys(question, answer)
+        })
+        if keys.is_empty() { .Closed } else { .Typed { bytes: std.bytes.of_str(keys) } }
+    }
+    fn close(move raw: clikit.RawConsole) fails { std.sys.IoError } {
+        std.sync.Shared.with_mutex<SeatState, ()>(state, |mut s: SeatState| { s.is_open = false })
+        clikit.Console.close(move raw)?
+    }
+    fn lines() -> Vec<str> { std.sync.Shared.with_mutex<SeatState, Vec<str>>(state, |mut s: SeatState| -> Vec<str> { s.lines.clone() }) }
+}
+
+/// Standard streams that become a terminal without one.
+priv layer CalmTty: std.sys.Tty {
+    fn winsize(_fd: std.os.Fd) -> std.sys.Winsize fails { std.sys.IoError } { fail std.sys.io(.Other { code: 25 }, "tty") }
+    fn raw_mode(_fd: std.os.Fd) -> std.sys.TtyMode fails { std.sys.IoError } { std.sys.TtyMode { words: [0; 9] } }
+    fn restore(_fd: std.os.Fd, _mode: std.sys.TtyMode) fails { std.sys.IoError } {}
+}
+
+priv fn said_line(text: str) -> str {
+    compact_json(js_object([("say", clikit.str_json(if text.ends_with("\n") { text[..text.len() - 1].clone() } else { text.clone() }))]))
+}
+
+/// The parts of `row` with the number of their colour, which is empty for plain text.
+priv fn painted(row: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    let rest = row.clone()
+    let paint = ""
+    while !rest.is_empty() {
+        let end = rest.find(SEAT_PAINT) ?? rest.len()
+        if end > 0 { out.push((paint.clone(), rest[..end].clone())) }
+        if end == rest.len() { break }
+        let from = end + SEAT_PAINT.len()
+        let length = rest[from..].find("m") ?? 0
+        let code: str = rest[from..from + length].clone()
+        paint = if code == "0" { "" } else { code }
+        rest = rest[from + length + 1..].clone()
+    }
+    out
+}
+
+/// The question that `frame` draws.
+priv fn seat_question(frame: str) -> SeatQuestion {
+    let start = frame.find("\u{1b}[?25l") ?? 0
+    let rows = frame[start + "\u{1b}[?25l".len()..].clone().split("\r\n")
+    let keys = rows[rows.len() - 1].clone()
+    let q = SeatQuestion { message: painted(rows[0])[1].1.clone() }
+    if keys.contains("Enter submit") {
+        q.kind = .Text
+        let parts = painted(rows[1])
+        if parts.len() < 2 { return q }
+        let (paint, text) = parts[1].clone()
+        if paint == "2" { q.placeholder = text[1..text.len() - 1].clone() } else { q.initial = text }
+        return q
+    }
+    q.kind = if keys.contains("y/n answer") { .Confirm } else if keys.contains("Space toggle") { .Many } else { .Select }
+    let gaps: Vec<str> = []
+    let widest: u64 = 0
+    for i in 1..rows.len() - 1 {
+        let parts = painted(rows[i])
+        if parts[0].1.contains(SEAT_POINTER) { q.at = i - 1 }
+        let at: u64 = 1
+        let ticked = false
+        if q.kind is .Many {
+            ticked = parts[1].1.starts_with("[x] ")
+            let label: str = parts[1].1[4..].clone()
+            if label.is_empty() { at = 2 } else { parts[1].1 = label }
+        }
+        let (paint, label) = parts[at].clone()
+        widest = std.num.max(widest, std.text.str_width(label))
+        gaps.push(if parts.len() > at + 1 { parts[at + 1].1.clone() } else { "" })
+        q.choices.push(SeatChoice { label, disabled: paint == "2", ticked })
+    }
+    for i in 0..gaps.len() {
+        let gap = 2 + widest - std.text.str_width(q.choices[i].label)
+        if !gaps[i].is_empty() { q.choices[i].hint = gaps[i][gap..].clone() }
+        if q.choices[i].label == "Tasks" { q.choices[i].hint = UNFINISHED_HINT.clone() }
+    }
+    q
+}
+
+/// `question` and its `answer` as the query `memory-commands` writes them.
+priv fn question_line(question: SeatQuestion, answer: str) -> str {
+    let kind = match question.kind { .Select => "select", .Confirm => "confirm", .Many => "many", .Text => "text" }
+    let choices: Vec<std.json.Value> = []
+    for choice in question.choices { choices.push(js_object([("disabled", .Bool(choice.disabled)), ("hint", clikit.str_json(choice.hint)), ("label", clikit.str_json(choice.label)), ("ticked", .Bool(choice.ticked))])) }
+    let given: std.json.Value = parse_js(answer) ?? .Null
+    compact_json(js_object([
+        ("answer", given), ("at", count_json(question.at)), ("choices", js_list(choices)), ("initial", clikit.str_json(question.initial)), ("kind", clikit.str_json(kind)), ("message", clikit.str_json(question.message)), ("placeholder", clikit.str_json(question.placeholder)),
+    ]))
+}
+
+/// Whether `label` leads to a part of the browser that this build of ari does not have yet.
+priv fn leads_to_gap(label: str) -> bool {
+    label == "Tasks" || label == "Task" || label.starts_with("Open task ")
+}
+
+/// The keys that answer `question` with `answer`: a number, which every question can take, or the start of a
+/// label, a list of labels or a text. Anything else is Escape.
+/// A label with `=` in front is taken even when it leads to an unfinished part.
+priv fn seat_keys(question: SeatQuestion, answer: str) -> str {
+    let given: std.json.Value = parse_js(answer) ?? .Null
+    if given is .Null { return "\u{1b}" }
+    let number = given.as_u64()
+    let words = given.as_str() ?? ""
+    match question.kind {
+        .Text => "$CLEAR_KEY${if number is .Some(n) { TYPED_WORDS[n % TYPED_WORDS.len].clone() } else { words }}$ENTER_KEY",
+        .Many => {
+            let keys = ""
+            for i in 0..question.choices.len() {
+                let choice = question.choices[i]
+                let wanted = if number is .Some(n) { (n >> i) % 2 == 1 } else { words.split(",").contains(choice.label) }
+                keys.push("${if wanted != choice.ticked { " " } else { "" }}$DOWN_KEY")
+            }
+            "$keys$ENTER_KEY"
+        },
+        .Select | .Confirm => {
+            let open: Vec<u64> = []
+            for i in 0..question.choices.len() { if !question.choices[i].disabled && !leads_to_gap(question.choices[i].label) { open.push(i) } }
+            let picked: Option<u64> = if number is .Some(n) { .Some(open[n % open.len()]) } else { .None }
+            for i in 0..question.choices.len() { if words == "=${question.choices[i].label}" { picked = .Some(i) } }
+            if number is .None { for i in open { if picked is .None && question.choices[i].label.starts_with(words) { picked = .Some(i) } } }
+            let .Some(target) = picked else { return "\u{1b}" }
+            let keys = ""
+            let at = question.at
+            while at != target {
+                at = (at + 1) % question.choices.len()
+                if !question.choices[at].disabled { keys.push(DOWN_KEY) }
+            }
+            "$keys$ENTER_KEY"
+        },
+    }
+}

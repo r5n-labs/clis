@@ -1,0 +1,94 @@
+namespace ariadne
+
+/// What a list leaves free beside its longest label.
+priv const LABEL_MARGIN: u64 = 6
+/// The part of the terminal that a label may take when a hint stands beside it.
+priv const LABEL_SHARE: u64 = 2
+priv const LABEL_ELLIPSIS: str = "…"
+/// The kinds in the order in which the browser lists them.
+priv const KIND_ORDER: [KnowledgeKind; 5] = [.Constraint, .Decision, .Gotcha, .Pattern, .Fact]
+
+/// `visible` of browse-format.ts: `text` on one line, with an escape for each character that nobody sees.
+priv fn visible_text(text: str) -> str {
+    let out = std.text.with_capacity(text.len())
+    let blank = false
+    for c in escape_hidden(text).chars() {
+        let breaks = c == '\t' || c == '\n'
+        if !breaks { out.push_scalar(c) } else if !blank { out.push(" ") }
+        blank = breaks
+    }
+    out
+}
+
+/// `option`: a choice with `label`, cut to the terminal, and `hint` when it is not empty.
+priv fn browse_choice(label: str, hint: str, disabled: bool) -> clikit.Choice needs { clikit.Console } {
+    let (_, columns) = clikit.Console.size()
+    let room = if hint.is_empty() { columns - std.num.min(columns, LABEL_MARGIN) } else { columns / LABEL_SHARE }
+    clikit.Choice { label: cut_label(visible_text(label), room), hint: visible_text(hint), disabled }
+}
+
+/// `label` in `room` cells, with an ellipsis at the end when something is missing. A wide character that
+/// starts in front of the ellipsis stays, as in TypeScript, so such a label takes a cell more.
+priv fn cut_label(label: str, room: u64) -> str {
+    if std.text.str_width(label) <= room { return label.clone() }
+    let at: u64 = 0
+    let cells: u64 = 0
+    while at < label.len() && cells + 1 < room {
+        let next = std.text.next_grapheme(label, at)
+        cells += std.text.grapheme_width(label[at..next])
+        at = next
+    }
+    "${label[..at]}$LABEL_ELLIPSIS"
+}
+
+/// `byEntryOrder`: the active ones first, then by kind, the newest first.
+priv fn by_entry_order(left: KnowledgeEntry, right: KnowledgeEntry) -> std.Ordering {
+    if left.status != right.status { return if left.status is .Active { .Less } else { .Greater } }
+    if left.kind != right.kind { return kind_rank(left.kind).cmp(kind_rank(right.kind)) }
+    if left.created != right.created { return utf16_cmp(right.created, left.created) }
+    utf16_cmp(left.id, right.id)
+}
+
+priv fn kind_rank(kind: KnowledgeKind) -> u64 {
+    for i in 0..KIND_ORDER.len { if KIND_ORDER[i] == kind { return i } }
+    KIND_ORDER.len
+}
+
+/// `entryOption`: `entry` with what the browser says about it behind `prefix`.
+priv fn entry_choice(entry: KnowledgeEntry, prefix: str) -> clikit.Choice needs { clikit.Console } {
+    let imported = if entry.sources.any({ source => is_imported_source(source) }) { IMPORTED_MARK } else { "" }
+    let label = "${name_of(KNOWLEDGE_KINDS, entry.kind)} ${entry.id}$imported: ${first_line_of(entry.text)}"
+    let mark = LOCAL_MARK.trim()
+    let tier = if is_local_id(entry.id) { mark[1..mark.len() - 1].clone() } else { "committed" }
+    let scope = if entry.scope.is_empty() { "all paths" } else { std.text.join(entry.scope, ", ") }
+    browse_choice(label, "$prefix${name_of(KNOWLEDGE_STATUSES, entry.status)}, $tier, scope $scope, from ${listed_or_none(entry.sources)}", false)
+}
+
+/// `snapshotOption`.
+priv fn snapshot_choice(entry: SnapshotEntry) -> clikit.Choice needs { clikit.Console } {
+    let hint = match entry.work {
+        .Restore { restores, .. } => "restore of $restores",
+        .Save { trigger, reason, plan } => {
+            let why = if reason is .Some(given) { ", $given" } else { "" }
+            "save ${name_of(SNAPSHOT_TRIGGERS, trigger)}, ${plan.record.stage_name ?? NOTHING_LISTED} (${name_of(TASK_STATUSES, plan.record.status)})$why"
+        },
+    }
+    browse_choice("${entry.id}  ${entry.task}", hint, false)
+}
+
+/// `filterSummary`: what `filter` and `all` let through.
+priv fn filter_summary(filter: EntryFilter, all: bool) -> str {
+    let parts: Vec<str> = []
+    if !filter.kinds.is_empty() { parts.push("kinds ${kind_list(filter.kinds)}") }
+    if all { parts.push("active and archived") }
+    if filter.tier is .Some(tier) { parts.push("${name_of(TIERS, tier)} only") }
+    if filter.task is .Some(task) { parts.push("from $task") }
+    if !filter.paths.is_empty() { parts.push("paths ${std.text.join(filter.paths, ", ")}") }
+    if parts.is_empty() { NOTHING_LISTED.clone() } else { std.text.join(parts, "; ") }
+}
+
+priv fn kind_list(kinds: [KnowledgeKind]) -> str {
+    let names: Vec<str> = []
+    for kind in kinds { names.push(name_of(KNOWLEDGE_KINDS, kind)) }
+    std.text.join(names, ", ")
+}

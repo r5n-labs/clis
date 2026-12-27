@@ -1,0 +1,733 @@
+=== lines
+["ari",{},"memory","--sleep"]
+ok {"code":0,"err":"","out":"Pruned journals: none\nArchived entries: none\nActive knowledge: 0 of 60000 bytes\nCandidates: 0 merge clusters, 0 unpromoted notes, 0 overlapping decision pairs\nLedger entry: none, nothing changed\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--json"]
+ok {"code":0,"err":"","out":"{\n  \"activeBytes\": 0,\n  \"archived\": [],\n  \"candidates\": {\n    \"clusters\": [],\n    \"decisions\": [],\n    \"notes\": []\n  },\n  \"maxBytes\": 60000,\n  \"pruned\": [],\n  \"ledger\": null\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--if-due"]
+ok {"code":0,"err":"","out":"Sleep is not due: no journals of done tasks, 0 of 60000 bytes of active knowledge, no stale entries, no candidates\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--if-due","--json"]
+ok {"code":0,"err":"","out":"{\n  \"due\": {\n    \"activeBytes\": 0,\n    \"candidates\": {\n      \"clusters\": 0,\n      \"decisions\": 0,\n      \"notes\": 0\n    },\n    \"due\": false,\n    \"journaled\": [],\n    \"maxBytes\": 60000,\n    \"reasons\": [],\n    \"stale\": 0\n  },\n  \"sleep\": null\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--undo"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--undo","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Every 'ari memory --sleep' pass that changed something and every '--apply' writes an entry under <git-path>/ari/sleep/, which keeps the newest 200; an 'ari note --supersedes' entry is undone only by the ledger id that the note printed","message":"The sleep ledger has no entry that changed knowledge and is not undone yet"}}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/builds-use-bun.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+.ari/knowledge/builds-use-bun.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+["put",".ari/knowledge/profile-rule.md","---\nkind: \"constraint\"\nscope: [\"src/app/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nProfile resolution stays synchronous.\nAlways.\n"]
+ok nothing
+.ari/knowledge/profile-rule.md open "---\nkind: \"constraint\"\nscope: [\"src/app/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nProfile resolution stays synchronous.\nAlways.\n"
+["put",".ari/knowledge/rule-imported.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"a-task\", \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"]
+ok nothing
+.ari/knowledge/rule-imported.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"a-task\", \"claude-memory:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nNever publish by hand.\n"
+["put",".ari/knowledge/search.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nAn entry called search.\n"]
+ok nothing
+.ari/knowledge/search.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nAn entry called search.\n"
+["put",".ari/knowledge/retry.md","---\nkind: \"pattern\"\nscope: [\"src/a/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nRetry the a side.\n"]
+ok nothing
+.ari/knowledge/retry.md open "---\nkind: \"pattern\"\nscope: [\"src/a/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nRetry the a side.\n"
+["put",".ari/knowledge/retry-b.md","---\nkind: \"pattern\"\nscope: [\"src/b/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nRetry the b side.\n"]
+ok nothing
+.ari/knowledge/retry-b.md open "---\nkind: \"pattern\"\nscope: [\"src/b/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nRetry the b side.\n"
+["put",".ari/knowledge/cache.md","---\nkind: \"gotcha\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe cache goes stale.\n"]
+ok nothing
+.ari/knowledge/cache.md open "---\nkind: \"gotcha\"\nscope: [\"docs/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe cache goes stale.\n"
+["put",".ari/knowledge/store.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe store is a directory.\n"]
+ok nothing
+.ari/knowledge/store.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nThe store is a directory.\n"
+["put","src/a/one.ts","1"]
+ok nothing
+["put","src/app/main.ts","m"]
+ok nothing
+["put","docs/guide.md","g"]
+ok nothing
+docs/guide.md open "g"
+["put","README.md","r"]
+ok nothing
+["put",".ari/knowledge/old-fact.md","---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds once used make.\n"]
+ok nothing
+.ari/knowledge/old-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds once used make.\n"
+["put",".ari/knowledge/task-fact.md","---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\", \"other\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nLearned in a task.\n"]
+ok nothing
+.ari/knowledge/task-fact.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\", \"other\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nLearned in a task.\n"
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["put",".ari/tasks/guarded.md","---\ntitle: \"Task guarded\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/guarded.md open "---\ntitle: \"Task guarded\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/guarded.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[\"builds-use-bun\",\"old-fact\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/guarded.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[\"builds-use-bun\",\"old-fact\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+.ari/knowledge/builds-use-bun-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+["ari",{},"memory","--sleep","--if-due","--dry-run"]
+ok {"code":0,"err":"","out":"Sleep is due: stale, candidates\nDry run: nothing was written\nPruned journals: none\nArchived entries:\n  builds-use-bun-too (duplicate of builds-use-bun)\nActive knowledge: 212 of 60000 bytes\nCandidates: 1 merge clusters, 0 unpromoted notes, 0 overlapping decision pairs\n  merge? retry, retry-b (similarity 0.941; differs in scope)\narchived builds-use-bun-too (duplicate by builds-use-bun)\n  -status: \"active\"\n  +status: \"archived\"\n  -supersededBy: null\n  +supersededBy: \"builds-use-bun\"\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--if-due","--dry-run","--json"]
+ok {"code":0,"err":"","out":"{\n  \"due\": {\n    \"activeBytes\": 236,\n    \"candidates\": {\n      \"clusters\": 2,\n      \"decisions\": 0,\n      \"notes\": 0\n    },\n    \"due\": true,\n    \"journaled\": [],\n    \"maxBytes\": 60000,\n    \"reasons\": [\n      \"stale\",\n      \"candidates\"\n    ],\n    \"stale\": 1\n  },\n  \"sleep\": {\n    \"activeBytes\": 212,\n    \"archived\": [\n      {\n        \"id\": \"builds-use-bun-too\",\n        \"reason\": \"duplicate\",\n        \"supersededBy\": \"builds-use-bun\"\n      }\n    ],\n    \"candidates\": {\n      \"clusters\": [\n        {\n          \"ids\": [\n            \"retry\",\n            \"retry-b\"\n          ],\n          \"similarity\": 0.941,\n          \"differences\": [\n            \"scope\"\n          ]\n        }\n      ],\n      \"decisions\": [],\n      \"notes\": []\n    },\n    \"maxBytes\": 60000,\n    \"pruned\": [],\n    \"changes\": [\n      {\n        \"change\": \"archived\",\n        \"diff\": [\n          \"-status: \\\"active\\\"\",\n          \"+status: \\\"archived\\\"\",\n          \"-supersededBy: null\",\n          \"+supersededBy: \\\"builds-use-bun\\\"\"\n        ],\n        \"id\": \"builds-use-bun-too\",\n        \"reason\": \"duplicate\",\n        \"supersededBy\": \"builds-use-bun\"\n      }\n    ],\n    \"dryRun\": true\n  }\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+["ari",{},"memory","--sleep","--if-due"]
+ok {"code":0,"err":"","out":"Sleep is due: stale, candidates\nPruned journals: none\nArchived entries:\n  builds-use-bun-too (duplicate of builds-use-bun)\nActive knowledge: 212 of 60000 bytes\nCandidates: 1 merge clusters, 0 unpromoted notes, 0 overlapping decision pairs\n  merge? retry, retry-b (similarity 0.941; differs in scope)\nLedger entry: 20260105T100000000Z\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/builds-use-bun-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-use-bun-too\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBuilds use bun, not npm.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"658c777e4f0a8fa8d152fde4e3e5399749ed75dfa82e6fa7fae061be8a66b163\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"b522b5394cf270497fbe182ba7b94327756eed2fde8cd0f56b5a502d251346c2\",\n      \"supersededBy\": \"builds-use-bun\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["ari",{},"memory","--sleep","--if-due","--json"]
+ok {"code":0,"err":"","out":"{\n  \"due\": {\n    \"activeBytes\": 212,\n    \"candidates\": {\n      \"clusters\": 1,\n      \"decisions\": 0,\n      \"notes\": 0\n    },\n    \"due\": true,\n    \"journaled\": [],\n    \"maxBytes\": 60000,\n    \"reasons\": [\n      \"candidates\"\n    ],\n    \"stale\": 0\n  },\n  \"sleep\": {\n    \"activeBytes\": 212,\n    \"archived\": [],\n    \"candidates\": {\n      \"clusters\": [\n        {\n          \"ids\": [\n            \"retry\",\n            \"retry-b\"\n          ],\n          \"similarity\": 0.941,\n          \"differences\": [\n            \"scope\"\n          ]\n        }\n      ],\n      \"decisions\": [],\n      \"notes\": []\n    },\n    \"maxBytes\": 60000,\n    \"pruned\": [],\n    \"ledger\": null\n  }\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+.ari/knowledge/builds-use-bun-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+["ari",{},"memory","--sleep","--dry-run"]
+ok {"code":0,"err":"","out":"Dry run: nothing was written\nPruned journals: none\nArchived entries:\n  builds-use-bun-too (duplicate of builds-use-bun)\nActive knowledge: 212 of 60000 bytes\nCandidates: 1 merge clusters, 0 unpromoted notes, 0 overlapping decision pairs\n  merge? retry, retry-b (similarity 0.941; differs in scope)\narchived builds-use-bun-too (duplicate by builds-use-bun)\n  -status: \"active\"\n  +status: \"archived\"\n  -supersededBy: null\n  +supersededBy: \"builds-use-bun\"\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--dry-run","--json"]
+ok {"code":0,"err":"","out":"{\n  \"activeBytes\": 212,\n  \"archived\": [\n    {\n      \"id\": \"builds-use-bun-too\",\n      \"reason\": \"duplicate\",\n      \"supersededBy\": \"builds-use-bun\"\n    }\n  ],\n  \"candidates\": {\n    \"clusters\": [\n      {\n        \"ids\": [\n          \"retry\",\n          \"retry-b\"\n        ],\n        \"similarity\": 0.941,\n        \"differences\": [\n          \"scope\"\n        ]\n      }\n    ],\n    \"decisions\": [],\n    \"notes\": []\n  },\n  \"maxBytes\": 60000,\n  \"pruned\": [],\n  \"changes\": [\n    {\n      \"change\": \"archived\",\n      \"diff\": [\n        \"-status: \\\"active\\\"\",\n        \"+status: \\\"archived\\\"\",\n        \"-supersededBy: null\",\n        \"+supersededBy: \\\"builds-use-bun\\\"\"\n      ],\n      \"id\": \"builds-use-bun-too\",\n      \"reason\": \"duplicate\",\n      \"supersededBy\": \"builds-use-bun\"\n    }\n  ],\n  \"dryRun\": true\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+["ari",{},"memory","--sleep"]
+ok {"code":0,"err":"","out":"Pruned journals: none\nArchived entries:\n  builds-use-bun-too (duplicate of builds-use-bun)\nActive knowledge: 212 of 60000 bytes\nCandidates: 1 merge clusters, 0 unpromoted notes, 0 overlapping decision pairs\n  merge? retry, retry-b (similarity 0.941; differs in scope)\nLedger entry: 20260105T100000000Z-2\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/builds-use-bun-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+.git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-use-bun-too\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBuilds use bun, not npm.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"658c777e4f0a8fa8d152fde4e3e5399749ed75dfa82e6fa7fae061be8a66b163\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"b522b5394cf270497fbe182ba7b94327756eed2fde8cd0f56b5a502d251346c2\",\n      \"supersededBy\": \"builds-use-bun\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["ari",{},"memory","--sleep","--json"]
+ok {"code":0,"err":"","out":"{\n  \"activeBytes\": 212,\n  \"archived\": [],\n  \"candidates\": {\n    \"clusters\": [\n      {\n        \"ids\": [\n          \"retry\",\n          \"retry-b\"\n        ],\n        \"similarity\": 0.941,\n        \"differences\": [\n          \"scope\"\n        ]\n      }\n    ],\n    \"decisions\": [],\n    \"notes\": []\n  },\n  \"maxBytes\": 60000,\n  \"pruned\": [],\n  \"ledger\": null\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+.ari/knowledge/builds-use-bun-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+["ari",{},"memory","--sleep","--if-due"]
+ok {"code":0,"err":"","out":"Sleep is due: stale, candidates\nPruned journals: none\nArchived entries:\n  builds-use-bun-too (duplicate of builds-use-bun)\nActive knowledge: 212 of 60000 bytes\nCandidates: 1 merge clusters, 0 unpromoted notes, 0 overlapping decision pairs\n  merge? retry, retry-b (similarity 0.941; differs in scope)\nLedger entry: 20260105T100000000Z-3\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/builds-use-bun-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+.git/ari/sleep/20260105T100000000Z-3.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-use-bun-too\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBuilds use bun, not npm.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"658c777e4f0a8fa8d152fde4e3e5399749ed75dfa82e6fa7fae061be8a66b163\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"b522b5394cf270497fbe182ba7b94327756eed2fde8cd0f56b5a502d251346c2\",\n      \"supersededBy\": \"builds-use-bun\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-3\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["ari",{},"memory","--sleep","--if-due","--json"]
+ok {"code":0,"err":"","out":"{\n  \"due\": {\n    \"activeBytes\": 212,\n    \"candidates\": {\n      \"clusters\": 1,\n      \"decisions\": 0,\n      \"notes\": 0\n    },\n    \"due\": true,\n    \"journaled\": [],\n    \"maxBytes\": 60000,\n    \"reasons\": [\n      \"candidates\"\n    ],\n    \"stale\": 0\n  },\n  \"sleep\": {\n    \"activeBytes\": 212,\n    \"archived\": [],\n    \"candidates\": {\n      \"clusters\": [\n        {\n          \"ids\": [\n            \"retry\",\n            \"retry-b\"\n          ],\n          \"similarity\": 0.941,\n          \"differences\": [\n            \"scope\"\n          ]\n        }\n      ],\n      \"decisions\": [],\n      \"notes\": []\n    },\n    \"maxBytes\": 60000,\n    \"pruned\": [],\n    \"ledger\": null\n  }\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+.ari/knowledge/builds-use-bun-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+["ari",{},"memory","--sleep","--undo","--dry-run"]
+ok {"code":0,"err":"","out":"Dry run: nothing was written\nUndoing sleep entry 20260105T100000000Z-3\nRestored: none\nRemoved: none\nReopened notes: none\n"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--undo","--dry-run","--json"]
+ok {"code":0,"err":"","out":"{\n  \"journalsNotRestored\": [],\n  \"removed\": [],\n  \"restored\": [],\n  \"undoes\": \"20260105T100000000Z-3\",\n  \"unpromoted\": [],\n  \"dryRun\": true\n}\n"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+["ari",{},"memory","--sleep","--undo"]
+ok {"code":0,"err":"","out":"Undoing sleep entry 20260105T100000000Z-3\nRestored: none\nRemoved: none\nReopened notes: none\nLedger entry: 20260105T100000000Z-4\n"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/sleep/20260105T100000000Z-4.json private "{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"id\": \"20260105T100000000Z-4\",\n  \"kind\": \"undo\",\n  \"removed\": [],\n  \"restored\": [],\n  \"undoes\": \"20260105T100000000Z-3\",\n  \"unpromoted\": [],\n  \"version\": 1\n}\n"
+["ari",{},"memory","--sleep","--undo","--json"]
+ok {"code":0,"err":"","out":"{\n  \"journalsNotRestored\": [],\n  \"removed\": [],\n  \"restored\": [],\n  \"undoes\": \"20260105T100000000Z-2\",\n  \"unpromoted\": [],\n  \"ledger\": \"20260105T100000000Z-5\"\n}\n"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/sleep/20260105T100000000Z-5.json private "{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"id\": \"20260105T100000000Z-5\",\n  \"kind\": \"undo\",\n  \"removed\": [],\n  \"restored\": [],\n  \"undoes\": \"20260105T100000000Z-2\",\n  \"unpromoted\": [],\n  \"version\": 1\n}\n"
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+["ari",{},"memory","--sleep","--undo"]
+ok {"code":0,"err":"","out":"Undoing sleep entry 20260105T100000000Z\nRestored: none\nRemoved: none\nReopened notes: none\nLedger entry: 20260105T100000000Z-6\n"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/sleep/20260105T100000000Z-6.json private "{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"id\": \"20260105T100000000Z-6\",\n  \"kind\": \"undo\",\n  \"removed\": [],\n  \"restored\": [],\n  \"undoes\": \"20260105T100000000Z\",\n  \"unpromoted\": [],\n  \"version\": 1\n}\n"
+["ari",{},"memory","--sleep","--undo","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Every 'ari memory --sleep' pass that changed something and every '--apply' writes an entry under <git-path>/ari/sleep/, which keeps the newest 200; an 'ari note --supersedes' entry is undone only by the ledger id that the note printed","message":"The sleep ledger has no entry that changed knowledge and is not undone yet"}}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+["ari",{},"memory","--sleep","--undo","20190101T000000000Z"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--undo","20190101T000000000Z","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Known entries: 20260105T100000000Z, 20260105T100000000Z-2, 20260105T100000000Z-3, 20260105T100000000Z-4, 20260105T100000000Z-5, 20260105T100000000Z-6","message":"The sleep ledger has no entry \"20190101T000000000Z\""}}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+["ari",{},"memory","--sleep","--undo","nonsense"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--undo","nonsense","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Known entries: 20260105T100000000Z, 20260105T100000000Z-2, 20260105T100000000Z-3, 20260105T100000000Z-4, 20260105T100000000Z-5, 20260105T100000000Z-6","message":"The sleep ledger has no entry \"nonsense\""}}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+["ari",{},"memory","--sleep","--apply","none.json"]
+ok {"code":1,"out":""}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.git/ari/local/locks private directory
+["ari",{},"memory","--sleep","--apply","none.json","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the proposal file, then run 'ari memory --sleep --apply <file>' again","message":"The proposal file <root>/none.json does not exist"}}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+["ari",{},"memory","--sleep","--apply",""]
+ok {"code":2,"out":""}
+["ari",{},"memory","--sleep","--apply","","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Run 'ari memory --sleep [--dry-run] [--if-due | --apply <file> [--force] | --undo [<ledger-id>]]'","message":"--apply needs a proposal file"}}
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+["ari",{},"memory","--sleep","--apply","p.json","--undo"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--sleep","--apply","p.json","--undo","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Run 'ari memory --sleep --undo [<ledger-id>]'","message":"--undo cannot be combined with --apply"}}
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+["ari",{},"memory","--sleep","--apply","p.json","--if-due"]
+ok {"code":2,"out":""}
+["ari",{},"memory","--sleep","--apply","p.json","--if-due","--json"]
+ok {"code":2,"failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Run 'ari memory --sleep --if-due' or --apply alone","message":"--if-due cannot be combined with --apply"}}
+["remove",".git/ari/sleep"]
+ok nothing
+gone .git/ari/sleep/20260105T100000000Z-2.json
+gone .git/ari/sleep/20260105T100000000Z-3.json
+gone .git/ari/sleep/20260105T100000000Z-4.json
+gone .git/ari/sleep/20260105T100000000Z-5.json
+gone .git/ari/sleep/20260105T100000000Z-6.json
+gone .git/ari/sleep/20260105T100000000Z.json
+["sh","mkdir -p .git/ari/sleep/20190101T000000000Z.json/x; for i in $(seq 1 200); do echo x >.git/ari/sleep/20200101T000000000Z-$i.json; done"]
+ok nothing
+.git/ari/sleep/20190101T000000000Z.json open directory
+.git/ari/sleep/20190101T000000000Z.json/x open directory
+.git/ari/sleep/20200101T000000000Z-1.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-10.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-100.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-101.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-102.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-103.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-104.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-105.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-106.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-107.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-108.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-109.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-11.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-110.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-111.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-112.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-113.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-114.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-115.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-116.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-117.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-118.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-119.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-12.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-120.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-121.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-122.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-123.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-124.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-125.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-126.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-127.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-128.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-129.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-13.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-130.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-131.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-132.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-133.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-134.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-135.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-136.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-137.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-138.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-139.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-14.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-140.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-141.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-142.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-143.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-144.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-145.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-146.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-147.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-148.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-149.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-15.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-150.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-151.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-152.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-153.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-154.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-155.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-156.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-157.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-158.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-159.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-16.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-160.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-161.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-162.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-163.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-164.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-165.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-166.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-167.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-168.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-169.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-17.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-170.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-171.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-172.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-173.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-174.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-175.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-176.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-177.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-178.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-179.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-18.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-180.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-181.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-182.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-183.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-184.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-185.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-186.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-187.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-188.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-189.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-19.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-190.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-191.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-192.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-193.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-194.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-195.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-196.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-197.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-198.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-199.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-2.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-20.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-200.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-21.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-22.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-23.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-24.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-25.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-26.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-27.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-28.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-29.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-3.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-30.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-31.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-32.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-33.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-34.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-35.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-36.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-37.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-38.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-39.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-4.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-40.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-41.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-42.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-43.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-44.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-45.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-46.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-47.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-48.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-49.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-5.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-50.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-51.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-52.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-53.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-54.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-55.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-56.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-57.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-58.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-59.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-6.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-60.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-61.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-62.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-63.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-64.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-65.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-66.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-67.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-68.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-69.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-7.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-70.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-71.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-72.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-73.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-74.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-75.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-76.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-77.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-78.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-79.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-8.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-80.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-81.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-82.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-83.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-84.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-85.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-86.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-87.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-88.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-89.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-9.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-90.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-91.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-92.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-93.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-94.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-95.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-96.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-97.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-98.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-99.json open "x\n"
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+["ari",{},"memory","--sleep"]
+ok {"code":0,"err":"ari could not delete the old sleep ledger entry <root>/.git/ari/sleep/20190101T000000000Z.json (Path is a directory: rm returned EISDIR (is a directory) <root>/.git/ari/sleep/20190101T000000000Z.json)\n","out":"Pruned journals: none\nArchived entries:\n  builds-use-bun-too (duplicate of builds-use-bun)\nActive knowledge: 212 of 60000 bytes\nCandidates: 1 merge clusters, 0 unpromoted notes, 0 overlapping decision pairs\n  merge? retry, retry-b (similarity 0.941; differs in scope)\nLedger entry: 20260105T100000000Z\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+gone .git/ari/sleep/20200101T000000000Z-1.json
+.ari/knowledge/builds-use-bun-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-use-bun-too\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBuilds use bun, not npm.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"658c777e4f0a8fa8d152fde4e3e5399749ed75dfa82e6fa7fae061be8a66b163\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"b522b5394cf270497fbe182ba7b94327756eed2fde8cd0f56b5a502d251346c2\",\n      \"supersededBy\": \"builds-use-bun\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["sh","mkdir -p .git/ari/sleep/20190101T000000000Z.json/x; for i in $(seq 1 200); do echo x >.git/ari/sleep/20200101T000000000Z-$i.json; done"]
+ok nothing
+.git/ari/sleep/20200101T000000000Z-1.json open "x\n"
+["put",".ari/knowledge/builds-use-bun-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+.ari/knowledge/builds-use-bun-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+["ari",{},"memory","--sleep","--json"]
+ok {"code":0,"err":"ari could not delete the old sleep ledger entry <root>/.git/ari/sleep/20190101T000000000Z.json (Path is a directory: rm returned EISDIR (is a directory) <root>/.git/ari/sleep/20190101T000000000Z.json)\n","out":"{\n  \"activeBytes\": 212,\n  \"archived\": [\n    {\n      \"id\": \"builds-use-bun-too\",\n      \"reason\": \"duplicate\",\n      \"supersededBy\": \"builds-use-bun\"\n    }\n  ],\n  \"candidates\": {\n    \"clusters\": [\n      {\n        \"ids\": [\n          \"retry\",\n          \"retry-b\"\n        ],\n        \"similarity\": 0.941,\n        \"differences\": [\n          \"scope\"\n        ]\n      }\n    ],\n    \"decisions\": [],\n    \"notes\": []\n  },\n  \"maxBytes\": 60000,\n  \"pruned\": [],\n  \"ledger\": \"20260105T100000000Z-2\",\n  \"warnings\": [\n    \"ari could not delete the old sleep ledger entry <root>/.git/ari/sleep/20190101T000000000Z.json (Path is a directory: rm returned EISDIR (is a directory) <root>/.git/ari/sleep/20190101T000000000Z.json)\"\n  ]\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+gone .git/ari/sleep/20200101T000000000Z-1.json
+gone .git/ari/sleep/20200101T000000000Z-2.json
+.ari/knowledge/builds-use-bun-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+.git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-use-bun-too\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBuilds use bun, not npm.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"658c777e4f0a8fa8d152fde4e3e5399749ed75dfa82e6fa7fae061be8a66b163\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"b522b5394cf270497fbe182ba7b94327756eed2fde8cd0f56b5a502d251346c2\",\n      \"supersededBy\": \"builds-use-bun\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["sh","mkdir -p .git/ari/sleep/20190101T000000000Z.json/x; for i in $(seq 1 200); do echo x >.git/ari/sleep/20200101T000000000Z-$i.json; done"]
+ok nothing
+.git/ari/sleep/20200101T000000000Z-1.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-2.json open "x\n"
+["ari",{},"memory","--sleep","--undo"]
+ok {"code":1,"out":""}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["sh","mkdir -p .git/ari/sleep/20190101T000000000Z.json/x; for i in $(seq 1 200); do echo x >.git/ari/sleep/20200101T000000000Z-$i.json; done"]
+ok nothing
+["ari",{},"note","--global","--supersedes","store","--force","The store is a file."]
+ok {"code":0,"err":"ari could not delete the old sleep ledger entry <root>/.git/ari/sleep/20190101T000000000Z.json (Path is a directory: rm returned EISDIR (is a directory) <root>/.git/ari/sleep/20190101T000000000Z.json)\n","out":"Added decision the-store-is-a-file to .ari/knowledge; it supersedes store, now archived. Undo both with 'ari memory --sleep --undo 20260105T100000000Z-3'\n"}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+gone .git/ari/sleep/20200101T000000000Z-1.json
+gone .git/ari/sleep/20200101T000000000Z-2.json
+gone .git/ari/sleep/20200101T000000000Z-3.json
+.ari/knowledge/store.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"the-store-is-a-file\"\ncreated: \"2026-01-01\"\n---\nThe store is a directory.\n"
+.ari/knowledge/the-store-is-a-file.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"store\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe store is a file.\n"
+.git/ari/sleep/20260105T100000000Z-3.json private "{\n  \"archived\": [\n    {\n      \"id\": \"store\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"decision\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nThe store is a directory.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"ab16961c1bba06b21b90ab5823e385644cebd7d0b440860b7ce36835e3546dcc\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"18b6d948d2f1978deea9b2675b66cf0af761257e22a3cdf61ec364762fcf6767\",\n      \"supersededBy\": \"the-store-is-a-file\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"the-store-is-a-file\",\n      \"kind\": \"decision\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"store\"\n      ],\n      \"sha256\": \"b9d22643a8d56b528309f3439cddfb615a9f1a98acb763f6151ad5df8bec3aef\",\n      \"task\": null\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z-3\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes store\",\n  \"version\": 1\n}\n"
+["sh","mkdir -p .git/ari/sleep/20190101T000000000Z.json/x; for i in $(seq 1 200); do echo x >.git/ari/sleep/20200101T000000000Z-$i.json; done"]
+ok nothing
+.git/ari/sleep/20200101T000000000Z-1.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-2.json open "x\n"
+.git/ari/sleep/20200101T000000000Z-3.json open "x\n"
+["ari",{},"note","--global","--supersedes","the-store-is-a-file","--force","The store is gone.","--json"]
+ok {"code":0,"err":"ari could not delete the old sleep ledger entry <root>/.git/ari/sleep/20190101T000000000Z.json (Path is a directory: rm returned EISDIR (is a directory) <root>/.git/ari/sleep/20190101T000000000Z.json)\n","out":"{\n  \"target\": \"knowledge\",\n  \"entry\": {\n    \"created\": \"2026-01-05\",\n    \"id\": \"the-store-is-gone\",\n    \"kind\": \"decision\",\n    \"scope\": [],\n    \"sources\": [],\n    \"status\": \"active\",\n    \"supersededBy\": null,\n    \"supersedes\": [\n      \"the-store-is-a-file\"\n    ],\n    \"text\": \"The store is gone.\"\n  },\n  \"ledger\": \"20260105T100000000Z-4\",\n  \"superseded\": [\n    {\n      \"id\": \"the-store-is-a-file\",\n      \"supersededBy\": \"the-store-is-gone\"\n    }\n  ],\n  \"warnings\": [\n    \"ari could not delete the old sleep ledger entry <root>/.git/ari/sleep/20190101T000000000Z.json (Path is a directory: rm returned EISDIR (is a directory) <root>/.git/ari/sleep/20190101T000000000Z.json)\"\n  ]\n}\n"}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+gone .git/ari/sleep/20200101T000000000Z-1.json
+gone .git/ari/sleep/20200101T000000000Z-2.json
+gone .git/ari/sleep/20200101T000000000Z-3.json
+gone .git/ari/sleep/20200101T000000000Z-4.json
+.ari/knowledge/the-store-is-a-file.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: [\"store\"]\nsupersededBy: \"the-store-is-gone\"\ncreated: \"2026-01-05\"\n---\nThe store is a file.\n"
+.ari/knowledge/the-store-is-gone.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: [\"the-store-is-a-file\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe store is gone.\n"
+.git/ari/sleep/20260105T100000000Z-4.json private "{\n  \"archived\": [\n    {\n      \"id\": \"the-store-is-a-file\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"decision\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: [\\\"store\\\"]\\nsupersededBy: null\\ncreated: \\\"2026-01-05\\\"\\n---\\nThe store is a file.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"b9d22643a8d56b528309f3439cddfb615a9f1a98acb763f6151ad5df8bec3aef\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"fd7df47f4c32cb6b63866b0dea42b625d0f18e6b5459f729b404d301a2743a97\",\n      \"supersededBy\": \"the-store-is-gone\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"the-store-is-gone\",\n      \"kind\": \"decision\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"the-store-is-a-file\"\n      ],\n      \"sha256\": \"1d16018d33023d20b2e888c248c479ff3b73d11d2c6e214294ffe69d753052b6\",\n      \"task\": null\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z-4\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes the-store-is-a-file\",\n  \"version\": 1\n}\n"
+["remove",".git/ari/sleep"]
+ok nothing
+gone .git/ari/sleep/20190101T000000000Z.json
+gone .git/ari/sleep/20190101T000000000Z.json/x
+gone .git/ari/sleep/20200101T000000000Z-10.json
+gone .git/ari/sleep/20200101T000000000Z-100.json
+gone .git/ari/sleep/20200101T000000000Z-101.json
+gone .git/ari/sleep/20200101T000000000Z-102.json
+gone .git/ari/sleep/20200101T000000000Z-103.json
+gone .git/ari/sleep/20200101T000000000Z-104.json
+gone .git/ari/sleep/20200101T000000000Z-105.json
+gone .git/ari/sleep/20200101T000000000Z-106.json
+gone .git/ari/sleep/20200101T000000000Z-107.json
+gone .git/ari/sleep/20200101T000000000Z-108.json
+gone .git/ari/sleep/20200101T000000000Z-109.json
+gone .git/ari/sleep/20200101T000000000Z-11.json
+gone .git/ari/sleep/20200101T000000000Z-110.json
+gone .git/ari/sleep/20200101T000000000Z-111.json
+gone .git/ari/sleep/20200101T000000000Z-112.json
+gone .git/ari/sleep/20200101T000000000Z-113.json
+gone .git/ari/sleep/20200101T000000000Z-114.json
+gone .git/ari/sleep/20200101T000000000Z-115.json
+gone .git/ari/sleep/20200101T000000000Z-116.json
+gone .git/ari/sleep/20200101T000000000Z-117.json
+gone .git/ari/sleep/20200101T000000000Z-118.json
+gone .git/ari/sleep/20200101T000000000Z-119.json
+gone .git/ari/sleep/20200101T000000000Z-12.json
+gone .git/ari/sleep/20200101T000000000Z-120.json
+gone .git/ari/sleep/20200101T000000000Z-121.json
+gone .git/ari/sleep/20200101T000000000Z-122.json
+gone .git/ari/sleep/20200101T000000000Z-123.json
+gone .git/ari/sleep/20200101T000000000Z-124.json
+gone .git/ari/sleep/20200101T000000000Z-125.json
+gone .git/ari/sleep/20200101T000000000Z-126.json
+gone .git/ari/sleep/20200101T000000000Z-127.json
+gone .git/ari/sleep/20200101T000000000Z-128.json
+gone .git/ari/sleep/20200101T000000000Z-129.json
+gone .git/ari/sleep/20200101T000000000Z-13.json
+gone .git/ari/sleep/20200101T000000000Z-130.json
+gone .git/ari/sleep/20200101T000000000Z-131.json
+gone .git/ari/sleep/20200101T000000000Z-132.json
+gone .git/ari/sleep/20200101T000000000Z-133.json
+gone .git/ari/sleep/20200101T000000000Z-134.json
+gone .git/ari/sleep/20200101T000000000Z-135.json
+gone .git/ari/sleep/20200101T000000000Z-136.json
+gone .git/ari/sleep/20200101T000000000Z-137.json
+gone .git/ari/sleep/20200101T000000000Z-138.json
+gone .git/ari/sleep/20200101T000000000Z-139.json
+gone .git/ari/sleep/20200101T000000000Z-14.json
+gone .git/ari/sleep/20200101T000000000Z-140.json
+gone .git/ari/sleep/20200101T000000000Z-141.json
+gone .git/ari/sleep/20200101T000000000Z-142.json
+gone .git/ari/sleep/20200101T000000000Z-143.json
+gone .git/ari/sleep/20200101T000000000Z-144.json
+gone .git/ari/sleep/20200101T000000000Z-145.json
+gone .git/ari/sleep/20200101T000000000Z-146.json
+gone .git/ari/sleep/20200101T000000000Z-147.json
+gone .git/ari/sleep/20200101T000000000Z-148.json
+gone .git/ari/sleep/20200101T000000000Z-149.json
+gone .git/ari/sleep/20200101T000000000Z-15.json
+gone .git/ari/sleep/20200101T000000000Z-150.json
+gone .git/ari/sleep/20200101T000000000Z-151.json
+gone .git/ari/sleep/20200101T000000000Z-152.json
+gone .git/ari/sleep/20200101T000000000Z-153.json
+gone .git/ari/sleep/20200101T000000000Z-154.json
+gone .git/ari/sleep/20200101T000000000Z-155.json
+gone .git/ari/sleep/20200101T000000000Z-156.json
+gone .git/ari/sleep/20200101T000000000Z-157.json
+gone .git/ari/sleep/20200101T000000000Z-158.json
+gone .git/ari/sleep/20200101T000000000Z-159.json
+gone .git/ari/sleep/20200101T000000000Z-16.json
+gone .git/ari/sleep/20200101T000000000Z-160.json
+gone .git/ari/sleep/20200101T000000000Z-161.json
+gone .git/ari/sleep/20200101T000000000Z-162.json
+gone .git/ari/sleep/20200101T000000000Z-163.json
+gone .git/ari/sleep/20200101T000000000Z-164.json
+gone .git/ari/sleep/20200101T000000000Z-165.json
+gone .git/ari/sleep/20200101T000000000Z-166.json
+gone .git/ari/sleep/20200101T000000000Z-167.json
+gone .git/ari/sleep/20200101T000000000Z-168.json
+gone .git/ari/sleep/20200101T000000000Z-169.json
+gone .git/ari/sleep/20200101T000000000Z-17.json
+gone .git/ari/sleep/20200101T000000000Z-170.json
+gone .git/ari/sleep/20200101T000000000Z-171.json
+gone .git/ari/sleep/20200101T000000000Z-172.json
+gone .git/ari/sleep/20200101T000000000Z-173.json
+gone .git/ari/sleep/20200101T000000000Z-174.json
+gone .git/ari/sleep/20200101T000000000Z-175.json
+gone .git/ari/sleep/20200101T000000000Z-176.json
+gone .git/ari/sleep/20200101T000000000Z-177.json
+gone .git/ari/sleep/20200101T000000000Z-178.json
+gone .git/ari/sleep/20200101T000000000Z-179.json
+gone .git/ari/sleep/20200101T000000000Z-18.json
+gone .git/ari/sleep/20200101T000000000Z-180.json
+gone .git/ari/sleep/20200101T000000000Z-181.json
+gone .git/ari/sleep/20200101T000000000Z-182.json
+gone .git/ari/sleep/20200101T000000000Z-183.json
+gone .git/ari/sleep/20200101T000000000Z-184.json
+gone .git/ari/sleep/20200101T000000000Z-185.json
+gone .git/ari/sleep/20200101T000000000Z-186.json
+gone .git/ari/sleep/20200101T000000000Z-187.json
+gone .git/ari/sleep/20200101T000000000Z-188.json
+gone .git/ari/sleep/20200101T000000000Z-189.json
+gone .git/ari/sleep/20200101T000000000Z-19.json
+gone .git/ari/sleep/20200101T000000000Z-190.json
+gone .git/ari/sleep/20200101T000000000Z-191.json
+gone .git/ari/sleep/20200101T000000000Z-192.json
+gone .git/ari/sleep/20200101T000000000Z-193.json
+gone .git/ari/sleep/20200101T000000000Z-194.json
+gone .git/ari/sleep/20200101T000000000Z-195.json
+gone .git/ari/sleep/20200101T000000000Z-196.json
+gone .git/ari/sleep/20200101T000000000Z-197.json
+gone .git/ari/sleep/20200101T000000000Z-198.json
+gone .git/ari/sleep/20200101T000000000Z-199.json
+gone .git/ari/sleep/20200101T000000000Z-20.json
+gone .git/ari/sleep/20200101T000000000Z-200.json
+gone .git/ari/sleep/20200101T000000000Z-21.json
+gone .git/ari/sleep/20200101T000000000Z-22.json
+gone .git/ari/sleep/20200101T000000000Z-23.json
+gone .git/ari/sleep/20200101T000000000Z-24.json
+gone .git/ari/sleep/20200101T000000000Z-25.json
+gone .git/ari/sleep/20200101T000000000Z-26.json
+gone .git/ari/sleep/20200101T000000000Z-27.json
+gone .git/ari/sleep/20200101T000000000Z-28.json
+gone .git/ari/sleep/20200101T000000000Z-29.json
+gone .git/ari/sleep/20200101T000000000Z-30.json
+gone .git/ari/sleep/20200101T000000000Z-31.json
+gone .git/ari/sleep/20200101T000000000Z-32.json
+gone .git/ari/sleep/20200101T000000000Z-33.json
+gone .git/ari/sleep/20200101T000000000Z-34.json
+gone .git/ari/sleep/20200101T000000000Z-35.json
+gone .git/ari/sleep/20200101T000000000Z-36.json
+gone .git/ari/sleep/20200101T000000000Z-37.json
+gone .git/ari/sleep/20200101T000000000Z-38.json
+gone .git/ari/sleep/20200101T000000000Z-39.json
+gone .git/ari/sleep/20200101T000000000Z-40.json
+gone .git/ari/sleep/20200101T000000000Z-41.json
+gone .git/ari/sleep/20200101T000000000Z-42.json
+gone .git/ari/sleep/20200101T000000000Z-43.json
+gone .git/ari/sleep/20200101T000000000Z-44.json
+gone .git/ari/sleep/20200101T000000000Z-45.json
+gone .git/ari/sleep/20200101T000000000Z-46.json
+gone .git/ari/sleep/20200101T000000000Z-47.json
+gone .git/ari/sleep/20200101T000000000Z-48.json
+gone .git/ari/sleep/20200101T000000000Z-49.json
+gone .git/ari/sleep/20200101T000000000Z-5.json
+gone .git/ari/sleep/20200101T000000000Z-50.json
+gone .git/ari/sleep/20200101T000000000Z-51.json
+gone .git/ari/sleep/20200101T000000000Z-52.json
+gone .git/ari/sleep/20200101T000000000Z-53.json
+gone .git/ari/sleep/20200101T000000000Z-54.json
+gone .git/ari/sleep/20200101T000000000Z-55.json
+gone .git/ari/sleep/20200101T000000000Z-56.json
+gone .git/ari/sleep/20200101T000000000Z-57.json
+gone .git/ari/sleep/20200101T000000000Z-58.json
+gone .git/ari/sleep/20200101T000000000Z-59.json
+gone .git/ari/sleep/20200101T000000000Z-6.json
+gone .git/ari/sleep/20200101T000000000Z-60.json
+gone .git/ari/sleep/20200101T000000000Z-61.json
+gone .git/ari/sleep/20200101T000000000Z-62.json
+gone .git/ari/sleep/20200101T000000000Z-63.json
+gone .git/ari/sleep/20200101T000000000Z-64.json
+gone .git/ari/sleep/20200101T000000000Z-65.json
+gone .git/ari/sleep/20200101T000000000Z-66.json
+gone .git/ari/sleep/20200101T000000000Z-67.json
+gone .git/ari/sleep/20200101T000000000Z-68.json
+gone .git/ari/sleep/20200101T000000000Z-69.json
+gone .git/ari/sleep/20200101T000000000Z-7.json
+gone .git/ari/sleep/20200101T000000000Z-70.json
+gone .git/ari/sleep/20200101T000000000Z-71.json
+gone .git/ari/sleep/20200101T000000000Z-72.json
+gone .git/ari/sleep/20200101T000000000Z-73.json
+gone .git/ari/sleep/20200101T000000000Z-74.json
+gone .git/ari/sleep/20200101T000000000Z-75.json
+gone .git/ari/sleep/20200101T000000000Z-76.json
+gone .git/ari/sleep/20200101T000000000Z-77.json
+gone .git/ari/sleep/20200101T000000000Z-78.json
+gone .git/ari/sleep/20200101T000000000Z-79.json
+gone .git/ari/sleep/20200101T000000000Z-8.json
+gone .git/ari/sleep/20200101T000000000Z-80.json
+gone .git/ari/sleep/20200101T000000000Z-81.json
+gone .git/ari/sleep/20200101T000000000Z-82.json
+gone .git/ari/sleep/20200101T000000000Z-83.json
+gone .git/ari/sleep/20200101T000000000Z-84.json
+gone .git/ari/sleep/20200101T000000000Z-85.json
+gone .git/ari/sleep/20200101T000000000Z-86.json
+gone .git/ari/sleep/20200101T000000000Z-87.json
+gone .git/ari/sleep/20200101T000000000Z-88.json
+gone .git/ari/sleep/20200101T000000000Z-89.json
+gone .git/ari/sleep/20200101T000000000Z-9.json
+gone .git/ari/sleep/20200101T000000000Z-90.json
+gone .git/ari/sleep/20200101T000000000Z-91.json
+gone .git/ari/sleep/20200101T000000000Z-92.json
+gone .git/ari/sleep/20200101T000000000Z-93.json
+gone .git/ari/sleep/20200101T000000000Z-94.json
+gone .git/ari/sleep/20200101T000000000Z-95.json
+gone .git/ari/sleep/20200101T000000000Z-96.json
+gone .git/ari/sleep/20200101T000000000Z-97.json
+gone .git/ari/sleep/20200101T000000000Z-98.json
+gone .git/ari/sleep/20200101T000000000Z-99.json
+gone .git/ari/sleep/20260105T100000000Z-2.json
+gone .git/ari/sleep/20260105T100000000Z-3.json
+gone .git/ari/sleep/20260105T100000000Z-4.json
+gone .git/ari/sleep/20260105T100000000Z.json

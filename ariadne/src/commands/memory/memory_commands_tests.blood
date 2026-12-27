@@ -1,0 +1,304 @@
+namespace ariadne
+
+priv const RECORDED_COMMAND_STEPS: u64 = 70
+priv const LIVE_COMMAND_STEPS: u64 = 200
+/// The generators of `thrown_steps`.
+priv const THROWN_KINDS: u64 = 5
+priv const RUN_NAME: (str, str) = ("ARI_RUN", "run-1")
+/// Command lines about notes; `~` stands for a blank inside a word.
+priv const NOTE_LINES: [str; 27] = [
+    "note", "note --global", "note --local", "note --global --kind gotcha", "note --global --local --file <home>/notes/missing.md", "note --file <home>/notes/finding.md --stdin", "note --file <home>/notes/missing.md Positional words",
+    "note --stdin Positional words", "note --local --global Text", "note --kind fact Text", "note --scope src/** Text", "note Without a task", "note --global --file <home>/notes/finding.md", "note --local --file <home>/notes/finding.md",
+    "note --global --file <home>/notes/missing.md", "note --global --file <home>/notes", "note --global --file <home>/notes/none/x.md", "note --global --kind nope Text", "note --global --kind constraint --scope src/**,docs/{a,b}.md Profiles resolve synchronously.",
+    "note --global Builds~use npm,  not~make.", "note --global --supersedes builds-use-npm-not-make Builds use Bun.", "note --global --supersedes profiles-resolve-synchronously Profiles resolve late.",
+    "note --global --supersedes profiles-resolve-synchronously --force Profiles resolve late.", "note --supersedes builds-use-bun Text", "note --global --force Text", "note --global --supersedes  Text", "note --local --scope ../x Text",
+]
+/// Command lines that list, search and archive entries of both tiers.
+priv const ENTRY_LINES: [str; 52] = [
+    "memory", "memory --all", "memory --kind constraint,decision", "memory --kind pattern --all", "memory --task guarded", "memory --task guarded --all", "memory --task gone-task", "memory --path docs/guide.md", "memory --path src/{a,b}/** --kind pattern",
+    "memory --path src/app/main.ts --kind constraint", "memory --path docs/**,README.md --tier committed", "memory --tier local", "memory --tier local --all", "memory --search builds bun", "memory --search builds~bun --all", "memory --search publish", "memory --search cache --kind gotcha --path docs/**", "memory --search nothing~matches~this",
+    "memory --search ,", "memory builds-use-bun", "memory rule-imported", "memory old-fact", "memory search", "memory missing", "memory Not_An_Id", "memory local:0123456789ab", "memory profile-rule --archive", "memory profile-rule --archive --force", "memory profile-rule --unarchive", "memory old-fact --unarchive", "memory old-fact --archive",
+    "memory old-fact --unarchive", "memory old-fact --archive --superseded-by builds-use-bun", "memory old-fact", "memory old-fact --unarchive", "memory missing --archive", "memory missing --unarchive", "memory --kind fact,nope", "memory --task Not_An_Id", "memory --search x --path /etc/**", "memory --tier shared", "memory old-fact --archive --kind fact",
+    "memory old-fact --task guarded", "memory --from /tmp", "memory --browse", "memory --browse --all", "memory --browse old-fact", "memory --browse --notes", "memory --sleep --search x", "memory --archive", "memory --undo", "memory --force",
+]
+/// Command lines of the sleep pass.
+priv const SLEEP_LINES: [str; 14] = [
+    "memory --sleep --if-due --dry-run", "memory --sleep --if-due", "memory --sleep --dry-run", "memory --sleep", "memory --sleep --if-due", "memory --sleep --undo --dry-run", "memory --sleep --undo", "memory --sleep --undo",
+    "memory --sleep --undo 20190101T000000000Z", "memory --sleep --undo nonsense", "memory --sleep --apply none.json", "memory --sleep --apply ", "memory --sleep --apply p.json --undo", "memory --sleep --apply p.json --if-due",
+]
+/// Command lines about snapshots of the task that is active.
+priv const SNAPSHOT_LINES: [str; 18] = [
+    "memory --snapshots", "memory --snapshot --reason design~ready --task design-it", "memory --snapshot", "memory --snapshot --reason ", "memory --snapshot --task missing", "memory --snapshots", "memory --snapshots --task design-it", "memory --snapshots --task other",
+    "memory --snapshots 20260105T100000000Z", "memory --snapshots 20260105T100000000Z-2", "memory --snapshots missing", "memory --snapshots 20190105T100000000Z", "memory --restore 20260105T100000000Z --dry-run", "memory --restore 20260105T100000000Z", "memory --restore missing", "memory --restore",
+    "memory --snapshots", "memory --snapshots 20260105T100000000Z-3",
+]
+/// Command lines of the import, whose memory lies beside the fixture.
+priv const IMPORT_LINES: [str; 17] = [
+    "memory --import", "memory --import --from <home>/.claude/projects/<project>/memory", "memory --import --from ../missing", "memory --import --apply ../proposals/p.json --dry-run", "memory --import --apply ../proposals/p.json", "memory --import", "memory --import --apply ../proposals/p.json", "memory --import --undo --dry-run",
+    "memory --import --undo", "memory --import --undo", "memory --import --undo 20261208T120000000Z", "memory --import --undo first second", "memory --import --undo --from /x", "memory --import --dry-run", "memory --import --apply none.json", "memory --import --apply p.json --undo", "memory --import --if-due",
+]
+/// Command lines that an unattended run may not use, and two that it may.
+priv const RUN_LINES: [str; 7] = [
+    "memory --restore 20260105T100000000Z", "memory --restore 20260105T100000000Z --dry-run", "memory old-fact --archive --superseded-by builds-use-bun", "note --global --supersedes builds-use-bun Text", "note --file x --stdin --supersedes a", "memory old-fact --archive", "memory",
+]
+priv const CONTEXT_LINES: [str; 11] = [
+    "context", "context design-it", "context --budget 300", "context design-it --budget 1", "context --budget 0", "context --budget 12.5", "context --budget 100000", "context missing", "context Not_An_Id", "context --budget 1e3", "context design-it",
+]
+
+/// Steps that run each of `lines` for a person and for a program, with `env` in the environment.
+priv fn line_steps(lines: [str], env: [(str, str)]) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for line in lines {
+        let words: Vec<str> = []
+        for word in line.split(" ") { words.push(word.replace("~", " ")) }
+        out.push(ran_with(env, words))
+        words.push(JSON_FLAG.clone())
+        out.push(ran_with(env, words))
+    }
+    out
+}
+
+/// What the tests of TypeScript check of `ari note`.
+priv fn note_lines_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = [told(["put", "../notes/finding.md", "Read\nfrom the file.\n"]), told(["put", "../notes/deep/x.md", "From below."])]
+    story.append_move(line_steps(NOTE_LINES, []))
+    story.append_move(planned_task("sdlc"))
+    story.append_move(line_steps(["note Found it", "note --file <home>/notes/finding.md", "note  ", "note --local The~VPN~host answers slowly", "memory --tier local", "note The~vpn  host~answers slowly"], []))
+    story.append_move([told(["put", "../notes/empty.md", " \n"]), told(["sh", "ln -sf finding.md ../notes/link.md; head -c 70000 /dev/zero | tr '\\0' a >../notes/large.md; printf 'a\\377b' >../notes/bytes.md"])])
+    let below = step("ari", [texts_object([("in", "docs")]), clikit.str_json("note"), clikit.str_json("--global"), clikit.str_json("--file"), clikit.str_json("<home>/notes/deep/x.md")])
+    story.append_move([told(["put", "docs/a.md", "a"]), below])
+    story.append_move(line_steps(["note --global --file <home>/notes/empty.md", "note --global --file <home>/notes/link.md", "note --global --file <home>/notes/large.md", "note --global --file <home>/notes/bytes.md"], []))
+    story.push(budget_step(70, 70))
+    story.append_move(line_steps(["note --local The staging database answers on another private port than the one of today.", "note --global The staging database answers on another port than the one of today, I think."], []))
+    story
+}
+
+/// An entry whose text and source would change what a terminal shows.
+priv fn hidden_entry() -> std.json.Value {
+    stored("hidden", .Constraint, "\u{1b}[31mred\u{7} and \u{202e}reversed") { entry => KnowledgeEntry { id: entry.id.clone(), kind: entry.kind, text: entry.text.clone(), created: entry.created.clone(), sources: ["task\rinjected"] } }
+}
+
+/// Entries of both tiers and every kind, one of them imported.
+priv fn kinds_steps() -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = [
+        plain_entry("builds-use-bun", .Fact, "Builds use bun, not npm."), scoped_entry("profile-rule", .Constraint, ["src/app/**"], "Profile resolution stays synchronous.\nAlways."), told(["put", ".ari/knowledge/rule-imported.md", imported_entry(.Constraint, "Never publish by hand.")]), plain_entry("search", .Fact, "An entry called search."),
+        scoped_entry("retry", .Pattern, ["src/a/**"], "Retry the a side."), scoped_entry("retry-b", .Pattern, ["src/b/**"], "Retry the b side."), scoped_entry("cache", .Gotcha, ["docs/**"], "The cache goes stale."), plain_entry("store", .Decision, "The store is a directory."),
+        told(["put", "src/a/one.ts", "1"]), told(["put", "src/app/main.ts", "m"]), told(["put", "docs/guide.md", "g"]), told(["put", "README.md", "r"]),
+        stored("old-fact", .Fact, "Builds once used make.") { entry => KnowledgeEntry { id: entry.id.clone(), kind: entry.kind, status: .Archived, text: entry.text.clone(), created: entry.created.clone(), sources: ["guarded"] } },
+        stored("task-fact", .Fact, "Learned in a task.") { entry => KnowledgeEntry { id: entry.id.clone(), kind: entry.kind, text: entry.text.clone(), created: entry.created.clone(), sources: ["guarded", "other"] } },
+        told(["sh", COMMIT_ALL]),
+    ]
+    out.append_move(task_steps("guarded", "done", "[\"builds-use-bun\",\"old-fact\"]"))
+    out
+}
+
+/// What the tests of TypeScript check of the list, the search and the archive.
+priv fn entry_lines_story() -> Vec<std.json.Value> {
+    let story = line_steps(["memory", "memory --all", "memory --search builds", "memory --tier local"], [])
+    story.append_move(kinds_steps())
+    story.append_move(line_steps(["note --local The~VPN~gateway~is~db.example.internal.", "note --local --kind constraint Ask~before~the~gateway~restarts."], []))
+    story.append_move(line_steps(ENTRY_LINES, []))
+    story.push(hidden_entry())
+    story.append_move(line_steps(["memory", "memory --search reversed", "memory --search \u{1b}[31m", "memory hidden", "note --global --supersedes store --force The~store~is~a~file.", "memory the-store-is-a-file", "memory store", "memory local:490b8e0057fe --archive", "memory local:490b8e0057fe --unarchive"], []))
+    story.append_move(line_steps(RUN_LINES, [RUN_NAME]))
+    for name in ["memory", "context"] { story.push(step("ari", [texts_object([("in", "..")]), clikit.str_json(name), clikit.str_json(JSON_FLAG)])) }
+    for line in ["memory", "memory --json", "memory --browse --json", "memory --browse --all", "memory --search bun", "memory --browse old-fact", "memory --snapshots"] {
+        let args: Vec<std.json.Value> = [js_object([("tty", .Bool(true))])]
+        for word in line.split(" ") { args.push(clikit.str_json(word)) }
+        story.push(step("ari", args))
+    }
+    story.append_move([told(["put", ".ari/knowledge/broken.md", "x"])])
+    story.append_move(line_steps(["memory", "memory --search x", "memory builds-use-bun", "memory --sleep --dry-run", "memory --sleep"], []))
+    story
+}
+
+/// Lets the ledger hold more entries than a pass keeps, one of which cannot be deleted.
+priv fn full_ledger() -> std.json.Value {
+    told(["sh", "mkdir -p .git/ari/sleep/20190101T000000000Z.json/x; for i in $$(seq 1 200); do echo x >.git/ari/sleep/20200101T000000000Z-$$i.json; done"])
+}
+
+/// What the tests of TypeScript check of the sleep pass and its proposals.
+priv fn sleep_lines_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = line_steps(["memory --sleep", "memory --sleep --if-due", "memory --sleep --undo"], [])
+    story.append_move(kinds_steps())
+    let twice = stored("builds-use-bun-too", .Fact, "Builds use bun, not npm.") { entry => entry.clone() }
+    for line in SLEEP_LINES {
+        story.push(copied(twice))
+        story.append_move(line_steps([line.clone()], []))
+    }
+    story.append_move([told(["remove", ".git/ari/sleep"]), full_ledger(), copied(twice), ran(["memory", "--sleep"]), full_ledger(), copied(twice), ran(["memory", "--sleep", JSON_FLAG]), full_ledger(), ran(["memory", "--sleep", "--undo"])])
+    story.append_move([full_ledger(), ran(["note", "--global", "--supersedes", "store", "--force", "The store is a file."]), full_ledger(), ran(["note", "--global", "--supersedes", "the-store-is-a-file", "--force", "The store is gone.", JSON_FLAG]), told(["remove", ".git/ari/sleep"])])
+    story
+}
+
+/// What the tests of TypeScript check of snapshots, which hold a design and its context.
+priv fn snapshot_lines_story() -> Vec<std.json.Value> {
+    let story = line_steps(["memory --snapshot", "memory --snapshots", "context"], [])
+    story.append_move(planned_task("sdlc"))
+    story.append_move([design_step(PLAN_PATH, "v1"), plain_entry("builds-use-bun", .Fact, "Builds use bun, not npm.")])
+    for line in SNAPSHOT_LINES {
+        if line.starts_with("memory --restore") { story.push(design_step(PLAN_PATH, "v2")) }
+        story.append_move(line_steps([line.clone()], []))
+    }
+    story.append_move(line_steps(CONTEXT_LINES, []))
+    story.append_move([told(["put", ".git/ari/snapshots/20260105T100000000Z.json", "{"])])
+    story.append_move(line_steps(["memory --snapshots", "memory --snapshots 20260105T100000000Z"], []))
+    story
+}
+
+/// What the tests of TypeScript check of the import.
+priv fn import_lines_story() -> Vec<std.json.Value> {
+    let story = fresh_home()
+    story.append_move(line_steps(["memory --import"], []))
+    story.append_move(memory_steps())
+    story.append_move([told(["put", ".claude/settings.json", NO_AUTO_MEMORY]), told(["put", PROPOSAL_PLACE, whole_import()])])
+    story.append_move(line_steps(IMPORT_LINES, []))
+    story
+}
+
+/// The other stories of the services, which run through the commands without a recording.
+priv fn told_stories() -> Vec<(str, Vec<std.json.Value>)> {
+    [
+        ("notes", notes_story()), ("successors", successor_story()), ("journals", journal_story()), ("duplicates", duplicate_story()), ("budget", budget_pass_story()), ("candidates", candidate_story()), ("refused", refused_story()), ("guarded", guarded_proposal_story()),
+        ("rehearsed", rehearsal_story()), ("chosen", choice_story()), ("restored", restore_story()), ("kept", kept_story()), ("plans", restored_plan_story()), ("tampered", tampered_story()), ("located", location_story()), ("read", candidates_story()), ("refused-imports", refused_import_story()), ("undone-imports", import_undo_story()),
+    ]
+}
+
+/// `count` made-up steps of the services, of one kind.
+priv fn thrown_steps(kind: u64, seed: u64, count: u64) -> Vec<std.json.Value> {
+    let g = std.rand.seeded(seed)
+    match kind {
+        0 => thrown_memory_steps(mut g, count),
+        1 => thrown_sleep_steps(mut g, count),
+        2 => thrown_snapshot_steps(mut g, count),
+        3 => thrown_import_steps(mut g, count),
+        _ => thrown_context_steps(mut g, count),
+    }
+}
+
+/// `doc` in the words of `describeCommand`, but without the defaults, which the functions of the commands hold.
+priv fn described(doc: clikit.CommandDoc) -> str {
+    let options: Vec<std.json.Value> = []
+    for option in doc.options {
+        let kind = if option.value.is_empty() { "boolean" } else if option.value == "number" { "number" } else { "string" }
+        options.push(texts_object([("description", option.description.clone()), ("flag", option.flag.clone()), ("name", option_member(option.flag)), ("type", kind)]))
+    }
+    let positionals: Vec<std.json.Value> = []
+    for one in doc.positionals { positionals.push(js_object([("description", clikit.str_json(one.description)), ("name", clikit.str_json(one.name)), ("required", .Bool(one.required)), ("variadic", .Bool(one.variadic))])) }
+    compact_json(js_object([
+        ("description", clikit.str_json(doc.description)), ("examples", texts_json(doc.examples)), ("json", .Bool(doc.json)), ("name", clikit.str_json(doc.name)), ("options", js_list(options)), ("positionals", js_list(positionals)),
+        ("prompts", .Bool(doc.prompts)), ("tier", clikit.str_json(doc.tier)),
+    ]))
+}
+
+test "command: help tells of notes, contexts and memory what it tells in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("memory-documents")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let lines: Vec<str> = []
+        for doc in [note_command(), context_command(), memory_command()] { lines.push(described(doc)) }
+        assert_same("documents", answer(mut r, "documents", t.path(), "memory-documents", [])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+priv fn compare_home_refusals() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording("memory-commands-homes")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    let steps: Vec<std.json.Value> = []
+    for (name, place) in [("HOME", "/nowhere"), ("CLAUDE_CONFIG_DIR", "/nowhere/claude"), ("XDG_CONFIG_HOME", "<home>/..")] { steps.push(ran_with([(name.clone(), place.clone())], ["memory", "--import"])) }
+    assert_same_commands(mut r, "homes", dir, steps, true)?
+    close_recording(r)?
+}
+
+/// Compares the story `steps` of command lines with the recording `name`.
+priv fn compare_line_story(name: str, steps: Vec<std.json.Value>) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording(name)?
+    let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    assert_same_commands(mut r, "lines", real_path(t.path())?, steps, true)?
+    close_recording(r)?
+}
+
+priv fn compare_told_stories() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording("memory-commands-told")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    assert_same_commands(mut r, "superseded", dir, as_commands(supersede_story()), true)?
+    assert_same_commands(mut r, "decayed", dir, as_commands(decay_story()), true)?
+    assert_same_commands(mut r, "applied", dir, as_commands(apply_story()), true)?
+    assert_same_commands(mut r, "undone", dir, as_commands(undo_story()), true)?
+    assert_same_commands(mut r, "saved", dir, as_commands(save_story()), true)?
+    assert_same_commands(mut r, "imported", dir, as_commands(applied_import_story()), true)?
+    if is_live(r) {
+        for (title, steps) in told_stories() { assert_same_commands(mut r, title, dir, as_commands(steps), false)? }
+    }
+    close_recording(r)?
+}
+
+priv fn compare_made_commands() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording("memory-commands-made")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    for kind in 0..THROWN_KINDS { assert_same_commands(mut r, "made-$kind", dir, as_commands(thrown_steps(kind, 61, RECORDED_COMMAND_STEPS)), true)? }
+    if is_live(r) {
+        let rounds = live_rounds(LIVE_COMMAND_STEPS)
+        for kind in 0..THROWN_KINDS { assert_same_commands(mut r, "more-$kind", dir, as_commands(thrown_steps(kind, rounds + 7, rounds)), false)? }
+    }
+    close_recording(r)?
+}
+
+test "command: a home outside the fixture is refused on both sides before a command runs" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_home_refusals()? } } }
+}
+
+test "command: notes answer as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands-notes", note_lines_story())? } } }
+}
+
+test "command: lists, searches and archives answer as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands", entry_lines_story())? } } }
+}
+
+test "command: passes and proposals answer as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands-passes", sleep_lines_story())? } } }
+}
+
+test "command: snapshots and contexts answer as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands-snapshots", snapshot_lines_story())? } } }
+}
+
+test "command: imports answer as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_line_story("memory-commands-imports", import_lines_story())? } } }
+}
+
+test "command: the stories of the services give the same through the commands as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_told_stories()? } } }
+}
+
+test "command: made-up knowledge, plans and memories end through the commands as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_made_commands()? } } }
+}
+
+test "command: the text of a note comes from the standard input, or from a file beside the caller" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = real_path(t.path())?
+        let helper = "${package_root()?}/.build/helper"
+        provide { std.sys.Env.Fixed(fixture_env(root, [])?) } {
+            require_own_home(root)?
+            build_fixture(root, "git init -q; mkdir -p .ari docs/deep; echo '{}' >.ari/config.json; echo 'From below.' >docs/deep/x.md")?
+            for (script, added) in [("printf 'From a\\npipe.\\n' | \"$$0\" note-command", "from-a-pipe"), ("\"$$0\" note-command docs/deep/x.md", "from-below")] {
+                let ran = run_program(Program { argv: ["sh", "-c", script.clone(), helper.clone()], cwd: root.clone() })?
+                assert exit_number(ran.exit) == 0 && decoded(ran.stderr.view_of()) == "Added fact $added to .ari/knowledge\n"
+            }
+            assert read_file(join_path(root, ".ari/knowledge/from-a-pipe.md"))?.ends_with("---\nFrom a\npipe.\n")
+        }
+    }
+}
