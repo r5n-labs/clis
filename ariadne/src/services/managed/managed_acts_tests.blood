@@ -85,6 +85,10 @@ priv fn managed_step(root: str, name: str, args: [std.json.Value]) -> Option<std
             let removed = remove_managed_file(file, mut view, args[2].as_bool() ?? false)?
             .Some(js_object([("removed", removed_json(removed)), ("text", clikit.opt_json(view_text(view, SEPARATOR, file.file)?))]))
         },
+        "tryLink" => {
+            std.sys.Fs.symlink(second.replace("<root>", root), path) ?? ()
+            .None
+        },
         "twoWays" => {
             let view = view_named(first)
             write_view(mut view, root, second, text_at(args, 3))?

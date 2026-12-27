@@ -98,6 +98,7 @@ export async function managedActs(root: string): Promise<Record<string, Act>> {
       const removed = managed.removeManagedFile(file, seen, forget);
       return { removed, text: seen.read(file.base, file.file) };
     },
+    tryLink: (path, target: string) => attempt(() => fs.symlinkSync(target.replace("<root>", root), place(path))),
     twoWays: (name, path, other, given) => {
       const view = viewOf(name);
       view.write(root, path, given);

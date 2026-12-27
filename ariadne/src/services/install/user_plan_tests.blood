@@ -169,8 +169,11 @@ priv fn thrown_user_story(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value
             14 => plain_step("remove", place),
             15 => {
                 let (from, to) = USER_LINKS[g.below(USER_LINKS.len)].clone()
-                if g.below(2) == 0 { out.push(plain_step("remove", from)) }
-                text_step("link", from, to)
+                if g.below(2) == 0 {
+                    out.push(plain_step("remove", from))
+                    out.push(plain_step("makeDirectory", dir_name(from)))
+                }
+                text_step("tryLink", from, to)
             },
             16 => words_step("makeDirectory files/home/${["dot/claude", "dot/skill", ".agents", ".claude/skills", ".codex"][g.below(5)]}"),
             _ => words_step("takeDirectories"),

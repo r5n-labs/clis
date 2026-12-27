@@ -438,8 +438,11 @@ priv fn thrown_project_removals(mut g: std.rand.Rng, count: u64) -> Vec<std.json
             5 => plain_step("remove", place),
             6 => {
                 let (from, to) = PROJECT_LINKS[g.below(PROJECT_LINKS.len)].clone()
-                if g.below(2) == 0 { out.push(plain_step("remove", from)) }
-                text_step("link", from, to)
+                if g.below(2) == 0 {
+                    out.push(plain_step("remove", from))
+                    out.push(plain_step("makeDirectory", dir_name(from)))
+                }
+                text_step("tryLink", from, to)
             },
             7 => {
                 out.append_move(removal_steps("[\"old\",\"project\",\"${["mcp", "skills", "mcp,skills"][g.below(3)]}\"]")?)
