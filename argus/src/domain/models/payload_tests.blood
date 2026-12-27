@@ -30,8 +30,8 @@ test "models: a request is the text of TypeScript, and its size is known without
         for model in ["jev-1.13.0", "clef", "@cf/cloudflare/clef-flash"] {
             for count in [0u64, 1, 2, 12] {
                 for _ in 0..4 {
-                    let plan = ReviewPlan { root: "/p", model: model.clone(), contexts: [thrown_context(mut d)] }
-                    let bytes = payload_envelope_bytes(model, plan.contexts[0])?
+                    let plan = ReviewPlan { root: "/p", model: model.clone(), contexts: [identified(thrown_context(mut d))] }
+                    let bytes = payload_envelope_bytes(model, plan.contexts[0].1)?
                     lines.push("")
                     for i in 0..count {
                         let item = numbered_item(i, 0, thrown(mut d, PAYLOAD_PIECES, 20))
@@ -39,10 +39,10 @@ test "models: a request is the text of TypeScript, and its size is known without
                         bytes += payload_question_bytes(i, payload_question_body_bytes(item))
                         plan.items.push(item)
                     }
-                    let batch = RequestBatch { id: "", model: model.clone(), context: 0, items: range_of(count) }
+                    let batch = RequestBatch { model: model.clone(), context: 0, items: range_of(count) }
                     let text = payload_text(plan, batch)?
                     assert text.len() == bytes
-                    lines[lines.len() - 1] = "$text\n$bytes\n${payload_envelope_bytes(model, plan.contexts[0])?}\n${fingerprint(payload_state_json(plan.contexts[0]))}"
+                    lines[lines.len() - 1] = "$text\n$bytes\n${payload_envelope_bytes(model, plan.contexts[0].1)?}\n${plan.contexts[0].0}"
                     cases.push(payload_json(plan, batch, model))
                 }
             }

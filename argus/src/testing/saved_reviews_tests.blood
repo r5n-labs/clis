@@ -106,12 +106,12 @@ priv fn many_plan() -> ReviewPlan {
 priv fn long_plan() -> ReviewPlan {
     let plan = varied_plan()
     let items: Vec<ReviewItem> = []
-    let contexts: Vec<ReviewContext> = []
+    let contexts: Vec<(str, ReviewContext)> = []
     for length in [40000u64, 50000, 60000] {
         let item = plan.items[0].clone()
         item.context = contexts.len()
         item.input_hash = checksum("input $length")
-        contexts.push(ReviewContext { language: "TypeScript", path: "src/$length.ts", source: "x".repeat(length) })
+        contexts.push(identified(ReviewContext { language: "TypeScript", path: "src/$length.ts", source: "x".repeat(length) }))
         items.push(item)
     }
     plan.contexts = contexts

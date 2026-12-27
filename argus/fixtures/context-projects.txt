@@ -1,0 +1,1185 @@
+=== modes
+{"include": ["**/*.ts"]}
+--- shop/account.ts
+import { price, type Rate } from "./price";
+import { audit } from "../log/audit";
+import settings from "../settings";
+
+/** Keeps the balance of one person. Żółw 🦊 */
+export class Account {
+  /** Never below zero. */
+  private balance = 0;
+  static readonly limit = settings.limit;
+
+  // Pays, or says that it cannot.
+  pay(cost: number, rate: Rate): boolean {
+    // the price comes first
+    const total = price(cost, rate);
+    if (total > this.balance) return this.refuse("too \"dear\"");
+    this.balance -= total;
+    audit(total);
+    return true;
+  }
+
+  private refuse(reason: string): boolean {
+    audit(reason);
+    unknown.thing(reason);
+    return false;
+  }
+}
+
+export function open(): Account {
+  return new Account();
+}
+
+--- shop/price.ts
+import { round } from "./round";
+export type Rate = { percent: number };
+/** Adds the rate. */
+export function price(cost: number, rate: Rate): number {
+  return round(cost + (cost * rate.percent) / 100);
+}
+
+--- shop/round.ts
+export const STEP = 5;
+export function round(value: number): number {
+  return Math.round(value / STEP) * STEP;
+}
+
+--- log/audit.ts
+export function audit(what: unknown): void {
+  sink.write(String(what));
+}
+declare const sink: { write(text: string): void };
+
+--- settings.ts
+export default { limit: 10 };
+
+--- empty.ts
+
+=== tests and their fixtures
+{"include": ["**/*.ts"]}
+--- counter.ts
+export class Counter {
+  value = 0;
+  add(step: number): number {
+    return (this.value += step);
+  }
+}
+
+--- counter.test.ts
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { Counter } from "./counter";
+
+let counter: Counter;
+beforeEach(() => {
+  counter = new Counter();
+});
+afterEach(() => reset());
+function reset(): void {
+  counter = new Counter();
+}
+
+describe("a counter", () => {
+  test("adds a step", () => {
+    expect(counter.add(2)).toBe(2);
+  });
+  test("starts at zero", () => {
+    expect(counter.value).toBe(0);
+  });
+});
+function helper(): number {
+  return counter.add(1);
+}
+
+=== callers
+{"include": ["**/*.ts"]}
+--- a/shared.ts
+export function shared(value: number): number {
+  return value;
+}
+export function again(value: number): number {
+  return shared(shared(value));
+}
+export function lonely(): number {
+  return 1;
+}
+export function recursive(value: number): number {
+  return value ? recursive(value - 1) : 0;
+}
+
+--- b.ts
+import { shared } from "./a/shared";
+export function caller0(): number {
+  const prepared = 0 + 1;
+  return shared(prepared);
+}
+export function caller1(): number {
+  const prepared = 1 + 1;
+  return shared(prepared);
+}
+export function caller2(): number {
+  const prepared = 2 + 1;
+  return shared(prepared);
+}
+export function caller3(): number {
+  const prepared = 3 + 1;
+  return shared(prepared);
+}
+export function caller4(): number {
+  const prepared = 4 + 1;
+  return shared(prepared);
+}
+
+--- c.ts
+import { shared, lonely } from "./a/shared";
+export function large(): number {
+  const text = "⟨z×15000⟩";
+  return shared(text.length) + lonely();
+}
+
+--- d.ts
+import { lonely } from "./a/shared";
+export class Holder {
+  first(): number { const text = "⟨z×5000⟩"; return lonely(); }
+  second(): number { const text = "⟨z×10000⟩"; return lonely(); }
+  third(): number { return lonely(); }
+}
+
+=== an oversized class
+{"include": ["**/*.ts"]}
+--- huge.ts
+import { helper, Other } from "./helper";
+/** What the class is for: "quoted" and żółw. */
+export class Huge {
+  first = 1;
+  second = "⟨d×300⟩";
+  third = helper(3, Other.name);
+  static fourth: string[] = [];
+  step0(value: number): number {
+    // pad 
+    return helper(this.step1(value), Other.name);
+  }
+  step1(value: number): number {
+    // pad ppppppppppppppppppppppppppppppppppppp
+    return helper(this.step2(value), Other.name);
+  }
+  step2(value: number): number {
+    // pad ⟨p×74⟩
+    return helper(this.step3(value), Other.name);
+  }
+  step3(value: number): number {
+    // pad ⟨p×111⟩
+    return helper(this.step4(value), Other.name);
+  }
+  step4(value: number): number {
+    // pad ⟨p×148⟩
+    return helper(this.step5(value), Other.name);
+  }
+  step5(value: number): number {
+    // pad ⟨p×185⟩
+    return helper(this.step6(value), Other.name);
+  }
+  step6(value: number): number {
+    // pad pppppppppppppppppppppp
+    return helper(this.step7(value), Other.name);
+  }
+  step7(value: number): number {
+    // pad ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+    return helper(this.step8(value), Other.name);
+  }
+  step8(value: number): number {
+    // pad ⟨p×96⟩
+    return helper(this.step0(value), Other.name);
+  }
+  enormous(): string {
+    return "⟨e×6000⟩";
+  }
+  even(): number { return 1; }
+  same(): number { return 2; }
+}
+export class Small { one(): number { return 1; } }
+class Outer { static Inner = class { inner(): number { return 3; } }; }
+
+--- helper.ts
+export function helper(value: number, name: string): number {
+  return value + name.length;
+}
+export class Other { static name = "other"; }
+
+=== classes around the allowance of an overview
+{"include":["**/*.ts"]}
+--- edge.ts
+class Edge {
+  small(): string { return "⟨x×1803⟩"; }
+  large(): string { return "⟨l×3000⟩"; }
+}
+
+--- exact.ts
+class Fits {
+  one(): string { return "⟨x×2315⟩"; }
+  two(): string { return ""; }
+}
+class Over {
+  one(): string { return "⟨x×2316⟩"; }
+  two(): string { return ""; }
+}
+class Quoted {
+  one(): string { return "⟨x×2298⟩"; }
+  two(): string { return "\"\"\"\"\"\"\"\"\"\""; }
+}
+
+--- nested.ts
+/** ⟨n×1300⟩ */
+class Outer {
+  static Documented = class {
+    first(): string { return "⟨a×2000⟩"; }
+    second(): number { return 1; }
+  };
+}
+class Bare {
+  static Undocumented = class {
+    first(): string { return "⟨a×2400⟩"; }
+    second(): number { return 1; }
+  };
+}
+
+--- described.ts
+/** ⟨t×1000⟩ */
+class Describing {
+  static Described = class {
+    first(): string { return "⟨q×2600⟩"; }
+    second(): number { return 1; }
+  };
+}
+
+--- vast.ts
+class Vast {
+  first(): string { return "⟨v×66000⟩"; }
+  second(): string { return "⟨w×40000⟩"; }
+  third(): string { return "⟨y×30000⟩"; }
+}
+
+--- widths.ts
+class Widths {
+  bytes(): string { return "żółwżółwżółwżółwżółwżółwżółwżółw"; }
+  units(): string { return "plain text that has more letters"+""; }
+  even(): number { return 11; }
+  long(): string { return "⟨b×2300⟩"; }
+}
+class Several {
+  same0(): string { return "⟨a×700⟩"; }
+  same1(): string { return "⟨b×700⟩"; }
+  same2(): string { return "⟨c×700⟩"; }
+  same3(): string { return "⟨d×700⟩"; }
+  same4(): string { return "⟨e×700⟩"; }
+}
+class After { outside(): number { return 1; } }
+
+=== files that questions name
+{"include": ["src/**"], "questions": {"methods": [{"id": "whole", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "file", "contextFiles": ["src/a.ts", "docs/*.md"]}, {"id": "several", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "references", "contextFiles": ["docs/*.md", "src/b.ts", "docs/guide.md"]}, {"id": "own", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "class", "contextFiles": ["src/a.ts"]}, {"id": "plain", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "class"}, {"id": "missing", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "target", "contextFiles": ["docs/*.md", "none/**", "never"]}, {"id": "typed", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "class", "contextFiles": ["types/*.ts"]}], "files": [{"id": "around", "type": "choice", "instructions": "Check it", "criteria": {"yes": "Fine", "insufficient_context": "Missing"}, "context": "file", "contextFiles": ["**/*.ts"]}]}}
+--- src/a.ts
+import { b } from "./b";
+import { outside } from "../types/outside";
+export function a(): number {
+  return b() + outside();
+}
+
+--- src/b.ts
+export function b(): number { return 2; }
+
+--- types/outside.ts
+export function outside(): number { return inner(); }
+function inner(): number { return 4; }
+
+--- docs/guide.md
+# Guide
+
+Żółw.
+
+--- docs/Zoo.md
+Z
+
+--- docs/apple.md
+a
+
+--- other/skipped.ts
+export const never = 1;
+
+--- src/notes.txt
+text without targets
+
+=== resources and catalogues
+{"include": ["**/*.tscn", "**/*.tres", "**/*.po", "**/*.ts", "**/*.txt"]}
+--- ui/menu.tscn
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://ui/icon.tres" id="1"]
+[ext_resource type="PackedScene" path="res://ui/button.tscn" id="2"]
+[ext_resource type="Texture2D" path="res://ui/missing.png" id="3"]
+
+[node name="Menu" type="Control"]
+texture = ExtResource("1")
+
+[node name="Button" parent="." instance=ExtResource("2")]
+text = "menu.start"
+
+--- ui/button.tscn
+[gd_scene format=3]
+
+[node name="Button" type="Button"]
+text = "menu.ok"
+
+--- ui/icon.tres
+[gd_resource type="Resource" format=3]
+
+[resource]
+title = "icon.title"
+
+--- text/ui.pl.po
+msgid ""
+msgstr "Language: pl\n"
+
+#. Shown first
+#: ui/menu.tscn:9
+msgid "menu.start"
+msgstr "Zacznij"
+
+msgctxt "button"
+msgid "menu.ok"
+msgstr "Dobrze"
+
+--- labels.ts
+export function label(): string {
+  return "menu.start";
+}
+
+--- read me.txt
+plain
+
+=== changes in both versions
+{"include": ["**/*.ts", "**/*.md", "**/*.tres", "**/*.po"], "exclude": ["skipped/**"]}
+--- middle.ts
+import { price } from "./price";
+export function middle(): number { return price() + lost.call(); }
+
+<<< price.ts
+export function price() { return 10; }
+
+>>> price.ts
+export function price() { return 20; }
+
+<<< entry.ts
+import { middle } from "./middle";
+export function entry() { return middle(); }
+
+>>> entry.ts
+import { middle } from "./middle";
+export function entry() { return middle() * 2; }
+
+<<< deleted.ts
+import { middle } from "./middle";
+export const gone = middle();
+
+>>> added.ts
+import { entry } from "./entry";
+import { price } from "./price";
+export const added = entry() + price() + mystery();
+
+<<< broken.ts
+export function broken( { return 2;
+
+>>> broken.ts
+import { middle } from "./middle";
+export function repaired() { return middle(); }
+
+--- still-broken-dependency.txt
+never read
+
+<<< notes.md
+one
+
+>>> notes.md
+one
+two
+
+<<< old.md
+gone
+
+<<< icon.tres
+[gd_resource type="Resource" format=3]
+[ext_resource type="Resource" path="res://base.tres" id="1"]
+[resource]
+base = ExtResource("1")
+
+>>> icon.tres
+[gd_resource type="Resource" format=3]
+[ext_resource type="Resource" path="res://base.tres" id="1"]
+[ext_resource type="Resource" path="res://none.tres" id="2"]
+[resource]
+base = ExtResource("1")
+none = ExtResource("2")
+
+--- base.tres
+[gd_resource type="Resource" format=3]
+[ext_resource type="Resource" path="res://deep/last.tres" id="1"]
+[resource]
+name = "base"
+next = ExtResource("1")
+
+--- deep/last.tres
+[gd_resource type="Resource" format=3]
+[resource]
+name = "last"
+
+<<< ui.pl.po
+msgid "a"
+msgstr "b"
+
+>>> ui.pl.po
+msgid "a"
+msgstr "c"
+
+<<< skipped/x.ts
+const a = 1;
+
+>>> skipped/x.ts
+const a = 2;
+
+=== a change of a file that is not understood
+{"include": ["**/*.ts"]}
+<<< good.ts
+export const good = 1;
+
+>>> good.ts
+export const good = ;
+
+--- bad.ts
+export class {{{
+
+<<< user.ts
+import { good } from "./good";
+export const user = good;
+
+>>> user.ts
+import { good } from "./good";
+import "./bad";
+export const user = good + 1;
+
+=== no changes
+{"include": ["**/*.ts"]}
+--- a.ts
+export const a = 1;
+
+=== one id for two targets
+{"include": ["**/*.po"]}
+--- a.pl.po
+msgid "a"
+msgstr "b"
+
+msgid "a"
+msgstr "c"
+
+=== one id for two targets
+{"include":["**/*.ts"]}
+--- a.ts
+import { test } from "bun:test";
+test("T.ts:function:a.ts:function:a.ts.T.ts.same", () => {});
+
+--- a.ts:function:a.ts.T.ts
+export function same() { return 1; }
+
+=== one id beside what is only context
+{"include":["a.ts"],"questions":{"methods":[{"id":"m","type":"choice","instructions":"Check it","criteria":{"yes":"Fine","no":"Bad"},"context":"references","contextFiles":["a.ts*"]}]}}
+--- a.ts
+import { test } from "bun:test";
+test("T.ts:function:a.ts:function:a.ts.T.ts.same", () => {});
+
+--- a.ts:function:a.ts.T.ts
+export function same() { return 1; }
+
+=== a caller in the file of a dependency
+{"include":["**/*.ts"]}
+--- ring.ts
+import { helper } from "./helper";
+export function start(): number { return helper(); }
+
+--- helper.ts
+import { start } from "./ring";
+export function helper(): number { return 1; }
+export function again(): number { return start() + 1; }
+
+=== dependencies around the allowance of an expansion
+{"include":["**/*.ts"]}
+--- use.ts
+import { fits } from "./fits";
+import { over } from "./over";
+export function first(): string { return fits(); }
+export function second(): string { return over(); }
+
+--- fits.ts
+export function fits(): string { return "⟨f×84850⟩"; }
+
+--- over.ts
+export function over(): string { return "⟨o×85100⟩"; }
+
+=== a changed resource that names a large scene
+{"include":["**/*.tres","**/*.tscn"]}
+<<< holder.tres
+[gd_resource type="Resource" format=3]
+[ext_resource type="PackedScene" path="res://large.tscn" id="1"]
+[resource]
+scene = ExtResource("1")
+size = 1
+
+>>> holder.tres
+[gd_resource type="Resource" format=3]
+[ext_resource type="PackedScene" path="res://large.tscn" id="1"]
+[resource]
+scene = ExtResource("1")
+size = 2
+
+--- large.tscn
+[gd_scene format=3]
+[sub_resource type="Resource" id="big"]
+text = "⟨s×90000⟩"
+[node name="Root" type="Node"]
+[connection signal="ready" from="." to="." method="_on_ready"]
+
+=== scripts and their contracts
+{"include":["**/*.gd"],"exclude":["addons/**"]}
+--- target.gd
+class_name FreePayment
+extends Payment
+## Development policy: keep costs visible without spending.
+func try_pay(cost: int):
+    return cost > 0
+func unused():
+    return Other.value()
+func value():
+    return self.helper()
+func helper():
+    return Other.value()
+
+--- payment.gd
+class_name Payment
+## Payment interface.
+func try_pay(cost: int):
+    return spend(cost)
+func spend(cost: int):
+    return cost > 0
+
+--- other.gd
+class_name Other
+static func value():
+    return 999
+
+--- account.gd
+class_name Account
+func pay(cost: int):
+    return cost > 0
+
+--- caller.gd
+func purchase(account: Account, price: int):
+    var cost = maxi(price, 1)
+    if account.pay(cost):
+        finish()
+func again(account: Account):
+    account.pay(1)
+
+--- more.gd
+func third(account: Account):
+    account.pay(3)
+func fourth(account: Account):
+    account.pay(4)
+
+--- unrelated.gd
+class_name Unrelated
+func pay(value):
+    return value
+func usage():
+    pay(10)
+
+--- project.godot
+[autoload]
+Ledger="*res://ledger.gd"
+Secret="*res://addons/secret.gd"
+
+--- test_pay.gd
+var balance = 0
+func setup():
+    balance = 5
+func teardown():
+    balance = 0
+func test_pay():
+    Ledger.pay(balance)
+    Secret.hidden()
+
+--- ledger.gd
+func pay(amount):
+    return amount > 0
+
+--- addons/secret.gd
+func hidden(
+
+--- policy.gd
+class_name Policy
+var unrelated = 0
+## Unlike var unrelated, this flag controls pausing.
+var enabled = true
+## Unused field documentation.
+var unused = false
+@export_enum("var unrelated", "second") var choice = "second"
+func should_pause():
+    return enabled and choice
+
+--- broken.gd
+func broken(
+
+=== scenes around scripts
+{"include":["**/*.gd","**/*.tscn","**/*.tres"],"exclude":["project.godot"]}
+--- test_scene.gd
+func test_scene():
+    var scene = preload("res://counter.tscn").instantiate()
+    assert(scene.value() == 1)
+
+--- counter.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://counter.gd" id="1"]
+[sub_resource type="Theme" id="omitted"]
+size = 4
+[node name="Counter" type="Node"]
+script = ExtResource("1")
+[connection signal="ready" from="." to="." method="begin"]
+
+--- counter.gd
+func value():
+    return 1
+func unused():
+    return 99
+
+--- target.gd
+extends Node
+func value():
+    return get_node("Child").value() + $Child.value() + %Child.value()
+func dynamic(path):
+    return get_node(path).value()
+
+--- scene.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://target.gd" id="1"]
+[ext_resource type="Script" path="res://child.gd" id="2"]
+[node name="Root" type="Node"]
+script = ExtResource("1")
+[node name="Child" parent="." type="Node"]
+unique_name_in_owner = true
+script = ExtResource("2")
+
+--- second.tscn
+[gd_scene format=3]
+[ext_resource type="PackedScene" path="res://scene.tscn" id="1"]
+[node name="Second" instance=ExtResource("1")]
+[connection signal="done" from="." to="." method="value"]
+
+--- child.gd
+func value():
+    return "before"
+
+--- crowded.gd
+extends Node
+func crowded():
+    return 1
+
+--- crowded.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://crowded.gd" id="1"]
+[node name="⟨n×15000⟩" type="Node"]
+script = ExtResource("1")
+
+--- crowded_again.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://crowded.gd" id="1"]
+[node name="Small" type="Node"]
+script = ExtResource("1")
+
+--- crowded_more.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://crowded.gd" id="1"]
+[node name="⟨m×2000⟩" type="Node"]
+script = ExtResource("1")
+
+--- project.godot
+[autoload
+Never="read
+
+=== oversized scripts
+{"include":["**/*.gd"]}
+--- huge.gd
+class_name Huge
+## Says what it is for.
+var helper: Node
+func tick():
+    helper.process()
+func enormous():
+    return "⟨x×70000⟩"
+
+--- counter.gd
+class_name Counter
+static func value():
+    return helper()
+static func helper():
+    return "⟨z×70000⟩"
+
+--- test_value.gd
+func test_value():
+    assert(Counter.value() == 1)
+
+=== messages and where they are used
+{"include":["**/*.po","**/*.gd","**/*.ts","**/*.tres","**/*.tscn"],"exclude":["hidden/**"]}
+--- ui.en.po
+msgid ""
+msgstr "Language: en\n"
+
+msgid "effect.name"
+msgstr "Guarded"
+
+msgid "upgrade.description"
+msgstr "Grants protection."
+
+msgctxt "menu"
+msgid "effect.name"
+msgstr "Guard"
+
+msgid "typed.title"
+msgstr "Typed"
+
+--- ui.pl.po
+msgid "effect.name"
+msgstr "Osłona"
+
+msgid "upgrade.description"
+msgstr "Zapewnia ochronę."
+
+msgid "ui.title"
+msgstr "Tytuł"
+
+msgid "typed.title"
+msgstr "Z typu"
+
+msgid "nowhere"
+msgstr "Nigdzie"
+
+msgid "⟨k×20⟩"
+msgstr "⟨d×16000⟩"
+
+--- ui.de.po
+msgid "nowhere"
+msgstr "⟨w×5000⟩"
+
+--- effects.tres
+[gd_resource format=3]
+[ext_resource type="Script" path="res://effect.gd" id="1"]
+[ext_resource type="Script" path="res://typed.ts" id="2"]
+[ext_resource type="Script" path="res://missing.gd" id="3"]
+[ext_resource type="Script" path="res://notes.tres" id="4"]
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("1")
+display_name = "effect.name"
+[sub_resource type="Resource" id="upgrade"]
+script = ExtResource("2")
+description = "upgrade.description"
+effect = SubResource("effect")
+[sub_resource type="Resource" id="unrelated"]
+script = ExtResource("3")
+other = ExtResource("4")
+text = "typed.title"
+
+--- notes.tres
+[gd_resource format=3]
+[resource]
+text = "typed.title"
+
+--- effect.gd
+## What an effect is.
+class_name Effect
+extends Resource
+@export var display_name = "effect.name"
+func title():
+    return tr("ui.\u0074itle") + tr("effect.name")
+func same():
+    return tr("effect.name") + tr("typed.title")
+
+--- typed.ts
+/** Typed. */
+export interface Typed { title: string }
+export function typed() { return translate("typed.title") + translate("effect.name"); }
+
+--- a.tscn
+[gd_scene format=3]
+[node name="Root" type="Label"]
+text = "effect.name"
+
+--- odd.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://ui.pl.po" id="1"]
+[node name="Odd"]
+script = ExtResource("1")
+
+--- hidden/ui.gd
+func hidden():
+    return tr("nowhere")
+
+=== modules and scripts that only questions name
+{"include":["b.ts","ui.po","z.tres","m.gd"],"questions":{"translations":[{"id":"t","type":"choice","instructions":"Check it","criteria":{"yes":"Fine","insufficient_context":"Missing"},"context":"target","contextFiles":["*.gd","*.ts","*.tres"]}]}}
+--- a.tres
+[gd_resource format=3]
+[resource]
+title = "ui.title"
+
+--- b.ts
+export function first() { return "ui.title"; }
+
+--- c.ts
+export function second() { return "ui.title"; }
+export function second() { return "ui.title" + "ui.other"; }
+
+--- d.gd
+func third():
+    return tr("ui.title")
+
+--- m.gd
+func fourth():
+    return tr("ui.title")
+
+--- ui.po
+msgid "ui.title"
+msgstr "Title"
+
+msgid "ui.other"
+msgstr "Other"
+
+--- z.tres
+[gd_resource format=3]
+[resource]
+title = "ui.title"
+
+=== a project file that is broken
+{"include":["**/*.gd","**/*.tres","**/*.ts","**/*.tscn","**/*.po"]}
+--- project.godot
+[autoload
+App=
+
+--- a.gd
+func run():
+    return App.go()
+
+--- a.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://a.gd" id="1"]
+[node name="Root"]
+script = ExtResource("1")
+
+--- a.ts
+export function run() { return "ui.title"; }
+
+--- ui.po
+msgid "ui.title"
+msgstr "Title"
+
+=== a project file that is broken without scripts
+{"include":["**/*.tres","**/*.po","**/*.ts"]}
+--- project.godot
+[autoload
+App=
+
+--- a.tres
+[gd_resource format=3]
+[resource]
+text = "ui.title"
+
+--- a.gd
+func run():
+    return App.go()
+
+--- a.ts
+export function run() { return "ui.title"; }
+
+--- ui.po
+msgid "ui.title"
+msgstr "Title"
+
+=== a project file that is a source too
+{"include":["**"],"exclude":[".argus/**",".git/**"]}
+--- another/project.godot
+[autoload]
+App="*res://a.gd"
+
+--- project.godot
+config_version=5
+[autoload]
+App="*res://app.gd"
+
+--- app.gd
+extends Node
+func go():
+    return 1
+
+--- a.gd
+func run():
+    return App.go() + load("res://project.godot")
+
+=== a project file below another directory
+{"include":["**/*.gd"]}
+--- game/project.godot
+[autoload]
+App="*res://app.gd"
+
+--- app.gd
+extends Node
+func go():
+    return 1
+
+--- a.gd
+func run():
+    return App.go()
+
+=== scripts that only questions name
+{"include":["a.gd","ui.po","data.tres"],"questions":{"methods":[{"id":"m","type":"choice","instructions":"Check it","criteria":{"yes":"Fine","insufficient_context":"Missing"},"context":"references","contextFiles":["b*.gd"]}],"translations":[{"id":"t","type":"choice","instructions":"Check it","criteria":{"yes":"Fine","insufficient_context":"Missing"},"context":"target","contextFiles":["other.po","b.gd","typed.ts"]}],"resources":[{"id":"r","type":"choice","instructions":"Check it","criteria":{"yes":"Fine","insufficient_context":"Missing"},"context":"references"}]}}
+--- a.gd
+class_name A
+func run():
+    return B.go() + tr("ui.title")
+
+--- b.gd
+class_name B
+static func go():
+    return tr("ui.title")
+static func back():
+    return A.new().run()
+
+--- broader.gd
+class_name Broader
+func back(a: A):
+    return a.run()
+
+--- typed.ts
+export function typed() { return "ui.title"; }
+
+--- ui.po
+msgid "ui.title"
+msgstr "Title"
+
+--- other.po
+msgid "ui.title"
+msgstr "Other"
+
+--- data.tres
+[gd_resource format=3]
+[ext_resource type="Script" path="res://b.gd" id="1"]
+[resource]
+script = ExtResource("1")
+title = "ui.title"
+
+=== a change of scripts, scenes and autoloads
+{"include":["**/*.gd","**/*.tscn","**/*.tres","**/*.po"]}
+<<< project.godot
+[autoload]
+App="*res://old.gd"
+
+>>> project.godot
+[autoload]
+App="*res://new.gd"
+
+--- old.gd
+extends Node
+func go():
+    return "old"
+
+--- new.gd
+extends Node
+func go():
+    return "new"
+
+<<< changed.gd
+class_name Changed
+func run():
+    return App.go() + Gone.value() + $Child.go()
+
+>>> changed.gd
+class_name Changed
+func run():
+    return App.go() + Added.value() + $Child.go()
+func more():
+    return run()
+
+--- changed.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://changed.gd" id="1"]
+[ext_resource type="Script" path="res://new.gd" id="2"]
+[node name="Root"]
+script = ExtResource("1")
+[node name="Child" parent="."]
+script = ExtResource("2")
+
+<<< moved.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://gone.gd" id="1"]
+[node name="Root"]
+script = ExtResource("1")
+
+>>> moved.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://changed.gd" id="1"]
+[node name="Root"]
+script = ExtResource("1")
+
+--- haunted.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://gone.gd" id="1"]
+[node name="Haunted"]
+script = ExtResource("1")
+
+<<< gone.gd
+class_name Gone
+static func value():
+    return 1
+
+>>> added.gd
+class_name Added
+static func value():
+    return 2
+
+<<< torn.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://new.gd" id="1"]
+[node name="Torn"
+script = ExtResource("1")
+
+>>> torn.tscn
+[gd_scene format=3]
+[ext_resource type="Script" path="res://new.gd" id="1"]
+[node name="Torn"]
+script = ExtResource("1")
+
+<<< repaired.gd
+func repaired(
+
+>>> repaired.gd
+func repaired():
+    return App.go()
+
+<<< damaged.gd
+func damaged():
+    return App.go()
+
+>>> damaged.gd
+func damaged(
+
+<<< ui.po
+msgid "ui.title"
+msgstr "Title"
+
+>>> ui.po
+msgid "ui.title"
+msgstr "Heading"
+
+--- caller.gd
+func call_changed(c: Changed):
+    c.run()
+
+=== a change that repairs the project file
+{"include":["**/*.gd","**/*.tres"]}
+<<< project.godot
+[autoload
+App=
+
+>>> project.godot
+[autoload]
+App="*res://app.gd"
+
+--- app.gd
+extends Node
+func go():
+    return 1
+
+<<< a.gd
+func run():
+    return App.go()
+
+>>> a.gd
+func run():
+    return App.go() + 1
+
+>>> added.gd
+func added():
+    return App.go()
+
+<<< a.tres
+[gd_resource format=3]
+[resource]
+size = 1
+
+>>> a.tres
+[gd_resource format=3]
+[resource]
+size = 2
+
+=== a change that breaks the project file
+{"include":["**/*.gd","**/*.tres"]}
+<<< project.godot
+[autoload]
+App="*res://app.gd"
+
+>>> project.godot
+[autoload
+App=
+
+--- app.gd
+extends Node
+func go():
+    return 1
+
+<<< a.gd
+func run():
+    return App.go()
+
+>>> a.gd
+func run():
+    return App.go() + 1
+
+<<< gone.gd
+func gone():
+    return App.go()
+
+<<< a.tres
+[gd_resource format=3]
+[resource]
+size = 1
+
+>>> a.tres
+[gd_resource format=3]
+[resource]
+size = 2
+
+=== a change that breaks both project files
+{"include":["**/*.gd"]}
+<<< project.godot
+[autoload
+App=
+
+>>> project.godot
+[other
+App=
+
+<<< a.gd
+func run():
+    return App.go()
+
+>>> a.gd
+func run():
+    return App.go() + 1
+
+<<< gone.gd
+func gone():
+    return App.go()
+

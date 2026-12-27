@@ -1,5 +1,188 @@
 # Changelog
 
+## 2026-12-26 - @r5n/argus@0.7.6, @r5n/ariadne@0.18.0, @r5n/atlas@0.10.1, @r5n/cli-core@0.8.6, @r5n/hydra@3.0.1, @r5n/sisyphus@0.18.1, @r5n/tools@0.12.0
+
+**Packages**
+- 📦 `@r5n/argus` 0.7.5 → 0.7.6
+- ✨ `@r5n/ariadne` 0.17.1 → 0.18.0
+- 🐛 `@r5n/atlas` 0.10.0 → 0.10.1
+- 📦 `@r5n/cli-core` 0.8.5 → 0.8.6
+- 🐛 `@r5n/hydra` 3.0.0 → 3.0.1
+- 🐛 `@r5n/sisyphus` 0.18.0 → 0.18.1
+- ✨ `@r5n/tools` 0.11.0 → 0.12.0
+
+### 🪨 Features
+**Packages:** `@r5n/tools` · `@r5n/ariadne`
+
+<details>
+<summary>Commits (2)</summary>
+
+- [`ae30310`](https://github.com/r5n-labs/clis/commit/ae30310) feat(argus): add the Blood argus beside the TypeScript one (#252)
+  <details>
+  <summary>Details</summary>
+
+  Adds the first part of argus in Blood at `argus/`, beside `packages/argus`.
+  Nothing ships yet: the npm package stays the TypeScript one, and no release
+  unit names the new directory.
+  
+  What works here:
+  - Configuration, project files, the git snapshot and diff, the state store
+    and its lock.
+  - The syntax engine: tree-sitter's C runtime with the TypeScript, TSX,
+    GDScript and Godot resource grammars, compiled in from vendored sources
+    with checksums and licences.
+  - Extraction and references for TypeScript.
+  - Calls to the decision models, through `curl` with the key on its standard
+    input.
+  - Review data, snapshots, the handoff for agents and the HTML viewer.
+  - The command line: help, suggestions, `init`, `config`, and `report list`,
+    `show` and `export`.
+  
+  Checks:
+  - 186 Blood tests, most of them against recordings of the TypeScript
+    version. They also run in the `Blood` job on macOS, Linux x64 and Linux
+    arm64.
+  - Whole invocations were compared with the TypeScript CLI: exit code,
+    stdout, stderr and the files left behind.
+  - `argus/docs/changes-from-ts.md` lists the deliberate differences.
+  
+  Also:
+  - `clikit`: a prompt for several choices can start with some of them ticked.
+  - `@r5n/argus-viewer` is a private workspace that holds the source of the
+    HTML viewer.
+  </details>
+- [`65ede62`](https://github.com/r5n-labs/clis/commit/65ede62) feat(ariadne): decide everything that waits for you in one place (#250)
+  <details>
+  <summary>Details</summary>
+
+  Approving with ari no longer means copying task ids. A person sees
+  everything that waits for them in one place, picks, and confirms once.
+  
+  What changes:
+  - `ari approve` without an id lists all that waits for a person, in every
+    worktree of the repository: untrusted commands, changed contracts, blocked
+    questions and stages that need an approval. At a terminal it opens a
+    picker.
+  - `ari propose` lets an agent file the answer to a blocked question, or the
+    reason for a changed contract. The person confirms the text instead of
+    typing it. The screen says that an agent wrote it.
+  - `ari approve --accept <code>[,<code>...]` records listed items by their
+    short code, after one confirmation for all of them.
+  - `ari install --presence` lets agents start the approval dialog. A person
+    runs it once and confirms it with Touch ID or a security key. `ari
+    uninstall --presence` takes it back.
+  
+  What stays guaranteed:
+  - Only a person records a decision. ari itself enforces this; the shell hook
+    is only early feedback.
+  - While agents may start the dialog, only the method that was set up then,
+    and for a security key only that key, records approvals, answers and
+    contracts. A key press at a terminal records none of them, for the person
+    either. It still trusts commands with `ari approve --config`.
+  - A decision is refused when its task, contract or files changed while the
+    confirmation waited.
+  - Text from an agent is read with a closed schema and a size limit, and
+    hidden characters are shown escaped.
+  - `SECURITY.md` names the limits. An agent that gets past the shell hook has
+    the rights of the account and can undo the setup.
+  
+  Also:
+  - The size budget of the ariadne bundle goes from 900 KB to 950 KB; the
+    bundle is 933 KB.
+  </details>
+
+</details>
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/sisyphus` · `@r5n/atlas` · `@r5n/hydra` · `@r5n/tools`
+
+<details>
+<summary>Commits (3)</summary>
+
+- [`cf57951`](https://github.com/r5n-labs/clis/commit/cf57951) fix(sisyphus): read extended groups in glob patterns (#253)
+  <details>
+  <summary>Details</summary>
+
+  The native sisyphus 0.18.0 does not know the extended groups of glob
+  patterns, such as `@(..)`, `!(..)` and `+(..)`, and says nothing about them:
+  
+  - With `"!packages/@(skip)"` in `workspaces`, the excluded package stays in
+    the list.
+  - With `"packages/!(skip)"`, no package is found.
+  
+  Both give the result of 0.17 again. The same matcher serves `ignore` and the
+  build outputs, so they are fixed too.
+  
+  Checks:
+  - Regression tests for both cases, which fail on 0.18.0.
+  - 204,000 random workspace lists give the same packages as the scanner of
+    0.17. 1.02 million pairs of pattern and path with extended groups agree
+    with `Bun.Glob`.
+  - 522 sisyphus tests pass.
+  </details>
+- [`3db7812`](https://github.com/r5n-labs/clis/commit/3db7812) fix: ship the licences of the Blood library with every binary (#251)
+  <details>
+  <summary>Details</summary>
+
+  The native binaries of atlas, sisyphus and hydra compile in parts of Blood's
+  library, which includes Unicode tables and code derived from other projects.
+  Their licences ask for a notice, and the packages shipped none.
+  
+  - Every platform package now holds `BLOOD_NOTICES.md` (30 KB): the licence
+    of Blood, its third-party notices and the Unicode licence.
+  - `tools/blood/notices.sh` writes that file from the toolchain that
+    `workspace.blood` pins. The `Blood` job runs it with `--check`, so a new
+    toolchain cannot ship old notices.
+  - `tools/blood/pack.sh` also takes a `notices` setting for a CLI that
+    compiles in C sources of others. Argus will use it.
+  
+  Checked locally: the three release binaries build within their budgets, and
+  the dry-run packs list the new file.
+  </details>
+- [`0aca712`](https://github.com/r5n-labs/clis/commit/0aca712) fix(tools): wait until npm shows a placeholder before deprecating it (#249)
+  <details>
+  <summary>Details</summary>
+
+  `npm publish` now answers 202 and npm shows the version some minutes later.
+  The script deprecated the placeholder at once, got a 404 and ended with an
+  error, although the name was reserved.
+  
+  It now asks `npm view` every two seconds, for five minutes at most, and then
+  deprecates. If npm still does not show the version, it says so and prints
+  the settings; a second run only deprecates, as before.
+  
+  It also prints the `npm trust github …` command (npm 11.15 or later), which
+  sets the trusted publisher without the website. That is how the nine new
+  names were set up.
+  
+  A regression test hides the version from the first two views; without the
+  wait it fails with the same E404.
+  </details>
+
+</details>
+
+### 🪨 Tests
+**Packages:** `@r5n/tools`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`f5c9830`](https://github.com/r5n-labs/clis/commit/f5c9830) test(tools): look for a unit's version only where a release writes it (#248)
+  <details>
+  <summary>Details</summary>
+
+  The test that a release unit declares every file with its version also
+  searched tests, fixtures and scripts, which hold versions of their own. When
+  the release plan briefly had sisyphus at 1.0.0 (see #247), 49 more files
+  matched and the release branch failed in CI, although develop was green.
+  
+  The search now leaves those folders and files out. Checked by hand: it
+  passes with sisyphus at 1.0.0, and still fails when a source file outside
+  the declared ones holds the version.
+  </details>
+
+</details>
+
 ## 2026-12-26 - @r5n/argus@0.7.5, @r5n/ariadne@0.17.1, @r5n/atlas@0.10.0, @r5n/cli-core@0.8.5, @r5n/hydra@3.0.0, @r5n/sisyphus@0.18.0, @r5n/tools@0.11.0
 
 **Packages**

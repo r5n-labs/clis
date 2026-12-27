@@ -2,7 +2,7 @@ import { createServer } from "node:net";
 import { eachCase, failure, input, inputFile, loadSource, outcome, type Query } from "./reference-kit";
 
 type Environment = Record<string, string>;
-type Attempt = { ms: number; status: number; retryAfter?: string; fault?: boolean; body?: string };
+export type Attempt = { ms: number; status: number; retryAfter?: string; fault?: boolean; body?: string };
 type Call = { bytes: number; attempts: Attempt[] };
 type Scenario = { width: number; retries: number; wall: number; calls: Call[] };
 type Answered = { model: string; env: Environment; questions: Record<string, unknown>; status?: number; body: string };
@@ -19,13 +19,13 @@ function failureWithCause(error: unknown): string {
   return JSON.stringify([...JSON.parse(failure(error)), words]);
 }
 
-async function evaluator(model: string, env: Environment, transport: unknown, options: Record<string, unknown>) {
+export async function evaluator(model: string, env: Environment, transport: unknown, options: Record<string, unknown>) {
   globalThis.fetch = transport as typeof fetch;
   const { createEvaluator } = await loadSource("providers/create-evaluator.ts");
   return createEvaluator(model, options, env);
 }
 
-function virtualClock(start: number) {
+export function virtualClock(start: number) {
   let now = start;
   const timers: { at: number; wake: () => void }[] = [];
   const sleep = (ms: number) => new Promise<void>((wake) => void timers.push({ at: now + ms, wake }));

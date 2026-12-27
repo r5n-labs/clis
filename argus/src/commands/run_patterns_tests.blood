@@ -1,0 +1,40 @@
+namespace argus
+
+/// Files that patterns with extended groups tell apart, and notes for the context of a question.
+priv fn pattern_sources() -> Vec<RunStep> {
+    let out: Vec<RunStep> = []
+    for path in ["src/a.ts", "src/a.test.ts", "src/deep/b.tsx", "src/deep/b.test.tsx", "src/deep/b.d.ts", "lib/c.ts", "lib/old/d.ts", "skip/x.ts", "tools/e.ts"] {
+        out.push(puts_file(path, "export function f${out.len()}() {\n  return \"$path\";\n}\n"))
+    }
+    for path in ["docs/rules.md", "docs/old.md", "docs/deep/more.md"] { out.push(puts_file(path, "About $path\n")) }
+    out
+}
+
+@timeout(ms: 600000)
+test "command: extended groups in patterns choose the files, questions and context files that TypeScript chooses" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let r = recording("run-patterns")?
+        let questions = [
+            run_question("tests", ",\"include\":[\"src/**/!(*.test).ts\",\"src/**/!(*.test).tsx\"]"),
+            run_question("both", ",\"include\":[\"@(src|lib)/**/*.ts?(x)\"],\"contextFiles\":[\"docs/!(old).md\"]"),
+            run_question("rest", ",\"include\":[\"!(src)/**\"],\"contextFiles\":[\"docs/**/+(more|none).md\"]"),
+            run_question("none", ",\"include\":[\"+(x|y)/*.ts\"]"),
+        ]
+        let files = "[\"!(skip)/**/!(*.d).ts?(x)\"],\"exclude\":[\"lib/@(old|older)/**\"]"
+        let steps = pattern_sources()
+        steps.push(puts_file(RUN_CONFIG, "{\"version\":1,\"root\":\"..\",\"include\":$files,\"questions\":{\"methods\":[${joined(questions, ",")}]}}"))
+        steps.append_cloned([
+            asks("run --dry-run", []), asks("run --dry-run --json", []),
+            asks("run --dry-run --json --only src/**/!(*.test).ts?(x)", []), asks("run --dry-run --json --only @(lib|tools)/**", []), asks("run --dry-run --json --only @(lib", []),
+            asks("run --only !(src)/* --json", [ModelRule { has: "Check rest", choice: "wrong" }]), asks("run --json", []), states(".argus"),
+            puts_file("docs/old.md", "Changed\n"), asks("run --dry-run --json", []), puts_file("docs/rules.md", "Changed\n"), asks("run --dry-run --json", []), puts_file("docs/deep/more.md", "Changed\n"), asks("run --dry-run --json", []),
+        ])
+        let said = assert_run_course(mut r, "patterns", steps)?
+        let whole = said.split("$$ argus ")[2]
+        assert whole.contains("src/a.test.ts") && !whole.contains("skip/x.ts") && !whole.contains("lib/old/d.ts") && !whole.contains("b.d.ts")
+        let open: Vec<str> = []
+        for dry in said.split("$$ argus ")[8..] { open.push(part_of(dry, "\"pending\": ", ",")) }
+        assert open == ["0", "5", "7"]
+        close_recording(r)?
+    }
+}

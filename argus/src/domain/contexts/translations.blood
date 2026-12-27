@@ -1,0 +1,50 @@
+namespace argus
+
+/// Adds what helps to judge the target at `at` when it is a translation, `contribute` in
+/// AnalysisRegistry.ts. Every language of the project is asked where it uses the message.
+priv fn add_translations(mut support: SupportingEvidence, mut p: Project, modules: [TsModule], at: TargetPlace) fails { clikit.Fault } {
+    let .Some(message) = p.files.files[at.file].targets[at.target].translation.clone() else { return }
+    if p.indexes.translations.is_none() {
+        let made = translation_indexes(p)
+        p.indexes.translations = .Some(made)
+    }
+    let .Some(known) = p.indexes.translations else { return }
+    let found: Vec<TargetPlace> = []
+    for kind in known.kinds {
+        check_language(p.indexes, kind)?
+        found.append_move(literal_places(p.indexes, known, kind, message.id))
+    }
+    let usages = translation_usages(known.entries, p.files, found)
+    add_translation_evidence(known.entries, p.files, p.files.files[at.file].targets[at.target], usages, mut support) { place => literal_evidence(p, modules, place, message.id) }
+}
+
+/// The indexes for the translations of `p`. A script is searched only when the configuration includes
+/// it, a module always, as in TypeScript.
+priv fn translation_indexes(p: Project) -> TranslationIndexes {
+    let kinds: Vec<SourceKind> = []
+    for kind in p.kinds {
+        if !kinds.contains(kind) { kinds.push(kind) }
+    }
+    TranslationIndexes {
+        entries: translation_index(p.files) { file => is_included(p.files, p.included, file) },
+        kinds,
+        scripts: literal_index(p.files.files[0..]) { file => is_read_as(p, file, .Script) && is_included(p.files, p.included, file) },
+        modules: literal_index(p.files.files[0..]) { file => is_read_as(p, file, .TypeScript) },
+    }
+}
+
+priv fn is_read_as(p: Project, file: SourceFile, kind: SourceKind) -> bool {
+    let .Some(place) = file_place(p.files, file.path) else { return false }
+    p.kinds[place] == kind
+}
+
+/// What the use of `literal` at `at` shows.
+priv fn literal_evidence(p: Project, modules: [TsModule], at: TargetPlace, literal: str) -> LiteralEvidence {
+    if p.kinds[at.file] != .Resource { return method_evidence(p.files.files[at.file].targets[at.target]) }
+    resource_usage(p.indexes.resources, p.files, at.file, literal) { path =>
+        match file_place(p.files, path) {
+            .Some(file) => source_declarations(p.indexes, p.kinds[file], p.files, modules, path),
+            .None => .None,
+        }
+    }
+}

@@ -1,0 +1,90 @@
+namespace argus
+
+/// Where a local name holds, in bytes: from `start` to `end`, and only from `available` on.
+@derive(Copy, Eq)
+priv struct ScriptScope {
+    start: u64
+    end: u64
+    available: u64
+}
+
+/// A variable, constant or parameter, `SourceBinding` in gdscript/symbols.ts. `value` is its type
+/// when it is `typed` and its value otherwise; `initialiser` is the value of a typed one. Numbers
+/// are places in the expressions of the file. A member of a class has no `scope`.
+priv struct ScriptBinding {
+    name: str
+    value: u64
+    typed: bool
+    initialiser: Option<u64> = .None
+    scope: Option<ScriptScope> = .None
+}
+
+/// A name in a method, and the byte at which it stands.
+priv struct ScriptUse {
+    name: str
+    position: u64
+    expression: u64
+}
+
+/// A function or constructor. `uses` are the names it reads or writes, those that it introduces left
+/// out; `locals` holds the places of its bindings by name.
+priv struct ScriptMethod {
+    name: str
+    bindings: Vec<ScriptBinding>
+    locals: Map<str, Vec<u64>>
+    operations: Vec<u64>
+    uses: Vec<ScriptUse>
+    return_type: Option<u64>
+}
+
+/// A statement of a class outside its methods: its source, the name it binds and the names in it.
+priv struct ScriptDeclaration {
+    source: str
+    binding: Option<str> = .None
+    uses: Vec<str> = []
+}
+
+/// A class of a script, the script itself or one inside it, `ClassSymbols` in gdscript/symbols.ts.
+priv struct ScriptClass {
+    owner: str
+    global_name: Option<str>
+    base: Option<u64>
+    declarations: Vec<ScriptDeclaration>
+    bindings: Vec<ScriptBinding>
+    operations: Vec<u64>
+    methods: Vec<ScriptMethod>
+}
+
+/// What a script declares and calls: its classes, outer ones first, and the expressions that these
+/// name by number.
+priv struct ScriptSymbols {
+    expressions: Vec<ScriptExpression>
+    classes: Vec<ScriptClass>
+}
+
+/// The places of `bindings` by name, which spares a search of all of them for every use.
+priv fn script_binding_places(bindings: [ScriptBinding]) -> Map<str, Vec<u64>> {
+    let places: Map<str, Vec<u64>> = Map.new()
+    for i in 0..bindings.len() { places.push_entry(bindings[i].name.clone(), i) }
+    places
+}
+
+/// The place of the binding of `m` that `name` means at the byte `position`, `localBinding` in
+/// gdscript/lexical-bindings.ts: the innermost scope decides, and in one scope the last.
+priv fn script_local_binding(m: ScriptMethod, name: str, position: u64) -> Option<u64> {
+    script_scoped_binding(m.locals, m.bindings, name, position)
+}
+
+priv fn script_scoped_binding(locals: Map<str, Vec<u64>>, bindings: [ScriptBinding], name: str, position: u64) -> Option<u64> {
+    let .Some(places) = locals.get_view(name) else { return .None }
+    let nearest: Option<u64> = .None
+    let start: u64 = 0
+    for place in places[0..] {
+        let .Some(scope) = bindings[place].scope else { continue }
+        if position < scope.available || position < scope.start || position >= scope.end { continue }
+        if nearest.is_some() && scope.start < start { continue }
+        nearest = .Some(place)
+        start = scope.start
+    }
+    nearest
+}

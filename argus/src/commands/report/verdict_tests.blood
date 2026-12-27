@@ -137,7 +137,7 @@ test "report-command: a state directory that cannot be written is named with the
 }
 
 test "report-command: a lock that cannot be given back is the failure after a result, and a cause after a failure" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Live, SignalCalls } {
         let t = std.r#test.TempDir.with_prefix("argus-release")?
         defer std.r#test.TempDir.close_quiet(move t)
         let store = EvaluationStore { directory: std.sys.Fs.resolve(t.path())? }

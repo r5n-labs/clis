@@ -9,15 +9,10 @@ priv struct FreshReview {
     counts_requests: bool = false
 }
 
-/// The report on a review of the project as it is, `prepareReview` in commands/shared.ts and
-/// `reportData` after it. The planner is not ported yet, so this fails once the arguments are known to
-/// be good.
-priv fn fresh_report(call: Call, loaded: LoadedConfig, move r: FreshReview) -> Report fails { clikit.Fault } {
-    refuse_missing_base(loaded.config, r.base)?
-    fail unfinished(call)
-}
-
-/// The evaluation cache of the project.
-priv fn evaluation_store(loaded: LoadedConfig) -> EvaluationStore {
-    EvaluationStore { directory: std.path.join(loaded.state_dir, CACHE_DIRECTORY) }
+/// The report on a review of the project as it is, which asks no model.
+priv fn fresh_report(loaded: LoadedConfig, move r: FreshReview) -> Report needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, FileMode, Child, NativeTrees } fails { clikit.Fault } {
+    let FreshReview { store, base, only, counts_requests } = move r
+    let PreparedReview { plan, .. } = prepare_review(loaded, store, base, only)?
+    let requests: u64 = if counts_requests { request_batches(plan, loaded.config)?.len() } else { 0 }
+    report_data(plan, requests, iso_time(std.sys.Clock.wall()))
 }

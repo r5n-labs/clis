@@ -1,0 +1,170 @@
+namespace argus
+
+priv const SCRIPT_PART_SEPARATOR: str = "\n\n"
+/// What `SCRIPT_PART_SEPARATOR` takes in a JSON string.
+priv const SCRIPT_SEPARATOR_BYTES: u64 = 4
+
+/// What a class takes when it is shown, `ClassSource` in gdscript/class-source.ts. Declarations are
+/// places in the class: `bound` by the name that they bind, and `unbound` those that bind none.
+/// `measured` counts the texts that were measured and the methods whose names were read.
+priv struct ScriptClassSource {
+    bound: Map<str, Vec<u64>>
+    unbound: Vec<u64>
+    header_bytes: u64
+    declaration_bytes: Vec<u64>
+    method_bytes: Map<str, u64>
+    latest_bytes: Map<str, u64>
+    uses: Map<u64, Vec<str>>
+    measured: u64
+}
+
+/// Declarations that a method needs beside those that are there, and what they take with it.
+priv struct ScriptAddition {
+    bytes: u64
+    declarations: Set<u64>
+}
+
+priv fn script_class_source(index: ScriptIndex, files: SourceFiles, class: u64) -> ScriptClassSource {
+    let c = ScriptClassSource { bound: Map.new(), unbound: [], header_bytes: JSON_QUOTES, declaration_bytes: [], method_bytes: Map.new(), latest_bytes: Map.new(), uses: Map.new(), measured: 0 }
+    for part in script_class_header(index, files, class) { c.header_bytes += script_part_bytes(mut c.measured, part) }
+    c.header_bytes -= SCRIPT_SEPARATOR_BYTES
+    let own = script_class_at(index, class)
+    for i in 0..own.declarations.len() {
+        c.declaration_bytes.push(script_part_bytes(mut c.measured, own.declarations[i].source))
+        if own.declarations[i].binding is .Some(name) { if !name.is_empty() {
+            c.bound.push_entry(name.clone(), i)
+            continue
+        } }
+        c.unbound.push(i)
+    }
+    c
+}
+
+/// What `part` takes in a class that is shown, with the separator after it.
+priv fn script_part_bytes(mut measured: u64, part: str) -> u64 {
+    if part.is_empty() { return 0 }
+    measured += 1
+    json_bytes(part) - JSON_QUOTES + SCRIPT_SEPARATOR_BYTES
+}
+
+/// What stands above the declarations of the class at `class`.
+priv fn script_class_header(index: ScriptIndex, files: SourceFiles, class: u64) -> Vec<str> {
+    let out: Vec<str> = ["Owner: ${script_class_at(index, class).owner} (selected methods and declarations; other methods omitted)"]
+    if script_class_target(index, files, class).documentation is .Some(text) { if !text.is_empty() { out.push(text.clone()) } }
+    out
+}
+
+/// The class at `class` with the methods called `methods`, in the order of their names, and the
+/// chosen `declarations`.
+priv fn script_class_text(index: ScriptIndex, files: SourceFiles, class: u64, methods: [str], declarations: Set<u64>) -> str {
+    let parts = script_class_header(index, files, class)
+    let own = script_class_at(index, class)
+    for i in 0..own.declarations.len() {
+        if declarations.contains(i) { parts.push(own.declarations[i].source.clone()) }
+    }
+    let source = files.files[index.classes[class].file]
+    let places: Vec<u64> = []
+    for name in methods {
+        for place in index.classes[class].targets.get_cloned(name) ?? [] { places.push(place) }
+    }
+    let names: Vec<str> = []
+    for place in places { names.push(source.targets[place].name.clone()) }
+    for at in sorted_places(names) {
+        parts.push(source.targets[places[at]].comments.clone())
+        parts.push(source.targets[places[at]].source.clone())
+    }
+    parts.retain { part => !part.is_empty() }
+    joined(parts, SCRIPT_PART_SEPARATOR)
+}
+
+/// The declarations that a class shows for the members called `bindings` and for `methods`: those that
+/// bind no name, those asked for, and all that these name.
+priv fn chosen_script_declarations(mut c: ScriptClassSource, own: ScriptClass, bindings: [str], methods: [u64]) -> Set<u64> {
+    let names: Vec<str> = []
+    for name in bindings { names.push(name.clone()) }
+    for method in methods { for name in script_method_uses(mut c, own, method) { names.push(name.clone()) } }
+    let out: Set<u64> = Set.new()
+    let none: Set<u64> = Set.new()
+    reach_script_declarations(c, own, c.unbound, mut out, none)
+    reach_script_names(c, own, names, mut out, none)
+    out
+}
+
+/// What a class takes with `declarations` and no method.
+priv fn declared_script_bytes(c: ScriptClassSource, declarations: Set<u64>) -> u64 {
+    let bytes = c.header_bytes
+    for place in declarations.items_view() { bytes += c.declaration_bytes[place] }
+    bytes
+}
+
+/// What the method `method` adds to a class that shows `chosen` already.
+priv fn script_method_addition(mut c: ScriptClassSource, index: ScriptIndex, files: SourceFiles, class: u64, chosen: Set<u64>, method: u64) -> ScriptAddition {
+    let own = script_class_at(index, class)
+    let declarations: Set<u64> = Set.new()
+    let uses = script_method_uses(mut c, own, method)
+    reach_script_names(c, own, uses, mut declarations, chosen)
+    let bytes = shown_script_method_bytes(mut c, index, files, class, own.methods[method].name)
+    for place in declarations.items_view() { bytes += c.declaration_bytes[place] }
+    ScriptAddition { bytes, declarations }
+}
+
+/// What all methods called `name` take together in a class that is shown.
+priv fn shown_script_method_bytes(mut c: ScriptClassSource, index: ScriptIndex, files: SourceFiles, class: u64, name: str) -> u64 {
+    if c.method_bytes.lookup(name) is .Some(known) { return known }
+    let bytes: u64 = 0
+    let source = files.files[index.classes[class].file]
+    for place in index.classes[class].targets.get_cloned(name) ?? [] {
+        bytes += script_part_bytes(mut c.measured, source.targets[place].comments)
+        bytes += script_part_bytes(mut c.measured, source.targets[place].source)
+    }
+    c.method_bytes.insert(name.clone(), bytes)
+    bytes
+}
+
+/// What the last method called `name` takes by itself, quotes included.
+priv fn latest_script_method_bytes(mut c: ScriptClassSource, index: ScriptIndex, files: SourceFiles, class: u64, name: str) -> u64 {
+    if c.latest_bytes.lookup(name) is .Some(known) { return known }
+    let places: Vec<u64> = index.classes[class].targets.get_cloned(name) ?? []
+    let both: u64 = 0
+    if !places.is_empty() {
+        let source = files.files[index.classes[class].file]
+        both += script_part_bytes(mut c.measured, source.targets[places[places.len() - 1]].comments)
+        both += script_part_bytes(mut c.measured, source.targets[places[places.len() - 1]].source)
+    }
+    let bytes = JSON_QUOTES + if both > 0 { both - SCRIPT_SEPARATOR_BYTES } else { 0 }
+    c.latest_bytes.insert(name.clone(), bytes)
+    bytes
+}
+
+/// The declared names that the method `method` uses, those left out that it binds itself.
+priv fn script_method_uses(mut c: ScriptClassSource, own: ScriptClass, method: u64) -> Vec<str> {
+    if c.uses.get_cloned(method) is .Some(known) { return known }
+    c.measured += 1
+    let names: Set<str> = Set.new()
+    for use in own.methods[method].uses {
+        if !c.bound.contains(use.name) || names.contains(use.name) || script_local_binding(own.methods[method], use.name, use.position).is_some() { continue }
+        names.insert(use.name.clone())
+    }
+    c.uses.insert(method, names.items())
+    names.items()
+}
+
+priv fn reach_script_names(c: ScriptClassSource, own: ScriptClass, names: [str], mut chosen: Set<u64>, known: Set<u64>) {
+    for name in names {
+        if c.bound.get_view(name) is .Some(places) { reach_script_declarations(c, own, places[0..], mut chosen, known) }
+    }
+}
+
+/// Adds `declarations` and all that they name to `chosen`, those in `known` left out.
+priv fn reach_script_declarations(c: ScriptClassSource, own: ScriptClass, declarations: [u64], mut chosen: Set<u64>, known: Set<u64>) {
+    let pending: Vec<u64> = []
+    for place in declarations { pending.push(place) }
+    while pending.try_pop() is .Some(place) {
+        if known.contains(place) || !chosen.insert(place) { continue }
+        for name in own.declarations[place].uses {
+            for other in c.bound.get_cloned(name) ?? [] {
+                if !chosen.contains(other) { pending.push(other) }
+            }
+        }
+    }
+}

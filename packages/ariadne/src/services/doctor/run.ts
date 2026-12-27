@@ -6,6 +6,7 @@ import type { InstallState } from "../install/types";
 import { scopeBase } from "../integrations/scope";
 import { localDirectory } from "../local-knowledge";
 import { repositoryRoot } from "../repo";
+import { AGENT_APPROVALS, checkAgentApprovals } from "./agent-approvals";
 import { checkAgentBinaries } from "./agent-binaries";
 import { checkAutoMemory } from "./auto-memory";
 import { checkConfiguration, checkTrust } from "./configuration";
@@ -67,6 +68,7 @@ export async function runDoctor({ cwd, environment = process.env, version }: Doc
     ...(await attempt("ari on PATH", async () => [await checkExecutable(version)])),
     git === null ? fail(GIT, "git is not on PATH, so ari cannot read any repository", "Install git") : pass(GIT, git),
     ...(await attempt("ari update", () => checkUpdate(version, environment))),
+    ...(await attempt(AGENT_APPROVALS, () => [checkAgentApprovals()])),
   ];
   const section =
     root === null

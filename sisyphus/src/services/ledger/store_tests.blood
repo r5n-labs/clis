@@ -1,0 +1,6 @@
+namespace sisyphus
+
+test "ledger: a refused operation and a missing permission read as Node writes them" {
+    assert node_error(std.sys.io_of(std.os.EPERM, "").kind, "link", "a") == "EPERM: operation not permitted, link 'a'"
+    assert node_error(std.sys.io_of(std.os.EACCES, "").kind, "open", "a") == "EACCES: permission denied, open 'a'"
+}

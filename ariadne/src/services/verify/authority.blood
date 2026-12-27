@@ -70,7 +70,7 @@ priv fn task_history(root: str, window: VerifyWindow, record: TaskRecord) -> Tas
     let frozen = with_finished(pre_finish, after.changes)
     let settled_frozen = with_finished(pre_finish, after.changes[..after.held])
     let moved = before.any({ values => values.base.is_some() }) || after.changes.any({ change => change.values.base.is_some() })
-    let written = authority is .Some(held) && (window.fork != .Some(held.commit) || moved)
+    let written = authority is .Some(held) && (window.fork != .Some(held.commit.clone()) || moved)
     let base = proven_base(BaseInput {
         root: root.clone(), head: window.head.clone(), recorded: frozen.base.clone(), amended: frozen.amended, started: started.clone(), written, range: base_range(window),
     })?

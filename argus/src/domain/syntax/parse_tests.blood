@@ -18,6 +18,10 @@ priv fn refused_samples() -> Vec<Sample> {
         gd("text.gd", "var ż = \"🦊\" var b = 2\n"),
         tres("missing.tres", "[resource]\na = 1\nb = [1, 2\n"),
         tres("text.tres", "[resource]\nż = \"🦊\" 2\n"),
+        ts("recovery.ts", "t=,J}"),
+        ts("unknown.ts", "e:\"\",e\"g\",v}"),
+        gd("recovery.gd", "p(,))"),
+        gd("scanner.gd", "func()->i::\n\tr r"),
     ]
 }
 

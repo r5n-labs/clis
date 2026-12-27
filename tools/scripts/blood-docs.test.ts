@@ -6,7 +6,7 @@ type Link = { line: number; target: string };
 
 const REPOSITORY_ROOT = resolve(import.meta.dir, "../..");
 const REPOSITORY_PREFIX = "https://github.com/r5n-labs/clis/blob/develop/";
-const CLIS = ["atlas", "hydra", "sisyphus"];
+const CLIS = ["argus", "atlas", "hydra", "sisyphus"];
 const DOCUMENTS = CLIS.flatMap((cli) => [
   `${cli}/README.md`,
   `${cli}/AGENTS.md`,

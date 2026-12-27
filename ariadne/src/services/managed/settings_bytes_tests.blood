@@ -27,7 +27,7 @@ test "managed: a settings file that is not UTF-8 is refused and stays byte for b
                     std.sys.Fs.write(path, LATIN_SETTINGS.to_vec())?
                 }
                 for view in [disk_view(), overlay_view()] {
-                    let seen = view
+                    let seen = view.clone()
                     assert_no_utf8(refused(try remove_agent_hooks(root, adapter, state, mut seen, true)), adapter.file)
                     assert_no_utf8(refused(try remove_managed_file(user, mut seen, true)), user.file)
                 }

@@ -8,8 +8,13 @@ import { FEATURE_TITLE, featureContract, featureDesign, featureTask } from "./ru
 export type Failure = { _tag: string; message: string; hint: string; exitCode: number; causes: unknown[] };
 export type Prepared = { argv: string[]; id: string | null };
 
+export const ACCEPT = ["approve", "--accept"] as const;
 export const REASON = "Widen the scope to the docs";
 export const COMMANDS = JSON.stringify({ agents: { builder: { command: ["true", "{prompt}"] } } });
+
+export function accepting(...codes: readonly (string | null | undefined)[]): string {
+  return `ari ${ACCEPT.join(" ")} ${codes.join(",")}`;
+}
 
 export function failure(result: AriResult): Failure {
   return (JSON.parse(result.stdout) as { error: Failure }).error;

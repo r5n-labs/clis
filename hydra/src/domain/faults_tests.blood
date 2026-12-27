@@ -1,0 +1,6 @@
+namespace hydra
+
+test "fault: a refused operation and a missing permission have the names that the system gives them" {
+    assert errno_name(std.sys.io_of(std.os.EPERM, "").kind) == "EPERM"
+    assert errno_name(std.sys.io_of(std.os.EACCES, "").kind) == "EACCES"
+}

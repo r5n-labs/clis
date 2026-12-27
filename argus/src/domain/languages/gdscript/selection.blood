@@ -1,0 +1,255 @@
+namespace argus
+
+/// The methods that a test runner calls around a test by convention.
+priv const SCRIPT_FIXTURES: [str; 6] = ["setup", "teardown", "before_each", "after_each", "before_all", "after_all"]
+priv const LOCAL_SCRIPT_SCOPE: str = "Local contract review: complete method, class purpose, declarations, local helpers and inherited contract. External implementations are deliberately omitted. Missing dependencies are an extraction limit, not evidence that code needs documentation."
+priv const SCRIPT_REFERENCE_SCOPE: str = "Static reference selection: directly referenced methods and their local helpers, with class declarations. Further cross-file dependencies are unresolved unless included in an expanded review. Runtime overrides and dynamic wiring are not proven. Conventional fixture methods are evidence, not proof of lifecycle ordering. Missing implementation is not evidence of correct behaviour."
+
+/// What the selections over one index share: what each class takes when it is shown (`shown` is its
+/// place in `sources`), the size of files, what each method was found to lead to, and the callers of
+/// each method. `resolved` counts the methods whose expressions were followed, and `measured` the files
+/// whose text was measured.
+priv struct ScriptMemo {
+    shown: Map<u64, u64>
+    sources: Vec<ScriptClassSource>
+    file_bytes: Map<u64, u64>
+    traces: Map<ScriptTraceKey, Vec<ScriptStep>>
+    callers: Option<Map<str, Vec<TargetPlace>>>
+    resolved: u64
+    measured: u64
+}
+
+/// A selection while it is made, `ReferenceSelection.ts`. `queue` holds what is still to be followed,
+/// `candidates` the classes that an unknown receiver may be, each with where it comes from, and
+/// `origin` the class whose expressions are followed now. A `silent` one only follows expressions.
+priv struct ScriptSelection {
+    owner: u64
+    is_method: bool = false
+    source_bytes: Option<u64>
+    reach: ScriptReach
+    evidence: ScriptEvidence
+    queue: Vec<ScriptSite> = []
+    candidates: Map<u64, str>
+    origin: Option<u64> = .None
+    silent: bool = false
+}
+
+priv fn script_memo() -> ScriptMemo {
+    ScriptMemo { shown: Map.new(), sources: [], file_bytes: Map.new(), traces: Map.new(), callers: .None, resolved: 0, measured: 0 }
+}
+
+/// The place in `memo.sources` of what the class at `class` takes.
+priv fn shown_script_class(mut memo: ScriptMemo, index: ScriptIndex, files: SourceFiles, class: u64) -> u64 {
+    if memo.shown.lookup(class) is .Some(known) { return known }
+    let place = memo.sources.len()
+    memo.sources.push(script_class_source(index, files, class))
+    memo.shown.insert(class, place)
+    place
+}
+
+priv fn script_selection(index: ScriptIndex, owner: u64, options: ReferenceOptions) -> ScriptSelection {
+    ScriptSelection { owner, source_bytes: options.source_bytes, reach: script_reach(index.classes[owner].file, options.depth), evidence: script_evidence(), candidates: Map.new() }
+}
+
+/// The source of `target` with the scripts, scenes and resources that it leads to, or none when no
+/// class of the index holds it, `select` in GDScriptReferences.ts.
+priv fn select_script(mut index: ScriptIndex, files: SourceFiles, target: SourceTarget, options: ReferenceOptions) -> Option<ReferenceSelection> {
+    let .Some(file) = file_place(files, target.path) else { return .None }
+    let .Some(owner) = script_class_named(index, file, target.owner) else { return .None }
+    let memo = std.mem.replace(mut index.memo, script_memo())
+    let s = script_selection(index, owner, options)
+    s.is_method = target.group == "methods" || target.group == "tests"
+    follow_script_target(mut s, mut memo, index, files, target.name, options.fixtures)
+    let selection = selected_script_evidence(mut s, mut memo, index, files, target)
+    selection.scope = .Some(if options.depth == .Some(0) { LOCAL_SCRIPT_SCOPE } else { SCRIPT_REFERENCE_SCOPE })
+    index.memo = memo
+    .Some(selection)
+}
+
+/// Follows the methods called `name`, or all of the class when the target is no method, with what they
+/// inherit and use, and all that these lead to.
+priv fn follow_script_target(mut s: ScriptSelection, mut memo: ScriptMemo, index: ScriptIndex, files: SourceFiles, name: str, fixtures: bool) {
+    let own = script_class_at(index, s.owner)
+    let roots: Vec<u64> = []
+    for method in 0..own.methods.len() {
+        if s.is_method && own.methods[method].name != name { continue }
+        roots.push(method)
+        add_script_method_evidence(mut s, index, ScriptMethodPlace { class: s.owner, method }, true)
+        add_script_contract(mut s, index, files, own.methods[method].name)
+    }
+    if fixtures { add_script_fixtures(mut s, index, files) }
+    if !s.is_method { add_nested_script_classes(mut s, index) }
+    follow_script_queue(mut s, mut memo, index, files, 0)
+    let followed = s.queue.len()
+    if fixtures { add_script_receiver_candidates(mut s, index, files, roots) }
+    follow_script_queue(mut s, mut memo, index, files, followed)
+}
+
+priv fn follow_script_queue(mut s: ScriptSelection, mut memo: ScriptMemo, index: ScriptIndex, files: SourceFiles, start: u64) {
+    let at = start
+    while at < s.queue.len() {
+        let site = s.queue[at]
+        follow_script_site(mut s, mut memo, index, files, site)
+        at += 1
+    }
+}
+
+/// Adds the method at `place`, and follows it later when it is new and `follow`.
+priv fn add_script_method_evidence(mut s: ScriptSelection, index: ScriptIndex, place: ScriptMethodPlace, follow: bool) {
+    let direct = s.origin.is_none() || s.origin == .Some(s.owner)
+    let fresh = choose_script_method(mut s.evidence, place, script_method_at(index, place).name, direct)
+    if fresh && follow { s.queue.push(ScriptSite { class: place.class, method: .Some(place.method) }) }
+}
+
+/// Adds the method that `name` overrides.
+priv fn add_script_contract(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, name: str) {
+    let file = index.classes[s.owner].file
+    let look = ScriptLookup { origin: file, contract: true }
+    let owner = s.owner
+    let .Some(base) = script_base_class(mut s, index, files, owner, look) else {
+        if script_class_at(index, owner).base is .Some(unknown) { note_unresolved_script(mut s.evidence, files.files[file].path, script_expression_text(index.symbols[file].expressions, unknown)) }
+        return
+    }
+    if find_script_member(mut s, index, files, base, name, look) is .Some(.Method(place)) { add_script_method_evidence(mut s, index, place, true) }
+}
+
+/// Adds the fixture methods of the class of the target. The scripts that they load into members may
+/// be what an unknown receiver is.
+priv fn add_script_fixtures(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles) {
+    let owner = s.owner
+    let look = ScriptLookup { origin: index.classes[owner].file, contract: true }
+    for name in SCRIPT_FIXTURES {
+        let .Some(.Method(place)) = find_script_member(mut s, index, files, owner, name, look) else { continue }
+        add_script_method_evidence(mut s, index, place, false)
+        let method = script_method_at(index, place)
+        let used: Set<str> = Set.new()
+        for use in method.uses {
+            if script_local_binding(method, use.name, use.position).is_none() { used.insert(use.name.clone()) }
+        }
+        let site = ScriptSite { class: place.class }
+        let from = ScriptLookup { origin: index.classes[place.class].file }
+        for binding in script_class_at(index, place.class).bindings {
+            if !used.contains(binding.name) || !(script_expression_at(index, place.class, binding.value) is .Path { .. }) { continue }
+            if resolve_script_expression(mut s, index, files, binding.value, site, from) is .Some(.Class(class)) { s.candidates.insert(class, "Fixture script") }
+        }
+    }
+}
+
+/// Follows the statements of the class of the target, and the classes inside it.
+priv fn add_nested_script_classes(mut s: ScriptSelection, index: ScriptIndex) {
+    s.queue.push(ScriptSite { class: s.owner })
+    for class in 0..index.classes.len() {
+        if !is_inside_script_class(index, class, s.owner) { continue }
+        s.queue.push(ScriptSite { class })
+        for method in 0..script_class_at(index, class).methods.len() { add_script_method_evidence(mut s, index, ScriptMethodPlace { class, method }, true) }
+    }
+}
+
+/// Adds the methods that a call on an unknown receiver may mean, by the classes that are known to be
+/// near.
+priv fn add_script_receiver_candidates(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, methods: [u64]) {
+    let owner = s.owner
+    let file = index.classes[owner].file
+    s.origin = .Some(owner)
+    for method in methods {
+        let site = ScriptSite { class: owner, method: .Some(method) }
+        for operation in script_class_at(index, owner).methods[method].operations {
+            let member: u64 = if script_expression_at(index, owner, operation) is .Call { callee, .. } { callee } else { operation }
+            let .Member { name, .. } = script_expression_at(index, owner, member) else { continue }
+            if resolve_script_expression(mut s, index, files, member, site, ScriptLookup { origin: file }).is_some() { continue }
+            for candidate in s.candidates.entries() {
+                let .Some(found) = index.classes[candidate.0].methods.lookup(name) else { continue }
+                add_script_method_evidence(mut s, index, ScriptMethodPlace { class: candidate.0, method: found }, true)
+                let text = script_expression_text(index.symbols[file].expressions, member)
+                note_unresolved_script(mut s.evidence, files.files[file].path, "${candidate.1} candidate for $text: ${script_path(index, files, candidate.0)}.$name; receiver identity is not established by static analysis")
+            }
+        }
+    }
+}
+
+/// Adds what `site` leads to. What it was found to lead to once is taken again where the same files
+/// are within reach, `follow` in ReferenceResolver.ts.
+priv fn follow_script_site(mut s: ScriptSelection, mut memo: ScriptMemo, index: ScriptIndex, files: SourceFiles, site: ScriptSite) {
+    s.origin = .Some(site.class)
+    if memo.traces.get_view(script_trace_key(s, index, site)) is .Some(steps) {
+        if replay_script_steps(mut s, index, files, steps[0..]) { return }
+    }
+    let key = script_trace_key(s, index, site)
+    memo.resolved += 1
+    s.reach.recorder = script_recorder()
+    s.reach.recording = true
+    follow_script_operations(mut s, index, files, site)
+    s.reach.recording = false
+    memo.traces.insert(key, std.mem.take(mut s.reach.recorder.steps))
+}
+
+priv fn script_trace_key(s: ScriptSelection, index: ScriptIndex, site: ScriptSite) -> ScriptTraceKey {
+    let depth: u64 = s.reach.depths.lookup(index.classes[site.class].file) ?? 0
+    ScriptTraceKey { class: site.class, method: site.method, remaining: s.reach.limit.to_i64() - depth.to_i64() }
+}
+
+/// Applies `steps` as long as every file is as near as it was when they were recorded. At the first
+/// that is not, the depths of files are put back and the method has to be followed again.
+priv fn replay_script_steps(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, steps: [ScriptStep]) -> bool {
+    s.reach.changes.clear()
+    for step in steps {
+        let .Reach { file, origin, contract, within } = step else {
+            apply_script_effect(mut s, index, files, step)
+            continue
+        }
+        if within_script_reach(mut s.reach, file, ScriptLookup { origin, contract }) == within { continue }
+        while s.reach.changes.try_pop() is .Some(change) {
+            if change.1 is .Some(depth) { s.reach.depths.insert(change.0, depth) } else { s.reach.depths.remove(change.0) }
+        }
+        return false
+    }
+    true
+}
+
+/// Follows every expression at `site`, and the names in it that are members of its class.
+priv fn follow_script_operations(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, site: ScriptSite) {
+    let file = index.classes[site.class].file
+    let look = ScriptLookup { origin: file }
+    let own = script_class_at(index, site.class)
+    let operations: Vec<u64> = if site.method is .Some(method) { own.methods[method].operations.clone() } else { own.operations.clone() }
+    if site.method is .Some(method) {
+        for use in own.methods[method].uses {
+            if script_local_binding(own.methods[method], use.name, use.position).is_some() { continue }
+            if find_script_member(mut s, index, files, site.class, use.name, look).is_some() { operations.push(use.expression) }
+        }
+    }
+    for operation in operations {
+        match resolve_script_expression(mut s, index, files, operation, site, look) {
+            .Some(.Method(place)) => add_script_effect(mut s, index, files, .Method(place)),
+            .Some(_) => {},
+            .None => add_script_effect(mut s, index, files, .Unresolved { file, note: script_expression_text(index.symbols[file].expressions, operation) }),
+        }
+    }
+}
+
+/// Applies `step`, and records it while a method is followed for the first time.
+priv fn add_script_effect(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, step: ScriptStep) {
+    if s.silent { return }
+    if s.reach.recording {
+        let path: Option<str> = match step {
+            .File(file) => .Some(files.files[file].path.clone()),
+            .Autoload(_) => .Some(GODOT_PROJECT_FILE),
+            _ => .None,
+        }
+        record_script_effect(mut s.reach.recorder, step, path)
+    }
+    apply_script_effect(mut s, index, files, step)
+}
+
+priv fn apply_script_effect(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, step: ScriptStep) {
+    match step {
+        .Class(class) => choose_script_class(mut s.evidence, class),
+        .Binding { class, binding } => use_script_binding(mut s.evidence, class, binding),
+        .File(file) => s.evidence.data.insert(files.files[file].path.clone(), .File(file)),
+        .Autoload(name) => add_script_autoload(mut s.evidence, files, name, index.runtime.singletons.lookup(name) ?? ""),
+        .Unresolved { file, note } => note_unresolved_script(mut s.evidence, files.files[file].path, note),
+        .Method(place) => add_script_method_evidence(mut s, index, place, true),
+        .Scene(class) => s.candidates.insert(class, "Scene"),
+        .Reach { .. } => {},
+    }
+}

@@ -1,0 +1,94 @@
+namespace argus
+
+priv const REQUESTS_DIRECTORY: str = "requests"
+priv const RECEIPT_HINT: str = "Check permissions and free space in the cache directory"
+
+/// Where the receipts of requests are, `RequestReceipts` in storage/RequestReceipts.ts. A receipt
+/// follows its request from the start to the saved evaluations, so an answer that arrived is never
+/// asked for again.
+priv struct RequestReceipts {
+    directory: str
+    keep_payloads: bool = false
+}
+
+/// An answer with what its receipt says about it; `duration_ms` is `.None` when the answer comes
+/// from the receipt of an earlier run.
+priv struct AnsweredRequest {
+    response: ModelResponse
+    started_at: str
+    duration_ms: Option<f64> = .None
+    recovered: bool = false
+}
+
+priv fn request_receipt_path(receipts: RequestReceipts, id: str) -> str {
+    std.path.join(std.path.join(receipts.directory, REQUESTS_DIRECTORY), "$id.json")
+}
+
+/// The answer in the receipt of the request `id`, `.None` when it has none.
+priv fn recover_request(receipts: RequestReceipts, id: str, plan: ReviewPlan, batch: RequestBatch) -> Option<AnsweredRequest> needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+    let path = request_receipt_path(receipts, id)
+    if !(std.sys.Fs.exists(path) ?? false) { return .None }
+    let document = read_json(path)?
+    let saved = record_of(.Some(document), "saved request") catch { e => fail fault_of(e) }
+    let given = member(saved, "response")
+    if !(member(saved, "requestId") is .Some(.Str(owner)) && owner == id) || given.is_none() { return .None }
+    let asked: Vec<Vec<(str, str)>> = []
+    for i in batch.items { asked.push(plan.items[i].question.criteria.clone()) }
+    let response = parse_model_response(given, asked) catch { e => fail fault_of(e) }
+    let started_at: str = if member(saved, "startedAt") is .Some(.Str(text)) && !text.is_empty() { text.clone() } else { iso_time(std.sys.Clock.wall()) }
+    .Some(AnsweredRequest { response, started_at, recovered: true })
+}
+
+/// Notes that the request `id` is about to be sent.
+priv fn receipt_started(receipts: RequestReceipts, id: str, plan: ReviewPlan, batch: RequestBatch, started_at: str) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let o = receipt_head(id, "pending")
+    o.push("startedAt", clikit.str_json(started_at))
+    if receipts.keep_payloads { o.push("payload", payload_json(plan, batch, batch.model)) }
+    write_receipt(receipts, id, o.finish())?
+}
+
+/// Keeps the answer to the request `id`, before anything else is done with it.
+priv fn receipt_answered(receipts: RequestReceipts, id: str, plan: ReviewPlan, batch: RequestBatch, answered: AnsweredRequest) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let o = receipt_head(id, "answered")
+    o.push("startedAt", clikit.str_json(answered.started_at))
+    o.push("durationMs", receipt_duration(answered))
+    o.push("response", model_response_json(answered.response))
+    if receipts.keep_payloads { o.push("payload", payload_json(plan, batch, batch.model)) }
+    write_receipt(receipts, id, o.finish())?
+}
+
+/// Notes that the evaluations of the request `id` are saved, which the answer is no longer needed for.
+priv fn receipt_saved(receipts: RequestReceipts, id: str, plan: ReviewPlan, batch: RequestBatch, answered: AnsweredRequest) needs { std.sys.Fs, FileMode, std.sys.Clock } fails { clikit.Fault } {
+    let o = receipt_head(id, "saved")
+    o.push("model", clikit.str_json(answered.response.model))
+    o.push("questions", count_json(batch.items.len()))
+    o.push("startedAt", clikit.str_json(answered.started_at))
+    o.push("savedAt", clikit.str_json(iso_time(std.sys.Clock.wall())))
+    o.push("durationMs", receipt_duration(answered))
+    o.push("recovered", .Bool(answered.recovered))
+    o.push("usage", model_usage_json(answered.response))
+    if receipts.keep_payloads {
+        o.push("payload", payload_json(plan, batch, batch.model))
+        o.push("response", model_response_json(answered.response))
+    }
+    write_receipt(receipts, id, o.finish())?
+}
+
+priv fn receipt_head(id: str, status: str) -> std.json.ObjectBuilder {
+    let o = std.json.object()
+    o.push("requestId", clikit.str_json(id))
+    o.push("status", clikit.str_json(status))
+    o
+}
+
+priv fn receipt_duration(answered: AnsweredRequest) -> std.json.Value {
+    match answered.duration_ms {
+        .Some(ms) => number_json(ms),
+        .None => .Null,
+    }
+}
+
+priv fn write_receipt(receipts: RequestReceipts, id: str, v: std.json.Value) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let path = request_receipt_path(receipts, id)
+    write_pretty(path, v) catch { e => fail io_fault("Cannot save request receipt: $path", RECEIPT_HINT, e) }
+}

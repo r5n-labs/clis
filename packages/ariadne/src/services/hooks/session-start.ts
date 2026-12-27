@@ -5,6 +5,7 @@ import type { JournalEvent, NextAction } from "../../domain/types";
 import { buildContext } from "../context";
 import { autoMemoryDecisionAt } from "../doctor/auto-memory";
 import { importHint, importHintLines } from "../memory-import/status";
+import { agentsMayStart } from "../presence/agents";
 import { insideRun } from "../run-marker";
 import { ALL_SETUP, runSetupProbes } from "../setup-check/check";
 import { setupLine, setupNotice } from "../setup-check/text";
@@ -34,13 +35,18 @@ const USER_STATE_RULES: readonly string[] = [
   "- No ari project hook guards this session: nothing stops a command or an edit, so keep to these rules yourself.",
 ];
 
+const PEOPLE_RULE = "- Only people decide: never run 'ari approve' or 'ari memory --restore'.";
+
+export const DIALOG_RULE =
+  "- Only people decide, but on this machine you may open their confirmation: show the person the decision in your reply, run exactly 'ari approve --accept <code>' ('ari approve' lists the codes) and wait for their touch. Never run another form of 'ari approve', or 'ari memory --restore'.";
+
 export const SESSION_RULES: readonly string[] = [
   "Rules:",
   "- Change only files inside the active task's scope.",
   STATE_RULE,
   "- Run 'ari check' before 'ari done', and fix what it reports.",
-  "- Never run 'ari approve' or 'ari memory --restore': people run them.",
-  `- When you are stuck, run 'ari task <id> --block "<question>"' and stop.`,
+  PEOPLE_RULE,
+  `- When you are stuck, run 'ari task <id> --block "<question>"'. File the answer that you suggest, or the reason for a changed contract, with 'ari propose', tell the person the one command that it prints, and stop.`,
 ];
 
 export const SESSION_MEMORY: readonly string[] = [
@@ -57,8 +63,8 @@ export const UNATTENDED_SESSION_RULES: readonly string[] = [
   "- Work only on the active task, inside its scope. Under .ari/, edit only the task's design, and its contract only when the stage asks for it.",
   STATE_RULE,
   "- When the stage's work is complete, stop: ari runs 'ari done' itself and sends you any failures.",
-  `- When you need a person, run 'ari task <id> --block "<question>"' and stop.`,
-  "- Never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.",
+  `- When you need a person, run 'ari task <id> --block "<question>"', file the answer that you suggest, or the reason for a changed contract, with 'ari propose', put the one command that it prints into your final message for the person, and stop.`,
+  "- Only people decide: never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.",
 ];
 
 export const USER_SESSION_RULES: readonly string[] = withUserStateRule(SESSION_RULES);
@@ -167,8 +173,10 @@ export function sessionRules(
   environment: NodeJS.ProcessEnv = process.env,
   scope: HookScope = "project",
 ): readonly string[] {
-  if (scope === "user") return insideRun(environment) ? USER_UNATTENDED_SESSION_RULES : USER_SESSION_RULES;
-  return insideRun(environment) ? UNATTENDED_SESSION_RULES : SESSION_RULES;
+  const user = scope === "user";
+  if (insideRun(environment)) return user ? USER_UNATTENDED_SESSION_RULES : UNATTENDED_SESSION_RULES;
+  const rules = user ? USER_SESSION_RULES : SESSION_RULES;
+  return agentsMayStart() ? rules.map((rule) => (rule === PEOPLE_RULE ? DIALOG_RULE : rule)) : rules;
 }
 
 function withUserStateRule(rules: readonly string[]): readonly string[] {
@@ -215,7 +223,9 @@ function nextLines(action: NextAction): string {
 }
 
 function actionLine(action: NextAction): string {
-  if (action.action === "resolve") return `Wait: a person answers with '${action.commands[0] ?? ""}'.`;
+  if (action.action === "resolve") {
+    return `Wait: a person answers. Suggest an answer with 'ari propose ${action.task ?? ""} --answer "<text>"', and tell them the one command that it prints.`;
+  }
   if (action.action === "wait") {
     return `Wait: ask a person to run 'ari approve ${action.task ?? ""}' for stage ${action.stage ?? ""}.`;
   }

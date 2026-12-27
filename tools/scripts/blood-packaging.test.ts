@@ -15,8 +15,16 @@ type Manifest = {
 
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const REFERENCE = "atlas";
-const UNITS = ["atlas", "hydra", "sisyphus"];
-const BINS: Record<string, string[]> = { atlas: ["atlas"], hydra: ["hydra"], sisyphus: ["sis", "sisyphus"] };
+const UNITS = ["argus", "atlas", "hydra", "sisyphus"];
+const BINS: Record<string, string[]> = {
+  argus: ["argus"],
+  atlas: ["atlas"],
+  hydra: ["hydra"],
+  sisyphus: ["sis", "sisyphus"],
+};
+const SETTINGS = ["bin", "budget", "extras", "readme", "reports", "title"];
+const OPTIONAL_SETTING = "notices";
+const C_SOURCES = "native";
 const PLATFORMS = [
   { cpu: ["arm64"], os: ["darwin"], platform: "darwin-arm64" },
   { cpu: ["arm64"], libc: ["glibc"], os: ["linux"], platform: "linux-arm64" },
@@ -60,12 +68,19 @@ function renamed(content: string, title: string, unit: string): string {
 describe.each(UNITS)("the npm packaging of %s", (unit) => {
   const settings = settingsOf(unit);
   const launcher = manifest(`${unit}/npm/${unit}`);
+  const notices = settings.notices ? [basename(settings.notices)] : [];
 
   test("has the settings that the shared scripts read, for files that exist", () => {
-    expect(Object.keys(settings).sort()).toEqual(["bin", "budget", "extras", "readme", "reports", "title"]);
+    const required = Object.keys(settings).filter((key) => key !== OPTIONAL_SETTING);
+    expect(required.sort()).toEqual(SETTINGS);
     expect(settings.bin).toBe(unit);
     for (const file of [settings.readme ?? "", ...extrasOf(settings).map(({ source }) => source)])
       expect(existsSync(join(REPOSITORY_ROOT, unit, file)), file).toBe(true);
+  });
+
+  test("names the licences of the C sources that it compiles in, if it has any", () => {
+    expect(notices.length > 0).toBe(existsSync(join(REPOSITORY_ROOT, unit, C_SOURCES)));
+    expect(existsSync(join(REPOSITORY_ROOT, unit, settings.notices ?? ""))).toBe(true);
   });
 
   test("runs the shared script of the same name for its own packages", () => {
@@ -83,7 +98,7 @@ describe.each(UNITS)("the npm packaging of %s", (unit) => {
 
   test("points every command at the launcher and ships the extra files", () => {
     expect(launcher.bin).toEqual(Object.fromEntries((BINS[unit] ?? []).map((name) => [name, `bin/${unit}`])));
-    expect(launcher.files).toEqual(["bin", ...extrasOf(settings).map(({ place }) => place)]);
+    expect(launcher.files).toEqual(["bin", ...extrasOf(settings).map(({ place }) => place), ...notices]);
   });
 
   test("pins each platform package to the version of its package.blood", () => {
@@ -96,7 +111,7 @@ describe.each(UNITS)("the npm packaging of %s", (unit) => {
       const member = manifest(`${unit}/npm/${unit}-${platform}`);
       expect([member.name, member.version]).toEqual([`@r5n/${unit}-${platform}`, version]);
       expect([member.os, member.cpu, member.libc]).toEqual([os, cpu, libc]);
-      expect(member.files).toEqual([`bin/${unit}`]);
+      expect(member.files).toEqual([`bin/${unit}`, ...notices, "BLOOD_NOTICES.md"]);
       expect(member.bin).toBeUndefined();
     }
   });

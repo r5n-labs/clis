@@ -1,0 +1,37 @@
+{
+  "commits": [
+    {
+      "body": "Adds the first part of argus in Blood at `argus/`, beside `packages/argus`.\nNothing ships yet: the npm package stays the TypeScript one, and no release\nunit names the new directory.\n\nWhat works here:\n- Configuration, project files, the git snapshot and diff, the state store\n  and its lock.\n- The syntax engine: tree-sitter's C runtime with the TypeScript, TSX,\n  GDScript and Godot resource grammars, compiled in from vendored sources\n  with checksums and licences.\n- Extraction and references for TypeScript.\n- Calls to the decision models, through `curl` with the key on its standard\n  input.\n- Review data, snapshots, the handoff for agents and the HTML viewer.\n- The command line: help, suggestions, `init`, `config`, and `report list`,\n  `show` and `export`.\n\nChecks:\n- 186 Blood tests, most of them against recordings of the TypeScript\n  version. They also run in the `Blood` job on macOS, Linux x64 and Linux\n  arm64.\n- Whole invocations were compared with the TypeScript CLI: exit code,\n  stdout, stderr and the files left behind.\n- `argus/docs/changes-from-ts.md` lists the deliberate differences.\n\nAlso:\n- `clikit`: a prompt for several choices can start with some of them ticked.\n- `@r5n/argus-viewer` is a private workspace that holds the source of the\n  HTML viewer.",
+      "hash": "ae30310",
+      "message": "add the Blood argus beside the TypeScript one (#252)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "scope": "argus",
+      "subject": "feat(argus): add the Blood argus beside the TypeScript one (#252)",
+      "type": "feat"
+    },
+    {
+      "body": "Approving with ari no longer means copying task ids. A person sees\neverything that waits for them in one place, picks, and confirms once.\n\nWhat changes:\n- `ari approve` without an id lists all that waits for a person, in every\n  worktree of the repository: untrusted commands, changed contracts, blocked\n  questions and stages that need an approval. At a terminal it opens a\n  picker.\n- `ari propose` lets an agent file the answer to a blocked question, or the\n  reason for a changed contract. The person confirms the text instead of\n  typing it. The screen says that an agent wrote it.\n- `ari approve --accept <code>[,<code>...]` records listed items by their\n  short code, after one confirmation for all of them.\n- `ari install --presence` lets agents start the approval dialog. A person\n  runs it once and confirms it with Touch ID or a security key. `ari\n  uninstall --presence` takes it back.\n\nWhat stays guaranteed:\n- Only a person records a decision. ari itself enforces this; the shell hook\n  is only early feedback.\n- While agents may start the dialog, only the method that was set up then,\n  and for a security key only that key, records approvals, answers and\n  contracts. A key press at a terminal records none of them, for the person\n  either. It still trusts commands with `ari approve --config`.\n- A decision is refused when its task, contract or files changed while the\n  confirmation waited.\n- Text from an agent is read with a closed schema and a size limit, and\n  hidden characters are shown escaped.\n- `SECURITY.md` names the limits. An agent that gets past the shell hook has\n  the rights of the account and can undo the setup.\n\nAlso:\n- The size budget of the ariadne bundle goes from 900 KB to 950 KB; the\n  bundle is 933 KB.",
+      "hash": "65ede62",
+      "message": "decide everything that waits for you in one place (#250)",
+      "packages": [
+        "@r5n/ariadne",
+        "@r5n/tools"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): decide everything that waits for you in one place (#250)",
+      "type": "feat"
+    }
+  ],
+  "dependency": [
+    "@r5n/argus",
+    "@r5n/cli-core"
+  ],
+  "id": "0001-d13b1fd8",
+  "message": "Features",
+  "minor": [
+    "@r5n/tools",
+    "@r5n/ariadne"
+  ]
+}

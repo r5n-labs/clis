@@ -1,0 +1,340 @@
+=== resumed
+$ argus ["run","--concurrency","1","--limit","1"]
+exit 0
+out:
+4 files · 4 targets · 4 checks
+1 checked · 3 pending · 0 blocked · 3 requests needed · 0 flagged
+0 review candidates (unchanged settled verdicts excluded)
+Report: <dir>/.argus/reports/<time>.json
+Review queue: argus report create --config <dir>/.argus/config.json
+
+err:
+Reviewing 1 requests with jev-1.13.0…
+Saved 1/1 requests
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 856f9f5380abcf1a
+# .argus
+- .argus/cache/ 700
+- .argus/cache/evaluations/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:counter.ts:function:counter.ts.value\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/pending/ 700
+- .argus/cache/requests/ 700
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],\"questions\":{\"methods\":[{\"id\":\"naming\",\"type\":\"choice\",\"instructions\":\"Check naming\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+- .argus/reports/ 700
+- .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":4,\"targets\":4,\"questions\":4,\"checked\":1,\"pending\":3,\"blocked\":0,\"flagged\":0,\"requests\":3},\"skipped\":[],\"results\":[{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"counter.ts\",\"line\":2,\"target\":\"counter.ts.value\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:counter.ts:function:counter.ts.value\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"game/player.gd\",\"line\":1,\"target\":\"player.walk\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"other.ts\",\"line\":1,\"target\":\"other.ts.other\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"owner.ts\",\"line\":2,\"target\":\"owner.ts.answer\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":1}}]}\n"
+$ argus ["run","--concurrency","1","--json"]
+exit 1
+out:
+{
+  "error": {
+    "_tag": "RequestFailure",
+    "message": "TypeSafe HTTP 400",
+    "hint": "Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume.",
+    "exitCode": 1,
+    "causes": []
+  }
+}
+
+err:
+Reviewing 3 requests with jev-1.13.0…
+Stopped after saving 1/3 requests
+TypeSafe HTTP 400
+Completed evaluations are saved. No invalid answers were marked as checked. Rerun to resume.
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 1050b3c2760c7679
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 54e176968d82fbb7
+# .argus
+- .argus/cache/ 700
+- .argus/cache/evaluations/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:counter.ts:function:counter.ts.value\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:game/player.gd:player.walk\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/pending/ 700
+- .argus/cache/requests/ 700
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"pending\",\n  \"startedAt\": \"<time>\"\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],\"questions\":{\"methods\":[{\"id\":\"naming\",\"type\":\"choice\",\"instructions\":\"Check naming\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+- .argus/reports/ 700
+- .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":4,\"targets\":4,\"questions\":4,\"checked\":1,\"pending\":3,\"blocked\":0,\"flagged\":0,\"requests\":3},\"skipped\":[],\"results\":[{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"counter.ts\",\"line\":2,\"target\":\"counter.ts.value\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:counter.ts:function:counter.ts.value\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"game/player.gd\",\"line\":1,\"target\":\"player.walk\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"other.ts\",\"line\":1,\"target\":\"other.ts.other\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"owner.ts\",\"line\":2,\"target\":\"owner.ts.answer\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":1}}]}\n"
+$ argus ["run","--concurrency","1","--limit","1"]
+exit 0
+out:
+4 files · 4 targets · 4 checks
+3 checked · 1 pending · 0 blocked · 1 requests needed · 0 flagged
+0 review candidates (unchanged settled verdicts excluded)
+Report: <dir>/.argus/reports/<time>.json
+Review queue: argus report create --config <dir>/.argus/config.json
+
+err:
+Reviewing 1 requests with jev-1.13.0…
+Saved 1/1 requests
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 1050b3c2760c7679
+# .argus
+- .argus/cache/ 700
+- .argus/cache/evaluations/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:counter.ts:function:counter.ts.value\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:game/player.gd:player.walk\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:other.ts:function:other.ts.other\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/pending/ 700
+- .argus/cache/requests/ 700
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],\"questions\":{\"methods\":[{\"id\":\"naming\",\"type\":\"choice\",\"instructions\":\"Check naming\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+- .argus/reports/ 700
+- .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":4,\"targets\":4,\"questions\":4,\"checked\":1,\"pending\":3,\"blocked\":0,\"flagged\":0,\"requests\":3},\"skipped\":[],\"results\":[{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"counter.ts\",\"line\":2,\"target\":\"counter.ts.value\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:counter.ts:function:counter.ts.value\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"game/player.gd\",\"line\":1,\"target\":\"player.walk\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"other.ts\",\"line\":1,\"target\":\"other.ts.other\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"owner.ts\",\"line\":2,\"target\":\"owner.ts.answer\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":1}}]}\n"
+- .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":4,\"targets\":4,\"questions\":4,\"checked\":3,\"pending\":1,\"blocked\":0,\"flagged\":0,\"requests\":1},\"skipped\":[],\"results\":[{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"counter.ts\",\"line\":2,\"target\":\"counter.ts.value\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:counter.ts:function:counter.ts.value\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"game/player.gd\",\"line\":1,\"target\":\"player.walk\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:game/player.gd:player.walk\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"other.ts\",\"line\":1,\"target\":\"other.ts.other\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:other.ts:function:other.ts.other\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"owner.ts\",\"line\":2,\"target\":\"owner.ts.answer\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":1}}]}\n"
+$ argus ["run","--concurrency","1"]
+exit 0
+out:
+4 files · 4 targets · 4 checks
+4 checked · 0 pending · 0 blocked · 0 requests needed · 0 flagged
+0 review candidates (unchanged settled verdicts excluded)
+Report: <dir>/.argus/reports/<time>.json
+Review queue: argus report create --config <dir>/.argus/config.json
+
+err:
+Reviewing 1 requests with jev-1.13.0…
+Saved 1/1 requests
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json eb63681155ec0ed6
+# .argus
+- .argus/cache/ 700
+- .argus/cache/evaluations/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:counter.ts:function:counter.ts.value\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:game/player.gd:player.walk\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:other.ts:function:other.ts.other\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:owner.ts:function:owner.ts.answer\",\n  \"questionId\": \"naming\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/pending/ 700
+- .argus/cache/requests/ 700
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.{ts,gd}\"],\"questions\":{\"methods\":[{\"id\":\"naming\",\"type\":\"choice\",\"instructions\":\"Check naming\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\"}]}}"
+- .argus/reports/ 700
+- .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":4,\"targets\":4,\"questions\":4,\"checked\":1,\"pending\":3,\"blocked\":0,\"flagged\":0,\"requests\":3},\"skipped\":[],\"results\":[{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"counter.ts\",\"line\":2,\"target\":\"counter.ts.value\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:counter.ts:function:counter.ts.value\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"game/player.gd\",\"line\":1,\"target\":\"player.walk\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"other.ts\",\"line\":1,\"target\":\"other.ts.other\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"owner.ts\",\"line\":2,\"target\":\"owner.ts.answer\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":1}}]}\n"
+- .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":4,\"targets\":4,\"questions\":4,\"checked\":3,\"pending\":1,\"blocked\":0,\"flagged\":0,\"requests\":1},\"skipped\":[],\"results\":[{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"counter.ts\",\"line\":2,\"target\":\"counter.ts.value\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:counter.ts:function:counter.ts.value\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"game/player.gd\",\"line\":1,\"target\":\"player.walk\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:game/player.gd:player.walk\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"other.ts\",\"line\":1,\"target\":\"other.ts.other\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:other.ts:function:other.ts.other\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"owner.ts\",\"line\":2,\"target\":\"owner.ts.answer\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"pending\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":null,\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":1}}]}\n"
+- .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":4,\"targets\":4,\"questions\":4,\"checked\":4,\"pending\":0,\"blocked\":0,\"flagged\":0,\"requests\":0},\"skipped\":[],\"results\":[{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"counter.ts\",\"line\":2,\"target\":\"counter.ts.value\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:counter.ts:function:counter.ts.value\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"game/player.gd\",\"line\":1,\"target\":\"player.walk\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:game/player.gd:player.walk\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"other.ts\",\"line\":1,\"target\":\"other.ts.other\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:other.ts:function:other.ts.other\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"owner.ts\",\"line\":2,\"target\":\"owner.ts.answer\",\"group\":\"methods\",\"question\":\"naming\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:owner.ts:function:owner.ts.answer\",\"questionId\":\"naming\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":1}}]}\n"
+$ argus ["run","--json"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 4,
+    "targets": 4,
+    "questions": 4,
+    "checked": 4,
+    "pending": 0,
+    "blocked": 0,
+    "flagged": 0,
+    "requests": 0
+  },
+  "skipped": [],
+  "results": [
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "counter.ts",
+      "line": 2,
+      "target": "counter.ts.value",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:counter.ts:function:counter.ts.value",
+        "questionId": "naming",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "game/player.gd",
+      "line": 1,
+      "target": "player.walk",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:game/player.gd:player.walk",
+        "questionId": "naming",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "other.ts",
+      "line": 1,
+      "target": "other.ts.other",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:other.ts:function:other.ts.other",
+        "questionId": "naming",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "owner.ts",
+      "line": 2,
+      "target": "owner.ts.answer",
+      "group": "methods",
+      "question": "naming",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:owner.ts:function:owner.ts.answer",
+        "questionId": "naming",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 1
+      }
+    }
+  ],
+  "reportPath": "<dir>/.argus/reports/<time>.json",
+  "prunedReports": 0
+}
+

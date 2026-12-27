@@ -93,7 +93,7 @@ test "command: argus config set saves what TypeScript saves and refuses what it 
         for pair in [
             ("maxQuestions", "16"), ("maxQuestions", "0x10"), ("maxQuestions", " 7 "), ("maxQuestions", "1e3"), ("maxRequestBytes", "2048"), ("keepRunReports", "50"), ("keepRunReports", "1000"), ("keepRequestPayloads", "true"), ("keepRequestPayloads", "false"),
             ("model", "clef"), ("model", "jev-custom"), ("model", "größe \"x\""), ("include", "[\"**/{one,two}.gd\"]"), ("include", " [ \"a\" , \"a\" ] "), ("exclude", "[]"), ("exclude", "[\"b/**\"]"), ("root", "../project"), ("root", "<dir>"), ("root", ".."),
-        ] { steps.append_cloned(configures(["set", pair.0, pair.1])) }
+        ] { steps.append_cloned(configures(["set", pair.0.clone(), pair.1.clone()])) }
         steps.append_cloned([puts(".argus/config.json", "{\"$$schema\":\"./schema.json\",\"version\":1,\"root\":\"..\",\"extra\":{\"b\":1,\"a\":[2]},\"questions\":{}}")])
         steps.append_cloned(configures(["set", "maxQuestions", "9"]))
         steps.append_cloned([removes(".argus/config.json"), runs(["init"])])

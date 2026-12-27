@@ -1,0 +1,2292 @@
+=== patterns
+$ argus ["run","--dry-run"]
+exit 0
+out:
+8 files · 6 targets · 9 checks
+0 checked · 9 pending · 0 blocked · 9 requests needed · 0 flagged
+
+$ argus ["run","--dry-run","--json"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 8,
+    "targets": 6,
+    "questions": 9,
+    "checked": 0,
+    "pending": 9,
+    "blocked": 0,
+    "flagged": 0,
+    "requests": 9
+  },
+  "skipped": [],
+  "results": [
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.test.ts",
+      "line": 1,
+      "target": "a.test.ts.f1",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.ts",
+      "line": 1,
+      "target": "a.ts.f0",
+      "group": "methods",
+      "question": "tests",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.ts",
+      "line": 1,
+      "target": "a.ts.f0",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.test.tsx",
+      "line": 1,
+      "target": "b.test.tsx.f3",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.tsx",
+      "line": 1,
+      "target": "b.tsx.f2",
+      "group": "methods",
+      "question": "tests",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.tsx",
+      "line": 1,
+      "target": "b.tsx.f2",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "tools/e.ts",
+      "line": 1,
+      "target": "e.ts.f8",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    }
+  ]
+}
+
+$ argus ["run","--dry-run","--json","--only","src/**/!(*.test).ts?(x)"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 8,
+    "targets": 2,
+    "questions": 4,
+    "checked": 0,
+    "pending": 4,
+    "blocked": 0,
+    "flagged": 0,
+    "requests": 4
+  },
+  "skipped": [],
+  "results": [
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.ts",
+      "line": 1,
+      "target": "a.ts.f0",
+      "group": "methods",
+      "question": "tests",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.ts",
+      "line": 1,
+      "target": "a.ts.f0",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.tsx",
+      "line": 1,
+      "target": "b.tsx.f2",
+      "group": "methods",
+      "question": "tests",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.tsx",
+      "line": 1,
+      "target": "b.tsx.f2",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    }
+  ]
+}
+
+$ argus ["run","--dry-run","--json","--only","@(lib|tools)/**"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 8,
+    "targets": 2,
+    "questions": 3,
+    "checked": 0,
+    "pending": 3,
+    "blocked": 0,
+    "flagged": 0,
+    "requests": 3
+  },
+  "skipped": [],
+  "results": [
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "tools/e.ts",
+      "line": 1,
+      "target": "e.ts.f8",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    }
+  ]
+}
+
+$ argus ["run","--dry-run","--json","--only","@(lib"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 8,
+    "targets": 0,
+    "questions": 0,
+    "checked": 0,
+    "pending": 0,
+    "blocked": 0,
+    "flagged": 0,
+    "requests": 0
+  },
+  "skipped": [],
+  "results": []
+}
+
+$ argus ["run","--only","!(src)/*","--json"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 8,
+    "targets": 2,
+    "questions": 3,
+    "checked": 3,
+    "pending": 0,
+    "blocked": 0,
+    "flagged": 2,
+    "requests": 0
+  },
+  "skipped": [],
+  "results": [
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:lib/c.ts:function:c.ts.f5",
+        "questionId": "both",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": true,
+      "concernProbability": 1,
+      "selectionReason": "Flagged winning answer",
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:lib/c.ts:function:c.ts.f5",
+        "questionId": "rest",
+        "answer": {
+          "type": "choice",
+          "choice": "wrong",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 0,
+            "wrong": 1,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "tools/e.ts",
+      "line": 1,
+      "target": "e.ts.f8",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": true,
+      "concernProbability": 1,
+      "selectionReason": "Flagged winning answer",
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:tools/e.ts:function:e.ts.f8",
+        "questionId": "rest",
+        "answer": {
+          "type": "choice",
+          "choice": "wrong",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 0,
+            "wrong": 1,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    }
+  ],
+  "reportPath": "<dir>/.argus/reports/<time>.json",
+  "prunedReports": 0
+}
+
+err:
+Reviewing 3 requests with jev-1.13.0…
+Saved 3/3 requests
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 3b6a057b19eb45ad
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json b614a16828a1fea5
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json de0f3bac9717126e
+$ argus ["run","--json"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 8,
+    "targets": 6,
+    "questions": 9,
+    "checked": 9,
+    "pending": 0,
+    "blocked": 0,
+    "flagged": 2,
+    "requests": 0
+  },
+  "skipped": [],
+  "results": [
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:lib/c.ts:function:c.ts.f5",
+        "questionId": "both",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": true,
+      "concernProbability": 1,
+      "selectionReason": "Flagged winning answer",
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:lib/c.ts:function:c.ts.f5",
+        "questionId": "rest",
+        "answer": {
+          "type": "choice",
+          "choice": "wrong",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 0,
+            "wrong": 1,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.test.ts",
+      "line": 1,
+      "target": "a.test.ts.f1",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/a.test.ts:function:a.test.ts.f1",
+        "questionId": "both",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.ts",
+      "line": 1,
+      "target": "a.ts.f0",
+      "group": "methods",
+      "question": "tests",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/a.ts:function:a.ts.f0",
+        "questionId": "tests",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.ts",
+      "line": 1,
+      "target": "a.ts.f0",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/a.ts:function:a.ts.f0",
+        "questionId": "both",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.test.tsx",
+      "line": 1,
+      "target": "b.test.tsx.f3",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/deep/b.test.tsx:function:b.test.tsx.f3",
+        "questionId": "both",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.tsx",
+      "line": 1,
+      "target": "b.tsx.f2",
+      "group": "methods",
+      "question": "tests",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/deep/b.tsx:function:b.tsx.f2",
+        "questionId": "tests",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.tsx",
+      "line": 1,
+      "target": "b.tsx.f2",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/deep/b.tsx:function:b.tsx.f2",
+        "questionId": "both",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "tools/e.ts",
+      "line": 1,
+      "target": "e.ts.f8",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": true,
+      "concernProbability": 1,
+      "selectionReason": "Flagged winning answer",
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:tools/e.ts:function:e.ts.f8",
+        "questionId": "rest",
+        "answer": {
+          "type": "choice",
+          "choice": "wrong",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 0,
+            "wrong": 1,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    }
+  ],
+  "reportPath": "<dir>/.argus/reports/<time>.json",
+  "prunedReports": 0
+}
+
+err:
+Reviewing 6 requests with jev-1.13.0…
+Saved 6/6 requests
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 29440b9290240aa2
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 2ae732c10bc26842
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json 7ba135cfe467525d
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json abeebedcfc763bc5
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json b18b7957760c2fa0
+asked POST http://127.0.0.1:4010/v1/review Bearer fixture-key application/json c571e765688b6e9d
+# .argus
+- .argus/cache/ 700
+- .argus/cache/evaluations/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/ 700
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:lib/c.ts:function:c.ts.f5\",\n  \"questionId\": \"both\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:lib/c.ts:function:c.ts.f5\",\n  \"questionId\": \"rest\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"wrong\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 0,\n      \"wrong\": 1,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:src/a.test.ts:function:a.test.ts.f1\",\n  \"questionId\": \"both\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:src/a.ts:function:a.ts.f0\",\n  \"questionId\": \"both\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:src/a.ts:function:a.ts.f0\",\n  \"questionId\": \"tests\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:src/deep/b.test.tsx:function:b.test.tsx.f3\",\n  \"questionId\": \"both\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:src/deep/b.tsx:function:b.tsx.f2\",\n  \"questionId\": \"both\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:src/deep/b.tsx:function:b.tsx.f2\",\n  \"questionId\": \"tests\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"fine\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 1,\n      \"wrong\": 0,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/evaluations/<id>/<id>.json 600 "{\n  \"version\": 1,\n  \"inputHash\": \"<id>\",\n  \"questionHash\": \"<id>\",\n  \"targetId\": \"methods:tools/e.ts:function:e.ts.f8\",\n  \"questionId\": \"rest\",\n  \"answer\": {\n    \"type\": \"choice\",\n    \"choice\": \"wrong\",\n    \"confidence\": 1,\n    \"probabilities\": {\n      \"fine\": 0,\n      \"wrong\": 1,\n      \"insufficient_context\": 0\n    }\n  },\n  \"model\": \"jev-1.13.0\",\n  \"evaluatedAt\": \"<time>\",\n  \"requestId\": \"<id>\"\n}\n"
+- .argus/cache/pending/ 700
+- .argus/cache/requests/ 700
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/cache/requests/<id>.json 600 "{\n  \"requestId\": \"<id>\",\n  \"status\": \"saved\",\n  \"model\": \"jev-1.13.0\",\n  \"questions\": 1,\n  \"startedAt\": \"<time>\",\n  \"savedAt\": \"<time>\",\n  \"durationMs\": <ms>,\n  \"recovered\": false,\n  \"usage\": {\n    \"input_tokens\": 100,\n    \"output_tokens\": 10\n  }\n}\n"
+- .argus/config.json 644 "{\"version\":1,\"root\":\"..\",\"include\":[\"!(skip)/**/!(*.d).ts?(x)\"],\"exclude\":[\"lib/@(old|older)/**\"],\"questions\":{\"methods\":[{\"id\":\"tests\",\"type\":\"choice\",\"instructions\":\"Check tests\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\",\"include\":[\"src/**/!(*.test).ts\",\"src/**/!(*.test).tsx\"]},{\"id\":\"both\",\"type\":\"choice\",\"instructions\":\"Check both\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\",\"include\":[\"@(src|lib)/**/*.ts?(x)\"],\"contextFiles\":[\"docs/!(old).md\"]},{\"id\":\"rest\",\"type\":\"choice\",\"instructions\":\"Check rest\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\",\"include\":[\"!(src)/**\"],\"contextFiles\":[\"docs/**/+(more|none).md\"]},{\"id\":\"none\",\"type\":\"choice\",\"instructions\":\"Check none\",\"criteria\":{\"fine\":\"Fine\",\"wrong\":\"Wrong\",\"insufficient_context\":\"Missing\"},\"flag\":[\"wrong\"],\"context\":\"class\",\"include\":[\"+(x|y)/*.ts\"]}]}}"
+- .argus/reports/ 700
+- .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":8,\"targets\":2,\"questions\":3,\"checked\":3,\"pending\":0,\"blocked\":0,\"flagged\":2,\"requests\":0},\"skipped\":[],\"results\":[{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"lib/c.ts\",\"line\":1,\"target\":\"c.ts.f5\",\"group\":\"methods\",\"question\":\"both\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:lib/c.ts:function:c.ts.f5\",\"questionId\":\"both\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"lib/c.ts\",\"line\":1,\"target\":\"c.ts.f5\",\"group\":\"methods\",\"question\":\"rest\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":true,\"concernProbability\":1,\"selectionReason\":\"Flagged winning answer\",\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:lib/c.ts:function:c.ts.f5\",\"questionId\":\"rest\",\"answer\":{\"type\":\"choice\",\"choice\":\"wrong\",\"confidence\":1,\"probabilities\":{\"fine\":0,\"wrong\":1,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"tools/e.ts\",\"line\":1,\"target\":\"e.ts.f8\",\"group\":\"methods\",\"question\":\"rest\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":true,\"concernProbability\":1,\"selectionReason\":\"Flagged winning answer\",\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:tools/e.ts:function:e.ts.f8\",\"questionId\":\"rest\",\"answer\":{\"type\":\"choice\",\"choice\":\"wrong\",\"confidence\":1,\"probabilities\":{\"fine\":0,\"wrong\":1,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}}]}\n"
+- .argus/reports/<time>.json 600 "{\"formatVersion\":2,\"snapshotId\":null,\"verificationSummary\":{\"confirmed\":0,\"deferred\":0,\"falsePositives\":0,\"uncertain\":0,\"total\":0,\"acceptanceRate\":null},\"root\":\"<dir>\",\"model\":\"jev-1.13.0\",\"generatedAt\":\"<time>\",\"summary\":{\"files\":8,\"targets\":6,\"questions\":9,\"checked\":9,\"pending\":0,\"blocked\":0,\"flagged\":2,\"requests\":0},\"skipped\":[],\"results\":[{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"lib/c.ts\",\"line\":1,\"target\":\"c.ts.f5\",\"group\":\"methods\",\"question\":\"both\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:lib/c.ts:function:c.ts.f5\",\"questionId\":\"both\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"lib/c.ts\",\"line\":1,\"target\":\"c.ts.f5\",\"group\":\"methods\",\"question\":\"rest\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":true,\"concernProbability\":1,\"selectionReason\":\"Flagged winning answer\",\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:lib/c.ts:function:c.ts.f5\",\"questionId\":\"rest\",\"answer\":{\"type\":\"choice\",\"choice\":\"wrong\",\"confidence\":1,\"probabilities\":{\"fine\":0,\"wrong\":1,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"src/a.test.ts\",\"line\":1,\"target\":\"a.test.ts.f1\",\"group\":\"methods\",\"question\":\"both\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:src/a.test.ts:function:a.test.ts.f1\",\"questionId\":\"both\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"src/a.ts\",\"line\":1,\"target\":\"a.ts.f0\",\"group\":\"methods\",\"question\":\"tests\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:src/a.ts:function:a.ts.f0\",\"questionId\":\"tests\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"src/a.ts\",\"line\":1,\"target\":\"a.ts.f0\",\"group\":\"methods\",\"question\":\"both\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:src/a.ts:function:a.ts.f0\",\"questionId\":\"both\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"src/deep/b.test.tsx\",\"line\":1,\"target\":\"b.test.tsx.f3\",\"group\":\"methods\",\"question\":\"both\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:src/deep/b.test.tsx:function:b.test.tsx.f3\",\"questionId\":\"both\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"src/deep/b.tsx\",\"line\":1,\"target\":\"b.tsx.f2\",\"group\":\"methods\",\"question\":\"tests\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:src/deep/b.tsx:function:b.tsx.f2\",\"questionId\":\"tests\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"src/deep/b.tsx\",\"line\":1,\"target\":\"b.tsx.f2\",\"group\":\"methods\",\"question\":\"both\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":false,\"concernProbability\":0,\"selectionReason\":null,\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:src/deep/b.tsx:function:b.tsx.f2\",\"questionId\":\"both\",\"answer\":{\"type\":\"choice\",\"choice\":\"fine\",\"confidence\":1,\"probabilities\":{\"fine\":1,\"wrong\":0,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}},{\"reviewId\":\"<review>\",\"definitionId\":\"<id>\",\"verification\":null,\"path\":\"tools/e.ts\",\"line\":1,\"target\":\"e.ts.f8\",\"group\":\"methods\",\"question\":\"rest\",\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"contextId\":\"<id>\",\"status\":\"checked\",\"reason\":null,\"flagged\":true,\"concernProbability\":1,\"selectionReason\":\"Flagged winning answer\",\"evaluation\":{\"version\":1,\"inputHash\":\"<id>\",\"questionHash\":\"<id>\",\"targetId\":\"methods:tools/e.ts:function:e.ts.f8\",\"questionId\":\"rest\",\"answer\":{\"type\":\"choice\",\"choice\":\"wrong\",\"confidence\":1,\"probabilities\":{\"fine\":0,\"wrong\":1,\"insufficient_context\":0}},\"model\":\"jev-1.13.0\",\"evaluatedAt\":\"<time>\",\"requestId\":\"<id>\"},\"initialEvaluation\":null,\"contextReview\":{\"expanded\":false,\"note\":null,\"notes\":[],\"unresolvedCount\":0}}]}\n"
+$ argus ["run","--dry-run","--json"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 8,
+    "targets": 6,
+    "questions": 9,
+    "checked": 9,
+    "pending": 0,
+    "blocked": 0,
+    "flagged": 2,
+    "requests": 0
+  },
+  "skipped": [],
+  "results": [
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:lib/c.ts:function:c.ts.f5",
+        "questionId": "both",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": true,
+      "concernProbability": 1,
+      "selectionReason": "Flagged winning answer",
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:lib/c.ts:function:c.ts.f5",
+        "questionId": "rest",
+        "answer": {
+          "type": "choice",
+          "choice": "wrong",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 0,
+            "wrong": 1,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.test.ts",
+      "line": 1,
+      "target": "a.test.ts.f1",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/a.test.ts:function:a.test.ts.f1",
+        "questionId": "both",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.ts",
+      "line": 1,
+      "target": "a.ts.f0",
+      "group": "methods",
+      "question": "tests",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/a.ts:function:a.ts.f0",
+        "questionId": "tests",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.ts",
+      "line": 1,
+      "target": "a.ts.f0",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/a.ts:function:a.ts.f0",
+        "questionId": "both",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.test.tsx",
+      "line": 1,
+      "target": "b.test.tsx.f3",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/deep/b.test.tsx:function:b.test.tsx.f3",
+        "questionId": "both",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.tsx",
+      "line": 1,
+      "target": "b.tsx.f2",
+      "group": "methods",
+      "question": "tests",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/deep/b.tsx:function:b.tsx.f2",
+        "questionId": "tests",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.tsx",
+      "line": 1,
+      "target": "b.tsx.f2",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/deep/b.tsx:function:b.tsx.f2",
+        "questionId": "both",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "tools/e.ts",
+      "line": 1,
+      "target": "e.ts.f8",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": true,
+      "concernProbability": 1,
+      "selectionReason": "Flagged winning answer",
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:tools/e.ts:function:e.ts.f8",
+        "questionId": "rest",
+        "answer": {
+          "type": "choice",
+          "choice": "wrong",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 0,
+            "wrong": 1,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    }
+  ]
+}
+
+$ argus ["run","--dry-run","--json"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 8,
+    "targets": 6,
+    "questions": 9,
+    "checked": 4,
+    "pending": 5,
+    "blocked": 0,
+    "flagged": 2,
+    "requests": 5
+  },
+  "skipped": [],
+  "results": [
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": true,
+      "concernProbability": 1,
+      "selectionReason": "Flagged winning answer",
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:lib/c.ts:function:c.ts.f5",
+        "questionId": "rest",
+        "answer": {
+          "type": "choice",
+          "choice": "wrong",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 0,
+            "wrong": 1,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.test.ts",
+      "line": 1,
+      "target": "a.test.ts.f1",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.ts",
+      "line": 1,
+      "target": "a.ts.f0",
+      "group": "methods",
+      "question": "tests",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/a.ts:function:a.ts.f0",
+        "questionId": "tests",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.ts",
+      "line": 1,
+      "target": "a.ts.f0",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.test.tsx",
+      "line": 1,
+      "target": "b.test.tsx.f3",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.tsx",
+      "line": 1,
+      "target": "b.tsx.f2",
+      "group": "methods",
+      "question": "tests",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/deep/b.tsx:function:b.tsx.f2",
+        "questionId": "tests",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.tsx",
+      "line": 1,
+      "target": "b.tsx.f2",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "tools/e.ts",
+      "line": 1,
+      "target": "e.ts.f8",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": true,
+      "concernProbability": 1,
+      "selectionReason": "Flagged winning answer",
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:tools/e.ts:function:e.ts.f8",
+        "questionId": "rest",
+        "answer": {
+          "type": "choice",
+          "choice": "wrong",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 0,
+            "wrong": 1,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    }
+  ]
+}
+
+$ argus ["run","--dry-run","--json"]
+exit 0
+out:
+{
+  "formatVersion": 2,
+  "snapshotId": null,
+  "verificationSummary": {
+    "confirmed": 0,
+    "deferred": 0,
+    "falsePositives": 0,
+    "uncertain": 0,
+    "total": 0,
+    "acceptanceRate": null
+  },
+  "root": "<dir>",
+  "model": "jev-1.13.0",
+  "generatedAt": "<time>",
+  "summary": {
+    "files": 8,
+    "targets": 6,
+    "questions": 9,
+    "checked": 2,
+    "pending": 7,
+    "blocked": 0,
+    "flagged": 0,
+    "requests": 7
+  },
+  "skipped": [],
+  "results": [
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "lib/c.ts",
+      "line": 1,
+      "target": "c.ts.f5",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.test.ts",
+      "line": 1,
+      "target": "a.test.ts.f1",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.ts",
+      "line": 1,
+      "target": "a.ts.f0",
+      "group": "methods",
+      "question": "tests",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/a.ts:function:a.ts.f0",
+        "questionId": "tests",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/a.ts",
+      "line": 1,
+      "target": "a.ts.f0",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.test.tsx",
+      "line": 1,
+      "target": "b.test.tsx.f3",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.tsx",
+      "line": 1,
+      "target": "b.tsx.f2",
+      "group": "methods",
+      "question": "tests",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "checked",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": {
+        "version": 1,
+        "inputHash": "<id>",
+        "questionHash": "<id>",
+        "targetId": "methods:src/deep/b.tsx:function:b.tsx.f2",
+        "questionId": "tests",
+        "answer": {
+          "type": "choice",
+          "choice": "fine",
+          "confidence": 1,
+          "probabilities": {
+            "fine": 1,
+            "wrong": 0,
+            "insufficient_context": 0
+          }
+        },
+        "model": "jev-1.13.0",
+        "evaluatedAt": "<time>",
+        "requestId": "<id>"
+      },
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "src/deep/b.tsx",
+      "line": 1,
+      "target": "b.tsx.f2",
+      "group": "methods",
+      "question": "both",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    },
+    {
+      "reviewId": "<review>",
+      "definitionId": "<id>",
+      "verification": null,
+      "path": "tools/e.ts",
+      "line": 1,
+      "target": "e.ts.f8",
+      "group": "methods",
+      "question": "rest",
+      "inputHash": "<id>",
+      "questionHash": "<id>",
+      "contextId": "<id>",
+      "status": "pending",
+      "reason": null,
+      "flagged": false,
+      "concernProbability": 0,
+      "selectionReason": null,
+      "evaluation": null,
+      "initialEvaluation": null,
+      "contextReview": {
+        "expanded": false,
+        "note": null,
+        "notes": [],
+        "unresolvedCount": 0
+      }
+    }
+  ]
+}
+

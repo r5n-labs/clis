@@ -88,7 +88,7 @@ priv fn awkward_evaluation(input: str, question: str) -> Evaluation {
 }
 
 test "state: TypeScript and Blood write the same state files, and each reads the other's" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-shared")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = std.sys.Fs.resolve(t.path())?
@@ -119,7 +119,7 @@ test "state: TypeScript and Blood write the same state files, and each reads the
 }
 
 test "state: a journal that either side leaves behind is read and restored by the other" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-shared")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = std.sys.Fs.resolve(t.path())?
@@ -162,7 +162,7 @@ priv fn journal_of(tree: str) -> str {
 }
 
 test "state: damaged entries and journals are refused as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live } {
+    provide { std.sys.Host, FileMode.Live, EndSignals.Noted([]) } {
         let t = std.r#test.TempDir.with_prefix("argus-shared")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = std.sys.Fs.resolve(t.path())?

@@ -1,0 +1,51 @@
+namespace argus
+
+priv const LOW_SURROGATE_BASE: u32 = 0xDC00
+priv const LAST_SURROGATE: u32 = 0xDFFF
+priv const REPLACEMENT: str = "\u{FFFD}"
+
+/// A text that is built from characters and from escapes that may name UTF-16 code units: the two
+/// halves of a surrogate pair become one character. A half that stands alone becomes U+FFFD,
+/// because a Blood string holds whole characters only.
+priv struct UnitText {
+    text: str = ""
+    high: u32 = 0
+}
+
+/// Appends characters that are written as they are.
+priv fn push_plain(mut u: UnitText, piece: str) {
+    if piece.is_empty() { return }
+    end_unit_pair(mut u)
+    u.text.push(piece)
+}
+
+/// Appends the code point or code unit `c` of an escape.
+priv fn push_unit(mut u: UnitText, c: u32) {
+    if c >= LOW_SURROGATE_BASE && c <= LAST_SURROGATE && u.high > 0 {
+        let pair = SUPPLEMENTARY + ((u.high - HIGH_SURROGATE_BASE) << 10) + (c - LOW_SURROGATE_BASE)
+        u.high = 0
+        u.text.push(std.text.from_scalar(pair))
+        return
+    }
+    end_unit_pair(mut u)
+    if c >= HIGH_SURROGATE_BASE && c < LOW_SURROGATE_BASE {
+        u.high = c
+    } else if c >= LOW_SURROGATE_BASE && c <= LAST_SURROGATE {
+        u.text.push(REPLACEMENT)
+    } else {
+        u.text.push(std.text.from_scalar(c))
+    }
+}
+
+/// Writes U+FFFD for a first half that no second half followed.
+priv fn end_unit_pair(mut u: UnitText) {
+    if u.high == 0 { return }
+    u.high = 0
+    u.text.push(REPLACEMENT)
+}
+
+/// The finished text.
+priv fn unit_text(move u: UnitText) -> str {
+    end_unit_pair(mut u)
+    u.text
+}

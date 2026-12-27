@@ -49,7 +49,7 @@ priv fn emit_viewer_page(r: Report, nonce: str, script: str, style: str, emit: v
     emit("\">\n  <title>Argus review</title>\n  <style>")?
     emit(style.replace("</style", "<\\/style"))?
     emit(VIEWER_BODY)?
-    emit_report(r, .Whole, { i => report_context_json(r.contexts[i].1) }) { piece => emit(inline_json(piece))? }?
+    emit_report(r, .Whole, { i => payload_state_json(r.contexts[i].1) }) { piece => emit(inline_json(piece))? }?
     emit("</script>\n  <script nonce=\"$nonce\">")?
     emit(script.replace("</script", "<\\/script"))?
     emit("</script>\n</body>\n</html>")?

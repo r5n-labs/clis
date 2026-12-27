@@ -1,0 +1,56 @@
+namespace argus
+
+/// The methods that call `target`, in the order of the project, `usages` in GDScriptReferences.ts.
+/// The first question looks at every method of the index once.
+priv fn script_usages(mut index: ScriptIndex, files: SourceFiles, target: SourceTarget) -> Vec<TargetPlace> {
+    if index.memo.callers.is_none() {
+        let callers = script_callers(index, files)
+        index.memo.callers = .Some(callers)
+    }
+    if index.memo.callers is .Some(callers) { callers.get_cloned("${target.path}:${target.owner}:${target.name}") ?? [] } else { [] }
+}
+
+/// The callers of each method, by its path, owner and name.
+priv fn script_callers(index: ScriptIndex, files: SourceFiles) -> Map<str, Vec<TargetPlace>> {
+    let callers: Map<str, Set<TargetPlace>> = Map.new()
+    for class in 0..index.classes.len() {
+        let own = script_class_at(index, class)
+        for method in 0..own.methods.len() {
+            let .Some(targets) = index.classes[class].targets.get_view(own.methods[method].name) else { continue }
+            let caller = TargetPlace { file: index.classes[class].file, target: targets[0] }
+            for called in called_script_methods(index, files, class, method) {
+                let at = callers.ensure("${script_path(index, files, called.class)}:${script_class_at(index, called.class).owner}:${script_method_at(index, called).name}", Set.new())
+                callers.with_value_mut(at) { places =>
+                    let _ = places.insert(caller)
+                }
+            }
+        }
+    }
+    callers.map_values { move places => places.items() }
+}
+
+/// The methods that the method `method` of the class at `class` calls itself, once each,
+/// `directCalls` in ReferenceSelection.ts.
+priv fn called_script_methods(index: ScriptIndex, files: SourceFiles, class: u64, method: u64) -> Vec<ScriptMethodPlace> {
+    let s = script_selection(index, class, ReferenceOptions {})
+    s.silent = true
+    let site = ScriptSite { class, method: .Some(method) }
+    let look = ScriptLookup { origin: index.classes[class].file }
+    let calls: Set<ScriptMethodPlace> = Set.new()
+    for operation in script_class_at(index, class).methods[method].operations {
+        let .Call { callee, .. } = script_expression_at(index, class, operation) else { continue }
+        if resolve_script_expression(mut s, index, files, callee, site, look) is .Some(.Method(place)) { calls.insert(place) }
+    }
+    calls.items()
+}
+
+/// What the script at `path` declares without its methods, for the resources that hold its data,
+/// `resourceSchema` in GDScriptReferences.ts.
+priv fn script_declarations(index: ScriptIndex, files: SourceFiles, path: str) -> Option<str> {
+    let .Some(owner) = script_class_of(index, files, path) else { return .None }
+    let target = script_class_target(index, files, owner)
+    let parts: Vec<str> = ["Resource script declarations (method implementations omitted):", target.documentation.clone() ?? ""]
+    for declaration in target.declarations { parts.push(declaration.clone()) }
+    parts.retain { part => !part.is_empty() }
+    .Some(joined(parts, SCRIPT_PART_SEPARATOR))
+}

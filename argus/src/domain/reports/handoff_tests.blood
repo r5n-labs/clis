@@ -54,7 +54,7 @@ test "handoff: parts and entries are those of TypeScript for every queue" {
             let shown: Vec<str> = []
             for queue in [NO_QUEUE, "findings", "context", "documentation"] { shown.push(parts_answer(c, queue)) }
             for id in ids { shown.push(entry_answer(c, id)) }
-            let expected = answer(mut r, case.0, dir, "handoff-parts", ["plan", verdicts, HASH_C, "${case.1}", case.2, compact_json(texts_json(ids))])?
+            let expected = answer(mut r, case.0, dir, "handoff-parts", ["plan", verdicts, HASH_C, "${case.1}", case.2.clone(), compact_json(texts_json(ids))])?
             assert_same(case.0, expected, joined(shown, "\n"))
         }
         close_recording(r)?
@@ -78,7 +78,7 @@ priv fn wide_plan(count: u64, length: u64) -> ReviewPlan {
     let question = sample_question("contract", ["problem"])
     let answer = sample_answer("problem", 0.9, [("problem", 0.9), ("okay", 0.1), ("insufficient_context", 0.0)])
     for i in 0..count {
-        plan.contexts.push(ReviewContext { language: "Plain", path: "$i.txt", source: "a".repeat(length) })
+        plan.contexts.push(identified(ReviewContext { language: "Plain", path: "$i.txt", source: "a".repeat(length) }))
         plan.items.push(ReviewItem { target: 0, context: i, instructions: "Is it right?", question: question.clone(), input_hash: checksum("$i"), question_hash: HASH_A, evaluation: .Some(answer.clone()) })
     }
     plan
@@ -96,7 +96,7 @@ test "handoff: parts end where those of TypeScript end, to the byte" {
         let ends: Vec<u64> = []
         for extra in 0..4 {
             let plan = wide_plan(2, 1000)
-            plan.contexts[1].source = "a".repeat(1000 + room - 2 + extra)
+            plan.contexts[1] = identified(ReviewContext { source: "a".repeat(1000 + room - 2 + extra), ..plan.contexts[1].1.clone() })
             ends.push(handoff_batches(saved_catalogue(report_data(plan.clone(), 7, REPORT_TIME), false), .None)?.batches.len())
             plans.push(plan)
         }
@@ -129,7 +129,7 @@ test "handoff: parts end where those of TypeScript end, to the byte" {
 test "handoff: every check, question, context and piece of evidence is measured once" {
     for count in [1u64, 50, 400] {
         let plan = wide_plan(count, 2000)
-        for i in 0..count { plan.contexts[i].related = [RelatedSource { path: "shared.ts", source: "b".repeat(3000) }] }
+        for i in 0..count { plan.contexts[i] = identified(ReviewContext { related: [RelatedSource { path: "shared.ts", source: "b".repeat(3000) }], ..plan.contexts[i].1.clone() }) }
         let c = saved_catalogue(report_data(plan, 7, REPORT_TIME), false)
         let batches = handoff_batches(c, .None)?
         assert batches.measured == 3 * count + 2

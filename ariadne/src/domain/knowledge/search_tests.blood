@@ -21,7 +21,7 @@ priv const PROFILE_DOCUMENTS: [(str, str); 4] = [
 
 priv fn ranked_step(query: str, documents: [(str, str)]) -> std.json.Value {
     let pairs: Vec<std.json.Value> = []
-    for d in documents { pairs.push(texts_json([d.0, d.1])) }
+    for d in documents { pairs.push(texts_json([d.0.clone(), d.1.clone()])) }
     js_list([clikit.str_json("rankBm25"), clikit.str_json(query), js_list(pairs)])
 }
 

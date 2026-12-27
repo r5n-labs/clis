@@ -7,13 +7,15 @@ export const STORED_PRESENCE_METHODS = ["key", "touch-id"] as const;
 export type PresenceMethod = (typeof PRESENCE_METHODS)[number];
 export type StoredPresenceMethod = (typeof STORED_PRESENCE_METHODS)[number];
 export type PresenceChoice =
-  { method: "key"; setup: SigningSetup; requireVerified: boolean } | { method: "touch-id" } | { method: "terminal" };
+  | { method: "key"; setup: SigningSetup; requireVerified: boolean; pinned: string | null }
+  | { method: "touch-id" }
+  | { method: "terminal" };
 export type PresenceRequest = { digest: string; reason: string; screen: string; kept: string };
 export type PresenceResult = { method: PresenceMethod };
 
 export const NOTHING_RECORDED = "nothing was recorded";
 
-const METHOD_NAMES: Record<StoredPresenceMethod, string> = {
+export const STORED_METHOD_NAMES: Record<StoredPresenceMethod, string> = {
   key: "a touch of your security key",
   "touch-id": "Touch ID",
 };
@@ -24,9 +26,10 @@ export function presenceUnavailable(
   method: StoredPresenceMethod | null,
   cause: string,
   kept: string = NOTHING_RECORDED,
+  hint: string = OTHER_METHODS,
 ): Exit {
-  const how = method === null ? "" : ` with ${METHOD_NAMES[method]}`;
-  return new Exit(`Cannot confirm presence${how}: ${cause}, so ${kept}`, OTHER_METHODS, FAILURE_EXIT_CODE, {
+  const how = method === null ? "" : ` with ${STORED_METHOD_NAMES[method]}`;
+  return new Exit(`Cannot confirm presence${how}: ${cause}, so ${kept}`, hint, FAILURE_EXIT_CODE, {
     tag: "ApprovePresenceUnavailable",
   });
 }
@@ -42,10 +45,19 @@ export function presenceMissing(cause: string, kept: string = NOTHING_RECORDED):
 
 export function notConfirmed(method: StoredPresenceMethod, cause: string, kept: string = NOTHING_RECORDED): Exit {
   return new Exit(
-    `Presence was not confirmed with ${METHOD_NAMES[method]}: ${cause}, so ${kept}`,
+    `Presence was not confirmed with ${STORED_METHOD_NAMES[method]}: ${cause}, so ${kept}`,
     "Run the command again and confirm when asked",
     FAILURE_EXIT_CODE,
     { tag: "ApproveNotConfirmed" },
+  );
+}
+
+export function agentTerminal(variable: string): Exit {
+  return new Exit(
+    `${variable} shows that an agent started this command, and an agent could press the key itself, so ${NOTHING_RECORDED}`,
+    `A person runs the command in a terminal of their own, outside an agent's session. ${OTHER_METHODS}`,
+    FAILURE_EXIT_CODE,
+    { tag: "ApproveAgentTerminal" },
   );
 }
 

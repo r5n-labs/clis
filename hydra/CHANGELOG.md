@@ -1,5 +1,29 @@
 # @r5n/hydra
 
+## 🐛 3.0.1 (2026-12-26)
+
+### 🪨 Bug fixes
+
+- [`3db7812`](https://github.com/r5n-labs/clis/commit/3db7812) fix: ship the licences of the Blood library with every binary (#251)
+  <details>
+  <summary>Details</summary>
+
+  The native binaries of atlas, sisyphus and hydra compile in parts of Blood's
+  library, which includes Unicode tables and code derived from other projects.
+  Their licences ask for a notice, and the packages shipped none.
+  
+  - Every platform package now holds `BLOOD_NOTICES.md` (30 KB): the licence
+    of Blood, its third-party notices and the Unicode licence.
+  - `tools/blood/notices.sh` writes that file from the toolchain that
+    `workspace.blood` pins. The `Blood` job runs it with `--check`, so a new
+    toolchain cannot ship old notices.
+  - `tools/blood/pack.sh` also takes a `notices` setting for a CLI that
+    compiles in C sources of others. Argus will use it.
+  
+  Checked locally: the three release binaries build within their budgets, and
+  the dry-run packs list the new file.
+  </details>
+
 ## 🚨 3.0.0 (2026-12-26)
 
 ### 🪨 Breaking changes
