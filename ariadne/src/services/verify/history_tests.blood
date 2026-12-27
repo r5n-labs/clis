@@ -651,33 +651,3 @@ priv fn merged_squash(mut w: World, name: str) needs { Programs } fails { clikit
         save_world(mut w, "note both", [])?
     }
 }
-
-/// Compares what both versions read in the histories `stories`, and keeps the answers in the recording `file`.
-priv fn assert_same_histories(file: str, stories: [str]) needs { Store, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
-    let t = std.r#test.TempDir.with_prefix("ariadne-$file")?
-    defer std.r#test.TempDir.close_quiet(move t)
-    let dir = canonical_path(t.path())
-    let r = recording(file)?
-    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
-        for story in stories {
-            let name = story.replace(" ", "-")
-            let w = new_world(std.path.join(dir, name))?
-            let place = LookedAt { name, looks: tell_history(mut w, story)? }
-            let told = answer(mut r, story, dir, "verify-history", [given_json(dir, looked_at_json([place.clone()]))?])?
-            assert_same_lines(story, told.split("\n"), told, history_lines(dir, [place])?)
-        }
-    }
-    close_recording(r)?
-}
-
-test "verify: the commits of a task say the same as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } { assert_same_histories("verify-history", HISTORY_STORIES[..24])? }
-}
-
-test "verify: the commits say the same as in TypeScript about changes after a finish" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } { assert_same_histories("verify-history-changes", HISTORY_STORIES[24..46])? }
-}
-
-test "verify: the commits say the same as in TypeScript about broken rules and records" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } { assert_same_histories("verify-history-broken", HISTORY_STORIES[46..])? }
-}
