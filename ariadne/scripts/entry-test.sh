@@ -8,6 +8,17 @@
 # old Bun releases.
 set -eu
 
+# A caller can ignore signals and leave files open, as the runner of GitHub does. The native program would
+# inherit both and Bun's part of them, so the script starts itself again without either.
+if [ "${1:-}" != --afresh ]; then
+  exec perl -MPOSIX -e '
+    $SIG{$_} = "DEFAULT" for qw(PIPE XFSZ);
+    POSIX::close($_) for 3 .. 1023;
+    exec @ARGV or die "exec: $!";
+  ' sh "$0" --afresh "$@"
+fi
+shift
+
 [ $# -gt 0 ] || { echo "usage: entry-test.sh <Bun>..." >&2; exit 2; }
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -41,7 +52,7 @@ my ($none, $blocked) = (POSIX::SigSet->new, POSIX::SigSet->new);
 POSIX::sigprocmask(POSIX::SIG_BLOCK(), $none, $blocked);
 my @ignored = grep { defined $SIG{$_} && $SIG{$_} eq 'IGNORE' } sort keys %SIG;
 my @blocked = grep { $blocked->ismember($_) } 1 .. 31;
-my @open = grep { my $copy = POSIX::dup($_); defined $copy and POSIX::close($copy) } 0 .. 40;
+my @open = grep { my $copy = POSIX::dup($_); defined $copy and POSIX::close($copy) } 0 .. 255;
 print "ignored [@ignored] blocked [@blocked] open [@open]\n";
 PERL
 # One process says that it is ready and waits. A shell that waits for a program takes SIGINT for itself.
@@ -128,6 +139,8 @@ for given in "$@"; do
   said=$(started none - "$bun" "$entry" identity)
   expect_eq "$name: process and parent" "$(printf '%s\n' "$said" | sed -n 1p)" "$(printf '%s\n' "$said" | sed -n 's/^child //p')"
   expect_eq "$name: signals and open files" "$(started none - "$bun" "$entry" signals < /dev/null | sed -n 1p)" "$(started none - "$native" signals < /dev/null | sed -n 1p)"
+  # Bun 1.2.20 leaves descriptors of its own open on Linux. Here the caller does it, for every Bun and system.
+  expect_eq "$name: descriptors that stay open" "$(started none - "$bun" "$entry" signals < /dev/null 3< /dev/null 9< /dev/null | sed -n 1p)" "$(started none - "$native" signals < /dev/null | sed -n 1p)"
 
   for pair in "HUP 1" "INT 2" "TERM 15"; do
     set -- $pair
@@ -138,9 +151,10 @@ for given in "$@"; do
   done
 
   # A reader that leaves early ends the writer in both cases, and nobody hears of it.
-  { ari flood 2> "$scratch/said"; echo "exit $?" >> "$scratch/said"; } | head -n 1 > /dev/null
-  { "$native" flood 2> "$scratch/said directly"; echo "exit $?" >> "$scratch/said directly"; } | head -n 1 > /dev/null
+  { ari flood 2> "$scratch/said" || echo "exit $?" >> "$scratch/said"; } | head -n 1 > /dev/null
+  { "$native" flood 2> "$scratch/said directly" || echo "exit $?" >> "$scratch/said directly"; } | head -n 1 > /dev/null
   expect_eq "$name: a reader that leaves" "$(cat "$scratch/said")" "$(cat "$scratch/said directly")"
+  expect_eq "$name: a reader that leaves the program itself" "$(cat "$scratch/said directly")" "exit 141"
 
   mv "$native" "$native.away"
   expect_eq "$name: without the program" "$(ari arguments 2>&1 || echo "exit $?")" "$missing"

@@ -1,0 +1,230 @@
+=== settings
+doctorSetup ["configuration"]
+ok {"check":{"detail":"ari is not set up in this repository: .ari/ does not exist","hint":"ari install","name":"configuration","status":"fail"},"skipReason":"ari is not set up in this repository","trust":null}
+shell ["git init -q"]
+ok nothing
+doctorSetup ["configuration"]
+ok {"check":{"detail":"ari is not set up in this repository: .ari/ does not exist","hint":"ari install","name":"configuration","status":"fail"},"skipReason":"ari is not set up in this repository","trust":null}
+put ["files/project/.ari","a file"]
+ok nothing
+doctorSetup ["configuration"]
+refused "ENOTDIR: not a directory, scandir '<dir>/files/project/.ari/packs'"
+remove ["files/project/.ari"]
+ok nothing
+makeDirectory ["files/project/.ari"]
+ok nothing
+doctorSetup ["configuration"]
+ok {"check":{"detail":".ari/config.json is missing, so the defaults apply","hint":"ari install","name":"configuration","status":"warn"},"skipReason":null,"trust":{"detail":"the configuration starts no commands, so nothing needs trust","hint":null,"name":"trust","status":"ok"}}
+put ["files/project/.ari/config.json","{"]
+ok nothing
+doctorSetup ["configuration"]
+ok {"check":{"detail":".ari/config.json is not valid JSON (<reason>)","hint":"Fix .ari/config.json by hand, then run 'ari doctor' again","name":"configuration","status":"fail"},"skipReason":"the configuration is not valid","trust":null}
+put ["files/project/.ari/config.json","{\"pack\":7}"]
+ok nothing
+doctorSetup ["configuration"]
+ok {"check":{"detail":"Invalid config: pack must be a string","hint":"Fix .ari/config.json by hand, then run 'ari doctor' again","name":"configuration","status":"fail"},"skipReason":"the configuration is not valid","trust":null}
+put ["files/project/.ari/config.json","{\"nobody\":7}"]
+ok nothing
+doctorSetup ["configuration"]
+ok {"check":{"detail":"Invalid config: config has unknown key \"nobody\"; expected $schema, pack, requireTask, checkTimeoutSeconds, testGlobs, regression, review, context, knowledge, snapshots, hooks, run, agents, routing, decisions","hint":"Fix .ari/config.json by hand, then run 'ari doctor' again","name":"configuration","status":"fail"},"skipReason":"the configuration is not valid","trust":null}
+remove ["files/project/.ari/config.json"]
+ok nothing
+makeDirectory ["files/project/.ari/config.json"]
+ok nothing
+doctorSetup ["configuration"]
+refused "EISDIR: illegal operation on a directory, read"
+remove ["files/project/.ari/config.json"]
+ok nothing
+put ["files/project/.ari/config.json","{\"pack\":\"my own\"}"]
+ok nothing
+shell ["chmod 000 .ari/config.json"]
+ok nothing
+doctorSetup ["configuration"]
+refused "EACCES: permission denied, open '<dir>/files/project/.ari/config.json'"
+shell ["chmod 644 .ari/config.json"]
+ok nothing
+doctorSetup ["configuration"]
+ok {"check":{"detail":"Invalid config: pack must be lower-case letters and digits separated by single hyphens, got \"my own\"","hint":"Fix .ari/config.json by hand, then run 'ari doctor' again","name":"configuration","status":"fail"},"skipReason":"the configuration is not valid","trust":null}
+put ["files/project/.ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"build\",\"{prompt}\"]}}}"]
+ok nothing
+doctorSetup ["configuration"]
+ok {"check":{"detail":".ari/config.json is valid (pack basic)","hint":null,"name":"configuration","status":"ok"},"skipReason":null,"trust":{"detail":"1 configured command(s) are not trusted: nobody has trusted them on this machine, so ari run, ari review and command gates refuse to start them","hint":"ari approve --config","name":"trust","status":"warn"}}
+doctorSetup ["configuration",{"env":{"ARI_TRUST_CONFIG":"1"}}]
+ok {"check":{"detail":".ari/config.json is valid (pack basic)","hint":null,"name":"configuration","status":"ok"},"skipReason":null,"trust":{"detail":"nobody has trusted them on this machine, but ARI_TRUST_CONFIG=1 lets ari run them","hint":null,"name":"trust","status":"ok"}}
+doctorSetup ["configuration",{"env":{"ARI_TRUST_CONFIG":"true"}}]
+ok {"check":{"detail":".ari/config.json is valid (pack basic)","hint":null,"name":"configuration","status":"ok"},"skipReason":null,"trust":{"detail":"1 configured command(s) are not trusted: nobody has trusted them on this machine, so ari run, ari review and command gates refuse to start them","hint":"ari approve --config","name":"trust","status":"warn"}}
+doctorSetup ["trust"]
+ok nothing
+doctorSetup ["configuration"]
+ok {"check":{"detail":".ari/config.json is valid (pack basic)","hint":null,"name":"configuration","status":"ok"},"skipReason":null,"trust":{"detail":"trusted since <time> (configuration e770911c9263)","hint":null,"name":"trust","status":"ok"}}
+put ["files/project/.ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"other\",\"{prompt}\"]}},\"review\":{\"command\":[\"make\",\"review\"]}}"]
+ok nothing
+doctorSetup ["configuration"]
+ok {"check":{"detail":"Invalid config: review.command must be a string or null","hint":"Fix .ari/config.json by hand, then run 'ari doctor' again","name":"configuration","status":"fail"},"skipReason":"the configuration is not valid","trust":null}
+doctorSetup ["configuration",{"env":{"ARI_TRUST_CONFIG":"1"}}]
+ok {"check":{"detail":"Invalid config: review.command must be a string or null","hint":"Fix .ari/config.json by hand, then run 'ari doctor' again","name":"configuration","status":"fail"},"skipReason":"the configuration is not valid","trust":null}
+put ["files/project/.ari/config.json","{}"]
+ok nothing
+doctorSetup ["configuration"]
+ok {"check":{"detail":".ari/config.json is valid (pack basic)","hint":null,"name":"configuration","status":"ok"},"skipReason":null,"trust":{"detail":"the configuration starts no commands, so nothing needs trust","hint":null,"name":"trust","status":"ok"}}
+remove ["files/home/.ari"]
+ok nothing
+files/bin open directory
+files/home open directory
+files/home/.gitconfig private "[user]\n\tname = Ari Tester\n\temail = ari@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[advice]\n\taddEmbeddedRepo = false\n"
+files/project open directory
+files/project/.ari open directory
+files/project/.ari/config.json open "{}"
+files/project/.git open directory
+files/state open directory
+=== agents
+shell ["git init -q"]
+ok nothing
+put ["files/project/.ari/config.json","{}"]
+ok nothing
+doctorSetup ["agents"]
+ok [{"detail":"none configured; 'ari agents add <preset>' adds one for ari run and ari review","hint":null,"name":"agent binaries","status":"ok"}]
+put ["files/project/.ari/config.json","{\"agents\":{\"z\":{\"command\":[\"build\",\"{prompt}\"]},\"B\":{\"command\":[\"build\",\"{prompt}\"],\"reviewCommand\":[\"judge\",\"{prompt}\"]},\"a\":{\"command\":[\"nowhere\",\"{prompt}\"]},\"b-2\":{\"command\":[\"nowhere\",\"{prompt}\"],\"reviewCommand\":[\"nowhere\",\"-r\",\"{prompt}\"]},\"b2\":{\"command\":[\"lost\",\"{prompt}\"],\"reviewCommand\":[\"plain\",\"{prompt}\"]}}}"]
+ok nothing
+put ["files/bin/plain","#!/bin/sh\n"]
+ok nothing
+doctorSetup ["agents"]
+refused "Invalid config: agent name must be lower-case letters and digits separated by single hyphens, got \"B\"" | "Fix the reported value in .ari/config.json" Exit
+chmod ["files/bin/plain","755"]
+ok nothing
+doctorSetup ["agents"]
+refused "Invalid config: agent name must be lower-case letters and digits separated by single hyphens, got \"B\"" | "Fix the reported value in .ari/config.json" Exit
+put ["files/project/.ari/config.json","{\"agents\":{\"a\":{\"command\":[\"nowhere\",\"{prompt}\"]},\"b\":{\"command\":[\"nowhere\",\"{prompt}\"]},\"c\":{\"command\":[\"nowhere\",\"{prompt}\"],\"reviewCommand\":[\"nowhere-else\",\"{prompt}\"],\"roles\":[\"review\"]},\"d\":{\"command\":[\"nowhere\",\"{prompt}\"],\"reviewCommand\":[\"build\",\"{prompt}\"]},\"e\":{\"command\":[\"nowhere\",\"{prompt}\"]}},\"routing\":{\"default\":{\"agent\":\"a\"},\"review\":{\"agent\":\"c\"},\"stages\":{\"implement\":{\"agent\":\"b\"}}},\"review\":{\"agent\":\"d\"}}"]
+ok nothing
+doctorSetup ["agents"]
+refused "Invalid config: review.agent names agent \"d\", whose roles do not include \"review\"; add it to agents.d.roles" | "Fix the reported value in .ari/config.json" Exit
+put ["files/project/.ari/config.json","{\"agents\":{\"a\":{\"command\":[\"nowhere\",\"{prompt}\"]},\"b\":{\"command\":[\"nowhere\",\"{prompt}\"]},\"c\":{\"command\":[\"nowhere\",\"{prompt}\"],\"roles\":[\"task\",\"review\"]}},\"routing\":{\"default\":{\"agent\":\"a\"},\"review\":{\"agent\":\"c\"},\"stages\":{\"implement\":{\"agent\":\"b\"}}}}"]
+ok nothing
+doctorSetup ["agents"]
+ok [{"detail":"nowhere not found on PATH, and the routing or review gate uses this agent","hint":"Install nowhere and put it on PATH, then run 'ari install --dry-run'","name":"agent a","status":"fail"},{"detail":"nowhere not found on PATH, and the routing or review gate uses this agent","hint":"Install nowhere and put it on PATH, then run 'ari install --dry-run'","name":"agent b","status":"fail"},{"detail":"nowhere not found on PATH, and the routing or review gate uses this agent","hint":"Install nowhere and put it on PATH, then run 'ari install --dry-run'","name":"agent c","status":"fail"}]
+put ["files/project/.ari/config.json","{\"agents\":{\"a\":{\"command\":[\"files/project/tool\",\"{prompt}\"]},\"b\":{\"command\":[\"./tool\",\"{prompt}\"]}}}"]
+ok nothing
+put ["files/project/tool","#!/bin/sh\n"]
+ok nothing
+chmod ["files/project/tool","755"]
+ok nothing
+doctorSetup ["agents"]
+ok [{"detail":"files/project/tool at <dir>/files/project/tool","hint":null,"name":"agent a","status":"ok"},{"detail":"./tool not found on PATH","hint":"Install ./tool and put it on PATH, then run 'ari install --dry-run'","name":"agent b","status":"warn"}]
+put ["files/project/.ari/config.json","{"]
+ok nothing
+doctorSetup ["agents"]
+refused ".ari/config.json is not valid JSON (<reason>)" | "Fix the JSON syntax of .ari/config.json" Exit
+files/bin open directory
+files/bin/build open "#!/bin/sh\necho '2.1.0 (Claude Code)'\n"
+files/bin/judge open "#!/bin/sh\necho '2.1.0 (Claude Code)'\n"
+files/bin/plain open "#!/bin/sh\n"
+files/home open directory
+files/home/.gitconfig private "[user]\n\tname = Ari Tester\n\temail = ari@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[advice]\n\taddEmbeddedRepo = false\n"
+files/project open directory
+files/project/.ari open directory
+files/project/.ari/config.json open "{"
+files/project/.git open directory
+files/project/tool open "#!/bin/sh\n"
+files/state open directory
+=== executable
+shell ["git init -q"]
+ok nothing
+doctorSetup ["executable",{"running":"0.18.2"}]
+ok {"detail":"ari is not on PATH, so agents cannot start it","hint":"bun add -g @r5n/ariadne","name":"ari on PATH","status":"fail"}
+put ["files/bin/ari","#!/bin/sh\necho 'Ariadne 0.18.2'\n"]
+ok nothing
+doctorSetup ["executable",{"running":"0.18.2"}]
+ok {"detail":"ari is not on PATH, so agents cannot start it","hint":"bun add -g @r5n/ariadne","name":"ari on PATH","status":"fail"}
+chmod ["files/bin/ari","755"]
+ok nothing
+doctorSetup ["executable",{"running":"0.18.2"}]
+ok {"detail":"<dir>/files/bin/ari (Ariadne 0.18.2)","hint":null,"name":"ari on PATH","status":"ok"}
+doctorSetup ["executable",{"running":"0.18.20"}]
+ok {"detail":"<dir>/files/bin/ari is Ariadne 0.18.2, but this is Ariadne 0.18.20","hint":"bun add -g @r5n/ariadne@0.18.20","name":"ari on PATH","status":"warn"}
+put ["files/bin/ari","#!/bin/sh\necho 'ari v1.2.3-beta.4+x_y, 9.9'\n"]
+ok nothing
+doctorSetup ["executable",{"running":"1.2.3-beta.4+x_y"}]
+ok {"detail":"<dir>/files/bin/ari (Ariadne 1.2.3-beta.4+x_y)","hint":null,"name":"ari on PATH","status":"ok"}
+doctorSetup ["executable",{"running":"1.2.3"}]
+ok {"detail":"<dir>/files/bin/ari is Ariadne 1.2.3-beta.4+x_y, but this is Ariadne 1.2.3","hint":"bun add -g @r5n/ariadne@1.2.3","name":"ari on PATH","status":"warn"}
+put ["files/bin/ari","#!/bin/sh\necho '1. 2 .3 44.é5 6.7é'\n"]
+ok nothing
+doctorSetup ["executable",{"running":"6.7"}]
+ok {"detail":"<dir>/files/bin/ari (Ariadne 6.7)","hint":null,"name":"ari on PATH","status":"ok"}
+put ["files/bin/ari","#!/bin/sh\necho 'seven'\n"]
+ok nothing
+doctorSetup ["executable",{"running":"0.18.2"}]
+ok {"detail":"<dir>/files/bin/ari is Ariadne seven, but this is Ariadne 0.18.2","hint":"bun add -g @r5n/ariadne@0.18.2","name":"ari on PATH","status":"warn"}
+doctorSetup ["executable",{"running":"seven"}]
+ok {"detail":"<dir>/files/bin/ari (Ariadne seven)","hint":null,"name":"ari on PATH","status":"ok"}
+put ["files/bin/ari","#!/bin/sh\n"]
+ok nothing
+doctorSetup ["executable",{"running":"0.18.2"}]
+ok {"detail":"<dir>/files/bin/ari did not report a version","hint":"<dir>/files/bin/ari --version","name":"ari on PATH","status":"warn"}
+put ["files/bin/ari","#!/bin/sh\necho 0.18.2; exit 3\n"]
+ok nothing
+doctorSetup ["executable",{"running":"0.18.2"}]
+ok {"detail":"<dir>/files/bin/ari did not report a version","hint":"<dir>/files/bin/ari --version","name":"ari on PATH","status":"warn"}
+put ["files/bin/ari","#!/no/such/program\n"]
+ok nothing
+doctorSetup ["executable",{"running":"0.18.2"}]
+ok {"detail":"<dir>/files/bin/ari did not report a version","hint":"<dir>/files/bin/ari --version","name":"ari on PATH","status":"warn"}
+remove ["files/bin/ari"]
+ok nothing
+makeDirectory ["files/bin/ari"]
+ok nothing
+doctorSetup ["executable",{"running":"0.18.2"}]
+ok {"detail":"ari is not on PATH, so agents cannot start it","hint":"bun add -g @r5n/ariadne","name":"ari on PATH","status":"fail"}
+files/bin open directory
+files/bin/ari open directory
+files/home open directory
+files/home/.gitconfig private "[user]\n\tname = Ari Tester\n\temail = ari@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[advice]\n\taddEmbeddedRepo = false\n"
+files/project open directory
+files/project/.git open directory
+files/state open directory
+=== permission
+doctorSetup ["approvals"]
+ok {"detail":"off: only a person starts 'ari approve'","hint":null,"name":"agent approvals","status":"ok"}
+put ["files/home/.ari/agent-approvals.json","{\"v\":1,\"method\":\"touch-id\",\"publicKey\":null,\"setAt\":\"in the morning\"}"]
+ok nothing
+doctorSetup ["approvals"]
+ok {"detail":"on since in the morning: agents may start 'ari approve', and only Touch ID confirms a decision; 'ari uninstall --presence' turns it off","hint":null,"name":"agent approvals","status":"ok"}
+put ["files/home/.ari/agent-approvals.json","{\"v\":1,\"method\":\"key\",\"publicKey\":\"ssh-ed25519 AAAA\",\"setAt\":\"now\\tand\\nthen\\u202e\\u001b[2J\"}"]
+ok nothing
+doctorSetup ["approvals"]
+ok {"detail":"on since now\\u0009and\\u000athen\\u202e\\u001b[2J: agents may start 'ari approve', and only a touch of your security key confirms a decision; 'ari uninstall --presence' turns it off","hint":null,"name":"agent approvals","status":"ok"}
+put ["files/home/.ari/agent-approvals.json","{\"v\":1,\"method\":\"key\",\"publicKey\":null,\"setAt\":\"now\"}"]
+ok nothing
+doctorSetup ["approvals"]
+ok {"detail":"<dir>/files/home/.ari/agent-approvals.json is not a valid permission for agents: permission.publicKey belongs to the method key, and only to it","hint":"ari uninstall --presence","name":"agent approvals","status":"fail"}
+put ["files/home/.ari/agent-approvals.json","{\"v\":2,\"method\":\"key\"}"]
+ok nothing
+doctorSetup ["approvals"]
+ok {"detail":"<dir>/files/home/.ari/agent-approvals.json is not a valid permission for agents: permission.v must be 1","hint":"ari uninstall --presence","name":"agent approvals","status":"fail"}
+put ["files/home/.ari/agent-approvals.json","{\"v\":1,\"a\\tb\\n\\u202e\":1}"]
+ok nothing
+doctorSetup ["approvals"]
+ok {"detail":"<dir>/files/home/.ari/agent-approvals.json is not a valid permission for agents: permission has unknown key \"a\\tb\\n\\u202e\"; expected v, method, publicKey, setAt","hint":"ari uninstall --presence","name":"agent approvals","status":"fail"}
+put ["files/home/.ari/agent-approvals.json","{"]
+ok nothing
+doctorSetup ["approvals"]
+ok {"detail":"<dir>/files/home/.ari/agent-approvals.json is not a valid permission for agents: JSON Parse error: <words>","hint":"ari uninstall --presence","name":"agent approvals","status":"fail"}
+remove ["files/home/.ari/agent-approvals.json"]
+ok nothing
+makeDirectory ["files/home/.ari/agent-approvals.json"]
+ok nothing
+doctorSetup ["approvals"]
+ok {"detail":"<dir>/files/home/.ari/agent-approvals.json cannot be read: Error: EISDIR: illegal operation on a directory, read","hint":"ari uninstall --presence","name":"agent approvals","status":"fail"}
+remove ["files/home/.ari/agent-approvals.json"]
+ok nothing
+link ["files/home/.ari/agent-approvals.json","nowhere"]
+ok nothing
+doctorSetup ["approvals"]
+ok {"detail":"off: only a person starts 'ari approve'","hint":null,"name":"agent approvals","status":"ok"}
+files/bin open directory
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/agent-approvals.json link nowhere
+files/home/.gitconfig private "[user]\n\tname = Ari Tester\n\temail = ari@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[advice]\n\taddEmbeddedRepo = false\n"
+files/project open directory
+files/state open directory

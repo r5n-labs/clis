@@ -74,7 +74,7 @@ priv fn released_menu(lines: [str]) -> ReleasedMenu needs { std.sys.Env } fails 
 }
 
 /// What the released program prints for `args` in `cwd`, as the query `cli` of `scripts/reference-cli.ts`
-/// writes it.
+/// writes it: with `<version>` for its own version, which every release changes.
 priv fn ari_transcript(args: [str], cwd: str) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
     let bin = released_program(args)?
     let cmd = std.sys.command(bin)
@@ -85,5 +85,5 @@ priv fn ari_transcript(args: [str], cwd: str) -> str needs { std.sys.Env, std.sy
     let ran = std.sys.Process.run_status(cmd) catch {
         std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not run $bin: ${kind.message()}", ""),
     }
-    "exit ${exit_code(ran.status)}\n${ran.stdout}--- stderr\n${ran.stderr}"
+    "exit ${exit_code(ran.status)}\n${ran.stdout}--- stderr\n${ran.stderr}".replace(VERSION, "<version>")
 }

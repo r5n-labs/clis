@@ -1,0 +1,17 @@
+=== no commit and no ari
+no-commit-and-no-ari all: {"failed":[],"mode":"all","ref":null}
+no-commit-and-no-ari local: {"failed":[],"mode":"local","ref":null}
+no-commit-and-no-ari base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+=== ari gone from the checkout
+ari-gone-from-the-checkout all: {"failed":[],"mode":"all","ref":null}
+ari-gone-from-the-checkout local: {"failed":[],"mode":"local","ref":null}
+ari-gone-from-the-checkout base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+=== ari gone from the checkout with broken rules
+ari-gone-from-the-checkout-with-broken-rules all: {"failed":[],"mode":"all","ref":null}
+ari-gone-from-the-checkout-with-broken-rules local: {"failed":[],"mode":"local","ref":null}
+ari-gone-from-the-checkout-with-broken-rules base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}
+ari-gone-from-the-checkout-with-broken-rules base 8c92984ae2fa configuration: {"details":[],"path":".ari/config.json"}
+=== ari gone from the checkout with everything pushed
+ari-gone-from-the-checkout-with-everything-pushed all: {"failed":[],"mode":"all","ref":null}
+ari-gone-from-the-checkout-with-everything-pushed local: {"failed":[],"mode":"local","ref":null}
+ari-gone-from-the-checkout-with-everything-pushed base 8c92984ae2fa: {"failed":[],"mode":"base","ref":"8c92984ae2fa"}

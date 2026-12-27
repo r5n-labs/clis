@@ -1,11 +1,11 @@
 === --version
 exit 0
-Ariadne 0.18.2
+Ariadne <version>
 --- stderr
 
 === -v
 exit 0
-Ariadne 0.18.2
+Ariadne <version>
 --- stderr
 
 === --version --json
@@ -13,7 +13,7 @@ exit 0
 {
   "name": "Ariadne",
   "bin": "ari",
-  "version": "0.18.2"
+  "version": "<version>"
 }
 --- stderr
 
@@ -22,7 +22,7 @@ exit 0
 {
   "name": "Ariadne",
   "bin": "ari",
-  "version": "0.18.2"
+  "version": "<version>"
 }
 --- stderr
 

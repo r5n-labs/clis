@@ -1,0 +1,151 @@
+namespace ariadne
+
+/// The tag of a file of a task that ari cannot read.
+priv const TASK_UNREADABLE: str = "RunTaskUnreadable"
+priv const UNREADABLE_TASK_HINT: str = "Make it a readable file there, then run 'ari run --all' again"
+/// Where git keeps what belongs to one linked worktree each.
+priv const LINKED_WORKTREES: str = "worktrees"
+
+/// `inTaskWorktree`: what `asked`, an act on the task `id` in `worktree`, gave. A failure that only tells of
+/// a file becomes one that names the file and says what to do; one of a worktree that git cannot open says so.
+priv fn in_task_worktree<T>(worktree: str, id: str, operation: str, move asked: Result<T, clikit.Fault>) -> T needs { Programs } fails { clikit.Fault } {
+    let f = match move asked {
+        .Ok(value) => return value,
+        .Err(f) => f,
+    }
+    if is_exit(f) || is_interruption(f) { fail f }
+    let state = match (try task_state_directory(worktree)) {
+        .Ok(path) => path,
+        .Err(e) => {
+            if !is_exit(e) { fail e }
+            let out = clikit.fault(RUN_GIT_FAILED, "$operation failed in $worktree because git cannot open it: ${e.message}", e.hint)
+            out.causes = [f.message.clone()]
+            fail out
+        },
+    }
+    let .Some(broken) = file_failure(f) else { fail f }
+    if unreadable_file(worktree, operation, f, task_file_probes(worktree, id)?)? is .Some(named) { fail named }
+    let pointers = pointer_probes(worktree)?
+    let .Some(path) = broken.path else {
+        let named = unreadable_file(worktree, operation, f, pointers)?
+        fail named ?? broken_file_fault(worktree, operation, f, broken)
+    }
+    let pointer = pointers.any({ probe => probe.name == resolve_path(SEPARATOR, path) })
+    if pointer || lies_within(worktree, resolve_path(SEPARATOR, path)) || lies_within(state, resolve_path(SEPARATOR, path)) { fail broken_file_fault(worktree, operation, f, broken) }
+    fail f
+}
+
+/// `readInTaskWorktree`: the same for an act that asks git nothing.
+priv fn read_in_task_worktree<T>(worktree: str, id: str, operation: str, move asked: Result<T, clikit.Fault>) -> T needs { std.sys.Fs } fails { clikit.Fault } {
+    let f = match move asked {
+        .Ok(value) => return value,
+        .Err(f) => f,
+    }
+    let .Some(broken) = file_failure(f) else { fail f }
+    let named = unreadable_file(worktree, operation, f, task_file_probes(worktree, id)?)?
+    fail named ?? broken_file_fault(worktree, operation, f, broken)
+}
+
+/// `taskView`.
+priv fn task_view(worktree: str, id: str) -> TaskView needs { Programs } fails { clikit.Fault } {
+    in_task_worktree(worktree, id, "reading task \"$id\"", try show_task(worktree, id))?
+}
+
+/// `taskInputsChanged`.
+priv fn task_inputs_changed(worktree: str, id: str) -> bool needs { Programs } fails { clikit.Fault } {
+    in_task_worktree(worktree, id, "comparing the frozen inputs of task \"$id\"", try frozen_inputs_changed(worktree, id))?
+}
+
+/// `committedStatus`: the status that the record of the task `id` has in `commit`, none when it has none that is a text.
+priv fn committed_status(worktree: str, commit: str, id: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let shown = task_git(worktree, ["show", "$commit:${record_file(id)?}"], GitOptions { allowed: [SUCCESS, FATAL] })?
+    if shown.exit_code != SUCCESS { return .None }
+    let .Ok(record) = try parse_js(shown.stdout) else { return .None }
+    let .Some(status) = field(record, "status") else { return .None }
+    status.as_str()
+}
+
+/// A file that ari reads to see whether it can: `directory` for one that it lists.
+priv struct FileProbe {
+    name: str
+    path: str
+    directory: bool = false
+}
+
+priv fn task_file_probes(worktree: str, id: str) -> Vec<FileProbe> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<FileProbe> = []
+    for name in [CONFIG_PATH.clone(), contract_file(id)?, record_file(id)?] { out.push(FileProbe { name: name.clone(), path: join_path(worktree, name) }) }
+    let packs = "$ARI_DIRECTORY/$PACKS_DIRECTORY"
+    out.push(FileProbe { name: packs.clone(), path: join_path(worktree, packs), directory: true })
+    for name in entries_if_readable(join_path(worktree, packs))? {
+        if name.ends_with(PACK_EXTENSION) { out.push(FileProbe { name: "$packs/$name", path: join_path(worktree, "$packs/$name") }) }
+    }
+    out
+}
+
+/// The files in which each worktree of the repository names its active task.
+priv fn pointer_probes(worktree: str) -> Vec<FileProbe> needs { Programs } fails { clikit.Fault } {
+    let said = match (try task_git(worktree, ["rev-parse", "--git-common-dir"], GitOptions {})) {
+        .Ok(out) => js_trimmed(out.stdout),
+        .Err(f) => if is_exit(f) { return [] } else { fail f },
+    }
+    let common = resolve_path(worktree, said)
+    let linked = join_path(common, LINKED_WORKTREES)
+    let states: Vec<str> = [join_path(common, STATE_DIRECTORY)]
+    for name in entries_if_readable(linked)? { states.push(join_path(join_path(linked, name), STATE_DIRECTORY)) }
+    let out: Vec<FileProbe> = []
+    for state in states {
+        let path = join_path(state, ACTIVE_FILE)
+        out.push(FileProbe { name: path.clone(), path })
+    }
+    out
+}
+
+/// The names in `directory`, sorted, or nothing when ari cannot list it.
+priv fn entries_if_readable(directory: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let names = names_in(directory) catch { f => if file_failure(f).is_some() { return [] } else { fail f } }
+    names.sort_by { a, b => utf16_cmp(a, b) }
+    names
+}
+
+/// `unreadableFile`: the failure for the first of `probes` that stands there and cannot be read.
+priv fn unreadable_file(worktree: str, operation: str, original: clikit.Fault, probes: [FileProbe]) -> Option<clikit.Fault> needs { std.sys.Fs } fails { clikit.Fault } {
+    for probe in probes {
+        let read = if probe.directory { probed(try listed_there(probe.path)) } else { probed(try read_bytes(probe.path)) }
+        let .Some(f) = read else { continue }
+        let .Some(broken) = file_failure(f) else { fail f }
+        if broken.code == NOT_FOUND_CODE { continue }
+        return .Some(unreadable_task_fault("$operation cannot read ${probe.name}", worktree, f, original))
+    }
+    .None
+}
+
+/// `readdirSync(directory)`, which fails when there is no such directory.
+priv fn listed_there(directory: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    if entry_at(directory)?.is_none() { fail plain_fault("${system_words(.NotFound)}, scandir '$directory'") }
+    names_in(directory)?
+}
+
+priv fn probed<T>(move read: Result<T, clikit.Fault>) -> Option<clikit.Fault> {
+    match move read {
+        .Ok(_) => .None,
+        .Err(f) => .Some(f),
+    }
+}
+
+/// `fileFailure`.
+priv fn broken_file_fault(worktree: str, operation: str, f: clikit.Fault, broken: FileFailure) -> clikit.Fault {
+    let file = if broken.path is .Some(path) { shown_task_path(worktree, path) } else { "a file" }
+    unreadable_task_fault("$operation cannot access $file", worktree, f, f)
+}
+
+priv fn shown_task_path(worktree: str, path: str) -> str {
+    let absolute = resolve_path(SEPARATOR, path)
+    if absolute != worktree && lies_within(worktree, absolute) { relative_path(worktree, absolute) } else { path.clone() }
+}
+
+priv fn unreadable_task_fault(subject: str, worktree: str, f: clikit.Fault, original: clikit.Fault) -> clikit.Fault {
+    let out = clikit.fault(TASK_UNREADABLE, "$subject in $worktree: ${f.message}", UNREADABLE_TASK_HINT)
+    out.causes = [original.message.clone()]
+    out
+}

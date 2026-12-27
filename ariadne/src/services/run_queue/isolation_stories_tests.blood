@@ -1,0 +1,445 @@
+namespace ariadne
+
+test "queue: an error of one task stops only that task, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-isolated", [
+("isolated-lock", r#"project
+agent "$WORK"
+ready a
+ready b
+commit tasks
+mkdir -p .git/ari/run/locks/tasks
+stranger holder
+cp "$HOME/holder" .git/ari/run/locks/tasks/a.lock
+ari run --all --json
+one KILL holder
+ari run --all --json
+state
+"#),
+("isolated-head", r#"project
+agent "$WORK"'; if [ "$id" = a ]; then : >"$HOME/finished"; fi'
+ready a
+ready b
+commit tasks
+git_with '[ ! -e "$HOME/finished" ] || [ "$PWD" != "$HOME/project/.ari-worktrees/a" ] || case "$*" in *"rev-parse --verify --quiet HEAD"*|*"HEAD^{commit}"*) exit 1 ;; esac'
+ari run --all --json
+rm "$HOME/finished"
+ari run --all --json
+state
+"#),
+("isolated-record", r#"project
+agent "$WORK"'; if [ "$id" = a ]; then : >"$HOME/finished"; fi'
+ready a
+ready b
+commit tasks
+git_with '[ ! -e "$HOME/finished" ] || [ "$PWD" != "$HOME/project/.ari-worktrees/a" ] || case "$*" in *":.ari/tasks/a.json"*) exit 2 ;; esac'
+ari run --all --json
+rm "$HOME/finished"
+ari run --all --json
+state
+"#),
+("isolated-list", r#"project
+agent "$WORK"'; if [ "$id" = a ]; then : >"$HOME/finished"; fi'
+ready a
+ready b
+commit tasks
+git_with '[ ! -e "$HOME/finished" ] || [ "$PWD" != "$HOME/project" ] || case "$*" in *"worktree list"*) exit 2 ;; esac'
+ari run --all --json
+rm "$HOME/finished"
+ari run --all --json
+state
+"#),
+("lock-hosts", r#"project
+agent "$HELD"
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+cp .git/ari/run/lock.json "$HOME/lock.json"
+edit .git/ari/run/lock.json 'host="renamed-host"'
+ari run --all --json
+ari run --all
+cp "$HOME/lock.json" .git/ari/run/lock.json
+kill_ari first
+group KILL a.leader
+group_gone a.leader
+: >"$HOME/release"
+elsewhere='host="build-host-elsewhere"'
+edit .git/ari/run/lock.json "$elsewhere" 'processSpace="0000000000000000000000000000000000000000000000000000000000000000"'
+ari run --all --json
+edit .git/ari/run/lock.json processSpace=null
+ari run --all --json
+echo '{ not json' >.git/ari/run/lock.json
+ari run --all --json
+cp "$HOME/lock.json" .git/ari/run/lock.json
+edit .git/ari/run/lock.json 'host="renamed-host"'
+ari run --all --json
+state
+"#)])?
+    }
+}
+
+test "queue: a file that ari cannot read is named, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-broken", [
+("broken-1", r#"project
+agent 'case "$id" in a) echo "{" >.ari/config.json ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+ari run --all --json
+ready b
+commit more
+ari run --all --json
+
+state
+"#),
+("broken-2", r#"project
+agent 'case "$id" in a) rm .ari/config.json; mkdir .ari/config.json ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+ari run --all --json
+ready b
+commit more
+ari run --all --json
+
+state
+"#),
+("broken-3", r#"project
+agent 'case "$id" in a) rm .ari/tasks/a.json; mkdir .ari/tasks/a.json ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+ari run --all --json
+ready b
+commit more
+ari run --all --json
+
+state
+"#),
+("broken-4", r#"project
+agent 'case "$id" in a) mkdir -p .ari/packs/zz.yaml ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+ari run --all --json
+ready b
+commit more
+ari run --all --json
+
+state
+"#),
+("broken-5", r#"project
+agent 'case "$id" in a) mkdir -p .ari/packs; echo "name: zz" >.ari/packs/zz.yaml; chmod 000 .ari/packs/zz.yaml ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+ari run --all --json
+ready b
+commit more
+ari run --all --json
+
+state
+"#),
+("broken-6", r#"project
+agent 'case "$id" in a) p=$(git rev-parse --git-path ari/active.json); rm -f "$p"; mkdir -p "$p" ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+ari run --all --json
+ready b
+commit more
+ari run --all --json
+
+state
+"#),
+("broken-7", r#"project
+agent 'case "$id" in a) rm .ari/tasks/a.json; mkdir .ari/tasks/a.json; p=$(git rev-parse --git-path ari/active.json); rm -f "$p"; mkdir -p "$p" ;; *) '"$WORK"' ;; esac'
+ready a
+commit tasks
+ari run --all --json
+ready b
+commit more
+ari run --all --json
+
+state
+"#)])?
+    }
+}
+
+test "queue: an agent starts only when the lease names its group, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-gate", [
+("gate-died", r#"project
+agent "$WORK"
+ready a
+commit tasks
+git_with 'case "$*" in *"rm --cached"*".ari/tasks/"*) if once held; then mkdir -p "$HOME/project/.git/ari/run/locks/tasks"; command cat "$HOME/holder" >"$HOME/project/.git/ari/run/locks/tasks/a.lock"; fi ;; esac'
+gated() { ps -A -ww -o pid=,ppid=,args= | awk -v parent="$(cat "$HOME/first.pid")" '$2 == parent && /agent\.sh/ { print $1; found = 1 } END { exit !found }' >"$HOME/gated"; }
+stranger holder
+begin first run --all --json
+meets gated
+kill_ari first
+mv .git/ari/run/locks/tasks/a.lock "$HOME/lock"
+one_gone gated
+turns
+told lease leases
+ari run --all --json
+state
+turns
+one KILL holder
+"#),
+("gate-named", r#"project
+agent 'grep -Eq "\"pid\": ?$$," "$HOME/project/.git/ari/run/tasks/a.json" || echo unnamed >>"$HOME/unnamed"; '"$WORK"
+ready a
+commit tasks
+ari run --all --json
+[ -e "$HOME/unnamed" ] || echo 'the lease names the agent when it starts'
+"#),
+("gate-odd", r#"project ',"run":{"retries":0,"retryDelaySeconds":0}'
+printf ': >"%s/ran"\n' "$HOME" >"$HOME/no-shebang-agent"
+chmod 755 "$HOME/no-shebang-agent"
+odd() { echo "{\"agents\":{\"odd\":{\"command\":[\"$1\",\"{prompt}\"]}},\"routing\":{\"default\":\"odd\"}}" >.ari/config.json; commit "agent $2"; person trust; }
+odd "$HOME/no-shebang-agent" one
+ready a
+commit tasks
+ari run --all --json
+[ -e "$HOME/ran" ] || echo 'it did not run'
+printf '#!/bin/sh\n: >"%s/ran"\nmkdir -p a; echo done >a/file.txt\n' "$HOME" >"$HOME/bin/-agent"
+chmod 755 "$HOME/bin/-agent"
+odd -agent two
+git merge -q ari/integration -m merge || true
+ready b
+commit more
+ari run --all --json
+[ ! -e "$HOME/ran" ] || echo 'it ran'
+state
+"#),
+("gate-retried", r#"project ',"run":{"retries":1,"retryDelaySeconds":0}'
+agent "$WORK"
+ready a
+commit tasks
+git_with 'case "$*" in *"rm --cached"*".ari/tasks/"*) if once held; then mkdir -p "$HOME/project/.git/ari/run/locks/tasks"; command cat "$HOME/holder" >"$HOME/project/.git/ari/run/locks/tasks/a.lock"; fi ;; esac'
+gated() { ps -A -ww -o pid=,ppid=,args= | awk -v parent="$(cat "$HOME/first.pid")" '$2 == parent && /agent\.sh/ { print $1; found = 1 } END { exit !found }' >"$HOME/gated"; }
+stranger holder
+begin first run --all --json
+meets gated
+one KILL gated
+mv .git/ari/run/locks/tasks/a.lock "$HOME/lock"
+end first
+state
+turns
+one KILL holder
+"#)])?
+    }
+}
+
+test "queue: a place that is gone is told from one that is empty, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-gone", [
+("gone-agent", r#"project
+agent 'if [ $n = 1 ]; then lead; hold release; exit 0; fi; '"$WORK"
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+kill_ari first
+mv .ari-worktrees/a "$HOME/gone-a"
+ari run --all --json
+lives a
+state
+turns
+"#),
+("gone-link", r#"mkdir "$HOME/volume" "$HOME/tmp"
+export TMPDIR="$HOME/tmp"
+ln -s "$HOME/volume" "$HOME/link"
+project ",\"run\":{\"worktrees\":\"$HOME/link/trees\"}"
+agent 'if [ "$id" = a ] && [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task a --block "Which API?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready a
+commit tasks
+ari run --all --json
+mv "$HOME/volume" "$HOME/volume-away"
+ready b
+commit more
+ari run --all --json
+state
+git worktree remove "$HOME/volume/trees/a"
+ari run --all --json
+[ -e "$HOME/volume" ] || echo 'nothing made the volume'
+state
+"#),
+("gone-location", r#"project ',"run":{"worktrees":"volume/trees"}'
+echo /volume/ >.gitignore
+agent 'if [ "$id" = a ] && [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task a --block "Which API?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready a
+commit tasks
+ari run --all --json
+mv volume "$HOME/volume-away"
+ready b
+commit more
+git_with ''
+ari run --all --json
+ari run --all --json
+ls
+told removed grep 'worktree remove\|worktree prune' "$HOME/calls"
+state
+mv "$HOME/volume-away" volume
+ari run --all --json
+state
+"#),
+("gone-member", r#"project
+agent 'if [ $n = 1 ]; then sleep 170 & echo $! >"$HOME/member"; lead; hold release; exit 0; fi; '"$WORK"
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+kill_ari first
+one KILL a.leader
+one_gone a.leader
+mv .ari-worktrees/a "$HOME/gone-a"
+ari run --all --json
+one 0 member && echo 'the member lives'
+state
+turns
+one KILL member
+one_gone member
+group_gone a.leader
+ari run --all --json
+state
+turns
+"#),
+("gone-unregistered", r#"project ',"run":{"worktrees":"volume/trees"}'
+echo /volume/ >.gitignore
+agent 'if [ "$id" = a ] && [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task a --block "Which API?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready a
+commit tasks
+ari run --all --json
+mv volume "$HOME/volume-away"
+git worktree remove "$PWD/volume/trees/a"
+ari run --all --json
+state
+"#),
+("gone-worktree", r#"project
+agent 'if [ "$id" = a ] && [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task a --block "Which API?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready a
+commit tasks
+git worktree add -q -b user-work "$HOME/user-wt"
+ari run --all --json
+mv .ari-worktrees/a "$HOME/gone-a"
+mv "$HOME/user-wt" "$HOME/user-wt-away"
+git_with ''
+ari run --all --json
+told pruned grep 'worktree prune' "$HOME/calls"
+state
+"#)])?
+    }
+}
+
+test "queue: a git link that leads nowhere, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-link", [
+("link-aside", r#"project
+agent 'if [ -e "$HOME/a.started" ]; then '"$WORK"'; exit 0; fi; lead; noted; admin=$(git rev-parse --absolute-git-dir); mv "$admin" "$admin.aside"; : >"$HOME/a.started"; hold never'
+ready a
+commit tasks
+begin first run --all --json
+there "$HOME/a.started"
+kill_ari first
+ari run --all --json
+lives a
+told lease leases
+mv .git/worktrees/a.aside .git/worktrees/a
+ari run --all --json
+state
+turns
+"#),
+("link-deleted", r#"project
+agent 'if [ "$id" = a ]; then mv "$(git rev-parse --absolute-git-dir)" "$HOME/admin"; exit 0; fi; '"$WORK"
+ready a
+ready b
+commit tasks
+ari run --all --json
+state
+"#),
+("link-gone", r#"project
+agent 'if [ "$id" = a ] && [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task a --block "Which API?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready a
+commit tasks
+ari run --all --json
+ready b
+commit more
+mv .git/worktrees/a "$HOME/admin"
+ari run --all --json
+state
+"#),
+("sub-gone-location", r#"library() {
+  git init -q -b main "$HOME/library"
+  echo lib >"$HOME/library/lib.txt"
+  git -C "$HOME/library" add lib.txt
+  git -C "$HOME/library" commit -qm library
+  git -c protocol.file.allow=always submodule add --quiet "$HOME/library" library
+}
+UPDATE='["git","-c","protocol.file.allow=always","submodule","update","--init","--quiet"]'
+project ",\"run\":{\"setup\":[$UPDATE]}"
+library
+agent 'if [ $n = 1 ]; then echo local >library/local.txt; git -C library add local.txt; git -C library commit -qm local-only; ari task a --block "Which library?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready a
+commit tasks
+ari run --all --json
+ready b; commit more; mv .ari-worktrees "$HOME/gone"
+ari run --all --json
+told modules ls .git/worktrees/a/modules
+state
+"#),
+("sub-gone-worktree", r#"library() {
+  git init -q -b main "$HOME/library"
+  echo lib >"$HOME/library/lib.txt"
+  git -C "$HOME/library" add lib.txt
+  git -C "$HOME/library" commit -qm library
+  git -c protocol.file.allow=always submodule add --quiet "$HOME/library" library
+}
+UPDATE='["git","-c","protocol.file.allow=always","submodule","update","--init","--quiet"]'
+project ",\"run\":{\"setup\":[$UPDATE]}"
+library
+agent 'if [ $n = 1 ]; then echo local >library/local.txt; git -C library add local.txt; git -C library commit -qm local-only; ari task a --block "Which library?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready a
+commit tasks
+ari run --all --json
+mv .ari-worktrees/a "$HOME/gone-a"
+ari run --all --json
+told modules ls .git/worktrees/a/modules
+state
+"#),
+("sub-kept", r#"library() {
+  git init -q -b main "$HOME/library"
+  echo lib >"$HOME/library/lib.txt"
+  git -C "$HOME/library" add lib.txt
+  git -C "$HOME/library" commit -qm library
+  git -c protocol.file.allow=always submodule add --quiet "$HOME/library" library
+}
+UPDATE='["git","-c","protocol.file.allow=always","submodule","update","--init","--quiet"]'
+project ",\"run\":{\"setup\":[$UPDATE]}"
+library
+agent "$WORK"
+ready a
+commit tasks
+git_with ''
+ari run --all --json
+ari run --all --json
+told lib ls .ari-worktrees/a/library
+forbidden
+state
+"#),
+("sub-locked", r#"library() {
+  git init -q -b main "$HOME/library"
+  echo lib >"$HOME/library/lib.txt"
+  git -C "$HOME/library" add lib.txt
+  git -C "$HOME/library" commit -qm library
+  git -c protocol.file.allow=always submodule add --quiet "$HOME/library" library
+}
+UPDATE='["git","-c","protocol.file.allow=always","submodule","update","--init","--quiet"]'
+project ",\"run\":{\"setup\":[$UPDATE,[\"git\",\"worktree\",\"lock\",\"--reason\",\"portable\",\".\"]]}"
+library
+agent "$WORK"
+ready a
+commit tasks
+ari run --all --json
+state
+"#)])?
+    }
+}

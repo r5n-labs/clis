@@ -1,0 +1,305 @@
+=== acts
+work doctor [{},"signing"]
+ok {"detail":"decisions.signing is off: an agent that edits .ari/tasks can forge approvals, answers and accepted contracts","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/config.json","{\"decisions\":{\"signing\":\"off\"}}"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"decisions.signing is off: an agent that edits .ari/tasks can forge approvals, answers and accepted contracts","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/config.json","{\"decisions\":{\"signing\":\"required\"}}"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":".ari/allowed_signers is missing, but decisions.signing is required","hint":"ari install --signing","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: gpg.format is not ssh","hint":"git config --global gpg.format ssh && git config --global user.signingkey <key file>, with user.email set","name":"decision signing","status":"warn"}
+linked doctor [{},"signing"]
+ok {"detail":"decisions.signing is off: an agent that edits .ari/tasks can forge approvals, answers and accepted contracts","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work doctor [{"PATH":"<dir>/git-only:../relative-bin"},"signing"]
+ok {"detail":"ssh-keygen is not on an absolute PATH entry, so ari cannot check signed decisions","hint":"Install OpenSSH 8.8 or later and put the directory of ssh-keygen on PATH as an absolute path","name":"decision signing","status":"fail"}
+work sh ["git config --global gpg.format ssh"]
+ok ""
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: user.signingkey is not set","hint":"git config --global gpg.format ssh && git config --global user.signingkey <key file>, with user.email set","name":"decision signing","status":"warn"}
+work sh ["git config --global user.signingkey ../keys/person"]
+ok ""
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: the key file <dir>/keys/person does not exist","hint":"git config --global gpg.format ssh && git config --global user.signingkey <key file>, with user.email set","name":"decision signing","status":"warn"}
+work sh ["echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person' >../keys/person.pub"]
+ok ""
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: the key file <dir>/keys/person does not exist","hint":"git config --global gpg.format ssh && git config --global user.signingkey <key file>, with user.email set","name":"decision signing","status":"warn"}
+work sh ["git config --global user.signingkey '~/keys/person.pub'"]
+ok ""
+work doctor [{},"signing"]
+ok {"detail":"your signing key (ssh-ed25519) needs no touch, so any process running as you, an agent included, can sign with it","hint":"Use an sk- key, or add the key to ssh-agent with 'ssh-add -c' so each use is confirmed","name":"decision signing","status":"warn"}
+work sh ["git config --global user.signingkey 'key::ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL'"]
+ok ""
+work doctor [{},"signing"]
+ok {"detail":"your signing key (ssh-ed25519) needs no touch, so any process running as you, an agent included, can sign with it","hint":"Use an sk- key, or add the key to ssh-agent with 'ssh-add -c' so each use is confirmed","name":"decision signing","status":"warn"}
+work sh ["git config user.email ''"]
+ok ""
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: user.email is not set","hint":"git config --global gpg.format ssh && git config --global user.signingkey <key file>, with user.email set","name":"decision signing","status":"warn"}
+work sh ["git config --unset user.email; git config gpg.ssh.program /usr/bin/ssh-keygen"]
+ok ""
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: gpg.ssh.program is set in the local git config; set it only in your global or system git config","hint":"git config --global gpg.format ssh && git config --global user.signingkey <key file>, with user.email set","name":"decision signing","status":"warn"}
+work sh ["git config --unset gpg.ssh.program; git config --global gpg.ssh.program nowhere"]
+ok ""
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: the signing program nowhere is not on an absolute PATH entry","hint":"git config --global gpg.format ssh && git config --global user.signingkey <key file>, with user.email set","name":"decision signing","status":"warn"}
+work sh ["git config --global --unset gpg.ssh.program"]
+ok ""
+work doctor [{},"signing"]
+ok {"detail":"your signing key (ssh-ed25519) needs no touch, so any process running as you, an agent included, can sign with it","hint":"Use an sk- key, or add the key to ssh-agent with 'ssh-add -c' so each use is confirmed","name":"decision signing","status":"warn"}
+work sh ["echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL' >../keys/person.pub; git config --global user.signingkey '~/keys/person.pub'"]
+ok ""
+work put [".ari/allowed_signers","# nobody yet\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test ssh-ed25519 not-a-key\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"your signing key (ssh-ed25519) needs no touch, so any process running as you, an agent included, can sign with it","hint":"Use an sk- key, or add the key to ssh-agent with 'ssh-add -c' so each use is confirmed","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"git\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","someone@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","*@example.test,!ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","*@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"your signing key (ssh-ed25519) needs no touch, so any process running as you, an agent included, can sign with it","hint":"Use an sk- key, or add the key to ssh-agent with 'ssh-add -c' so each use is confirmed","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test namespaces=ari-decision ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test no-such-option,namespaces=\"ari-decision\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision\",namespaces=\"git\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test valid-before=\"2020\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test valid-after=\"20200102\",valid-before=\"20200101\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision\",valid-after=\"00710101\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision\",valid-before=\"00991231\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","﻿ari@example.test namespaces=\"ari-decision\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test　namespaces=\"ari-decision\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision,a\\\"b\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"your signing key (ssh-ed25519) needs no touch, so any process running as you, an agent included, can sign with it","hint":"Use an sk- key, or add the key to ssh-agent with 'ssh-add -c' so each use is confirmed","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test valid-before=\"20990101Z\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test cert-authority,namespaces=\"ari-decision\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test valid-before=\"20200101\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: line 1 of .ari/allowed_signers lists your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test only until 2020-01-01 00:00:00 UTC","hint":"Set user.signingkey to a key that .ari/allowed_signers lists for now, or have a person change the line by hand","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision\",VALID-AFTER=\"209901011200\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: line 1 of .ari/allowed_signers lists your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test only from 2099-01-01 12:00:00 UTC","hint":"Set user.signingkey to a key that .ari/allowed_signers lists for now, or have a person change the line by hand","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test valid-after=\"20190101\",valid-before=\"20200101\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: line 1 of .ari/allowed_signers lists your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test only from 2019-01-01 00:00:00 UTC until 2020-01-01 00:00:00 UTC","hint":"Set user.signingkey to a key that .ari/allowed_signers lists for now, or have a person change the line by hand","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test Namespaces=\"ari-decision\",valid-after=\"20190101\",valid-before=\"20990101\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"your signing key (ssh-ed25519) needs no touch, so any process running as you, an agent included, can sign with it","hint":"Use an sk- key, or add the key to ssh-agent with 'ssh-add -c' so each use is confirmed","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n# more\n*@example.test namespaces=\"git,ari-decision\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"your signing key (ssh-ed25519) needs no touch, so any process running as you, an agent included, can sign with it","hint":"Use an sk- key, or add the key to ssh-agent with 'ssh-add -c' so each use is confirmed","name":"decision signing","status":"warn"}
+work sh ["echo 'sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==' >../keys/person.pub; git config --global user.signingkey '~/keys/person.pub'"]
+ok ""
+work put [".ari/allowed_signers","# nobody yet\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test ssh-ed25519 not-a-key\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"signs as ari@example.test with sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M through <dir>/bin/ssh-keygen (the default); the key asks for a touch unless it was made with no-touch-required","hint":null,"name":"decision signing","status":"ok"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"git\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","someone@example.test sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","*@example.test,!ari@example.test sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","*@example.test sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"signs as ari@example.test with sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M through <dir>/bin/ssh-keygen (the default); the key asks for a touch unless it was made with no-touch-required","hint":null,"name":"decision signing","status":"ok"}
+work put [".ari/allowed_signers","ari@example.test namespaces=ari-decision sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test no-such-option,namespaces=\"ari-decision\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision\",namespaces=\"git\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test valid-before=\"2020\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test valid-after=\"20200102\",valid-before=\"20200101\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision\",valid-after=\"00710101\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision\",valid-before=\"00991231\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","﻿ari@example.test namespaces=\"ari-decision\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test　namespaces=\"ari-decision\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision,a\\\"b\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"signs as ari@example.test with sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M through <dir>/bin/ssh-keygen (the default); the key asks for a touch unless it was made with no-touch-required","hint":null,"name":"decision signing","status":"ok"}
+work put [".ari/allowed_signers","ari@example.test valid-before=\"20990101Z\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"line 1 of .ari/allowed_signers cannot be read","hint":"Fix the line in .ari/allowed_signers by hand, then run 'ari doctor' again","name":"decision signing","status":"fail"}
+work put [".ari/allowed_signers","ari@example.test cert-authority,namespaces=\"ari-decision\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test valid-before=\"20200101\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: line 1 of .ari/allowed_signers lists your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test only until 2020-01-01 00:00:00 UTC","hint":"Set user.signingkey to a key that .ari/allowed_signers lists for now, or have a person change the line by hand","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test namespaces=\"ari-decision\",VALID-AFTER=\"209901011200\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: line 1 of .ari/allowed_signers lists your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test only from 2099-01-01 12:00:00 UTC","hint":"Set user.signingkey to a key that .ari/allowed_signers lists for now, or have a person change the line by hand","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test valid-after=\"20190101\",valid-before=\"20200101\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: line 1 of .ari/allowed_signers lists your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test only from 2019-01-01 00:00:00 UTC until 2020-01-01 00:00:00 UTC","hint":"Set user.signingkey to a key that .ari/allowed_signers lists for now, or have a person change the line by hand","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test Namespaces=\"ari-decision\",valid-after=\"20190101\",valid-before=\"20990101\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"signs as ari@example.test with sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M through <dir>/bin/ssh-keygen (the default); the key asks for a touch unless it was made with no-touch-required","hint":null,"name":"decision signing","status":"ok"}
+work put [".ari/allowed_signers","ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"you cannot record decisions here: .ari/allowed_signers does not list your key sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M for ari@example.test in the namespace ari-decision","hint":"ari install --signing","name":"decision signing","status":"warn"}
+work put [".ari/allowed_signers","ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n# more\n*@example.test namespaces=\"git,ari-decision\" sk-ssh-ed25519@openssh.com YSBzZWN1cml0eSBrZXkgYmxvYg==\n"]
+ok null
+work doctor [{},"signing"]
+ok {"detail":"signs as ari@example.test with sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M through <dir>/bin/ssh-keygen (the default); the key asks for a touch unless it was made with no-touch-required","hint":null,"name":"decision signing","status":"ok"}
+work sh ["git config --global gpg.ssh.program '~/bin/ssh-keygen'"]
+ok ""
+work doctor [{},"signing"]
+ok {"detail":"signs as ari@example.test with sk-ssh-ed25519@openssh.com SHA256:+DxhdmPe3STWPaGVgG2p9ZAzM4I5JRIzVbi4O/aaa9M through <dir>/bin/ssh-keygen (global git config); the key asks for a touch unless it was made with no-touch-required","hint":null,"name":"decision signing","status":"ok"}
+work sh ["rm .ari/allowed_signers; mkdir .ari/allowed_signers"]
+ok ""
+work doctor [{},"signing"]
+ok {"detail":".ari/allowed_signers is missing, but decisions.signing is required","hint":"ari install --signing","name":"decision signing","status":"fail"}
+work put [".ari/config.json","{\"decisions\":7}"]
+ok null
+work doctor [{},"signing"]
+Exit Invalid config: decisions must be an object that holds only decisions.signing, one of off, required | Fix the reported value in .ari/config.json | 
+ sh ["ls bin relative-bin; ls work/.git/ari 2>&1 | wc -l | tr -d ' '"]
+ok "bin:\nssh-keygen\n\nrelative-bin:\nssh-keygen\n1\n"

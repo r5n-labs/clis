@@ -1,0 +1,50 @@
+namespace ariadne
+
+priv const UNTRACKED_STATUS: str = "??"
+priv const UNSTAGED_STATUSES: [str; 3] = [" M", " D", " T"]
+
+/// `setupSnapshot`: what git calls changed in `worktree` before `run.setup` runs, none when git cannot tell.
+priv fn setup_snapshot(worktree: str) -> Option<Vec<str>> needs { Programs } fails { clikit.Fault } {
+    match (try status_entries(worktree)) {
+        .Ok(entries) => .Some(entries.clone()),
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}
+
+/// `restoreSetupOutput`: undoes the changes in `worktree` that were not there `before`, as far as they are plain
+/// files inside of it, or gives the reason why it could not.
+priv fn restore_setup_output(worktree: str, before: [str]) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let undone = try {
+        for entry in status_entries(worktree)? { if !before.any({ known => known == entry }) { restore_entry(worktree, entry)? } }
+    }
+    let .Err(f) = undone else { return .None }
+    if is_interruption(f) { fail f }
+    .Some("ari could not undo what run.setup changed in $worktree: ${f.message}")
+}
+
+priv fn restore_entry(worktree: str, entry: str) needs { Programs } fails { clikit.Fault } {
+    if entry.len() < STATUS_PATH_OFFSET { return }
+    let (code, path) = (entry[..STATUS_PATH_OFFSET - 1].clone(), entry[STATUS_PATH_OFFSET..].clone())
+    if !is_safe_path(worktree, path)? { return }
+    if code == UNTRACKED_STATUS { return remove_plain_file(join_path(worktree, path))? }
+    if UNSTAGED_STATUSES.any({ own => own == code }) { let _ = task_git(worktree, ["checkout", "--quiet", "--", ":(literal)$path"], GitOptions {})? }
+}
+
+/// Whether `path` lies in `worktree` and no link leads out of it.
+priv fn is_safe_path(worktree: str, path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let segments = path.split("/")
+    if path.is_empty() || segments.any({ segment => segment == ".." || segment.is_empty() }) { return false }
+    let here = worktree.clone()
+    for i in 0..segments.len() - 1 {
+        here = join_path(here, segments[i])
+        let .Some(s) = entry_at(here)? else { return true }
+        if !(s.kind is .Dir) { return false }
+    }
+    true
+}
+
+/// Removes a file or a link, nothing else.
+priv fn remove_plain_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(s) = entry_at(path)? else { return }
+    if s.kind is .File || s.kind is .Symlink { unlink_file(path)? }
+}

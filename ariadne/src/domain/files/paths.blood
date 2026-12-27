@@ -2,6 +2,8 @@ namespace ariadne
 
 priv const SEPARATOR: str = "/"
 priv const SLASH: u8 = 0x2f
+/// How many paths a message names.
+priv const LISTED_PATHS: u64 = 10
 
 /// `path.posix.normalize`: a slash at the end stays, and an empty path is `.`.
 priv fn normal_path(path: str) -> str {
@@ -54,4 +56,10 @@ priv fn base_name(path: str, extension: str) -> str {
     if path == extension { return "" }
     if name.len() < extension.len() && extension.ends_with(name) { return path[start..].clone() }
     if name.len() > extension.len() && name.ends_with(extension) { name[..name.len() - extension.len()].clone() } else { name.clone() }
+}
+
+/// The first of `paths` for a message, and how many more there are.
+priv fn shown_paths(paths: [str]) -> str {
+    let shown = std.text.join(paths[..std.num.min(paths.len, LISTED_PATHS)].to_vec(), ", ")
+    if paths.len > LISTED_PATHS { "$shown and ${paths.len - LISTED_PATHS} more" } else { shown }
 }

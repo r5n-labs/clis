@@ -1,0 +1,42 @@
+namespace ariadne
+
+/// `checkAgentBinaries`: whether the programs of the agents in `config` are on the search path of ari. An agent that
+/// the routing or the review names has to be there.
+priv fn check_agent_binaries(config: AriConfig) -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
+    let names = config.agents.keys_view().to_vec()
+    if names.is_empty() { return [doctor_pass("agent binaries", "none configured; 'ari agents add <preset>' adds one for ari run and ari review")] }
+    names.sort_by { a, b => utf16_cmp(a, b) }
+    let used = routed_agents(config)
+    let out: Vec<DoctorCheck> = []
+    for name in names {
+        if config.agents.get_cloned(name) is .Some(agent) { out.push(check_agent_binary(name, agent, used.contains(name))?) }
+    }
+    out
+}
+
+/// `checkAgent`.
+priv fn check_agent_binary(name: str, agent: AgentConfig, is_routed: bool) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
+    let binaries: Vec<str> = []
+    for command in [agent.command.clone(), agent.review_command.clone() ?? []] {
+        if !command.is_empty() && !binaries.contains(command[0]) { binaries.push(command[0].clone()) }
+    }
+    let found: Vec<str> = []
+    let missing: Vec<str> = []
+    for binary in binaries {
+        if own_program(binary)? is .Some(path) { found.push("$binary at $path") } else { missing.push(binary.clone()) }
+    }
+    let label = "agent $name"
+    if missing.is_empty() { return doctor_pass(label, std.text.join(found, "; ")) }
+    let hint = "Install ${std.text.join(missing, " and ")} and put it on PATH, then run '$INSTALL_COMMAND --dry-run'"
+    let detail = "${std.text.join(missing, ", ")} not found on PATH"
+    if is_routed { doctor_fail(label, "$detail, and the routing or review gate uses this agent", hint) } else { doctor_warn(label, detail, hint) }
+}
+
+/// `routedAgents`: the agents that ari starts by itself.
+priv fn routed_agents(config: AriConfig) -> Vec<str> {
+    let out: Vec<str> = []
+    for ref in [config.routing.default.clone(), config.routing.review.clone()] { if ref is .Some(own) { out.push(own.agent.clone()) } }
+    for own in config.routing.stages.values_view() { out.push(own.agent.clone()) }
+    if config.review.agent is .Some(agent) { out.push(agent.clone()) }
+    out
+}

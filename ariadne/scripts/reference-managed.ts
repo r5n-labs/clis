@@ -7,6 +7,7 @@ import { installationActs } from "./reference-installation";
 import { inputFile, inputLines, inputs, loadSource, plain, type Query } from "./reference-kit";
 import { answeredAtHome, setupActs } from "./reference-setup";
 import { answered, filesUnder, TEMPORARY_NAME, withoutReasons } from "./reference-store";
+import { uninstallActs } from "./reference-uninstall";
 
 type Step = [name: string, ...args: never[]];
 type Act = (...args: never[]) => unknown;
@@ -57,6 +58,7 @@ export async function managedActs(root: string): Promise<Record<string, Act>> {
   return {
     ...(await installationActs(root, home)),
     ...(await setupActs({ home, project, root, state }, viewOf)),
+    ...(await uninstallActs({ home, project, root })),
     agentsBlock: () => agents.upsertAgentsBlock(project).action,
     configure: (pack, setup) => agents.initialiseConfig(project, pack, setup),
     edit: (path, from: string, to: string) =>
@@ -70,7 +72,7 @@ export async function managedActs(root: string): Promise<Record<string, Act>> {
     install: (agent) => install.installAgentHooks(project, hookAdapter(agent), state),
     installed: (agent) => install.agentHooksInstalled(project, hookAdapter(agent)),
     installUser: (agent) => managed.installManagedFile(user.userHooksFile(agent, env)),
-    link: (path, target: string) => attempt(() => fs.symlinkSync(target.replace("<root>", root), place(path))),
+    link: (path, target: string) => fs.symlinkSync(target.replace("<root>", root), place(path)),
     makeDirectory: (path) => attempt(() => fs.mkdirSync(place(path), { recursive: true })),
     mode: (path) => (fs.statSync(place(path)).mode & PERMISSIONS).toString(OCTAL),
     pending: (agent) => install.settingsPending(hookAdapter(agent), text(hookAdapter(agent))),
@@ -96,6 +98,7 @@ export async function managedActs(root: string): Promise<Record<string, Act>> {
       const removed = managed.removeManagedFile(file, seen, forget);
       return { removed, text: seen.read(file.base, file.file) };
     },
+    tryLink: (path, target: string) => attempt(() => fs.symlinkSync(target.replace("<root>", root), place(path))),
     twoWays: (name, path, other, given) => {
       const view = viewOf(name);
       view.write(root, path, given);

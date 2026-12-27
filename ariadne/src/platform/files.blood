@@ -9,11 +9,36 @@ priv const DEFAULT_TEMPORARY_DIRECTORY: str = "/tmp"
 /// The errors of a command line that is too long, and of a file that is no program.
 priv const E2BIG: i32 = 7
 priv const ENOEXEC: i32 = 8
+/// The name of the error of a path at which nothing stands.
+priv const NOT_FOUND_CODE: str = "ENOENT"
 
 /// The failure of the system call `call` for `path`, in the words of Node, which leave an empty path out.
 priv fn file_fault(call: str, path: str, e: std.sys.IoError) -> clikit.Fault {
     let place = if path.is_empty() { "" } else { " '$path'" }
     plain_fault("${system_words(e.kind)}, $call$place")
+}
+
+/// What the failure of a system call says: the name of the error, the call, and the path when it has one.
+@derive(std.Eq, std.Show)
+priv struct FileFailure {
+    code: str
+    call: str
+    path: Option<str>
+}
+
+/// Reads `f` back when `file_fault` or its like made it, and none for every other failure.
+priv fn file_failure(f: clikit.Fault) -> Option<FileFailure> {
+    if f.tag != ERROR_TAG { return .None }
+    let message = f.message
+    let end = message.find(": ") ?? 0
+    let code = message[..end].clone()
+    if code.len() < 2 || !code.starts_with("E") || std.bytes.of_str(code).any({ b => !(b >= 'A' && b <= 'Z' || is_digit(b)) }) { return .None }
+    let comma = message.find(", ") ?? message.len()
+    if comma == message.len() { return .None }
+    let rest = message[comma + 2..].clone()
+    let quote = rest.find(" '") ?? rest.len()
+    let path: Option<str> = if quote == rest.len() { .None } else { .Some(rest[quote + 2..rest.len() - 1].clone()) }
+    .Some(FileFailure { code, call: rest[..quote].clone(), path })
 }
 
 /// The name and the words that Node has for a failure of the operating system.
@@ -139,13 +164,20 @@ priv fn names_in(directory: str) -> Vec<str> needs { std.sys.Fs } fails { clikit
 
 /// `mkdirSync(path, { recursive: true })`, with the permission bits `mode` for every directory it makes.
 priv fn make_dirs(path: str, mode: u32) needs { std.sys.Fs } fails { clikit.Fault } {
+    make_dirs_towards(path, path, mode)?
+}
+
+/// `make_dirs` for `path` on the way to `whole`. As in Bun, a directory that cannot be made names itself, and one that
+/// cannot be made although its parent stands, as behind a link that leads nowhere, names `whole`.
+priv fn make_dirs_towards(path: str, whole: str, mode: u32) needs { std.sys.Fs } fails { clikit.Fault } {
     let made = try std.sys.Fs.create_dir_mode(path, mode)
     let .Err(e) = made else { return }
     if e.kind is .NotFound && dir_name(path) != path {
-        make_dirs(dir_name(path), mode)?
-        std.sys.Fs.create_dir_mode(path, mode) catch { again => if !(again.kind is .Exists) { fail file_fault("mkdir", path, again) } }
+        make_dirs_towards(dir_name(path), whole, mode)?
+        std.sys.Fs.create_dir_mode(path, mode) catch { again => if !(again.kind is .Exists) { fail file_fault("mkdir", whole, again) } }
         return
     }
+    if path != whole && e.kind is .Exists { return }
     let standing: Option<std.sys.Stat> = target_at(path) ?? .None
     if !(standing is .Some(s) && s.kind is .Dir) { fail file_fault("mkdir", path, e) }
 }
@@ -156,6 +188,12 @@ priv fn remove_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let directory = here is .Some(s) && s.kind is .Dir
     if directory { fail plain_fault("Path is a directory: rm returned EISDIR (is a directory) $path") }
     std.sys.Fs.remove(path) catch { e => if !(e.kind is .NotFound || e.kind is .NotDir) { fail file_fault("rm", path, e) } }
+}
+
+/// `unlinkSync(path)`: removes a file or a link, and fails when nothing stands at `path`. A directory stays.
+priv fn unlink_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    if entry_at(path)? is .Some(s) && s.kind is .Dir { fail plain_fault("${system_words(.IsDir)}, unlink '$path'") }
+    std.sys.Fs.remove(path) catch { e => fail file_fault("unlink", path, e) }
 }
 
 /// `rmdirSync(path)`: removes a directory that holds nothing. A link to one stays.

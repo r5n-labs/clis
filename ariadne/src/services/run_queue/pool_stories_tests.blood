@@ -1,0 +1,213 @@
+namespace ariadne
+
+test "worker: several tasks at once, each in an ari of its own, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("workers-together", [
+("together", r#"project
+agent 'say start; case "$id" in a) heard b start; landed c ;; b) heard a start ;; esac; echo "the work on $id"; '"$WORK"
+ready a
+ready b
+ready c
+commit tasks
+ari run --all --workers 2 --json
+told order sort "$HOME/order"
+state
+told modes modes
+worker_files
+"#),
+("configured", r#"project ',"run":{"workers":2}'
+agent 'say start; case "$id" in a) heard b start; landed b; echo "the work on a" ;; b) heard a start; echo "the work on b" >&2 ;; esac; '"$WORK"
+ready a
+ready b
+commit tasks
+ari run --all
+told files run_files
+git merge -q --ff-only ari/integration
+ready c
+ready d
+commit more
+ari run --all --workers 1 --json
+told files run_files
+"#)])?
+    }
+}
+
+test "worker: tasks whose files meet never run at once, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("workers-overlap", [
+("overlap-scopes", r#"project
+agent 'case "$id" in p3) heard p1 start ;; esac; say start; case "$id" in p1) heard p3 start ;; p3) landed p4 ;; esac; '"$WORK"
+ready p1 'scope: ["p1/**", "one/**"]'
+ready p2 'scope: ["p2/**", "one/x.txt", "two/x.txt"]'
+ready p3
+ready p4 'scope: ["p4/**", "two/*.txt"]'
+commit tasks
+ari run --all --workers 3 --json
+told order cat "$HOME/order"
+"#),
+("overlap-locks", r#"project
+agent 'case "$id" in q2) heard q1 start ;; esac; say start; case "$id" in q1) heard q2 start ;; q2) landed q1 ;; esac; '"$WORK"
+echo keep >keep.txt
+ready q1 'lock: ["keep.txt"]'
+ready q2 'lock: ["keep.txt"]'
+ready q3 'scope: ["q3/**", "keep.txt"]'
+ready q4 'scope: ["q4/**", "{x,y}/**"]'
+commit tasks
+ari run --all --workers 4 --json
+told order cat "$HOME/order"
+"#)])?
+    }
+}
+
+test "worker: a task that waits or has no agent gives its place back, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("workers-waiting", [
+("waiting", r#"project "$REVIEWED"
+agent 'case "$id" in d) heard e start ;; esac; say start; case "$id" in e) heard g start ;; g) stands h blocked ;; h) ari task h --block "Which API?" >/dev/null 2>&1; exit 0 ;; esac; '"$DESIGN; $WORK"
+ready d 'pack: "feature"'
+ready e
+ready f 'depends: ["d"]'
+ready g
+ready h
+commit tasks
+ari run --all --workers 2 --json
+told order cat "$HOME/order"
+state
+(cd .ari-worktrees/h && person answer h 'The new one')
+agent 'case "$id" in d) landed h ;; esac; '"$WORK"
+(cd .ari-worktrees/d && person approve d)
+ari run --all --workers 2 --json
+"#),
+("unavailable", r#"project ',"run":{"retries":0,"retryDelaySeconds":0}'
+agent 'say start; case "$id" in a) heard b start; exit 3 ;; b) stands c unavailable ;; c) exit 3 ;; esac; '"$WORK"
+ready a
+ready b
+ready c
+ready d
+commit tasks
+ari run --all --workers 2 --json
+told order sort "$HOME/order"
+state
+"#)])?
+    }
+}
+
+test "worker: one that fails stops its own task and no other, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("workers-failed", [
+("failed-config", r#"project
+agent 'if [ "$id" = o ]; then stands k skipped; elif [ ! -e "$HOME/once" ]; then : >"$HOME/once"; echo "{" >.ari/config.json; exit 0; fi; '"$WORK"
+ready k
+ready o
+commit tasks
+ari run --all --workers 2 --json
+told lease leases
+worker_files
+git -C .ari-worktrees/k checkout -q -- .ari/config.json
+ari run --all --workers 2 --json
+"#),
+("failed-nested", r#"project
+agent 'git init -q nested'
+ready k
+commit tasks
+ari run --all --workers 2 --json
+ari run --all --workers 2 --json
+told lease leases
+"#),
+("failed-trust", r#"project
+agent 'if [ ! -e "$HOME/once" ]; then : >"$HOME/once"; mkdir -p .ari/packs; printf "name: extra\ndescription: A pack\nstages:\n  - name: implement\n    instruction: Implement it.\n    gates:\n      - { kind: command, run: echo extra }\n" >.ari/packs/extra.yaml; exit 0; fi; '"$WORK"
+ready k
+commit tasks
+ari run --all --workers 2 --json
+told lease leases
+"#)])?
+    }
+}
+
+test "worker: one that cannot go on leaves its task to a person, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("workers-failed-person", [
+("failed-contract", r#"project
+agent 'if [ ! -e "$HOME/once" ]; then : >"$HOME/once"; sed "s|^scope: .*|scope: [\"k/**\",\"docs/**\"]|" .ari/tasks/k.md >"$HOME/contract"; cp "$HOME/contract" .ari/tasks/k.md; exit 0; fi; '"$WORK"
+ready k
+commit tasks
+ari run --all --workers 2 --json
+told lease leases
+(cd .ari-worktrees/k && person accept k 'Widened to docs/')
+ari run --all --workers 2 --json
+"#),
+("failed-start", r#"project
+put .ari/config.json <<SETTINGS
+{"agents":{"queue":{"command":["$HOME/bin/no-such-agent","{prompt}"]}},"routing":{"default":"queue"}}
+SETTINGS
+ready k
+ready l 'scope: ["l/**", "k/**"]'
+commit tasks
+person trust
+ari run --all --workers 2 --json
+told lease leases
+worker_files
+"#)])?
+    }
+}
+
+test "worker: one that dies leaves its task to the run, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("workers-died", [
+("died-working", r#"project
+agent 'case "$id" in o) awaits grep -rq "the worker for k exited" "$HOME/project/.git/ari/run/reports" ;; k) if [ ! -e "$HOME/once" ]; then : >"$HOME/once"; lead; mkdir -p k; echo partial >k/partial.txt; end_worker KILL; hold never; fi ;; esac; '"$WORK"
+ready k
+ready o
+commit tasks
+ari run --all --workers 2 --json
+lives k
+state
+worker_files
+ari run --all --workers 2 --json
+turns
+"#),
+("died-stopped", r#"project
+agent 'if [ ! -e "$HOME/once" ]; then : >"$HOME/once"; lead; end_worker TERM; hold never; fi; '"$WORK"
+ready k
+commit tasks
+ari run --all --workers 2 --json
+lives k
+told lease leases
+ari run --all --workers 2 --json
+"#)])?
+    }
+}
+
+test "worker: what one that died left behind decides how its task stands, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("workers-died-behind", [
+("died-blocked", r#"project
+agent 'lead; ari task "$id" --block "Which API?" >/dev/null 2>&1; end_worker KILL; hold never'
+ready k
+commit tasks
+ari run --all --workers 2 --json
+told lease leases
+"#),
+("died-waiting", r#"project "$REVIEWED"
+agent 'case "$1" in *"Current stage: design."*) mkdir -p .ari/designs; sed "s/<id>/$id/" "$HOME/design.md" >".ari/designs/$id.md"; ari done >/dev/null 2>&1; end_worker KILL; hold never ;; esac'
+ready k 'pack: "feature"'
+commit tasks
+ari run --all --workers 2 --json
+told lease leases
+"#),
+("died-behind", r#"project
+agent 'git reset -q --hard HEAD~1; end_worker KILL; hold never'
+ready k
+commit tasks
+ari run --all --workers 2 --json
+state
+"#),
+("died-without-worktree", r#"project
+agent 'cd "$HOME"; noted; rm -rf "$HOME/project/.ari-worktrees/k"; end_worker KILL; hold never'
+ready k
+commit tasks
+ari run --all --workers 2 --json
+state
+"#)])?
+    }
+}

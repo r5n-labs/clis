@@ -3,8 +3,6 @@ namespace ariadne
 pub const TASK_HELD_ELSEWHERE: str = "TaskHeldElsewhere"
 pub const TASK_STRAY_ARI_FILES: str = "TaskStrayAriFiles"
 
-priv const DIRTY_PATHS_SHOWN: u64 = 10
-
 priv struct StartedTask {
     task: Task
     next: StageInstruction
@@ -149,7 +147,7 @@ priv fn require_clean_tree(root: str, id: str, artifacts: [str]) needs { Program
     let dirty = outside_ari(changed)
     if !dirty.is_empty() {
         let hidden = hidden_files(GitRunner {}, root)?.filter({ path => dirty.contains(path) })
-        let shown = std.text.join(hidden[..std.num.min(hidden.len(), DIRTY_PATHS_SHOWN)].to_vec(), ", ")
+        let shown = std.text.join(hidden[..std.num.min(hidden.len(), LISTED_PATHS)].to_vec(), ", ")
         let reveal = if hidden.is_empty() { "" } else {
             "; git hides $shown until you run 'git update-index --no-skip-worktree <path>' or 'git update-index --no-assume-unchanged <path>', so keep local settings in an ignored file instead"
         }
@@ -165,9 +163,4 @@ priv fn require_clean_tree(root: str, id: str, artifacts: [str]) needs { Program
         "Task \"$id\" cannot start with uncommitted files under .ari that are neither ari's state nor its configuration: ${shown_paths(strays)}",
         "Commit, move or delete them, then run '${start_command(id)}'; the scope gate checks them like any other file",
     )
-}
-
-priv fn shown_paths(paths: [str]) -> str {
-    let shown = std.text.join(paths[..std.num.min(paths.len, DIRTY_PATHS_SHOWN)].to_vec(), ", ")
-    if paths.len > DIRTY_PATHS_SHOWN { "$shown and ${paths.len - DIRTY_PATHS_SHOWN} more" } else { shown }
 }

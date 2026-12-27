@@ -112,7 +112,11 @@ priv fn two_digits_after_point(x: f64) -> str {
 
 /// `totals` as a report holds them.
 priv fn totals_json(totals: LedgerTotals) -> std.json.Value {
-    js_object([
+    js_object(totals_members(totals))
+}
+
+priv fn totals_members(totals: LedgerTotals) -> Vec<(str, std.json.Value)> {
+    [
         ("costUsd", optional_number_json(totals.cost_usd)),
         ("durationMs", number_json(totals.duration_ms)),
         ("interruptedLog", clikit.opt_json(totals.interrupted_log)),
@@ -121,5 +125,5 @@ priv fn totals_json(totals: LedgerTotals) -> std.json.Value {
         ("tokens", if totals.tokens is .Some(tokens) { usage_tokens_json(tokens) } else { std.json.Value.Null }),
         ("turnCount", count_json(totals.turn_count)),
         ("usageTurns", count_json(totals.usage_turns)),
-    ])
+    ]
 }

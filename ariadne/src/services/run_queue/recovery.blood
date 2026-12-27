@@ -1,0 +1,327 @@
+namespace ariadne
+
+priv const REBASE_DIRECTORIES: [str; 2] = ["rebase-merge", "rebase-apply"]
+priv const CREATING_CAUSE: str = "a run ended while it was creating this worktree"
+
+/// `Recovery`: what a run does with a task that an earlier one left.
+@derive(Copy, std.Eq, std.Show)
+priv enum LeaseRecovery {
+    /// Nothing now.
+    Stop,
+    GoesOn(LeftMark),
+    /// Its work is on the branch of the run; only the worktree is left.
+    Cleanup,
+    /// It stays as it is.
+    Left,
+}
+
+/// `AgentFate`: how the last agent of a task ended.
+@derive(Copy, std.Eq)
+priv enum AgentFate {
+    /// There was none.
+    Absent,
+    /// A run stopped it, now or before.
+    Interrupted,
+    Gone,
+    /// By itself; nobody has judged its work.
+    Exited,
+    /// It has not.
+    Remains,
+}
+
+/// `Start`: whether a skipped task has started in its worktree.
+@derive(Copy, std.Eq)
+priv enum LeaseStart {
+    Never,
+    /// It has, but its record was taken back.
+    Reset,
+    Started,
+}
+
+/// `recoverLease`: finds out what an earlier run left of the task of `lease`, and removes what nobody needs.
+priv fn recover_lease(mut q: Queue, lease: Lease) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
+    match (try recover_present(mut q, lease)) {
+        .Ok(found) => found,
+        .Err(f) => if is_exit(f) { kept_after_error(mut q, lease, f)? } else { fail f },
+    }
+}
+
+priv fn recover_present(mut q: Queue, lease: Lease) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
+    if !exists_at(lease.worktree) { return recover_missing(mut q, lease)? }
+    if lease.state is .Creating { return recover_creating(mut q, lease)? }
+    let start: LeaseStart = if lease.state is .Skipped { start_of(lease)? } else { .Started }
+    if start != .Started { return restart_task(mut q, lease, start == .Reset)? }
+    recover_worktree(mut q, lease)?
+}
+
+/// `recoverMissing`: the worktree is gone.
+priv fn recover_missing(mut q: Queue, lease: Lease) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
+    if agent_fate(mut q, lease)? == .Remains { return .Stop }
+    let .Some(refusal) = remove_worktree(q.root, lease.worktree)? else {
+        remove_lease(q.paths, lease.task)?
+        return .Stop
+    }
+    let _ = change_lease(q.paths, lease.task, |mut own: Lease| {
+        own.action = .None
+        own.agent = .None
+        own.reason = .Some(refusal.clone())
+        own.state = .Skipped
+    })?
+    keep_worktree(mut q.report.kept, lease.worktree, refusal)
+    .Stop
+}
+
+/// `keptAfterError`: `f` keeps ari from finding out more, so the worktree stays.
+priv fn kept_after_error(mut q: Queue, lease: Lease, f: clikit.Fault) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
+    let reason = recovery_reason(lease, reason_of(f))
+    let released = released_agent(mut q, lease)?
+    let written = try change_lease(q.paths, lease.task, |mut own: Lease| {
+        if released { own.agent = .None }
+        if lease.state != .Blocked {
+            own.action = .None
+            own.reason = .Some(reason.clone())
+            own.state = .Skipped
+        }
+    })
+    if written is .Err(e) && !is_exit(e) { fail e.clone() }
+    keep_worktree(mut q.report.kept, lease.worktree, reason)
+    .Stop
+}
+
+/// `releasedAgent`: stops the agent of `lease` when it still runs. `false` when there is none, or something of it
+/// is left.
+priv fn released_agent(mut q: Queue, lease: Lease) -> bool needs { Programs } fails { clikit.Fault } {
+    let .Some(agent) = lease.agent else { return false }
+    let state = group_state(lease_group(agent))?
+    if state is .Members { return false }
+    if state is .Ours { stop_left_agent(mut q, lease.task, agent)? }
+    true
+}
+
+priv fn stop_left_agent(mut q: Queue, id: str, agent: LeaseAgent) needs { Programs } fails { clikit.Fault } {
+    let _ = stop_proven_group(lease_group(agent))?
+    note_recovered(mut q, .Some(id.clone()), .AgentStopped, "stopped the agent group ${agent.pgid}")
+}
+
+priv fn note_recovered(mut q: Queue, id: Option<str>, kind: RecoveredKind, detail: str) {
+    q.report.recovered.push(Recovered { id: id.clone(), kind, detail: detail.clone() })
+}
+
+priv fn recover_worktree(mut q: Queue, lease: Lease) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
+    if rebase_in_progress(lease.worktree)? {
+        if lease.step != .Some(.Rebase) {
+            keep_worktree(mut q.report.kept, lease.worktree, "a rebase is in progress; finish it with 'git rebase --continue'")
+            return .Stop
+        }
+        let _ = task_git(lease.worktree, ["rebase", "--abort"], GitOptions {})?
+        let _ = change_lease(q.paths, lease.task, |mut own: Lease| { own.step = .None })?
+        note_recovered(mut q, .Some(lease.task.clone()), .RebaseAborted, "aborted ari's own rebase in ${lease.worktree}")
+    }
+    let fate = agent_fate(mut q, lease)?
+    if fate == .Remains { return .Stop }
+    classify_lease(mut q, lease, fate)?
+}
+
+/// `recoverCreating`: a run ended while it made the worktree.
+priv fn recover_creating(mut q: Queue, lease: Lease) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
+    let status = record_status(lease)?
+    if status.is_none() || status == .Some(.Ready) { return remove_creating(mut q, lease)? }
+    let _ = change_lease(q.paths, lease.task, |mut own: Lease| { own.state = .Running })?
+    let running = lease.clone()
+    running.state = .Running
+    recover_worktree(mut q, running)?
+}
+
+priv fn remove_creating(mut q: Queue, lease: Lease) -> LeaseRecovery needs { Store } fails { clikit.Fault } {
+    if remove_worktree(q.root, lease.worktree)? is .Some(refusal) {
+        let _ = change_lease(q.paths, lease.task, |mut own: Lease| {
+            own.action = .None
+            if own.reason.is_none() { own.reason = .Some(CREATING_CAUSE.clone()) }
+            own.state = .Skipped
+        })?
+        let _ = keep_refused(mut q.report.kept, q.root, lease.worktree, refusal, .None)?
+        return .Stop
+    }
+    delete_task_branch(worktree_context(q), lease.task)?
+    remove_lease(q.paths, lease.task)?
+    note_recovered(mut q, .Some(lease.task.clone()), .CreatingRemoved, "removed the worktree ${lease.worktree} that a run was still creating")
+    .Stop
+}
+
+/// `restart`: a skipped task that has not started begins again from the branch of the run.
+priv fn restart_task(mut q: Queue, lease: Lease, reset: bool) -> LeaseRecovery needs { Store } fails { clikit.Fault } {
+    if remove_worktree(q.root, lease.worktree)? is .Some(refusal) {
+        let told: Option<Lease> = if reset { .Some(lease.clone()) } else { .None }
+        let reason = keep_refused(mut q.report.kept, q.root, lease.worktree, refusal, told)?
+        let _ = change_lease(q.paths, lease.task, |mut own: Lease| {
+            own.action = .None
+            own.agent = .None
+            if reason is .Some(text) { own.reason = .Some(text.clone()) }
+        })?
+        return .Stop
+    }
+    delete_task_branch(worktree_context(q), lease.task)?
+    remove_lease(q.paths, lease.task)?
+    note_recovered(mut q, .Some(lease.task.clone()), .Restarted, "removed the clean worktree ${lease.worktree} of a skipped task whose record still reads ready, so it starts afresh")
+    .Stop
+}
+
+/// `startOf`.
+priv fn start_of(lease: Lease) -> LeaseStart needs { Programs } fails { clikit.Fault } {
+    match (try task_head(lease.worktree)) {
+        .Ok(head) => if head != lease.fork { return .Started },
+        .Err(f) => if is_exit(f) { return .Started } else { fail f },
+    }
+    let status = record_status(lease)?
+    if status is .Some(own) && own != .Ready { return .Started }
+    let named = pointer_names(lease)?
+    if status.is_some() { return if named == .Some(true) { .Reset } else { .Never } }
+    if named == .Some(false) { .Never } else { .Started }
+}
+
+/// `pointerNames`: whether the worktree of `lease` works on its task, none when nobody can tell.
+priv fn pointer_names(lease: Lease) -> Option<bool> needs { Programs } fails { clikit.Fault } {
+    let active = try { read_active(task_state_directory(lease.worktree)?)? }
+    match active {
+        .Ok(pointer) => .Some(pointer is .Some(own) && own.task == lease.task),
+        .Err(f) => if is_exit(f) || file_failure(f).is_some() { .None } else { fail f },
+    }
+}
+
+/// `recordStatus`: the status in the record of the task of `lease`, none when ari cannot read it.
+priv fn record_status(lease: Lease) -> Option<TaskStatus> needs { std.sys.Fs } fails { clikit.Fault } {
+    let read = try read_task_record(lease.worktree, lease.task)
+    match (try read_in_task_worktree(lease.worktree, lease.task, "reading the record of task \"${lease.task}\"", read)) {
+        .Ok(record) => .Some(record.status),
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}
+
+/// `agentFate`; it stops an agent that still runs, and notes one that ari may not stop.
+priv fn agent_fate(mut q: Queue, lease: Lease) -> AgentFate needs { Store } fails { clikit.Fault } {
+    let .Some(agent) = lease.agent else { return .Absent }
+    match group_state(lease_group(agent))? {
+        .Ours => {
+            stop_left_agent(mut q, lease.task, agent)?
+            .Interrupted
+        },
+        .Reused => {
+            if lease.interrupted { return .Interrupted }
+            note_recovered(mut q, .Some(lease.task.clone()), .PidReused, "pid ${agent.pid} now names another process, so the agent group ${agent.pgid} is gone")
+            .Gone
+        },
+        .Members => {
+            let reason = "the agent group ${agent.pgid} outlived its run; ari starts nothing here until the group is empty (list it with 'pgrep -l -g ${agent.pgid}')"
+            let _ = change_lease(q.paths, lease.task, |mut own: Lease| {
+                own.reason = .Some(reason.clone())
+                own.state = .Leftover
+            })?
+            .Remains
+        },
+        .Empty => {
+            if agent.exited { return .Exited }
+            if lease.interrupted { return .Interrupted }
+            note_recovered(mut q, .Some(lease.task.clone()), .AgentGone, agent_gone_detail(agent.pgid))
+            .Gone
+        },
+    }
+}
+
+/// `agentGoneDetail`.
+priv fn agent_gone_detail(pgid: u64) -> str {
+    "the agent group $pgid ended before its run recorded how the turn ended"
+}
+
+/// `classify`: how the run goes on with the task of `lease`, whose agent met `fate`.
+priv fn classify_lease(mut q: Queue, lease: Lease, fate: AgentFate) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
+    let id = lease.task.clone()
+    let head = queue_revision(lease.worktree, HEAD_REVISION)?
+    if head is .Some(commit) && is_integrated_at(q, lease, commit)? {
+        note_recovered(mut q, .Some(id.clone()), .CleanedUp, "the commit $commit is already on ${q.branch}")
+        forget_agent(q, id)?
+        return .Cleanup
+    }
+    let view = task_view(lease.worktree, id)?
+    let record = view.task.record.clone()
+    if record.status is .Done {
+        forget_agent(q, id)?
+        if head is .Some(commit) && is_committed_done(lease.worktree, commit, id)? {
+            let _ = change_lease(q.paths, id, |mut own: Lease| { own.state = .Integration })?
+            return .Left
+        }
+        note_recovered(mut q, .Some(id.clone()), .Committed, "committing the done task \"$id\"")
+        return .GoesOn(.Commit)
+    }
+    if record.status is .Blocked { return leave_lease(q, lease, .Blocked, record.question, .Approval)? }
+    let active = record.status is .Active
+    if active && is_waiting(record, viewed_stage(view)) { return leave_lease(q, lease, .Waiting, .None, .Approval)? }
+    if fate == .Exited {
+        if exited_turn(view, lease.agent) == .Recorded {
+            note_recovered(mut q, .Some(id), .TurnRecorded, "starting a new turn after the one whose result is recorded")
+            return .GoesOn(.Resume(.Recorded))
+        }
+        note_recovered(mut q, .Some(id), .TurnSettled, "settling the stage that the last turn left")
+        return .GoesOn(.Resume(.Settle))
+    }
+    if active && (fate == .Interrupted || lease.state is .Running && fate == .Absent) {
+        forget_agent(q, id)?
+        return .GoesOn(.Resume(.Interrupted))
+    }
+    if active && fate == .Gone { return .GoesOn(.Resume(.Gone)) }
+    forget_agent(q, id)?
+    if !active { return .Left }
+    if task_inputs_changed(lease.worktree, id)? { return leave_lease(q, lease, .Waiting, .Some(contract_reason(id)), .Contract)? }
+    if !is_trust_ready(lease.worktree)? { return leave_lease(q, lease, .Waiting, .Some(untrusted_reason(q.branch, lease.worktree)), .Config)? }
+    .Left
+}
+
+priv fn forget_agent(q: Queue, id: str) needs { Store } fails { clikit.Fault } {
+    let _ = change_lease(q.paths, id, |mut own: Lease| { own.agent = .None })?
+}
+
+/// `exitedTurn`: whether the record of `view` holds what came of the turn of `agent`, or its gates still have to
+/// be judged.
+priv fn exited_turn(view: TaskView, agent: Option<LeaseAgent>) -> RunResume {
+    let .Some(own) = agent else { return .Settle }
+    let .Some(history) = own.history else { return .Settle }
+    if recorded_result(view, TurnMark { history, last_failure_at: own.last_failure_at.clone() }).is_some() { .Recorded } else { .Settle }
+}
+
+/// Whether the record of the task `id` in `commit` says that it is done.
+priv fn is_committed_done(worktree: str, commit: str, id: str) -> bool needs { Programs } fails { clikit.Fault } {
+    committed_status(worktree, commit, id)? is .Some(status) && status == DONE_STATUS
+}
+
+/// `integratedAt`: whether the branch of the run holds `head`, on which the task of `lease` is done.
+priv fn is_integrated_at(q: Queue, lease: Lease, head: str) -> bool needs { Programs } fails { clikit.Fault } {
+    let .Some(tip) = queue_revision(q.root, branch_ref(q.branch))? else { return false }
+    if head == lease.fork || !is_queue_ancestor(q.root, head, tip)? { return false }
+    is_committed_done(lease.worktree, head, lease.task)?
+}
+
+/// `left`: the task of `lease` stays in `state` until a person has looked at it.
+priv fn leave_lease(q: Queue, lease: Lease, state: LeaseState, reason: Option<str>, need: PersonNeed) -> LeaseRecovery needs { Store } fails { clikit.Fault } {
+    let kept: Option<str> = if state == lease.state { lease.reason.clone() } else { .None }
+    let _ = change_lease(q.paths, lease.task, |mut own: Lease| {
+        own.action = person_action(lease.task, lease.worktree, state, need)
+        own.agent = .None
+        own.reason = if reason.is_some() { reason.clone() } else { kept.clone() }
+        own.state = state
+    })?
+    .Left
+}
+
+priv fn rebase_in_progress(worktree: str) -> bool needs { Programs } fails { clikit.Fault } {
+    for name in REBASE_DIRECTORIES { if exists_at(task_git_path(worktree, name)?) { return true } }
+    false
+}
+
+/// `trustReady`: whether ari may run the commands of the configuration in `worktree`.
+priv fn is_trust_ready(worktree: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    if trusted_by_environment() { return true }
+    let status = try { trust_status(worktree, read_ari_config(worktree)?)? }
+    match status {
+        .Ok(own) => !needs_trust(own),
+        .Err(f) => if is_exit(f) || file_failure(f).is_some() { false } else { fail f },
+    }
+}

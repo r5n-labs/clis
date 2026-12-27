@@ -1,0 +1,27 @@
+namespace ariadne
+
+/// What a person does in a story of `scripts/queue-story.sh`. It refuses to start unless the home is one of a
+/// fixture.
+priv fn story_person(args: [str]) -> u8 needs { TrustPrompt, std.sys.Stdio } fails { clikit.Fault } {
+    require_own_home(user_home()?)?
+    finished(provide { LocalWarnings.Once, Progress.Quiet } { try let_person(clikit.Sys.cwd() ?? "", args) }, false)
+}
+
+/// What a person decides about the checkout `root`: `trust`, `approve <id>`, `answer <id> <text>`, or
+/// `accept <id> <reason>` for a contract that changed. `watched [diverged]` and `delivers` do what a watch does there
+/// between two passes.
+priv fn let_person(root: str, args: [str]) -> u8 needs { Workflow, TrustStore, std.sys.Stdio } fails { clikit.Fault } {
+    match args[0] {
+        "trust" => {
+            let config = read_ari_config(root)?
+            let _ = grant_trust(root, config, trust_status(root, config)?)?
+        },
+        "approve" => { let _ = approve_stage(root, args[1], "A person", .Nobody)? },
+        "accept" => { let _ = amend_task(root, args[1], args[2], AmendOptions { signing: .Nobody })? },
+        "answer" => { let _ = resolve_task(root, args[1], args[2], .Nobody)? },
+        "watched" => show_watched(root, args.len > 1)?,
+        "delivers" => show_delivery(root)?,
+        _ => fail plain_fault("A person has no act ${args[0]}"),
+    }
+    0
+}

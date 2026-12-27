@@ -42,6 +42,7 @@ priv const USER_INSTALL_STORY: str = r##"
 ["removeManifest"]
 ["removeManifest"]
 ["manifest"]
+["remove","files/home/.agents/skills/ari"]
 ["link","files/home/.agents/skills/ari","<root>/files/away/empty"]
 ["userSkill","agents"]
 ["installSkill","agents"]

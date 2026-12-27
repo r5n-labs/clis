@@ -7,7 +7,9 @@ priv const NOT_PERMITTED: i32 = 1
 
 /// `std.sys.Fs` that changes nothing outside of `dir`, a temporary directory of a test. It stands below everything
 /// that writes, so it holds however the path was found: through a variable, a link, a receipt, or a rule that is
-/// broken. A path that is not absolute counts as outside. Programs that ari starts are not behind it.
+/// broken. A path that is not absolute counts as outside. Programs that ari starts are not behind it, and neither are
+/// permissions and times that change through an open file, which has no path any more: `change_mode` opens its file
+/// for reading.
 priv layer FencedFiles(dir: str): std.sys.Fs needs { std.sys.Fs } {
     fn write(path: str, bytes: Vec<u8>) fails { std.sys.IoError } {
         fence_place(dir, "write", path)?

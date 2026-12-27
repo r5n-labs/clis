@@ -1,0 +1,41 @@
+namespace ariadne
+
+/// What the types of the keys begin with that ask for a touch.
+priv const PRESENCE_KEY_PREFIX: str = "sk-"
+priv const CANNOT_DECIDE: str = "you cannot record decisions here"
+priv const SIGNING_OFF: str = "decisions.signing is off: an agent that edits .ari/tasks can forge approvals, answers and accepted contracts"
+priv const SIGNING_GIT_HINT: str = "git config --global gpg.format ssh && git config --global user.signingkey <key file>, with user.email set"
+priv const SIGNERS_LINE_HINT: str = "Fix the line in $ALLOWED_SIGNERS_PATH by hand, then run 'ari doctor' again"
+priv const SIGNERS_WINDOW_HINT: str = "Set user.signingkey to a key that $ALLOWED_SIGNERS_PATH lists for now, or have a person change the line by hand"
+priv const OPENSSH_HINT: str = "Install OpenSSH 8.8 or later and put the directory of ssh-keygen on PATH as an absolute path"
+priv const PRESENCE_KEY_HINT: str = "Use an sk- key, or add the key to ssh-agent with 'ssh-add -c' so each use is confirmed"
+
+/// `checkSigning`: whether decisions have to be signed in the project `root`, and whether this user can. It signs
+/// nothing.
+priv fn check_signing(root: str, config: AriConfig) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
+    if !requires_signing(config.signing) { return doctor_warn(SIGNING_NAME, SIGNING_OFF, SIGNING_COMMAND) }
+    let .Some(signers) = working_signers(root)? else { return doctor_fail(SIGNING_NAME, "$ALLOWED_SIGNERS_PATH is missing, but decisions.signing is required", SIGNING_COMMAND) }
+    if signer_unreadable_line(signers) is .Some(line) { return doctor_fail(SIGNING_NAME, "line $line of $ALLOWED_SIGNERS_PATH cannot be read", SIGNERS_LINE_HINT) }
+    if absolute_program(SIGNING_PROGRAM).is_none() {
+        return doctor_fail(SIGNING_NAME, "$SIGNING_PROGRAM is not on an absolute PATH entry, so ari cannot check signed decisions", OPENSSH_HINT)
+    }
+    match signing_setup(root)? {
+        .Unready(why) => doctor_warn(SIGNING_NAME, "$CANNOT_DECIDE: $why", SIGNING_GIT_HINT),
+        .Ready(setup) => signer_check(signers, setup),
+    }
+}
+
+/// What `signers`, the list of allowed signers, says about the key of `setup`.
+priv fn signer_check(signers: str, setup: SigningSetup) -> DoctorCheck needs { std.sys.Clock } {
+    let now_ms = std.num.max(0, std.sys.Clock.wall().ns / NS_PER_MS.to_i64()).to_u64()
+    let own = "${setup.key_type} ${setup.fingerprint} for ${setup.principal}"
+    if signer_listing(signers, setup.principal, setup.public_key, now_ms) is .Unlisted(window) {
+        let .Some(limits) = window else { return doctor_warn(SIGNING_NAME, "$CANNOT_DECIDE: $ALLOWED_SIGNERS_PATH does not list your key $own in the namespace $DECISION_NAMESPACE", SIGNING_COMMAND) }
+        return doctor_warn(SIGNING_NAME, "$CANNOT_DECIDE: line ${limits.line} of $ALLOWED_SIGNERS_PATH lists your key $own ${signer_window_text(limits)}", SIGNERS_WINDOW_HINT)
+    }
+    if !setup.key_type.starts_with(PRESENCE_KEY_PREFIX) {
+        return doctor_warn(SIGNING_NAME, "your signing key (${setup.key_type}) needs no touch, so any process running as you, an agent included, can sign with it", PRESENCE_KEY_HINT)
+    }
+    let scope: str = if setup.program_scope is .Some(named) { "$named git config" } else { "the default" }
+    doctor_pass(SIGNING_NAME, "signs as ${setup.principal} with ${setup.key_type} ${setup.fingerprint} through ${setup.program} ($scope); the key asks for a touch unless it was made with no-touch-required")
+}

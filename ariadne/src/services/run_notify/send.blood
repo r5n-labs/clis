@@ -1,0 +1,76 @@
+namespace ariadne
+
+priv const NOTIFY_ACTION: str = "run the notify command"
+priv const NOTIFY_START_FAILED: str = "NotifyStartFailed"
+priv const NOTIFY_TRUST_HINT: str = "A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes'"
+
+/// `NotifyFailureCause`: why an event did not reach anybody.
+@derive(Copy, std.Eq, std.Show)
+priv enum NotifyCause {
+    Trust,
+    Start,
+    Exit,
+    Timeout,
+    Error,
+    Lock,
+    Queue,
+}
+
+/// `NotifyFailure`.
+@derive(std.Eq, std.Show)
+priv struct NotifyFailure {
+    cause: NotifyCause
+    warning: str
+}
+
+/// `SendContext`: the command that tells a person, and the run whose log takes what it writes.
+priv struct NotifyTarget {
+    config: AriConfig
+    notify: RunNotify
+    root: str
+    paths: RunPaths
+    run: str
+}
+
+/// `sendEvent`: starts the command of `run.notify` with `event` on its standard input. Only a person who trusted the
+/// configuration lets it start, and it gets nothing of ari's environment but the base set and what the configuration
+/// names. A signal ends it and is no failure of it.
+priv fn send_event(target: NotifyTarget, event: NotifyEvent, heading: str) -> Option<NotifyFailure> needs { AgentStarts, UserPlaces } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    let log = notify_log_path(target.paths, target.run)
+    let recorder = notify_recorder(target.paths, target.run, heading)
+    let process = TrustedProcess {
+        argv: target.notify.command.clone(),
+        cwd: target.paths.main_checkout.clone(),
+        vars: minimal_environment(target.notify.env),
+        stdout: .Log,
+        input: .Some("${compact_json(notify_event_json(event))}\n"),
+        seconds: .Some(target.notify.timeout_seconds.to_f64()),
+        max_capture: 0,
+        action: NOTIFY_ACTION,
+        start_fault: clikit.fault(NOTIFY_START_FAILED, "run.notify could not start", "Fix run.notify.command in .ari/config.json"),
+    }
+    match (try run_trusted_process(process, mut recorder) { action => require_trust_unasked(target, action)? }) {
+        .Ok(ran) => {
+            if ran.timed_out { return .Some(NotifyFailure { cause: .Timeout, warning: "run.notify did not end within ${target.notify.timeout_seconds} s and was stopped; its output is in $log" }) }
+            if ran.exit_code != SUCCESS { return .Some(NotifyFailure { cause: .Exit, warning: "run.notify exited ${ran.exit_code}; its output is in $log" }) }
+            .None
+        },
+        .Err(f) => if is_interruption(f) { fail f } else { .Some(send_failure(f)) },
+    }
+}
+
+/// `requireTrustWithoutPrompt`: fails unless a person has trusted the commands of `target`. Nobody is asked, because
+/// nobody may be there.
+priv fn require_trust_unasked(target: NotifyTarget, action: str) needs { UserPlaces } fails { clikit.Fault } {
+    if trusted_by_environment() || !needs_trust(trust_status(target.root, target.config)?) { return }
+    fail clikit.fault(CONFIG_NOT_TRUSTED, "Cannot $action: the commands in .ari are not trusted on this machine", NOTIFY_TRUST_HINT)
+}
+
+/// `failureOf`.
+priv fn send_failure(f: clikit.Fault) -> NotifyFailure {
+    if !is_exit(f) { return NotifyFailure { cause: .Error, warning: "run.notify failed: ${f.message}" } }
+    if f.tag == CONFIG_NOT_TRUSTED { return NotifyFailure { cause: .Trust, warning: "run.notify did not run: ${reason_of(f)}" } }
+    if f.tag == NOTIFY_START_FAILED { return NotifyFailure { cause: .Start, warning: reason_of(f) } }
+    NotifyFailure { cause: .Error, warning: "run.notify failed: ${reason_of(f)}" }
+}

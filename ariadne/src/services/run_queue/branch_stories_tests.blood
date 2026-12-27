@@ -1,0 +1,426 @@
+namespace ariadne
+
+test "queue: the branch of the run is made, moved forward or refused, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-branch", [
+("branch-start", r#"project
+agent "$WORK"
+ari run --all --json
+echo more >more.txt
+commit 'more work'
+ari run --all --json
+ready a
+commit tasks
+git branch --force ari/integration HEAD
+rm .git/ari/run/branch.json
+git reset -q --hard HEAD~1
+ari run --all --json
+state
+"#),
+("branch-squash", r#"project
+agent "$WORK"
+ready a
+commit tasks
+ari run --all --json
+git merge -q --squash ari/integration
+git commit -qm 'squash the run'
+ari run --all --json
+ready b
+commit more
+ari run --all --json
+git reset -q --hard HEAD~1
+echo other >other.txt
+commit 'unrelated work'
+ari run --all --json
+ari run --report
+state
+"#),
+("branch-refused", r#"project
+agent "$WORK"
+git branch ari/integration
+git worktree add -q "$HOME/other" ari/integration
+ari run --all --json
+told exclude cat .git/info/exclude
+told files run_files
+git worktree remove "$HOME/other"
+ari run --all --json
+git worktree add -q "$HOME/other" ari/integration
+ari run --all --json
+(cd "$HOME/other" && git commit -q --allow-empty -m 'outside ari')
+git worktree remove "$HOME/other"
+ari run --all --json
+told branch cat .git/ari/run/branch.json
+git update-ref refs/heads/ari/integration main
+ari run --all --json
+settings ',"run":{"branch":"main"}'
+commit 'queue on main'
+person trust
+ari run --all --json
+state
+"#),
+("branch-names", r#"project ',"run":{"branch":"work/queue"}'
+agent "$WORK"
+ready a
+commit tasks
+ari run --all --json
+told branches git for-each-ref --format='%(refname) %(subject)'
+for name in bad..name ari/task/x '' HEAD -x a.lock 'a b'; do
+  settings ",\"run\":{\"branch\":\"$name\"}"
+  ari run --all --json
+done
+settings ',"run":{"branch":7}'
+ari run --all --json
+"#),
+("branch-missing", r#"project
+agent "$WORK"
+ready a
+mkdir -p .ari/tasks
+ready tip-draft
+sed 's/"ready"$/"draft"/; s/"status": "ready"/"status": "draft"/' .ari/tasks/tip-draft.json >"$HOME/draft"
+mv "$HOME/draft" .ari/tasks/tip-draft.json
+commit 'a draft at the tip'
+ari run --all --json
+echo x >diverge.txt
+commit diverge
+ready late
+commit late
+ready loose
+ari run --all --json
+ari run --report
+state
+"#),
+("branch-filed", r#"project
+agent "$WORK"'; if [ "$id" = a ]; then ari task --new "Filed by the agent" >/dev/null 2>&1; fi'
+ready a 'scope: ["a/**", ".ari/**"]'
+commit tasks
+ari run --all --json
+state
+"#),
+("places-refused", r#"project
+agent "$WORK"
+mkdir docs
+echo guide >docs/guide.md
+commit docs
+git worktree add -q -b linked "$HOME/linked"
+ready a
+commit tasks
+git_with ''
+for place in docs .git/worktrees-of-ari .ari/worktrees "$HOME/linked/worktrees" "$HOME/elsewhere" unignored '' . .. "$HOME/project"; do
+  settings ",\"run\":{\"worktrees\":\"$place\"}"
+  commit "at $place"
+  [ -z "$place" ] || person trust
+  ari run --all --json
+done
+settings ',"run":{"retries":1}'
+ari run --all --json
+told added grep 'worktree add' "$HOME/calls"
+state
+"#)])?
+    }
+}
+
+test "queue: a finished task becomes one commit, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-commit", [
+("commit-hook", r#"project
+agent "$WORK"
+ready a
+commit tasks
+put .git/hooks/pre-commit <<'X'
+#!/bin/sh
+echo 'refused by hook'
+exit 1
+X
+chmod 755 .git/hooks/pre-commit
+ari run --all --json
+state
+rm .git/hooks/pre-commit
+ari run --all --json
+state
+turns
+"#),
+("commit-rewritten", r#"project
+agent "$WORK"
+ready a "criteria: [{ id: \"AC-1\", text: \"it exists\", checks: [exists] }]" "checks: { exists: { run: \"ls a/file.txt && echo check >>$HOME/log\" } }"
+commit tasks
+put .git/hooks/pre-commit <<X
+#!/bin/sh
+echo formatted >>a/file.txt && git add a/file.txt && echo commit >>"$HOME/log"
+X
+chmod 755 .git/hooks/pre-commit
+ari run --all --json
+told log cat "$HOME/log"
+told file git show ari/integration:a/file.txt
+state
+"#),
+("commit-edited", r#"project
+agent "$WORK"'; ari done >/dev/null 2>&1; echo broken >"$id/file.txt"'
+ready a 'criteria: [{ id: "AC-1", text: "it says done", checks: [holds] }]' 'checks: { holds: { run: "grep -q done a/file.txt" } }'
+commit tasks
+ari run --all --json
+state
+echo done >.ari-worktrees/a/a/file.txt
+ari run --all --json
+state
+"#),
+("commit-index-lock", r#"project
+agent "$WORK"'; if [ "$id" = a ]; then : >"$(git rev-parse --git-dir)/index.lock"; fi'
+ready a
+ready b
+commit tasks
+ari run --all --json
+rm .git/worktrees/a/index.lock
+ari run --all --json
+state
+"#),
+("commit-nothing", r#"project
+agent true
+ready a 'criteria: [{ id: "AC-1", text: "nothing", checks: [exists] }]' 'checks: { exists: { run: "true" } }'
+commit tasks
+ari run --all --json
+state
+"#),
+("commit-elsewhere", r#"project
+agent 'git switch -q -c elsewhere; '"$WORK"
+ready a
+commit tasks
+ari run --all --json
+ari run --all --json
+state
+"#),
+("commit-dirty", r#"project
+agent "$WORK"' && ari done >/dev/null 2>&1; git add -A; git commit -qm "by the agent"; echo more >"$id/more.txt"'
+ready a
+commit tasks
+ari run --all --json
+state
+told files git ls-tree -r --name-only ari/integration
+"#)])?
+    }
+}
+
+test "queue: what no task covers is not integrated, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-cover", [
+("require-sneak", r#"project ',"requireTask":true'
+agent "$WORK"' && ari done >/dev/null 2>&1 && git add --all && git commit -qm finish && mkdir -p docs && echo sneak >docs/sneak.md && git add docs/sneak.md && git commit -qm sneak'
+ready a
+commit tasks
+ari run --all --json
+state
+"#),
+("require-octopus", r#"project ',"requireTask":true'
+agent "$WORK"' && ari done >/dev/null 2>&1; [ "$id" = a ] || exit 0; git add --all; git commit -qm finish; for side in one two; do git checkout -q -b $side ari/task/a; echo $side >"a/$side.txt"; git add --all; git commit -qm $side; done; git checkout -q ari/task/a; git merge -q --no-ff --no-edit one two >/dev/null 2>&1'
+ready a
+ready b
+commit tasks
+ari run --all --json
+told octopus git rev-list --min-parents=3 ari/integration
+state
+"#),
+("stray-ari", r#"project
+agent "$WORK"' && ari done >/dev/null 2>&1; echo "test" >.ari/sneaky.test.ts'
+ready a
+commit tasks
+ari run --all --json
+state
+"#),
+("stray-submodule", r#"project
+git init -q -b main "$HOME/library"
+git -C "$HOME/library" commit -q --allow-empty -m one
+git -c protocol.file.allow=always submodule --quiet add "$HOME/library" lib
+git config --file .gitmodules submodule.lib.ignore all
+commit 'an ignored submodule'
+agent "$WORK"' && ari done >/dev/null 2>&1; git update-index --cacheinfo "160000,$(git rev-parse HEAD),lib"'
+ready a
+commit tasks
+ari run --all --json
+state
+"#)])?
+    }
+}
+
+test "queue: a task that cannot be integrated keeps its branch, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-combined", [
+("integrate-conflict", r#"CHECK="ls d/file.txt"
+project "$REVIEWED"
+agent "$DESIGN; $WORK"
+ready d 'pack: "feature"' "criteria: [{ id: \"AC-1\", text: \"d/file.txt exists\", checks: [feature] }]" "checks: { feature: { run: \"$CHECK\" } }"
+ready e
+commit tasks
+ari run --all --json
+(cd .ari-worktrees/d && person approve d)
+git merge -q --ff-only ari/integration
+mkdir d
+echo launch >d/file.txt
+commit 'launch change'
+ari run --all --json
+state
+told rebase sh -c 'ls .git/worktrees/d | grep rebase'
+told status git -C .ari-worktrees/d status --short
+ari run --all --json
+"#),
+("integrate-combined", r#"CHECK="test ! -e blocker.txt && ls d/file.txt"
+project "$REVIEWED"
+agent "$DESIGN; $WORK"
+ready d 'pack: "feature"' "criteria: [{ id: \"AC-1\", text: \"d/file.txt exists\", checks: [feature] }]" "checks: { feature: { run: \"$CHECK\" } }"
+ready e
+commit tasks
+ari run --all --json
+(cd .ari-worktrees/d && person approve d)
+git merge -q --ff-only ari/integration
+echo blocks >blocker.txt
+commit 'launch change'
+ari run --all --json
+ari run --report
+state
+git merge -q --ff-only ari/integration
+git rm -q blocker.txt
+commit 'remove the blocker'
+ari run --all --json
+state
+"#),
+("integrate-race", r#"CHECK="sh $HOME/check.sh"
+project "$REVIEWED"
+agent "$DESIGN; $WORK"
+ready d 'pack: "feature"' "criteria: [{ id: \"AC-1\", text: \"d/file.txt exists\", checks: [feature] }]" "checks: { feature: { run: \"$CHECK\" } }"
+ready e
+commit tasks
+cat >"$HOME/check.sh" <<X
+if [ "\$(git log -1 --format=%s)" = d ] && mkdir "$HOME/moved" 2>/dev/null; then
+  tip=\$(git rev-parse refs/heads/ari/integration)
+  export GIT_INDEX_FILE="$HOME/move.index"
+  git read-tree "\$tip"
+  blob=\$(echo extra | git hash-object -w --stdin)
+  git update-index --add --cacheinfo "100644,\$blob,d/extra.txt"
+  commit=\$(git commit-tree "\$(git write-tree)" -p "\$tip" -m "outside ari")
+  git update-ref refs/heads/ari/integration "\$commit" "\$tip"
+fi
+ls d/file.txt
+X
+ari run --all --json
+(cd .ari-worktrees/d && person approve d)
+git merge -q --ff-only ari/integration
+echo other >other.txt
+commit 'launch change'
+ari run --all --json
+state
+ari run --all --json
+rm .git/ari/run/branch.json
+ari run --all --json
+state
+"#),
+("integrate-moved", r#"project
+agent "$WORK"'; commit=$(git commit-tree -p refs/heads/ari/integration -m "outside ari" "refs/heads/ari/integration^{tree}"); git update-ref refs/heads/ari/integration "$commit"'
+ready a
+ready b
+commit tasks
+ari run --all --json
+state
+told task git log --format=%s main..ari/task/a
+rm .git/ari/run/branch.json
+agent "$WORK"
+ari run --all --json
+state
+"#),
+("moved-between", r#"project
+agent 'if [ "$id" = a ]; then commit=$(git commit-tree -p refs/heads/ari/integration -m "outside ari" "refs/heads/ari/integration^{tree}"); git update-ref refs/heads/ari/integration "$commit"; ari task "$id" --block "Which name?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready a
+ready b
+commit tasks
+ari run --all --json
+state
+turns
+"#),
+("integrate-checked-out", r#"project
+agent "$WORK"'; [ -e "$HOME/other" ] || git worktree add -q "$HOME/other" ari/integration'
+ready a
+ready b
+commit tasks
+ari run --all --json
+state
+git worktree remove "$HOME/other"
+mkdir "$HOME/other"
+ari run --all --json
+state
+"#)])?
+    }
+}
+
+test "queue: a task that moved onto new work passes its gates there before it is integrated, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-reverify", [
+("reverify-passes", r#"CHECK="ls a/file.txt && { ! grep -q '\\\"status\\\": *\\\"done\\\"' .ari/tasks/m.json || test -e $HOME/passes || test -e a/fix.txt; }"
+project
+agent 'case "$id" in a) if [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task a --block "Which API?" >/dev/null 2>&1; exit 0; fi; '"$WORK"' ;; m) : ;; esac'
+ready a "criteria: [{ id: \"AC-1\", text: \"it exists\", checks: [exists] }]" "checks: { exists: { run: \"$CHECK\" } }"
+ready m 'criteria: [{ id: "AC-1", text: "nothing", checks: [exists] }]' 'checks: { exists: { run: "true" } }'
+commit tasks
+ari run --all --json
+(cd .ari-worktrees/a && person answer a "The new one")
+ari run --all --json
+: >"$HOME/passes"
+(cd .ari-worktrees/a && GIT_COMMITTER_DATE=2031-02-03T04:05:06Z git commit --quiet --amend --no-edit)
+ari run --all --json
+state
+"#),
+("reverify-fails", r#"CHECK="ls a/file.txt && { ! grep -q '\\\"status\\\": *\\\"done\\\"' .ari/tasks/m.json || test -e $HOME/passes || test -e a/fix.txt; }"
+project
+agent 'case "$id" in a) if [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task a --block "Which API?" >/dev/null 2>&1; exit 0; fi; '"$WORK"' ;; m) : ;; esac'
+ready a "criteria: [{ id: \"AC-1\", text: \"it exists\", checks: [exists] }]" "checks: { exists: { run: \"$CHECK\" } }"
+ready m 'criteria: [{ id: "AC-1", text: "nothing", checks: [exists] }]' 'checks: { exists: { run: "true" } }'
+commit tasks
+ari run --all --json
+(cd .ari-worktrees/a && person answer a "The new one")
+ari run --all --json
+(cd .ari-worktrees/a && GIT_COMMITTER_DATE=2031-02-03T04:05:06Z git commit --quiet --amend --no-edit)
+ari run --all --json
+state
+turns
+"#),
+("reverify-folded", r#"CHECK="ls a/file.txt && { ! grep -q '\\\"status\\\": *\\\"done\\\"' .ari/tasks/m.json || test -e $HOME/passes || test -e a/fix.txt; }"
+project ',"requireTask":true'
+agent 'case "$id" in a) if [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task a --block "Which API?" >/dev/null 2>&1; exit 0; fi; '"$WORK"' ;; m) : ;; esac'
+ready a "criteria: [{ id: \"AC-1\", text: \"it exists\", checks: [exists] }]" "checks: { exists: { run: \"$CHECK\" } }"
+ready m 'criteria: [{ id: "AC-1", text: "nothing", checks: [exists] }]' 'checks: { exists: { run: "true" } }'
+commit tasks
+ari run --all --json
+(cd .ari-worktrees/a && person answer a "The new one")
+ari run --all --json
+old=$(git rev-parse ari/integration)
+head=$(git -C .ari-worktrees/a rev-parse HEAD)
+echo fixed >.ari-worktrees/a/a/fix.txt
+(cd .ari-worktrees/a && git add a/fix.txt && git reset -q --soft "$old" && git commit -q -C "$head")
+ari run --all --json
+state
+"#),
+("verified-again", r#"cat >"$HOME/gate.sh" <<X
+echo "\$1" >>"$HOME/gates"
+if [ "\$1" = b ] && grep -q '"status": "done"' .ari/tasks/b.json && [ ! -e "$HOME/passes" ]; then exit 1; fi
+ls "\$1/file.txt"
+X
+gated() { ready "$1" 'criteria: [{ id: "AC-1", text: "it exists", checks: [exists] }]' "checks: { exists: { run: \"sh $HOME/gate.sh $1\" } }"; }
+gates() { told gates sort -o "$HOME/gates.sorted" "$HOME/gates"; told counts sh -c 'uniq -c "$HOME/gates.sorted" | sed "s/^ *//"'; }
+project
+agent 'case "$id" in a|b) [ -e "$HOME/answered" ] || { ari task "$id" --block "Which API?" >/dev/null 2>&1; exit 0; } ;; esac; '"$WORK"
+gated a
+gated b
+gated c
+commit tasks
+ari run --all --json
+gates
+: >"$HOME/answered"
+(cd .ari-worktrees/a && person answer a "The new one")
+(cd .ari-worktrees/b && git merge -q --ff-only ari/integration && person answer b "The other one")
+ari run --all --json
+state
+gates
+: >"$HOME/passes"
+git -C .ari-worktrees/b commit -q --amend -m "looked at"
+ari run --all --json
+state
+gates
+"#)])?
+    }
+}

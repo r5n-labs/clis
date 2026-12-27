@@ -1,0 +1,86 @@
+namespace ariadne
+
+/// `UninstallKind`: what ari takes away. `Memory` and `Manifest` only come up in rows, beside what a person can name.
+@derive(Copy, std.Eq, std.Show)
+priv enum UninstallKind { Hooks, Mcp, Skill, UserSkill, Git, Memory, Manifest }
+
+priv const UNINSTALL_KINDS: [(str, UninstallKind); 7] = [
+    ("hooks", .Hooks), ("mcp", .Mcp), ("skill", .Skill), ("user-skill", .UserSkill), ("git", .Git), ("memory", .Memory), ("manifest", .Manifest),
+]
+
+/// `UninstallAction`: what became of a file.
+@derive(Copy, std.Eq, std.Show)
+priv enum UninstallAction { Removed, Restored, Unchanged, Skipped, Failed }
+
+priv const UNINSTALL_ACTIONS: [(str, UninstallAction); 5] = [("removed", .Removed), ("restored", .Restored), ("unchanged", .Unchanged), ("skipped", .Skipped), ("failed", .Failed)]
+
+/// `UninstallSelection`: what a person wants gone; without agents or kinds, all of them.
+priv struct UninstallSelection {
+    agents: Option<Vec<HookAgent>> = .None
+    kinds: Option<Vec<UninstallKind>> = .None
+    scope: InstallScope
+}
+
+/// `UninstallTarget`.
+@derive(std.Eq, std.Show)
+priv struct UninstallTarget {
+    agent: Option<HookAgent> = .None
+    kind: UninstallKind
+    scope: InstallScope
+    /// Why it is left out.
+    skip: Option<str> = .None
+    /// Which place of the skill for a user it is.
+    skill: Option<UserSkill> = .None
+}
+
+/// `UninstallPlan`: the targets in the order in which ari removes them.
+priv struct UninstallPlan {
+    scope: InstallScope
+    targets: Vec<UninstallTarget>
+    /// Whether the state of the user goes too when nothing stays installed.
+    clears_state: bool
+}
+
+/// `UninstallRow`: what became of a target, or of one of its files.
+@derive(std.Eq, std.Show)
+priv struct UninstallRow {
+    agent: Option<HookAgent>
+    kind: UninstallKind
+    scope: InstallScope
+    action: UninstallAction
+    file: Option<str> = .None
+    detail: Option<str> = .None
+    reason: Option<str> = .None
+    hint: Option<str> = .None
+}
+
+/// `Kept`: what an uninstall leaves, and how a person removes it.
+@derive(std.Eq, std.Show)
+priv struct KeptThing {
+    what: str
+    how: str
+}
+
+/// `keptByUninstall`.
+priv fn kept_by_uninstall(scope: InstallScope) -> Vec<KeptThing> {
+    if scope == .User {
+        return [KeptThing { what: "~/.ari: the trust records, the permission of 'ari install --presence' and the receipts of anything still installed", how: "Delete the directory yourself: rm -r ~/.ari" }]
+    }
+    [
+        KeptThing {
+            what: ".ari/: tasks, knowledge, configuration and routing, packs",
+            how: "Delete the directory yourself: rm -r .ari; deleting .ari/tasks makes 'ari verify --all' report every done task that it held, and 'ari verify --base' the ones that the deleting commit dropped",
+        },
+        KeptThing { what: "The AGENTS.md block", how: "Delete the lines from <!-- ari:begin --> to <!-- ari:end --> by hand" },
+        KeptThing { what: "Journals, the active-task pointer and the sleep ledger under the git directory", how: "Delete the directory yourself: rm -r \"$$(git rev-parse --git-path ari)\"" },
+        KeptThing {
+            what: "The trust record for this repository on this machine",
+            how: "Run 'ari approve --config --revoke' in this repository: it removes the trust in the current commands; the repository's file under ~/.ari/trust/repositories/ holds any other commands trusted in its worktrees",
+        },
+    ]
+}
+
+/// The row of `target` with `action`.
+priv fn uninstall_row(target: UninstallTarget, action: UninstallAction) -> UninstallRow {
+    UninstallRow { agent: target.agent, kind: target.kind, scope: target.scope, action }
+}
