@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { dirname, join } from "node:path";
+import { requireInside, requireOwnHome } from "./own-home";
 import { inputFile, loadSource, outcome, plain, type Query } from "./reference-kit";
 import { answered, withoutReasons } from "./reference-store";
 
@@ -35,6 +36,7 @@ const text = (words: string[]): string =>
   words.join(" ").replaceAll("\\n", "\n").replaceAll("<dir>", root).replaceAll("<path>", searchPath);
 
 function put(path: string, content: string): void {
+  requireInside(root, path);
   fs.mkdirSync(dirname(at(path)), { recursive: true });
   fs.writeFileSync(at(path), content);
 }
@@ -141,7 +143,10 @@ async function acts(): Promise<Record<string, Act>> {
     },
     put: ([path = "", ...words]) => put(path, text(words)),
     "record-at": async ([place, rev, id]) => shown(await recordAt(at(place), rev, id)),
-    remove: ([path = ""]) => fs.rmSync(at(path), { force: true, recursive: true }),
+    remove: ([path = ""]) => {
+      requireInside(root, path);
+      fs.rmSync(at(path), { force: true, recursive: true });
+    },
     replace: ([path = "", ...words]) => replaced(path, words),
     required: ([place, id]) => requireSignedDecisions(local(place, id)),
     setup: async ([place]) => signingSetup(at(place)),
@@ -212,6 +217,7 @@ export const signingQueries: Record<string, Query> = {
       const [name = "", ...words] = line.split(" ");
       const act = known[name];
       if (!act) throw new Error(`No operation ${name}`);
+      requireOwnHome(root);
       told.push(line, withoutReasons(await answered(() => act(words))));
     }
     return plain(told.join("\n")).replaceAll(TEMPORARY, "ari-$1-<random>");

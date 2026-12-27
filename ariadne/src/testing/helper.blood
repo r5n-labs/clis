@@ -12,7 +12,8 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `pipe` tells how a program ends that gets SIGPIPE.
 /// - `terminal` does what only a person at a terminal may do.
 /// - `clean <directory>` holds everything that ari cleans up, and waits.
-/// - `sign <program> <key> [<file>]` signs a text and writes the signature to the file.
+/// - `sign <program> <key> [<file>]` signs a text and writes the signature to the file. It and `trust`
+///   refuse to start unless the home lies in the working directory, a fixture.
 /// - `trust <act> <root>` asks a person whether they trust the commands of a checkout; `help_with_trust`
 ///   has the acts.
 pub fn run_helper(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } {
@@ -34,8 +35,14 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } fails { cliki
             std.sys.Stdio.eprintln("allowed")
         },
         "clean" => clean_up_after(args[1])?,
-        "sign" => help_with_signing(args[1..])?,
-        "trust" => return help_with_trust(args[1..])?,
+        "sign" => {
+            require_own_home(clikit.Sys.cwd() ?? "")?
+            help_with_signing(args[1..])?
+        },
+        "trust" => {
+            require_own_home(clikit.Sys.cwd() ?? "")?
+            return help_with_trust(args[1..])?
+        },
         _ => fail plain_fault("No helper ${args[0]}"),
     }
     0

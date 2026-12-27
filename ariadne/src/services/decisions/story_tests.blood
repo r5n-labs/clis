@@ -42,6 +42,7 @@ priv fn decision_reviewed(stage: str) -> ApprovedStage {
 /// Runs one operation of the query `decision-story`: its name and its words. `.None` stands for no answer.
 priv fn decision_act(mut s: DecisionStory, name: str, words: [str]) -> Option<std.json.Value> needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let place = if words.len > 0 { std.path.join(s.dir, words[0]) } else { s.dir.clone() }
+    require_inside(s.dir, place)?
     match name {
         "put" => put(place, decision_text(s, words[1..]))?,
         "remove" => std.sys.Fs.remove_tree(place) ?? (),
@@ -52,6 +53,7 @@ priv fn decision_act(mut s: DecisionStory, name: str, words: [str]) -> Option<st
         },
         _ => {
             let answer: Option<std.json.Value> = provide { std.sys.Env.Fixed(std.sys.EnvMap.from(s.vars)?), clikit.Sys.Fixed(s.dir.clone(), clikit.Sys.euid(), Map.new()) } {
+                require_own_home(s.dir)?
                 if name == "sh" {
                     build_fixture(s.dir, std.text.join(words.to_vec(), " "))?
                     .None
