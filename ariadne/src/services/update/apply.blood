@@ -90,11 +90,11 @@ priv fn attached_run(program: str, args: [str], cwd: str, what: str, tag: str) -
 /// `versionAt`: the version that the ari `program` reports, or `.None` when it reports none in time.
 priv fn version_at(program: str, cwd: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     let said = output_of(Program { argv: [program.clone(), "--version"], cwd: cwd.clone(), limit_ms: VERSION_LIMIT_MS })?
-    if said is .Some(text) { first_version(text) } else { .None }
+    if said is .Some(text) { version_named_in(text) } else { .None }
 }
 
 /// The first text in `text` of the form `\\d+\\.\\d+\\.\\d+[\\w.+-]*`.
-priv fn first_version(text: str) -> Option<str> {
+priv fn version_named_in(text: str) -> Option<str> {
     for start in 0..text.len() {
         let at = start
         let parts: u64 = 0
