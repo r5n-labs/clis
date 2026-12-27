@@ -169,12 +169,6 @@ priv fn remove_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
     std.sys.Fs.remove(path) catch { e => if !(e.kind is .NotFound || e.kind is .NotDir) { fail file_fault("rm", path, e) } }
 }
 
-/// `rmSync(path, { force: true, recursive: true })`: removes a directory with all it holds, a file or a
-/// link, but never what a link leads to.
-priv fn remove_tree(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
-    std.sys.Fs.remove_tree(path) catch { e => if !(e.kind is .NotFound || e.kind is .NotDir) { fail file_fault("rm", path, e) } }
-}
-
 /// `tmpdir()` of Node.
 priv fn temporary_root() -> str needs { std.sys.Env } {
     for name in TEMPORARY_VARIABLES {

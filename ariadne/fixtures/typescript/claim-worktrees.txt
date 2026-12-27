@@ -1,0 +1,55 @@
+=== acts
+work claimsElsewhere []
+ok [["active","<dir>/l1"],["blocked","<dir>/l2"],["no-record","<dir>/l6"],["broken-record","<dir>/l7"],["other-record","<dir>/l8"],["directory","<dir>/l9"],["ready","<dir>/n2"],["leased","<dir>/bare"]]
+link claimsElsewhere []
+ok [["active","<dir>/l1"],["blocked","<dir>/l2"],["no-record","<dir>/l6"],["broken-record","<dir>/l7"],["other-record","<dir>/l8"],["directory","<dir>/l9"],["ready","<dir>/n2"],["leased","<dir>/bare"]]
+l1 claimsElsewhere []
+ok [["mine","<dir>/work"],["blocked","<dir>/l2"],["no-record","<dir>/l6"],["broken-record","<dir>/l7"],["other-record","<dir>/l8"],["directory","<dir>/l9"],["active","<dir>/n1"],["ready","<dir>/n2"],["leased","<dir>/bare"],["own","<dir>/work"],["through","<dir>/link"]]
+l3 claimsElsewhere []
+ok [["mine","<dir>/work"],["active","<dir>/l1"],["blocked","<dir>/l2"],["no-record","<dir>/l6"],["broken-record","<dir>/l7"],["other-record","<dir>/l8"],["directory","<dir>/l9"],["ready","<dir>/n2"],["leased","<dir>/bare"],["own","<dir>/work"],["through","<dir>/link"]]
+bare claimsElsewhere []
+ok [["mine","<dir>/work"],["active","<dir>/l1"],["blocked","<dir>/l2"],["no-record","<dir>/l6"],["broken-record","<dir>/l7"],["other-record","<dir>/l8"],["directory","<dir>/l9"],["ready","<dir>/n2"],["own","<dir>/work"],["through","<dir>/link"]]
+work holderOf ["active"]
+ok "<dir>/l1"
+work holderOf ["blocked"]
+ok "<dir>/l2"
+work holderOf ["ready"]
+ok "<dir>/n2"
+work holderOf ["mine"]
+ok "<dir>/work"
+work holderOf ["leased"]
+ok "<dir>/bare"
+work holderOf ["own"]
+ok "<dir>/work"
+work holderOf ["nobody"]
+ok "<dir>/work"
+l1 holderOf ["active"]
+ok "<dir>/l1"
+l1 holderOf ["mine"]
+ok "<dir>/work"
+work put [".git/ari/active.json","{"]
+ok null
+work holderOf ["mine"]
+ok "<dir>/work"
+work holderOf ["active"]
+ok "<dir>/l1"
+work sh ["rm .git/ari/active.json; mkdir .git/ari/active.json"]
+ok ""
+work holderOf ["mine"]
+ EISDIR: illegal operation on a directory, read |  | 
+l1 claimsElsewhere []
+ EISDIR: illegal operation on a directory, read |  | 
+work sh ["rmdir .git/ari/active.json; rm -r .git/ari/run/tasks"]
+ok ""
+work claimsElsewhere []
+ok [["active","<dir>/l1"],["blocked","<dir>/l2"],["no-record","<dir>/l6"],["broken-record","<dir>/l7"],["other-record","<dir>/l8"],["directory","<dir>/l9"],["ready","<dir>/n2"]]
+work sh ["mkdir .git/worktrees/bare/ari; mkdir .git/worktrees/bare/ari/active.json"]
+ok ""
+work claimsElsewhere []
+ EISDIR: illegal operation on a directory, read |  | 
+work holderOf ["nobody"]
+ EISDIR: illegal operation on a directory, read |  | 
+work sh ["rmdir .git/worktrees/bare/ari/active.json; rm -r ../l1"]
+ok ""
+work claimsElsewhere []
+ok [["blocked","<dir>/l2"],["no-record","<dir>/l6"],["broken-record","<dir>/l7"],["other-record","<dir>/l8"],["directory","<dir>/l9"],["active","<dir>/n1"],["ready","<dir>/n2"]]

@@ -1,0 +1,49 @@
+namespace ariadne
+
+/// `claimsElsewhere`: the tasks that other worktrees of the repository hold, each with its worktree. A
+/// worktree holds the task that it works on, and the one that a run gave it.
+priv fn claims_elsewhere(root: str) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
+    let here = canonical_or_given(root)?
+    let claims: Map<str, str> = Map.new()
+    for worktree in listed_worktrees(root)? {
+        if canonical_or_given(worktree)? == here { continue }
+        let .Some(pointer) = pointer_of(state_directory(worktree)?)? else { continue }
+        if !claims.contains(pointer.task) && holds_there(worktree, pointer.task)? { claims.insert(pointer.task.clone(), worktree.clone()) }
+    }
+    for lease in readable_leases(run_paths(root)?)? {
+        if canonical_or_given(lease.worktree)? == here || !exists_at(lease.worktree) || claims.contains(lease.task) { continue }
+        claims.insert(lease.task.clone(), lease.worktree.clone())
+    }
+    claims
+}
+
+/// `holderOf`: the worktree that holds the task `id`, or `root` when none does.
+priv fn holder_of(root: str, id: str) -> str needs { Programs } fails { clikit.Fault } {
+    if pointer_of(state_directory(root)?)? is .Some(pointer) && pointer.task == id { return root.clone() }
+    claims_elsewhere(root)?.get_cloned(id) ?? root.clone()
+}
+
+/// `doneOnBranch`: the tasks that are done on the branch of the run.
+priv fn done_on_branch(root: str, branch: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    let .Some(tip) = queue_revision(root, branch_ref(branch))? else { return out }
+    for task in statuses_at(root, tip)? { if task.1 == .Some(DONE_STATUS) { out.push(task.0.clone()) } }
+    out
+}
+
+/// The task that the state directory `state` names, or none when ari does not understand it.
+priv fn pointer_of(state: str) -> Option<ActivePointer> needs { std.sys.Fs } fails { clikit.Fault } {
+    match (try read_active(state)) {
+        .Ok(pointer) => pointer.clone(),
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}
+
+/// Whether the record of the task `id` in `worktree` says that somebody works on it. One that cannot be
+/// read counts as such.
+priv fn holds_there(worktree: str, id: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    match (try read_task_record(worktree, id)) {
+        .Ok(record) => record.status == .Active || record.status == .Blocked,
+        .Err(f) => if is_interruption(f) { fail f } else { true },
+    }
+}

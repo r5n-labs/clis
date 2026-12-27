@@ -1,0 +1,223 @@
+=== acts
+work resolveLocation [".ari-worktrees"]
+ok {"isDefault":true,"path":"<dir>/work/.ari-worktrees","relative":".ari-worktrees"}
+work requireUsableLocation [".ari-worktrees"]
+ok null
+work resolveLocation ["ignored"]
+ok {"isDefault":false,"path":"<dir>/work/ignored","relative":"ignored"}
+work requireUsableLocation ["ignored"]
+ok null
+work resolveLocation ["ignored/"]
+ok {"isDefault":false,"path":"<dir>/work/ignored","relative":"ignored"}
+work requireUsableLocation ["ignored/"]
+ok null
+work resolveLocation ["./ignored/../ignored"]
+ok {"isDefault":false,"path":"<dir>/work/ignored","relative":"ignored"}
+work requireUsableLocation ["./ignored/../ignored"]
+ok null
+work resolveLocation ["~/outside"]
+ok {"isDefault":false,"path":"<dir>/outside","relative":null}
+work requireUsableLocation ["~/outside"]
+RunWorktreesLocation run.worktrees <dir>/outside lies under the temporary directory <dir>, which the system may clean | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["~/"]
+ok {"isDefault":false,"path":"<dir>","relative":null}
+work requireUsableLocation ["~/"]
+RunWorktreesLocation run.worktrees <dir> lies under the temporary directory <dir>, which the system may clean | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["~"]
+ok {"isDefault":false,"path":"<dir>/work/~","relative":"~"}
+work requireUsableLocation ["~"]
+RunWorktreesLocation run.worktrees <dir>/work/~ is not ignored by git | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["~x"]
+ok {"isDefault":false,"path":"<dir>/work/~x","relative":"~x"}
+work requireUsableLocation ["~x"]
+RunWorktreesLocation run.worktrees <dir>/work/~x is not ignored by git | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["<dir>/outside"]
+ok {"isDefault":false,"path":"<dir>/outside","relative":null}
+work requireUsableLocation ["<dir>/outside"]
+RunWorktreesLocation run.worktrees <dir>/outside lies under the temporary directory <dir>, which the system may clean | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["."]
+ok {"isDefault":false,"path":"<dir>/work","relative":""}
+work requireUsableLocation ["."]
+RunWorktreesLocation run.worktrees <dir>/work holds files that git tracks | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation [".."]
+ok {"isDefault":false,"path":"<dir>","relative":null}
+work requireUsableLocation [".."]
+RunWorktreesLocation run.worktrees <dir> lies under the temporary directory <dir>, which the system may clean | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation [""]
+ok {"isDefault":false,"path":"<dir>/work","relative":""}
+work requireUsableLocation [""]
+RunWorktreesLocation run.worktrees <dir>/work holds files that git tracks | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["../outside"]
+ok {"isDefault":false,"path":"<dir>/outside","relative":null}
+work requireUsableLocation ["../outside"]
+RunWorktreesLocation run.worktrees <dir>/outside lies under the temporary directory <dir>, which the system may clean | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["inside-link/x"]
+ok {"isDefault":false,"path":"<dir>/real/x","relative":null}
+work requireUsableLocation ["inside-link/x"]
+RunWorktreesLocation run.worktrees <dir>/real/x lies under the temporary directory <dir>, which the system may clean | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation [".git"]
+ok {"isDefault":false,"path":"<dir>/work/.git","relative":".git"}
+work requireUsableLocation [".git"]
+RunWorktreesLocation run.worktrees <dir>/work/.git lies inside the git directory <dir>/work/.git | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation [".git/x"]
+ok {"isDefault":false,"path":"<dir>/work/.git/x","relative":".git/x"}
+work requireUsableLocation [".git/x"]
+RunWorktreesLocation run.worktrees <dir>/work/.git/x lies inside the git directory <dir>/work/.git | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation [".ari"]
+ok {"isDefault":false,"path":"<dir>/work/.ari","relative":".ari"}
+work requireUsableLocation [".ari"]
+RunWorktreesLocation run.worktrees <dir>/work/.ari lies inside <dir>/work/.ari, which ari's own rules guard | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation [".ari/worktrees"]
+ok {"isDefault":false,"path":"<dir>/work/.ari/worktrees","relative":".ari/worktrees"}
+work requireUsableLocation [".ari/worktrees"]
+RunWorktreesLocation run.worktrees <dir>/work/.ari/worktrees lies inside <dir>/work/.ari, which ari's own rules guard | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["<dir>/link/deep"]
+ok {"isDefault":false,"path":"<dir>/real/deep","relative":null}
+work requireUsableLocation ["<dir>/link/deep"]
+RunWorktreesLocation run.worktrees <dir>/real/deep lies under the temporary directory <dir>, which the system may clean | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["<dir>/work"]
+ok {"isDefault":false,"path":"<dir>/work","relative":""}
+work requireUsableLocation ["<dir>/work"]
+RunWorktreesLocation run.worktrees <dir>/work holds files that git tracks | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["<dir>/workshop"]
+ok {"isDefault":false,"path":"<dir>/workshop","relative":null}
+work requireUsableLocation ["<dir>/workshop"]
+RunWorktreesLocation run.worktrees <dir>/workshop lies under the temporary directory <dir>, which the system may clean | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["missing/a/b"]
+ok {"isDefault":false,"path":"<dir>/work/missing/a/b","relative":"missing/a/b"}
+work requireUsableLocation ["missing/a/b"]
+RunWorktreesLocation run.worktrees <dir>/work/missing/a/b is not ignored by git | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["held"]
+ok {"isDefault":false,"path":"<dir>/work/held","relative":"held"}
+work requireUsableLocation ["held"]
+RunWorktreesLocation run.worktrees <dir>/work/held holds files that git tracks | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["held/deep"]
+ok {"isDefault":false,"path":"<dir>/work/held/deep","relative":"held/deep"}
+work requireUsableLocation ["held/deep"]
+ok null
+work resolveLocation ["plain"]
+ok {"isDefault":false,"path":"<dir>/work/plain","relative":"plain"}
+work requireUsableLocation ["plain"]
+RunWorktreesLocation run.worktrees <dir>/work/plain is not ignored by git | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["ignored/é"]
+ok {"isDefault":false,"path":"<dir>/work/ignored/é","relative":"ignored/é"}
+work requireUsableLocation ["ignored/é"]
+ok null
+work resolveLocation ["<dir>/linked"]
+ok {"isDefault":false,"path":"<dir>/linked","relative":null}
+work requireUsableLocation ["<dir>/linked"]
+RunWorktreesLocation run.worktrees <dir>/linked lies inside the linked worktree <dir>/linked | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["<dir>/linked/x"]
+ok {"isDefault":false,"path":"<dir>/linked/x","relative":null}
+work requireUsableLocation ["<dir>/linked/x"]
+RunWorktreesLocation run.worktrees <dir>/linked/x lies inside the linked worktree <dir>/linked | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["<dir>/linked/.ari/x"]
+ok {"isDefault":false,"path":"<dir>/linked/.ari/x","relative":null}
+work requireUsableLocation ["<dir>/linked/.ari/x"]
+RunWorktreesLocation run.worktrees <dir>/linked/.ari/x lies inside <dir>/linked/.ari, which ari's own rules guard | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["ignored/inner/x"]
+ok {"isDefault":false,"path":"<dir>/work/ignored/inner/x","relative":"ignored/inner/x"}
+work requireUsableLocation ["ignored/inner/x"]
+RunWorktreesLocation run.worktrees <dir>/work/ignored/inner/x lies inside the linked worktree <dir>/work/ignored/inner | Set run.worktrees in .ari/config.json to an ignored directory of the main checkout, such as .ari-worktrees | 
+work resolveLocation ["/nonexistent-ari/place"]
+ok {"isDefault":false,"path":"/nonexistent-ari/place","relative":null}
+work requireUsableLocation ["/nonexistent-ari/place"]
+ok null
+work insideLocation ["ignored","<dir>/work/ignored/a"]
+ok true
+work insideLocation ["ignored","<dir>/work/ignored"]
+ok false
+work insideLocation ["ignored","<dir>/work/ignoredx"]
+ok false
+work insideLocation ["ignored","<dir>/work/ignored/../x"]
+ok false
+work insideLocation ["ignored","<dir>/work/ignored/inner/"]
+ok true
+work insideLocation ["ignored","<dir>/work/through/a"]
+ok false
+work realPathOf ["<dir>/link/x/y"]
+ok "<dir>/real/x/y"
+work linkedPathOf ["<dir>/link/x/y"]
+ok "<dir>/real/x/y"
+work realPathOf ["<dir>/link"]
+ok "<dir>/real"
+work linkedPathOf ["<dir>/link"]
+ok "<dir>/real"
+work realPathOf ["<dir>/dangling"]
+ok "<dir>/dangling"
+work linkedPathOf ["<dir>/dangling"]
+ok "<dir>/nowhere/else"
+work realPathOf ["<dir>/dangling/x"]
+ok "<dir>/dangling/x"
+work linkedPathOf ["<dir>/dangling/x"]
+ok "<dir>/nowhere/else/x"
+work realPathOf ["<dir>/loop"]
+ok "<dir>/loop"
+work linkedPathOf ["<dir>/loop"]
+ok "<dir>/loop"
+work realPathOf ["<dir>/loop/x"]
+ok "<dir>/loop/x"
+work linkedPathOf ["<dir>/loop/x"]
+ok "<dir>/loop/x"
+work realPathOf ["<dir>/missing/../link"]
+ok "<dir>/real"
+work linkedPathOf ["<dir>/missing/../link"]
+ok "<dir>/real"
+work realPathOf ["<dir>/file/x"]
+ok "<dir>/file/x"
+work linkedPathOf ["<dir>/file/x"]
+ok "<dir>/file/x"
+work realPathOf ["<dir>/through/x"]
+ok "<dir>/through/x"
+work linkedPathOf ["<dir>/through/x"]
+ok "<dir>/through/x"
+work realPathOf ["<dir>/a//b/"]
+ok "<dir>/a/b"
+work linkedPathOf ["<dir>/a//b/"]
+ok "<dir>/a/b"
+work createLocation ["<dir>/new/a/b"]
+ok null
+work createLocation ["<dir>/outside"]
+ok null
+work createLocation ["<dir>/file"]
+RunWorktreesLocation the worktree location <dir>/file cannot be created: EEXIST: file already exists, mkdir '<dir>/file' | Restore the directory that holds it (mount its volume again), or set run.worktrees in .ari/config.json to a directory that ari can create, then run 'ari run --all' again | EEXIST: file already exists, mkdir '<dir>/file'
+work createLocation ["<dir>/file/x"]
+RunWorktreesLocation the worktree location <dir>/file/x cannot be created: ENOTDIR: not a directory, mkdir '<dir>/file/x' | Restore the directory that holds it (mount its volume again), or set run.worktrees in .ari/config.json to a directory that ari can create, then run 'ari run --all' again | ENOTDIR: not a directory, mkdir '<dir>/file/x'
+work linkedPathOf ["/"]
+ok "/"
+ sh ["ls -d new/a/b"]
+ok "new/a/b\n"
+work ensureExcluded ["ignored"]
+ok null
+work files [".git/info"]
+ok []
+work ensureExcluded [".ari-worktrees"]
+ok null
+work files [".git/info"]
+ok ["exclude 644 /.ari-worktrees/\n"]
+work ensureExcluded [".ari-worktrees"]
+ok null
+work files [".git/info"]
+ok ["exclude 644 /.ari-worktrees/\n"]
+work put [".git/info/exclude","a\n\nb"]
+ok null
+work ensureExcluded [".ari-worktrees"]
+ok null
+work files [".git/info"]
+ok ["exclude 644 a\n\nb\n/.ari-worktrees/\n"]
+work put [".git/info/exclude","/.ari-worktrees/\n!.ari-worktrees/\n"]
+ok null
+work ensureExcluded [".ari-worktrees"]
+ok null
+work files [".git/info"]
+ok ["exclude 644 /.ari-worktrees/\n!.ari-worktrees/\n"]
+work put [".gitignore",".ari-worktrees"]
+ok null
+work put [".git/info/exclude",""]
+ok null
+work ensureExcluded [".ari-worktrees"]
+ok null
+work files [".git/info"]
+ok ["exclude 644 "]
+work files [".git/ari"]
+ok ["run/ 755","run/locks/ 755"]

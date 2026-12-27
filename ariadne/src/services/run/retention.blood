@@ -1,0 +1,51 @@
+namespace ariadne
+
+/// The files of how many runs ari keeps.
+priv const KEPT_RUNS: u64 = 20
+
+/// `pruneRunFiles`: removes the turns files, logs and results of all but the last runs. The run `current`,
+/// the one that has the lock and those that a lease names keep theirs.
+priv fn prune_run_files(paths: RunPaths, current: str) needs { Programs, FileMode } fails { clikit.Fault } {
+    if !exists_at(paths.turns) && !exists_at(paths.logs) && !exists_at(paths.workers) { return }
+    with_turns_lock(paths) { =>
+        let runs = recorded_runs(paths, current)?
+        let kept = protected_runs(paths)?
+        kept.push(current.clone())
+        for i in 0..runs.len() {
+            if i + KEPT_RUNS >= runs.len() { break }
+            if kept.contains(runs[i]) { continue }
+            remove_file(turns_file(paths, runs[i]))?
+            remove_all(run_log_directory(paths, runs[i]))?
+            remove_all(worker_directory(paths, runs[i]))?
+        }
+    }?
+}
+
+/// The runs that left files behind and `current`, the oldest first.
+priv fn recorded_runs(paths: RunPaths, current: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let found: Vec<str> = []
+    if exists_at(paths.turns) {
+        for name in names_in(paths.turns)? { found.push(name.strip_suffix(TURNS_EXTENSION) ?? "") }
+    }
+    for directory in [paths.logs.clone(), paths.workers.clone()] {
+        if !exists_at(directory) { continue }
+        for name in names_in(directory)? {
+            if entry_at(join_path(directory, name))? is .Some(entry) && entry.kind is .Dir { found.push(name.clone()) }
+        }
+    }
+    let runs: Vec<str> = []
+    for run in found { if is_timestamp_id(run) && run != current && !runs.contains(run) { runs.push(run.clone()) } }
+    runs.push(current.clone())
+    runs.sort_by { a, b => compare_timestamp_ids(a, b) }
+    runs
+}
+
+/// The runs that a lease or the lock names.
+priv fn protected_runs(paths: RunPaths) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<str> = readable_leases(paths)?.map({ lease => lease.run.clone() })
+    match (try read_run_lock(paths)) {
+        .Ok(lock) => if lock is .Some(own) { out.push(own.run.clone()) },
+        .Err(f) => if !is_exit(f) { fail f },
+    }
+    out
+}

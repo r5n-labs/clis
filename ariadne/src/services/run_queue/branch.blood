@@ -1,0 +1,158 @@
+namespace ariadne
+
+/// The form of the branch file.
+priv const BRANCH_FILE_VERSION: u64 = 1
+priv const BRANCH_FILE_KEYS: [str; 4] = ["version", "branch", "tip", "next"]
+priv const BRANCH_FIELD: str = "branch "
+priv const HEADS_NAMESPACE: str = "refs/heads/"
+priv const BACKUP_NAMESPACE: str = "refs/ari/backup/"
+priv const DONE_STATUS: str = "done"
+
+/// `BranchFile`: where ari left the branch of the run, and where it is about to move it.
+@derive(std.Eq, std.Show)
+priv struct BranchFile {
+    branch: str
+    tip: Option<str>
+    next: Option<str>
+}
+
+/// `StartRule`: where the branch stands when a run starts.
+@derive(std.Eq, std.Show)
+priv struct StartRule {
+    tip: str
+    /// Whether the branch and the checkout have gone different ways.
+    diverged: bool
+    /// The ref that keeps a branch which was merged by a squash.
+    backup: Option<str> = .None
+}
+
+/// `run`, which starts from the commit `head` and works on `branch`.
+priv struct RunStart {
+    run: str
+    branch: str
+    head: str
+}
+
+/// `branch` on its way from the commit `from` to the commit `to`.
+priv struct BranchMove {
+    branch: str
+    from: str
+    to: str
+}
+
+/// `branchRef`.
+priv fn branch_ref(branch: str) -> str {
+    "$HEADS_NAMESPACE$branch"
+}
+
+/// `readBranchFile`.
+priv fn read_branch_file(paths: RunPaths) -> Option<BranchFile> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(text) = read_file_if_there(paths.branch)? else { return .None }
+    .Some(with_validation("run branch file ${paths.branch}", state_file_hint(paths.branch), try read_branch_text(text, paths.branch))?)
+}
+
+priv fn read_branch_text(text: str, path: str) -> BranchFile fails { ValidationError } {
+    let value = parse_js(text) catch { _ => fail invalid("$path is not valid JSON") }
+    let raw = read_object(.Some(value), "branch file", BRANCH_FILE_KEYS)?
+    require_version(raw, BRANCH_FILE_VERSION)?
+    let branch = read_string(field(raw, "branch"), "branch")?
+    let next = read_nullable_string(field(raw, "next"), "next")?
+    BranchFile { branch, tip: read_nullable_string(field(raw, "tip"), "tip")?, next }
+}
+
+/// `writeBranchFile`.
+priv fn write_branch_file(paths: RunPaths, file: BranchFile) needs { Store } fails { clikit.Fault } {
+    let value = js_object([("version", count_json(BRANCH_FILE_VERSION)), ("branch", clikit.str_json(file.branch)), ("tip", clikit.opt_json(file.tip)), ("next", clikit.opt_json(file.next))])
+    write_atomically(paths.branch, std.bytes.of_str(stable_stringify(value)))?
+}
+
+/// `checkedOutIn`: the worktree that has `branch` checked out, or none.
+priv fn checked_out_in(root: str, branch: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let listed = queue_git(root, ["worktree", "list", "--porcelain", "-z"], GitOptions {})?
+    let wanted = "$BRANCH_FIELD${branch_ref(branch)}"
+    let current: Option<str> = .None
+    for line in listed.stdout.split("\0") {
+        if line.starts_with(WORKTREE_FIELD) { current = .Some(line[WORKTREE_FIELD.len()..].clone()) }
+        if line == wanted && current.is_some() { return current }
+    }
+    .None
+}
+
+/// `requireUsableBranch`: fails with the tag `RunBranchUnusable` when a worktree has `branch`, or
+/// somebody else has moved it.
+priv fn require_usable_branch(paths: RunPaths, root: str, branch: str) needs { Programs } fails { clikit.Fault } {
+    if checked_out_in(root, branch)? is .Some(holder) {
+        fail unusable_branch(
+            "$branch is checked out in the worktree at $holder; ari moves it only while no worktree has it",
+            "Check out another branch there, or set run.branch in .ari/config.json",
+        )
+    }
+    require_unmoved(paths, branch, queue_revision(root, branch_ref(branch))?)?
+}
+
+/// `requireUnmoved`: the same for a branch that stands at `current`.
+priv fn require_unmoved(paths: RunPaths, branch: str, current: Option<str>) needs { std.sys.Fs } fails { clikit.Fault } {
+    let file = read_branch_file(paths)?
+    let .Some(now) = current else { return }
+    let .Some(known) = file else { return }
+    let .Some(tip) = known.tip else { return }
+    if known.branch != branch || now == tip || known.next == current { return }
+    fail moved_branch(paths, branch, now, tip)
+}
+
+/// `movedBranch`: the failure for a `branch` that stands at `current` and not at `tip`.
+priv fn moved_branch(paths: RunPaths, branch: str, current: str, tip: str) -> clikit.Fault {
+    unusable_branch(
+        "$branch points at $current, but ari last left it at $tip",
+        "Check the commits after $tip on $branch; move it back with 'git update-ref ${branch_ref(branch)} $tip', or keep them by deleting ${paths.branch}",
+    )
+}
+
+/// `unusable`.
+priv fn unusable_branch(message: str, hint: str) -> clikit.Fault {
+    clikit.fault("RunBranchUnusable", message, hint)
+}
+
+/// `applyStartRule`: makes the branch of `s` ready for its run. A missing branch is made at the head; one
+/// that the head grew from, or whose tasks are all done there, is moved there; every other one stays.
+priv fn apply_start_rule(paths: RunPaths, root: str, s: RunStart) -> StartRule needs { Store } fails { clikit.Fault } {
+    let (branch, head) = (s.branch.clone(), s.head.clone())
+    let ref = branch_ref(branch)
+    let found = queue_revision(root, ref)?
+    let file = read_branch_file(paths)?
+    let .Some(current) = found else {
+        let _ = queue_git(root, ["update-ref", ref, head.clone(), ""], GitOptions {})?
+        write_branch_file(paths, BranchFile { branch: branch.clone(), tip: .Some(head.clone()), next: .None })?
+        return StartRule { tip: head.clone(), diverged: false }
+    }
+    let left = BranchFile { branch: branch.clone(), tip: .Some(current.clone()), next: .None }
+    let known = file is .Some(own) && own.branch == branch
+    if known && file is .Some(own) && own.next == left.tip { write_branch_file(paths, left)? }
+    let ahead = current == head || is_queue_ancestor(root, head, current)?
+    let behind = !ahead && is_queue_ancestor(root, current, head)?
+    let merged = !ahead && !behind && is_squash_merged(root, current, head)?
+    if !behind && !merged {
+        if !known { write_branch_file(paths, left)? }
+        return StartRule { tip: current, diverged: !ahead }
+    }
+    let backup: Option<str> = if merged { .Some("$BACKUP_NAMESPACE${s.run}") } else { .None }
+    if backup is .Some(kept) { let _ = queue_git(root, ["update-ref", kept.clone(), current.clone(), ""], GitOptions {})? }
+    move_branch(paths, root, BranchMove { branch, from: current, to: head.clone() })?
+    StartRule { tip: head, diverged: false, backup }
+}
+
+/// `moveBranch`: moves a branch as `m` says, and notes it before, so that a run that dies in between does
+/// not take its own move for that of somebody else.
+priv fn move_branch(paths: RunPaths, root: str, m: BranchMove) needs { Store } fails { clikit.Fault } {
+    write_branch_file(paths, BranchFile { branch: m.branch.clone(), tip: .Some(m.from.clone()), next: .Some(m.to.clone()) })?
+    let ref = branch_ref(m.branch)
+    if !move_ref(root, RefMove { ref: ref.clone(), from: m.from.clone(), to: m.to.clone() })? { fail moved_branch(paths, m.branch, queue_revision(root, ref)? ?? "nothing", m.from) }
+    write_branch_file(paths, BranchFile { branch: m.branch.clone(), tip: .Some(m.to.clone()), next: .None })?
+}
+
+/// Whether every task that is done at `tip` is done at `head` too.
+priv fn is_squash_merged(root: str, tip: str, head: str) -> bool needs { Programs } fails { clikit.Fault } {
+    let at_tip = statuses_at(root, tip)?
+    let at_head = statuses_at(root, head)?
+    !at_tip.any({ task => task.1 == .Some(DONE_STATUS) && !at_head.any({ other => other.0 == task.0 && other.1 == task.1 }) })
+}

@@ -1,0 +1,33 @@
+=== acts
+work startWorker ["bin/worker","run-1","a",{}]
+ok {"exitCode":0,"log":"<dir>/work/.git/ari/run/workers/run-1/a.log","result":"<dir>/work/.git/ari/run/workers/run-1/a.json"}
+work files [".git/ari/run"]
+ok ["workers/ 700","workers/run-1/ 700","workers/run-1/a.json 600 <run><--task><a><--json>\n<dir>/work\ninput over\nGIT_CEILING_DIRECTORIES GIT_CONFIG_NOSYSTEM HOME PATH TMPDIR ","workers/run-1/a.log 600 to the log\n"]
+work startWorker ["bin/worker","run-1","a",{"agent":"stand-in"}]
+ok {"exitCode":0,"log":"<dir>/work/.git/ari/run/workers/run-1/a.log","result":"<dir>/work/.git/ari/run/workers/run-1/a.json"}
+work startWorker ["bin/worker","run-1","b",{"model":"m 1"}]
+ok {"exitCode":0,"log":"<dir>/work/.git/ari/run/workers/run-1/b.log","result":"<dir>/work/.git/ari/run/workers/run-1/b.json"}
+work startWorker ["bin/worker","run-1","failing",{"agent":"","model":""}]
+ok {"exitCode":7,"log":"<dir>/work/.git/ari/run/workers/run-1/failing.log","result":"<dir>/work/.git/ari/run/workers/run-1/failing.json"}
+work sh ["chmod 644 .git/ari/run/workers/run-1/*; chmod 755 .git/ari/run/workers .git/ari/run/workers/run-1"]
+ok ""
+work startWorker ["bin/worker","run-1","a",{"model":"m","agent":"x"}]
+ok {"exitCode":0,"log":"<dir>/work/.git/ari/run/workers/run-1/a.log","result":"<dir>/work/.git/ari/run/workers/run-1/a.json"}
+work files [".git/ari/run"]
+ok ["workers/ 755","workers/run-1/ 700","workers/run-1/a.json 600 <run><--task><a><--json><--agent><x><--model><m>\n<dir>/work\ninput over\nGIT_CEILING_DIRECTORIES GIT_CONFIG_NOSYSTEM HOME PATH TMPDIR ","workers/run-1/a.log 600 to the log\nto the log\nto the log\n","workers/run-1/b.json 644 <run><--task><b><--json><--model><m 1>\n<dir>/work\ninput over\nGIT_CEILING_DIRECTORIES GIT_CONFIG_NOSYSTEM HOME PATH TMPDIR ","workers/run-1/b.log 644 to the log\n","workers/run-1/failing.json 644 <run><--task><failing><--json><--agent><><--model><>\n<dir>/work\ninput over\nGIT_CEILING_DIRECTORIES GIT_CONFIG_NOSYSTEM HOME PATH TMPDIR ","workers/run-1/failing.log 644 to the log\n"]
+work stopWorkers ["bin/lasting","run-2",["c","d"]]
+ok null
+work stopWorkers ["bin/lasting","run-2",[]]
+ok null
+work files [".git/ari/run/workers/run-2"]
+ok ["c.json 600 told to end\n","c.log 600 ","d.json 600 told to end\n","d.log 600 "]
+work sh ["ls *.ended"]
+ok "c.ended\nd.ended\n"
+work readWorkerResult ["none.json"]
+ok null
+work put ["result.json",{"outcome":"done","reason":null,"waitsFor":null}]
+ok null
+work readWorkerResult ["result.json"]
+ok {"outcome":"done","reason":null,"waitsFor":null}
+work readWorkerResult [".git"]
+ok null

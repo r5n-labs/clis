@@ -110,19 +110,17 @@ priv fn with_places_filled(part: str, prompt: str, model: str) -> str {
 }
 
 /// `runAgentProcess`: runs `agent` with `prompt`, once a person trusts the commands of the repository.
-priv fn run_agent_process(agent: AgentInvocation, prompt: str, o: AgentProcess, mut recorder: Recorder) -> AgentRan needs { AgentStarts } fails { clikit.Fault } {
-    run_trusted_process(agent_program(agent, prompt, o)?, mut recorder) { action => refuse_untrusted(action)? }?
+priv fn run_agent_process(agent: AgentInvocation, prompt: str, o: AgentProcess, mut recorder: Recorder) -> AgentRan needs { TrustPrompt } fails { clikit.Fault } {
+    run_trusted_process(agent_program(agent, prompt, o)?, mut recorder) { action => require_trusted_config(trust_context(o), action)? }?
 }
 
 /// `runAgentProcess` with `onSpawn`: the agent starts only after `spawned` has written down its group.
-priv fn run_held_agent(agent: AgentInvocation, prompt: str, o: AgentProcess, mut recorder: Recorder, spawned: GroupIdentity -> Result<(), clikit.Fault>) -> AgentRan needs { AgentStarts } fails { clikit.Fault } {
-    run_held_process(agent_program(agent, prompt, o)?, mut recorder, { action => refuse_untrusted(action)? }, spawned)?
+priv fn run_held_agent(agent: AgentInvocation, prompt: str, o: AgentProcess, mut recorder: Recorder, spawned: GroupIdentity -> Result<(), clikit.Fault>) -> AgentRan needs { TrustPrompt } fails { clikit.Fault } {
+    run_held_process(agent_program(agent, prompt, o)?, mut recorder, { action => require_trusted_config(trust_context(o), action)? }, spawned)?
 }
 
-/// Refuses every start. The check whether a person trusts the commands of the repository takes this
-/// place, and no agent runs before it does.
-priv fn refuse_untrusted(action: str) fails { clikit.Fault } {
-    fail exit_fault("Cannot $action: this ari cannot tell yet whether a person trusts the commands in .ari", "Run it with the released ari")
+priv fn trust_context(o: AgentProcess) -> TrustContext {
+    TrustContext { root: o.root.clone(), config: o.config.clone() }
 }
 
 /// What `run_agent_process` starts.

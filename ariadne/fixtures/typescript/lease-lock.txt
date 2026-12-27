@@ -1,0 +1,215 @@
+=== acts
+work readRunLock []
+ok null
+work refuseLiveLock []
+ok null
+work releaseRunLock ["new"]
+ok null
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+ok {"lock":{"branch":"ari/integration","host":"<host>","pid":<pid>,"processSpace":"<space>","root":"<dir>/work","run":"new","start":"<start>","startedAt":"2026-01-05T12:00:00.000Z","version":1},"tookOver":null}
+work files [".git/ari"]
+ok ["run/ 755","run/lock.json 644 {\n  \"branch\": \"ari/integration\",\n  \"host\": \"<host>\",\n  \"pid\": <pid>,\n  \"processSpace\": \"<space>\",\n  \"root\": \"<dir>/work\",\n  \"run\": \"new\",\n  \"start\": \"<start>\",\n  \"startedAt\": \"2026-01-05T12:00:00.000Z\",\n  \"version\": 1\n}\n"]
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+RunInProgress Another ari run (pid <pid>, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work | Wait for it, or run 'ari run --report' to follow it | 
+work refuseLiveLock []
+RunInProgress Another ari run (pid <pid>, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work | Wait for it, or run 'ari run --report' to follow it | 
+work takeFreeRunLock [{"run":"other","pid":"<pid>","start":null,"root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+ok false
+work releaseRunLock ["other"]
+ok null
+work readRunLock []
+ok {"branch":"ari/integration","host":"<host>","pid":<pid>,"processSpace":"<space>","root":"<dir>/work","run":"new","start":"<start>","startedAt":"2026-01-05T12:00:00.000Z","version":1}
+work releaseRunLock ["new"]
+ok null
+work takeFreeRunLock [{"run":"other","pid":"<pid>","start":null,"root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+ok true
+work files [".git/ari"]
+ok ["run/ 755","run/lock.json 644 {\n  \"branch\": \"ari/integration\",\n  \"host\": \"<host>\",\n  \"pid\": <pid>,\n  \"processSpace\": \"<space>\",\n  \"root\": \"<dir>/work\",\n  \"run\": \"other\",\n  \"start\": null,\n  \"startedAt\": \"2026-01-05T12:00:00.000Z\",\n  \"version\": 1\n}\n","run/locks/ 755"]
+work releaseRunLock ["other"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":2147483647,"host":"<host>","start":null}]
+ok null
+work refuseLiveLock []
+ok null
+work takeFreeRunLock [{"run":"free","pid":1,"start":null,"root":"","branch":"","startedAt":""}]
+ok false
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+ok {"lock":{"branch":"ari/integration","host":"<host>","pid":<pid>,"processSpace":"<space>","root":"<dir>/work","run":"new","start":"<start>","startedAt":"2026-01-05T12:00:00.000Z","version":1},"tookOver":{"branch":"ari/integration","host":"<host>","pid":2147483647,"processSpace":null,"root":"<dir>/work","run":"old","start":null,"startedAt":"2026-01-05T12:00:00.000Z","version":1}}
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":2147483647,"host":"<host>","start":"then","processSpace":null}]
+ok null
+work refuseLiveLock []
+ok null
+work takeFreeRunLock [{"run":"free","pid":1,"start":null,"root":"","branch":"","startedAt":""}]
+ok false
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+ok {"lock":{"branch":"ari/integration","host":"<host>","pid":<pid>,"processSpace":"<space>","root":"<dir>/work","run":"new","start":"<start>","startedAt":"2026-01-05T12:00:00.000Z","version":1},"tookOver":{"branch":"ari/integration","host":"<host>","pid":2147483647,"processSpace":null,"root":"<dir>/work","run":"old","start":"then","startedAt":"2026-01-05T12:00:00.000Z","version":1}}
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":2147483647,"host":"renamed","start":null,"processSpace":"<space>"}]
+ok null
+work refuseLiveLock []
+ok null
+work takeFreeRunLock [{"run":"free","pid":1,"start":null,"root":"","branch":"","startedAt":""}]
+ok false
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+ok {"lock":{"branch":"ari/integration","host":"<host>","pid":<pid>,"processSpace":"<space>","root":"<dir>/work","run":"new","start":"<start>","startedAt":"2026-01-05T12:00:00.000Z","version":1},"tookOver":{"branch":"ari/integration","host":"renamed","pid":2147483647,"processSpace":"<space>","root":"<dir>/work","run":"old","start":null,"startedAt":"2026-01-05T12:00:00.000Z","version":1}}
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":"<pid>","host":"<host>","start":"another start","processSpace":"<space>"}]
+ok null
+work refuseLiveLock []
+ok null
+work takeFreeRunLock [{"run":"free","pid":1,"start":null,"root":"","branch":"","startedAt":""}]
+ok false
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+ok {"lock":{"branch":"ari/integration","host":"<host>","pid":<pid>,"processSpace":"<space>","root":"<dir>/work","run":"new","start":"<start>","startedAt":"2026-01-05T12:00:00.000Z","version":1},"tookOver":{"branch":"ari/integration","host":"<host>","pid":<pid>,"processSpace":"<space>","root":"<dir>/work","run":"old","start":"another start","startedAt":"2026-01-05T12:00:00.000Z","version":1}}
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":2147483648,"host":"<host>","start":null}]
+ok null
+work refuseLiveLock []
+RunInProgress Another ari run (pid 2147483648, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work | Wait for it, or run 'ari run --report' to follow it | 
+work takeFreeRunLock [{"run":"free","pid":1,"start":null,"root":"","branch":"","startedAt":""}]
+ok false
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+RunInProgress Another ari run (pid 2147483648, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work | Wait for it, or run 'ari run --report' to follow it | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":4294967297,"host":"<host>","start":null}]
+ok null
+work refuseLiveLock []
+RunInProgress Another ari run (pid 4294967297, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work | Wait for it, or run 'ari run --report' to follow it | 
+work takeFreeRunLock [{"run":"free","pid":1,"start":null,"root":"","branch":"","startedAt":""}]
+ok false
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+RunInProgress Another ari run (pid 4294967297, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work | Wait for it, or run 'ari run --report' to follow it | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":1000000000000000,"host":"<host>","start":"x"}]
+ok null
+work refuseLiveLock []
+ok null
+work takeFreeRunLock [{"run":"free","pid":1,"start":null,"root":"","branch":"","startedAt":""}]
+ok false
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+ok {"lock":{"branch":"ari/integration","host":"<host>","pid":<pid>,"processSpace":"<space>","root":"<dir>/work","run":"new","start":"<start>","startedAt":"2026-01-05T12:00:00.000Z","version":1},"tookOver":{"branch":"ari/integration","host":"<host>","pid":1000000000000000,"processSpace":null,"root":"<dir>/work","run":"old","start":"x","startedAt":"2026-01-05T12:00:00.000Z","version":1}}
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":"<pid>","host":"renamed","start":"<start>","processSpace":"<space>"}]
+ok null
+work readRunLock []
+ok {"branch":"ari/integration","host":"renamed","pid":<pid>,"processSpace":"<space>","root":"<dir>/work","run":"old","start":"<start>","startedAt":"2026-01-05T12:00:00.000Z","version":1}
+work refuseLiveLock []
+RunInProgress Another ari run (pid <pid>, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work | Wait for it, or run 'ari run --report' to follow it | 
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+RunInProgress Another ari run (pid <pid>, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work | Wait for it, or run 'ari run --report' to follow it | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":"<pid>","host":"<host>","start":null,"processSpace":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]
+ok null
+work readRunLock []
+ok {"branch":"ari/integration","host":"<host>","pid":<pid>,"processSpace":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","root":"<dir>/work","run":"old","start":null,"startedAt":"2026-01-05T12:00:00.000Z","version":1}
+work refuseLiveLock []
+RunInProgress Another ari run (pid <pid>, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work | Wait for it, or run 'ari run --report' to follow it | 
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+RunInProgress Another ari run (pid <pid>, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work | Wait for it, or run 'ari run --report' to follow it | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":2147483647,"host":"elsewhere","start":null,"processSpace":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]
+ok null
+work readRunLock []
+ok {"branch":"ari/integration","host":"elsewhere","pid":2147483647,"processSpace":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","root":"<dir>/work","run":"old","start":null,"startedAt":"2026-01-05T12:00:00.000Z","version":1}
+work refuseLiveLock []
+RunInProgress Another ari run (pid 2147483647, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work on host elsewhere | If no ari run is running on elsewhere, delete <dir>/work/.git/ari/run/lock.json | 
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+RunInProgress Another ari run (pid 2147483647, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work on host elsewhere | If no ari run is running on elsewhere, delete <dir>/work/.git/ari/run/lock.json | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":2147483647,"host":"elsewhere","start":null}]
+ok null
+work readRunLock []
+ok {"branch":"ari/integration","host":"elsewhere","pid":2147483647,"processSpace":null,"root":"<dir>/work","run":"old","start":null,"startedAt":"2026-01-05T12:00:00.000Z","version":1}
+work refuseLiveLock []
+RunInProgress Another ari run (pid 2147483647, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work on host elsewhere | If no ari run is running on elsewhere, delete <dir>/work/.git/ari/run/lock.json | 
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+RunInProgress Another ari run (pid 2147483647, started 2026-01-05T12:00:00.000Z) is running tasks from <dir>/work on host elsewhere | If no ari run is running on elsewhere, delete <dir>/work/.git/ari/run/lock.json | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":7,"host":"<host>","start":null,"processSpace":"0f3e2a1b-raw-boot-id"}]
+ok null
+work readRunLock []
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: processSpace must be null or a sha256 digest of 64 lowercase hex digits | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work refuseLiveLock []
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: processSpace must be null or a sha256 digest of 64 lowercase hex digits | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: processSpace must be null or a sha256 digest of 64 lowercase hex digits | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":7,"host":"<host>","start":null,"processSpace":7}]
+ok null
+work readRunLock []
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: processSpace must be a string or null | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work refuseLiveLock []
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: processSpace must be a string or null | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: processSpace must be a string or null | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":7,"host":"<host>","start":null,"processSpace":"bBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbBbB"}]
+ok null
+work readRunLock []
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: processSpace must be null or a sha256 digest of 64 lowercase hex digits | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work refuseLiveLock []
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: processSpace must be null or a sha256 digest of 64 lowercase hex digits | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: processSpace must be null or a sha256 digest of 64 lowercase hex digits | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":7,"host":"<host>","start":null,"new":1}]
+ok null
+work readRunLock []
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: lock has unknown key "new"; expected version, run, pid, host, processSpace, start, root, branch, startedAt | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work refuseLiveLock []
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: lock has unknown key "new"; expected version, run, pid, host, processSpace, start, root, branch, startedAt | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: lock has unknown key "new"; expected version, run, pid, host, processSpace, start, root, branch, startedAt | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",{"version":1,"run":"old","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z","pid":0,"host":"<host>","start":null}]
+ok null
+work readRunLock []
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: pid must be a positive integer | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work refuseLiveLock []
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: pid must be a positive integer | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: pid must be a positive integer | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json",""]
+ok null
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: <dir>/work/.git/ari/run/lock.json is not valid JSON | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json","{"]
+ok null
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: <dir>/work/.git/ari/run/lock.json is not valid JSON | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json","[]"]
+ok null
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: lock must be an object | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work releaseRunLock ["new"]
+ok null
+work put [".git/ari/run/lock.json","{\"version\":2}"]
+ok null
+work takeRunLock [{"run":"new","pid":"<pid>","start":"<start>","root":"<dir>/work","branch":"ari/integration","startedAt":"2026-01-05T12:00:00.000Z"}]
+Exit Invalid run lock <dir>/work/.git/ari/run/lock.json: version 2 is not supported | Delete <dir>/work/.git/ari/run/lock.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work releaseRunLock ["new"]
+ok null
+work files [".git/ari"]
+ok ["run/ 755","run/lock.json 644 {\"version\":2}","run/locks/ 755"]

@@ -170,7 +170,7 @@ test "agent: of two variables with one name ari passes the last one on" {
     }
 }
 
-test "agent: an agent never starts before a person trusts the commands of the repository" {
+test "agent: nothing is written down and nothing starts when nobody trusts the program" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-trust")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -180,9 +180,6 @@ test "agent: an agent never starts before a person trusts the commands of the re
         let paths = run_paths_under(t.path(), t.path())
         let fields = LaunchFields { stage: "implement", agent: "stand-in", model: .None, command: [], attempts: 0, cwd: t.path().clone() }
         let recorder = task_recorder(run_ledger(paths, CASE_RUN, CASE_TASK), fields, .None)
-        assert refused(try run_agent_process(agent, "x", o, mut recorder)).message.starts_with("Cannot start the agent \"stand-in\"")
-        assert refused(try run_held_agent(agent, "x", o, mut recorder) { _ => .Ok(()) }).message.starts_with("Cannot start the agent \"stand-in\"")
-        assert recorder.n.is_none() && !exists_at(ran) && !turns_file_exists(paths, CASE_RUN)
         let p = agent_program(agent, "x", o)?
         let own = clikit.fault("Untrusted", "Nobody trusts it", "")
         assert refused(try run_trusted_process(p, mut recorder) { _ => fail own.clone() }).tag == "Untrusted"

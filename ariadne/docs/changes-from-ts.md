@@ -60,6 +60,11 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | The result of Claude with a `subtype` named like such a property gives a line without `status`, which no later ari can read | the status is `error`, as for every other unknown `subtype` | the turn would be missing from the totals |
 | A number from 2^64 on, or an exit code beyond 2^53 - 1, may stand in a line of a turns file | the line is passed over, like every line that ari does not know | counts are 64-bit integers; ari writes no such number |
 | A ledger entry with a number from 2^53 - 1 on makes ari count for ever when it names the next one | refused: `The ledger entry <name> has a number that nothing can follow` | a double cannot count any further there, so no name is ever free |
+| A file that a commit of the branch lists and whose content is missing in the repository is read as an empty one | refused: `git cat-file --batch could not read <object> in <directory>` | an empty configuration or an empty record is another answer than the real one |
+| `.ari/config.json is not valid JSON (JSON Parse error: ..)` for a file on the branch | the words of Blood's parser, as in "Files" | see there |
+| A worker starts with the options of Bun that ari itself was started with | it starts with the words of ari alone | the program is ari itself, there is no Bun |
+| When the start time of a new worker cannot be read, ari says that the worker could not start, and the worker goes on | ari stops that worker and says what it could not read | nobody would know of a worker that goes on |
+| A signal while a command of the configuration runs kills it at once | it is told to end and has two seconds before it is killed | the same as for every other command that ari starts |
 
 ## Patterns
 

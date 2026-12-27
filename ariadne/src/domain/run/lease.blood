@@ -1,0 +1,189 @@
+namespace ariadne
+
+/// The form of a lease.
+priv const LEASE_VERSION: u64 = 1
+priv const LEASE_KEYS: [str; 20] = [
+    "version", "task", "run", "worktree", "branch", "fork", "state", "reason", "action", "pid", "start", "agent", "commit", "tip", "step", "updated", "unavailableRuns",
+    "skippedRuns", "interrupted", "interruptedRuns",
+]
+priv const LEASE_AGENT_KEYS: [str; 7] = ["pid", "pgid", "start", "since", "exited", "history", "lastFailureAt"]
+priv const PERSON_ACTION_KEYS: [str; 2] = ["cwd", "command"]
+
+/// What the run made of a task.
+@derive(Copy, std.Eq, std.Show)
+priv enum LeaseState {
+    Creating,
+    Running,
+    Waiting,
+    Blocked,
+    Unavailable,
+    Integration,
+    Leftover,
+    Skipped,
+}
+
+priv const LEASE_STATES: [(str, LeaseState); 8] = [
+    ("creating", .Creating), ("running", .Running), ("waiting", .Waiting), ("blocked", .Blocked), ("unavailable", .Unavailable), ("integration", .Integration), ("leftover", .Leftover),
+    ("skipped", .Skipped),
+]
+
+/// Where the integration of a task stands.
+@derive(Copy, std.Eq, std.Show)
+priv enum LeaseStep {
+    Commit,
+    Rebase,
+    Conflict,
+    Verify,
+    Swap,
+}
+
+priv const LEASE_STEPS: [(str, LeaseStep); 5] = [("commit", .Commit), ("rebase", .Rebase), ("conflict", .Conflict), ("verify", .Verify), ("swap", .Swap)]
+
+/// `PersonAction`: a command that a person has to run, and where.
+@derive(std.Eq, std.Show)
+priv struct PersonAction {
+    cwd: str
+    command: str
+}
+
+/// `LeaseAgent`: the agent that works on the task, or did last.
+@derive(std.Eq, std.Show)
+priv struct LeaseAgent {
+    pid: u64
+    pgid: u64
+    start: Option<str>
+    since: str
+    exited: bool
+    /// How many events the history of the record had when it started.
+    history: Option<u64> = .None
+    last_failure_at: Option<str> = .None
+}
+
+/// `Lease`: which run has a task, in which worktree and on which branch, and how far it is.
+@derive(std.Eq, std.Show)
+priv struct Lease {
+    task: str
+    run: str
+    worktree: str
+    branch: str
+    /// The commit that the branch of the task started from.
+    fork: str
+    state: LeaseState
+    reason: Option<str> = .None
+    action: Option<PersonAction> = .None
+    /// The ari that wrote it.
+    pid: u64
+    start: Option<str>
+    agent: Option<LeaseAgent> = .None
+    commit: Option<str> = .None
+    tip: Option<str> = .None
+    step: Option<LeaseStep> = .None
+    updated: str
+    unavailable_runs: u64 = 0
+    skipped_runs: u64 = 0
+    interrupted: bool = false
+    interrupted_runs: u64 = 0
+}
+
+/// `parseLease`: the lease `v` out of the file `file`.
+priv fn parse_lease(v: std.json.Value, file: str) -> Lease fails { clikit.Fault } {
+    with_validation("run lease $file", state_file_hint(file), try read_lease_value(v))?
+}
+
+/// `stateHint`: what a person does about a broken file of a run.
+priv fn state_file_hint(path: str) -> str {
+    "Delete $path if no ari run is running; the next run rebuilds what it can from the worktrees and branches"
+}
+
+/// Fails unless the member `version` of `raw` is `known`.
+priv fn require_version(raw: std.json.Value, known: u64) fails { ValidationError } {
+    let version = read_positive_integer(field(raw, "version"), "version")?
+    if version != known { fail invalid("version $version is not supported") }
+}
+
+priv fn read_lease_value(v: std.json.Value) -> Lease fails { ValidationError } {
+    let raw = read_object(.Some(v), "lease", LEASE_KEYS)?
+    require_version(raw, LEASE_VERSION)?
+    let action = read_nullable(field(raw, "action"), "action", read_person_action)?
+    let agent = read_nullable(field(raw, "agent"), "agent", read_lease_agent)?
+    let branch = read_string(field(raw, "branch"), "branch")?
+    let commit = read_nullable_string(field(raw, "commit"), "commit")?
+    let fork = read_string(field(raw, "fork"), "fork")?
+    let interrupted = read_optional(field(raw, "interrupted"), false) { own => read_boolean(own, "interrupted")? }?
+    let interrupted_runs = read_optional(field(raw, "interruptedRuns"), 0u64) { own => read_non_negative_integer(own, "interruptedRuns")? }?
+    let pid = read_positive_integer(field(raw, "pid"), "pid")?
+    let reason = read_nullable_string(field(raw, "reason"), "reason")?
+    let run = read_string(field(raw, "run"), "run")?
+    let skipped_runs = read_optional(field(raw, "skippedRuns"), 0u64) { own => read_non_negative_integer(own, "skippedRuns")? }?
+    let start = read_nullable_string(field(raw, "start"), "start")?
+    let state = read_enum(LEASE_STATES, field(raw, "state"), "state")?
+    let step = read_nullable(field(raw, "step"), "step") { own, path => read_enum(LEASE_STEPS, own, path)? }?
+    let task = read_string(field(raw, "task"), "task")?
+    let tip = read_nullable_string(field(raw, "tip"), "tip")?
+    let unavailable_runs = read_non_negative_integer(field(raw, "unavailableRuns"), "unavailableRuns")?
+    let updated = read_string(field(raw, "updated"), "updated")?
+    let worktree = read_string(field(raw, "worktree"), "worktree")?
+    Lease { task, run, worktree, branch, fork, state, reason, action, pid, start, agent, commit, tip, step, updated, unavailable_runs, skipped_runs, interrupted, interrupted_runs }
+}
+
+/// `readAction`.
+priv fn read_person_action(v: Option<view std.json.Value>, path: str) -> PersonAction fails { ValidationError } {
+    let raw = read_object(v, path, PERSON_ACTION_KEYS)?
+    let command = read_string(field(raw, "command"), child_path(path, "command"))?
+    PersonAction { cwd: read_string(field(raw, "cwd"), child_path(path, "cwd"))?, command }
+}
+
+priv fn read_lease_agent(v: Option<view std.json.Value>, path: str) -> LeaseAgent fails { ValidationError } {
+    let raw = read_object(v, path, LEASE_AGENT_KEYS)?
+    let exited = read_boolean(field(raw, "exited"), child_path(path, "exited"))?
+    let history: Option<u64> = if is_missing(field(raw, "history")) { .None } else { .Some(read_non_negative_integer(field(raw, "history"), child_path(path, "history"))?) }
+    let last_failure_at: Option<str> = if is_missing(field(raw, "lastFailureAt")) { .None } else { read_nullable_string(field(raw, "lastFailureAt"), child_path(path, "lastFailureAt"))? }
+    let pgid = read_positive_integer(field(raw, "pgid"), child_path(path, "pgid"))?
+    let pid = read_positive_integer(field(raw, "pid"), child_path(path, "pid"))?
+    let since = read_string(field(raw, "since"), child_path(path, "since"))?
+    LeaseAgent { pid, pgid, start: read_nullable_string(field(raw, "start"), child_path(path, "start"))?, since, exited, history, last_failure_at }
+}
+
+/// `lease` as its file holds it. A count of zero and an interruption that was none are left out, so that
+/// an older ari can read the file.
+priv fn lease_json(lease: Lease) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [
+        ("version", count_json(LEASE_VERSION)),
+        ("task", clikit.str_json(lease.task)),
+        ("run", clikit.str_json(lease.run)),
+        ("worktree", clikit.str_json(lease.worktree)),
+        ("branch", clikit.str_json(lease.branch)),
+        ("fork", clikit.str_json(lease.fork)),
+        ("state", clikit.str_json(name_of(LEASE_STATES, lease.state))),
+        ("reason", clikit.opt_json(lease.reason)),
+        ("action", if lease.action is .Some(action) { person_action_json(action) } else { std.json.Value.Null }),
+        ("pid", count_json(lease.pid)),
+        ("start", clikit.opt_json(lease.start)),
+        ("agent", if lease.agent is .Some(agent) { lease_agent_json(agent) } else { std.json.Value.Null }),
+        ("commit", clikit.opt_json(lease.commit)),
+        ("tip", clikit.opt_json(lease.tip)),
+        ("step", if lease.step is .Some(step) { clikit.str_json(name_of(LEASE_STEPS, step)) } else { std.json.Value.Null }),
+        ("updated", clikit.str_json(lease.updated)),
+        ("unavailableRuns", count_json(lease.unavailable_runs)),
+    ]
+    if lease.skipped_runs > 0 { out.push(("skippedRuns", count_json(lease.skipped_runs))) }
+    if lease.interrupted { out.push(("interrupted", std.json.Value.Bool(true))) }
+    if lease.interrupted_runs > 0 { out.push(("interruptedRuns", count_json(lease.interrupted_runs))) }
+    js_object(move out)
+}
+
+priv fn person_action_json(action: PersonAction) -> std.json.Value {
+    js_object([("cwd", clikit.str_json(action.cwd)), ("command", clikit.str_json(action.command))])
+}
+
+priv fn lease_agent_json(agent: LeaseAgent) -> std.json.Value {
+    js_object([
+        ("pid", count_json(agent.pid)),
+        ("pgid", count_json(agent.pgid)),
+        ("start", clikit.opt_json(agent.start)),
+        ("since", clikit.str_json(agent.since)),
+        ("exited", std.json.Value.Bool(agent.exited)),
+        ("history", optional_count_json(agent.history)),
+        ("lastFailureAt", clikit.opt_json(agent.last_failure_at)),
+    ])
+}
