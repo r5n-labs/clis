@@ -2,7 +2,9 @@ namespace ariadne
 
 /// What an agent writes to the standard input of `ari hook`: the name of the file, and its bytes as hexadecimal digits
 /// or as text.
-priv const HOOK_INPUTS: [(str, str); 13] = [
+priv const HOOK_INPUTS: [(str, str); 15] = [
+    ("gone", "{\"cwd\":\"gone/deep\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"../../.ari/config.json\"}}"),
+    ("nowhere", "{\"cwd\":\"gone\",\"tool_input\":{}}"),
     ("denied", "{\"cwd\":\"<dir>/work\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"rm .ari/config.json\"}}"),
     ("allowed", "{\"cwd\":\"<dir>/work\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls\"}}"),
     ("placeless", "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\".ari/config.json\"}}"),
@@ -14,7 +16,8 @@ priv const HOOK_INPUTS: [(str, str); 13] = [
     ("lines", "\n{\"cwd\":\"<dir>/work\",\r\n\"tool_input\":{\"command\":\"echo a\\necho b >.ari/b\"}}\n\n"),
     ("array", "[{\"cwd\":\"<dir>/work\"}]"), ("twice", "{\"cwd\":\"/\",\"cwd\":\"<dir>/work\",\"tool_input\":{}}"),
 ]
-priv const HOOK_RUNS: [(str, str, str); 27] = [
+priv const HOOK_RUNS: [(str, str, str); 30] = [
+    ("claude", "before-edit", "gone"), ("claude", "before-shell", "nowhere"), ("claude", "session-start", "nowhere"),
     ("claude", "before-shell", "denied"), ("claude", "before-shell", "allowed"), ("codex", "before-shell", "denied"), ("gemini", "before-shell", "denied"), ("gemini", "before-shell", "allowed"),
     ("cursor", "before-shell", "allowed"), ("copilot", "before-shell", "allowed"), ("claude", "before-edit", "placeless"), ("claude", "before-edit", "below"), ("gemini", "before-edit", "below"),
     ("claude", "session-start", "start"), ("gemini", "session-start", "start"), ("cursor", "session-start", "start"), ("claude", "before-shell", "empty"), ("claude", "session-start", "empty"),

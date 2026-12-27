@@ -87,7 +87,6 @@ priv fn react(input: HookInput, workspace: ActiveWorkspace, mut warnings: Vec<st
 
 /// `toolEvent`: writes into the journal of the active task what the agent changed or ran.
 priv fn note_tool(input: HookInput, workspace: ActiveWorkspace) needs { Store } fails { clikit.Fault } {
-    if workspace.task.is_none() { return }
     let known = KnownPlaces {}
     let root = known_place(mut known, workspace.root)
     let paths: Vec<str> = []

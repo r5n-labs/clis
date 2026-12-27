@@ -104,6 +104,7 @@ priv const STOP_STEPS: str = r#"
 ["put","src/app.ts","b\n"]
 ["hook","claude","stop",{"cwd":"<root>/src"}]
 ["hook","codex","stop",{"cwd":"<root>"}]
+["put","src/app.ts","files that no stop has seen before the gate\n"]
 ["done"]
 ["hook","claude","stop",{"cwd":"<root>"}]
 ["put","src/app.ts","c\n"]
@@ -142,6 +143,40 @@ priv const STOP_STEPS: str = r#"
 ["resolveTask","add-the-feature","JSON",false]
 ["hook","claude","stop",{"cwd":"<root>"}]
 ["done"]
+["hook","claude","stop",{"cwd":"<root>"}]
+"#
+
+/// A stage that waits for a person stops no agent, but one whose check failed does, and so do other files than those
+/// that the person has to look at.
+priv const WAIT_STEPS: str = r#"
+["put",".ari/packs/patient.yaml","name: patient\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: approval }\n"]
+["sh","echo a >src/app.ts; git add -A; git commit -qm files"]
+["begun","Add the feature","add-the-feature",{"pack":"patient","budget":{"attempts":9},"checks":{"works":{"run":"test -f src/ready.txt"}}}]
+["put","src/app.ts","b\n"]
+["done"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["put","src/ready.txt","yes\n"]
+["done"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["put","src/app.ts","c\n"]
+["hook","codex","stop",{"cwd":"<root>"}]
+["put","src/app.ts","b\n"]
+["hook","codex","stop",{"cwd":"<root>"}]
+["addNote","The file is ready",false]
+["hook","claude","stop",{"cwd":"<root>"}]
+"#
+
+/// Two tasks with the same files: ari stopped the agent for the first one, and does it again for the second.
+priv const SECOND_TASK_STEPS: str = r#"
+["createTask","Keep going",{}]
+["contract","keep-going",{}]
+["readyTask","keep-going"]
+["begun","Ship it","ship-it",{}]
+["put","src/done.txt","done\n"]
+["hook","claude","stop",{"cwd":"<root>"}]
+["done"]
+["begin","keep-going"]
+["hook","claude","stop",{"cwd":"<root>"}]
 ["hook","claude","stop",{"cwd":"<root>"}]
 "#
 
@@ -259,7 +294,7 @@ test "event: a stop, a tool and a compaction change what TypeScript changes" {
         let t = std.r#test.TempDir.with_prefix("ariadne-reactions")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        let stories: [(str, str); 3] = [("stop", STOP_STEPS), ("tool", TOOL_STEPS), ("sleep", SLEEP_STEPS)]
+        let stories: [(str, str); 5] = [("stop", STOP_STEPS), ("wait", WAIT_STEPS), ("second task", SECOND_TASK_STEPS), ("tool", TOOL_STEPS), ("sleep", SLEEP_STEPS)]
         for (title, story) in stories { assert_same_tasks(mut r, title, dir, task_steps_of("$HOME_STEPS$story")?, .Kept)? }
         close_recording(r)?
     }
