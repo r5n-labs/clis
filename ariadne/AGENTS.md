@@ -725,7 +725,7 @@ priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_t
 - **The setup check runs before every session.** It starts no process, reads at most 16 files, and none of more than 256 KiB. What it cannot read it names in `unreadable`; a failure of one check does not stop the others, and only the end of an interrupted wait leaves `run_setup_probes`.
 - The text of the skill, the manifest and the list of directories have the same bytes in both versions. Change `USER_SKILL_TEXT` here and in TypeScript together, as long as both are published: ari takes any other text for an old skill.
 - A skill of ari 0.7 may stand behind a link. `skill_place` tells whether it belongs to this agent alone. A caller skips a `Foreign` one that has a receipt and names it in its report, and removes the directory only when the skill is `InPlace`.
-- The tests are stories for `assert_same_managed`, whose steps `setupActs` in `scripts/reference-setup.ts` and `setup_step` know. The step `with` runs another one with one more variable. Stories that need `homedir()` run once more in a process whose `HOME` is the home of the story, because Bun reads it only at its start.
+- The tests are stories for `assert_same_managed`, whose steps `setupActs` in `scripts/reference-setup.ts` and `setup_step` know. The step `with` runs another one with one more variable, and `show` reads a file: a story lists its files only at its end, so what a later step writes over needs a `show` first. Stories that need `homedir()` run once more in a process whose `HOME` is the home of the story, because Bun reads it only at its start.
 
 ## Updates
 
