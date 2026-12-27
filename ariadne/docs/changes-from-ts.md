@@ -103,7 +103,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| `ari install` in a terminal draws a line in front of everything, frames around the state, the plan and the result, and coloured signs in front of messages, all on stdout | each part stands below its title on plain lines, and messages are plain lines, with `warning:` and `hint:` in front of those about a problem; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
+| `ari install` in a terminal draws a line in front of everything, frames around the state, the plan and the result, and coloured signs in front of messages, all on stdout | each part stands below its title on plain lines, and messages are plain lines, with `warning:` or `error:` in front of those about a problem and their other lines beside that word; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
 | A moving sign says `Looking at this repository`, `Writing <file>` and `Checking the installation` | only what was done is said, a line for each target after it was written | each of these takes less than a second, and lines that stay are what a person needs when a run stops |
 | The question for the name of a model does not take a name that starts with `-`, and says so below the field | it says so and asks again | `clikit` checks an answer after it was given |
 
@@ -182,7 +182,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| `ari --interactive` puts its name into a coloured box, the suggestions into a frame, and draws a line in front of everything, all on stdout | the name, the suggestions as the help shows them, and the good-bye are plain lines on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what the commands answer |
+| `ari --interactive` puts its name into a coloured box, the suggestions into a frame, and draws a line in front of everything, all on stdout | the name, the suggestions as the help shows them but broken between words where the terminal is too narrow, and the good-bye are plain lines on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what the commands answer |
 
 Its lists look like those of the browser below.
 
@@ -190,7 +190,7 @@ Its lists look like those of the browser below.
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
-| The browser draws a line in front of everything, a frame around the text of an entry or a snapshot, and coloured signs in front of messages, all on stdout | the text stands below its title on plain lines, whose long ones the terminal breaks, and messages are plain lines, with `warning:` and `hint:` in front of those about a failure; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
+| The browser draws a line in front of everything, a frame around the text of an entry or a snapshot, and coloured signs in front of messages, all on stdout | the text stands below its title on plain lines, whose long ones break between words, and messages are plain lines, with `warning:` and `hint:` in front of those about a failure; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
 | A list shows the hint of the choice under the pointer | the hint of every choice stands beside its label, and a label with a hint is cut to half of the terminal | `clikit` draws every list like this; without the cut a long entry would leave no room for its hint |
 | A choice that cannot be picked is dimmed, and says why only where ari has a hint for it | without a hint it says `not available` | `clikit` tells it in words, because not every terminal dims |
 

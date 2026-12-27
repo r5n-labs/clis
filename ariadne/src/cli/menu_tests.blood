@@ -8,6 +8,8 @@ priv const MENU_SCRIPTS: [str; 9] = [
     "[\"More\",\"memory\",null,\"memory\",\"Exit\",\"Back\",\"Exit\"]", "[\"nothing of it\"]",
 ]
 priv const THROWN_MENUS: u64 = 60
+/// What stands behind the answer of a command, where TypeScript draws its frame.
+priv const EMPTY_LINE: str = "{\"say\":\"\"}"
 
 /// Those of the commands of ari that `names` name, with what stands below them.
 priv fn commands_of(names: [str]) -> Vec<clikit.CommandDoc> {
@@ -28,7 +30,7 @@ priv fn menu_line(root: str, commands: [clikit.CommandDoc], script: std.json.Val
             let (from, to) = (lines.find_index({ line => is_question_line(line) }) ?? 0, lines.len())
             while to > from && !is_question_line(lines[to - 1]) { to -= 1 }
             let seen: Vec<std.json.Value> = []
-            for line in lines[from..to] { seen.push(parse_js(line) ?? .Null) }
+            for line in lines[from..to] { if line != EMPTY_LINE { seen.push(parse_js(line) ?? .Null) } }
             let written = clikit.captured(0)
             compact_json(js_object([("code", count_json(code.to_u64())), ("err", clikit.str_json(written.err)), ("out", clikit.str_json(written.out)), ("seen", js_list(seen))]))
         }
