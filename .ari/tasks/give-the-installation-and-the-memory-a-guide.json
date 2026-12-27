@@ -3,7 +3,115 @@
   "attempts": 0,
   "base": "8d4977421c895db6b03a64abfae8841785c4c7f2",
   "contractHash": "f864a9ac951837b57d681b92f19a98735a14f1cab39779aadf83bb9db0afbe40",
-  "evidence": [],
+  "evidence": [
+    {
+      "at": "2026-12-27T21:45:58.555Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "3 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "grep -q 'src/services/install/AGENTS.md' ariadne/AGENTS.md && grep -q 'src/services/knowledge/AGENTS.md' ariadne/AGENTS.md && grep -q '^## The plan of an installation' ariadne/src/services/install/AGENTS.md && grep -q '^## Sleep' ariadne/src/services/knowledge/AGENTS.md",
+              "durationMs": 28,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "for name in install_managed_file detect_install_state plan_install execute_plan run_install run_user_install run_uninstall allow_agents check_receipts build_context supersede_entry apply_proposal restore_snapshot memory_request Unfinished; do grep -q \"$name\" ariadne/AGENTS.md || { echo \"$name is missing\"; exit 1; }; done",
+              "durationMs": 116,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "names",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            },
+            {
+              "command": "bun test tools/scripts/blood-docs.test.ts",
+              "durationMs": 127,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "links",
+              "ok": true,
+              "outputSha256": "31c5253f6e8005e5256ab0267886afc19f5d72c708ca84000e06c53ff1d9a240",
+              "outputTail": "bun test v1.5.0 (9749a871a)\n\n 45 pass\n 0 fail\n 76 expect() calls\nRan 45 tests across 1 file. [95.00ms]",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "3 of 3 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 539,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "84ceeda0f992c3dc36f691ae3518d86d46e6b7c6bb9626b491ab8ddfa0ddda00",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1051 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 1706,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "a3ca04c695ccd8c703da464d19813543c177623466ecfe6a44e37ead806c37a2",
+              "outputTail": "packages/ariadne/tests/hooks/approve-dialog.test.ts:74:1 lint/style/useTestHooksInOrder ━━━━━━━━━━━━\n\n  i beforeEach is out of order compared to afterAll.\n  \n    72 │ afterAll(() => shared.dispose());\n    73 │ \n  > 74 │ beforeEach(() => {\n       │ ^^^^^^^^^^^^^^^^^^\n  > 75 │   process.env.HOME = join(shared.parent, \"home\");\n  > 76 │   writeAgentPermission(\"touch-id\", null);\n  > 77 │ });\n       │ ^^\n    78 │ \n    79 │ afterEach(() => {\n  \n  i afterAll is declared here but executes after beforeEach.\n  \n    70 │ });\n    71 │ \n  > 72 │ afterAll(() => shared.dispose());\n       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    73 │ \n    74 │ beforeEach(() => {\n  \n  i Reorder the lifecycle hooks to appear in the order they execute: beforeAll/before, beforeEach, afterEach, afterAll/after.\n  \n\nChecked 1179 files in 1480ms. No fixes applied.\nFound 1 info.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "4 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "903 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/fence.test.ts": "6487891fbf132205e7d8cea6dce0babe48e072cd69aeb82251ff64b600aa2d71",
+        "ariadne/scripts/own-home.test.ts": "e5f96e65d0319c4ce8de2f8bbdb9cf8b19348f05e20c375f880b72990628b5b1",
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/upgrade-test.ts": "93b4bc0d4b54646327bf1726a6d13a5994459756a80676dcee76ca0e84d5d773",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf",
+        "tools/scripts/blood-docs.test.ts": "3709fefa069e61cecc0ba89fbbad7c6e1106ae3441a6fef32dff3dfdbaf86ed6"
+      },
+      "treeHash": "b9c6b1ff183009552fbd5e44fee6b8ffeed0fd0a"
+    }
+  ],
   "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
@@ -26,10 +134,21 @@
       "detail": "8d4977421c895db6b03a64abfae8841785c4c7f2",
       "stage": null,
       "type": "started"
+    },
+    {
+      "at": "2026-12-27T21:45:58.555Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "give-the-installation-and-the-memory-a-guide",
-  "journalStats": null,
+  "journalStats": {
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 106565103843682
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {
@@ -946,7 +1065,7 @@
     "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
     "ariadne/scripts/upgrade-test.ts": "93b4bc0d4b54646327bf1726a6d13a5994459756a80676dcee76ca0e84d5d773",
     "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf",
-    "tools/scripts/blood-docs.test.ts": "d720a4b458ede673fc96d0a024aba21215688e0e0a4c09468ae60ced32f2cfeb"
+    "tools/scripts/blood-docs.test.ts": "3709fefa069e61cecc0ba89fbbad7c6e1106ae3441a6fef32dff3dfdbaf86ed6"
   },
-  "status": "active"
+  "status": "done"
 }
