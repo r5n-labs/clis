@@ -82,6 +82,8 @@ priv fn compare_program_calls() needs { Seated } fails { clikit.Fault, std.sys.I
         let roots: Vec<str> = []
         for side in ["blood", "typescript"] {
             let root = std.path.join(dir, "$side/work")
+            // The steps have the directory beside the project as their home, and Git guesses no author on every machine.
+            put("$dir/$side/.gitconfig", FIXTURE_CONFIG)?
             build_fixture(root, "git init -q; mkdir .ari; echo '{}' >.ari/config.json; git add -A; git commit -qm first")?
             let steps = kinds_steps()
             steps.append_move(planned_task("sdlc"))
