@@ -1,0 +1,173 @@
+namespace ariadne
+
+priv const WAITING_FOR_NAME: str = "waits"
+priv const NO_CODE: str = "none"
+
+/// `text` with the code of each candidate as the kind and the subject that it stands for.
+priv fn with_named_codes(text: Option<str>, all: [Candidate]) -> std.json.Value {
+    let .Some(given) = text else { return .Null }
+    let out = given.clone()
+    for candidate in all {
+        let item = item_of(candidate)
+        if item.code is .Some(code) { out = out.replace(code, "<${name_of(ITEM_KINDS, item.kind)} ${item.task.clone() ?? item.worktree.clone()}>") }
+    }
+    clikit.str_json(out)
+}
+
+priv fn verdict_json(id: str, verdict: Verdict) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [("id", clikit.str_json(id)), ("kind", clikit.str_json(name_of(DECISION_KINDS, verdict_kind(verdict))))]
+    match verdict {
+        .Stage { by } => { members.push(("by", clikit.str_json(by))) },
+        .Answer { text } => { members.push(("answer", clikit.str_json(text))) },
+        .Contract { reason, onto } => {
+            members.push(("reason", clikit.str_json(reason)))
+            if onto is .Some(name) { members.push(("onto", clikit.str_json(name))) }
+        },
+    }
+    js_object(members)
+}
+
+/// The view that the code of `candidate` stands for. It fails when the code is not that of the view.
+priv fn proven_view(candidate: Candidate, all: [Candidate]) -> std.json.Value fails { clikit.Fault } {
+    let item = item_of(candidate)
+    let .Some(code) = item.code else { return .Null }
+    let view: std.json.Value = match candidate {
+        .Trust(own) => js_object([("configSha256", clikit.str_json(own.status.sha256)), ("kind", clikit.str_json("config")), ("v", count_json(VIEW_VERSION))]),
+        .Task(own) => {
+            let by: Option<str> = .None
+            for other in all {
+                if other is .Task(stage) && stage.item.kind is .Stage && stage.item.task == item.task && stage.decision.verdict is .Stage { by: name } && !name.is_empty() { by = .Some(name.clone()) }
+            }
+            candidate_view(Classified { held: own.held.clone(), stage: item_stage(own.held)?, by }, own)
+        },
+    }
+    if item_code(view) != code { fail plain_fault("Another view of ${name_of(ITEM_KINDS, item.kind)} ${item.task.clone() ?? ""}") }
+    view
+}
+
+priv fn told_candidate(candidate: Candidate, all: [Candidate]) -> std.json.Value fails { clikit.Fault } {
+    let item = item_of(candidate)
+    let proposal: std.json.Value = if item.proposal is .Some(own) { texts_object([("author", name_of(PROPOSAL_AUTHORS, own.author)), ("proposedAt", own.proposed_at.clone())]) } else { .Null }
+    let shown = js_object([
+        ("acceptable", .Bool(item.acceptable)), ("code", if item.code.is_some() { clikit.str_json(WAITING_FOR_NAME) } else { .Null }), ("command", with_named_codes(item.command, all)),
+        ("kind", clikit.str_json(name_of(ITEM_KINDS, item.kind))), ("lines", texts_json(item.lines)), ("needs", if item.needs is .Some(need) { clikit.str_json(name_of(ITEM_NEEDS, need)) } else { .Null }),
+        ("proposal", proposal), ("reason", clikit.opt_json(item.reason)), ("source", clikit.str_json(if item.proposal.is_some() { "proposal" } else { "state" })),
+        ("stage", clikit.opt_json(item.stage)), ("task", clikit.opt_json(item.task)), ("worktree", clikit.str_json(item.worktree)),
+    ])
+    let (after, decision, worktrees): (std.json.Value, std.json.Value, std.json.Value) = match candidate {
+        .Task(own) => (.Bool(own.after_contract), verdict_json(own.decision.id, own.decision.verdict), .Null),
+        .Trust(own) => (.Null, .Null, texts_json(own.worktrees)),
+    }
+    js_object([("afterContract", after), ("decision", decision), ("item", shown), ("view", proven_view(candidate, all)?), ("worktrees", worktrees)])
+}
+
+priv fn told_inbox(inbox: Inbox) -> std.json.Value fails { clikit.Fault } {
+    let all: Vec<std.json.Value> = []
+    for candidate in inbox.candidates { all.push(told_candidate(candidate, inbox.candidates)?) }
+    js_object([("candidates", js_list(all)), ("command", with_named_codes(inbox.command, inbox.candidates)), ("warnings", worded_warnings(inbox.warnings))])
+}
+
+priv fn worded_warnings(warnings: [str]) -> std.json.Value {
+    let out: Vec<str> = []
+    for warning in warnings { out.push(without_json_words(warning)) }
+    texts_json(out)
+}
+
+priv fn told_choice(choice: Choice, all: [Choice]) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [("follows", .Bool(follows_contract(choice, all))), ("kind", clikit.str_json(name_of(ITEM_KINDS, choice_kind(choice)))), ("root", clikit.str_json(choice_root(choice)))]
+    match choice {
+        .Task(own) => {
+            let author: std.json.Value = if own.author is .Some(name) { clikit.str_json(name_of(PROPOSAL_AUTHORS, name)) } else { .Null }
+            members.append_move([
+                ("afterContract", .Bool(own.after_contract)), ("author", author), ("coded", .Bool(own.code.is_some())), ("decision", verdict_json(own.decision.id, own.decision.verdict)),
+                ("stage", clikit.opt_json(own.stage)),
+            ])
+        },
+        .Trust(own) => { members.append_move([("afterContract", .Null), ("author", .Null), ("coded", .Bool(own.code.is_some())), ("decision", .Null), ("stage", .Null)]) },
+    }
+    js_object(members)
+}
+
+priv fn told_holder(found: Holder) -> std.json.Value {
+    let held: std.json.Value = .Null
+    if found.held is .Some(own) {
+        let proposals: Vec<(str, std.json.Value)> = []
+        if own.proposals.answer is .Some(answer) { proposals.push(("answer", proposal_shown(answer))) }
+        if own.proposals.contract is .Some(contract) { proposals.push(("contract", proposal_shown(contract))) }
+        held = js_list([clikit.str_json(own.holder), clikit.str_json(own.state.root), clikit.str_json(name_of(TASK_STATUSES, own.state.stored.task.record.status)), js_object(proposals)])
+    }
+    js_object([("held", held), ("warnings", worded_warnings(found.warnings))])
+}
+
+priv fn accepted(candidates: [Candidate], codes: [str]) -> Vec<std.json.Value> fails { clikit.Fault } {
+    let found = candidates_with(candidates, codes)?
+    require_complete(found)?
+    let out: Vec<std.json.Value> = []
+    for own in found {
+        let item = item_of(own)
+        out.push(js_list([clikit.str_json(name_of(ITEM_KINDS, item.kind)), clikit.opt_json(item.task)]))
+    }
+    out
+}
+
+/// Files a proposal for `task` that names the state in which the task is now.
+priv fn propose_now(root: str, task: str, given: std.json.Value) needs { Workflow } fails { clikit.Fault } {
+    let known = try read_task_record(root, task)
+    let basis = if known is .Ok(record) { proposal_basis(record) } else { ProposalBasis { history_length: 0, last_event_at: .None } }
+    let onto: Option<str> = if given.get_view("onto") is .Some(name) { .Some((name.as_str() ?? "").clone()) } else { .None }
+    let suggestion: Suggestion = if member_text(given, "kind") == "answer" { .Answer { text: member_text(given, "answer") } } else { .Contract { reason: member_text(given, "reason"), onto } }
+    let _ = write_proposal(root, DecisionProposal { task: task.clone(), worktree: root.clone(), author: called(PROPOSAL_AUTHORS, member_text(given, "author")), suggestion, basis, proposed_at: iso_now() })?
+}
+
+/// The steps of `inboxActs` in `scripts/reference-inbox.ts`. The step `inbox` also fails when the list that a person reads differs, which it does only with a default branch.
+priv fn inbox_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
+    match name {
+        "accept" => {
+            let candidates = collect_inbox(root)?.candidates
+            let codes: Vec<str> = []
+            for pick in items_of(args[0]) {
+                let at = pick.as_u64() ?? 0
+                codes.push(if pick.as_str() is .Some(word) { word.clone() } else if at < candidates.len() { item_of(candidates[at]).code.clone() ?? NO_CODE.clone() } else { NO_CODE.clone() })
+            }
+            let several: Vec<Candidate> = []
+            for _ in 0..if args.len > 1 { args[1].as_u64() ?? 1 } else { 1 } { several.append_move(candidates.clone()) }
+            match (try accepted(several, codes)) {
+                .Ok(out) => .Some(js_list(out.clone())),
+                .Err(f) => fail clikit.Fault { message: with_named_codes(.Some(f.message.clone()), candidates).as_str() ?? "", ..f.clone() },
+            }
+        },
+        "choiceOf" => .Some(told_choice(.Task(choice_of(root, pending_decision_of(args[0]))?), [])),
+        "choose" => {
+            let candidates = collect_inbox(root)?.candidates
+            let picked: Vec<Choice> = []
+            for pick in items_of(args[0]) {
+                let words = items_of(pick)
+                let at = words[0].as_u64() ?? 0
+                if at >= candidates.len() { fail plain_fault("No such candidate") }
+                picked.push(chosen(candidates[at], if words[1].as_str() is .Some(text) { .Some(text.clone()) } else { .None }))
+            }
+            let ordered = in_recording_order(picked)
+            require_contracts(ordered)?
+            let out: Vec<std.json.Value> = []
+            for choice in ordered { out.push(told_choice(choice, ordered)) }
+            .Some(js_list(out))
+        },
+        "holder" => .Some(told_holder(find_holding(root, text_at(args, 0))?)),
+        "inbox" => {
+            let told_all = told_inbox(collect_inbox(root)?)?
+            if compact_json(told_inbox(listed_inbox(root)?)?) != compact_json(told_all) { fail plain_fault("The list differs from the inbox") }
+            .Some(told_all)
+        },
+        "proposed" => {
+            propose_now(root, text_at(args, 0), args[1])?
+            .None
+        },
+        _ => {
+            let .Some(held) = find_holding(root, text_at(args, 0))?.held else { return .Some(clikit.str_json("no holder")) }
+            let text = member_text(args[2], "text")
+            let onto: Option<str> = if args[2].get_view("onto") is .Some(own) { .Some((own.as_str() ?? "").clone()) } else { .None }
+            let suggestion: Suggestion = if text_at(args, 1) == "answer" { .Answer { text } } else { .Contract { reason: text, onto } }
+            .Some(clikit.opt_json(proposal_refusal(held, suggestion)?))
+        },
+    }
+}

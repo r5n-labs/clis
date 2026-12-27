@@ -221,6 +221,7 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 |------------|-------|--------|
 | `Skipped the proposal file <name>: JSON Parse error: <words>` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
 | A signal while the proposal of a recorded decision is put away ends ari at once | ari says that it was interrupted and ends with the code of the signal; the decision stands, and its proposal shows as stale | a failed clean-up is only a warning, but an interruption must not be taken for one |
+| The list of what waits for a person holds every blocked task | a question of a task that is done on the default branch (`refs/remotes/origin/HEAD`) is left out; `ari approve <id> --answer` still answers it, and when ari cannot tell, the question is shown | the branch of a merged task keeps its last state, so a clone with several working trees went on asking what nobody has to answer |
 
 ## Presence
 
