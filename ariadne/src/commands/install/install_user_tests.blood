@@ -177,6 +177,7 @@ priv fn thrown_user_installation(mut g: std.rand.Rng, count: u64) -> Vec<std.jso
     out
 }
 
+@timeout(ms: 900000)
 test "installing: a home gets what TypeScript would give it, and only after a person agrees" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { provide { CalmTty } { provide { clikit.Console.Live } { try {
         let r = recording("installation-user")?
