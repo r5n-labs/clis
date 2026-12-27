@@ -1,0 +1,141 @@
+namespace ariadne
+
+priv const PLANNED: str = "design-it"
+priv const PLAN_PATH: str = ".ari/designs/design-it.md"
+priv const NEXT_PLAN_PATH: str = ".ari/designs/design-it.next.md"
+/// The ids of the first snapshots of a story, whose clock stands still.
+priv const SAVE_IDS: [str; 6] = ["20260105T100000000Z", "20260105T100000000Z-2", "20260105T100000000Z-3", "20260105T100000000Z-4", "20260105T100000000Z-5", "20260105T100000000Z-6"]
+priv const DROP_SNAPSHOTS: str = "rm -rf .ari/designs .git/ari/snapshots docs"
+priv const TWO_DESIGNS: str = "name: two-designs\nstages:\n  - name: write\n    instruction: Write {id}.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.md\", minBytes: 1 }\n      - { kind: artifact, path: \".ari/designs/{id}.next.md\", minBytes: 1 }\n"
+priv const WRITE_UP: str = "name: write-up\nstages:\n  - name: write\n    instruction: Write {id}.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.md\", minBytes: 1 }\n      - { kind: artifact, path: \"docs/{id}.md\", minBytes: 1 }\n      - { kind: artifact, path: \"docs/{id}\\u001B[2K.md\", minBytes: 1 }\n"
+/// Two stages that ask for the same file.
+priv const ONE_DESIGN: str = "name: one-design\nstages:\n  - name: write\n    instruction: Write {id}.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.md\", minBytes: 1 }\n  - name: check\n    instruction: Check {id}.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.md\", minBytes: 9 }\n"
+
+/// Steps that make `design-it` with the pack `pack` the active task.
+priv fn planned_task(pack: str) -> Vec<std.json.Value> {
+    let members: Vec<(str, std.json.Value)> = []
+    for (name, value) in contract_members("Design it", ["src/**"], "The change is done") { members.push((name.clone(), if name == "pack" { clikit.str_json(pack) } else { copied(value) })) }
+    context_task(PLANNED, contract_of(members, "Goal.\n"), record_with(PLANNED) { record => record.clone() })
+}
+
+/// Writes the rights of the history and of its entries into the project.
+priv fn rights_step() -> std.json.Value {
+    told(["sh", "mkdir -p docs; ls -ld .git/ari/snapshots | cut -c1-10 >docs/rights.txt; ls -l .git/ari/snapshots | tail -n +2 | cut -c1-10 | sort -u >>docs/rights.txt"])
+}
+
+priv fn design_step(path: str, version: str) -> std.json.Value {
+    told(["put", path.clone(), "# Design\n\n$version\n\nThe design says what the change does and why.\n"])
+}
+
+priv fn save_step() -> std.json.Value {
+    step("saveSnapshot", [js_object([])])
+}
+
+priv fn restored_step(id: str, dry_run: bool) -> std.json.Value {
+    step("restoreSnapshot", [clikit.str_json(id), .Bool(dry_run)])
+}
+
+priv fn beside_step(id: str, path: str, text: Option<str>) -> std.json.Value {
+    step("restoreBeside", [clikit.str_json(id), clikit.str_json(path), clikit.opt_json(text)])
+}
+
+/// A step that changes `from` to `to` in the entry `id` of the history with `sed`.
+priv fn tampered(id: str, from: str, to: str) -> std.json.Value {
+    told(["sh", "f=.git/ari/snapshots/$id.json; sed 's|$from|$to|' \"$$f\" >edited; cat edited >\"$$f\"; rm edited"])
+}
+
+priv fn listing_steps() -> Vec<std.json.Value> {
+    [step("listSnapshots", [.Null]), told(["listSnapshots", PLANNED]), told(["listSnapshots", "elsewhere"]), told(["listSnapshots", "../x"])]
+}
+
+/// What the tests of TypeScript check of saving, listing and showing.
+priv fn save_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = [save_step(), step("saveSnapshot", [texts_object([("task", "ghost")])]), step("saveSnapshot", [texts_object([("task", "../x")])]), told(["showSnapshot", SAVE_IDS[0]]), told(["showSnapshot", "../x"]), restored_step(SAVE_IDS[0], false)]
+    story.append_move(listing_steps())
+    story.push(plain_entry("design-rule", .Constraint, "Designs name the options they weighed."))
+    story.append_move(planned_task("sdlc"))
+    story.append_move([
+        save_step(), save_step(), design_step(PLAN_PATH, "v1"), step("saveSnapshot", [texts_object([("reason", "Before the review")])]), save_step(), told(["showSnapshot", SAVE_IDS[0]]), told(["showSnapshot", SAVE_IDS[1]]), design_step(PLAN_PATH, "v2"), save_step(), design_step(PLAN_PATH, "v1"),
+        step("saveSnapshot", [texts_object([("trigger", "approve"), ("task", PLANNED)])]), save_step(), told(["readLedger"]), journal_step(PLANNED, shell_line(PLANNED, FIRST_TIME, "echo 1")), save_step(),
+        told(["put", ".ari/tasks/$PLANNED.json", record_with(PLANNED) { record => TaskRecord { notes: [Note { at: FIRST_TIME, text: "The loader is the risk", promoted: false }], ..record.clone() } }]), save_step(), save_step(),
+        told(["put", ".git/ari/snapshots/20200101T000000000Z.json", "{ not json"]), told(["put", ".git/ari/snapshots/20200102T000000000Z.json", "{\"version\":1}"]), told(["put", ".git/ari/snapshots/notes.txt", "x"]), told(["put", ".git/ari/snapshots/other.json", "{}"]),
+        told(["sh", "cp .git/ari/snapshots/${SAVE_IDS[0]}.json .git/ari/snapshots/20200103T000000000Z.json; cp .git/ari/snapshots/${SAVE_IDS[0]}.json .git/ari/outside.json"]), told(["showSnapshot", "other"]), told(["showSnapshot", "../outside"]), restored_step("../outside", false),
+        told(["put", ".ari/tasks/$PLANNED.json", record_with(PLANNED) { record => TaskRecord { notes: [Note { at: FIRST_TIME, text: "The loader is the risk", promoted: true }], ..record.clone() } }]), save_step(), save_step(), told(["sh", "echo >>.ari/tasks/$PLANNED.md"]), save_step(), save_step(),
+        told(["put", ".ari/tasks/$PLANNED.json", record_with(PLANNED) { record => TaskRecord { status: .Blocked, ..record.clone() } }]), save_step(), save_step(), told(["put", ".ari/tasks/$PLANNED.json", record_with(PLANNED) { record => TaskRecord { stage: 1, ..record.clone() } }]), save_step(), save_step(),
+        told(["put", ".ari/tasks/$PLANNED.json", failed_record(PLANNED, [failed_gate(.Checks, "1 check failed", ["works exited with 1"], ["OUTPUT that no snapshot may hold"])])]), save_step(), save_step(),
+    ])
+    story.append_move(listing_steps())
+    story.append_move([told(["showSnapshot", "20200101T000000000Z"]), told(["showSnapshot", "20200102T000000000Z"]), told(["showSnapshot", "20200103T000000000Z"]), told(["showSnapshot", "20200104T000000000Z"]), restored_step("20200103T000000000Z", false)])
+    story
+}
+
+/// What they check of how many are kept, of artifacts that cannot be kept and of snapshots nobody asked for.
+priv fn kept_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = [told(["put", ".ari/config.json", "{\"snapshots\":{\"keep\":2}}"])]
+    story.append_move(planned_task("sdlc"))
+    for i in 1..5 { story.append_move([told(["at", "2026-01-05T10:00:0$i.000Z"]), design_step(PLAN_PATH, "v$i"), save_step()]) }
+    let last = "20260105T100005000Z"
+    story.append_move([told(["put", ".ari/config.json", "{\"snapshots\":{\"keep\":1}}"]), told(["at", "2026-01-05T10:00:05.000Z"]), design_step(PLAN_PATH, "v5"), rights_step(), told(["sh", "chmod 755 .git/ari/snapshots"]), save_step(), rights_step(), restored_step(last, false), design_step(PLAN_PATH, "v6"), restored_step(last, false), design_step(PLAN_PATH, "v7"), restored_step(last, false)])
+    story.append_move(listing_steps())
+    story.append_move([
+        told(["snapshotAutomatically", PLANNED, "pre-compact"]), told(["snapshotAutomatically", PLANNED, "stage"]), told(["snapshotAutomatically", "ghost", "stage"]), told(["put", ".ari/config.json", "{\"snapshots\":{\"auto\":false}}"]), design_step(PLAN_PATH, "v7"), told(["snapshotAutomatically", PLANNED, "approve"]),
+        told(["put", ".ari/config.json", "{\"snapshots\":7}"]), told(["snapshotAutomatically", PLANNED, "approve"]), save_step(), told(["put", ".ari/config.json", "{}"]), told(["put", ".git/ari/snapshots/20200101T000000000Z.json", "{"]), told(["snapshotAutomatically", PLANNED, "approve"]),
+        told(["put", ".ari/packs/write-up.yaml", WRITE_UP]),
+    ])
+    story.append_move(planned_task("write-up"))
+    story.append_move([
+        told(["put", "docs/$PLANNED.md", "docs v1\n"]), told(["sh", "mkdir -p \"docs/$PLANNED$$(printf '\\033')[2K.md\""]), save_step(), told(["snapshotAutomatically", PLANNED, "stage"]), told(["remove", PLAN_PATH]), told(["put", "docs/outside.md", "OUTSIDE\n"]), told(["link", LINK_TARGET, PLAN_PATH]), save_step(),
+        told(["sh", "rm $PLAN_PATH; mv .ari/designs docs/designs; ln -s ../docs/designs .ari/designs; echo x >docs/designs/$PLANNED.md"]), save_step(), told(["sh", "rm .ari/designs; mkdir .ari/designs; head -c 1048576 /dev/zero | tr '\\0' a >docs/$PLANNED.md"]), save_step(), told(["sh", "echo >>docs/$PLANNED.md"]), save_step(),
+        told(["put", ".ari/packs/write-up.yaml", "name: ["]), save_step(), told(["remove", ".ari/packs/write-up.yaml"]), save_step(), told(["snapshotAutomatically", PLANNED, "stage"]),
+    ])
+    story
+}
+
+/// What they check of a restore.
+priv fn restored_plan_story() -> Vec<std.json.Value> {
+    let story = planned_task("sdlc")
+    story.append_move([
+        design_step(PLAN_PATH, "v1"), save_step(), restored_step(SAVE_IDS[0], false), design_step(PLAN_PATH, "v2"), restored_step(SAVE_IDS[0], true), restored_step(SAVE_IDS[0], false), restored_step(SAVE_IDS[0], false), restored_step(SAVE_IDS[1], false), told(["showSnapshot", SAVE_IDS[1]]), told(["remove", ".ari/designs"]), design_step(".ari/designs/other.md", "x"),
+        restored_step(SAVE_IDS[0], true), restored_step(SAVE_IDS[0], false), told(["showSnapshot", SAVE_IDS[2]]), step("listSnapshots", [.Null]), tampered(SAVE_IDS[1], "v2", "v9"), told(["showSnapshot", SAVE_IDS[1]]),
+        told(["sh", "printf '\\377\\376\\000A\\r\\n\\200' >$PLAN_PATH"]), save_step(), told(["showSnapshot", SAVE_IDS[3]]), design_step(PLAN_PATH, "v3"), restored_step(SAVE_IDS[3], false), restored_step(SAVE_IDS[0], false), told(["showSnapshot", SAVE_IDS[5]]),
+        beside_step(SAVE_IDS[0], PLAN_PATH, .Some("edited")), design_step(PLAN_PATH, "v4"), beside_step(SAVE_IDS[0], PLAN_PATH, .Some("edited")), design_step(PLAN_PATH, "v4"), beside_step(SAVE_IDS[0], PLAN_PATH, .Some("# Design\n\nv1\n\nThe design says what the change does and why.\n")), step("listSnapshots", [.Null]),
+        told(["remove", PLAN_PATH]), told(["put", "docs/outside.md", "OUTSIDE\n"]), told(["link", LINK_TARGET, PLAN_PATH]), restored_step(SAVE_IDS[0], false), restored_step(SAVE_IDS[0], true), told(["sh", "rm $PLAN_PATH; mkdir $PLAN_PATH"]), restored_step(SAVE_IDS[0], false),
+        told(["sh", "rm -r .ari/designs; mkdir docs/designs; ln -s ../docs/designs .ari/designs"]), restored_step(SAVE_IDS[0], false), told(["sh", "rm .ari/designs; mkdir .ari/designs"]), design_step(PLAN_PATH, "v5"),
+        told(["put", ".ari/tasks/$PLANNED.json", record_with(PLANNED) { record => TaskRecord { status: .Done, ..record.clone() } }]), restored_step(SAVE_IDS[0], false), told(["put", ".ari/tasks/$PLANNED.json", record_with(PLANNED) { record => record.clone() }]), told(["sh", "echo more >>.ari/tasks/$PLANNED.md"]), restored_step(SAVE_IDS[0], false),
+        told(["remove", ".ari/tasks/$PLANNED.md"]), restored_step(SAVE_IDS[0], false),
+    ])
+    story
+}
+
+/// What they check of entries that somebody changed, and of a restore of two designs that stops between them.
+priv fn tampered_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = [told(["put", ".ari/packs/two-designs.yaml", TWO_DESIGNS]), told(["put", ".ari/packs/write-up.yaml", WRITE_UP])]
+    story.append_move(planned_task("write-up"))
+    story.append_move([
+        design_step(PLAN_PATH, "v1"), told(["put", "docs/$PLANNED.md", "docs v1\n"]), save_step(), design_step(PLAN_PATH, "v2"), told(["put", "docs/$PLANNED.md", "docs v2\n"]), restored_step(SAVE_IDS[0], false), told(["put", ".ari/packs/write-up.yaml", WRITE_UP.replace("docs/{id}.md", "docs/{id}.txt")]), restored_step(SAVE_IDS[0], false),
+        told(["put", ".ari/packs/write-up.yaml", WRITE_UP.replace("docs/{id}.md", "docs/{id}.txt").replace(".ari/designs/{id}.md", ".ari/designs/x.md")]), restored_step(SAVE_IDS[0], false), told(["sh", DROP_SNAPSHOTS]),
+    ])
+    story.append_move(planned_task("two-designs"))
+    story.append_move([design_step(PLAN_PATH, "v1"), design_step(NEXT_PLAN_PATH, "next v1"), save_step(), design_step(PLAN_PATH, "v2"), design_step(NEXT_PLAN_PATH, "next v2"), told(["put", "docs/outside.md", "OUTSIDE\n"]), beside_step(SAVE_IDS[0], PLAN_PATH, .None), told(["remove", PLAN_PATH]), design_step(PLAN_PATH, "v2"), beside_step(SAVE_IDS[0], NEXT_PLAN_PATH, .None), told(["showSnapshot", SAVE_IDS[1]]), restored_step(SAVE_IDS[0], false), told(["remove", NEXT_PLAN_PATH]), restored_step(SAVE_IDS[0], false)])
+    for (from, to) in [("v1", "v9"), ("\"kind\": \"save\"", "\"kind\": \"restore\""), ("\"path\": \".ari/designs/$PLANNED.md\"", "\"path\": \"../escape.md\""), ("\"path\": \".ari/designs/$PLANNED.md\"", "\"path\": \"src/app.txt\""), ("Goal", "Gaol"), ("\"id\": \"${SAVE_IDS[0]}\"", "\"id\": \"20260105T100000009Z\"")] {
+        story.append_move([told(["sh", "cp .git/ari/snapshots/${SAVE_IDS[0]}.json kept"]), tampered(SAVE_IDS[0], from, to), told(["showSnapshot", SAVE_IDS[0]]), restored_step(SAVE_IDS[0], false), told(["listSnapshots", PLANNED]), told(["sh", "mv kept .git/ari/snapshots/${SAVE_IDS[0]}.json"])])
+    }
+    story.push(told(["put", ".ari/packs/one-design.yaml", ONE_DESIGN]))
+    story.append_move(planned_task("one-design"))
+    story.append_move([design_step(PLAN_PATH, "once"), save_step()])
+    story
+}
+
+test "snapshot: a plan is saved, listed and restored as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("snapshots")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-snapshot")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_snapshots(mut r, "saved", dir, save_story(), true)?
+        assert_same_snapshots(mut r, "kept", dir, kept_story(), true)?
+        assert_same_snapshots(mut r, "restored", dir, restored_plan_story(), true)?
+        assert_same_snapshots(mut r, "tampered", dir, tampered_story(), true)?
+        close_recording(r)?
+    }
+}

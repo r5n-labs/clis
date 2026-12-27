@@ -2,6 +2,10 @@ namespace ariadne
 
 priv const FIRST_LEDGER: str = "20260105T100000000Z"
 priv const HASH_SAMPLE: str = "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"
+/// Gives the file of `build-b` line ends that ari does not write.
+priv const OTHER_LINE_ENDS: str = "sed \"s/$$/$$(printf '\\r')/\" .ari/knowledge/build-b.md >b.md; mv b.md .ari/knowledge/build-b.md"
+/// Makes `build-c` an entry that ari never archives, in its file and in the ledger.
+priv const PROTECTED_NAME: str = "mv .ari/knowledge/build-c.md .ari/knowledge/claude.md; for f in .git/ari/sleep/*.json; do sed 's/\"build-c\"/\"claude\"/' $$f >l.json; cat l.json >$$f; done; rm l.json"
 
 /// Steps that look what an undo of `id` would do, and then do it.
 priv fn undo_steps(id: Option<str>) -> Vec<std.json.Value> {
@@ -81,9 +85,12 @@ priv fn restore_step(id: str) -> std.json.Value {
 /// Entries that become active again.
 priv fn restore_story() -> Vec<std.json.Value> {
     let story: Vec<std.json.Value> = [
-        dated_entry("build-a", .Fact, "2025-01-01", BUN_FACT), dated_entry("build-b", .Fact, "2025-02-01", SAME_FACT), told(["sh", "sed \"s/$$/$$(printf '\\r')/\" .ari/knowledge/build-b.md >b.md; mv b.md .ari/knowledge/build-b.md"]), told(["sleep"]), restore_step("build-b"), restore_step("build-b"), restore_step("missing"), restore_step("local:0123456789ab"), told(["sleep"]),
+        dated_entry("build-a", .Fact, "2025-01-01", BUN_FACT), dated_entry("build-b", .Fact, "2025-02-01", SAME_FACT), told(["sh", OTHER_LINE_ENDS]), told(["sleep"]), restore_step("build-b"), restore_step("build-b"), restore_step("missing"), restore_step("local:0123456789ab"), told(["sleep"]),
         told(["sh", "echo 'More.' >>.ari/knowledge/build-b.md"]), restore_step("build-b"), told(["sleep"]), plain_entry("runner-fact", .Fact, "The runners are macOS machines."), restore_step("runner-fact"), archive_step("runner-fact", "", false), restore_step("runner-fact"), old_entry("agents", "", "Agents run in worktrees."), restore_step("agents"), old_entry("old-fact", "build-a", "Old."), restore_step("old-fact"),
         told(["put", ".ari/knowledge/broken.md", NO_ENTRY]), restore_step("broken"), told(["put", "$LOCAL_PLACE/knowledge/0123456789ab.md", serialise_entry(KnowledgeEntry { id: "x", kind: .Fact, created: ENTRY_DATE, text: "Kept here.", status: .Archived, superseded_by: .Some("local:0123456789ac") })]), restore_step("local:0123456789ab"), restore_step("local:0123456789ab"), restore_step("local:nothing"),
+        told(["sh", DROP_MEMORY]), dated_entry("build-a", .Fact, "2025-01-01", BUN_FACT), dated_entry("build-b", .Fact, "2025-02-01", SAME_FACT), dated_entry("build-c", .Fact, "2025-02-01", SAME_FACT), told(["sh", OTHER_LINE_ENDS]), told(["sleep"]), restore_step("build-c"), restore_step("build-b"),
+        dated_entry("build-b", .Fact, "2025-02-01", SAME_FACT), told(["sleep"]), restore_step("build-b"), told(["sh", OTHER_LINE_ENDS]), told(["sleep"]), step("undoSleep", [.Null]), dated_entry("build-b", .Fact, "2025-02-01", SAME_FACT), archive_step("build-b", "build-a", false), restore_step("build-b"),
+        told(["sh", PROTECTED_NAME]), restore_step("claude"),
         told(["sh", DROP_MEMORY]), dated_entry("build-a", .Fact, "2025-01-01", BUN_FACT), told(["sh", "printf -- '---\\nkind: fact\\ncreated: \"2025-02-01\"\\n---\\nThe build uses Bun 1.4.\\n\\n ' >.ari/knowledge/build-b.md"]), told(["sleep"]), restore_step("build-b"),
         told(["sh", "printf -- '---\\nkind: fact\\nscope: [\"\\377/**\"]\\ncreated: \"2025-02-01\"\\n---\\nThe build uses Bun 1.4.\\n' >.ari/knowledge/build-c.md; cp .ari/knowledge/build-c.md .ari/knowledge/build-d.md"]), told(["sleep"]), told(["readLedger"]), restore_step("build-d"), told(["sleep"]), step("undoSleep", [.Null]), told(["sh", "cksum .ari/knowledge/build-c.md .ari/knowledge/build-d.md >.ari/knowledge/sums.txt"]),
         told(["put", ".ari/config.json", "{"]), restore_step("build-d"), restore_step("local:0123456789ab"), told(["put", ".ari/config.json", "{}"]), told(["remove", ".ari/config.json"]), restore_step("build-b"),
@@ -126,7 +133,7 @@ priv fn ledger_values() -> Vec<std.json.Value> {
 }
 
 test "sleep: what a pass or a proposal did is taken back as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
         let r = recording("undone")?
         let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
         defer std.r#test.TempDir.close_quiet(move t)

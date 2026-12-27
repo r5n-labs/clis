@@ -1,0 +1,61 @@
+namespace ariadne
+
+/// `text` with `to` in the place of `from`, which has to stand in it.
+priv fn edited_text(text: str, from: str, to: str) -> str {
+    assert text.contains(from)
+    text.replace(from, to)
+}
+
+/// Values that a file of the snapshot history may hold, and what is wrong with the others.
+priv fn snapshot_values() -> Vec<std.json.Value> {
+    let hash = repeated("a", 64)
+    let file = "{\"content\":\"foo\",\"encoding\":\"utf8\",\"sha256\":\"$hash\"}"
+    let head = "\"version\":1,\"id\":\"i\",\"at\":\"x\",\"task\":\"t\",\"pruned\":[\"p\"]"
+    let context = "{\"budget\":8000,\"estimatedTokens\":3,\"knowledge\":[\"k\"],\"sha256\":\"$hash\",\"text\":\"Context\"}"
+    let save = "{$head,\"kind\":\"save\",\"trigger\":\"stage\",\"reason\":null,\"contract\":{\"sha256\":\"$hash\",\"text\":\"C\"},\"record\":{\"pack\":\"basic\",\"stage\":0,\"stageName\":\"plan\",\"status\":\"active\"},\"artifacts\":[{\"path\":\"a/b.md\",\"file\":$file}],\"notes\":[{\"at\":\"n\",\"text\":\"N\",\"promoted\":true}],\"context\":$context}"
+    let restore = "{$head,\"kind\":\"restore\",\"restores\":\"h\",\"written\":[{\"path\":\"a/b.md\",\"before\":$file,\"sha256\":\"$hash\"},{\"path\":\"c\",\"before\":null,\"sha256\":\"$hash\"}]}"
+    let texts: Vec<str> = [save.clone(), restore.clone(), "[]", "null", "7", "{}", "\"save\""]
+    for (from, to) in [
+        ("\"version\":1", "\"version\":2"), ("\"version\":1", "\"version\":-1"), ("\"version\":1", "\"version\":\"1\""), ("\"version\":1,", ""), ("\"id\":\"i\"", "\"id\":7"), ("\"id\":\"i\",", ""), ("\"at\":\"x\"", "\"at\":null"), ("\"at\":\"x\",", ""), ("\"task\":\"t\"", "\"task\":[]"), ("\"task\":\"t\",", ""), ("\"pruned\":[\"p\"]", "\"pruned\":\"p\""),
+        ("\"pruned\":[\"p\"]", "\"pruned\":[1]"), ("\"pruned\":[\"p\"],", ""), ("\"kind\":\"save\"", "\"kind\":\"restore\""), ("\"kind\":\"save\"", "\"kind\":\"SAVE\""), ("\"kind\":\"save\",", ""), ("\"trigger\":\"stage\"", "\"trigger\":\"manual\""), ("\"trigger\":\"stage\"", "\"trigger\":\"approve\""), ("\"trigger\":\"stage\"", "\"trigger\":\"pre-compact\""),
+        ("\"trigger\":\"stage\"", "\"trigger\":\"whim\""), ("\"trigger\":\"stage\",", ""), ("\"trigger\":\"stage\"", "\"trigger\":\"stage\",\"restores\":\"h\""), ("\"trigger\":\"stage\"", "\"trigger\":\"stage\",\"other\":1"), ("\"reason\":null", "\"reason\":\"Because\""), ("\"reason\":null", "\"reason\":\"\""), ("\"reason\":null", "\"reason\":7"), ("\"reason\":null,", ""),
+        ("\"contract\":{", "\"contract\":{\"x\":1,"), ("\"text\":\"C\"", "\"text\":1"), (",\"text\":\"C\"", ""), ("\"contract\":{\"sha256\":\"a", "\"contract\":{\"sha256\":\"A"), ("\"contract\":{\"sha256\":\"aa", "\"contract\":{\"sha256\":\"a"), ("\"contract\":", "\"contract\":null,\"was\":"), ("\"pack\":\"basic\"", "\"pack\":null"), ("\"stage\":0", "\"stage\":0.5"), ("\"stage\":0", "\"stage\":-1"),
+        ("\"stage\":0", "\"stage\":99"), ("\"stage\":0,", ""), ("\"stageName\":\"plan\"", "\"stageName\":null"), ("\"stageName\":\"plan\"", "\"stageName\":1"), ("\"stageName\":\"plan\",", ""), ("\"status\":\"active\"", "\"status\":\"done\""), ("\"status\":\"active\"", "\"status\":\"lazy\""), ("\"status\":\"active\"", "\"status\":\"active\",\"x\":1"),
+        ("\"artifacts\":[", "\"artifacts\":[7,"), ("\"artifacts\":[{\"path\":\"a/b.md\",\"file\":$file}]", "\"artifacts\":[]"), ("\"artifacts\":", "\"artifacts\":{},\"was\":"), ("\"path\":\"a/b.md\"", "\"path\":\"\""), ("\"path\":\"a/b.md\"", "\"path\":\"/a\""), ("\"path\":\"a/b.md\"", "\"path\":\"a/../b\""), ("\"path\":\"a/b.md\"", "\"path\":\"..\""), ("\"path\":\"a/b.md\"", "\"path\":\"a/..b\""),
+        ("\"path\":\"a/b.md\"", "\"path\":\"./a//b/\""), ("\"path\":\"a/b.md\"", "\"path\":\"a\\\\b\""), ("\"path\":\"a/b.md\"", "\"path\":\"a\\u0000b\""), ("\"path\":\"a/b.md\"", "\"path\":\"\\u001b[2K\\n\""), ("\"path\":\"a/b.md\"", "\"path\":7"), ("\"path\":\"a/b.md\",", ""), ("\"path\":\"a/b.md\"", "\"path\":\"/a\",\"x\":1"), (",\"file\":$file", ""), ("\"file\":$file", "\"file\":null"),
+        ("\"path\":\"a/b.md\",\"file\":{", "\"path\":\"/a\",\"file\":{\"x\":1,"), ("\"encoding\":\"utf8\"", "\"encoding\":\"hex\""), ("\"content\":\"foo\",\"encoding\":\"utf8\"", "\"content\":\"/w==\",\"encoding\":\"base64\""), ("\"content\":\"foo\"", "\"content\":7"), ("\"content\":\"foo\",", ""), ("\"utf8\",\"sha256\":\"a", "\"utf8\",\"sha256\":\"g"),
+        ("\"notes\":[{", "\"notes\":[{\"x\":1,"), ("\"promoted\":true", "\"promoted\":1"), (",\"promoted\":true", ""), ("\"at\":\"n\"", "\"at\":1"), ("\"text\":\"N\"", "\"text\":null"), ("\"notes\":[", "\"notes\":[null,"), ("\"notes\":", "\"notes\":7,\"was\":"), ("\"budget\":8000", "\"budget\":1.5"), ("\"budget\":8000,", ""), ("\"estimatedTokens\":3", "\"estimatedTokens\":\"3\""),
+        ("\"knowledge\":[\"k\"]", "\"knowledge\":[null]"), ("\"knowledge\":[\"k\"]", "\"knowledge\":{}"), ("\"text\":\"Context\"", "\"text\":[]"), ("\"knowledge\":[\"k\"],\"sha256\":\"a", "\"knowledge\":[\"k\"],\"sha256\":\" "), ("\"context\":", "\"context\":[],\"was\":"), (",\"context\":$context", ""), ("\"context\":{", "\"context\":{\"x\":1,"),
+    ] { texts.push(edited_text(save, from, to)) }
+    for (from, to) in [
+        ("\"kind\":\"restore\"", "\"kind\":\"save\""), ("\"restores\":\"h\"", "\"restores\":7"), ("\"restores\":\"h\",", ""), ("\"restores\":\"h\"", "\"restores\":\"h\",\"reason\":null"), ("\"restores\":\"h\"", "\"restores\":\"h\",\"other\":null"), ("\"written\":[", "\"written\":[1,"), ("\"written\":", "\"written\":\"\",\"was\":"), ("\"before\":null,", ""), ("\"before\":null", "\"before\":7"),
+        ("\"before\":{", "\"before\":{\"x\":1,"), ("\"path\":\"c\"", "\"path\":\"../c\""), ("\"path\":\"c\"", "\"x\":1,\"path\":\"c\""), ("\"before\":null,\"sha256\":\"$hash\"", "\"before\":null,\"sha256\":\"\""), ("\"before\":null,\"sha256\":\"$hash\"", "\"before\":null"), ("\"before\":$file,\"sha256\":\"$hash\"", "\"before\":$file"),
+    ] { texts.push(edited_text(restore, from, to)) }
+    let out: Vec<std.json.Value> = []
+    for text in texts { out.push(step("parseSnapshotEntry", [parse_js(text) ?? std.json.Value.Null, clikit.str_json("/x/i.json"), clikit.str_json("Do this")])) }
+    out
+}
+
+test "snapshot: a kept file that is no base64 is refused, where TypeScript would write other bytes" {
+    provide { std.sys.Host } {
+        let entry = "{\"version\":1,\"id\":\"i\",\"at\":\"x\",\"task\":\"t\",\"pruned\":[],\"kind\":\"restore\",\"restores\":\"h\",\"written\":[{\"path\":\"a.md\",\"before\":{\"content\":\"CONTENT\",\"encoding\":\"base64\",\"sha256\":\"$HASH_SAMPLE\"},\"sha256\":\"$HASH_SAMPLE\"}]}"
+        for content in ["/w8", "_w8=", "/w 8=", "%", "/w8=="] {
+            let refusal = refused(try parse_snapshot_entry(parse_js(entry.replace("CONTENT", content))?, "/x/i.json", "Do this"))
+            if !refusal.message.ends_with("written[0].before.content must be base64") { std.sys.Stdio.eprintln("$content: ${refusal.message}") }
+            assert refusal.message.ends_with("written[0].before.content must be base64") && refusal.hint == "Do this"
+        }
+        let text = parse_snapshot_entry(parse_js(entry.replace("CONTENT", "Zm9v"))?, "/x/i.json", "Do this")?
+        assert text.work is .Restore { written, .. } && written[0].before is .Some(file) && file.bytes == std.bytes.of_str("foo")
+        assert compact_json(snapshot_entry_json(text)).contains("\"content\":\"foo\",\"encoding\":\"utf8\"")
+    }
+}
+
+test "snapshot: a file of the history is read or refused as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("snapshot-values")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-snapshot")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        assert_same_snapshots(mut r, "values", real_path(t.path())?, snapshot_values(), true)?
+        close_recording(r)?
+    }
+}

@@ -1,0 +1,59 @@
+namespace ariadne
+
+priv const SNAPSHOT_PLACES: [str; 6] = [".ari/designs", ".ari/tasks", "docs", ".git/ari/journal", ".git/ari/locks", ".git/ari/snapshots"]
+priv const LINK_TARGET: str = "../../docs/outside.md"
+
+/// An edit that somebody makes while ari restores: the file `path` gets the text `text`, or becomes a link.
+priv struct SnapshotEdit {
+    path: str
+    text: Option<str>
+}
+
+/// The time `at`, and `edit` as soon as anybody asks for the date: a restore does so once it has planned its
+/// writes.
+priv layer EditingClock(at: std.time.Timestamp, edit: SnapshotEdit): std.sys.Clock needs { std.sys.Clock, std.sys.Fs } {
+    fn now() -> u64 { std.sys.Clock.now() }
+    fn wall() -> std.time.Timestamp {
+        std.sys.Fs.remove(edit.path) ?? ()
+        if edit.text is .Some(text) { write_in_place(edit.path, text) ?? () } else { std.sys.Fs.symlink(LINK_TARGET, edit.path) ?? () }
+        at
+    }
+    fn zone_offset(t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { std.sys.Clock.zone_offset(t)? }
+    fn sleep(d: std.time.Duration) { std.sys.Clock.sleep(d) }
+}
+
+/// What Blood gives for the step `name` of the query `snapshots` in the project `root`: a step of its own, or
+/// one of the query `sleep`.
+priv fn snapshot_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Guard, Store } fails { clikit.Fault } {
+    let a = text_at(args, 0)
+    .Some(match name {
+        "listSnapshots" => snapshot_listing_json(list_snapshots(root, given_text(args, 0))?),
+        "parseSnapshotEntry" => snapshot_entry_json(parse_snapshot_entry(args[0], text_at(args, 1), text_at(args, 2))?),
+        "restoreBeside" => {
+            let edit = SnapshotEdit { path: join_path(root, text_at(args, 1)), text: given_text(args, 2) }
+            provide { EditingClock(std.sys.Clock.wall(), edit) } { restore_report_json(restore_snapshot(root, a, false)?) }
+        },
+        "restoreSnapshot" => restore_report_json(restore_snapshot(root, a, args.len > 1 && (args[1].as_bool() ?? false))?),
+        "saveSnapshot" => saved_snapshot_json(save_snapshot(root, snapshot_options_of(args[0]))?),
+        "showSnapshot" => snapshot_view_json(show_snapshot(root, a)?),
+        "snapshotAutomatically" => {
+            let done = snapshot_automatically(root, a, trigger_named(text_at(args, 1)))?
+            js_object([("id", clikit.opt_json(done.id)), ("warning", clikit.opt_json(done.warning))])
+        },
+        _ => return sleep_act(root, name, args)?,
+    })
+}
+
+priv fn trigger_named(name: str) -> SnapshotTrigger {
+    for (known, trigger) in SNAPSHOT_TRIGGERS { if known == name { return trigger } }
+    .Manual
+}
+
+priv fn snapshot_options_of(v: std.json.Value) -> SnapshotOptions {
+    SnapshotOptions { task: member_or_none(v, "task"), reason: member_or_none(v, "reason"), trigger: trigger_named(member_text(v, "trigger")) }
+}
+
+/// Runs `steps` of the query `snapshots`, as `assert_same_steps` does.
+priv fn assert_same_snapshots(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    assert_same_steps(mut r, title, dir, steps, kept, StepQuery { name: "snapshots", places: SNAPSHOT_PLACES.to_vec(), sorted: true })?
+}

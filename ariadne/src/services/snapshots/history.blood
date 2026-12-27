@@ -1,0 +1,119 @@
+namespace ariadne
+
+priv const SNAPSHOT_DIRECTORY: str = "snapshots"
+priv const SNAPSHOT_LOCK_FILE: str = "snapshots.lock"
+priv const SNAPSHOT_ENTRY_HINT: str = "Restore the file from a backup, or delete it to drop that entry from the snapshot history"
+
+/// An entry of the history that cannot be read, and why.
+@derive(std.Eq, std.Show)
+priv struct UnreadableSnapshot {
+    id: str
+    problem: str
+}
+
+/// The entries of the snapshot history, the oldest first.
+priv struct SnapshotHistory {
+    entries: Vec<SnapshotEntry> = []
+    unreadable: Vec<UnreadableSnapshot> = []
+}
+
+/// `snapshotDirectory`.
+priv fn snapshot_directory(state: str) -> str {
+    join_path(state, SNAPSHOT_DIRECTORY)
+}
+
+/// `entryPath` of the snapshots.
+priv fn snapshot_path(state: str, id: str) -> str {
+    join_path(snapshot_directory(state), "$id$ENTRY_EXTENSION")
+}
+
+/// `withSnapshotLock`: runs `use` while no other ari of this working tree changes the history.
+priv fn with_snapshot_lock<T>(state: str, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
+    with_lock(join_path(state, "$LOCK_DIRECTORY/$SNAPSHOT_LOCK_FILE"), "the snapshots", use)?
+}
+
+/// `writeSnapshotEntry`: writes down `work` for `task` at the time `at`, in a file that only the user can
+/// read.
+priv fn write_snapshot_entry(state: str, at: str, task: str, pruned: [str], work: SnapshotWork) -> SnapshotEntry needs { Store } fails { clikit.Fault } {
+    restrict_directory(snapshot_directory(state))?
+    let id = next_timestamp_id(at) { candidate => exists_at(snapshot_path(state, candidate)) }
+    let entry = SnapshotEntry { id: id.clone(), at: at.clone(), task: task.clone(), pruned: pruned.to_vec(), work: work.clone() }
+    write_exclusively(snapshot_path(state, id), std.bytes.of_str(stable_stringify(snapshot_entry_json(entry))), plain_fault("The snapshot entry $id already exists"), .Some(PRIVATE_FILE_MODE))?
+    entry
+}
+
+/// `readSnapshots`: the whole history. An entry that cannot be read is no failure.
+priv fn read_snapshots(state: str) -> SnapshotHistory needs { std.sys.Fs } fails { clikit.Fault } {
+    let out = SnapshotHistory {}
+    let ids: Vec<str> = []
+    for name in timestamped_files(snapshot_directory(state))? { ids.push(base_name(name, ENTRY_EXTENSION)) }
+    ids.sort_by { a, b => compare_timestamp_ids(a, b) }
+    for id in ids {
+        match (try read_snapshot_file(state, id)) {
+            .Ok(entry) => out.entries.push(entry),
+            .Err(f) => out.unreadable.push(UnreadableSnapshot { id: id.clone(), problem: f.message.clone() }),
+        }
+    }
+    out
+}
+
+/// `readSnapshot`: the entry `id`.
+priv fn read_snapshot(state: str, id: str) -> SnapshotEntry needs { std.sys.Fs } fails { clikit.Fault } {
+    if is_timestamp_id(id) && exists_at(snapshot_path(state, id)) { return read_snapshot_file(state, id)? }
+    let history = read_snapshots(state)?
+    let known: Vec<str> = []
+    for entry in history.entries { known.push(entry.id.clone()) }
+    for one in history.unreadable { known.push(one.id.clone()) }
+    fail exit_fault("The snapshot history has no entry \"$id\"", if known.is_empty() { "Run 'ari memory --snapshot' to save the first one" } else { "Known entries: ${std.text.join(known, ", ")}" })
+}
+
+/// `removeSnapshots`.
+priv fn remove_snapshots(state: str, ids: [str]) needs { std.sys.Fs } fails { clikit.Fault } {
+    for id in ids { remove_file(snapshot_path(state, id))? }
+}
+
+/// The entries of `task` in the history, the oldest first.
+priv fn snapshots_of_task(state: str, task: str) -> Vec<SnapshotEntry> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out = read_snapshots(state)?.entries
+    out.retain { entry => entry.task == task }
+    out
+}
+
+/// The oldest of `entries` that go when one more is written and `keep` of all `count` stay.
+priv fn surplus_snapshots(entries: [SnapshotEntry], count: u64, keep: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    let surplus = std.u64.saturating_sub(count + 1, keep)
+    for entry in entries { if out.len() < surplus { out.push(entry.id.clone()) } }
+    out
+}
+
+priv fn read_snapshot_file(state: str, id: str) -> SnapshotEntry needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = snapshot_path(state, id)
+    let text = read_file(path) catch { f => fail unreadable_snapshot(path, f.message) }
+    let value = parse_js(text) catch { e => fail unreadable_snapshot(path, e.format_in(std.bytes.of_str(text))) }
+    let entry = parse_snapshot_entry(value, path, SNAPSHOT_ENTRY_HINT)?
+    if entry.id != id { fail exit_fault("The snapshot entry $path declares the id \"${entry.id}\"", SNAPSHOT_ENTRY_HINT) }
+    entry
+}
+
+priv fn unreadable_snapshot(path: str, reason: str) -> clikit.Fault {
+    exit_fault("The snapshot entry $path cannot be read ($reason)", SNAPSHOT_ENTRY_HINT)
+}
+
+/// `integrityProblems`: what of `entry` is no longer as it was written down.
+priv fn integrity_problems(entry: SnapshotEntry) -> Vec<str> {
+    let out: Vec<str> = []
+    match entry.work {
+        .Restore { written, .. } => { for one in written { if one.before is .Some(file) { note_mismatch(mut out, one.path, file) } } },
+        .Save { plan, .. } => {
+            if hash_contract(plan.contract_text) != plan.contract_sha256 { out.push("the contract text does not match its SHA-256") }
+            for one in plan.artifacts { note_mismatch(mut out, one.path, one.file) }
+            if sha256_hex(std.bytes.of_str(plan.context.text)) != plan.context.sha256 { out.push("the context pack does not match its SHA-256") }
+        },
+    }
+    out
+}
+
+priv fn note_mismatch(mut out: Vec<str>, path: str, file: FileSnapshot) {
+    if sha256_hex(file.bytes) != file.sha256 { out.push("$path does not match its SHA-256") }
+}

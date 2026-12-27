@@ -1,0 +1,191 @@
+namespace ariadne
+
+/// The settings of Claude Code that name the directory of its memory.
+pub const MEMORY_SETTING: str = "autoMemoryDirectory"
+/// A file larger than this is not read when nobody asked for it.
+pub const SUGGEST_MAX_FILE_BYTES: u64 = 262_144
+priv const CLAUDE_PROJECTS_MAX_ENTRIES: u64 = 4096
+priv const CLAUDE_CONFIG_VARIABLE: str = "CLAUDE_CONFIG_DIR"
+priv const CLAUDE_PROJECT_NAME_VARIABLE: str = "CLAUDE_CODE_PROJECT_DIR_NAME"
+priv const PROJECT_NAME_MOST: u64 = 64
+/// Claude Code shortens a longer name and puts a hash behind it.
+priv const PROJECT_NAME_LIMIT: u64 = 200
+priv const CLAUDE_SETTINGS_FILE: str = "settings.json"
+priv const REPOSITORY_SETTINGS: [str; 2] = [".claude/settings.json", ".claude/settings.local.json"]
+
+/// How the memory of Claude Code was found.
+@derive(Copy, std.Eq, std.Show)
+priv enum MemoryVia {
+    Project,
+    /// By the first 200 characters of the name of the project.
+    ProjectPrefix,
+    ProjectDirName,
+    UserSetting,
+    From,
+}
+
+priv const MEMORY_VIAS: [(str, MemoryVia); 5] = [("project", .Project), ("project-prefix", .ProjectPrefix), ("project-dir-name", .ProjectDirName), ("user-setting", .UserSetting), ("from", .From)]
+
+/// Where the memory of Claude Code is, and where ari looked for it.
+@derive(std.Eq, std.Show)
+priv struct MemoryLocation {
+    directory: Option<str> = .None
+    via: Option<MemoryVia> = .None
+    /// Whether other projects may use the directory as well.
+    shared: bool = false
+    looked: Vec<str> = []
+    notes: Vec<str> = []
+}
+
+/// The working tree that asks for the memory of its repository.
+priv struct ImportContext {
+    root: str
+    /// The directory of the local entries of the clone.
+    local: str
+    main_checkout: str
+    /// What a directory that the user names is relative to.
+    cwd: str
+}
+
+/// `locateClaudeMemory`: the directory where Claude Code keeps its memory of the repository, or `from` when
+/// the user names one.
+priv fn locate_claude_memory(context: ImportContext, from: Option<str>) -> MemoryLocation needs { UserPlaces } fails { clikit.Fault } {
+    let out = MemoryLocation {}
+    if from is .Some(given) {
+        let _ = is_memory_at(mut out, resolve_path(context.cwd, given), .From, false)
+        return out
+    }
+    note_repository_settings(mut out.notes, context)
+    let config = claude_config_directory()?
+    if user_setting_directory(config, mut out.notes)? is .Some(path) { if is_memory_at(mut out, path, .UserSetting, true) { return out } }
+    if project_name_directory() is .Some(path) { if is_memory_at(mut out, path, .ProjectDirName, true) { return out } }
+    let name = encoded_project_name(context.main_checkout)
+    if is_memory_at(mut out, claude_memory_of(config, name), .Project, false) || name.len() <= PROJECT_NAME_LIMIT { return out }
+    let .Some(shortened) = project_with_prefix(config, name[..PROJECT_NAME_LIMIT]) else { return out }
+    let path = claude_memory_of(config, shortened)
+    if is_memory_at(mut out, path, .ProjectPrefix, true) {
+        out.notes.push("ari matched $path by the first $PROJECT_NAME_LIMIT characters of this repository's path; check that its files belong to this repository before you import them")
+    }
+    out
+}
+
+/// Notes that ari looked at `path`, and takes it when it is a directory.
+priv fn is_memory_at(mut out: MemoryLocation, path: str, via: MemoryVia, shared: bool) -> bool needs { std.sys.Fs } {
+    out.looked.push(path.clone())
+    if !is_directory_at(path) { return false }
+    out.directory = .Some(path.clone())
+    out.via = .Some(via)
+    out.shared = shared
+    true
+}
+
+/// `encodedProjectName`: `/[^A-Za-z0-9]/g` as `-`, once for each UTF-16 unit.
+priv fn encoded_project_name(path: str) -> str {
+    let out = std.text.with_capacity(path.len())
+    for i in 0..path.len() {
+        let b = path.byte(i)
+        if is_letter(b) || is_digit(b) { out.push(path[i..i + 1]) } else { for _ in 0..units_of_byte(b) { out.push("-") } }
+    }
+    out
+}
+
+/// `configDirectory`: like Claude Code, ari takes the variable as it is written.
+priv fn claude_config_directory() -> str needs { UserPlaces } fails { clikit.Fault } {
+    let configured: str = std.sys.Env.var(CLAUDE_CONFIG_VARIABLE) ?? ""
+    if configured.is_empty() { join_path(home_directory()?, CLAUDE_DIRECTORY) } else { configured }
+}
+
+priv fn claude_memory_of(config: str, project: str) -> str {
+    join_path(config, "projects/$project/memory")
+}
+
+/// `projectNameCandidate`: the directory for the name of the project that the environment gives, which counts
+/// only together with a directory for the configuration.
+priv fn project_name_directory() -> Option<str> needs { std.sys.Env } {
+    let configured: str = std.sys.Env.var(CLAUDE_CONFIG_VARIABLE) ?? ""
+    let name: str = std.sys.Env.var(CLAUDE_PROJECT_NAME_VARIABLE) ?? ""
+    if configured.is_empty() || !is_project_directory_name(name) { return .None }
+    .Some(claude_memory_of(configured, name))
+}
+
+/// `/^[A-Za-z0-9_-]{1,64}$/`.
+priv fn is_project_directory_name(name: str) -> bool {
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if !is_letter(b) && !is_digit(b) && b != '_' && b != '-' { return false }
+    }
+    !name.is_empty() && name.len() <= PROJECT_NAME_MOST
+}
+
+/// `userSettingDirectory`: the directory that the settings of the user name.
+priv fn user_setting_directory(config: str, mut notes: Vec<str>) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
+    let path = join_path(config, CLAUDE_SETTINGS_FILE)
+    let .Some(value) = memory_setting_in(path, mut notes) else { return .None }
+    if value.starts_with(SEPARATOR) { return .Some(value) }
+    if value.starts_with(HOME_PREFIX) { return .Some(join_path(home_directory()?, value[HOME_PREFIX.len()..].clone())) }
+    notes.push("$path sets $MEMORY_SETTING to a path that is neither absolute nor starts with ~/, so ari ignores it")
+    .None
+}
+
+/// `repositorySettingNotes`: says that ari does not follow a directory that the repository names, because
+/// anyone can write into a repository.
+priv fn note_repository_settings(mut notes: Vec<str>, context: ImportContext) needs { std.sys.Fs } {
+    let bases: Vec<str> = [context.root.clone()]
+    if context.main_checkout != context.root { bases.push(context.main_checkout.clone()) }
+    for base in bases {
+        for file in REPOSITORY_SETTINGS {
+            let path = join_path(base, file)
+            if memory_setting_in(path, mut notes).is_none() { continue }
+            notes.push("$path sets $MEMORY_SETTING; ari does not follow a directory that a repository names, so pass --from <dir> to read it")
+        }
+    }
+}
+
+/// `settingIn`: the directory in the settings file `path`. A file that ari cannot use is a note.
+priv fn memory_setting_in(path: str, mut notes: Vec<str>) -> Option<str> needs { std.sys.Fs } {
+    let .Some(text) = small_settings_text(path, mut notes) else { return .None }
+    let parsed = try parse_js(text)
+    if parsed is .Err(e) { notes.push("$path is not valid JSON (${e.format_in(std.bytes.of_str(text))}), so ari ignores it") }
+    let .Ok(value) = parsed else { return .None }
+    let named: str = if value.get_view(MEMORY_SETTING) is .Some(v) { v.as_str() ?? "" } else { "" }
+    if named.is_empty() { .None } else { .Some(named) }
+}
+
+/// `settingsText` of locate.ts.
+priv fn small_settings_text(path: str, mut notes: Vec<str>) -> Option<str> needs { std.sys.Fs } {
+    if !exists_at(path) { return .None }
+    let read = try small_file(path)
+    match read {
+        .Ok(.Small(text)) => .Some(text.clone()),
+        .Ok(.Large) => {
+            notes.push("$path is over $SUGGEST_MAX_FILE_BYTES bytes, so ari ignores it")
+            .None
+        },
+        .Ok(.NoFile) => .None,
+        .Err(f) => {
+            notes.push("$path cannot be read (${f.message}), so ari ignores it")
+            .None
+        },
+    }
+}
+
+priv enum SmallFile {
+    Small(str),
+    Large,
+    NoFile,
+}
+
+priv fn small_file(path: str) -> SmallFile needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(found) = target_at(path)? else { return .NoFile }
+    if !(found.kind is .File) { return .NoFile }
+    if found.len > SUGGEST_MAX_FILE_BYTES { return .Large }
+    .Small(read_file(path)?)
+}
+
+/// `prefixMatch`: the only project of Claude Code whose name starts with `prefix`.
+priv fn project_with_prefix(config: str, prefix: str) -> Option<str> needs { std.sys.Fs } {
+    let names: Vec<str> = names_in(join_path(config, "projects")) ?? []
+    if names.len() > CLAUDE_PROJECTS_MAX_ENTRIES { return .None }
+    names.retain { name => name.starts_with(prefix) }
+    if names.len() == 1 { .Some(names[0].clone()) } else { .None }
+}

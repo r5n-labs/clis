@@ -1,0 +1,184 @@
+namespace ariadne
+
+pub const IMPORT_LEDGER_VERSION: u64 = 1
+/// The agent whose memory ari imports.
+pub const IMPORT_SOURCE: str = "claude"
+priv const IMPORT_KIND: str = "import"
+priv const IMPORT_KINDS: [(str, bool); 2] = [(IMPORT_KIND, true), (UNDO_KIND, false)]
+priv const IMPORT_KEYS: [str; 11] = ["version", "id", "at", "kind", "source", "directory", "worktree", "proposal", "reason", "files", "created"]
+priv const IMPORT_UNDO_KEYS: [str; 7] = ["version", "id", "at", "kind", "undoes", "removed", "reopened"]
+
+/// Where an entry is kept.
+@derive(Copy, std.Eq, std.Show)
+priv enum ImportTier {
+    Committed,
+    Local,
+}
+
+priv const IMPORT_TIERS: [(str, ImportTier); 2] = [("committed", .Committed), ("local", .Local)]
+/// Whether a file became an entry.
+priv const IMPORT_DECISIONS: [(str, bool); 2] = [("imported", true), ("rejected", false)]
+priv const IMPORT_SOURCES: [(str, bool); 1] = [(IMPORT_SOURCE, true)]
+
+/// A memory that a proposal decided about.
+@derive(std.Eq, std.Show)
+priv struct ImportedFile {
+    name: str
+    sha256: str
+    imported: bool
+}
+
+/// An entry that an import wrote, from the memories with the hashes `from`.
+@derive(std.Eq, std.Show)
+priv struct ImportCreated {
+    id: str
+    tier: ImportTier
+    kind: KnowledgeKind
+    /// The hash of its file.
+    sha256: str
+    from: Vec<str>
+}
+
+/// An entry that an undo removed.
+@derive(std.Eq, std.Show)
+priv struct ImportRemoved {
+    id: str
+    tier: ImportTier
+    sha256: str
+}
+
+/// An import as the ledger holds it.
+@derive(std.Eq, std.Show)
+priv struct ImportEntry {
+    id: str
+    at: str
+    /// The directory of the memories, and the working tree in which they were imported.
+    directory: str
+    worktree: str
+    proposal: str
+    reason: Option<str>
+    files: Vec<ImportedFile>
+    created: Vec<ImportCreated>
+}
+
+/// An undo of the import `undoes`; the memories `reopened` can be imported again.
+@derive(std.Eq, std.Show)
+priv struct ImportUndo {
+    undoes: str
+    removed: Vec<ImportRemoved>
+    reopened: Vec<str>
+}
+
+/// What one file of the import ledger holds, `<local>/imports/<id>.json`.
+@derive(std.Eq, std.Show)
+priv enum ImportRecord {
+    Import(ImportEntry),
+    Undo { id: str, at: str, undo: ImportUndo },
+}
+
+priv fn import_record_id(record: ImportRecord) -> str {
+    match record {
+        .Import(entry) => entry.id.clone(),
+        .Undo { id, .. } => id.clone(),
+    }
+}
+
+priv fn import_created_json(created: [ImportCreated]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for one in created {
+        out.push(js_object([
+            ("from", texts_json(one.from)), ("id", clikit.str_json(one.id)), ("kind", clikit.str_json(name_of(KNOWLEDGE_KINDS, one.kind))), ("sha256", clikit.str_json(one.sha256)), ("tier", clikit.str_json(name_of(IMPORT_TIERS, one.tier))),
+        ]))
+    }
+    js_list(out)
+}
+
+/// The members of `undo`, in the order in which `ari memory --import --undo --json` writes them.
+priv fn import_undo_members(undo: ImportUndo) -> Vec<(str, std.json.Value)> {
+    let removed: Vec<std.json.Value> = []
+    for one in undo.removed { removed.push(js_object([("id", clikit.str_json(one.id)), ("sha256", clikit.str_json(one.sha256)), ("tier", clikit.str_json(name_of(IMPORT_TIERS, one.tier)))])) }
+    [("removed", js_list(removed)), ("reopened", texts_json(undo.reopened)), ("undoes", clikit.str_json(undo.undoes))]
+}
+
+/// `record` as its file holds it.
+priv fn import_record_json(record: ImportRecord) -> std.json.Value {
+    match record {
+        .Undo { id, at, undo } => {
+            let out: Vec<(str, std.json.Value)> = [("at", clikit.str_json(at)), ("id", clikit.str_json(id)), ("version", count_json(IMPORT_LEDGER_VERSION)), ("kind", clikit.str_json(UNDO_KIND))]
+            out.append_move(import_undo_members(undo))
+            js_object(out)
+        },
+        .Import(entry) => {
+            let files: Vec<std.json.Value> = []
+            for one in entry.files { files.push(js_object([("decision", clikit.str_json(name_of(IMPORT_DECISIONS, one.imported))), ("name", clikit.str_json(one.name)), ("sha256", clikit.str_json(one.sha256))])) }
+            js_object([
+                ("at", clikit.str_json(entry.at)), ("id", clikit.str_json(entry.id)), ("version", count_json(IMPORT_LEDGER_VERSION)), ("created", import_created_json(entry.created)), ("directory", clikit.str_json(entry.directory)),
+                ("files", js_list(files)), ("kind", clikit.str_json(IMPORT_KIND)), ("proposal", js_object([("sha256", clikit.str_json(entry.proposal))])), ("reason", clikit.opt_json(entry.reason)), ("source", clikit.str_json(IMPORT_SOURCE)),
+                ("worktree", clikit.str_json(entry.worktree)),
+            ])
+        },
+    }
+}
+
+/// `parseImportEntry`: what the file `file` of the import ledger holds. `hint` says what to do when it is no
+/// entry.
+priv fn parse_import_record(v: std.json.Value, file: str, hint: str) -> ImportRecord fails { clikit.Fault } {
+    with_validation("import ledger entry $file", hint, try read_import_record(.Some(v)))?
+}
+
+priv fn read_import_record(v: Option<view std.json.Value>) -> ImportRecord fails { ValidationError } {
+    let every: Vec<str> = IMPORT_KEYS.to_vec()
+    every.append_move(IMPORT_UNDO_KEYS[4..].to_vec())
+    let head = read_object(v, "entry", every)?
+    let version = read_non_negative_integer(field(head, "version"), "version")?
+    if version != IMPORT_LEDGER_VERSION { fail invalid("version $version is not supported") }
+    let imports = read_enum(IMPORT_KINDS, field(head, "kind"), "kind")?
+    let at = read_string(field(head, "at"), "at")?
+    let id = read_string(field(head, "id"), "id")?
+    if !imports { return .Undo { id, at, undo: read_import_undo(read_object(v, "entry", IMPORT_UNDO_KEYS)?)? } }
+    let raw = read_object(v, "entry", IMPORT_KEYS)?
+    let own = read_object(field(raw, "proposal"), "proposal", ["sha256"])?
+    let created = read_list(field(raw, "created"), "created", read_import_created)?
+    let directory = read_string(field(raw, "directory"), "directory")?
+    let files = read_list(field(raw, "files"), "files", read_imported_file)?
+    let proposal = read_memory_hash(field(own, "sha256"), "proposal.sha256")?
+    let reason = read_nullable_string(field(raw, "reason"), "reason")?
+    let _ = read_enum(IMPORT_SOURCES, field(raw, "source"), "source")?
+    .Import(ImportEntry { id, at, directory, worktree: read_string(field(raw, "worktree"), "worktree")?, proposal, reason, files, created })
+}
+
+priv fn read_import_undo(raw: std.json.Value) -> ImportUndo fails { ValidationError } {
+    let removed = read_list(field(raw, "removed"), "removed", read_import_removed)?
+    let reopened = read_list(field(raw, "reopened"), "reopened", read_memory_hash)?
+    ImportUndo { undoes: read_string(field(raw, "undoes"), "undoes")?, removed, reopened }
+}
+
+priv fn read_imported_file(v: Option<view std.json.Value>, path: str) -> ImportedFile fails { ValidationError } {
+    let raw = read_object(v, path, ["name", "sha256", "decision"])?
+    let imported = read_enum(IMPORT_DECISIONS, field(raw, "decision"), "$path.decision")?
+    let name = read_string(field(raw, "name"), "$path.name")?
+    ImportedFile { name, imported, sha256: read_memory_hash(field(raw, "sha256"), "$path.sha256")? }
+}
+
+priv fn read_import_created(v: Option<view std.json.Value>, path: str) -> ImportCreated fails { ValidationError } {
+    let raw = read_object(v, path, ["id", "tier", "kind", "sha256", "from"])?
+    let from = read_list(field(raw, "from"), "$path.from", read_memory_hash)?
+    let id = read_string(field(raw, "id"), "$path.id")?
+    let kind = read_enum(KNOWLEDGE_KINDS, field(raw, "kind"), "$path.kind")?
+    let sha256 = read_memory_hash(field(raw, "sha256"), "$path.sha256")?
+    ImportCreated { id, kind, sha256, from, tier: read_enum(IMPORT_TIERS, field(raw, "tier"), "$path.tier")? }
+}
+
+priv fn read_import_removed(v: Option<view std.json.Value>, path: str) -> ImportRemoved fails { ValidationError } {
+    let raw = read_object(v, path, ["id", "tier", "sha256"])?
+    let id = read_string(field(raw, "id"), "$path.id")?
+    let sha256 = read_memory_hash(field(raw, "sha256"), "$path.sha256")?
+    ImportRemoved { id, sha256, tier: read_enum(IMPORT_TIERS, field(raw, "tier"), "$path.tier")? }
+}
+
+/// `readSha256` of the import, whose message is not that of the sleep ledger.
+priv fn read_memory_hash(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
+    let hash = read_string(v, path)?
+    if hash.len() != DIGEST_DIGITS || !is_lower_hex(hash) { fail invalid("$path must be a sha256 of 64 lower-case hex digits") }
+    hash
+}

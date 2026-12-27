@@ -97,7 +97,7 @@ priv fn thrown_context_steps(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Va
 }
 
 test "context: made-up tasks and knowledge give the context that TypeScript gives" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
         let r = recording("context-made")?
         let t = std.r#test.TempDir.with_prefix("ariadne-context")?
         defer std.r#test.TempDir.close_quiet(move t)

@@ -207,7 +207,7 @@ priv fn parts_story() -> Vec<std.json.Value> {
 }
 
 test "memory: notes, lists, archives and superseded entries are those of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
         let r = recording("memory")?
         let t = std.r#test.TempDir.with_prefix("ariadne-memory")?
         defer std.r#test.TempDir.close_quiet(move t)

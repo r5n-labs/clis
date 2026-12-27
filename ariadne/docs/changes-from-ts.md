@@ -119,6 +119,19 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | An entry of the sleep ledger may keep a file in base64 that is none, or has no padding or the letters of an address; what can be read of it is used | refused: `Invalid sleep ledger entry <file>: archived[0].original.content must be base64` | an undo would write other bytes than the ones that were kept; ari itself writes the common form |
 | When ari may not look into `.ari/knowledge`, an undo says that every file `is missing` | a failure: `EACCES: permission denied, stat '<path>'` | the files are there, and the hint to restore them from git would be wrong |
 
+## Snapshots
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| An entry of the snapshot history may keep a file in base64 that is none, or has no padding or the letters of an address; what can be read of it is used | the entry cannot be read: `written[0].before.content must be base64` | a restore would write other bytes than the ones that were kept; ari itself writes the common form |
+| A kept file whose bytes are UTF-8 but that stands in base64 is shown in base64 | shown as text, with `"encoding": "utf8"` | the same bytes; ari itself writes such a file as text, so only an entry that somebody edited is concerned |
+
+## Importing the memory of Claude Code
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| When ari may list the memory directory but not look at its files, it finds no files and says that there is nothing to import | refused: `ari cannot read Claude Code's memory directory <path> (EACCES: permission denied, lstat '<file>')` | the files are there, and nobody would hear of them |
+
 ## Configuration
 
 | TypeScript | Blood | Reason |
@@ -154,7 +167,7 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | `<label> is not valid YAML (YAML Parse error: Unexpected token)` | `<label> is not valid YAML (unexpected indentation at line 3, column 1)` | the words of the parser differ, and Blood's name the place |
 | A text may both be broken and repeat a key: Bun reports one of the two | Blood may report the other | the parsers give up at different places |
 | A plain text may start with a comma in block style (`title: , x`), and a comma in the first column may follow a bracket, a key without a value or a comment | refused | not YAML; quote the text or indent the comma |
-| Control characters, U+FFFE and U+FFFF may stand outside quotes | refused | not YAML; ari itself writes every text in quotes |
+| Control characters, U+FFFE and U+FFFF may stand outside quotes, and control characters below U+0020 also between quotes | refused, except for tabs | not YAML; ari itself writes every text in quotes, and such a character there as `\u001b` |
 | A tag or an anchor may stand before `?`, a tag before a mapping whose first key is a number, true, null or tagged, a lone `!` before nothing | refused | Bun gives the tag to the key as well, or reads it in brackets and in lines in two ways |
 | A text may start with a `...` line, or with a byte order mark in a later line | refused | Bun counts one more document, or reads the mark as a letter |
 | Tabs may stand among the blanks of a block scalar; an empty one that names its indentation and keeps its line breaks (`a: \|2+`) may be followed by a last line of blanks | refused in some places where Bun reads them | the two parsers draw the line elsewhere, and Bun counts one more line break for the second |

@@ -1,0 +1,237 @@
+namespace ariadne
+
+/// The directory of the memory in the home of `import_fixture`.
+priv const NAMED_MEMORY: str = "exported"
+
+/// A project whose user has two memories, and a proposal that makes a committed and a local entry of them.
+priv struct ImportFixture {
+    files: MemoryFixture
+    context: ImportContext
+    memory: str
+    proposal: str
+}
+
+/// Fails unless the home and the memory of the fixture lie in `dir`, which is asked before anything is
+/// written there.
+priv fn import_fixture(dir: str) -> ImportFixture needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError } {
+    require_own_home(dir)?
+    let files = memory_fixture(dir)?
+    let (memory, proposal) = ("$dir/$NAMED_MEMORY", "$dir/proposal.json")
+    put("$memory/feedback_testing.md", FEEDBACK)?
+    put("$memory/project_db.md", STAGING)?
+    put(proposal, import_file([proposed("constraint", false, WHOLE_SUITE, [hash_of(FEEDBACK)], []), proposed("fact", true, STAGING_HOST, [hash_of(STAGING)], [])], [], []))?
+    let context = import_context(files.root, files.root)?
+    ImportFixture { files, context, memory, proposal }
+}
+
+/// Everything that an import may change in the project of `f`, but for the locks.
+priv fn imported_files(f: ImportFixture) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    files_in(f.files.root, [".ari", ".git/ari/local/imports", ".git/ari/local/knowledge", ".git/ari/sleep"])?
+}
+
+priv fn applied_fixture(f: ImportFixture) -> AppliedImport needs { Guard, Store, UserPlaces } fails { clikit.Fault } {
+    apply_import(f.context, f.proposal, .Some(f.memory.clone()))?
+}
+
+test "import: who waits for a lock changes nothing while it stays held" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-import")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = provide { Interrupts.Unheard } { import_fixture(dir)? }
+            let owner = provide { Interrupts.Unheard } { lock_owner()? }
+            let done = provide { Interrupts.Unheard } { applied_fixture(f)? }
+            put(f.proposal, import_file([proposed("fact", true, "Another fact.", [hash_of(FEEDBACK)], [])], [], []))?
+            let before = imported_files(f)?
+            let locks = "${f.files.root}/.git/ari/locks"
+            let held: [(str, str, bool); 4] = [("${f.files.local}/locks/import.lock", "the memory import", true), (f.files.sleep_lock.clone(), "the sleep ledger", false), ("$locks/knowledge.ids.lock", "the knowledge entry ids", true), ("${f.files.local}/locks/local.lock", "the local knowledge", true)]
+            for (lock, what, both) in held {
+                put(lock, owner)?
+                provide { std.sys.Clock.Test } {
+                    provide { Interrupts.OnlyLocks } {
+                        let message = "Another ari process is still changing $what"
+                        let undo = refused(try undo_import(f.context, .None))
+                        if undo.message != message { std.sys.Stdio.eprintln(undo.message) }
+                        assert undo.message == message
+                        if both { assert refused(try applied_fixture(f)).message == message }
+                    }
+                }
+                remove_file(lock)?
+            }
+            assert imported_files(f)? == before && done.created.len() == 2
+        }
+    }
+}
+
+test "import: a proposal is checked again under the lock, so what another process did meanwhile counts" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-import")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = provide { Interrupts.Unheard } { import_fixture(dir)? }
+            let owner = provide { Interrupts.Unheard } { lock_owner()? }
+            let changed = "$dir/changed.md"
+            let lock = "${f.files.local}/locks/local.lock"
+            put("${f.files.local}/knowledge/none.txt", "")?
+            for (to, text, problem) in [
+                ("${f.files.knowledge}/meanwhile.md", serialise_entry(KnowledgeEntry { id: "meanwhile", kind: .Fact, created: ENTRY_DATE, text: WHOLE_SUITE }), "entries[0] repeats the active entry meanwhile"),
+                ("${f.files.local}/knowledge/0123456789ab.md", serialise_entry(KnowledgeEntry { id: "x", kind: .Fact, created: ENTRY_DATE, text: WHOLE_SUITE }), "entries[0] repeats the local entry local:0123456789ab; local entries stay in this clone"),
+                ("${f.memory}/feedback_testing.md", "Changed.", "entries[0].from[0] names ${hash_of(FEEDBACK)}, which no file in "),
+            ] {
+                put(changed, text)?
+                put(lock, owner)?
+                provide { Interrupts.Beside(Meanwhile { lock: lock.clone(), from: changed.clone(), to: to.clone() }) } {
+                    let refusal = refused(try applied_fixture(f))
+                    if !refusal.message.contains(problem) { std.sys.Stdio.eprintln(refusal.message) }
+                    assert refusal.message.contains(problem)
+                }
+                if to.contains("/$NAMED_MEMORY/") { put(to, FEEDBACK)? } else { remove_file(to)? }
+            }
+            assert !exists_at("${f.files.local}/imports")
+        }
+    }
+}
+
+test "import: an import that stops half way is taken back by an undo" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-import")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = import_fixture(dir)?
+            put("$dir/closed", "")?
+            close_place("$dir/closed", "000")?
+            if (try read_bytes("$dir/closed")).is_ok() { return }
+            let knowledge = files_in(f.files.root, [KNOWLEDGE_PLACE])?
+            close_place(f.files.knowledge, "555")?
+            let stopped = refused(try applied_fixture(f))
+            close_place(f.files.knowledge, "755")?
+            let records = read_import_ledger(f.files.local)?
+            assert records.len() == 1
+            let id = import_record_id(records[0])
+            assert stopped.tag == IMPORT_INTERRUPTED && stopped.message.starts_with("Import $id stopped half way: EACCES: permission denied, ")
+            assert stopped.hint == "Run 'ari memory --import --undo $id' to reverse what it wrote, then run the command again"
+            assert undo_import(f.context, .None)?.undo.removed.is_empty() && files_in(f.files.root, [KNOWLEDGE_PLACE])? == knowledge
+            let done = applied_fixture(f)?
+            assert done.created.len() == 2
+            let before = imported_files(f)?
+            for (place, mode) in [(f.files.knowledge.clone(), "000"), ("${f.files.local}/imports", "000"), ("${f.files.knowledge}/${done.created[0].id}.md", "000"), ("${f.files.local}/knowledge", "000")] {
+                close_place(place, mode)?
+                let refusal = refused(try undo_import(f.context, .None))
+                let preview = refused(try preview_import_undo(f.context, .None))
+                close_place(place, if place.ends_with(".md") { "644" } else if place.contains("/.git/") { "700" } else { "755" })?
+                assert refusal.message.contains("EACCES: permission denied, ") && preview.message.contains("EACCES: permission denied, ")
+                assert imported_files(f)? == before
+            }
+            assert undo_import(f.context, .None)?.undo.removed.len() == 2 && files_in(f.files.root, [KNOWLEDGE_PLACE])? == knowledge
+        }
+    }
+}
+
+test "import: a signal while the entries are written stays a signal, and a failure keeps its causes" {
+    provide { std.sys.Host, Interrupts.Live } {
+        signal_self(std.os.SIGTERM)
+        let heard = refused(try pause(60_000))
+        let ended = import_interruption("20260105T100000000Z", heard)
+        assert is_interruption(ended) && ended.code == heard.code
+        let deep = import_interruption("20260105T100000000Z", clikit.Fault { causes: ["the second", "the third"], ..plain_fault("the first") })
+        assert deep.tag == IMPORT_INTERRUPTED && deep.causes == ["the first", "the second", "the third"]
+    }
+}
+
+test "import: a memory that may not be read, or that the search gives up on, is a refusal and no empty list" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-import")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = import_fixture(dir)?
+            let from: Option<str> = .Some(f.memory.clone())
+            let before = imported_files(f)?
+            put("${f.memory}/long.md", "Short.\n${repeated("eyJ", SEARCHED_LINE / 3 + 1)}")?
+            for stopped in [refused(try import_candidates(f.context, from)), refused(try applied_fixture(f)), refused(try preview_import(f.context, f.proposal, from))] {
+                assert stopped.tag == PRIVACY_STOPPED && stopped.message.starts_with("long.md: The search for secrets and private data gave up on line 2")
+            }
+            remove_file("${f.memory}/long.md")?
+            put(f.proposal, import_file([proposed("constraint", false, WHOLE_SUITE, [hash_of(FEEDBACK)], [("scope", texts_json([repeated("eyJ", SEARCHED_LINE / 3 + 1)]))])], [], []))?
+            let settings = read_file("${f.files.root}/.ari/config.json")?
+            put("${f.files.root}/.ari/config.json", "{\"knowledge\":{\"maxEntryBytes\":900000,\"maxBytes\":900000}}")?
+            assert refused(try applied_fixture(f)).tag == PRIVACY_STOPPED
+            put("${f.files.root}/.ari/config.json", settings)?
+            put("$dir/closed", "")?
+            close_place("$dir/closed", "000")?
+            if (try read_bytes("$dir/closed")).is_ok() { return }
+            for (place, mode, back) in [(f.memory.clone(), "000", "755"), (f.memory.clone(), "444", "755"), ("${f.memory}/project_db.md", "000", "644")] {
+                close_place(place, mode)?
+                let refusals = [refused(try import_candidates(f.context, from)), refused(try applied_fixture(f))]
+                close_place(place, back)?
+                for refusal in refusals {
+                    let right = refusal.message.starts_with("ari cannot read Claude Code's memory directory ${f.memory} (EACCES: permission denied, ") && refusal.hint.starts_with("If Claude Code's sandbox blocks it, ")
+                    if !right { std.sys.Stdio.eprintln("$mode $place: ${refusal.tag} ${refusal.message} | ${refusal.hint}") }
+                    assert right
+                }
+            }
+            assert imported_files(f)? == before
+        }
+    }
+}
+
+test "import: a proposal is refused when the guard cannot tell what may be committed" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-import")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = guarded_project(dir)?
+        provide { std.sys.Env.Fixed(guarded_env(dir)?) } {
+            require_own_home(dir)?
+            let (memory, proposal): (str, str) = ("$dir/$NAMED_MEMORY", "$dir/proposal.json")
+            put("$memory/feedback_testing.md", FEEDBACK)?
+            put(proposal, import_file([proposed("constraint", false, WHOLE_SUITE, [hash_of(FEEDBACK)], [])], [], []))?
+            put("$root/.ari/knowledge/new.md", serialise_entry(KnowledgeEntry { id: "new", kind: .Fact, created: ENTRY_DATE, text: "Harmless." }))?
+            let context = import_context(root, root)?
+            let from: Option<str> = .Some(memory.clone())
+            let places: [str; 3] = [".ari", ".git/ari/local/imports", ".git/ari/local/knowledge"]
+            let before = files_in(root, places)?
+            assert preview_import(context, proposal, from)?.created.len() == 1
+            for how in ["rev-parse 1", "rev-parse kill", "ls-tree 1", "ls-tree kill", "cat-file 1", "cat-file half", "cat-file kill", "worktree 1", "worktree kill"] {
+                put(std.path.join(dir, "fail"), "$how\n")?
+                for refusal in [refused(try apply_import(context, proposal, from)), refused(try preview_import(context, proposal, from))] {
+                    if !refusal.message.contains("git ") { std.sys.Stdio.eprintln("$how: ${refusal.message}") }
+                    assert refusal.tag == ERROR_TAG && refusal.message.contains("git ")
+                }
+            }
+            put(std.path.join(dir, "fail"), "nothing-of-git 0\n")?
+            put(proposal, import_file([proposed("constraint", false, LEDGER_COPY, [hash_of(FEEDBACK)], [])], [], []))?
+            assert refused(try apply_import(context, proposal, from)).message.contains("entries[0] repeats the local entry ")
+            close_place("$root/.git/ari/local/knowledge/0123456789ab.md", "000")?
+            let closed = try apply_import(context, proposal, from)
+            close_place("$root/.git/ari/local/knowledge/0123456789ab.md", "644")?
+            assert closed.is_err() && files_in(root, places)? == before
+        }
+    }
+}
+
+/// Steps that only compute paths, in homes that are not there and lie outside the fixture.
+priv fn outside_story() -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for (name, value) in [("CLAUDE_CONFIG_DIR", "/no/such/place"), ("CLAUDE_CONFIG_DIR", "<home>/../homes-beside"), ("CLAUDE_CONFIG_DIR", "<home>-beside"), ("HOME", "/no/such/home"), ("CODEX_HOME", "/no/such/place"), ("XDG_CONFIG_HOME", "<home>/..")] {
+        out.push(asking_with("locateMemory", [(name.clone(), value.clone())], [], []))
+    }
+    out.push(asking_with("locateMemory", [("CLAUDE_CONFIG_DIR", "<home>/inside")], [], []))
+    out
+}
+
+test "import: a home outside the fixture is refused on both sides before anything is read" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("import-homes")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-import")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_imports(mut r, "homes", dir, outside_story(), true)?
+        let told = r.entries[0].1.clone()
+        assert told.split(HOME_REFUSAL).len() == 7
+        close_recording(r)?
+    }
+}

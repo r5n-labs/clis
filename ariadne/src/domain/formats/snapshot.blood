@@ -1,0 +1,129 @@
+namespace ariadne
+
+pub const SNAPSHOT_VERSION: u64 = 1
+priv const SNAPSHOT_SAVE_KIND: str = "save"
+priv const SNAPSHOT_RESTORE_KIND: str = "restore"
+
+/// What made ari save a snapshot.
+@derive(Copy, std.Eq, std.Show)
+priv enum SnapshotTrigger {
+    Manual,
+    PreCompact,
+    Approve,
+    Stage,
+}
+
+priv const SNAPSHOT_TRIGGERS: [(str, SnapshotTrigger); 4] = [("manual", .Manual), ("pre-compact", .PreCompact), ("approve", .Approve), ("stage", .Stage)]
+
+/// A design or another artifact as it was, with its path in the repository.
+@derive(std.Eq, std.Show)
+priv struct SnapshotArtifact {
+    path: str
+    file: FileSnapshot
+}
+
+/// What an agent would have read before it went on with the task.
+@derive(std.Eq, std.Show)
+priv struct SnapshotContext {
+    budget: u64
+    estimated_tokens: u64
+    knowledge: Vec<str>
+    sha256: str
+    text: str
+}
+
+/// How far the task was.
+@derive(std.Eq, std.Show)
+priv struct SnapshotRecord {
+    pack: str
+    stage: u64
+    stage_name: Option<str>
+    status: TaskStatus
+}
+
+/// The plan of a task: its contract, its designs, its notes and how far it is.
+@derive(std.Eq, std.Show)
+priv struct SnapshotPlan {
+    contract_sha256: str
+    contract_text: str
+    record: SnapshotRecord
+    artifacts: Vec<SnapshotArtifact>
+    notes: Vec<Note>
+    context: SnapshotContext
+}
+
+/// A file that a restore wrote, and what stood there before.
+@derive(std.Eq, std.Show)
+priv struct RestoredFile {
+    path: str
+    before: Option<FileSnapshot>
+    /// The hash of what was written.
+    sha256: str
+}
+
+@derive(std.Eq, std.Show)
+priv enum SnapshotWork {
+    Save { trigger: SnapshotTrigger, reason: Option<str>, plan: SnapshotPlan },
+    Restore { restores: str, written: Vec<RestoredFile> },
+}
+
+/// An entry of the snapshot history, `<state>/snapshots/<id>.json`.
+@derive(std.Eq, std.Show)
+priv struct SnapshotEntry {
+    id: str
+    at: str
+    task: str
+    /// The entries that were removed for this one.
+    pruned: Vec<str>
+    work: SnapshotWork
+}
+
+/// The members of `plan`, in the order of TypeScript.
+priv fn snapshot_plan_members(plan: SnapshotPlan) -> Vec<(str, std.json.Value)> {
+    let (artifacts, notes): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+    for one in plan.artifacts { artifacts.push(js_object([("file", snapshot_json(one.file)), ("path", clikit.str_json(one.path))])) }
+    for note in plan.notes { notes.push(note_json(note)) }
+    [
+        ("artifacts", js_list(artifacts)), ("context", snapshot_context_json(plan.context)), ("contract", js_object([("sha256", clikit.str_json(plan.contract_sha256)), ("text", clikit.str_json(plan.contract_text))])),
+        ("notes", js_list(notes)), ("record", snapshot_record_json(plan.record)),
+    ]
+}
+
+priv fn snapshot_context_json(context: SnapshotContext) -> std.json.Value {
+    js_object([
+        ("budget", count_json(context.budget)), ("estimatedTokens", count_json(context.estimated_tokens)), ("knowledge", texts_json(context.knowledge)), ("sha256", clikit.str_json(context.sha256)),
+        ("text", clikit.str_json(context.text)),
+    ])
+}
+
+priv fn snapshot_record_json(record: SnapshotRecord) -> std.json.Value {
+    js_object([
+        ("pack", clikit.str_json(record.pack)), ("stage", count_json(record.stage)), ("stageName", clikit.opt_json(record.stage_name)), ("status", clikit.str_json(name_of(TASK_STATUSES, record.status))),
+    ])
+}
+
+/// `entry` as `ari memory --snapshots <id> --json` writes it; the file holds `stable_stringify` of it.
+priv fn snapshot_entry_json(entry: SnapshotEntry) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [
+        ("at", clikit.str_json(entry.at)), ("id", clikit.str_json(entry.id)), ("pruned", texts_json(entry.pruned)), ("task", clikit.str_json(entry.task)), ("version", count_json(SNAPSHOT_VERSION)),
+    ]
+    match entry.work {
+        .Save { trigger, reason, plan } => {
+            for (name, value) in snapshot_plan_members(plan) {
+                if name == "notes" { out.push(("kind", clikit.str_json(SNAPSHOT_SAVE_KIND))) }
+                if name == "record" { out.push(("reason", clikit.opt_json(reason))) }
+                out.push((name.clone(), copied(value)))
+            }
+            out.push(("trigger", clikit.str_json(name_of(SNAPSHOT_TRIGGERS, trigger))))
+        },
+        .Restore { restores, written } => {
+            let files: Vec<std.json.Value> = []
+            for one in written {
+                let before: std.json.Value = if one.before is .Some(file) { snapshot_json(file) } else { .Null }
+                files.push(js_object([("before", before), ("path", clikit.str_json(one.path)), ("sha256", clikit.str_json(one.sha256))]))
+            }
+            out.append_move([("kind", clikit.str_json(SNAPSHOT_RESTORE_KIND)), ("restores", clikit.str_json(restores)), ("written", js_list(files))])
+        },
+    }
+    js_object(out)
+}

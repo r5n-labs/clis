@@ -213,17 +213,21 @@ priv struct StepQuery {
     places: Vec<str>
     /// Whether the git commands of a step are put in order, for steps that run several at once in TypeScript.
     sorted: bool = false
+    /// Whether `import_names` stand for paths in the steps and in the answers.
+    named: bool = false
 }
 
 /// The lines of the query `query` for `steps`: each step, what Blood gives, the git commands that it runs
 /// and the files that it changes. The step `at` sets the time.
-priv fn step_lines(root: str, steps: [std.json.Value], query: StepQuery) -> Vec<str> needs { Guard, Store } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
+priv fn step_lines(root: str, steps: [std.json.Value], query: StepQuery) -> Vec<str> needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
     let log = join_path(dir_name(root), "git.log")
     let lines: Vec<str> = []
     let time = std.time.parse_rfc3339(FIRST_TIME)?
     let before = files_in(root, query.places)?
     for step in steps {
-        let words = items_of(parse_js(sample(compact_json(step)))?)
+        let whole = sample(compact_json(step))
+        if query.named { for (mark, value) in import_names(root) { whole = whole.replace(mark, value) } }
+        let words = items_of(parse_js(whole)?)
         let name = words[0].as_str() ?? ""
         lines.push(compact_json(step))
         if name == "at" {
@@ -231,7 +235,7 @@ priv fn step_lines(root: str, steps: [std.json.Value], query: StepQuery) -> Vec<
             lines.push("ok nothing")
             continue
         }
-        provide { StandingClock(time) } { lines.push(without_reasons(guard_line(try sleep_act(root, name, words[1..].to_vec())))) }
+        provide { StandingClock(time) } { lines.push(without_reasons(guard_line(try import_act(root, name, words[1..].to_vec())))) }
         let commands: Vec<str> = []
         for command in (std.sys.Fs.read_text(log) ?? "").split("\n") {
             if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) { commands.push("git${halves.after}") }
@@ -247,13 +251,13 @@ priv fn step_lines(root: str, steps: [std.json.Value], query: StepQuery) -> Vec<
 }
 
 /// Runs `steps` of the query `memory`, as `assert_same_steps` does.
-priv fn assert_same_memory(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Guard, Store } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+priv fn assert_same_memory(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     assert_same_steps(mut r, title, dir, steps, kept, StepQuery { name: "memory", places: WATCHED_PLACES.to_vec() })?
 }
 
 /// Runs `steps` in a new repository for each version, and compares everything that `step_lines` gives.
 /// `kept` says whether the answers belong to the recording.
-priv fn assert_same_steps(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool, query: StepQuery) needs { Guard, Store } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+priv fn assert_same_steps(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool, query: StepQuery) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let home = std.path.join(dir, title)
     let mine = std.path.join(home, "blood")
     std.sys.Fs.make_dir_all(home)?
@@ -262,6 +266,8 @@ priv fn assert_same_steps(mut r: Recording, title: str, dir: str, steps: [std.js
         std.sys.Fs.remove(std.path.join(home, "git.log"))?
         let given = given_json(home, js_list(steps.to_vec()))?
         let expected = if kept { answer(mut r, title, home, query.name, [given])? } else { reference_text(r, home, query.name, [given])? }
-        assert_same(title, expected, std.text.join(step_lines(mine, steps, query)?, "\n").replace(mine, "<root>"))
+        let given_back = std.text.join(step_lines(mine, steps, query)?, "\n").replace(mine, "<root>")
+        if query.named { for (mark, value) in import_names(mine) { given_back = given_back.replace(value, mark) } }
+        assert_same(title, expected, given_back)
     }
 }

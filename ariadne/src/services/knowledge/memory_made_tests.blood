@@ -78,7 +78,7 @@ priv fn thrown_memory_steps(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Val
 }
 
 test "memory: made-up knowledge is noted, searched and superseded as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
         let r = recording("memory-made")?
         let t = std.r#test.TempDir.with_prefix("ariadne-memory")?
         defer std.r#test.TempDir.close_quiet(move t)

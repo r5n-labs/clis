@@ -732,7 +732,7 @@ gone .git/ari/sleep/20250106T100000000Z.json
 ok nothing
 .git/ari/sleep/20250107T100000000Z.json open directory
 ["previewUndo",null]
-refused Exit "The sleep ledger entry <root>/.git/ari/sleep/20250107T100000000Z.json is not valid JSON (<reason>)" | "Restore the file from a backup, or delete it to drop that entry from the sleep history"
+refused Exit "The sleep ledger entry <root>/.git/ari/sleep/20250107T100000000Z.json is not valid JSON (EISDIR: illegal operation on a directory, read)" | "Restore the file from a backup, or delete it to drop that entry from the sleep history"
 git <rev-parse> <--git-path> <ari> |
 ["remove",".git/ari/sleep/20250107T100000000Z.json"]
 ok nothing
@@ -847,6 +847,90 @@ gone .ari/knowledge/old-fact.md
 gone .ari/knowledge/runner-fact.md
 gone .git/ari/local/knowledge/0123456789ab.md
 gone .git/ari/sleep/20260105T100000000Z-2.json
+gone .git/ari/sleep/20260105T100000000Z.json
+["put",".ari/knowledge/build-a.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-01-01\"\n---\nThe build uses Bun 1.4.\n"]
+ok nothing
+.ari/knowledge/build-a.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-01-01\"\n---\nThe build uses Bun 1.4.\n"
+["put",".ari/knowledge/build-b.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"]
+ok nothing
+.ari/knowledge/build-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+["put",".ari/knowledge/build-c.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"]
+ok nothing
+.ari/knowledge/build-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+["sh","sed \"s/$/$(printf '\\r')/\" .ari/knowledge/build-b.md >b.md; mv b.md .ari/knowledge/build-b.md"]
+ok nothing
+.ari/knowledge/build-b.md open "---\r\nkind: \"fact\"\r\nscope: []\r\nsources: []\r\nstatus: \"active\"\r\nsupersedes: []\r\nsupersededBy: null\r\ncreated: \"2025-02-01\"\r\n---\r\nthe  build uses bun 1.4.\r\n"
+["sleep"]
+ok {"activeBytes":23,"archived":[{"id":"build-b","reason":"duplicate","supersededBy":"build-a"},{"id":"build-c","reason":"duplicate","supersededBy":"build-a"}],"candidates":{"clusters":[],"decisions":[],"notes":[]},"ledger":"20260105T100000000Z","maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/build-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"build-a\"\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+.ari/knowledge/build-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"build-a\"\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"build-b\",\n      \"original\": {\n        \"content\": \"---\\r\\nkind: \\\"fact\\\"\\r\\nscope: []\\r\\nsources: []\\r\\nstatus: \\\"active\\\"\\r\\nsupersedes: []\\r\\nsupersededBy: null\\r\\ncreated: \\\"2025-02-01\\\"\\r\\n---\\r\\nthe  build uses bun 1.4.\\r\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"477e4e46554409204bfd90bdc7b7afe4bebb4e1882641fff3792755679403d1c\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"ba538afb1df8e071ca37a916c5593a3a472923ec198c0470f163c039cb46a712\",\n      \"supersededBy\": \"build-a\"\n    },\n    {\n      \"id\": \"build-c\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-02-01\\\"\\n---\\nthe  build uses bun 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"200ddd2760f31fc0c3547977d11e8cca48565531840c9979beed7810bf8ad78c\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"ba538afb1df8e071ca37a916c5593a3a472923ec198c0470f163c039cb46a712\",\n      \"supersededBy\": \"build-a\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["restoreKnowledge","build-c"]
+ok {"created":"2025-02-01","id":"build-c","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"the  build uses bun 1.4."}
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/build-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+["restoreKnowledge","build-b"]
+ok {"created":"2025-02-01","id":"build-b","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"the  build uses bun 1.4."}
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/build-b.md open "---\r\nkind: \"fact\"\r\nscope: []\r\nsources: []\r\nstatus: \"active\"\r\nsupersedes: []\r\nsupersededBy: null\r\ncreated: \"2025-02-01\"\r\n---\r\nthe  build uses bun 1.4.\r\n"
+["put",".ari/knowledge/build-b.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"]
+ok nothing
+.ari/knowledge/build-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+["sleep"]
+ok {"activeBytes":23,"archived":[{"id":"build-b","reason":"duplicate","supersededBy":"build-a"},{"id":"build-c","reason":"duplicate","supersededBy":"build-a"}],"candidates":{"clusters":[],"decisions":[],"notes":[]},"ledger":"20260105T100000000Z-2","maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/build-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"build-a\"\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+.ari/knowledge/build-c.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"build-a\"\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+.git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"build-b\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-02-01\\\"\\n---\\nthe  build uses bun 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"200ddd2760f31fc0c3547977d11e8cca48565531840c9979beed7810bf8ad78c\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"ba538afb1df8e071ca37a916c5593a3a472923ec198c0470f163c039cb46a712\",\n      \"supersededBy\": \"build-a\"\n    },\n    {\n      \"id\": \"build-c\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-02-01\\\"\\n---\\nthe  build uses bun 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"200ddd2760f31fc0c3547977d11e8cca48565531840c9979beed7810bf8ad78c\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"ba538afb1df8e071ca37a916c5593a3a472923ec198c0470f163c039cb46a712\",\n      \"supersededBy\": \"build-a\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["restoreKnowledge","build-b"]
+ok {"created":"2025-02-01","id":"build-b","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"the  build uses bun 1.4."}
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/build-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+["sh","sed \"s/$/$(printf '\\r')/\" .ari/knowledge/build-b.md >b.md; mv b.md .ari/knowledge/build-b.md"]
+ok nothing
+.ari/knowledge/build-b.md open "---\r\nkind: \"fact\"\r\nscope: []\r\nsources: []\r\nstatus: \"active\"\r\nsupersedes: []\r\nsupersededBy: null\r\ncreated: \"2025-02-01\"\r\n---\r\nthe  build uses bun 1.4.\r\n"
+["sleep"]
+ok {"activeBytes":23,"archived":[{"id":"build-b","reason":"duplicate","supersededBy":"build-a"}],"candidates":{"clusters":[],"decisions":[],"notes":[]},"ledger":"20260105T100000000Z-3","maxBytes":60000,"pruned":[]}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/build-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"build-a\"\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+.git/ari/sleep/20260105T100000000Z-3.json private "{\n  \"archived\": [\n    {\n      \"id\": \"build-b\",\n      \"original\": {\n        \"content\": \"---\\r\\nkind: \\\"fact\\\"\\r\\nscope: []\\r\\nsources: []\\r\\nstatus: \\\"active\\\"\\r\\nsupersedes: []\\r\\nsupersededBy: null\\r\\ncreated: \\\"2025-02-01\\\"\\r\\n---\\r\\nthe  build uses bun 1.4.\\r\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"477e4e46554409204bfd90bdc7b7afe4bebb4e1882641fff3792755679403d1c\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"ba538afb1df8e071ca37a916c5593a3a472923ec198c0470f163c039cb46a712\",\n      \"supersededBy\": \"build-a\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-3\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["undoSleep",null]
+ok {"journalsNotRestored":[],"ledger":"20260105T100000000Z-4","removed":[],"restored":[{"id":"build-b","sha256":"477e4e46554409204bfd90bdc7b7afe4bebb4e1882641fff3792755679403d1c"}],"undoes":"20260105T100000000Z-3","unpromoted":[]}
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/build-b.md open "---\r\nkind: \"fact\"\r\nscope: []\r\nsources: []\r\nstatus: \"active\"\r\nsupersedes: []\r\nsupersededBy: null\r\ncreated: \"2025-02-01\"\r\n---\r\nthe  build uses bun 1.4.\r\n"
+.git/ari/sleep/20260105T100000000Z-4.json private "{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"id\": \"20260105T100000000Z-4\",\n  \"kind\": \"undo\",\n  \"removed\": [],\n  \"restored\": [\n    {\n      \"id\": \"build-b\",\n      \"sha256\": \"477e4e46554409204bfd90bdc7b7afe4bebb4e1882641fff3792755679403d1c\"\n    }\n  ],\n  \"undoes\": \"20260105T100000000Z-3\",\n  \"unpromoted\": [],\n  \"version\": 1\n}\n"
+["put",".ari/knowledge/build-b.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"]
+ok nothing
+.ari/knowledge/build-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+["archiveKnowledge","build-b",{"force":false,"supersededBy":"build-a"}]
+ok {"created":"2025-02-01","id":"build-b","kind":"fact","scope":[],"sources":[],"status":"archived","supersededBy":"build-a","supersedes":[],"text":"the  build uses bun 1.4."}
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/build-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"build-a\"\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+["restoreKnowledge","build-b"]
+ok {"created":"2025-02-01","id":"build-b","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"the  build uses bun 1.4."}
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/build-b.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+["sh","mv .ari/knowledge/build-c.md .ari/knowledge/claude.md; for f in .git/ari/sleep/*.json; do sed 's/\"build-c\"/\"claude\"/' $f >l.json; cat l.json >$f; done; rm l.json"]
+ok nothing
+gone .ari/knowledge/build-c.md
+.ari/knowledge/claude.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"build-a\"\ncreated: \"2025-02-01\"\n---\nthe  build uses bun 1.4.\n"
+.git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"build-b\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-02-01\\\"\\n---\\nthe  build uses bun 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"200ddd2760f31fc0c3547977d11e8cca48565531840c9979beed7810bf8ad78c\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"ba538afb1df8e071ca37a916c5593a3a472923ec198c0470f163c039cb46a712\",\n      \"supersededBy\": \"build-a\"\n    },\n    {\n      \"id\": \"claude\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-02-01\\\"\\n---\\nthe  build uses bun 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"200ddd2760f31fc0c3547977d11e8cca48565531840c9979beed7810bf8ad78c\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"ba538afb1df8e071ca37a916c5593a3a472923ec198c0470f163c039cb46a712\",\n      \"supersededBy\": \"build-a\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"build-b\",\n      \"original\": {\n        \"content\": \"---\\r\\nkind: \\\"fact\\\"\\r\\nscope: []\\r\\nsources: []\\r\\nstatus: \\\"active\\\"\\r\\nsupersedes: []\\r\\nsupersededBy: null\\r\\ncreated: \\\"2025-02-01\\\"\\r\\n---\\r\\nthe  build uses bun 1.4.\\r\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"477e4e46554409204bfd90bdc7b7afe4bebb4e1882641fff3792755679403d1c\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"ba538afb1df8e071ca37a916c5593a3a472923ec198c0470f163c039cb46a712\",\n      \"supersededBy\": \"build-a\"\n    },\n    {\n      \"id\": \"claude\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-02-01\\\"\\n---\\nthe  build uses bun 1.4.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"200ddd2760f31fc0c3547977d11e8cca48565531840c9979beed7810bf8ad78c\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"ba538afb1df8e071ca37a916c5593a3a472923ec198c0470f163c039cb46a712\",\n      \"supersededBy\": \"build-a\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["restoreKnowledge","claude"]
+refused KnowledgeInstructionName "Knowledge entry \"claude\" lives in .ari/knowledge/claude.md, a name that agent CLIs load as instructions, so ari leaves the file as it is" | "Rename it to change it: 'git mv .ari/knowledge/claude.md .ari/knowledge/<new-id>.md', outside a task or in one whose scope lists .ari/knowledge/claude.md"
+git <rev-parse> <--git-path> <ari> |
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/build-a.md
+gone .ari/knowledge/build-b.md
+gone .ari/knowledge/claude.md
+gone .git/ari/sleep/20260105T100000000Z-2.json
+gone .git/ari/sleep/20260105T100000000Z-3.json
+gone .git/ari/sleep/20260105T100000000Z-4.json
 gone .git/ari/sleep/20260105T100000000Z.json
 ["put",".ari/knowledge/build-a.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2025-01-01\"\n---\nThe build uses Bun 1.4.\n"]
 ok nothing
