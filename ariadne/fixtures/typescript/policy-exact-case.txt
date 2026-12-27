@@ -1,4 +1,7 @@
 === decisions
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/new/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/TASKS/x.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
@@ -37,6 +40,9 @@ ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
 ok null
 ok null
 ok null
@@ -47,6 +53,9 @@ ok null
 ok null
 ok null
 ok null
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/new/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/TASKS/x.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
@@ -71,6 +80,9 @@ ok ".git/HOOKS/pre-commit is outside the scope of task \"inner-task\" (docs/**);
 ok null
 ok null
 ok null
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/new/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/TASKS/x.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
@@ -109,6 +121,9 @@ ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
 ok null
 ok null
 ok null
@@ -119,6 +134,9 @@ ok null
 ok null
 ok null
 ok null
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/new/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/TASKS/x.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}
 ok {"kind":"allow"}

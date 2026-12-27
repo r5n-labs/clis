@@ -1,7 +1,8 @@
 namespace ariadne
 
 /// Commands and paths whose answer depends on whether the file system ignores case.
-priv const OTHER_CASE_COMMANDS: [str; 14] = [
+priv const OTHER_CASE_COMMANDS: [str; 17] = [
+    "python3 -c y .Ari/config.json", "python3 -c y .ARI/new/x", "python3 -c y .ari/TASKS/x.json",
     "rm src/LOCKED.ts", "rm SRC/locked.ts", "rm -rf .ARI", "echo x >.Ari/config.json", "cat .ARI/config.json | tee x", "touch .ari/TASKS/add-the-feature.md", "rm -rf <dir>/WORK/src", "echo x >DOCS/guide.md", "cp x LIB/x.ts", "python3 -c 'open(\"src/LOCKED.ts\")'", "rm .GIT/HEAD", "touch .GIT/ari/x", "rm -rf <dir>/HOME/.ari", "echo x >~/.ARI/notices.json",
 ]
 priv const OTHER_CASE_PATHS: [str; 10] = ["src/LOCKED.ts", "SRC/app.ts", ".ARI/config.json", ".ari/DESIGNS/add-the-feature.md", "DOCS/guide.md", ".GIT/config", ".git/HOOKS/pre-commit", "<dir>/HOME/.ari/notices.json", "<dir>/home/.ARI/trust/abc.json", "<dir>/WORK/src/locked.ts"]

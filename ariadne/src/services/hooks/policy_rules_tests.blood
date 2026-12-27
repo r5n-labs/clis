@@ -2,14 +2,16 @@ namespace ariadne
 
 /// Command lines for the rules of `shell_policy.blood` that neither the strings of the TypeScript tests nor
 /// the made lines reach.
-priv const RULE_COMMANDS: [str; 22] = [
+priv const RULE_COMMANDS: [str; 28] = [
+    "mytool 'ari install --presence'", "mytool 'ari uninstall --presence'", "mytool 'ari update --apply'", "mytool 'ari install --scope user'", "echo $$X bash; mytool src/locked.ts", "echo $$X python3; mytool src/locked.ts",
     "cd ..; cd work; ari approve x", "cd ..; cd work; python3 -c 'open(\".ari/x\")'", "cd <dir>/work && ls; cd <dir>/idle && python3 -c 'open(\".ari/x\")'", "cd <dir>/idle && ls; cd <dir>/work && python3 -c 'open(\".ari/x\")'", "ari amend x; ari trust", "ari trust; ari amend x",
     "echo uninstall ari hooks list", "echo restore ari snapshot list", "echo --restore ari memory list", "echo --signing ari install", "echo -d ari install --scope user", "echo --check ari install --scope=user", "echo --scope user ari install", "echo --scope=user ari uninstall", "echo --apply ari update", "echo --dry-run ari update --apply",
     "echo a,<dir>/work,b; ari approve x", "find . -type f; mytool src/locked.ts", "echo bash; mytool src/locked.ts", "echo python3; mytool src/locked.ts", "node --print 'read(\"src/locked.ts\")'", "node --eval 'read(\"src/locked.ts\")'",
 ]
 
 /// The same for `shell_mentions.blood`. `python3 -c y` is a program that may write anything.
-priv const MENTION_COMMANDS: [str; 50] = [
+priv const MENTION_COMMANDS: [str; 56] = [
+    "cd .ari/tasks && cat <x.json; cd ../..; python3 -c y", "export GIT_WORK_TREE=<dir>/work; git log -- .ari/config.json | python3 -c y", "cd <dir>/plain; export GIT_DIR=x; git log -- .ari/x | python3 -c y", "cd <dir>/plain; git log -- .ari/x | python3 -c y", "git -C src log locked.ts | python3 -c y", "ls; cd src; git -C ../docs log locked.ts | python3 -c y",
     "python3 -c 'x(\"../src/locked.ts\")'; python3 -c 'x(\"src/locked.ts\")'", "python3 -c 'x(\"src/locked.ts\")'; python3 -c 'x(\"../src/locked.ts\")'", "eval cp .ari/config.json /tmp/x; python3 -c y", "eval eval cp .ari/config.json /tmp/x; python3 -c y", "eval eval eval cp .ari/config.json /tmp/x; python3 -c y", "eval eval eval eval cp .ari/config.json /tmp/x; python3 -c y",
     "(cd .ari/tasks && cat <x.json); python3 -c y", "(cd .ari/tasks && cat x.json); python3 -c y", "tee src/out.txt <<'E'\n.ari/config.json\nE\npython3 -c y", "tee src/out.txt <<'E' | cat\n.ari/config.json\nE\npython3 -c y", "sed 's#a#.ari/config.json#' docs/guide.md | python3 -c y", "sed 's#a#.ari/config.json#' 's#a#.ari/config.json#' | python3 -c y", "sed 's#.ari/x#b#w src/x' docs/guide.md | python3 -c y",
     "D=.ari; eval 'python3 -c y $$D/config.json'", "D=.ari; bash -c 'python3 -c y $$D/config.json'", "export D=.ari; bash -c 'python3 -c y $$D/config.json'", "bash -c 'cat .ari/config.json' | python3 -c y", "bash -c 'cat .ari/config.json'; python3 -c y", "export GIT_WORK_TREE=<dir>/work; git log -- .ari/config.json; python3 -c y", "GIT_WORK_TREE=<dir>/work git log -- .ari/config.json; python3 -c y", "cd <dir>/plain; export GIT_DIR=x; git log -- .ari/x; python3 -c y", "cd <dir>/plain; GIT_DIR=x git log -- .ari/x; python3 -c y", "cd <dir>/plain; git log -- .ari/x; python3 -c y",
@@ -17,6 +19,37 @@ priv const MENTION_COMMANDS: [str; 50] = [
     "ls; cd src; git -C ../docs log locked.ts; python3 -c y", "cd ../docs; python3 -c y locked.ts", "cd src; ls; cd ../docs && python3 -c y locked.ts", "python3 -c y .ari/tasks/zażółć/x.json", "python3 -c y .ari/a:b/c", "python3 -c y .ari/tasks/a#b/c", "python3 -c y .ari/tasks/*.md", "python3 -c y .ari/tasks/a?.md", "python3 -c y .ari/tasks/*.json", "python3 -c y .ari/des*/x",
     "python3 -c y; mytool .ari/tasks/*.md", "python3 -c y; mytool .ari/tasks/a[0-9].md", "python3 -c y; mytool .ari/tasks/*", "python3 -c y; mytool .ari/designs/*", "python3 -c y; mytool .a*",
 ]
+
+/// The same for `home_guard.blood` and `nested_code.blood`.
+priv const HOME_COMMANDS: [str; 41] = [
+    "cd ~; bash -c 'rm .ari/notices.json'", "cd <dir>/home && bash -c 'rm .ari/notices.json'", "rm <dir>/alias/away", "rm <dir>/alias/away/.ari/notices.json", "rm <dir>/away", "rm -rf <dir>/h*/docs", "rm -rf <dir>/h*/.a*", "rm -rf <dir>/h*/*", "rm -rf ~/*", "rm -rf ~/.*", "rm -rf ~/.a?i", "rm -rf ~/{.ari,x}", "touch ~/*/x", "touch ~/.a*/x",
+    "rm -rf ~/.ari/designs", "mkdir -p ~/.ari/designs/x", "rm ~/.ari/designs/*", "rm ~/.ari/tasks/*.md", "rm /~/.ari/notices.json", "rm x~/.ari/notices.json", "rm ~x/..<dir>/home/.ari/notices.json", "rm $$HOMEX/..<dir>/home/.ari/notices.json", "rm $$HOME/../home/.ari/notices.json", "cd $$X; rm -rf *", "cd $$X; rm -rf /*", "cd $$X; rm -rf .ari",
+    "eval eval eval eval eval eval eval rm ~/.ari/notices.json", "eval eval eval eval eval eval eval eval rm ~/.ari/notices.json", "eval eval eval eval eval eval eval eval eval rm ~/.ari/notices.json", "eval eval eval eval eval eval eval eval eval rm ~/.ari/notices.json; bash -c 'eval rm ~/.ari/notices.json'", "eval eval eval eval eval eval eval eval eval ari install --scope user", "eval eval eval eval eval eval eval eval ari install --scope user",
+    "bash x.sh <<'E'\nrm ~/.ari/notices.json\nE", "bash <<'E'\nrm ~/.ari/notices.json\nE", "bash -s <<'E'\nrm ~/.ari/notices.json\nE", "echo \"`rm ~/.ari/notices.json`\"", "echo \"$$(rm ~/.ari/notices.json)\"", "echo \"`ls` ` rm ~/.ari/notices.json\"", "echo '$$(rm ~/.ari/notices.json)'", "mv ~/.ari/notices.json x", "ln -sf x ~/.ari",
+]
+
+/// `HOME_COMMANDS` and lines whose braces stand for more words than ari lists.
+priv fn home_lines() -> Vec<str> {
+    let many = repeated("{a,b}", 30)
+    let out: Vec<str> = HOME_COMMANDS.to_vec()
+    for word in ["~/$many", "~/x$many", "~/$many/y", "~/.ari/$many", "~/.a$many", "~/.$${X}$many", "~/{x,$many}"] { out.push("rm -rf $word") }
+    out.push("touch ~/$many")
+    out
+}
+
+/// The same for `write_policy.blood`, in a repository that ignores some of the files that it guards.
+priv const WRITE_COMMANDS: [str; 30] = [
+    "rm -rf ..", "rm -rf <dir>", "rm -rf <dir>/w*", "touch docs/guide.md", "touch docs/new.md", "touch lib/x.ts", "touch src/a.log", "touch src/b.log", "touch src/c.ts", "touch .ari/local/x", "mkdir .ari/local/x", "touch dist/a.js", "rm dist/a.js", "rm -rf dist", "rm -rf dist src/c.ts", "rm 'docs/[a].txt'", "rm docs/[a].txt", "rm ':(exclude)x'", "rm -rf .",
+    "touch other/a; rm other/one other/two; touch other/b", "touch docs/new.md; rm lib/x.ts docs/guide.md", "mkdir -p packages/a/src/b/c/d", "mkdir packages/a/src", "mkdir packages/a/lib", "cp -r docs packages/a/src/b", "touch .git/refs/heads/x.lock", "touch .git/refs/heads/x", "touch .git/objects/x.lock", "touch .git/index.lock", "rm -rf .git/refs",
+]
+priv const WRITE_PATHS: [str; 12] = ["docs/guide.md", "docs/new.md", "lib/x.ts", "src/a.log", "dist/a.js", ".ari/local/x", ".git/refs/heads/x.lock", ".git/objects/pack/x.lock", ".git/worktrees/x.lock/y", ".git/config.lock", "other/one", "packages/a/src/b.ts"]
+
+/// A repository whose task freezes `lib/x.ts` and locks other files in its contract, some of them ignored.
+priv fn locking_repository() -> str {
+    let contract = "---\ntitle: \"Task locks\"\npack: \"basic\"\nscope: [\"src/**\",\"lib/**\",\"docs/**\",\"packages/*/src/**/*.ts\"]\nlock: [\"docs/*.md\",\"src/a.log\"]\n---\nA task of the tests.\n"
+    let task = task_script_with(POLICY_TASK, "active", RECORDED_BASE, contract, hash_contract(contract)).replace("\"lockHashes\":{}", LOCKED_HASHES.replace("src/locked.ts", "lib/x.ts"))
+    "$POLICY_SEED${task}${pointer_script(POLICY_TASK)}mkdir -p dist other .ari/local; echo x >dist/a.js; echo x >other/one; echo x >other/two; echo x >'docs/[a].txt'; echo x >.ari/local/x; printf 'dist/\\n.ari/local/\\nsrc/*.log\\n' >.gitignore"
+}
 
 /// What may stand in the place of the codes of an approval.
 priv const ANSWERED_CODES: [str; 24] = [
@@ -37,10 +70,13 @@ test "policy: rules that need a line of their own" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         build_policy_fixture(dir)?
-        build_fixture("$dir$PLACES_LEVELS/work", "ln -s ../.ari/config.json src/linked-state")?
+        build_fixture("$dir$PLACES_LEVELS/work", "ln -s ../.ari/config.json src/linked-state; ln -s . ../alias")?
+        build_fixture("$dir$PLACES_LEVELS/locks", locking_repository())?
         let places = ["work", "work/src", "plain", "idle", "outer/inner"]
         let groups = case_groups(["home"], places, RULE_COMMANDS, [])
         groups.append_move(case_groups(["home"], places, MENTION_COMMANDS, []))
+        groups.append_move(case_groups(["home", "linked", "inward", "work"], ["plain", "work"], home_lines(), []))
+        groups.append_move(case_groups(["home"], ["locks", "work", "plain"], WRITE_COMMANDS, WRITE_PATHS))
         groups.append_move(case_groups([PERMITTED_HOME, "damaged"], ["work"], dialog_lines(), []))
         assert_same_cases("policy-rules", dir, groups)?
     }
