@@ -32,7 +32,7 @@ Member reassignment tracking is conservative: an assignment such as `obj.value =
 
 ### Blood
 
-New configurations include Blood automatically. Existing explicit `include` arrays stay unchanged. For a Blood-only project:
+New configurations include Blood automatically, and so does a configuration without an `include`; add `"**/*.blood"` to `exclude` to leave it out. Existing explicit `include` arrays stay unchanged. For a Blood-only project:
 
 ```sh
 argus init
