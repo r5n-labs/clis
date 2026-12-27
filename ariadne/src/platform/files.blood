@@ -81,10 +81,12 @@ priv fn through_link(root: str, path: str, mut known: Map<str, bool>) -> bool ne
     linked
 }
 
-/// `realpathSync`: `path` without links; fails when nothing stands there.
+/// `realpathSync`: `path` without links, in the spelling of the file system; fails when nothing stands
+/// there. Like Node it takes `..` out of the text before it follows a link.
 priv fn real_path(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
-    let _ = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { e => fail file_fault("lstat", path, e) }
-    std.sys.Fs.resolve(path) catch { e => fail file_fault("lstat", path, e) }
+    let flat = std.path.normalize(path)
+    let _ = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(flat)) catch { e => fail file_fault("lstat", path, e) }
+    stored_path(std.sys.Fs.resolve(flat) catch { e => fail file_fault("lstat", path, e) })
 }
 
 /// `canonicalPath`: the place that the absolute `path` leads to, also when nothing stands there yet: the
