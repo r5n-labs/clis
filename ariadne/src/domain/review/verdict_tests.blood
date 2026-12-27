@@ -60,13 +60,14 @@ test "review: the verdict of a reviewer is read as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("review-verdicts")?
         let g = std.rand.seeded(221)
+        let chosen = std.rand.seeded(222)
         let thrown_ones: Vec<str> = []
         for _ in 0..RECORDED_VERDICTS + if is_live(r) { live_rounds(LIVE_VERDICTS) } else { 0 } { thrown_ones.push(thrown_verdict(mut g)) }
         for (title, outputs) in [("pinned", PINNED_ANSWERS.to_vec()), ("thrown", thrown_ones.slice(0, RECORDED_VERDICTS)), (LIVE_TITLE, thrown_ones.slice(RECORDED_VERDICTS, thrown_ones.len()))] {
             let asked: Vec<std.json.Value> = []
             let own: Vec<str> = []
             for output in outputs {
-                let keys: Vec<str> = if g.below(2) == 0 { ["candidates"] } else { [] }
+                let keys: Vec<str> = if chosen.below(2) == 0 { ["candidates"] } else { [] }
                 asked.push(members_json([("keys", texts_json(keys)), ("output", clikit.str_json(output))]))
                 own.push(verdict_forms(output, keys))
             }

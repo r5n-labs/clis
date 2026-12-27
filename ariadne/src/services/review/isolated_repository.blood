@@ -1,0 +1,62 @@
+namespace ariadne
+
+priv const COPIED_REFS: [str; 3] = ["refs/heads", "refs/tags", "refs/remotes"]
+priv const PACKED_REF_FORMAT: str = "%(objectname) %(refname)"
+priv const SHARED_INDEX_PREFIX: str = "sharedindex."
+
+/// What a repository of its own takes over from the worktree that it stands in for.
+priv struct CopyOrigin {
+    admin: str
+    common: str
+    /// The hash that the repository names its objects with.
+    format: str
+    refs: str
+}
+
+/// `withIsolatedRepository`: hands `use` the worktree `directory` while it has a repository of its own, with
+/// `snapshot` as its `HEAD`. It reads the objects of the real one and can change none of its refs or
+/// settings. Afterwards the worktree belongs to the real repository again, whatever happened.
+priv fn with_isolated_repository<T>(git: GitRunner, settings: [(str, str)], directory: str, snapshot: str, use: str -> T fails E) -> T needs { Programs, FileMode, std.sys.Random } fails { clikit.Fault, E } {
+    let located = run_git_by(git, directory, ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", "--show-object-format"], GitOptions {})?.stdout.split("\n")
+    let asked: Vec<str> = ["for-each-ref", "--format=$PACKED_REF_FORMAT"]
+    for name in COPIED_REFS { asked.push(name.clone()) }
+    let refs = run_git_by(git, directory, asked, GitOptions {})?.stdout
+    let origin = CopyOrigin { admin: located.get_cloned(0) ?? "", common: located.get_cloned(1) ?? "", format: located.get_cloned(2) ?? "", refs }
+    let repository = join_path(directory, GIT_ENTRY)
+    let link = read_bytes(repository)?
+    remove_file(repository)?
+    errdefer restore_link(repository, link) ?? ()
+    make_isolated_repository(git, settings, directory, origin, snapshot)?
+    let given = use(directory)?
+    restore_link(repository, link)?
+    given
+}
+
+priv fn restore_link(repository: str, link: [u8]) needs { std.sys.Fs, FileMode, std.sys.Random } fails { clikit.Fault } {
+    remove_all(repository)?
+    write_exclusively(repository, link, plain_fault("EEXIST: file already exists, open '$repository'"), .None)?
+}
+
+priv fn make_isolated_repository(git: GitRunner, settings: [(str, str)], directory: str, origin: CopyOrigin, snapshot: str) needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let repository = join_path(directory, GIT_ENTRY)
+    let place = GitOptions { vars: [("GIT_DEFAULT_REF_FORMAT", .Some("files")), ("GIT_WORK_TREE", .None)] }
+    let _ = run_git_by(git, directory, ["init", "--quiet", "--template=", "--object-format=${origin.format}"], place)?
+    write_fresh(join_path(repository, "objects/info/alternates"), "${join_path(origin.common, "objects")}\n")?
+    write_fresh(join_path(repository, "packed-refs"), origin.refs)?
+    let indexes: Vec<str> = ["index"]
+    for name in names_in(origin.admin)? {
+        if name.starts_with(SHARED_INDEX_PREFIX) { indexes.push(name.clone()) }
+    }
+    for name in indexes { copy_whole_file(join_path(origin.admin, name), join_path(repository, name))? }
+    let shallow = join_path(origin.common, "shallow")
+    if exists_at(shallow) { copy_whole_file(shallow, join_path(repository, "shallow"))? }
+    let _ = run_git_by(git, directory, ["update-ref", "--no-deref", "HEAD", snapshot.clone()], GitOptions {})?
+    for own in settings {
+        let _ = run_git_by(git, directory, ["config", "--file", join_path(repository, "config"), own.0.clone(), own.1.clone()], GitOptions {})?
+    }
+}
+
+/// Writes the new file `path`, which stands in a repository that git has just made.
+priv fn write_fresh(path: str, text: str) needs { std.sys.Fs, std.sys.Random } fails { clikit.Fault } {
+    write_exclusively(path, std.bytes.of_str(text), plain_fault("EEXIST: file already exists, open '$path'"), .None)?
+}
