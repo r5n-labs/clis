@@ -148,6 +148,11 @@ priv fn copy_courses() -> Vec<CopyCourse> {
             vars: [("HOOK_LOG", "{root}/../hooked")],
         },
         CopyCourse {
+            name: "nothing-to-restore",
+            before: "w guides/CLAUDE.md base; w guides/mise.toml base; w plain/AGENTS.md base; w src/app.txt v1; w .claude/.gitattributes '* -text'; w .claude/notes.txt base\n",
+            change: "rm -r guides plain; l guides src; w plain text; w src/app.txt v2; w .claude/notes.txt changed\n",
+        },
+        CopyCourse {
             name: "left-out",
             before: "w .claude/.npmrc base; w sub/.codex/mise.toml base; w .env.d/CLAUDE.md base; w .env.d/.npmrc base; w .env.d/notes.md base; w CLAUDE.md '@.env.d/notes.md and @.env.d/CLAUDE.md\\n'\n",
             change: "w .claude/.npmrc changed; w sub/.codex/mise.toml changed; w .env.d/CLAUDE.md changed; w .env.d/.npmrc changed; w .env.d/notes.md changed\n",

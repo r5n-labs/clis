@@ -1697,6 +1697,87 @@ eb797f850665d8b71cef88d2ef33f1e5068e1d5a tree 174
 fefcbc44bc9e21a92c2b978399a756a6d1f7c3a8 tree 35
 .
 
+# nothing-to-restore
+./
+./.claude.ari-withheld/
+./.claude.ari-withheld/.gitattributes: * -text
+./.claude.ari-withheld/notes.txt: changed
+./README.md: r
+./guides -> src
+./plain: text
+./src/
+./src/app.txt: v2
+c937dba85bf9131a689fa1c9b8365761bf288a2c
+
+changed false
+<dir>/nothing-to-restore/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+<dir>/nothing-to-restore/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+<dir>/nothing-to-restore/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+<dir>/nothing-to-restore/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+<dir>/nothing-to-restore/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <commit-tree> <--no-gpg-sign> <94db39d7f2b1ecbbaf1fe87bd35f5e4a4f52c383> <-p> <base> <-m> <ari review snapshot of task> |
+<dir>/nothing-to-restore/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--null> <--name-only> <--get-regexp> <^filter\.> |
+<dir>/nothing-to-restore/repo git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <-c> <core.hooksPath=/dev/null> <worktree> <add> <--detach> <<home>/ari-base-<x>> <d7d5cc0cb445c6c70f0349a9772f2a660d2ed41b> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--absolute-git-dir> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <diff> <--raw> <-z> <--no-renames> <--no-abbrev> <base> <d7d5cc0cb445c6c70f0349a9772f2a660d2ed41b> <--> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <--stage> <-z> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-index> <-z> <--index-info> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <checkout-index> <--force> <--index> <-z> <--stdin> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--force> <--sparse> <--> <.> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--path-format=absolute> <--git-dir> <--git-common-dir> <--show-object-format> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <for-each-ref> <--format=%(objectname) %(refname)> <refs/heads> <refs/tags> <refs/remotes> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <init> <--quiet> <--template=> <--object-format=sha1> |
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <update-ref> <--no-deref> <HEAD> <d7d5cc0cb445c6c70f0349a9772f2a660d2ed41b> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <config> <--file> <<home>/ari-base-<x>/.git/config> <core.hooksPath> </dev/null> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <add> <--all> <--force> <--> <.> own index|
+<home>/ari-base-<x> git <write-tree> own index|
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|<home>/ari-base-<x>
+<home>/ari-base-<x> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <-c> <core.hooksPath=/dev/null> <write-tree> own index|<home>/ari-base-<x>
+<dir>/nothing-to-restore/repo git <worktree> <remove> <--force> <<home>/ari-base-<x>> |
+
+worktree <dir>/nothing-to-restore/repo
+HEAD
+branch refs/heads/main
+
+ M .claude/notes.txt
+ D guides/CLAUDE.md
+ D guides/mise.toml
+ D plain/AGENTS.md
+ M src/app.txt
+?? guides
+?? plain
+2eb842ba3dae3c35d4c4e6cb3fc5db39b3b2015c commit	refs/heads/main
+2eb842ba3dae3c35d4c4e6cb3fc5db39b3b2015c commit	refs/tags/base
+core.bare=false
+core.filemode=true
+core.logallrefupdates=true
+core.repositoryformatversion=0
+105386e27e9813982ff51febd1c30c3a5b908876 tree 74
+1d2f01491f783c8c7f0917cc68526c6307d80e39 blob 1
+21fb1eca31e64cd3914025058b21992ab76edcf9 blob 7
+28c218c44b49222f91536daf5b4d9871638edc8e blob 2
+2eb842ba3dae3c35d4c4e6cb3fc5db39b3b2015c commit 163
+507038dad82be02439d3a3a977d480115c253170 tree 79
+5378fe089bc26362223167a4771b7b58464812dc blob 7
+666058e6250da97ad48dd31dfaa2ab0803c037ea tree 79
+8494ac27064713465d43ddea83398365ac0ba721 blob 2
+8681f8b8f32615a16703053bc1eaffb3e5e720a5 blob 4
+94db39d7f2b1ecbbaf1fe87bd35f5e4a4f52c383 tree 168
+9cf025900a359d4d2fa63ed7a731156983587a51 tree 35
+b0352567c5ac3a24739fa700a25f67bdf8785478 tree 166
+c937dba85bf9131a689fa1c9b8365761bf288a2c tree 181
+d7d5cc0cb445c6c70f0349a9772f2a660d2ed41b commit 196
+e32a79a48fba997f60f5d5710f562af98d2b48ee tree 37
+e8310385c56dc4bbe379f43400f3181f6a59f260 blob 3
+f3a34851d44d6b97c90fbb99dd3d18c261b9a237 blob 4
+fefcbc44bc9e21a92c2b978399a756a6d1f7c3a8 tree 35
+.
+
 # left-out
 ./
 ./.claude.ari-withheld/
