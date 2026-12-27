@@ -38,65 +38,92 @@ refused "proposal.worktree must be a string"
 refused "proposal.proposedAt is required"
 refused "proposal.proposedAt is required"
 refused "proposal.task is required"
+ok [{"answer":"Plain text","author":"agent","basis":{"historyLength":2,"lastEventAt":"2026-12-22T10:00:00.000Z"},"kind":"answer","proposedAt":"2026-12-22T11:00:00.000Z","task":"add-the-thing","v":1,"worktree":"/work/main"},{"historyLength":2,"lastEventAt":"2026-12-22T10:00:00.000Z"},false]
+ok [{"answer":"Plain text","author":"agent","basis":{"historyLength":2,"lastEventAt":"2026-12-22T10:00:00.000Z"},"kind":"answer","proposedAt":"2026-12-22T11:00:00.000Z","task":"add-the-thing","v":1,"worktree":"/work/main"},{"historyLength":2,"lastEventAt":"2026-12-22T10:00:00.000Z"},false]
+refused "proposal.v must be 1"
+ok [{"answer":"Plain text","author":"agent","basis":{"historyLength":2,"lastEventAt":"2026-12-22T10:00:00.000Z"},"kind":"answer","proposedAt":"2026-12-22T11:00:00.000Z","task":"add-the-thing","v":1,"worktree":"/work/main"},{"historyLength":0,"lastEventAt":null},true]
+ok [{"answer":"Plain text","author":"agent","basis":{"historyLength":2,"lastEventAt":"2026-12-22T10:00:00.000Z"},"kind":"answer","proposedAt":"2026-12-22T11:00:00.000Z","task":"add-the-thing","v":1,"worktree":"/work/main"},{"historyLength":2,"lastEventAt":"2026-12-22T11:00:00.000Z"},true]
+ok [{"answer":"Plain text","author":"agent","basis":{"historyLength":0,"lastEventAt":"2026-12-22T10:00:00.000Z"},"kind":"answer","proposedAt":"2026-12-22T11:00:00.000Z","task":"add-the-thing","v":1,"worktree":"/work/main"},{"historyLength":3,"lastEventAt":"2026-12-22T11:00:00.000Z"},true]
 === made
-686888540fce72344dea103b3e0c84e27997af92ae35b3deb7ea94cbca2c2d31
-b9e2ae5272907fbb157385b2a7fcffa0a0310a704041225975250d5b2a566040
-716795c8e4d50dc98fd097cb6e5eb5e7add4c4a30a0b5c9eb5ac964781286927
-baafff1de50774fa456e4c0f129f5077e2d6d4452b3637ca28c6307c2fa7fb86
-96ac10ca21a4d1855b8ce777e6fa34747faef0ac23cd1b1d7b60999f9f576722
-a8846ffc87db141dffa66650bfb54aff15905eedaa943de3b6c89ceca565d55d
-0cc4b1bd596898548cb8684335a4269bf6265b8a8b49722ff598dd891fe4dfee
-462dc86038a348ef64de88506bc619fdbb148e94273c984c8b8090bd08f6a54f
-f28a13b362a2e927972aca165952193829a92b6a8b29b74729a84b6ad2cb2c65
-9590cd6736965ee5992055027bd22a0c269293feebf455710d26f43b566df219
-a54596e917072001c7eee609e95988fc3d1c2a0ee6d005ab868ff0951b7aed10
-61d75c2a5979e0852b7bad53904f4acd38add756536a83f1ca22310420c2e9a6
-a78c9a0307d0c977af779d705654fc35cc4e17a6e0d3f36fa35f2854d08f4076
-a42aefeb4132539510d5fbfcc611c3de4af8b5ab74573e7c29c1aada9d0e62a1
-6a7140ae1cefcba2e563272eef3ddc5d55b0fc5f13d3f8ec7240139ca78f49a1
-1d88d83727cc371160f35a244c4de86e25302f3c830f7190c33a1ee43705ce30
-9369becfd4568ade22fa35d52c7407516cc4748530fcf337e40f9540bf3781fd
-8d0375d4063a561bfd8977062266e54e68d7df4bfc6c8c32e9a5740fb946b2fd
-53027120dc8941d38ab345aa869b4cbc2190d012554cc307d78809ceca360496
-7372b320fd470339ae046303a2924dcaff9b51568096b665bfb07a5b46bca04d
+016c839e169a9356991a594b06fb959cf410a92d6fbe127e61c23daff1fc4a03
+60f18710ae831732d7d96990eec9e27187190fe8c2d77ab77031e9d8539dff64
+016a2bdd1cb2172fad7028e8d865f14084e7edc1a8a51734f3333fd6ecfba888
+5670af798a96277b20989fa39be0708708fe444e072c53c0b1824184e56ef934
+04c53c4ddb95261afa8264c9f09acac95949196587f3d2b935052e7a9f724832
+b0efc9846401beddb2694f5f8f11e940d4753f923ba39ace53fd9c4c024e8eed
+4f6150187b53a693b273a45c193e45a1f26507ddcce3d9b2238d0a36c8db68d1
+896724dd78bba25d4704c716e98c82b5fb85363b9c9ab7c61c8f39e25c2bca95
+4b3e2ac393b17b087de99362b45dec01f44bf8052626916d4d6fa625bb924cbe
+42fc63221064219c0a260c3828715b4656253f743c08b925f3a3ff59b2916fbe
+d42ff9f03def9412724d18b8e678605242eb54212236734bf097f747481394e3
+6326ccc4866ae35174cc9253a15167300156e3d4e2367a2a082ad40e57fce09d
+7f0206c25aee9ecc800960507d30d74555beebd5e05d02d6b703add121ab979c
+73e8b968ff407fbdb42408b361c71c5fdfbe5169e573290e5f3534a8fdff4b72
+4e38ee5324ea90a97fc4419040e049ceff9d2d74f71b74281e75811bbb55b8da
+06674e898c183c9856de1fa1bdaf233f00e2c467fc3aad6b056a128b325670a9
+58d22953f87e7611b0c2dda7f8685dffbd1dfe6f1aeabcc6f1d0f5a90b9ff024
+3f5117c2a1c55ff524fe097018e0aff4e5aa2f867df8788da1df2196c3401401
+076f5f0b34d6feaba729c8df2d77a3030e6037741aa0dd5b479281f50ed0a0b3
+28307b725591a2b65ec96e7aac536e7dce4f34297820d78fe23689402d0afdb1
 === codes
 AB452RD2
 AB452RD2
 PP6ZWQQ9
 T35VGDE5
 FHN3XDJ0
-0G73QD24
-DH41SP7Q
-X5WHGEWS
-TDBFD8PK
-E3H73ZXG
-FGS0AGGN
-K8KHYAMH
-MBWR0BTH
-CAZQH1P8
-F135DB3C
-74AVZ09N
-XRCNVC6D
-RB8H38NM
+EFS8JEN4
+RM5916MD
+45C97KVX
+QP2VSPWD
 S8YHCEXB
-F0Y717NK
-0PNEN7TR
-73GBKQM1
-R4ERV8TH
-5V97R511
-EYDN8T6N
-NGDF3E62
-QEP37R41
-S8YHCEXB
-0SXHFH7A
-S8YHCEXB
-1DBJFFMV
-396CXHY6
+GG1EHWPP
+KYH9AB8X
+EA7AD0W2
+6X8QWQSX
+VNGEN2VN
+RR7SQBBH
+M5EEX3J3
+6DSMC22H
+XZ24FQ03
+17JC8PCY
 FWP6RGBD
-NR3K43HX
+TDBFD8PK
+1VY00ZSF
+8DAT8TRS
+YQHB5G7C
+6X8QWQSX
+77P85M7T
+76C6457C
+G96SP9S3
 4RDJQEHQ
-8766PYYA
-W88B60MB
+M0943A5T
+0MD6AKW1
+XRCNVC6D
+PYTW5QJ8
+FWP6RGBD
+S8YHCEXB
+RXNTAF5C
+TRDQ3Q35
+K8KHYAMH
+QP2VSPWD
+S8YHCEXB
+KYH9AB8X
+C4X3GWBF
+NGTGQJ8P
+0SXHFH7A
+YDKBM294
+V7V2EFDF
+6X8QWQSX
+K8KHYAMH
+XTM2AK3N
+TDBFD8PK
+MAQ3N56Y
+3263JVQA
+8R2EKGQP
+XRCNVC6D
+TDBFD8PK
+S8YHCEXB
+6X8QWQSX
 73GBKQM1
 K8KHYAMH
 6X8QWQSX
@@ -244,49 +271,70 @@ ER8RYVVC
 EHKFJZF1
 S8YHCEXB
 4Q8XHSCN
-WXK0FSKV
-XRCNVC6D
-DQBP7Y8T
-4RDJQEHQ
-BNK52VWH
-CX049DNF
-4DWA6DD0
-0SXHFH7A
-F7ZRJ9KX
-TRD6YJ5X
-QP2VSPWD
-4T8ACWZ8
-FWP6RGBD
-QPSMKF97
-4G4GMAFJ
-KNVYZ4PC
-36VCW0FB
-S8YHCEXB
-C3T860P5
-MRT29E0H
-6VJ73DR5
 === given
-["ari approve --accept 7K2M9QXA,7k2m9qxa,7K2M9QXſ,7K2M9Qß,7K2M9QXß,,7K2M9QX,ſ,ＡI00K7ıQ","7K2M9QXA","7K2M9QXA","7K2M9QXS","7K2M9QSS",null,null,null,null,null]
-["ari approve --accept u0aumumß, 09mmß-a,ma--IaßK,OKQl🦊ı🦊Ａ",null,null,null,null]
-["ari approve --accept mſK99IKm,kſ ſ-ıuI,77mm99kz",null,null,"77MM99KZ"]
-["ari approve --accept aX90zXk0","AX90ZXK0"]
-["ari approve --accept éI🦊Km🦊Qß,zk7k709z,ık-kſ-ıl,ul7K2M9QXAl",null,"ZK7K709Z",null,null]
-["ari approve --accept 🦊OImQéXa,7uXıXIIl",null,null]
-["ari approve --accept 0zXzakzk,7mQz0Kkz","0ZXZAKZK","7MQZ0KKZ"]
-["ari approve --accept 7ıOaQ7I🦊,X7zXzk0z,-luıＡ7u0",null,"X7ZXZK0Z",null]
-["ari approve --accept 90 Ａ🦊-🦊m,7K2M9QXAl🦊ß9ı,QXzkmkXX",null,null,"QXZKMKXX"]
-["ari approve --accept a0-9ßé🦊🦊",null]
-["ari approve --accept 7K2M9QXA7K2M9QXA09,éXIQßKQ0,🦊KIXQ",null,null,null]
-["ari approve --accept ı7Ａmm7O🦊,XkmmzX0k,aa7KX0kQ",null,"XKMMZX0K","AA7KX0KQ"]
-["ari approve --accept ßkQX-09é,9z0z70aQ,kmm-7QK ",null,"9Z0Z70AQ",null]
-["ari approve --accept XＡ🦊-Qß7ß,Xı9🦊ßé 7",null,null]
-["ari approve --accept a97KXkmX,mkz0QX07,-ak","A97KXKMX","MKZ0QX07",null]
-["ari approve --accept ıkＡIＡ mI",null]
-["ari approve --accept ,ſIı0ＡXß-,ſß97K2M9QXAa,ı,",null,null,null]
-["ari approve --accept ,zkıuſ9mX,7ſIéß él,éＡßıXa9Ａ",null,null,null,null]
-["ari approve --accept Ａ0ſſlıam,l9zßmXkl,zQQzz7ka,🦊émı",null,null,"ZQQZZ7KA",null]
-["ari approve --accept ıak0é 7ſ",null]
-["ari approve --accept Ａ,,9X7KkQKX,7K2M9QXA7K2M9QXAaa",null,"9X7KKQKX",null]
+["ari approve --accept 7K2M9QXA,7k2m9qxa,7K2M9QXſ,7K2M9Qß,7K2M9QXß,,7K2M9QX,7kX0kXQK,llIſſ0ué,7kßé-Iaé,KQXQ9Xaz","7K2M9QXA","7K2M9QXA","7K2M9QXS","7K2M9QSS",null,null,null,"7KX0KXQK",null,null,"KQXQ9XAZ"]
+["ari approve --accept aQ0a7XkX,ı🦊ıOéIa , I,,a","AQ0A7XKX",null,null]
+["ari approve --accept KXmm7OzK,7Q970Qmk,  é9ＡKıß",null,"7Q970QMK",null]
+["ari approve --accept 🦊ſ🦊Iz9ſu,ıQaßＡßm0",null,null]
+["ari approve --accept mX7kaKaz,ß0 🦊m9z-","MX7KAKAZ",null]
+["ari approve --accept ıa 7k00 ,XaQXſéOu,mkQQm0aX,zIßlſ",null,null,"MKQQM0AX",null]
+["ari approve --accept a",null]
+["ari approve --accept 0Q07QKm7","0Q07QKM7"]
+["ari approve --accept ıIkX OX0,z0XzQazm,🦊Ａklk9ıＡ,KaaKzz00",null,"Z0XZQAZM",null,"KAAKZZ00"]
+["ari approve --accept kXQXaXz0,z a9Qſ7é","KXQXAXZ0",null]
+["ari approve --accept 🦊ſKＡ🦊uI7,-",null,null]
+["ari approve --accept 0aa7a00z,aſ70zXＡX,🦊7Ａé🦊9lß","0AA7A00Z",null,null]
+["ari approve --accept ßm,mQKQQ7aK",null,"MQKQQ7AK"]
+["ari approve --accept 7amX97aX,I7éKſmXz","7AMX97AX",null]
+["ari approve --accept ß7,m🦊K9",null,null]
+["ari approve --accept 7K2M9QXAuQK-ß,XıßaßzX0,kı-🦊ıO9Xu,lk🦊ééſı7",null,null,null,null]
+["ari approve --accept mıXm09ßa,KıX-alXz",null,null]
+["ari approve --accept Kz7XXQ09","KZ7XXQ09"]
+["ari approve --accept lß KI-9z",null]
+["ari approve --accept 🦊ImOß9,z77zmQ9Q,K07km9Xz",null,"Z77ZMQ9Q","K07KM9XZ"]
+["ari approve --accept 0🦊ſ",null]
+["ari approve --accept X🦊Kß9Qa🦊",null]
+["ari approve --accept X0QKXmKQ,kz0a9zkz,lſOXm - ","X0QKXMKQ","KZ0A9ZKZ",null]
+["ari approve --accept ı ,7K2M9QXAIＡX l,mlＡ0ßXQI,ukQ 7--O",null,null,null]
+["ari approve --accept X0mé9 Xé,k0Xzak77,Ka99amzK",null,"K0XZAK77","KA99AMZK"]
+["ari approve --accept z,XıK00a70,K9uéakaO, a-OéaKQ",null,null,null,null]
+["ari approve --accept K79K97Kz,QKz0Qkzz,a00Xa90Q","K79K97KZ","QKZ0QKZZ","A00XA90Q"]
+["ari approve --accept KzK00kmX,a Q7zQ09,Il0ＡK0é,7X-mk-Ké","KZK00KMX",null,null,null]
+["ari approve --accept Xaa9XXkm","XAA9XXKM"]
+["ari approve --accept k0u7ſ aＡ,7IzßXuOß",null,null]
+["ari approve --accept 0aaa9Xz7,O9Ａßa7éQ","0AAA9XZ7",null]
+["ari approve --accept zＡ7K2M9QXAém7K2M9QXAKu,ßuOſ0ßlz",null,null]
+["ari approve --accept 🦊Xıl77Xſ,KmQXazXK,mX7amk0k,zＡıaIéX",null,"KMQXAZXK","MX7AMK0K",null]
+["ari approve --accept kakXXkz9,K0kk0kz0,77mXXKXz","KAKXXKZ9","K0KK0KZ0","77MXXKXZ"]
+["ari approve --accept Q9kQK7za,,ＡıX🦊ßmk,","Q9KQK7ZA",null,null]
+["ari approve --accept ml0m7 ıı",null]
+["ari approve --accept 7Kkazkk7","7KKAZKK7"]
+["ari approve --accept amazKQ9X,,07,lußQX7IX","AMAZKQ9X",null,null]
+["ari approve --accept 7K2M9QXAé 7ſéK,,0m-9ı9é-9,m7aaQXmm,lzXı",null,null,"M7AAQXMM",null]
+["ari approve --accept kz-ſO9ka",null]
+["ari approve --accept 9az7KKzz,79Qzkkk0","9AZ7KKZZ","79QZKKK0"]
+["ari approve --accept u0IXlzlm,Q9Q0Qmzm,9mıＡKQm9,9977azK0",null,"Q9Q0QMZM",null,"9977AZK0"]
+["ari approve --accept 9kIＡ🦊Xßk,ſ,ＡI00K7ıQ,79KQ90Q0",null,null,null,"79KQ90Q0"]
+["ari approve --accept  09mmß-a,ma--IaßK,OKQl🦊ı🦊Ａ,7mſK99IK",null,null,null,null]
+["ari approve --accept kſ ſ-ıuI",null]
+["ari approve --accept a,-79K,,,90zXk0a7",null,null,null,"90ZXK0A7"]
+["ari approve --accept 7X0Qka7X,u🦊lIazＡu","7X0QKA7X",null]
+["ari approve --accept kſ-ılmOß,u🦊K9🦊OIm,Xamm7Qſı",null,null,null]
+["ari approve --accept 7aa00zXz,K🦊Ａı7ſ-K,kzmza7X0","7AA00ZXZ",null,"KZMZA7X0"]
+["ari approve --accept I🦊QmＡ-Oz,ı 7,luıＡ7u0K,90 Ａ🦊-🦊m",null,null,null,null]
+["ari approve --accept l🦊ß9ıß,",null]
+["ari approve --accept kmkXXKk9,7a9aQ9zm,7ＡkéaéXI,KQ0OQlOſ","KMKXXKK9","7A9AQ9ZM",null,null]
+["ari approve --accept 79mamKXa,9,kmmzX0ka","79MAMKXA",null,"KMMZX0KA"]
+["ari approve --accept 7XI 9kı🦊",null]
+["ari approve --accept QX-09éßm,0z70aQQk,0QQkm0Q9,07QQ9Q7a",null,"0Z70AQQK","0QQKM0Q9","07QQ9Q7A"]
+["ari approve --accept 7aakzk0a,k-zı-ſ ","7AAKZK0A",null]
+["ari approve --accept 9mKQ,7Xkk79m7,7mzmKmXX,",null,"7XKK79M7","7MZMKMXX",null]
+["ari approve --accept Xz0Xmk7K,7777Kzm7","XZ0XMK7K","7777KZM7"]
+["ari approve --accept 7K2M9QXAＡ🦊",null]
+["ari approve --accept 9Kmma70m, él-7éＡß,akm7XQz0","9KMMA70M",null,"AKM7XQZ0"]
+["ari approve --accept ıamkkl9z,Xk7kXzQQ,🦊79ıO🦊ém",null,"XK7KXZQQ",null]
+["ari approve --accept 7",null]
+["ari approve --accept 0é 7ſI0ı,a09X7KkQ,O07K2M9QXA7K2M9QXAaa",null,"A09X7KKQ",null]
 ["ari approve --accept éıl éıſu,ééKlm KX,7ıı7K2M9QXA ",null,null,null]
 ["ari approve --accept ßＡXıＡ🦊u0",null]
 ["ari approve --accept KKz🦊-zzı,9-Okßz09,QßOzſ 9 ,XXKkQ9Qa",null,null,null,"XXKKQ9QA"]
@@ -424,45 +472,3 @@ MRT29E0H
 ["ari approve --accept kX0zKQ0Q,Qam079mz,z00mKXKm","KX0ZKQ0Q","QAM079MZ","Z00MKXKM"]
 ["ari approve --accept 0mßkO-7m,X7K2M9QXA9,Kz7QkK07",null,null,"KZ7QKK07"]
 ["ari approve --accept uI9ızＡßé,🦊ıQé7éII,m",null,null,null]
-["ari approve --accept kz7mmmXK","KZ7MMMXK"]
-["ari approve --accept 07K07kXk,K0KQKzQX,k0🦊I 🦊XI","07K07KXK","K0KQKZQX",null]
-["ari approve --accept ızéＡa 7z",null]
-["ari approve --accept 99él7aIz",null]
-["ari approve --accept ,Olum0ıé,-ml éI-X",null,null,null]
-["ari approve --accept 7ßmXKK,Qı,K🦊🦊élzQl,ku zＡ7-Q,ſ",null,null,null,null]
-["ari approve --accept azXX97zK,kQk7kmaQ","AZXX97ZK","KQK7KMAQ"]
-["ari approve --accept k9m7k9a9","K9M7K9A9"]
-["ari approve --accept 🦊lſQ 9-7,a9ıＡ9m🦊7,kQéQu",null,null,null]
-["ari approve --accept ıß7 kß,KQ0mKka0,,é",null,"KQ0MKKA0",null]
-["ari approve --accept XQaKkKKK,Q0k97QKX,I 🦊XＡſOm,0ＡK-zkXa","XQAKKKKK","Q0K97QKX",null,null]
-["ari approve --accept I,aſ7K2M9QXAQa,kzQQ0QQX,aka9aXa0",null,null,"KZQQ0QQX","AKA9AXA0"]
-["ari approve --accept ı7K2M9QXA,7OaI,7K2M9QXAI,kIum0Q9m,am0zmkX9",null,null,null,"AM0ZMKX9"]
-["ari approve --accept QKk7zQ0k,aXQKKz97,m0éＡQmXK","QKK7ZQ0K","AXQKKZ97",null]
-["ari approve --accept aß🦊-k9QI,07lＡßmzz",null,null]
-["ari approve --accept l-Xéz,Ａa7ßm9ßz,Q,zＡX-7K2M9QXA🦊ı",null,null,null]
-["ari approve --accept XQQ090k0","XQQ090K0"]
-["ari approve --accept QıQ IOuX,,KzßkKu,7K2M9QXA,z9X0Q0KX,0kz🦊a7",null,null,"Z9X0Q0KX",null]
-["ari approve --accept 9amkmkXk,9uſk-O  ,O9ı7K2M9QXAK0,aKQmQ7KQ","9AMKMKXK",null,null,"AKQMQ7KQ"]
-["ari approve --accept Qma7QmXz,🦊m9z","QMA7QMXZ",null]
-["ari approve --accept 9k z9ſß9,éamı ß0a,KK0XX7mk",null,null,"KK0XX7MK"]
-["ari approve --accept OIXéKXlK,Kl🦊09ılm9",null,null]
-["ari approve --accept IKX-z90Q",null]
-["ari approve --accept 0uＡſmＡ7a,9aXaKzmm,zX0azQ9X",null,"9AXAKZMM","ZX0AZQ9X"]
-["ari approve --accept ı🦊9z🦊K🦊Ａ,Kk0KQkſk",null,"KK0KQKSK"]
-["ari approve --accept ＡzＡmzéaı",null]
-["ari approve --accept a7m9k9XX","A7M9K9XX"]
-["ari approve --accept ſa uOII0,K7k9KKkK,ßOＡm Q9K",null,"K7K9KKKK",null]
-["ari approve --accept K00KQ0km","K00KQ0KM"]
-["ari approve --accept m,kzéé0Q7I,Kmmzm9zX",null,null,"KMMZM9ZX"]
-["ari approve --accept 9zkz90aX,X🦊7lzß🦊-,Q🦊,z7mXOXmm","9ZKZ90AX",null,null,null]
-["ari approve --accept 7777XQ0K","7777XQ0K"]
-["ari approve --accept 90X97z7Q,0z7z709a,Qk9kQma9","90X97Z7Q","0Z7Z709A","QK9KQMA9"]
-["ari approve --accept akQz7Q90,QXk9z0ka,zzX0zm9k","AKQZ7Q90","QXK9Z0KA","ZZX0ZM9K"]
-["ari approve --accept KmQK7k07,zQzm,mz0k7QaQ","KMQK7K07",null,"MZ0K7QAQ"]
-["ari approve --accept ,u0,KkzkzKm9",null,null,"KKZKZKM9"]
-["ari approve --accept Iß, O-la,0mz 9é,ＡOlI-7-O",null,null,null]
-["ari approve --accept OＡ🦊Kéa-I",null]
-["ari approve --accept aKka7zma","AKKA7ZMA"]
-["ari approve --accept  ı7Ａ,éX -auQ9,9k00XkK0",null,null,"9K00XKK0"]
-["ari approve --accept XOéIızO0,k9K797a7,aa9QkQ7Q,9IzıkßK ",null,"K9K797A7","AA9QKQ7Q",null]
-["ari approve --accept zXk9am7a,0k77mkmK","ZXK9AM7A","0K77MKMK"]

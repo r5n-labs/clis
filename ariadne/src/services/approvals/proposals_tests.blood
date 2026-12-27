@@ -34,7 +34,9 @@ priv const FILED_STORY: str = r#"
 ["begun","Fix it","fix-it",{}]
 ["at","2026-01-05T10:01:00.000Z"]
 ["blockTask","fix-it","Which cache?",false]
+["sh","rm -r .git/ari/locks"]
 ["settleProposal","fix-it","answer"]
+["withdrawProposals","fix-it"]
 ["writeProposal",{"author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:01:00.000Z"},"proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","answer":"Still true","kind":"answer"}]
 ["writeProposal",{"author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:00:00.000Z"},"proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","kind":"contract","reason":"The same length"}]
 ["proposals"]
@@ -135,12 +137,19 @@ priv fn thrown_proposals(mut g: std.rand.Rng, count: u64) -> Vec<str> fails { st
     out
 }
 
+/// The same number in other words, and numbers that are none of a proposal.
+priv const WRITTEN_NUMBERS: [(str, str); 6] = [
+    (r#""v":1"#, r#""v":1.0"#), (r#""v":1"#, r#""v":10e-1"#), (r#""v":1"#, r#""v":1.5"#), (r#""historyLength":2"#, r#""historyLength":2.0"#),
+    (r#""historyLength":2"#, r#""historyLength":0.2e1"#), (r#""historyLength":2"#, r#""historyLength":-0"#),
+]
+
 priv fn chosen_proposals() -> Vec<str> fails { std.json.Bad } {
     let out: Vec<str> = [ANSWER_PROPOSAL.clone(), CONTRACT_PROPOSAL.clone(), "[$ANSWER_PROPOSAL]", "null", "\"text\""]
     for (answer, member, value) in CHANGED_PROPOSALS {
         let given: Option<std.json.Value> = if value.is_empty() { .None } else { .Some(parse_js(value)?) }
         out.push(compact_json(altered(parse_js(if answer { ANSWER_PROPOSAL } else { CONTRACT_PROPOSAL })?, member, given)))
     }
+    for (number, written) in WRITTEN_NUMBERS { out.push(ANSWER_PROPOSAL.replace(number, written)) }
     out
 }
 

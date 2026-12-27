@@ -177,7 +177,7 @@ priv fn verdict_parts(shown: ShownDecision, decision: Decision) -> Vec<ShownPart
             let tests: Option<str> = if is_without_value(shown.frozen, .Tests) { .None } else { .Some(frozen_hashes_text(applied.stage_test_hashes)) }
             let base: Option<str> = if is_without_value(shown.frozen, .Base) { .None } else { applied.base.clone() }
             [
-                frozen_as_signed(shown, .Contract, applied.contract_hash.clone()),
+                frozen_as_signed(shown, .Contract, applied.contract_hash),
                 ShownPart { shown: .Some(gates), signed: applied.gates_hash.clone(), change: frozen_change_words(.Gates) },
                 ShownPart { shown: locks, signed: .Some(frozen_hashes_text(applied.lock_hashes)), change: frozen_change_words(.Locks) },
                 frozen_as_signed(shown, .Tests, tests),

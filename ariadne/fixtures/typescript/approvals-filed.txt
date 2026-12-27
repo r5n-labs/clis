@@ -24,10 +24,16 @@ ok nothing
 ["blockTask","fix-it","Which cache?",false]
 ok [["fix-it","blocked","ae255292e26d"],[]]
 .ari/tasks/fix-it.json open ae255292e26d {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"Which cache?","stage":null,"type":"blocked"}],"question":"Which cache?","status":"blocked"}
+["sh","rm -r .git/ari/locks"]
+ok nothing
+gone .git/ari/locks
 ["settleProposal","fix-it","answer"]
 ok null
+["withdrawProposals","fix-it"]
+ok []
 ["writeProposal",{"author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:01:00.000Z"},"proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","answer":"Still true","kind":"answer"}]
 ok "<root>/.git/ari/proposals/fix-it.answer.json"
+.git/ari/locks open directory
 .git/ari/proposals private directory
 .git/ari/proposals/fix-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:01:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:02:00.000Z\",\n  \"task\": \"fix-it\",\n  \"v\": 1,\n  \"worktree\": \"/work/main\",\n  \"answer\": \"Still true\",\n  \"kind\": \"answer\"\n}\n"
 ["writeProposal",{"author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:00:00.000Z"},"proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","kind":"contract","reason":"The same length"}]
