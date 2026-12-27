@@ -28,6 +28,7 @@ import { spellingQueries } from "./reference-spelling";
 import { storeQueries } from "./reference-store";
 import { textQueries } from "./reference-text";
 import { trustQueries } from "./reference-trust";
+import { updateQueries } from "./reference-update";
 import { valueQueries } from "./reference-values";
 import { workflowQueries } from "./reference-workflow";
 import { yamlQueries } from "./reference-yaml";
@@ -62,6 +63,7 @@ const queries: Record<string, Query> = {
   ...storeQueries,
   ...textQueries,
   ...trustQueries,
+  ...updateQueries,
   ...valueQueries,
   ...workflowQueries,
   ...yamlQueries,
