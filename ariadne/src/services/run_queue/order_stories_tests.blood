@@ -1,0 +1,448 @@
+namespace ariadne
+
+test "queue: ready tasks run in the order of their needs, each in its own worktree, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-order", [
+("order-priority", r#"project
+agent "$WORK"
+ready a
+ready b 'priority: "high"'
+ready c 'priority: "low"'
+ready d 'priority: "critical"' 'depends: ["c"]'
+commit tasks
+git_with ''
+ari run --all --json
+forbidden
+state
+turns
+"#),
+("order-goes-on", r#"project
+agent 'if [ "$id" = a ] && mkdir "$HOME/asked" 2>/dev/null; then ari task a --block "Which API?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready a 'priority: "low"'
+commit tasks
+ari run --all --json
+state
+(cd .ari-worktrees/a && person answer a "Use the new one")
+ready z 'priority: "critical"'
+commit more
+ari run --all --json
+state
+turns
+"#),
+("cannot-start", r#"project
+put .ari/config.json <<'X'
+{"agents":{"missing":{"command":["ari-test-missing-agent","{prompt}"]}},"routing":{"default":"missing"}}
+X
+commit missing
+person trust
+ready a
+ready b
+commit tasks
+ari run --all --json
+ari run --all
+state
+"#),
+("start-refused", r#"project
+agent "$WORK"
+for id in a b c d e; do ready "$id"; done
+commit tasks
+git switch -q -c ari/task/a
+echo work >work.txt
+commit 'work of a person'
+git switch -q main
+git branch ari/task/b
+mkdir -p .ari-worktrees/c
+echo mine >.ari-worktrees/c/notes.txt
+git worktree add -q -b by-hand "$HOME/by-hand"
+(cd "$HOME/by-hand" && person trust && ari task d --start >/dev/null)
+ari run --all --json
+state
+told notes cat .ari-worktrees/c/notes.txt
+"#),
+("trust-differs", r#"project
+agent "$WORK"
+ready a
+commit tasks
+told trusted sh -c 'cd "$HOME/.ari/trust" 2>/dev/null && ls | wc -l | tr -d " "'
+ari run --all --json
+told trusted sh -c 'cd "$HOME/.ari/trust" 2>/dev/null && ls | wc -l | tr -d " "'
+git switch -q -c other ari/integration
+settings ',"checks":{}' || true
+cat >.ari/config.json <<X
+{"agents":{"queue":{"command":["sh","-eu","$HOME/agent.sh","{prompt}","x"]}},"routing":{"default":"queue"}}
+X
+commit 'another command'
+ready b
+commit more
+ahead=$(git rev-parse HEAD)
+git switch -q main
+git update-ref refs/heads/ari/integration "$ahead"
+rm .git/ari/run/branch.json
+ari run --all --json
+ari run --report
+state
+(cd .ari-worktrees/b && person trust)
+ari run --all --json
+state
+"#)])?
+    }
+}
+
+test "queue: an agent that cannot work does not count against its task, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-unavailable", [
+("unavailable", r#"project ',"run":{"retries":0,"retryDelaySeconds":0}'
+agent 'case "$id" in a) exit 3 ;; esac; '"$WORK"
+ready a
+ready b
+commit tasks
+ari run --all --json
+state
+git merge -q --ff-only ari/integration
+ready c
+commit more
+ari run --all --json
+state
+(cd .ari-worktrees/a && person answer a "The agent answers again")
+ari run --all --json
+turns
+"#),
+("unavailable-two", r#"project ',"run":{"retries":0,"retryDelaySeconds":0}'
+agent 'case "$id" in a|b) exit 3 ;; esac; '"$WORK"
+ready a
+ready b
+ready c
+commit tasks
+ari run --all --json
+ari run --all --json
+ari run --all --json
+ari run --report
+state
+turns
+"#)])?
+    }
+}
+
+test "queue: a run goes on past a task that waits for a person, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-people", [
+("people", r#"project "$REVIEWED"
+agent 'if [ "$id" = g ]; then ari task g --block "Which API?" >/dev/null 2>&1; exit 0; fi; '"$DESIGN; $WORK"
+ready d 'pack: "feature"'
+ready e
+ready f 'depends: ["d"]'
+ready g
+commit tasks
+ari run --all --json
+ari run --report
+state
+(cd .ari-worktrees/d && person approve d)
+ari run --all --json
+ari run --report --json
+state
+turns
+"#),
+("guard-done", r#"project
+agent "$WORK"
+ready a
+ready b 'depends: ["a"]'
+commit tasks
+ari run --all --json
+ari next --json
+ari task a --start --json
+state
+"#),
+("guard-held", r#"project
+agent "$WORK"
+ready a
+ready b 'depends: ["a"]'
+commit tasks
+mkdir -p .git/hooks
+printf '#!/bin/sh\ncase "$(git log -1 --format=%%s)" in *) exit 1 ;; esac\n' >.git/hooks/pre-commit
+chmod 755 .git/hooks/pre-commit
+ari run --all --json
+ari next --json
+ari task a --start --json
+state
+"#),
+("private-block", r#"project ',"run":{"worktrees":"home/alice/trees"}'
+echo /home/ >.gitignore
+agent 'if [ $n -le 2 ]; then echo "{" >.ari/config.json; exit 0; fi; '"$WORK"
+ready k
+commit tasks
+ari run --all --json
+git -C home/alice/trees/k checkout -q -- .ari/config.json
+ari run --all --json
+told record cat home/alice/trees/k/.ari/tasks/k.json
+git -C home/alice/trees/k checkout -q -- .ari/config.json
+(cd home/alice/trees/k && person answer k 'The configuration is restored')
+ari run --all --json
+state
+"#)])?
+    }
+}
+
+test "queue: a task whose contract or configuration changed waits for a person, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-waits", [
+("waits-contract", r#"project
+agent 'if [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task "$id" --block "May I also touch docs/?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready q
+commit tasks
+ari run --all --json
+sed 's|^scope: .*|scope: ["q/**","docs/**"]|' .ari-worktrees/q/.ari/tasks/q.md >"$HOME/contract"
+cp "$HOME/contract" .ari-worktrees/q/.ari/tasks/q.md
+(cd .ari-worktrees/q && person answer q 'Yes, docs/ too')
+ari run --all --json
+(cd .ari-worktrees/q && person accept q 'Widened to docs/')
+ari run --all --json
+state
+turns
+"#),
+("waits-own-contract", r#"project
+agent "$WORK"'; sed "s|^scope: .*|scope: [\"$id/**\",\"docs/**\"]|" ".ari/tasks/$id.md" >"$HOME/contract"; cp "$HOME/contract" ".ari/tasks/$id.md"'
+ready q
+ready r
+commit tasks
+ari run --all --json
+(cd .ari-worktrees/q && person accept q 'Widened to docs/')
+agent "$WORK"
+ari run --all --json
+state
+"#),
+("waits-trust", r#"project
+agent 'if [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task "$id" --block "May I also touch docs/?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready q
+commit tasks
+ari run --all --json
+(cd .ari-worktrees/q && person answer q 'The new one')
+mkdir -p .ari-worktrees/q/.ari/packs
+printf 'name: extra\ndescription: A pack that only the task worktree holds\nstages:\n  - name: implement\n    instruction: Implement it.\n    gates:\n      - { kind: command, run: echo extra }\n' >.ari-worktrees/q/.ari/packs/extra.yaml
+ari run --all --json
+(cd .ari-worktrees/q && person trust)
+ari run --all --json
+state
+turns
+"#),
+("waits-setup-config", r#"project ",\"run\":{\"setup\":[[\"sh\",\"$HOME/setup.sh\"]]}"
+cat >"$HOME/setup.sh" <<X
+[ ! -e "$HOME/once" ] || exit 0
+: >"$HOME/once"
+sed 's/{prompt}/{prompt}","more/' .ari/config.json >"$HOME/config"
+cp "$HOME/config" .ari/config.json
+X
+agent "$WORK"
+ready q
+ready r
+commit tasks
+ari run --all --json
+state
+(cd .ari-worktrees/q && person trust)
+ari run --all --json
+"#)])?
+    }
+}
+
+test "queue: a new worktree is set up, or taken away again, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-setup", [
+("carried", r#"project ',"run":{"copy":["config/*.local",".env.*","docs/*.md","deep/**/x.txt","link"]}'
+printf '/config/*.local\n/.env\n/.env.*\n/deep/\n/link\n/.claude/\n' >.gitignore
+mkdir -p docs config deep/er/est
+echo guide >docs/guide.md
+commit files
+agent "$WORK"'; for f in config/app.local .env .env.test deep/x.txt deep/er/est/x.txt link .claude/settings.json; do [ ! -e "$f" ] || perl -e '"'"'printf "%s %o %s\n", $ARGV[0], (lstat($ARGV[0]))[2] & 0177777, readlink($ARGV[0]) // "-"'"'"' "$f"; done >"$id/seen.txt"; cat docs/guide.md >>"$id/seen.txt"'
+ready a
+commit tasks
+echo local >config/app.local
+chmod 600 config/app.local
+echo TOKEN=placeholder >.env
+echo TOKEN=placeholder >.env.test
+echo x >deep/x.txt
+echo y >deep/er/est/x.txt
+chmod 755 deep/er/est/x.txt
+ln -s docs/guide.md link
+echo 'guide, edited here' >docs/guide.md
+ari run --all --json
+told seen git show ari/integration:a/seen.txt
+settings ',"run":{"copy":[".env","notes.txt"]}'
+git checkout -q docs
+git merge -q --ff-only ari/integration || true
+commit 'other files'
+person trust
+ready b
+commit more
+echo /notes.txt >>.gitignore
+echo 'private notes' >notes.txt
+ari run --all --json
+state
+"#),
+("setup", r#"project ',"run":{"setup":[["touch",".setup-marker"],["sh","-c","test \"$(basename \"$PWD\")\" != b"],["sh","-c","if [ \"$(basename \"$PWD\")\" = c ]; then touch stray.txt; fi"]]}'
+echo /.setup-marker >.gitignore
+commit ignored
+agent 'if [ -e .setup-marker ]; then echo "$id set up" >>"$HOME/turns"; fi; '"$WORK"
+ready a
+ready b
+ready c
+commit tasks
+ari run --all --json
+ari run --all --json
+state
+turns
+settings ',"run":{"setup":[["ari-no-such-setup-program"]]}'
+commit 'no such setup'
+person trust
+ari run --all --json
+state
+"#),
+("setup-slow", r#"project ',"checkTimeoutSeconds":1,"run":{"setup":[["sh","-c","exec sleep 170"]]}'
+agent "$WORK"
+ready a
+commit tasks
+ari run --all --json
+state
+"#),
+("setup-trust", r#"SETUP=',"run":{"setup":[["sh","-c","[ -e ../../../fixed ] || { echo junk > setup-junk.txt; exit 3; }"]]}'
+project "$SETUP"
+agent "$WORK"
+git switch -q -c other
+put .ari/config.json <<C
+{"agents":{"queue":{"command":["sh","-eu","$HOME/agent.sh","{prompt}","x"]}},"routing":{"default":"queue"}$SETUP}
+C
+ready b
+commit 'another command'
+ahead=$(git rev-parse HEAD)
+git switch -q main
+git update-ref refs/heads/ari/integration "$ahead"
+ari run --all --json
+(cd .ari-worktrees/b && person trust)
+ari run --all --json
+state
+: >"$HOME/fixed"
+ari run --all --json
+state
+told trusted sh -c 'grep -h "\"root\"" "$HOME"/.ari/trust/*.json'
+"#),
+("setup-junk", r#"project ',"run":{"setup":[["sh","-c","echo x > junk.txt"]]}'
+agent "$WORK"
+ready k
+commit tasks
+ari run --all --json
+state
+settings ',"run":{"setup":[]}'
+commit 'fix the setup'
+person trust
+ari run --all --json
+state
+"#),
+("setup-restore", r#"project ',"run":{"copy":["before.txt"],"setup":[["sh","-c","echo junk >junk.txt; mkdir deep; echo new >deep/new.txt; ln -s README.md link; echo changed >>README.md; rm gone.txt; rm lost/gone.txt; rmdir lost; echo later >before.txt; echo staged >staged.txt; git add staged.txt; chmod 755 mode.txt; exit 4"]]}'
+mkdir lost
+for f in gone.txt lost/gone.txt mode.txt; do echo "$f" >"$f"; done
+echo /before.txt >.gitignore
+agent "$WORK"
+ready k
+ready l
+commit tasks
+echo 'there before' >before.txt
+ari run --all --json
+state
+"#)])?
+    }
+}
+
+test "queue: a worktree whose setup left something of its own is kept, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-setup-kept", [
+("setup-kept", r#"project
+agent "$WORK"
+ready k
+commit tasks
+git_with 'case "$*" in *"worktree remove "*) if once remove; then kill_parent; exit 1; fi ;; esac'
+ari run --all --json
+echo junk >.ari-worktrees/k/junk.txt
+ari run --all --json
+state
+ari run --all --json
+state
+"#),
+("setup-nested", r#"project ',"run":{"setup":[["sh","-c","if [ \"$(basename \"$PWD\")\" = n ]; then git init -q nested; fi"]]}'
+agent "$WORK"
+ready n
+ready o
+commit tasks
+ari run --all --json
+ari run --all --json
+state
+"#),
+("setup-locked", r#"project ',"run":{"setup":[["sh","-c","if [ ! -e ../../../made ]; then : >../../../made; git init -q nested; fi"]]}'
+agent "$WORK"
+ready c
+commit tasks
+ari run --all --json
+edit .git/ari/run/tasks/c.json action=null reason=null 'state="creating"'
+ari run --all --json
+told leases leases
+git worktree lock "$PWD/.ari-worktrees/c"
+ari run --all --json
+mv .ari-worktrees/c/nested "$HOME/nested"
+git worktree unlock "$PWD/.ari-worktrees/c"
+ari run --all --json
+state
+"#),
+("setup-hooked", r#"project ',"run":{"setup":[["sh","-c","echo junk >junk.txt; exit 4"]]}'
+agent "$WORK"
+ready k
+commit tasks
+printf '#!/bin/sh\necho hook >hook.txt\n' >.git/hooks/post-checkout
+chmod 755 .git/hooks/post-checkout
+ari run --all --json
+told hook cat .ari-worktrees/k/hook.txt
+state
+"#),
+("creating-kept", r#"project
+agent 'if [ "$id" = c ]; then ari task c --block "Which?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready c
+commit first-task
+ari run --all --json
+ready a
+ready b
+commit tasks
+git worktree add -q -b ari/task/a .ari-worktrees/a HEAD
+sed "s/\"task\": \"c\"/\"task\": \"a\"/; s|/c\"|/a\"|" .git/ari/run/tasks/c.json >"$HOME/lease"
+cp "$HOME/lease" .git/ari/run/tasks/a.json
+edit .git/ari/run/tasks/a.json action=null reason=null 'state="creating"' "fork=\"$(git rev-parse HEAD)\""
+told lease cat .git/ari/run/tasks/a.json
+git_with 'case "$*" in *"worktree remove $HOME/project/.ari-worktrees/a"*) exit 2 ;; esac'
+ari run --all --json
+state
+"#),
+("creating-committed", r#"project
+agent 'if [ "$id" = c ]; then ari task c --block "Which?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready c
+commit first-task
+ari run --all --json
+ready a
+ready b
+commit tasks
+git worktree add -q -b ari/task/a .ari-worktrees/a HEAD
+sed "s/\"task\": \"c\"/\"task\": \"a\"/; s|/c\"|/a\"|" .git/ari/run/tasks/c.json >"$HOME/lease"
+cp "$HOME/lease" .git/ari/run/tasks/a.json
+edit .git/ari/run/tasks/a.json action=null reason=null 'state="creating"' "fork=\"$(git rev-parse HEAD)\""
+(cd .ari-worktrees/a && echo mine >by-hand.txt && git add by-hand.txt && git commit -qm "by hand")
+ari run --all --json
+state
+"#),
+("kept-shut", r#"project ',"run":{"setup":[["sh","-c","git init -q nested"]]}'
+agent "$WORK"
+ready k
+commit tasks
+mkdir "$HOME/shut"
+git worktree add -q --detach "$HOME/shut/other"
+git worktree lock "$HOME/shut/other"
+chmod 000 "$HOME/shut"
+ari run --all --json
+chmod 755 "$HOME/shut"
+state
+"#)])?
+    }
+}

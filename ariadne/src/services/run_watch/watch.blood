@@ -1,0 +1,45 @@
+namespace ariadne
+
+priv const WATCH_LINE_PREFIX: str = "ari run: "
+
+/// `WatchOptions`.
+priv struct WatchOptions {
+    pass: PassOptions = PassOptions {}
+    interval_seconds: Option<u64> = .None
+}
+
+/// `runWatch`: watches the repository of `launch` and runs passes in it.
+priv fn run_watch(launch: str, options: WatchOptions) -> WatchResult needs { AgentStarts, UserPlaces, std.sys.Random } fails { clikit.Fault } {
+    let root = canonical_or_given(launch)?
+    let paths = run_paths(root)?
+    provide { WatchDeps.Live(root, paths, options.pass) } { watch_loop(options.interval_seconds)? }
+}
+
+priv layer WatchDeps.Live(root: str, paths: RunPaths, options: PassOptions): WatchDeps needs { AgentStarts, UserPlaces, std.sys.Random } {
+    fn settings() -> WatchSettings fails { clikit.Fault } {
+        match (try read_ari_config(root)) {
+            .Ok(config) => .Loaded(config.clone()),
+            .Err(f) => if is_exit(f) { .Problem(reason_of(f)) } else { fail f },
+        }
+    }
+    fn signature(branch: str, diverged: bool) -> str fails { clikit.Fault } {
+        watch_signature(WatchedState { root: root.clone(), paths: paths.clone(), branch: branch.clone(), diverged })?
+    }
+    fn pass() -> PassResult fails { clikit.Fault } { run_pass(root, options)? }
+    fn has_notifications_due() -> bool fails { clikit.Fault } { are_notifications_due(paths, std.sys.Clock.wall())? }
+    fn deliver(config: AriConfig) -> Option<Delivery> fails { clikit.Fault } { deliver_queued(root, paths, config)? }
+    fn wait(ms: u64) fails { clikit.Fault } { pause(ms)? }
+    fn tell(line: str) { std.sys.Stdio.eprintln("$WATCH_LINE_PREFIX$line") }
+}
+
+/// `WatchResult` as `ari run --all --watch --json` prints it.
+priv fn watch_result_json(result: WatchResult) -> std.json.Value {
+    let watch = js_object([("endedAt", clikit.str_json(result.ended_at)), ("passes", texts_json(result.passes)), ("reason", clikit.str_json(result.reason)), ("startedAt", clikit.str_json(result.started_at))])
+    js_object([("report", if result.report is .Some(report) { queue_report_json(report, .ReadBack) } else { .Null }), ("watch", watch)])
+}
+
+/// `renderWatch`.
+priv fn render_watch(result: WatchResult) -> str {
+    let head = "The watch ended after ${result.passes.len()} reported pass(es): ${result.reason}"
+    if result.report is .Some(report) { "$head\n${render_queue(report, false)}" } else { head }
+}

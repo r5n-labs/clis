@@ -1,0 +1,281 @@
+namespace ariadne
+
+test "queue: a lease goes on once its cause is gone, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-resume", [
+("resume-answered", r#"project
+agent 'case "$id" in a) if [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task a --block "Which API?" >/dev/null 2>&1; exit 0; fi ;; b) : >"$HOME/b.started"; hold release ;; esac; mkdir -p "$id"; echo done >"$id/file.txt"'
+ready a
+ready b
+commit tasks
+begin first run --all --json
+there "$HOME/b.started"
+(cd .ari-worktrees/a && person answer a 'The new one')
+: >"$HOME/release"
+end first
+state
+turns
+"#),
+("resume-config", r#"project
+agent 'n=$(command cat "$HOME/count" 2>/dev/null || echo 0); n=$((n + 1)); echo $n >"$HOME/count"; if [ $n -le 1 ]; then echo "{" >.ari/config.json; exit 0; fi; mkdir -p "$id"; echo done >"$id/file.txt"'
+ready k
+commit tasks
+ari run --all --json
+told leases leases
+git -C .ari-worktrees/k checkout -q -- .ari/config.json
+ari run --all --json
+state
+turns
+"#),
+("resume-creating", r#"project ',"run":{"retries":0,"retryDelaySeconds":0}'
+agent 'n=$(command cat "$HOME/count" 2>/dev/null || echo 0); n=$((n + 1)); echo $n >"$HOME/count"; if [ $n -le 1 ]; then exit 3; exit 0; fi; mkdir -p "$id"; echo done >"$id/file.txt"'
+ready k
+commit tasks
+ari run --all --json
+edit .git/ari/run/tasks/k.json action=null reason=null 'state="creating"'
+ari run --all --json
+state
+turns
+"#),
+("resume-finished", r#"project
+agent 'n=$(command cat "$HOME/count" 2>/dev/null || echo 0); n=$((n + 1)); echo $n >"$HOME/count"; if [ $n -le 1 ]; then mkdir -p "$id"; echo done >"$id/file.txt"; ari done >/dev/null 2>&1; echo "{" >.ari/config.json; exit 0; fi; mkdir -p "$id"; echo done >"$id/file.txt"'
+ready k
+commit tasks
+ari run --all --json
+ari run --all --json
+git -C .ari-worktrees/k checkout -q -- .ari/config.json
+ari run --all --json
+state
+turns
+"#),
+("resume-nested", r#"project
+agent 'if [ ! -e "$HOME/cleaned" ]; then git init -q nested; exit 0; fi; mkdir -p "$id"; echo done >"$id/file.txt"'
+ready k
+commit tasks
+ari run --all --json
+ari run --all --json
+told nested ls .ari-worktrees/k
+mv .ari-worktrees/k/nested "$HOME/nested"
+: >"$HOME/cleaned"
+(cd .ari-worktrees/k && person answer k 'Removed it')
+ari run --all --json
+state
+told record git show ari/integration:.ari/tasks/k.json
+told knowledge git ls-tree -r --name-only ari/integration
+turns
+"#)])?
+    }
+}
+
+test "queue: a lease that is skipped again and again goes to a person, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-resume-again", [
+("resume-reset", r#"project
+agent 'n=$(command cat "$HOME/count" 2>/dev/null || echo 0); n=$((n + 1)); echo $n >"$HOME/count"; if [ $n -le 1 ]; then mkdir -p "$id"; echo done >"$id/file.txt"; echo "{" >.ari/config.json; exit 0; fi; mkdir -p "$id"; echo done >"$id/file.txt"'
+ready k
+commit tasks
+ari run --all --json
+git -C .ari-worktrees/k checkout -q -- .ari
+ari run --all --json
+git -C .ari-worktrees/k add k
+git -C .ari-worktrees/k commit -qm 'Keep the work'
+ari run --all --json
+state
+turns
+"#),
+("resume-twice", r#"project
+agent 'n=$(command cat "$HOME/count" 2>/dev/null || echo 0); n=$((n + 1)); echo $n >"$HOME/count"; if [ $n -le 2 ]; then echo "{" >.ari/config.json; exit 0; fi; mkdir -p "$id"; echo done >"$id/file.txt"'
+ready k
+commit tasks
+ari run --all --json
+git -C .ari-worktrees/k checkout -q -- .ari/config.json
+ari run --all --json
+told leases leases
+ari run --all --json
+ari run --report
+git -C .ari-worktrees/k checkout -q -- .ari/config.json
+(cd .ari-worktrees/k && person answer k 'The file is restored')
+ari run --all --json
+state
+turns
+"#),
+("resume-unstarted", r#"project
+printf '#!/bin/sh\necho "{" >.ari/config.json\n' >"$HOME/script"
+chmod 755 "$HOME/script"
+put .ari/config.json <<C
+{"agents":{"script":{"command":["$HOME/script","{prompt}"]}},"routing":{"default":"script"}}
+C
+commit script
+person trust
+ready k
+commit tasks
+ari run --all --json
+told leases leases
+git -C .ari-worktrees/k checkout -q -- .ari/config.json
+mv "$HOME/script" "$HOME/away"
+ari run --all --json
+told leases leases
+mv "$HOME/away" "$HOME/script"
+ari run --all --json
+state
+"#),
+("locked-lease", r#"project
+agent 'if [ "$id" = a ] && [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task a --block "Which API?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready a
+commit tasks
+ari run --all --json
+ready b
+commit more
+stranger holder
+mkdir -p .git/ari/run/locks/tasks
+cp "$HOME/holder" .git/ari/run/locks/tasks/a.lock
+ari run --all --json
+told lease leases
+one KILL holder
+ari run --all --json
+state
+"#)])?
+    }
+}
+
+test "queue: the report of a run, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-report", [
+("report-live", r#"project
+agent 'lead; hold release; '"$WORK"
+ready a
+ready b
+commit tasks
+begin first run --all --json
+recorded a
+ari run --report --json
+ari run --report
+: >"$HOME/release"
+end first
+"#),
+("report-words", r#"project
+ari run --report --json
+ari run --report
+agent "$WORK"'; if [ "$id" = b ]; then ari task b --block "Which API?" >/dev/null 2>&1; fi'
+ready a
+ready b
+commit tasks
+mkdir -p .git/ari/run/reports
+for day in 0 1 2; do for n in 0 1 2 3 4 5 6 7 8 9; do echo '{}' >".git/ari/run/reports/2020010${day}T00000000${n}Z.json"; done; done
+ari run --all
+ls .git/ari/run/reports
+ari run --report --json
+ari run --report
+(cd .ari-worktrees/b && ari run --report --json >"$HOME/inside" && ari run --report)
+(cd .ari-worktrees/b && ari run --all --json)
+export ARI_RUN=20261209T000000000Z
+ari run --all --json
+ari run --report --json >"$HOME/report"
+unset ARI_RUN
+for words in '--all --task x' '--report --all' '--report --agent x' '--report --task x' '--all --workers 0'; do ari run $words --json; done
+cp "$(ls .git/ari/run/reports/*.json | tail -1)" "$HOME/newest"
+echo '{ not json' >"$(ls .git/ari/run/reports/*.json | tail -1)"
+ari run --report --json
+echo '{"version":2}' >"$(ls .git/ari/run/reports/*.json | tail -1)"
+ari run --report --json
+"#),
+("totals", r#"project
+result() { printf '{"is_error":false,"modelUsage":{"model":{"cacheCreationInputTokens":2,"cacheReadInputTokens":3,"inputTokens":%s,"outputTokens":5}},"num_turns":1,"session_id":"s","subtype":"success","total_cost_usd":%s,"type":"result"}\n' "$2" "$1"; }
+result 0.25 100 >"$HOME/p1"
+result 0.5 200 >"$HOME/p2"
+result 0.1 10 >"$HOME/q1"
+agent 'case "$id" in p) if [ -e "$HOME/p.first" ]; then lead; hold release; command cat "$HOME/p2"; '"$WORK"'; else : >"$HOME/p.first"; command cat "$HOME/p1"; fi ;; q) if [ -e "$HOME/q.first" ]; then echo nothing to parse; '"$WORK"'; else : >"$HOME/q.first"; command cat "$HOME/q1"; fi ;; *) command cat "$HOME/p1"; '"$WORK"' ;; esac'
+put .ari/config.json <<C
+{"agents":{"worker":{"command":["sh","-eu","$HOME/agent.sh","{prompt}"]},"plain":{"command":["sh","-eu","$HOME/agent.sh","{prompt}","x"]}},"routing":{"default":"worker","stages":{"make":"plain"}},"run":{"usage":{"worker":"claude-json"}}}
+C
+put .ari/packs/other.yaml <<'C'
+name: other
+description: One stage under another name
+stages:
+  - name: make
+    instruction: Make it.
+    gates:
+      - { kind: checks, select: all, expect: pass }
+C
+commit agents
+person trust
+ready p
+ready q
+ready r 'pack: "other"'
+commit tasks
+begin first run --all --json
+recorded p
+ari run --report --json
+ari run --report
+: >"$HOME/release"
+end first
+ari run --report --json
+ari run --report
+"#)])?
+    }
+}
+
+test "queue: the logs of agents and reviewers, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("run-all-logs", [
+("logs-broken", r#"project
+agent "$WORK"'; printf "{\"v\":1,\"broken" >>"$HOME/project/.git/ari/run/turns/$ARI_RUN.jsonl"'
+ready c
+commit tasks
+ari run --all --json
+ledgers
+"#),
+("logs-interrupted", r#"project
+agent 'if [ "$id" = a ] && [ $n = 1 ]; then lead; hold release; fi; '"$WORK"
+ready a
+commit tasks
+begin first run --all --json
+recorded a
+kill_ari first
+ledgers
+ready b
+commit more
+ari run --all --json
+ledgers
+"#),
+("logs-kept", r#"project ',"run":{"retries":0,"retryDelaySeconds":0},"review":{"agent":"critic","command":null}'
+echo 'case "$1" in *"Write quiet"*) for i in $(seq 1 30); do echo "line $i"; done ;; *) echo judging >&2; echo "{\"verdict\":\"pass\",\"findings\":[]}" ;; esac' >"$HOME/critic.sh"
+agent 'case "$id" in own) echo "err-$id" >&2 ;; *) echo "out-$id" ;; esac; case "$id" in lost) for i in $(seq 1 30); do echo "line $i"; done; exit 2 ;; own) '"$WORK"'; ari done >/dev/null 2>&1 ;; *) '"$WORK"' ;; esac'
+REVIEW='gates: [{ kind: checks, select: all, expect: pass }, { kind: review }]'
+put .ari/packs/reviewed.yaml <<'C'
+name: reviewed
+description: One stage with a review
+stages:
+  - name: implement
+    instruction: Implement it.
+    gates: [{ kind: checks, select: all, expect: pass }, { kind: review }]
+C
+commit pack
+person trust
+ready kept 'pack: "reviewed"'
+ready lost
+ready own 'pack: "reviewed"'
+ready quiet 'pack: "reviewed"'
+commit tasks
+ari run --all --json
+ledgers
+modes
+for log in .git/ari/run/logs/*/*; do told "$log" sort "$log"; done
+ari run --report
+ari run --all
+state
+"#),
+("logs-worktree", r#"project
+agent 'if [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task "$id" --block "Which name?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready a
+commit tasks
+ari run --all --json
+for n in $(seq 10 34); do mkdir -p ".git/ari/run/logs/201001${n}T000000000Z"; echo "old $n" >".git/ari/run/logs/201001${n}T000000000Z/a-1.log"; done
+(cd .ari-worktrees/a && person answer a 'The new one')
+(cd .ari-worktrees/a && ari run --json)
+told logs ls .git/ari/run/logs
+ari run --all --json
+told logs ls .git/ari/run/logs
+"#)])?
+    }
+}

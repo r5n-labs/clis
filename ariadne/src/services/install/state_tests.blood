@@ -197,6 +197,7 @@ priv fn install_step(root: str, name: str, args: [std.json.Value]) -> Option<std
             .Some(shown)
         },
         "commands" => .Some(target_commands_json()),
+        "doctorSetup" => doctor_setup_step(root, text_at(args, 0), args)?,
         "known" => .Some(install_state_json(install_state_with(project, if args[0].as_bool() ?? false { .Some(read_ari_config(project)?) } else { .None })?)),
         "legacyState" => .Some(legacy_state_json(detect_legacy_state(if args[0].as_bool() ?? false { .Some(project) } else { .None })?)),
         "selfCheck" => {
@@ -251,6 +252,9 @@ priv const PLACE_AND_TIME: str = r"\b[0-9a-f]{64}(?=\.json)|\d{4}-\d\d-\d\dT\d\d
 /// The rows for a person that hold a path and are cut to the width of the text.
 priv const CUT_PLACES: str = r#"(Repository|ari on PATH) {2,}[^"\\]*"#
 
+/// An absolute path that is cut to the width of the text.
+priv const CUT_PATHS: str = r#"/[^\s"\\…]*…"#
+
 /// The variable that keeps the search path of the test for the scripts of a story.
 priv const WHOLE_PATH_VARIABLE: str = "WHOLE_PATH"
 
@@ -262,20 +266,23 @@ priv fn install_env(root: str) -> std.sys.EnvMap needs { std.sys.Env } fails { s
 
 /// Two trees for a story, each with the programs `programs` on its search path.
 priv fn install_trees(dir: str, title: str, programs: [(str, str)]) -> (str, str) needs { std.sys.Fs, std.sys.Env, FileMode } fails { clikit.Fault, std.sys.IoError } {
-    let .Some(git) = absolute_program("git") else { fail plain_fault("There is no git") }
     let (theirs, mine) = managed_trees(dir, title)?
-    for root in [theirs.clone(), mine.clone()] {
-        put(join_path(root, "bin/git"), "#!/bin/sh\nexec '$git' \"$$@\"\n")?
-        change_mode(join_path(root, "bin/git"), 0o755)?
-        put(join_path(root, "$TEST_HOME/.gitconfig"), FIXTURE_CONFIG)?
-        std.sys.Fs.make_dir_all(join_path(root, STORY_PROGRAMS))?
-        for (name, script) in programs {
-            let path = join_path(root, "$STORY_PROGRAMS/$name")
-            put(path, script)?
-            change_mode(path, 0o755)?
-        }
-    }
+    for root in [theirs.clone(), mine.clone()] { add_story_programs(root, programs)? }
     (theirs, mine)
+}
+
+/// Puts git and `programs` into the tree `root`, and the settings of git into its home.
+priv fn add_story_programs(root: str, programs: [(str, str)]) needs { std.sys.Fs, std.sys.Env, FileMode } fails { clikit.Fault, std.sys.IoError } {
+    let .Some(git) = absolute_program("git") else { fail plain_fault("There is no git") }
+    put(join_path(root, "bin/git"), "#!/bin/sh\nexec '$git' \"$$@\"\n")?
+    change_mode(join_path(root, "bin/git"), 0o755)?
+    put(join_path(root, "$TEST_HOME/.gitconfig"), FIXTURE_CONFIG)?
+    std.sys.Fs.make_dir_all(join_path(root, STORY_PROGRAMS))?
+    for (name, script) in programs {
+        let path = join_path(root, "$STORY_PROGRAMS/$name")
+        put(path, script)?
+        change_mode(path, 0o755)?
+    }
 }
 
 /// What Blood does below `root` for `steps`: two lines for each, and then every file but those of git itself.
@@ -286,7 +293,8 @@ priv fn install_lines(root: str, steps: [std.json.Value]) -> str needs { StoryPl
         let words = items_of(step)
         let (name, args) = (text_at(words, 0), words[1..].to_vec())
         lines.push("$name ${compact_json(js_list(args.clone()))}")
-        lines.push(without_reasons(tagged_line(try install_step(root, name, args))))
+        lines.push(without_reasons(tagged_line(try fenced_install_step(root, name, args))))
+        require_unfenced(root)?
         if name == "link" || name == "shell" { require_story_inside(root)? }
     }
     for file in installed_files(root, "files")? { lines.push(file.clone()) }
@@ -294,7 +302,13 @@ priv fn install_lines(root: str, steps: [std.json.Value]) -> str needs { StoryPl
     let named = js_replaced(js_pattern(r"/\.[\w-]+(?:\.[\w-]+)?\.tmp", "g"), text, "/<temporary>")?
     let told = js_replaced(js_pattern(FAILED_GIT_WORDS, "g"), named, " with exit code <words>\"")?
     let placed = js_replaced(js_pattern(PLACE_AND_TIME, "g"), told, "<place or time>")?
-    js_replaced(js_pattern(CUT_PLACES, "g"), placed, "$$1  <cut>")?
+    let cut = js_replaced(js_pattern(CUT_PLACES, "g"), placed, "$$1  <cut>")?
+    js_replaced(js_pattern(CUT_PATHS, "g"), cut, "<cut>")?
+}
+
+/// `install_step` behind a fence around `root`.
+priv fn fenced_install_step(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { StoryPlaces } fails { clikit.Fault } {
+    provide { FencedFiles(root) } { install_step(root, name, args)? }
 }
 
 /// Fails unless the home, everything that an installation writes there and the hooks of git lie in `root`.
@@ -353,14 +367,23 @@ priv fn install_lines_at_home(root: str, steps: [std.json.Value]) -> str needs {
 
 /// Compares what both versions do for `steps`, each in a tree of its own.
 priv fn assert_same_install(mut r: Recording, title: str, dir: str, programs: [(str, str)], steps: [std.json.Value]) needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
-    let (theirs, mine) = install_trees(dir, title, programs)?
+    assert_same_install_in(mut r, title, install_trees(dir, title, programs)?, steps)?
+}
+
+/// `assert_same_install` for the trees `trees`, that of TypeScript first.
+priv fn assert_same_install_in(mut r: Recording, title: str, trees: (str, str), steps: [std.json.Value]) needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+    let (theirs, mine) = trees
     let expected = answer(mut r, title, theirs, "installation-steps", [given_json(theirs, js_list(steps.to_vec()))?])?
     assert_same(title, expected, install_lines_at_home(mine, steps)?)
 }
 
 /// `assert_same_install` for a story that no recording keeps.
 priv fn assert_same_made_up_install(r: Recording, title: str, dir: str, programs: [(str, str)], steps: [std.json.Value]) needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
-    let (theirs, mine) = install_trees(dir, title, programs)?
+    assert_same_made_up_install_in(r, title, install_trees(dir, title, programs)?, steps)?
+}
+
+priv fn assert_same_made_up_install_in(r: Recording, title: str, trees: (str, str), steps: [std.json.Value]) needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+    let (theirs, mine) = trees
     assert_same(title, reference_text(r, theirs, "installation-steps", [given_json(theirs, js_list(steps.to_vec()))?])?, install_lines_at_home(mine, steps)?)
 }
 

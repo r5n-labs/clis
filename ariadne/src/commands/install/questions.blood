@@ -33,7 +33,7 @@ priv fn ask_answers(state: InstallState, fixed: FlagAnswers, colours: bool) -> I
 
 /// `warn`: tells the person `message`, and `fix` below it.
 priv fn say_warning(message: str, fix: str, colours: bool) needs { clikit.Console } {
-    say("${tinted(colours, .Yellow, "warning:")} ${warning_text(message, fix, colours)}")
+    say_problem("warning:", .Yellow, message, fix, colours)
 }
 
 priv fn warn_about(state: InstallState, answers: InstallAnswers, codes: [WarningCode], colours: bool) needs { clikit.Console } {

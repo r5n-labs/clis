@@ -1,0 +1,86 @@
+=== delivery-unsaved
+{"delivery":{"delivered":1,"failures":[{"cause":"queue","warning":"<home>/project/.git/ari/run/notify.json cannot be written (EACCES: permission denied, open '<home>/project/.git/ari/run/.<random>.tmp'); the watch sends no queued notification until it can"},{"cause":"lock","warning":"<home>/project/.git/ari/run/lock.json cannot be removed (EACCES: permission denied, rm '<home>/project/.git/ari/run/lock.json'); the watch no longer holds it, so remove it by hand"}]},"due":true}
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","summary":null,"task":{"action":{"command":"ari approve b --answer \"<answer>\"","cwd":"<home>/project/.ari-worktrees/b"},"design":null,"id":"b","outcome":"blocked","reason":"Which API?","stage":"implement","worktree":"<home>/project/.ari-worktrees/b"},"version":1}
+-- waiting
+{
+  "delivered": {},
+  "pending": [
+    {
+      "attempts": 1,
+      "event": {
+        "branch": "ari/integration",
+        "kind": "task",
+        "root": "<home>/project",
+        "run": "<run 1>",
+        "summary": null,
+        "task": {
+          "action": {
+            "command": "ari approve b --answer \"<answer>\"",
+            "cwd": "<home>/project/.ari-worktrees/b"
+          },
+          "design": null,
+          "id": "b",
+          "outcome": "blocked",
+          "reason": "Which API?",
+          "stage": "implement",
+          "worktree": "<home>/project/.ari-worktrees/b"
+        },
+        "version": 1
+      },
+      "lastAttempt": "<time>",
+      "lastRun": "<run 1>"
+    },
+    {
+      "attempts": 1,
+      "event": {
+        "branch": "ari/integration",
+        "kind": "run",
+        "root": "<home>/project",
+        "run": "<run 1>",
+        "summary": {
+          "outcomes": {
+            "blocked": 1,
+            "integrated": 0,
+            "integration": 0,
+            "leftover": 0,
+            "running": 0,
+            "skipped": 0,
+            "unavailable": 0,
+            "waiting": 0
+          },
+          "reason": null,
+          "state": "finished"
+        },
+        "task": null,
+        "version": 1
+      },
+      "lastAttempt": "<time>",
+      "lastRun": "<run 1>"
+    }
+  ],
+  "version": 1
+}
+{"delivery":{"delivered":2,"failures":[]},"due":false}
+{"delivery":{"delivered":0,"failures":[]},"due":false}
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","summary":null,"task":{"action":{"command":"ari approve b --answer \"<answer>\"","cwd":"<home>/project/.ari-worktrees/b"},"design":null,"id":"b","outcome":"blocked","reason":"Which API?","stage":"implement","worktree":"<home>/project/.ari-worktrees/b"},"version":1}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","summary":null,"task":{"action":{"command":"ari approve b --answer \"<answer>\"","cwd":"<home>/project/.ari-worktrees/b"},"design":null,"id":"b","outcome":"blocked","reason":"Which API?","stage":"implement","worktree":"<home>/project/.ari-worktrees/b"},"version":1}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 1>","summary":{"outcomes":{"blocked":1,"integrated":0,"integration":0,"leftover":0,"running":0,"skipped":0,"unavailable":0,"waiting":0},"reason":null,"state":"finished"},"task":null,"version":1}
+-- waiting
+{
+  "delivered": {
+    "b": {
+      "action": {
+        "command": "ari approve b --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/b"
+      },
+      "outcome": "blocked",
+      "reason": "Which API?",
+      "stage": "implement"
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+exit 0

@@ -1,0 +1,150 @@
+namespace ariadne
+
+/// After how many runs in a row that skipped a task a person has to say how it goes on.
+priv const SKIPPED_RUNS_BEFORE_BLOCK: u64 = 2
+priv const INTERRUPTED_RUNS_BEFORE_BLOCK: u64 = 3
+priv const DRIVER_ENDED_CAUSE: str = "the process that drove the task ended before it recorded an outcome"
+priv const DRIVER_STOPPED_CAUSE: str = "a signal that ari handles stopped the process that drove the task before it recorded an outcome"
+priv const RUN_AGAIN: str = "then run 'ari run --all' again"
+priv const REMOUNT: str = "the location is on a volume that is not mounted, mount it again"
+priv const INSPECT_SUBMODULES: str = "git status --short; git log --oneline HEAD --not --remotes"
+
+/// `WaitsFor` of the queue: what a person has to look at before a task goes on.
+@derive(Copy, std.Eq, std.Show)
+priv enum PersonNeed {
+    Approval,
+    Contract,
+    /// The configuration, which nobody trusts yet.
+    Config,
+}
+
+/// `Held`: what a worktree holds that no commit has, none when nobody could tell, and whether git keeps it.
+priv struct HeldWork {
+    paths: Option<Vec<str>>
+    locked: bool
+}
+
+/// `Listed`: a worktree that git knows, and where it keeps the submodules of it, when it has any.
+priv struct ListedWorktree {
+    path: str
+    locked: bool
+    modules: Option<str>
+}
+
+/// `personAction`: the command that lets the task `id` in `worktree` go on, none when no person can.
+priv fn person_action(id: str, worktree: str, state: LeaseState, need: PersonNeed) -> Option<PersonAction> {
+    let command = match state {
+        .Blocked => answer_command(id, "\"<answer>\""),
+        .Waiting => match need {
+            .Config => "ari approve --config",
+            .Contract => accept_command(id).replace("<text>", "\"<text>\""),
+            .Approval => stage_approval_command(id),
+        },
+        _ => return .None,
+    }
+    .Some(PersonAction { cwd: worktree.clone(), command })
+}
+
+/// The command that approves the stage in which the task `id` waits.
+priv fn stage_approval_command(id: str) -> str {
+    "ari approve $id"
+}
+
+/// `contractReason`.
+priv fn contract_reason(id: str) -> str {
+    "The contract or gates of $id changed after they were frozen"
+}
+
+/// `untrustedReason`.
+priv fn untrusted_reason(branch: str, worktree: str) -> str {
+    "the configuration on $branch runs commands that nobody trusted for this repository; trust them in $worktree"
+}
+
+/// `skippedReason`.
+priv fn skipped_reason(cause: str, worktree: str) -> str {
+    "$cause; fix it in $worktree, and the next 'ari run --all' resumes the task"
+}
+
+/// `skippedQuestion`: what a person is asked after `runs` runs that ended for `cause`.
+priv fn skipped_question(id: str, runs: u64, cause: str, worktree: str) -> str {
+    "Task \"$id\" was skipped in $runs runs in a row ($cause). Fix the cause in $worktree and answer, and 'ari run --all' tries it again."
+}
+
+/// `recoveryReason`: why the worktree of `lease` stays, for `cause`; a blocked task needs its answer too.
+priv fn recovery_reason(lease: Lease, cause: str) -> str {
+    if lease.state != .Blocked { return skipped_reason(cause, lease.worktree) }
+    let answer = answer_command(lease.task, "\"<answer>\"")
+    "$cause; fix it in ${lease.worktree}, then answer there with '$answer', and the next 'ari run --all' resumes the task"
+}
+
+/// `resetReason`: why the worktree of `lease`, whose task never started, stays with the changes in `paths`.
+priv fn reset_reason(lease: Lease, paths: [str]) -> str {
+    "the record of task \"${lease.task}\" in ${lease.worktree} reads ready although the task started there, and the worktree holds changes in ${shown_paths(paths)}; to keep that work, commit it on ${lease.branch} there, and the next 'ari run --all' starts the task again on that commit"
+}
+
+/// `keptReason`: why git did not remove `worktree` of the repository `root`, and how a person does it.
+priv fn kept_reason(refusal: str, held: HeldWork, worktree: str, root: str) -> str {
+    let command = "remove the worktree with ${removal_commands(worktree, held.locked, true)} in $root, $RUN_AGAIN"
+    let .Some(paths) = held.paths else { return "$refusal; ari could not list its changes; keep what you need, then $command" }
+    if paths.is_empty() { return "$refusal; $command" }
+    "$refusal; it holds changes in ${shown_paths(paths)}; keep what you need, then $command"
+}
+
+/// `registrationCommand`: what removes the worktree `path` from git.
+priv fn removal_commands(path: str, locked: bool, force: bool) -> str {
+    let remove = "'git worktree remove ${if force { "--force " } else { "" }}$path'"
+    if locked { "'git worktree unlock $path' and then $remove" } else { remove }
+}
+
+/// `missingLocationReason`: why ari does not remove `listed` while its `location` is gone.
+priv fn missing_location_reason(location: str, listed: ListedWorktree, root: str) -> str {
+    let removal = "remove the registration with ${removal_commands(listed.path, listed.locked, false)} in $root, $RUN_AGAIN"
+    "the worktree location $location is missing, so ari keeps the registration of ${listed.path}; if $REMOUNT; if it was deleted, or you no longer need the work in it, ${after_modules([listed.clone()], removal)}"
+}
+
+/// `registrationReason`.
+priv fn registration_reason(refusal: str, listed: ListedWorktree, root: str) -> str {
+    "$refusal; remove the registration with ${removal_commands(listed.path, listed.locked, false)} in $root, $RUN_AGAIN"
+}
+
+/// `modulesInspection`.
+priv fn modules_inspection(modules: str) -> str {
+    "git --git-dir=$modules/<name> --work-tree=. log --oneline HEAD --not --remotes"
+}
+
+/// `leftModulesReason`: why ari does not remove `listed`, whose directory is gone: git has its submodules in `modules`.
+priv fn left_modules_reason(listed: ListedWorktree, modules: str, root: str) -> str {
+    "the worktree directory ${listed.path} is gone, but git keeps the submodules that were initialised there in $modules, which may hold commits that exist nowhere else; check each with '${modules_inspection(modules)}', keep what you need, then remove the registration with ${removal_commands(listed.path, listed.locked, false)} in $root, $RUN_AGAIN"
+}
+
+/// `hiddenLocationMessage`.
+priv fn hidden_location_message(location: str, worktrees: [ListedWorktree]) -> str {
+    let named: str = if worktrees.len == 1 { "the worktree" } else { "the worktrees" }
+    let paths: Vec<str> = []
+    for one in worktrees { paths.push(one.path.clone()) }
+    "the worktree location $location is missing while git still lists $named ${std.text.join(paths, ", ")} in it"
+}
+
+/// `hiddenLocationHint`.
+priv fn hidden_location_hint(worktrees: [ListedWorktree], root: str) -> str {
+    let each: str = if worktrees.len == 1 { "the registration" } else { "each registration" }
+    let commands: Vec<str> = []
+    for one in worktrees { commands.push(removal_commands(one.path, one.locked, false)) }
+    "If $REMOUNT; if it was deleted, ${after_modules(worktrees, "remove $each with ${std.text.join(commands, ", ")} in $root, $RUN_AGAIN")}"
+}
+
+/// `removal`, after a warning for each of `worktrees` whose submodules it would delete.
+priv fn after_modules(worktrees: [ListedWorktree], removal: str) -> str {
+    let warnings: Vec<str> = []
+    for one in worktrees {
+        let .Some(modules) = one.modules else { continue }
+        warnings.push("note that removing the registration of ${one.path} also deletes $modules, where git keeps the submodules that were initialised there, which may hold commits that exist nowhere else; check each with '${modules_inspection(modules)}'")
+    }
+    if warnings.is_empty() { removal.clone() } else { "${std.text.join(warnings, "; ")}, keep what you need, then $removal" }
+}
+
+/// `submoduleRefusal`: why git does not remove `worktree`, which has submodules.
+priv fn submodule_refusal(refusal: str, worktree: str, locked: bool) -> str {
+    let cause = if locked { "$refusal; its submodules were initialised too" } else { "git keeps a worktree whose submodules were initialised ($refusal)" }
+    "$cause; check their state and the commits that exist only there with \"git -C $worktree submodule foreach '$INSPECT_SUBMODULES'\""
+}

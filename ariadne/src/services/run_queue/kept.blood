@@ -1,0 +1,31 @@
+namespace ariadne
+
+/// `keep`: notes that the run leaves `worktree` alone for `reason`, unless it has said so before.
+priv fn keep_worktree(mut kept: Vec<Kept>, worktree: str, reason: str) {
+    if kept.any({ one => one.worktree == worktree }) { return }
+    kept.push(Kept { worktree: worktree.clone(), reason: reason.clone() })
+}
+
+/// `keepRefused`: the same for a worktree that git did not remove, with its `refusal` and what a person does about
+/// it. `reset` is the lease of a task that never started there, when there is one; then it gives the reason.
+priv fn keep_refused(mut kept: Vec<Kept>, root: str, worktree: str, refusal: str, reset: Option<Lease>) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    if !exists_at(worktree) {
+        keep_worktree(mut kept, worktree, refusal)
+        return .None
+    }
+    let held = HeldWork { locked: registration_locked(root, worktree)?, paths: held_paths(worktree)? }
+    if reset is .Some(lease) && held.paths is .Some(paths) && !paths.is_empty() {
+        let reason = reset_reason(lease, paths)
+        keep_worktree(mut kept, worktree, reason)
+        return .Some(reason)
+    }
+    keep_worktree(mut kept, worktree, kept_reason(refusal, held, worktree, root))
+    .None
+}
+
+priv fn held_paths(worktree: str) -> Option<Vec<str>> needs { Programs } fails { clikit.Fault } {
+    match (try changed_paths_of(worktree)) {
+        .Ok(paths) => .Some(paths.clone()),
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}

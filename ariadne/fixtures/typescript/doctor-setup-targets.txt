@@ -1,0 +1,259 @@
+=== found
+shell ["git init -q"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"no agent is set up here: no hooks are installed","hint":"ari install","name":"agents","status":"warn"},{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[]}
+put ["files/project/AGENTS.md","# Mine\n"]
+ok nothing
+put ["files/project/.ari/config.json","{}"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"no agent is set up here: no hooks are installed","hint":"ari install","name":"agents","status":"warn"},{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"}]}
+agentsBlock []
+ok "updated"
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"no agent is set up here: no hooks are installed","hint":"ari install","name":"agents","status":"warn"},{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"the AGENTS.md block is in place","hint":null,"name":"AGENTS.md block","status":"ok"}]}
+edit ["files/project/AGENTS.md","ari next","ari last"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"no agent is set up here: no hooks are installed","hint":"ari install","name":"agents","status":"warn"},{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md is not what this ari installs now","hint":"ari install","name":"AGENTS.md block","status":"warn"}]}
+put ["files/project/AGENTS.md","<!-- ari:begin -->\n"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"no agent is set up here: no hooks are installed","hint":"ari install","name":"agents","status":"warn"},{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"The AGENTS.md block in AGENTS.md is damaged: expect one <!-- ari:begin --> followed by one <!-- ari:end -->","hint":"Make AGENTS.md a valid, readable file by hand, then run 'ari doctor' again","name":"AGENTS.md block","status":"fail"}]}
+remove ["files/project/AGENTS.md"]
+ok nothing
+makeDirectory ["files/project/AGENTS.md"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"no agent is set up here: no hooks are installed","hint":"ari install","name":"agents","status":"warn"},{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md is not a regular file","hint":"Make AGENTS.md a valid, readable file by hand, then run 'ari doctor' again","name":"AGENTS.md block","status":"fail"}]}
+remove ["files/project/AGENTS.md"]
+ok nothing
+link ["files/project/AGENTS.md","AGENTS.md"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"no agent is set up here: no hooks are installed","hint":"ari install","name":"agents","status":"warn"},{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"}]}
+remove ["files/project/AGENTS.md"]
+ok nothing
+put ["files/project/.ari/config.json","{"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"no agent is set up here: no hooks are installed","hint":"ari install","name":"agents","status":"warn"},{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"}]}
+put ["files/project/.ari/config.json","{\"pack\":7}"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"no agent is set up here: no hooks are installed","hint":"ari install","name":"agents","status":"warn"},{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"}]}
+put ["files/project/.ari/config.json","{\"pack\":\"mine\",\"agents\":{\"judge\":{\"command\":[\"judge\",\"{prompt}\"],\"model\":\"opus\",\"modelFlag\":\"--model\",\"roles\":[\"review\"]},\"builder\":{\"command\":[\"build\",\"{prompt}\"]},\"b-2\":{\"command\":[\"b\",\"{prompt}\"],\"roles\":[\"task\"]},\"b2\":{\"command\":[\"b\",\"{prompt}\"]}},\"routing\":{\"default\":{\"agent\":\"builder\"}},\"review\":{\"agent\":\"judge\",\"model\":\"sonnet\"},\"run\":{\"setup\":[[\"bun\",\"install\"],[\"make\"]]},\"decisions\":{\"signing\":\"required\"}}"]
+ok nothing
+put ["files/project/.ari/packs/mine.yaml","name: mine\ndescription: My own way\nstages:\n  - name: do\n    instructions: Do it.\n"]
+ok nothing
+doctorSetup ["integrations"]
+refused "Invalid .ari/packs/mine.yaml: stages[0] has unknown key \"instructions\"; expected name, instruction, gates" | "Fix the pack file; see the packs section of the Ariadne design" Exit
+put ["files/project/.ari/config.json","{\"review\":{\"command\":[\"make\",\"review\"]}}"]
+ok nothing
+doctorSetup ["integrations"]
+refused "Invalid .ari/packs/mine.yaml: stages[0] has unknown key \"instructions\"; expected name, instruction, gates" | "Fix the pack file; see the packs section of the Ariadne design" Exit
+put ["files/project/.ari/packs/broken.yaml","{"]
+ok nothing
+doctorSetup ["integrations"]
+refused "Invalid .ari/packs/broken.yaml: the pack file is not valid YAML (<reason>)" | "Fix the pack file; see the packs section of the Ariadne design" Exit
+remove ["files/project/.ari/packs"]
+ok nothing
+put ["files/project/.ari/packs","a file"]
+ok nothing
+doctorSetup ["integrations"]
+refused "ENOTDIR: not a directory, scandir '<dir>/files/project/.ari/packs'"
+remove ["files/project/.ari"]
+ok nothing
+put ["files/project/CLAUDE.md","# Mine\n@AGENTS.md\n"]
+ok nothing
+put ["files/project/.claude/CLAUDE.md","Mine\n"]
+ok nothing
+put ["files/home/.claude/CLAUDE.md","Mine too\n"]
+ok nothing
+put ["files/project/.mcp.json","{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}"]
+ok nothing
+put ["files/home/.claude.json","{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}},\"projects\":{\"/repo\":{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}}}"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"no agent is set up here: no hooks are installed","hint":"ari install","name":"agents","status":"warn"},{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[{"detail":".mcp.json start the removed 'ari mcp serve', so agents report a failing server","hint":"ari uninstall --mcp --yes","name":"legacy MCP servers","status":"warn"},{"detail":"<dir>/files/home/.claude.json registers an 'ari mcp serve' server (user scope, /repo), which no longer starts; ari never edits that file","hint":"claude mcp remove --scope user ari; run 'claude mcp remove --scope local ari' in /repo","name":"legacy MCP servers (Claude Code)","status":"warn"}],"targets":[]}
+files/bin open directory
+files/bin/claude open "#!/bin/sh\necho '2.1.0 (Claude Code)'\n"
+files/bin/codex open "#!/bin/sh\necho; echo '  '; echo '  codex-cli 0.9  '; echo more\n"
+files/home open directory
+files/home/.claude open directory
+files/home/.claude/CLAUDE.md open "Mine too\n"
+files/home/.claude.json open "{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}},\"projects\":{\"/repo\":{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}}}"
+files/home/.gitconfig private "[user]\n\tname = Ari Tester\n\temail = ari@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[advice]\n\taddEmbeddedRepo = false\n"
+files/project open directory
+files/project/.claude open directory
+files/project/.claude/CLAUDE.md open "Mine\n"
+files/project/.git open directory
+files/project/.mcp.json open "{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}"
+files/project/CLAUDE.md open "# Mine\n@AGENTS.md\n"
+files/state open directory
+=== hooks
+shell ["git init -q"]
+ok nothing
+put ["files/project/.ari/config.json","{}"]
+ok nothing
+install ["claude"]
+ok {"action":"created","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"created","key":"autoMemoryEnabled"}]}
+install ["codex"]
+ok {"action":"created","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+install ["gemini"]
+ok {"action":"created","agent":"gemini","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".gemini/settings.json","settings":[]}
+install ["cursor"]
+ok {"action":"created","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+install ["copilot"]
+ok {"action":"created","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".gemini/settings.json","hint":null,"name":"gemini hooks","status":"ok"},{"detail":".cursor/hooks.json","hint":null,"name":"cursor hooks","status":"ok"},{"detail":".github/hooks/ari.json","hint":null,"name":"copilot hooks","status":"ok"}]}
+edit ["files/project/.claude/settings.json","\"timeout\"","\"timeOut\""]
+ok nothing
+edit ["files/project/.codex/hooks.json","{","{ "]
+ok nothing
+put ["files/project/.gemini/settings.json","{\"hooks\":{}}"]
+ok nothing
+put ["files/project/.cursor/hooks.json","{"]
+ok nothing
+put ["files/project/.github/hooks/ari.json","[]"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json is not what this ari installs now","hint":"ari install --agent claude --hooks","name":"claude hooks","status":"warn"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".cursor/hooks.json is not valid JSON (<reason>)","hint":"Make .cursor/hooks.json a valid, readable file by hand, then run 'ari doctor' again","name":"cursor hooks","status":"fail"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+put ["files/project/.claude/settings.json","{\"autoMemoryEnabled\":true}"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".cursor/hooks.json is not valid JSON (<reason>)","hint":"Make .cursor/hooks.json a valid, readable file by hand, then run 'ari doctor' again","name":"cursor hooks","status":"fail"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+remove ["files/project/.claude/settings.json"]
+ok nothing
+makeDirectory ["files/project/.claude/settings.json"]
+ok nothing
+remove ["files/project/.codex"]
+ok nothing
+put ["files/project/.codex","a file"]
+ok nothing
+remove ["files/project/.gemini"]
+ok nothing
+link ["files/project/.gemini",".gemini"]
+ok nothing
+remove ["files/project/.cursor/hooks.json"]
+ok nothing
+link ["files/project/.cursor/hooks.json","../nowhere.json"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json is not a regular file","hint":"Make .claude/settings.json a valid, readable file by hand, then run 'ari doctor' again","name":"claude hooks","status":"fail"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+remove ["files/project/.claude"]
+ok nothing
+remove ["files/project/.codex"]
+ok nothing
+remove ["files/project/.gemini"]
+ok nothing
+remove ["files/project/.cursor"]
+ok nothing
+install ["claude"]
+ok {"action":"created","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"created","key":"autoMemoryEnabled"}]}
+install ["codex"]
+ok {"action":"created","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+shell ["git add .claude; git commit -qm one"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+shell ["printf '.codex/\\n.github/hooks/*.json\\n' >.gitignore"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+shell ["git rm -rq --cached .claude; printf '.claude\\n!.codex/\\n' >.gitignore"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+gitHook ["pre-commit","755"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+gitHook ["pre-push","755"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"},{"detail":"pre-commit and pre-push run ari","hint":null,"name":"git hooks","status":"ok"}]}
+gitHook ["pre-push","644"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+put ["files/project/.git/hooks/pre-push","#!/bin/sh\n"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"},{"detail":"Unmanaged git hooks already exist: pre-push","hint":"Make .git/hooks a valid, readable file by hand, then run 'ari doctor' again","name":"git hooks","status":"fail"}]}
+put ["files/project/.git/hooks/pre-push","#!/bin/sh\n# ari:managed\n"]
+ok nothing
+chmod ["files/project/.git/hooks/pre-push","755"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"},{"detail":".git/hooks is not what this ari installs now","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}]}
+remove ["files/project/.git/hooks/pre-push"]
+ok nothing
+makeDirectory ["files/project/.git/hooks/pre-push"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"},{"detail":".git/hooks cannot be read (EISDIR)","hint":"Make .git/hooks a valid, readable file by hand, then run 'ari doctor' again","name":"git hooks","status":"fail"}]}
+remove ["files/project/.git/hooks/pre-push"]
+ok nothing
+put ["files/project/lefthook.yml","pre-commit: {}\n"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"lefthook (lefthook.yml) manages them, so ari leaves them alone","hint":null,"name":"git hooks","status":"ok"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+put ["files/project/lefthook.yml","pre-commit: ari scope --staged\npre-push: ari verify\n"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"lefthook (lefthook.yml) manages them, and runs ari's checks","hint":null,"name":"git hooks","status":"ok"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+remove ["files/project/lefthook.yml"]
+ok nothing
+makeDirectory ["files/project/.husky"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"husky manages them, so ari leaves them alone","hint":null,"name":"git hooks","status":"ok"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+shell ["git config core.hooksPath my/hooks"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"core.hooksPath (my/hooks) manages them, so ari leaves them alone","hint":null,"name":"git hooks","status":"ok"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+shell ["git config --unset core.hooksPath"]
+ok nothing
+remove ["files/project/.husky"]
+ok nothing
+doctorSetup ["integrations"]
+ok {"coverage":[{"detail":"not installed: commits and pushes are not checked against the task's scope","hint":"ari install --git-hooks","name":"git hooks","status":"warn"}],"legacy":[],"targets":[{"detail":"AGENTS.md has no AGENTS.md block, so agents are not told the loop","hint":"ari install","name":"AGENTS.md block","status":"warn"},{"detail":".claude/settings.json","hint":null,"name":"claude hooks","status":"ok"},{"detail":".codex/hooks.json","hint":null,"name":"codex hooks","status":"ok"},{"detail":".github/hooks/ari.json does not hold a JSON object","hint":"Make .github/hooks/ari.json a valid, readable file by hand, then run 'ari doctor' again","name":"copilot hooks","status":"fail"}]}
+files/bin open directory
+files/bin/claude open "#!/bin/sh\necho 1.0 >&2\n"
+files/home open directory
+files/home/.gitconfig private "[user]\n\tname = Ari Tester\n\temail = ari@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[advice]\n\taddEmbeddedRepo = false\n"
+files/project open directory
+files/project/.ari open directory
+files/project/.ari/config.json open "{}"
+files/project/.claude open directory
+files/project/.claude/settings.json open "{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  },\n  \"autoMemoryEnabled\": false\n}\n"
+files/project/.codex open directory
+files/project/.codex/hooks.json open "{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-edit\",\n            \"statusMessage\": \"ari before-edit\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^apply_patch$\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-shell\",\n            \"statusMessage\": \"ari before-shell\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^Bash$\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex after-tool\",\n            \"statusMessage\": \"ari after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^(Bash|apply_patch)$\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex stop\",\n            \"statusMessage\": \"ari stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex pre-compact\",\n            \"statusMessage\": \"ari pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex session-start\",\n            \"statusMessage\": \"ari session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }\n}\n"
+files/project/.git open directory
+files/project/.git/hooks/pre-commit open "#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\" >&2\n  exit 1\nfi\nexec ari scope --staged\n"
+files/project/.github open directory
+files/project/.github/hooks open directory
+files/project/.github/hooks/ari.json open "[]"
+files/project/.gitignore open ".claude\n!.codex/\n"
+files/state open directory
+files/state/hooks.json private "{\".gemini/settings.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"BeforeTool\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook gemini before-edit\\\",\\n            \\\"name\\\": \\\"ari-before-edit\\\",\\n            \\\"timeout\\\": 30000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"write_file|replace\\\"\\n      },\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook gemini before-shell\\\",\\n            \\\"name\\\": \\\"ari-before-shell\\\",\\n            \\\"timeout\\\": 30000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"run_shell_command\\\"\\n      }\\n    ],\\n    \\\"AfterTool\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook gemini after-tool\\\",\\n            \\\"name\\\": \\\"ari-after-tool\\\",\\n            \\\"timeout\\\": 30000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"write_file|replace|run_shell_command\\\"\\n      }\\n    ],\\n    \\\"AfterAgent\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook gemini stop\\\",\\n            \\\"name\\\": \\\"ari-stop\\\",\\n            \\\"timeout\\\": 120000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"*\\\"\\n      }\\n    ],\\n    \\\"PreCompress\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook gemini pre-compact\\\",\\n            \\\"name\\\": \\\"ari-pre-compact\\\",\\n            \\\"timeout\\\": 120000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"*\\\"\\n      }\\n    ],\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook gemini session-start\\\",\\n            \\\"name\\\": \\\"ari-session-start\\\",\\n            \\\"timeout\\\": 30000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"*\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null},\".cursor/hooks.json\":{\"installed\":\"{\\n  \\\"version\\\": 1,\\n  \\\"hooks\\\": {\\n    \\\"beforeShellExecution\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor before-shell\\\",\\n        \\\"failClosed\\\": true,\\n        \\\"timeout\\\": 30\\n      }\\n    ],\\n    \\\"afterFileEdit\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor after-tool\\\",\\n        \\\"timeout\\\": 30\\n      }\\n    ],\\n    \\\"stop\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor stop\\\",\\n        \\\"timeout\\\": 120\\n      }\\n    ],\\n    \\\"preCompact\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor pre-compact\\\",\\n        \\\"timeout\\\": 120\\n      }\\n    ],\\n    \\\"sessionStart\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor session-start\\\",\\n        \\\"timeout\\\": 30\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null},\".github/hooks/ari.json\":{\"installed\":\"{\\n  \\\"version\\\": 1,\\n  \\\"hooks\\\": {\\n    \\\"preToolUse\\\": [\\n      {\\n        \\\"bash\\\": \\\"ari hook copilot before-shell\\\",\\n        \\\"matcher\\\": \\\"bash|powershell\\\",\\n        \\\"powershell\\\": \\\"ari hook copilot before-shell\\\",\\n        \\\"timeoutSec\\\": 30,\\n        \\\"type\\\": \\\"command\\\"\\n      }\\n    ],\\n    \\\"agentStop\\\": [\\n      {\\n        \\\"bash\\\": \\\"ari hook copilot stop\\\",\\n        \\\"powershell\\\": \\\"ari hook copilot stop\\\",\\n        \\\"timeoutSec\\\": 120,\\n        \\\"type\\\": \\\"command\\\"\\n      }\\n    ],\\n    \\\"preCompact\\\": [\\n      {\\n        \\\"bash\\\": \\\"ari hook copilot pre-compact\\\",\\n        \\\"powershell\\\": \\\"ari hook copilot pre-compact\\\",\\n        \\\"timeoutSec\\\": 120,\\n        \\\"type\\\": \\\"command\\\"\\n      }\\n    ],\\n    \\\"sessionStart\\\": [\\n      {\\n        \\\"bash\\\": \\\"ari hook copilot session-start\\\",\\n        \\\"powershell\\\": \\\"ari hook copilot session-start\\\",\\n        \\\"timeoutSec\\\": 30,\\n        \\\"type\\\": \\\"command\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null},\".claude/settings.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"PreToolUse\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude before-edit\\\",\\n            \\\"onFailure\\\": \\\"block\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Edit|Write|NotebookEdit\\\"\\n      },\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude before-shell\\\",\\n            \\\"onFailure\\\": \\\"block\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Bash|PowerShell|Monitor\\\"\\n      }\\n    ],\\n    \\\"PostToolUse\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude after-tool\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\\\"\\n      }\\n    ],\\n    \\\"Stop\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude stop\\\",\\n            \\\"timeout\\\": 120,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ]\\n      }\\n    ],\\n    \\\"PreCompact\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude pre-compact\\\",\\n            \\\"timeout\\\": 120,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"manual|auto\\\"\\n      }\\n    ],\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  },\\n  \\\"autoMemoryEnabled\\\": false\\n}\\n\",\"original\":null},\".codex/hooks.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"PreToolUse\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook codex before-edit\\\",\\n            \\\"statusMessage\\\": \\\"ari before-edit\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"^apply_patch$\\\"\\n      },\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook codex before-shell\\\",\\n            \\\"statusMessage\\\": \\\"ari before-shell\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"^Bash$\\\"\\n      }\\n    ],\\n    \\\"PostToolUse\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook codex after-tool\\\",\\n            \\\"statusMessage\\\": \\\"ari after-tool\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"^(Bash|apply_patch)$\\\"\\n      }\\n    ],\\n    \\\"Stop\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook codex stop\\\",\\n            \\\"statusMessage\\\": \\\"ari stop\\\",\\n            \\\"timeout\\\": 120,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ]\\n      }\\n    ],\\n    \\\"PreCompact\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook codex pre-compact\\\",\\n            \\\"statusMessage\\\": \\\"ari pre-compact\\\",\\n            \\\"timeout\\\": 120,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"manual|auto\\\"\\n      }\\n    ],\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook codex session-start\\\",\\n            \\\"statusMessage\\\": \\\"ari session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null}}\n"
+files/state/settings-keys.json private "{\".claude/settings.json\":{\"autoMemoryEnabled\":false}}\n"
+=== thrown
+3fe6938aa98dd3f8824bace9b3a4911822637f3f4b88fd2c05ffc63cd03726c8
+4f77f4bf6f59371c51c9fe966e4d955af689c7731d2cce109ccda3bc64466e11
+7660fe25f040d88d793fdb8e3f7de2d9bd7503ed9d4ed9a7b4fba3af1af2aaaa
+2b490895adf687b3a8a8cbf29676ecb290b813b5843c19f2e50b7db506965fed
+a808fe2c2f87b7a1c12fb8502251106a88310900000c72b9d6eddb011db62af1
+f662651545933c8f3bd698acd63a8c75f7533ae26bd2a2db42f4bd895f5132ef
+5c3224fc3819f6b8712fc3387e67aba8df62cd28816e27b1e90b9003e39e5147
+e6e2db05ecc9b42cc6c3aee9207c04502ed87298b6cc9c180c2db7cd857d0250
+45870c2d2d17cdba0afd4dab2109211d36c2fd34cd10b12747d2b2447d88da8b
+7900168e08cbd69c8eb761556a9f1315aea156999bd78a38b52e6e2551d99709
+f7555a75eacca12f57e4f5bd94f26fc9d1ac8dcbe23b1728d5b46abc8159f370
+2cd76d47dcba68a6a7def1b9051adeb0f0c5608e93d75b54bb6cbdb470ab0017
+984ad32656d7ef58a8abc67adc079f49dfb74f4334cc981d2570fb456489461d
+a37532217ab7d09e2c7668f1bbda1e001c0f658762cfb040df94baf7f227188b
+9d29b44aa3315588cf6daa6cc05f3d5b2998c77889f6a28f229fcf9d7a112b9d
