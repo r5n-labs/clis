@@ -117,7 +117,7 @@ const RESERVED_TOP_LEVELS: ReadonlySet<string> = new Set(["example", "test", "in
 const KIND_ORDER: readonly EchoKind[] = ["text", "words", "token"];
 
 function folded(text: string): string {
-  return text.normalize("NFKC").replace(IGNORABLE, "");
+  return text.normalize("NFKC").replace(IGNORABLE, "").normalize("NFKC");
 }
 
 export function distinctiveTokens(text: string): DistinctiveToken[] {
