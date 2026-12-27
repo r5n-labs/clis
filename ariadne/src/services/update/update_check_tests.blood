@@ -101,6 +101,7 @@ priv fn registry_replies() -> Vec<(str, Vec<u8>)> {
         ("same", reply_text(ok, [], "{\"latest\":\"0.17.1\"}")),
         ("early", reply_text("100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\nLink: <x>\r\n\r\nHTTP/1.1 200 OK", [], GOOD_TAGS)),
         ("error", reply_text("503 Service Unavailable", [], "{}")),
+        ("large-error", reply_text("503 Service Unavailable", [], padded_tags(MAX_BODY_BYTES + 1))),
         ("html", reply_text(ok, [], "<html>not json</html>")),
         ("no-version", reply_text(ok, [], "{\"latest\":\"not-a-version\"}")),
         ("most", reply_text(ok, [], padded_tags(MAX_BODY_BYTES))),
@@ -140,7 +141,7 @@ priv struct CheckStory {
 
 priv fn check_stories() -> Vec<CheckStory> {
     let out: Vec<CheckStory> = []
-    for name in ["good", "same", "early", "error", "missing", "html", "no-version", "most", "too-much", "created", "empty", "bytes", "marked", "no-reason", "chunked", "no-length", "old", "short", "junk", "nowhere", "unchanged", "away", "file", "whole", "lower", "s301", "s303", "s307", "s308", "hops-1", "hops-20", "silent", "closed", "endless"] {
+    for name in ["good", "same", "early", "error", "large-error", "missing", "html", "no-version", "most", "too-much", "created", "empty", "bytes", "marked", "no-reason", "chunked", "no-length", "old", "short", "junk", "nowhere", "unchanged", "away", "file", "whole", "lower", "s301", "s303", "s307", "s308", "hops-1", "hops-20", "silent", "closed", "endless"] {
         out.push(CheckStory { registry: "$REGISTRY_MARK$name" })
     }
     let earlier = cache_text(STORY_TIMES[0], .Some(STORY_TIMES[0].clone()), "${REGISTRY_MARK}error/", .Some("1.0.0"), .Some("1.1.0-a"), .None, 0)
@@ -260,9 +261,9 @@ test "update: a question to the registry gives what TypeScript makes of the same
         defer put(std.path.join(s.control, "stop"), "") ?? ()
         let r = recording("update-checks")?
         compare_checks(mut r, "stories", s, check_stories())?
+        close_recording(r)?
         if is_live(r) { compare_checks(mut r, LIVE_TITLE, s, [CheckStory { registry: "${REGISTRY_MARK}hops-125" }, CheckStory { registry: "${REGISTRY_MARK}hops-126" }])? }
         assert curl_notes(dir, "refused")?.is_empty()
-        close_recording(r)?
         stop_registry(s)?
     }
 }
@@ -351,6 +352,8 @@ test "update: curl gets the address, the limits and the proxies, and nothing els
         assert words.len() == 1
         assert words[0].starts_with("-q --silent --globoff --include --suppress-connect-headers --no-buffer --proto =http,https --proto-redir =http,https --location --max-redirs 126 --max-time ")
         assert words[0].ends_with(" --user-agent ari-update-check -- http://registry.invalid/npm/$TAGS_LEFT")
+        let limit = words[0].split("--max-time ")[1].split(" ")[0].clone()
+        assert limit.len() == "3.001".len() && limit <= "3.001"
         let seen = curl_notes(dir, "variables")?.filter({ name => !SHELL_VARIABLES.any({ own => own == name }) })
         assert seen == ["SSL_CERT_DIR", "SSL_CERT_FILE", "http_proxy", "https_proxy", "no_proxy"]
         for (ms, text) in [(3000u64, "3.000"), (250u64, "0.250"), (1u64, "0.001")] { assert curl_words("u", .None, ms).contains(text) }
@@ -414,6 +417,32 @@ priv layer Interrupts.OnceThere(path: str): Interrupts needs { std.sys.Clock, st
         .None
     }
     fn hears_signals() -> bool { false }
+}
+
+/// Hears the signal of the terminal only after the program that it ended as well.
+priv layer Interrupts.AfterTheProgram: Interrupts needs { std.sys.Clock } {
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        if limit_ns == SIGNAL_GRACE_NS { return .Some(.Late) }
+        std.sys.Clock.sleep(std.time.Duration { ns: std.num.min(limit_ns, NS_PER_MS).to_i64() })
+        .None
+    }
+    fn hears_signals() -> bool { true }
+}
+
+test "update: a signal that ends curl first is no answer of the registry" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-shared-signal")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let bin = std.path.join(dir, "bin")
+        put_program(std.path.join(bin, "curl"), noting_curl("kill -INT $$$$; exec /bin/sleep 9"))?
+        let env = fixture_env(std.path.join(dir, "home"), [("PATH", bin), (REGISTRY_VARIABLE.clone(), STORY_REGISTRY.clone())])?
+        provide { std.sys.Env.Fixed(env) } {
+            require_own_home(dir)?
+            provide { Interrupts.AfterTheProgram } { assert is_interruption(refused(try check_now("0.17.1"))) }
+            assert !exists_at(update_cache_path()?)
+        }
+    }
 }
 
 test "update: a signal ends the question and keeps the cache as it was" {

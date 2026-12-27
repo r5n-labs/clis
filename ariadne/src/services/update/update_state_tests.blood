@@ -4,7 +4,7 @@ priv const RECORDED_CACHES: u64 = 200
 priv const LIVE_CACHES: u64 = 3_000
 priv const RECORDED_ANSWERS: u64 = 200
 priv const LIVE_ANSWERS: u64 = 5_000
-/// The moment of every story about the cache, and times as a cache may hold them.
+/// The moment of every story about the cache, which counts until the next millisecond, and times as a cache may hold them.
 priv const STORY_MOMENT: str = "2027-01-15T12:00:00.000Z"
 priv const STORY_TIMES: [str; 14] = [
     "2027-01-15T11:00:00.000Z", "2027-01-15T12:00:00.000Z", "2027-01-15T12:00:00.001Z", "2027-01-14T12:00:00.000Z", "2027-01-14T12:00:00.001Z", "2027-01-15T06:00:00.000Z", "2027-01-15T06:00:00.001Z",
@@ -160,6 +160,7 @@ test "update: the cache, the switches and the notice are those of TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let now = std.time.parse_rfc3339(STORY_MOMENT)?
+        let late = std.time.Timestamp { ns: now.ns + NS_PER_MS.to_i64() - 1 }
         let r = recording("update-caches")?
         for (title, stories) in [("chosen", chosen_stories()), ("thrown", thrown_stories(181, RECORDED_CACHES)?), (LIVE_TITLE.clone(), thrown_stories(182, live_rounds(LIVE_CACHES))?)] {
             if title == LIVE_TITLE && !is_live(r) { continue }
@@ -167,7 +168,7 @@ test "update: the cache, the switches and the notice are those of TypeScript" {
             let own: Vec<str> = []
             for story in stories {
                 asked.push(cache_story_json(story, now))
-                own.push(cache_story_line(dir, story, now)?)
+                own.push(cache_story_line(dir, story, late)?)
             }
             if title == "thrown" {
                 assert_same_digests(mut r, title, "update-caches", dir, list_json(asked.map({ one => copied(one) })), asked.map({ one => compact_json(one) }), own)?

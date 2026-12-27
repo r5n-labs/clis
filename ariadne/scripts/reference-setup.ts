@@ -19,7 +19,6 @@ const UNREADABLE = "cannot be read: ";
 const GIT_STATE = ".git/ari";
 const WORKTREE_STATE = ".git/worktrees/tree/ari";
 const HOME_ACTS: ReadonlySet<unknown> = new Set(["claudeState", "hidden"]);
-const COLOUR = /\\u001b\[[\d;]*[1-9]m/g;
 
 const withoutWords = ({ file, reason }: Unreadable): Unreadable => ({
   file,
@@ -210,7 +209,7 @@ export const setupQueries: Record<string, Query> = {
     return inputLines(([checks, skipped]: [Check[], { name: string; reason: string }[]]) => {
       const summary = countChecks(checks);
       return JSON.stringify([renderChecks(checks), renderDoctor({ checks, skipped, summary } as never)]);
-    }).replaceAll(COLOUR, "<colour>");
+    });
   },
   "toml-blocks": async () => {
     const { hasTomlBlock, withoutTomlBlock } = await loadSource("services/legacy/toml-block.ts");

@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// A colour of the terminal, from its own palette.
+/// A colour of the terminal, from its own palette, as `BASIC_FOREGROUND` of cli-core has it.
 @derive(Copy, std.Eq, std.Show)
 priv enum Colour { Green, Yellow, Red }
 
