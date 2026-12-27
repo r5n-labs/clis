@@ -1,0 +1,44 @@
+namespace ariadne
+
+/// A failed attempt in Markdown: what failed, then the parts that say more about it.
+@derive(std.Eq, std.Show)
+priv struct FailureParts {
+    head: str
+    parts: Vec<str>
+}
+
+priv const DETAIL_LEAD: str = "detail"
+
+/// `failureParts`: `failure` for the context of a task, with the output of its checks when
+/// `command_output`.
+priv fn failure_parts(failure: FailedAttempt, command_output: bool) -> FailureParts {
+    let head: Vec<str> = ["Stage ${one_line(failure.stage)} at ${one_line(failure.at)}:"]
+    let details: Vec<str> = []
+    let tails: Vec<str> = []
+    for gate in failure.gates {
+        if gate.ok { continue }
+        let name = name_of(GATE_KINDS, gate.gate)
+        head.push(summary_line(gate))
+        if !gate.details.is_empty() {
+            let lines: Vec<str> = ["- $name details:"]
+            for detail in gate.details { lines.push(detail_line(detail)) }
+            details.push(std.text.join(lines, "\n"))
+        }
+        if !command_output { continue }
+        for check in gate.checks {
+            if !check.ok && !check.outcome.output_tail.is_empty() { tails.push("- $name ${one_line(check.name)} output:${fenced_block(check.outcome.output_tail, ITEM_MARGIN)}") }
+        }
+    }
+    details.append_move(tails)
+    FailureParts { head: std.text.join(head, "\n"), parts: details }
+}
+
+/// `detailLine`: a detail of a gate as an item below the gate.
+priv fn detail_line(detail: str) -> str {
+    "  -${item_text(detail, DETAIL_LEAD, NESTED_MARGIN)}"
+}
+
+/// `summaryLine`: a gate and what it found.
+priv fn summary_line(gate: GateResult) -> str {
+    "- ${name_of(GATE_KINDS, gate.gate)}:${quoted(gate.summary, ITEM_MARGIN)}"
+}

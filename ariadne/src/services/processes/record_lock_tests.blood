@@ -87,7 +87,7 @@ test "lock: the lock of an earlier process with the same number is taken over, a
 
 /// Waits by the clock between two looks at a lock, and not at all for a child, so that a clock that only
 /// waits move tells how long the lock was waited for, however slow the machine is.
-priv layer Interrupts.OnlyLocks: Interrupts needs { std.sys.Clock } {
+pub layer Interrupts.OnlyLocks: Interrupts needs { std.sys.Clock } {
     fn wait(limit_ns: u64) -> Option<Interruption> {
         if limit_ns == LOCK_POLL_MS * NS_PER_MS { std.sys.Clock.sleep(std.time.Duration { ns: limit_ns.to_i64() }) }
         .None

@@ -1,0 +1,282 @@
+namespace ariadne
+
+priv const RECORDED_SIGNATURES: u64 = 900
+priv const LIVE_SIGNATURES: u64 = 40_000
+priv const SIGNATURE_LINE: u64 = 70
+priv const SIGNED_MESSAGE: str = "ari presence challenge\n"
+priv const SIGNED_NAMESPACE: str = "ari-presence"
+/// The types of keys and signatures that the made signatures mix. The last ones are names that every
+/// object of JavaScript answers to.
+priv const SIGNATURE_TYPES: [str; 14] = [
+    "sk-ssh-ed25519@openssh.com", "sk-ecdsa-sha2-nistp256@openssh.com", "webauthn-sk-ecdsa-sha2-nistp256@openssh.com", "ssh-ed25519", "rsa-sha2-512", "ecdsa-sha2-nistp256", "sk-", "sk-other@example.test", "webauthn-sk-other", "Sk-ssh-ed25519@openssh.com", "", "żółw 🧵\n\"", "constructor", "__proto__",
+]
+
+/// The bytes `data` behind their length, as SSH writes a string.
+priv fn ssh_string(data: [u8]) -> Vec<u8> {
+    joined_bytes([big_endian(data.len), data.to_vec()])
+}
+
+priv fn big_endian(n: u64) -> Vec<u8> {
+    [(n >> 24 & 0xFF).to_u8(), (n >> 16 & 0xFF).to_u8(), (n >> 8 & 0xFF).to_u8(), (n & 0xFF).to_u8()]
+}
+
+priv fn joined_bytes(parts: [Vec<u8>]) -> Vec<u8> {
+    let out: Vec<u8> = []
+    for part in parts { out.append_copy(part) }
+    out
+}
+
+/// The blob of a signature: the magic word, the version, and the fields in their order. `signature`
+/// is the last field without its length.
+priv fn signature_with(key_type: str, name: str, hash: str, signature: [u8]) -> Vec<u8> {
+    signature_of(joined_bytes([ssh_string(key_type), ssh_string([7, 7, 7, 7])]), name, hash, signature)
+}
+
+/// The same with the bytes of the public key.
+priv fn signature_of(key: [u8], name: [u8], hash: str, signature: [u8]) -> Vec<u8> {
+    joined_bytes([std.bytes.of_str(SIGNATURE_MAGIC), big_endian(1), ssh_string(key), ssh_string(name), ssh_string(""), ssh_string(hash), ssh_string(signature)])
+}
+
+/// A signature of the type `made` with the byte `flags` and `counter` behind its 64 bytes.
+priv fn touched_signature(made: str, flags: u8, counter: u64) -> Vec<u8> {
+    let raw: [u8; 64] = [9; 64]
+    joined_bytes([ssh_string(made), ssh_string(raw), [flags], big_endian(counter)])
+}
+
+/// `blob` between the lines that OpenSSH writes around a signature.
+priv fn armoured_signature(blob: [u8]) -> str {
+    let body = std.enc.base64_str(blob, .Standard)
+    let out = "$SIGNATURE_BEGIN\n"
+    let at: u64 = 0
+    while at < body.len() {
+        let end = std.num.min(at + SIGNATURE_LINE, body.len())
+        out.push("${body[at..end]}\n")
+        at = end
+    }
+    "$out$SIGNATURE_END\n"
+}
+
+/// The blobs that the changes start from: what security keys and other keys sign, and pairs of types
+/// that do not go together.
+priv fn base_signatures() -> Vec<Vec<u8>> {
+    let out: Vec<Vec<u8>> = []
+    for key_type in SIGNATURE_TYPES {
+        for made in SIGNATURE_TYPES { out.push(signature_with(key_type, SIGNED_NAMESPACE, "sha512", touched_signature(made, 5, 4242))) }
+    }
+    for flags in [0u8, 1, 2, 4, 5, 0xFA, 0xFF] { out.push(signature_with(SK_ED25519_KEY, SIGNED_NAMESPACE, "sha256", touched_signature(SK_ED25519_KEY, flags, 0xFFFF_FFFF))) }
+    let origin = joined_bytes([touched_signature(WEBAUTHN_ECDSA_SIGNATURE, 1, 9), ssh_string("https://example.test"), ssh_string("{}")])
+    for made in [SK_ECDSA_KEY, SK_ED25519_KEY] { out.push(signature_with(made, SIGNED_NAMESPACE, "sha512", origin)) }
+    out.push(signature_with("ssh-ed25519", "\u{FEFF}\u{FEFF}name", "\u{FEFF}", ssh_string("\u{FEFF}ssh-ed25519")))
+    out.push(signature_with("\u{FEFF}$SK_ED25519_KEY", "", "", touched_signature("\u{FEFF}$SK_ED25519_KEY", 1, 0)))
+    out
+}
+
+/// The places of the length of every field in `blob`, also of the fields in the key and in the signature.
+priv fn length_places(blob: [u8]) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let at = SIGNATURE_MAGIC.len() + UINT32_BYTES
+    for name in ["key", "namespace", "reserved", "hash", "signature"] {
+        if at + UINT32_BYTES > blob.len { break }
+        out.push(at)
+        if name == "key" || name == "signature" { out.push(at + UINT32_BYTES) }
+        let place = at
+        at = place + UINT32_BYTES + (signer_count(blob, mut place) ?? 0)
+    }
+    out
+}
+
+/// `blob` with a change that an attacker could make: cut, a byte changed, one of the lengths at
+/// `places` wrong, bytes added at the end or taken out, or a part of it twice.
+priv fn changed_bytes(mut g: std.rand.Rng, blob: [u8], places: [u64]) -> Vec<u8> {
+    let out = blob.to_vec()
+    if blob.is_empty() { return out }
+    match g.below(8) {
+        0 => out.truncate(g.below(blob.len + 1)),
+        1 => out[g.below(blob.len)] = g.below(256).to_u8(),
+        2 | 3 | 4 => {
+            if places.is_empty() { return out }
+            let place = places[g.below(places.len)]
+            if place + UINT32_BYTES <= blob.len {
+                let start = place
+                let own = signer_count(blob, mut start) ?? 0
+                let rest = blob.len - start
+                let lengths: [u64; 12] = [0, 1, own + 1, if own > 0 { own - 1 } else { 0 }, own + 4, if own > 4 { own - 4 } else { 4 }, rest, rest + 1, if rest > 4 { rest - 4 } else { 0 }, 0x7FFF_FFFF, 0x8000_0000, 0xFFFF_FFFF]
+                let written = big_endian(lengths[g.below(lengths.len)])
+                for i in 0..UINT32_BYTES { out[place + i] = written[i] }
+            }
+        },
+        5 => { for _ in 0..1 + g.below(6) { out.push(g.below(256).to_u8()) } },
+        6 => {
+            let from = g.below(blob.len)
+            let to = from + g.below(std.num.min(blob.len - from, 12) + 1)
+            out = joined_bytes([blob[..from].to_vec(), blob[to..].to_vec()])
+        },
+        _ => {
+            let from = g.below(blob.len)
+            let to = from + g.below(std.num.min(blob.len - from, 40) + 1)
+            out = joined_bytes([blob[..to].to_vec(), blob[from..].to_vec()])
+        },
+    }
+    out
+}
+
+/// `text` with a change to the lines around a signature or to its base64.
+priv fn changed_armour(mut g: std.rand.Rng, text: str) -> str {
+    let pieces: [str; 24] = ["", "\n", "\r\n", "\r", " ", "\t", "=", "==", "===", "A", "AB", "+/", "-", "_", "!", "\u{A0}", "\u{FEFF}", "\u{2028}", "\u{85}", "ż", "🧵", "\0", SIGNATURE_BEGIN, SIGNATURE_END]
+    let out = text.clone()
+    for _ in 0..1 + g.below(2) {
+        let from = out.floor_char_boundary(match g.below(4) { 0 => 0, 1 => out.len(), _ => g.below(out.len() + 1) })
+        let to = out.floor_char_boundary(std.num.min(out.len(), from + g.below(4)))
+        out = "${out[..from]}${pieces[g.below(pieces.len)]}${out[std.num.max(from, to)..]}"
+    }
+    out
+}
+
+/// A signature whose outer lengths are right, with changes inside the key or inside the last field.
+priv fn thrown_inside(mut g: std.rand.Rng) -> Vec<u8> {
+    let known = [SK_ED25519_KEY, SK_ECDSA_KEY, "ssh-ed25519"][g.below(3)]
+    let made = if known == SK_ECDSA_KEY && g.below(2) == 0 { WEBAUTHN_ECDSA_SIGNATURE } else { known }
+    let key = joined_bytes([ssh_string(known), ssh_string([7, 7, 7, 7])])
+    let signature = touched_signature(made, g.below(256).to_u8(), g.below(0x1_0000_0000))
+    if g.below(4) == 0 { key = changed_bytes(mut g, key, [0, UINT32_BYTES + known.len()]) } else { signature = changed_bytes(mut g, signature, [0, UINT32_BYTES + made.len()]) }
+    signature_of(key, SIGNED_NAMESPACE, "sha512", signature)
+}
+
+priv fn thrown_signatures(seed: u64, count: u64, bases: [Vec<u8>]) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for i in 0..count {
+        let blob = if i % 3 == 0 { thrown_inside(mut g) } else { bases[g.below(bases.len)].clone() }
+        for _ in 0..(if i % 3 == 0 { 0 } else { g.below(3) }) { blob = changed_bytes(mut g, blob, length_places(blob)) }
+        let text = armoured_signature(blob)
+        out.push(if i % 4 == 0 { changed_armour(mut g, text) } else { text })
+    }
+    out
+}
+
+/// `text` as the query `signature-texts` writes what it says about itself.
+priv fn signature_line(text: str) -> str {
+    match try signer_evidence(text) {
+        .Ok(e) => {
+            let touch: std.json.Value = if e.touch is .Some(t) { members_json([("counter", count_json(t.counter)), ("userPresent", .Bool(t.user_present)), ("userVerified", .Bool(t.user_verified))]) } else { .Null }
+            "ok ${compact_json(members_json([("hashAlgorithm", clikit.str_json(e.hash_algorithm)), ("keyType", clikit.str_json(e.key_type)), ("namespace", clikit.str_json(e.namespace_name)), ("sk", touch)]))}"
+        },
+        .Err(e) => "refused ${js_string(e.why)}",
+    }
+}
+
+priv fn signature_lines(texts: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for text in texts { out.push(signature_line(text)) }
+    out
+}
+
+/// Signatures whose namespace is one of the bytes at the edges of UTF-8, or random ones.
+priv fn odd_names(seed: u64, count: u64) -> Vec<str> {
+    let edges: [Vec<u8>; 18] = [
+        [0x7F], [0x80], [0xBF], [0xC0, 0x80], [0xC1, 0xBF], [0xC2, 0x80], [0xDF], [0xE0, 0x80, 0x80], [0xE0, 0xA0, 0x80], [0xED, 0x9F, 0xBF], [0xED, 0xA0, 0x80], [0xEF, 0xBB, 0xBF], [0xEF, 0xBB], [0xEF, 0xBF, 0xBF],
+        [0xF0, 0x80, 0x80, 0x80], [0xF0, 0x9F, 0xA7, 0xB5], [0xF4, 0x8F, 0xBF, 0xBF], [0xF4, 0x90, 0x80, 0x80],
+    ]
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for i in 0..edges.len + count {
+        let name: Vec<u8> = if i < edges.len { edges[i].clone() } else { [] }
+        if i >= edges.len {
+            for _ in 0..1 + g.below(3) { name.append_move(edges[g.below(edges.len)].clone()) }
+            name = changed_bytes(mut g, name, [])
+        }
+        out.push(armoured_signature(signature_of(ssh_string("ssh-ed25519"), name, "sha512", ssh_string("ssh-ed25519"))))
+    }
+    out
+}
+
+/// Asserts that every text gives what TypeScript gave in `theirs`. Where TypeScript fails with an
+/// error of its own instead of an answer, Blood has to refuse. Returns how many of these there were.
+priv fn assert_same_signatures(title: str, texts: [str], theirs: str) -> u64 needs { std.sys.Stdio } {
+    let expected: Vec<str> = []
+    let thrown: u64 = 0
+    let lines = theirs.split("\n")
+    let own = signature_lines(texts)
+    assert lines.len() == own.len()
+    for i in 0..lines.len() {
+        let internal = lines[i] == "thrown TypeError" && own[i].starts_with("refused ") && own[i].contains(" key cannot make a ")
+        if internal { thrown += 1 }
+        expected.push(if internal { own[i].clone() } else { lines[i].clone() })
+    }
+    assert_same_lines(title, texts, std.text.join(expected, "\n"), own)
+    thrown
+}
+
+/// The signature of `SIGNED_MESSAGE` that `ssh-keygen` makes in `dir` with a new key of the kind `kind`.
+priv fn real_signature(dir: str, kind: str) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { clikit.Fault, std.Malformed, std.sys.IoError } {
+    let (key, message) = ("$dir/$kind", "$dir/$kind-message")
+    put(message, SIGNED_MESSAGE)?
+    let steps: [Vec<str>; 2] = [["-q", "-t", kind.clone(), "-N", "", "-C", "throwaway", "-f", key.clone()], ["-q", "-Y", "sign", "-n", SIGNED_NAMESPACE, "-f", key, message.clone()]]
+    for args in steps {
+        let cmd = std.sys.command("ssh-keygen")
+        cmd.args = args.clone()
+        cmd.cwd = dir.clone()
+        cmd.env = .Some(["HOME=$dir", "PATH=${std.sys.Env.var("PATH") ?? ""}"])
+        let ran = std.sys.Process.run_status(cmd)?
+        if exit_code(ran.status) != 0 { fail clikit.fault("Error", "ssh-keygen failed: ${ran.stderr}", "") }
+    }
+    std.sys.Fs.read_text("$message.sig")?
+}
+
+test "signer: a signature says of itself what TypeScript reads in it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-signature")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("signature-texts")?
+        let bases = base_signatures()
+        let chosen: Vec<str> = ["", " \n", SIGNATURE_BEGIN, SIGNATURE_END, "$SIGNATURE_BEGIN\n$SIGNATURE_END", "$SIGNATURE_BEGIN\n\n$SIGNATURE_END", "$SIGNATURE_BEGIN\nAAAA\n$SIGNATURE_END", "$SIGNATURE_BEGIN$SIGNATURE_END", "$SIGNATURE_BEGIN\n$SIGNATURE_BEGIN\n$SIGNATURE_END"]
+        for blob in bases { chosen.push(armoured_signature(blob)) }
+        for i in 0..4 {
+            let text = armoured_signature(bases[i])
+            chosen.append_move([text.replace("\n", "\r\n"), text.replace("\n", " \n\t"), text.replace("\n", "\n\n"), "\u{FEFF}\u{A0}$text\u{2028}", "x$text", "${text}x", text.replace("A", "-")])
+        }
+        assert assert_same_signatures("chosen", chosen, answer(mut r, "chosen", t.path(), "signature-texts", [given_json(t.path(), texts_json(chosen))?])?) > 0
+        let cuts: Vec<str> = []
+        for i in [0u64, 15, 45] { for size in 0..bases[i].len() { cuts.push(armoured_signature(bases[i][..size])) } }
+        let _ = assert_same_signatures("cut", cuts, answer(mut r, "cut", t.path(), "signature-texts", [given_json(t.path(), texts_json(cuts))?])?)
+        let names = odd_names(74, 300)
+        let _ = assert_same_signatures("names", names, answer(mut r, "names", t.path(), "signature-texts", [given_json(t.path(), texts_json(names))?])?)
+        let inner: Vec<str> = []
+        for made in [SK_ED25519_KEY, SK_ECDSA_KEY] {
+            let whole = touched_signature(made, 5, 1)
+            for size in 0..whole.len() { inner.push(armoured_signature(signature_with(made, "", "sha512", whole[..size]))) }
+        }
+        let _ = assert_same_signatures("cut inside", inner, answer(mut r, "cut inside", t.path(), "signature-texts", [given_json(t.path(), texts_json(inner))?])?)
+        let thrown = thrown_signatures(71, RECORDED_SIGNATURES, bases)
+        let _ = assert_same_signatures("thrown", thrown, answer(mut r, "thrown", t.path(), "signature-texts", [given_json(t.path(), texts_json(thrown))?])?)
+        if is_live(r) {
+            let more = thrown_signatures(72, live_rounds(LIVE_SIGNATURES), bases)
+            more.append_move(odd_names(75, live_rounds(LIVE_SIGNATURES)))
+            let _ = assert_same_signatures("more", more, reference_text(r, t.path(), "signature-texts", [given_json(t.path(), texts_json(more))?])?)
+        }
+        close_recording(r)?
+    }
+}
+
+test "signer: a signature that ssh-keygen makes with a throwaway key is read whole, cut and changed" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-keygen")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("signature-real")?
+        let real: Vec<str> = []
+        for kind in ["ed25519", "ecdsa", "rsa"] { real.push(real_signature(t.path(), kind)?) }
+        let _ = assert_same_signatures("whole", real, answer(mut r, "whole", t.path(), "signature-texts", [given_json(t.path(), texts_json(real))?])?)
+        assert signer_evidence(real[0])? == SignerEvidence { key_type: "ssh-ed25519", namespace_name: SIGNED_NAMESPACE, hash_algorithm: "sha512", touch: .None }
+        let blobs: Vec<Vec<u8>> = []
+        for text in real { blobs.push(signer_blob(text)?) }
+        let cuts: Vec<str> = []
+        for size in 0..blobs[0].len() { cuts.push(armoured_signature(blobs[0][..size])) }
+        let _ = assert_same_signatures("cut", cuts, answer(mut r, "cut", t.path(), "signature-texts", [given_json(t.path(), texts_json(cuts))?])?)
+        if is_live(r) {
+            let more = thrown_signatures(73, live_rounds(LIVE_SIGNATURES), blobs)
+            for blob in blobs { for size in 0..blob.len() { more.push(armoured_signature(blob[..size])) } }
+            let _ = assert_same_signatures("more", more, reference_text(r, t.path(), "signature-texts", [given_json(t.path(), texts_json(more))?])?)
+        }
+        close_recording(r)?
+    }
+}

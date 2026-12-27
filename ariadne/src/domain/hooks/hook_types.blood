@@ -1,0 +1,108 @@
+namespace ariadne
+
+/// A moment in the session of an agent at which it asks ari.
+@derive(Copy, std.Eq, std.Show)
+priv enum HookEvent {
+    BeforeEdit,
+    BeforeShell,
+    AfterTool,
+    Stop,
+    PreCompact,
+    SessionStart,
+}
+
+priv const HOOK_EVENTS: [(str, HookEvent); 6] = [
+    ("before-edit", .BeforeEdit), ("before-shell", .BeforeShell), ("after-tool", .AfterTool), ("stop", .Stop), ("pre-compact", .PreCompact), ("session-start", .SessionStart),
+]
+
+/// The agents whose hooks ari installs, for a project and for a user: `UserAgent` and the names of
+/// `HOOK_ADAPTERS`.
+@derive(Copy, std.Eq, std.Show)
+priv enum HookAgent {
+    Claude,
+    Codex,
+    Gemini,
+    Cursor,
+    Copilot,
+}
+
+priv const HOOK_AGENTS: [(str, HookAgent); 5] = [("claude", .Claude), ("codex", .Codex), ("gemini", .Gemini), ("cursor", .Cursor), ("copilot", .Copilot)]
+
+@derive(Copy, std.Eq, std.Show)
+priv enum AgentSupport {
+    Verified,
+    Partial,
+}
+
+priv const AGENT_SUPPORTS: [(str, AgentSupport); 2] = [("verified", .Verified), ("partial", .Partial)]
+
+/// How an agent lists its hooks: each handler for itself, or in groups that share a matcher.
+@derive(Copy, std.Eq, std.Show)
+priv enum HookLayout {
+    Grouped,
+    Flat,
+}
+
+/// The hook for one event of ari at the event `agent_event` of an agent.
+@derive(std.Eq, std.Show)
+priv struct HookRegistration {
+    event: HookEvent
+    agent_event: str
+    matcher: Option<str> = .None
+    timeout_seconds: u64
+}
+
+/// What ari knows about the hooks of an agent. How it reads and answers them is `hook_input` and
+/// `render_decision`.
+@derive(std.Eq, std.Show)
+priv struct HookAdapter {
+    agent: HookAgent
+    name: str
+    label: str
+    support: AgentSupport
+    /// The settings file in a project.
+    file: str
+    layout: HookLayout
+    /// The settings that ari adds beside the hooks when they are missing.
+    defaults: Vec<(str, std.json.Value)> = []
+    registrations: Vec<HookRegistration>
+}
+
+/// What an agent is about to do, or did.
+@derive(std.Eq, std.Show)
+priv struct HookInput {
+    event: HookEvent
+    cwd: str
+    paths: Vec<str> = []
+    command: Option<str> = .None
+    tool: Option<str> = .None
+}
+
+@derive(std.Eq, std.Show)
+priv enum HookDecision {
+    Allow,
+    Deny { reason: str },
+    Block { reason: str },
+    Context { text: str },
+}
+
+@derive(std.Eq, std.Show)
+priv struct HookOutcome {
+    decision: HookDecision
+    expired: bool = false
+    warning: Option<str> = .None
+}
+
+/// `isHookEvent`: the event with the name `name`.
+priv fn hook_event_named(name: str) -> Option<HookEvent> {
+    for (known, event) in HOOK_EVENTS {
+        if known == name { return .Some(event) }
+    }
+    .None
+}
+
+/// `PERMISSION_EVENTS`: whether the agent waits at `event` for ari to allow what it is about to do. A hook
+/// that cannot tell denies there and allows everywhere else.
+priv fn is_permission_event(event: HookEvent) -> bool {
+    event == .BeforeEdit || event == .BeforeShell
+}

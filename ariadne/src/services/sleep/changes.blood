@@ -1,0 +1,46 @@
+namespace ariadne
+
+/// An entry as it stands once it is archived, and why it is.
+@derive(std.Eq, std.Show)
+priv struct Retirement {
+    after: KnowledgeEntry
+    reason: RetireReason
+}
+
+/// A new entry that replaces others or comes from the notes `notes` of `task`.
+@derive(std.Eq, std.Show)
+priv struct Creation {
+    entry: KnowledgeEntry
+    origin: CreationOrigin
+    replaces: Vec<str> = []
+    task: Option<str> = .None
+    notes: Vec<u64> = []
+}
+
+/// `plannedRetirements`: `retirements` as the ledger holds them, with the files as they are now.
+priv fn planned_retirements(root: str, retirements: [Retirement]) -> Vec<LedgerArchived> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<LedgerArchived> = []
+    for one in retirements {
+        let original = FileSnapshot { bytes: read_bytes(knowledge_path(root, one.after.id))? }
+        out.push(LedgerArchived { id: one.after.id.clone(), reason: one.reason, superseded_by: one.after.superseded_by.clone(), original, sha256: entry_hash(one.after) })
+    }
+    out
+}
+
+/// `plannedCreations`.
+priv fn planned_creations(creations: [Creation]) -> Vec<LedgerCreated> {
+    let out: Vec<LedgerCreated> = []
+    for one in creations {
+        out.push(LedgerCreated { id: one.entry.id.clone(), kind: one.entry.kind, origin: one.origin, replaces: one.replaces.clone(), task: one.task.clone(), notes: one.notes.clone(), sha256: entry_hash(one.entry) })
+    }
+    out
+}
+
+/// `commitRetirements`.
+priv fn commit_retirements(root: str, retirements: [Retirement]) needs { Store } fails { clikit.Fault } {
+    for one in retirements { rewrite_entry(root, one.after)? }
+}
+
+priv fn entry_hash(entry: KnowledgeEntry) -> str {
+    sha256_hex(std.bytes.of_str(serialise_entry(entry)))
+}

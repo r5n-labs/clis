@@ -103,7 +103,10 @@ test "guard: a commit that git does not know excuses nothing" {
             let texts = [Committable { text: LEDGER_COPY.clone(), place: "The note" }]
             require_committable(root, texts, .Some("HEAD"))?
             assert refused(try require_committable(root, texts, .None)).tag == LOCAL_COPY_REFUSED
-            assert refused(try require_committable(root, texts, .Some("nowhere"))).tag == LOCAL_COPY_REFUSED
+            for revision in ["nowhere", "", "-x", "--help", "--name-only", "--format=%(objectname)"] {
+                assert refused(try require_committable(root, texts, .Some(revision.clone()))).tag == LOCAL_COPY_REFUSED
+                assert committed_texts(root, revision)? == CommittedTexts {}
+            }
             assert changed_ari_file_problems(root, "HEAD", ["AGENTS.md"], [])? == AriFileProblems {}
             assert changed_ari_file_problems(root, "nowhere", ["AGENTS.md"], [])?.local == 1
             put(std.path.join(dir, "fail"), "ls-tree 128\n")?
@@ -155,6 +158,7 @@ test "guard: a directory, an entry or a file that may not be read is a refusal" 
                 let path = std.path.join(root, place.path)
                 close_place(path, place.mode)?
                 defer close_place(path, "700") ?? ()
+                if place.path == ".git/ari" { assert refused(try exemption_revision(root)).tag == ERROR_TAG }
                 assert_all_refuse(root, place.asks, "${place.path} ${place.mode}")
             }
             for ask in GUARD_ASKS { ask_guard(root, ask, "Harmless.")? }

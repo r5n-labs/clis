@@ -10,15 +10,18 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `record-race <root> <state> <task> <rounds>` adds one to the attempts of a task under its lock.
 /// - `read <most> [<mark>]` makes the file `<mark>` and tells how many bytes its standard input gave.
 /// - `note` writes the note that its standard input gives, or why there is none.
+/// - `global-notes <root> <text> <rounds>` adds the same note to the knowledge of a project again and again.
 /// - `pipe` tells how a program ends that gets SIGPIPE.
 /// - `terminal` does what only a person at a terminal may do.
 /// - `clean <directory>` holds everything that ari cleans up, and waits.
 /// - `regression <root> <base> <command>` evaluates the regression gate of one check and prints its summary.
-pub fn run_helper(args: [str]) -> u8 needs { Store, std.sys.Stdio, std.os.Libc } {
+/// - `trust <act> <root>` asks a person whether they trust the commands of a checkout; `help_with_trust`
+///   has the acts.
+pub fn run_helper(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } {
     finished(try help(args), false)
 }
 
-priv fn help(args: [str]) -> u8 needs { Store, std.sys.Stdio, std.os.Libc } fails { clikit.Fault } {
+priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } fails { clikit.Fault } {
     match args[0] {
         "lock-hold" => hold_lock(args[1..])?,
         "lock-race" => race_for_lock(args[1], args[2], std.num.parse_u64(args[3]) ?? 0)?,
@@ -28,6 +31,11 @@ priv fn help(args: [str]) -> u8 needs { Store, std.sys.Stdio, std.os.Libc } fail
             std.sys.Stdio.eprintln("${read_input(std.num.parse_u64(args[1]) ?? 0)?.len()}")
         },
         "note" => std.sys.Stdio.eprintln(note_line(try read_note_stdin())),
+        "global-notes" => {
+            for _ in 0..std.num.parse_u64(args[3]) ?? 0 {
+                provide { LocalWarnings.Once } { let _ = add_global_note(args[1], EntryDraft { kind: .Fact, text: args[2].clone() })? }
+            }
+        },
         "pipe" => std.sys.Stdio.eprintln("${exit_number(run_program(Program { argv: ["sh", "-c", "kill -PIPE $$$$; exit 1"] })?.exit)}"),
         "terminal" => {
             require_terminal("ari example", "remove", "removing")?
@@ -35,6 +43,7 @@ priv fn help(args: [str]) -> u8 needs { Store, std.sys.Stdio, std.os.Libc } fail
         },
         "clean" => clean_up_after(args[1])?,
         "regression" => judge_regression(args[1], args[2], args[3])?,
+        "trust" => return help_with_trust(args[1..])?,
         _ => fail plain_fault("No helper ${args[0]}"),
     }
     0

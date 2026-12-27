@@ -1,0 +1,80 @@
+namespace ariadne
+
+/// What keeping the trust of a person takes.
+pub bundle TrustStore = { Store, clikit.Sys }
+
+priv const TRUST_DIRECTORY: str = "trust"
+priv const TRUST_RECORD_EXTENSION: str = ".json"
+
+/// `TrustRecord`: the commands of the checkout `root` that a person has trusted, as the digest over them.
+@derive(std.Eq, std.Show)
+priv struct TrustRecord {
+    root: str
+    sha256: str
+    trusted_at: str
+}
+
+/// `trustDirectory`: where this machine keeps what the user trusts.
+priv fn trust_directory() -> str needs { UserPlaces } fails { clikit.Fault } {
+    join_path(join_path(home_directory()?, USER_STATE), TRUST_DIRECTORY)
+}
+
+/// `trustKey`: the real path of `root`, by which it is known.
+priv fn trust_key(root: str) -> str needs { std.sys.Fs } {
+    real_path(root) ?? root.clone()
+}
+
+/// `readTrustRecord`: the record of `root`, or `.None` when there is none that can be read and is its own.
+priv fn read_trust_record(root: str) -> Option<TrustRecord> needs { UserPlaces } fails { clikit.Fault } {
+    let key = trust_key(root)
+    let path = trust_record_path(key)?
+    let read = try read_file(path)
+    let .Ok(text) = read else { return .None }
+    let .Some(record) = trust_record_of(text) else { return .None }
+    if record.root == key { .Some(record) } else { .None }
+}
+
+/// The record in `text`. Half of a surrogate pair makes it unreadable, so that it never counts as a path
+/// or a digest that it only resembles.
+priv fn trust_record_of(text: str) -> Option<TrustRecord> {
+    let parsed = try parse_js(text)
+    let .Ok(value) = parsed else { return .None }
+    let .Some(root) = field(value, "root") else { return .None }
+    let .Some(sha256) = field(value, "sha256") else { return .None }
+    let .Some(trusted_at) = field(value, "trustedAt") else { return .None }
+    match (root, sha256, trusted_at) {
+        (.Str(place), .Str(digest), .Str(time)) => .Some(TrustRecord { root: place.clone(), sha256: digest.clone(), trusted_at: time.clone() }),
+        _ => .None,
+    }
+}
+
+/// `writeTrustRecord`: records now that the user trusts the commands of `root` with the digest `sha256`.
+priv fn write_trust_record(root: str, sha256: str) -> TrustRecord needs { TrustStore } fails { clikit.Fault } {
+    let record = TrustRecord { root: trust_key(root), sha256: sha256.clone(), trusted_at: iso_now() }
+    make_dirs(trust_directory()?, DIRECTORY_MODE)?
+    let document = js_object([("root", clikit.str_json(record.root)), ("sha256", clikit.str_json(record.sha256)), ("trustedAt", clikit.str_json(record.trusted_at))])
+    write_trust_file(trust_record_path(record.root)?, document)?
+    record
+}
+
+/// `removeTrustRecord`: whether `root` had a record, which is gone now.
+priv fn remove_trust_record(root: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    let path = trust_record_path(trust_key(root))?
+    if !exists_at(path) { return false }
+    remove_file(path)?
+    true
+}
+
+priv fn trust_record_path(key: str) -> str needs { UserPlaces } fails { clikit.Fault } {
+    join_path(trust_directory()?, trust_file_name(key))
+}
+
+/// The name of the record of `path`, a checkout or a git directory.
+priv fn trust_file_name(path: str) -> str {
+    "${sha256_hex(std.bytes.of_str(path))}$TRUST_RECORD_EXTENSION"
+}
+
+/// Writes `document` to `path` for the user alone.
+priv fn write_trust_file(path: str, document: std.json.Value) needs { TrustStore } fails { clikit.Fault } {
+    write_file_atomically(path, std.bytes.of_str("${laid_out(document, JSON_INDENT, "\n")}\n"), AtomicWrite { mode: .Some(PRIVATE_FILE_MODE) })?
+}

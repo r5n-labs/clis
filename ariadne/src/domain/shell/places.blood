@@ -1,0 +1,78 @@
+namespace ariadne
+
+/// Where a command may run, `Place` of shell-places.ts: the directories that are known, as absolute
+/// paths, and whether it could be another one.
+@derive(std.Eq, std.Show)
+priv struct ShellPlace {
+    directories: Vec<str>
+    unknown: bool
+}
+
+/// A command and what is known where it runs, `Placed` of shell-places.ts. `closer` is the place of
+/// the command that ends the group in which this one stands, such as `done`.
+priv struct ShellPlaced {
+    command: ShellCommand
+    place: ShellPlace
+    nested: bool
+    names: Map<str, str>
+    exported: Vec<str>
+    closer: Option<u64>
+}
+
+/// `expandNames`: `text` with the values of the variables that are known, and with the directory for
+/// `$PWD` when there is only one.
+priv fn shell_expanded_names(text: str, placed: ShellPlaced) -> str {
+    let out = std.text.with_capacity(text.len())
+    let from: u64 = 0
+    let at = shell_find(text, 0, '$')
+    while at < text.len() {
+        let braced = is_shell_byte(text, at + 1, '{')
+        let start = if braced { at + 2 } else { at + 1 }
+        let end = shell_name_end(text, start)
+        let after = if braced { end + 1 } else { end }
+        if end > start && (!braced || is_shell_byte(text, end, '}')) {
+            if shell_name_value(text[start..end], placed) is .Some(value) {
+                out.push(text[from..at])
+                out.push(value)
+                from = after
+            }
+            at = after
+        } else {
+            at += 1
+        }
+        at = shell_find(text, at, '$')
+    }
+    out.push(text[from..])
+    out
+}
+
+priv fn shell_name_value(name: str, placed: ShellPlaced) -> Option<str> {
+    if placed.names.get_cloned(name) is .Some(value) { return .Some(value) }
+    if name == "PWD" && !placed.place.unknown && placed.place.directories.len() == 1 { .Some(placed.place.directories[0].clone()) } else { .None }
+}
+
+/// `plainNames`: `text` with `$NAME` for `${NAME}`.
+priv fn shell_plain_names(text: str) -> str {
+    let out = std.text.with_capacity(text.len())
+    let from: u64 = 0
+    let at = shell_find(text, 0, '$')
+    while at < text.len() {
+        let end = if is_shell_byte(text, at + 1, '{') { shell_name_end(text, at + 2) } else { at }
+        if end > at + 2 && is_shell_byte(text, end, '}') {
+            out.push(text[from..at + 1])
+            out.push(text[at + 2..end])
+            from = end + 1
+        }
+        at = shell_find(text, at + 1, '$')
+    }
+    out.push(text[from..])
+    out
+}
+
+/// `readings`: the paths that `path` can name in `place`.
+priv fn shell_readings(path: str, place: ShellPlace) -> Vec<str> {
+    if path.starts_with("/") { return [resolve_path("/", path)] }
+    let out: Vec<str> = []
+    for directory in place.directories { out.push(resolve_path(directory, path)) }
+    out
+}

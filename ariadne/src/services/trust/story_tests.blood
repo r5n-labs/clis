@@ -1,0 +1,178 @@
+namespace ariadne
+
+priv const STORY_HOME: str = "home"
+
+/// One of the two histories that the query `trust-story` compares: what the operations so far have set.
+priv struct TrustStory {
+    /// The directory that holds everything, with the home of its user in it.
+    dir: str
+    /// The directories in `dir` whose records it may name.
+    names: Vec<str> = []
+    home: str = STORY_HOME
+    variable: Option<str> = .None
+    clock_ms: i64 = 0
+    /// The status that the operation `show` kept for `grant-shown`.
+    shown: Map<str, TrustStatus> = Map.new()
+}
+
+/// Runs one operation of the query `trust-story`: its name and its words. `.None` stands for no answer.
+priv fn trust_act(mut s: TrustStory, name: str, words: [str]) -> Option<std.json.Value> needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let first = if words.len > 0 { words[0].clone() } else { "" }
+    let place = std.path.join(s.dir, first)
+    match name {
+        "clock" => { s.clock_ms = std.num.parse_i64(first) ?? 0 },
+        "environment" => { s.variable = if words.len > 0 { .Some(first) } else { .None } },
+        "home" => { s.home = first },
+        "sh" => provide { std.sys.Env.Fixed(fixture_env(s.dir, [])?) } { build_fixture(s.dir, std.text.join(words.to_vec(), " "))? },
+        "put" => put_word(s, place, words[1..])?,
+        "remove" => std.sys.Fs.remove_tree(place) ?? (),
+        "link" => std.sys.Fs.symlink(first, std.path.join(s.dir, words[1]))?,
+        _ => {
+            let vars: Vec<(str, str)> = [("HOME", "${s.dir}/${s.home}")]
+            if s.variable is .Some(value) { vars.push((TRUST_VARIABLE, value.clone())) }
+            let answer: Option<std.json.Value> = provide { std.sys.Env.Fixed(fixture_env(s.dir, vars)?), std.sys.Clock.Test, JsonConsole } {
+                std.sys.Clock.Test.advance(std.time.millis(s.clock_ms))
+                assert trust_directory()?.starts_with("${s.dir}/")
+                trust_answer(mut s, place, name, words)?
+            }
+            return answer
+        },
+    }
+    .None
+}
+
+/// Writes `words` to `path`, with `\n` as a line end and `<dir>` as the directory of the story.
+priv fn put_word(s: TrustStory, path: str, words: [str]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(dir_name(path))?
+    write_in_place(path, std.text.join(words.to_vec(), " ").replace("\\n", "\n").replace("<dir>", s.dir))?
+}
+
+/// The operations of the trust code on the checkout or the git directory `place`.
+priv fn trust_answer(mut s: TrustStory, place: str, name: str, words: [str]) -> Option<std.json.Value> needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError } {
+    match name {
+        "add" => add_trusted_hash(place, TrustedHash { root: place.clone(), sha256: words[1].clone(), trusted_at: words[2].clone() })?,
+        "carry" => {
+            let made: str = carry_trust(place) { =>
+                put_word(s, std.path.join(s.dir, words[1]), words[2..])?
+                "made"
+            }?
+            return .Some(clikit.str_json(made))
+        },
+        "carry-fails" => carry_trust(place) { =>
+            put_word(s, std.path.join(s.dir, words[1]), words[2..])?
+            fail plain_fault("the edit failed")
+        }?,
+        "legacy-text" => put_word(s, trust_record_path(trust_key(place))?, words[1..])?,
+        "record" => put_word(s, repository_record_path(place)?, words[1..])?,
+        "require" => require_trusted_config(story_context(place)?, std.text.join(words[1..].to_vec(), " "))?,
+        "show" => s.shown.insert(words[0].clone(), trust_now(place)?),
+        _ => return .Some(trust_told(s, place, name, words)?),
+    }
+    .None
+}
+
+priv fn trust_told(s: TrustStory, place: str, name: str, words: [str]) -> std.json.Value needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError } {
+    match name {
+        "allowed" => {
+            let commands: Vec<str> = []
+            for command in std.text.join(words[1..].to_vec(), " ").split(" | ") { if !command.is_empty() { commands.push(command.clone()) } }
+            .Bool(is_trusted(story_context(place)?, commands)?)
+        },
+        "files" => texts_json(story_files(s)?),
+        "forget" => .Bool(remove_trusted_hashes(place, digest_word(words[1], place)?)?),
+        "grant" => {
+            let config = read_ari_config(place)?
+            status_json(grant_trust(place, config, trust_status(place, config)?)?)
+        },
+        "grant-shown" => {
+            let .Some(shown) = s.shown.get_cloned(words[0]) else { fail plain_fault("Nothing was shown") }
+            status_json(grant_trust(place, read_ari_config(place)?, shown)?)
+        },
+        "hashes" => trusted_hashes_json(trusted_hashes(place)?),
+        "legacy" => if read_trust_record(place)? is .Some(record) { trust_record_json(record) } else { .Null },
+        "legacy-remove" => .Bool(remove_trust_record(place)?),
+        "legacy-write" => trust_record_json(write_trust_record(place, words[1])?),
+        "report" => {
+            let report = show_or_grant_trust(place, true, words[1] == "yes")?
+            js_object([("document", clikit.str_json(compact_json(trust_report_json(report)))), ("failed", std.json.Value.Bool(trust_report_failed(report))), ("text", clikit.str_json(render_trust(report)))])
+        },
+        "revoke" => {
+            let report = revoke_trust(place)?
+            js_object([("document", clikit.str_json(compact_json(revoke_report_json(report)))), ("text", clikit.str_json(render_revoke(report)))])
+        },
+        "status" => status_json(trust_now(place)?),
+        "status-of" => status_json(trust_status(place, parse_config(parse_js(std.text.join(words[1..].to_vec(), " ")) catch { std.json.Bad { .. } => fail plain_fault("The story has a configuration that is no JSON") })?)?),
+        "withdraw" => {
+            let withdrawn = withdraw_trust(place, digest_word(words[1], place)?)?
+            js_object([("removed", std.json.Value.Bool(withdrawn.removed)), ("repository", clikit.opt_json(withdrawn.repository))])
+        },
+        _ => fail plain_fault("No operation $name"),
+    }
+}
+
+priv fn story_files(s: TrustStory) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    if !exists_at("${s.dir}/$STORY_HOME") { return [] }
+    let out: Vec<str> = []
+    for file in files_under(s.dir, STORY_HOME)? { out.push(with_names(s, file)) }
+    out.sort_by { a, b => utf16_cmp(a, b) }
+    out
+}
+
+/// `text` with the directory in place of each name of a record.
+priv fn with_names(s: TrustStory, text: str) -> str {
+    let out = text.clone()
+    for name in s.names { out = out.replace(sha256_hex(std.bytes.of_str(std.path.join(s.dir, name))), "<name of $name>") }
+    out
+}
+
+priv fn trust_now(place: str) -> TrustStatus needs { UserPlaces } fails { clikit.Fault } {
+    trust_status(place, read_ari_config(place)?)?
+}
+
+priv fn story_context(place: str) -> TrustContext needs { std.sys.Fs } fails { clikit.Fault } {
+    TrustContext { root: place.clone(), config: read_ari_config(place)? }
+}
+
+/// The digest that `word` names: `all` for none, `this` for the present one of `place`, or itself.
+priv fn digest_word(word: str, place: str) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
+    if word == "all" { return .None }
+    .Some(if word == "this" { trust_now(place)?.sha256.clone() } else { word.clone() })
+}
+
+priv fn status_json(status: TrustStatus) -> std.json.Value {
+    js_object(trust_status_members(status))
+}
+
+priv fn trust_record_json(record: TrustRecord) -> std.json.Value {
+    js_object([("root", clikit.str_json(record.root)), ("sha256", clikit.str_json(record.sha256)), ("trustedAt", clikit.str_json(record.trusted_at))])
+}
+
+priv fn trusted_hashes_json(hashes: [TrustedHash]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for item in hashes { out.push(js_object([("root", clikit.str_json(item.root)), ("sha256", clikit.str_json(item.sha256)), ("trustedAt", clikit.str_json(item.trusted_at))])) }
+    js_list(move out)
+}
+
+priv fn trust_step(mut s: TrustStory, name: str, words: [str]) -> Option<std.json.Value> needs { TrustPrompt } fails { clikit.Fault } {
+    trust_act(mut s, name, words) catch {
+        std.sys.IoError { kind, .. } => fail plain_fault("The story failed at $name: ${kind.message()}"),
+        std.Malformed { .. } => fail plain_fault("The story failed at $name"),
+        _ => ?,
+    }
+}
+
+/// The answers of the query `trust-story` to `lines`.
+priv fn story_lines(mut s: TrustStory, lines: [str]) -> Vec<str> needs { TrustPrompt } fails { PatternStopped } {
+    let out: Vec<str> = []
+    for line in lines {
+        let words = line.split(" ")
+        let told = try trust_step(mut s, words[0], words[1..])
+        let shown: str = match told {
+            .Ok(value) => if value is .Some(v) { "ok ${js_trimmed_end(stable_line(v))}" } else { "ok nothing" },
+            .Err(f) => thrown_line(.Err(f)),
+        }
+        out.push(line.clone())
+        out.push(without_reasons(shown))
+    }
+    js_replaced(js_pattern(r"/\.[\w-]+(?:\.[\w-]+)?\.tmp", "g"), with_names(s, std.text.join(out, "\n")).replace(s.dir, "<dir>"), "/<temporary>")?.split("\n")
+}
