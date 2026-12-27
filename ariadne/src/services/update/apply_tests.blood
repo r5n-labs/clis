@@ -1,8 +1,7 @@
 namespace ariadne
 
 priv const NOTING_PROGRAM: str = "#!/bin/sh\necho \"$$*\" >>\"$${0%/*}/../calls\"\n"
-priv const HANGING_ARI: str = "#!/bin/sh\nexec /bin/sleep 60\n"
-priv const VERSION_PATIENCE_MS: u64 = 30_000
+priv const HANGING_ARI: str = "#!/bin/sh\nexec /bin/sleep 600\n"
 priv const LOOKS_FOR_CALLS: u64 = 200
 
 /// Hears a signal where ari looks whether one came, unless a program is there that writes `calls`: it gets
@@ -44,10 +43,8 @@ test "update: a new ari that hangs before it tells its version does not hold thi
         put_program(program, HANGING_ARI)?
         provide { std.sys.Env.Fixed(update_env(std.path.join(dir, "home"), [("PATH", "${std.path.join(dir, "bin")}:/usr/bin:/bin")])?) } {
             empty_state(dir, std.path.join(dir, "home"))?
-            let began = std.sys.Clock.now()
             let f = refused(try continue_user_install(.Some("99.0.0")))
             assert f.tag == "UpdateNotOnPath" && f.message.starts_with("$program did not report a version after the update")
-            assert std.sys.Clock.now() - began < VERSION_PATIENCE_MS * NS_PER_MS
         }
     }
 }

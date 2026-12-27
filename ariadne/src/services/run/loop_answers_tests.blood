@@ -1,0 +1,220 @@
+namespace ariadne
+
+/// What an agent of a story does first: it writes down the prompt that it got.
+priv const WRITE_PROMPT: str = "printf '%s\\n=== turn ===\\n' \"$$1\" >>\"$$HOME/prompts.log\"; "
+priv const PROMPT_END: str = "\n=== turn ===\n"
+priv const PROMPT_LOG: str = "prompts.log"
+priv const HOOK_LOG: str = "hooks.log"
+priv const STAGE_LINE: str = "\n\nCurrent stage: "
+priv const RUN_RULES: str = "\n\nThis run is unattended: "
+priv const RUN_FILES: str = ".git/ari/run"
+/// Members of a line about a process that differ from run to run.
+priv const PROCESS_MEMBERS: [str; 4] = ["durationMs", "pgid", "pid", "start"]
+priv const PROMPT_DIGEST: u64 = 12
+
+/// Writes down in the file `log` what a run tells about its agents, and fails where `fails_at` says.
+priv layer RunHooks.Noted(root: str, log: str, fails_at: str): RunHooks needs { std.sys.Fs } {
+    fn holds_agents() -> bool { true }
+    fn on_spawn(group: GroupIdentity, mark: TurnMark) fails { clikit.Fault } {
+        let own = if group.pid == group.pgid { "own group" } else { "group of another" }
+        note_hook(log, fails_at, "spawn", "spawn $own ${mark.history} ${mark.last_failure_at ?? "null"} after ${prompts_given(root).len()} prompts")?
+    }
+    fn on_exit() fails { clikit.Fault } { note_hook(log, fails_at, "exit", "exit")? }
+    fn on_settled(settled: bool) fails { clikit.Fault } { note_hook(log, fails_at, "settled", "settled $settled")? }
+}
+
+priv fn note_hook(log: str, fails_at: str, name: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let before: str = std.sys.Fs.read_text(log) ?? ""
+    std.sys.Fs.write(log, std.bytes.of_str("$before$text\n")) ?? ()
+    if fails_at == name { fail plain_fault("The note at $name cannot be written") }
+}
+
+priv fn prompts_given(root: str) -> Vec<str> needs { std.sys.Fs } {
+    let text: str = std.sys.Fs.read_text(std.path.join(dir_name(root), PROMPT_LOG)) ?? ""
+    let parts = text.split(PROMPT_END)
+    parts[..parts.len() - 1].to_vec()
+}
+
+/// The prompts since the last call: a digest of each, and what stands between the context and the rules.
+priv fn take_prompts(root: str) -> std.json.Value needs { std.sys.Fs } {
+    let out: Vec<std.json.Value> = []
+    for given in prompts_given(root) {
+        let text = timeless(given.replace(root, "<root>").replace(dir_name(root), "<dir>"))
+        let told = text[text.find(STAGE_LINE) ?? 0..text.find(RUN_RULES) ?? text.len()].clone()
+        out.push(texts_json([sha256_hex(std.bytes.of_str(text))[..PROMPT_DIGEST].clone(), js_trimmed(told).clone()]))
+    }
+    std.sys.Fs.remove(std.path.join(dir_name(root), PROMPT_LOG)) ?? ()
+    js_list(out)
+}
+
+/// The paths of the files below `from` in `directory`, sorted.
+priv fn plain_files(directory: str, from: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    if !exists_at(directory) { return out }
+    for name in names_in(join_path(directory, from))? {
+        let path = if from.is_empty() { name.clone() } else { "$from/$name" }
+        if is_directory(join_path(directory, path))? { out.append_move(plain_files(directory, path)?) } else { out.push(path) }
+    }
+    out.sort_by({ a, b => utf16_cmp(a, b) })
+    out
+}
+
+/// The lines of every turns file, without what differs from run to run.
+priv fn turn_lines(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let directory = join_path(root, "$RUN_FILES/turns")
+    let out: Vec<str> = []
+    for name in plain_files(directory, "")? {
+        for line in read_file(join_path(directory, name))?.split("\n") {
+            if line.is_empty() { continue }
+            let value = parse_js(line) catch { std.json.Bad { .. } => fail plain_fault("$name has the line $line") }
+            let members: Vec<(str, std.json.Value)> = []
+            if value is .Object { keys, values } {
+                for i in 0..keys.len() { if !PROCESS_MEMBERS.any({ own => own == keys[i] }) { members.push((keys[i].clone(), copied(values[i]))) } }
+            }
+            out.push(compact_json(js_object(members)))
+        }
+    }
+    out
+}
+
+priv fn run_options_of(v: std.json.Value) -> RunOptions {
+    let resume: Option<RunResume> = if member_or_none(v, "resume") is .Some(name) { .Some(called(RUN_RESUMES, name)) } else { .None }
+    RunOptions {
+        agent: member_or_none(v, "agent"), model: member_or_none(v, "model"), task: member_or_none(v, "task"), output: if member_or_none(v, "output") is .Some(_) { .Inherit } else { .Stderr },
+        run: member_or_none(v, "runId"), resume, unattended: field(v, "unattended").is_some(),
+    }
+}
+
+/// Runs an agent as the step `runAgent` asks, and tells the report and all that the run left behind.
+priv fn run_act(root: str, asked: std.json.Value) -> std.json.Value needs { Workflow } fails { clikit.Fault } {
+    let hook_log = std.path.join(dir_name(root), HOOK_LOG)
+    let before = turn_lines(root)?
+    let (said, told) = ("", "")
+    provide { std.sys.Stdio.Capture } {
+        let ran = if field(asked, "hooks").is_some() {
+            provide { RunHooks.Nobody } { try run_agent(root, run_options_of(asked)) }
+        } else {
+            provide { RunHooks.Noted(root, hook_log, member_text(asked, "failsAt")) } { try run_agent(root, run_options_of(asked)) }
+        }
+        told = match ran {
+            .Ok(report) => compact_json(run_report_json(timed_as_nothing(report))),
+            .Err(f) => "refused ${f.tag} ${f.message} | ${f.hint}",
+        }
+        said = clikit.captured(0).err
+    }
+    let turns: Vec<str> = []
+    for line in turn_lines(root)? { if !before.contains(line) { turns.push(line.clone()) } }
+    let noted: Vec<str> = (std.sys.Fs.read_text(hook_log) ?? "").split("\n")
+    std.sys.Fs.remove(hook_log) ?? ()
+    js_object([("hooks", texts_json(noted[..noted.len() - 1])), ("prompts", take_prompts(root)), ("report", clikit.str_json(told)), ("said", clikit.str_json(said)), ("turns", texts_json(turns))])
+}
+
+priv fn timed_as_nothing(report: RunReport) -> RunReport {
+    let out = report.clone()
+    for i in 0..out.turns.len() { out.turns[i].duration_ms = 0 }
+    for i in 0..out.settles.len() { out.settles[i].duration_ms = 0 }
+    out
+}
+
+/// What Blood gives for the steps of `loopActs` in `scripts/reference-loop.ts`, or for one of `document_act`.
+priv fn loop_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
+    .Some(match name {
+        "doneDocument" => {
+            let done = done_document(root)?
+            let own = done.completion
+            let failed = !(own.outcome is .Done || own.outcome is .Advanced)
+            js_list([.Bool(failed), clikit.opt_json(own.task.record.question), texts_json(own.warnings), document_text(completed_stage_json(own, done.snapshot))])
+        },
+        "finishStage" => {
+            let ledger: Option<Ledger> = .None
+            let done = finish_stage(root, CompletionOptions { task: given_text(args, 0), success_only: args[1].as_bool() ?? false }, mut ledger)?
+            let own = done.completion
+            js_object([
+                ("attempts", count_json(own.attempts)), ("budget", count_json(own.budget)), ("gates", count_json(own.gates.len())), ("next", told_instruction(own.next)), ("outcome", clikit.str_json(name_of(COMPLETION_OUTCOMES, own.outcome))),
+                ("recorded", .Bool(own.recorded)), ("snapshot", clikit.opt_json(done.snapshot)), ("stage", clikit.str_json(own.stage)), ("task", clikit.str_json(name_of(TASK_STATUSES, own.task.record.status))), ("warnings", texts_json(own.warnings)),
+            ])
+        },
+        "runAgent" => run_act(root, args[0])?,
+        "runFiles" => texts_json(plain_files(join_path(root, RUN_FILES), "")?),
+        "runPrompt" => clikit.str_json(run_prompt(root, text_at(args, 0), lead_of(args[1]) catch { ValidationError { message } => fail plain_fault(message) })?),
+        _ => return document_act(root, name, args)?,
+    })
+}
+
+/// The steps of a story, one JSON list on each line, with three more that stand for longer ones:
+/// - `["agents", {name: script}, {..}]` writes the settings with stand-ins that run a shell script each. A
+///   script with other members of the agent is `{"script": .., ..}`, and an agent with a `command` stays as it is.
+/// - `["commit"]` commits what an agent did, because a task starts only in a clean worktree.
+/// - `["readied", title, id, {..}]` creates that task and makes it ready.
+priv fn loop_steps_of(text: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = []
+    for line in text.split("\n") {
+        if line.is_empty() { continue }
+        let words = items_of(parse_js(line)?)
+        match words[0].as_str() ?? "" {
+            "agents" => out.push(told(["put", ".ari/config.json", compact_json(agent_settings(words[1], words[2]))])),
+            "commit" => out.push(told(["sh", "git add -A -- src; git commit -qm next"])),
+            "readied" => {
+                let (title, id) = (words[1].as_str() ?? "", words[2].as_str() ?? "")
+                out.push(step("createTask", [clikit.str_json(title), js_object([])]))
+                out.push(contract_step(id, title, words[3]))
+                out.push(told(["readyTask", id.clone()]))
+            },
+            _ => out.append_move(task_steps_of(line)?),
+        }
+    }
+    out
+}
+
+priv fn agent_settings(agents: std.json.Value, others: std.json.Value) -> std.json.Value {
+    let own: Vec<(str, std.json.Value)> = []
+    if agents is .Object { keys, values } {
+        for i in 0..keys.len() {
+            if field(values[i], "command").is_some() {
+                own.push((keys[i].clone(), copied(values[i])))
+                continue
+            }
+            let members: Vec<(str, std.json.Value)> = [("command", texts_json(["sh", "-c", "$WRITE_PROMPT${values[i].as_str() ?? member_text(values[i], "script")}", "agent", PROMPT_PLACEHOLDER]))]
+            if values[i] is .Object { keys: names, values: given } {
+                for at in 0..names.len() { if names[at] != "script" { members.push((names[at].clone(), copied(given[at]))) } }
+            }
+            own.push((keys[i].clone(), js_object(members)))
+        }
+    }
+    let settings: Vec<(str, std.json.Value)> = [("agents", js_object(own))]
+    if others is .Object { keys, values } { for i in 0..keys.len() { settings.push((keys[i].clone(), copied(values[i]))) } }
+    js_object(settings)
+}
+
+/// The program that the agents of a story call as `"$HOME/bin/ari" <time> ..`. The checkout that it is
+/// started in says which version answers. An agent gets few variables, so it sets what keeps git and the
+/// temporary files of ari in the fixture. It tells no durations, because the turns file counts what it prints.
+priv fn stand_in_program(reference: str) -> str needs { std.sys.Env } fails { clikit.Fault } {
+    let lines: Vec<str> = [
+        "#!/bin/sh", "export GIT_CONFIG_NOSYSTEM=1 GIT_CEILING_DIRECTORIES=\"$$HOME\" TMPDIR=\"$$HOME\"", "case \"$$(pwd -P)\" in", "*/typescript) set -- '$reference' loop-ari \"$$@\" ;;", "*) set -- '${package_root()?}/.build/helper' loop-ari \"$$@\" ;;",
+        "esac", "told=$$(\"$$@\") || { echo 'the stand-in for ari failed' >&2; exit 70; }", "printf '%s\\n' \"$${told#* }\" | sed 's/\"durationMs\":[0-9]*/\"durationMs\":0/g'", "exit \"$${told%% *}\"", "",
+    ]
+    std.text.join(lines, "\n")
+}
+
+/// Runs a story with agents in a new repository for each version, and compares everything that `task_lines`
+/// gives.
+priv fn assert_same_runs(mut r: Recording, title: str, dir: str, story: str, kind: StoryKind) needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let program = std.path.join(dir, "$title/bin/ari")
+    put(program, stand_in_program(r.reference)?)?
+    change_mode(program, 0o755)?
+    assert_same_tasks(mut r, title, dir, loop_steps_of(story)?, kind)?
+}
+
+/// Compares `stories`, each a title and its steps, with the recording `name`. Tests run side by side, so stories
+/// that take long or wait have a test and a recording of their own.
+priv fn compare_runs(name: str, stories: [(str, str)]) needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording(name)?
+    let t = std.r#test.TempDir.with_prefix("ariadne-$name")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    try {
+        for (title, story) in stories { assert_same_runs(mut r, title, dir, story, .Kept)? }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? }
+}

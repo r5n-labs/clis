@@ -68,7 +68,7 @@ priv fn race_for_refresh(control: str, name: str, rounds: u64, start_ms: i64) ne
             require_own_home(control)?
             let moment = (start_ms + i.to_i64() * REFRESH_RACE_STEP_MS) * NS_PER_MS.to_i64()
             while std.sys.Clock.wall().ns < moment {}
-            if refresh_when_stale_as(["/bin/sh", child.clone()])? == .Started { won.push("$i") }
+            if refresh_when_stale_as(.Some(["/bin/sh", child.clone()]))? == .Started { won.push("$i") }
         }
     }
     write_text(std.path.join(control, "won-$name"), std.text.join(won, " "))?

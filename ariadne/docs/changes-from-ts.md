@@ -166,6 +166,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 |------------|-------|--------|
 | The browser draws a line in front of everything, a frame around the text of an entry or a snapshot, and coloured signs in front of messages, all on stdout | the text stands below its title on plain lines, whose long ones the terminal breaks, and messages are plain lines, with `warning:` and `hint:` in front of those about a failure; all of it is on stderr, where the questions are | the house style of the CLIs written in Blood; stdout stays free for what a command answers |
 | A list shows the hint of the choice under the pointer | the hint of every choice stands beside its label, and a label with a hint is cut to half of the terminal | `clikit` draws every list like this; without the cut a long entry would leave no room for its hint |
+| A choice that cannot be picked is dimmed, and says why only where ari has a hint for it | without a hint it says `not available` | `clikit` tells it in words, because not every terminal dims |
 
 ## Configuration
 
@@ -225,6 +226,7 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 |------------|-------|--------|
 | `Skipped the proposal file <name>: JSON Parse error: <words>` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
 | A signal while the proposal of a recorded decision is put away ends ari at once | ari says that it was interrupted and ends with the code of the signal; the decision stands, and its proposal shows as stale | a failed clean-up is only a warning, but an interruption must not be taken for one |
+| The list of what waits for a person holds every blocked task | a question of a task that is done on the default branch (`refs/remotes/origin/HEAD`) is left out; `ari approve <id> --answer` still answers it, and when ari cannot tell, the question is shown | the branch of a merged task keeps its last state, so a clone with several working trees went on asking what nobody has to answer |
 
 ## Presence
 

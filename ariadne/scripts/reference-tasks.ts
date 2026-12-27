@@ -5,6 +5,7 @@ import { approvalActs } from "./reference-approvals";
 import { type Act, guardActs, type Step, takeStep } from "./reference-guard";
 import { hookActs } from "./reference-hook-events";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
+import { loopActs } from "./reference-loop";
 import { memoryActs, StandingDate, standAt } from "./reference-memory";
 import { reviewActs } from "./reference-review-runs";
 import { filesUnder, withoutReasons } from "./reference-store";
@@ -25,7 +26,7 @@ const GIT_COMMAND = "git ";
 const RUN_VARIABLE = "ARI_RUN";
 const LEDGER = /^\.git\/ari\/run\/(logs|turns)(\/|\b)/;
 const TEMPORARY = /\b(ari-(?:base|verdicts)-)[A-Za-z0-9]{6}/g;
-const UNFINISHED_FILE = /\/\.\d+\.[0-9a-f-]{36}\.tmp/g;
+const UNFINISHED_FILE = /\/\.(?:\d+\.|ari-)[0-9a-f-]{36}\.tmp/g;
 
 const timeless = (text: string): string =>
   text
@@ -210,8 +211,16 @@ async function documentActs(root: string): Promise<Record<string, Act>> {
 
 async function actsIn(root: string): Promise<Record<string, Act>> {
   const told = await recordTold();
-  const approvals = (at: string) => approvalActs(at, told);
-  const groups = [guardActs, memoryActs, taskActs, documentActs, reviewActs, hookActs, approvals];
+  const groups = [
+    guardActs,
+    memoryActs,
+    taskActs,
+    documentActs,
+    reviewActs,
+    hookActs,
+    (place: string) => approvalActs(place, told),
+    (place: string) => loopActs(place, timeless),
+  ];
   return Object.assign({}, ...(await Promise.all(groups.map((acts) => acts(root)))));
 }
 

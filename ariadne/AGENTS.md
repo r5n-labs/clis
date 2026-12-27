@@ -15,6 +15,7 @@ Ariadne written in Blood: one package, namespace `ariadne`, built to one native 
 - `scripts/test.sh` builds `.build/ari` and `.build/helper` and runs the tests with `ARIADNE_BIN` naming the first, so always run tests through the script. Set `BLOOD` to use another compiler path.
 - Never put `.build/ari` on `PATH`: the hooks of this repository call the released `ari` by its bare name.
 - `.blood/` and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.
+- A `?` inside the arguments of `try f(…)` leaves the function: the `try` guards only the call of `f`. So does one in `f(…) ?? other`; only `f(…) catch { .. }` takes it as well. Where TypeScript has the arguments inside its `try`, put the whole expression into a function of its own and guard the call of that one.
 
 ## Layout
 
@@ -66,7 +67,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/decisions/` | what a person decides about a task and signs: the signed text (`payload.blood`), whether signatures are required (`policy.blood`), the settings of git (`git_signing.blood`), signing and checking (`sign.blood`, `verify_signature.blood`), what a signature backs (`backing.blood`), and what commands call (`recording.blood`, `local_check.blood`) |
 | `services/presence/` | how a person shows that they are there: the way that counts (`method.blood`), a touch of a security key (`challenge.blood`), Touch ID (`touch_id.blood`), a key press (`terminal.blood`), the question itself (`confirm.blood`), one at a time (`turn.blood`), what a person has chosen (`preference.blood`) and what they let agents start (`agents.blood`), and the service that only the entry point provides (`service.blood`) |
-| `services/approvals/` | what a person decides about a task before it is recorded: what agents propose (`proposal_schema.blood`, `proposals.blood`), the codes of decisions (`codes.blood`), the state that a decision is frozen to (`state.blood`), what the person saw (`shown.blood`), recording and rehearsing (`record.blood`) |
+| `services/approvals/` | what a person decides about a task before it is recorded: what agents propose (`proposal_schema.blood`, `proposals.blood`), the codes of decisions (`codes.blood`), the state that a decision is frozen to (`state.blood`), what the person saw (`shown.blood`), recording and rehearsing (`record.blood`); what waits for a person in all working trees: the decisions about one task (`items.blood`), the list (`inbox.blood`), what a person picks from it (`choices.blood`) |
 | `services/verify/` | what `ari verify` reads in the history of git: the records and contracts of earlier commits (`record_history.blood`, `stage_contract.blood`), which commits and tasks a run judges (`context.blood`, `selection.blood`, `local.blood`, `commit_paths.blood`), by which rules (`ref_policy.blood`), what the start and the accepted changes of a task froze (`authority.blood`, `base.blood`, `finished_change.blood`), the pack and the configuration for it (`reference.blood`, `stored_gates.blood`), done tasks that went missing (`deleted.blood`), changes to the rules (`config_changes.blood`), and the types of the report (`report.blood`) |
 | `services/update/` | whether a newer ari exists: the switches (`enabled.blood`), the question to the registry (`registry.blood`, `check.blood`), what ari remembers of the answer (`cache.blood`) and says about it (`notice.blood`), the child that asks once a day (`refresh.blood`); the package manager that installed ari (`installer.blood`) and the update through it (`apply.blood`); the settings of the program itself (`cli_state.blood`) |
 | `services/user/` | the homes of the user and of the agents (`homes.blood`), the marks of an agent and of a run, the clock (`marks.blood`) |
@@ -326,23 +327,15 @@ The guard of `privacy-guard.ts` stands on them, and everything that ari writes i
 | `renderReport`, `renderDue`, `renderApplied`, `renderUndone` | `render_sleep` and `render_sleep_preview`, `render_due` and `render_not_due`, `render_proposal` and `render_proposal_preview`, `render_sleep_undo(report, dry_run)` |
 | `renderCandidates`, `renderImportApplied`, `renderImportUndone` | `render_import_candidates`, `render_import`, `render_import_undo` |
 | `renderSave`, `renderListing`, `renderView`, `renderRestore` | `render_saved_snapshot`, `render_snapshots`, `render_snapshot`, `render_restore` |
+| `renderNotesListing`, `renderTaskNotes` | `render_notes_listing(listing)`, `render_task_notes(notes)`, over what `task_notes_listing` and `task_notes` of `services/workflow/` give |
 
 - Each `run_` function gives a `clikit.Outcome`. In JSON mode the program writes `doc`, otherwise `text` with a line break behind it, or as it is when `raw` is set. Failures are for `clikit.report_fault`. Nothing calls these functions yet.
 - `run_memory` needs `clikit.Console`: provide `JsonConsole` when stdout is kept for a document. On a terminal the list writes itself, because the pointer to the browser comes on stderr behind it.
 - `memory_request` decides before anything is read. A new mode or option belongs into `MEMORY_MODES`, into `memory_command()` and into the query `memory-requests`, whose live run asks every set of options.
 - **Only people run `ari memory --restore`.** It refuses inside of an `ari run`, as do `--superseded-by` and `ari note --supersedes`. A test runs it only in a fixture with a home of its own. The browser neither offers nor names it.
-- The browser archives a constraint or a decision only after a yes, and the pointer starts on No. Escape goes back by one question. `guarded` shows why something failed and goes on; a signal and a fault of ari itself end the browser.
+- The browser archives a constraint or a decision only after a yes, and the pointer starts on No. Escape goes back by one question. `guarded` shows why something failed and goes on; a signal and a fault of ari itself end the browser. One `BrowseSession` goes through all lists, because the filter that a person sets in one of them, or that the view of a task sets, holds in the others.
 - The query `memory-commands` works like the query `import` and knows its steps too. Its step `ari` runs a command line, for example `["ari",{},"memory","--all","--json"]`: `in` names another working tree, `env` sets variables and `tty` puts a terminal on the standard streams. Its step `browse` gives a list of answers to the browser: a number that every question can take, the start of a label, a text, `null` for Escape, or an object that removes the file `gone` first. `as_commands` turns steps of the services into command lines, so every story of the services runs through the commands as well.
 - `ScriptedSeat` is a person at a terminal: it reads each question from what `clikit` draws and types the keys of the answer. One test opens the browser at a real terminal, through the act `browse` of the helper program.
-
-### Unfinished
-
-The notes of the tasks cannot be read yet, because `task_notes` and `task_notes_listing` are not ported. These are gaps, not differences that shall stay. Each fails with `This build of ari cannot answer "<command>": it cannot read the notes of tasks yet`:
-
-- `ari memory --notes` and `ari memory --notes <task>`, with their texts `renderNotesListing` and `renderTaskNotes`;
-- in the browser the list `Tasks`, which is shown but cannot be picked, the view of a task behind `Open task <id>`, and the filter `Task`.
-
-`browse_tasks.blood` and `task_notes_missing` are the places to fill. The steps of the browser leave these choices alone (`is_unfinished`, and `UNFINISHED` in `scripts/reference-browser.ts`): remove both with the gaps.
 
 ## Waits and signals
 
@@ -501,22 +494,9 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 | `taskNotesListing(root)`, `taskNotes(root, id)` of `services/task-notes.ts` | `task_notes_listing(root)`, `task_notes(root, id)`, then `task_notes_listing_json`, `task_notes_json`. Notes, status, pack and used entries stand in `task` of a row and of the notes, so read them there; the place of a note is its number, and `unpromoted_notes(record)` counts those that are no entry yet |
 | `requireDoneChange` of `services/done-amendment.ts` | `require_done_change(root, config, task, contract_text)` |
 | `newTaskDocument`, `readyDocument`, `blockDocument`, `listDocument`, `viewDocument`, `checkDocument` | the function that gives the result, then `created_task_json`, `ready_task_json`, `blocked_task_json`, `task_list_json`, `task_view_json`, `stage_check_json` |
-| `doneDocument` | so far `completed_stage_json(completion, snapshot)`, which writes its members |
+| `finishStage(root, options)`, `doneDocument(root)` | `finish_stage(root, options, mut ledger)`, `done_document(root)` give `FinishedStage { completion, snapshot }`, then `completed_stage_json(completion, snapshot)`; the warnings of both stand in `completion.warnings` |
 | `noteDocument(root, input, readText)` | `note_document(root, NoteInput { .. }) { => .. }`, then `note_document_json`; name the failure of a closure that cannot fail: `note_document<clikit.Fault>` |
 | `contextDocument`, `parseStatuses` | `context_document(root, id, budget)`, then `context_pack_json`; `parse_statuses(values)` |
-
-These wait for the snapshots; leave the call out and say so in the contract of your task:
-
-```blood
-priv fn finish_stage(root: str, options: CompletionOptions, mut ledger: Option<Ledger>) -> FinishedStage needs { Workflow } fails { clikit.Fault }
-priv fn done_document(root: str) -> FinishedStage needs { Workflow } fails { clikit.Fault }
-
-/// A completion, and the snapshot that ari made because the stage advanced.
-priv struct FinishedStage {
-    completion: StageCompletion
-    snapshot: Option<str>
-}
-```
 
 - `Workflow` is the bundle of all that changing a task takes. A caller writes `needs { Workflow }`, so that a new service in it changes no other part. What only reads asks for `Programs`, and `context_document` for `FileMode` too, because it writes to the journal.
 - A stage that did not pass is `!check.ok` or `!is_completed(outcome)`, and the command turns it into its exit code. `CompletionOutcome.Unavailable` and `CompletionOutcome.Waiting` are not failures of the task and cost no attempt.
@@ -644,6 +624,33 @@ priv struct FinishedStage {
 - The stories of `presence_tests.blood` go through the query `decision-story`, with a nonce that is the same in every challenge. Signatures of security keys come from throwaway keys that `reference-presence.ts` makes from fixed seeds.
 - Whether the real dialog opens and a real key blinks is for a person to try: no test can show it.
 
+## Approvals
+
+| TypeScript | Here |
+|------------|------|
+| `Proposal`, `parseProposal(value)`, `serialiseProposal(proposal)` | `DecisionProposal`, `parse_decision_proposal(value)`, `serialise_proposal(proposal)`; what is proposed is a `Suggestion`, `.Answer { text }` or `.Contract { reason, onto }` |
+| `proposalBasis(record)`, `isStale(proposal, record)` | `proposal_basis(record)`, `is_stale_proposal(proposal, record)` |
+| `writeProposal`, `withdrawProposals`, `settleProposal`, `readProposals`, `proposalsOf` | the same names in snake case; `settle_proposal` gives a warning, or nothing |
+| `itemCode(view)`, `readCode(word)`, `commandFor(codes)` | `item_code(view)`, `read_item_code(word)`, `accept_codes_command(codes)` |
+| `PendingDecision` | `PendingDecision { id, verdict }` with the `Verdict` `.Stage { by }`, `.Answer { text }` or `.Contract { reason, onto }`; `verdict_kind(verdict)` gives its kind |
+| `readTaskState(root, id)`, `stageToDecide(state, kind)`, `requireDecidable(state, decision, stage, movedBase)`, `frozenState(state, decision, stage)`, `currentGates(state)` | `read_task_state`, `stage_to_decide`, `require_decidable`, `frozen_state`, `present_gates_hash` |
+| `requireSameState(root, expected, kept)`, `requireSameBasis(shown, present, kept)` | the same names in snake case, with `ExpectedState { decision, frozen, record }`; `kept` is `NOTHING_RECORDED` where TypeScript leaves it out |
+| `displayedSigner(signer, { decision, frozen, record, stage }, kept)` | the member `guard` of a `DecisionSigner`: `.Some(ShownGuard { shown, kept })` |
+| `recordDecision(root, decision, signer)`, `rehearseDecision(root, decision)` | `record_decision(root, decision, signing)?` gives `RecordedDecision { record, outcome }`, `rehearse_decision(root, decision)?` |
+| `collectInbox(root)`, `findHolding(root, id)` | `collect_inbox(root)?` gives an `Inbox { candidates, command, warnings }`, `find_holding(root, id)?` a `Holder { held, warnings }`; a `Candidate` is `.Task` or `.Trust`, and `item_of(candidate)` gives its `InboxItem` |
+| nothing | `listed_inbox(root)?`: the inbox without the questions of tasks that are done on the default branch. Show a person this one, and look codes up in `collect_inbox` |
+| `proposalRefusal(held, proposed)`, `contractDrifted(stored)`, `isComplete(item)`, `isReadFailure(error)` | `proposal_refusal(held, suggestion)?`, `contract_drifted(stored)`, `is_complete_item(item)`, `is_read_failure(failure)`; an interruption is no read failure |
+| `choiceOf(root, decision)`, `chosen(candidate, text)`, `inRecordingOrder`, `followsContract`, `requireContracts`, `candidatesWith`, `requireComplete`, `kindOf`, `rootOf` | `choice_of(root, decision)?` gives a `TaskChoice`, `chosen(candidate, typed)` a `Choice`, the others the same names in snake case but `choice_kind(choice)` and `choice_root(choice)` |
+
+- **A proposal records nothing.** Only `record_decision` changes a task, and only after a person confirmed their presence.
+- A `FrozenState` holds the parts that matter for a decision. A part without a value (`.Some(.None)`) is something else than one that is not there (`.None`): the code of the decision and the guard depend on it.
+- The guard comes before the touch: `signed_by` compares what is about to be signed with what was shown, and asks for no signature when they differ. A decision that needs no signature has no guard, so its caller asks `require_same_state` after the confirmation.
+- `settle_proposal` runs after the decision stands, so a failure is only a warning. An interruption stays one.
+- A task is held by one working tree: the pointer counts first, then a copy that is active or blocked, then a contract that changed after the task was done, then a proposal. The decisions of the others are not listed.
+- What cannot be read is a warning of the inbox and never ends it, but for a signal: a list that a signal cut short looks like a list with nothing in it.
+- The code of a decision holds the real path of its working tree, so a recording cannot hold it. The step `inbox` proves each code by the view that it stands for and records the view.
+- A story shows a decision with the step `show`, changes what was shown with `alter`, and records with `decide` (`alone`, `signed` or `shown`).
+
 ## Verify
 
 | TypeScript | Here |
@@ -665,26 +672,6 @@ priv struct FinishedStage {
 - **The rules of a range come from the commit that it is compared with.** A configuration there that cannot be read is refused with `VerifyRefConfigInvalid`. `decision_policy` falls back to the working tree in the same case, on purpose and in both versions: do not make one like the other.
 - `World` of `world_tests.blood` makes a history without a program of ari: `plan_in`, `start_in`, `pass_in`, `finish_in`, `accept_in` and the others write what ari would have written, `write_in` and `keep_record` write what somebody forged, `commit_world` commits it with any parents, and `check_out_world` puts the branch into the working tree. A commit has a time that the world gives it, so its hash is the same on every machine.
 - Add a history to `HISTORY_STORIES` and `tell_history` for a new question; the recording `verify-history` keeps every answer about it in full. `made_histories_tests.blood` throws histories and forges them, with a digest in the recording: `ARIADNE_ROUNDS=<n>` with `record.sh` compares n more.
-
-## Approvals
-
-| TypeScript | Here |
-|------------|------|
-| `Proposal`, `parseProposal(value)`, `serialiseProposal(proposal)` | `DecisionProposal`, `parse_decision_proposal(value)`, `serialise_proposal(proposal)`; what is proposed is a `Suggestion`, `.Answer { text }` or `.Contract { reason, onto }` |
-| `proposalBasis(record)`, `isStale(proposal, record)` | `proposal_basis(record)`, `is_stale_proposal(proposal, record)` |
-| `writeProposal`, `withdrawProposals`, `settleProposal`, `readProposals`, `proposalsOf` | the same names in snake case; `settle_proposal` gives a warning, or nothing |
-| `itemCode(view)`, `readCode(word)`, `commandFor(codes)` | `item_code(view)`, `read_item_code(word)`, `accept_codes_command(codes)` |
-| `PendingDecision` | `PendingDecision { id, verdict }` with the `Verdict` `.Stage { by }`, `.Answer { text }` or `.Contract { reason, onto }`; `verdict_kind(verdict)` gives its kind |
-| `readTaskState(root, id)`, `stageToDecide(state, kind)`, `requireDecidable(state, decision, stage, movedBase)`, `frozenState(state, decision, stage)`, `currentGates(state)` | `read_task_state`, `stage_to_decide`, `require_decidable`, `frozen_state`, `present_gates_hash` |
-| `requireSameState(root, expected, kept)`, `requireSameBasis(shown, present, kept)` | the same names in snake case, with `ExpectedState { decision, frozen, record }`; `kept` is `NOTHING_RECORDED` where TypeScript leaves it out |
-| `displayedSigner(signer, { decision, frozen, record, stage }, kept)` | the member `guard` of a `DecisionSigner`: `.Some(ShownGuard { shown, kept })` |
-| `recordDecision(root, decision, signer)`, `rehearseDecision(root, decision)` | `record_decision(root, decision, signing)?` gives `RecordedDecision { record, outcome }`, `rehearse_decision(root, decision)?` |
-
-- **A proposal records nothing.** Only `record_decision` changes a task, and only after a person confirmed their presence.
-- A `FrozenState` holds the parts that matter for a decision. A part without a value (`.Some(.None)`) is something else than one that is not there (`.None`): the code of the decision and the guard depend on it.
-- The guard comes before the touch: `signed_by` compares what is about to be signed with what was shown, and asks for no signature when they differ. A decision that needs no signature has no guard, so its caller asks `require_same_state` after the confirmation.
-- `settle_proposal` runs after the decision stands, so a failure is only a warning. An interruption stays one.
-- A story shows a decision with the step `show`, changes what was shown with `alter`, and records with `decide` (`alone`, `signed` or `shown`).
 
 ## Agents, the active task and its scope
 
@@ -805,6 +792,35 @@ Everything that ari starts because the repository names it, agents, review tools
 - The totals count in doubles, and `two_digits_after_point` is `toFixed(2)`: Blood's own formatting rounds a tie to the even digit.
 - Agents in tests are shell scripts in the directory of the test. **Never start a real agent**, and give each fixture a home of its own. A stand-in that is killed says nothing (`exec 2>/dev/null`), because shells report that in their own words.
 
+## The run of one task
+
+| TypeScript | Here |
+|------------|------|
+| `runAgent(root, options)` | `run_agent(root, RunOptions { agent, model, task, output, run, resume, unattended })` gives `RunReport { task, agent, ending, settles, turns }`, then `run_report_json(report)` |
+| `options.hooks` | the service `RunHooks`: `holds_agents()`, `on_spawn(group, mark)`, `on_exit()`, `on_settled(settled)` |
+| `options.hooks.onInterrupt` | no call: `run_agent` fails with an interruption, see below |
+| `RunOutcome`, `WaitsFor`; `report.outcome`, `reason`, `waitsFor` | `WorkerOutcome`, `WaitsFor`; `report.ending`, a `WorkerReport`, which is also what a worker leaves behind |
+| `RunResume` | `RunResume.Interrupted`, `.Settle`, `.Recorded`, `.Gone`, with the names in `RUN_RESUMES` |
+| `plannedRoutes(config, { agent })` | `planned_routes(config, agent)` |
+| `recordedResult(view, mark)`, `newestFailure(view)` | `recorded_result(view, TurnMark { history, last_failure_at })`, `newest_failure(view)` give a `StageAttempt` |
+| `runPrompt(root, id, lead)`, `unattendedBlock(id)` | `run_prompt(root, id, PromptLead)`, `unattended_block(id)` |
+
+```blood
+priv fn run_agent(root: str, options: RunOptions) -> RunReport needs { Workflow, RunHooks } fails { clikit.Fault }
+priv fn planned_routes(config: AriConfig, agent: Option<str>) -> Vec<Option<AgentRef>>
+priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt>
+```
+
+- **`RunHooks` has no default layer.** Whoever starts a run says who takes note of its agents: a layer of its own that writes the lease or the owner of the checkout, or `RunHooks.Nobody`. With `holds_agents()` an agent runs only after `on_spawn` has returned, so its group is known before it does anything.
+- **A signal is no outcome.** `run_agent` ends the agent, then fails with an interruption (`is_interruption(f)`), and records nothing. The caller marks its lease in `catch`, inside `provide { Interrupts.Unheard }`, because every wait of the interrupted ari ends at once, also that for the lock of the lease.
+- `run_agent` checks the routes of every stage and the trust in the repository before it starts the task. A refusal leaves the task as it was.
+- The settings are those from the start of the run, for the agents, the limits and the retries. The gates read their own each time, as `ari done` does.
+- A turn has a result of its own when the agent ran `ari done` or blocked the task; `recorded_result` finds it by the mark that was taken before the turn. Otherwise ari judges the gates itself, unless the agent failed and changed nothing.
+- **The end of a stage writes in this order:** the line of the journal, the record, then the snapshot; at the last stage the record, the removal of the journal, then the active task. A stop in between leaves what TypeScript leaves. The story `writes-order` in `workflow/finish_tests.blood` pins it: a stand-in for git notes the files at each command.
+- **A story with agents** goes through `compare_runs(recording, [(title, story)])`. `["agents", {name: script}, {settings}]` configures shell scripts as agents, and the step `runAgent` gives the report, the prompts, the calls of the hooks and the new lines of the turns file. An agent that needs ari calls `"$HOME/bin/ari" <time> done`, `block <id> <question>` or `note <text>`, a stand-in of the fixture (`testing/loop_helper.blood`); never let one call `ari` from PATH, which is the ari of the user.
+- **What someone else does between two turns** cannot come from the agent, whose group ends with it. `MEANWHILE_STORY` in `run/run_silent_story_tests.blood` lets the stand-in for git (`.git/meddle`) do it, in the first git command after the line `settled` in the turns file. ari waits for that command, so the order depends on no clock.
+- **Stories take their time from git:** each step runs ari's own git commands, about 13 ms each on macOS. The tests of an area run side by side only as far as the `blood` processes of the machine leave slots, so both the sum and the longest test count. Give a story that waits or takes over ten seconds a test and a recording of its own. `assert_same_tasks` puts the stand-in for git into a story only when a step names `.git/meddle`, because it doubles the time of each command. `--slowest 20` behind `scripts/test.sh` lists the times.
+
 ## Leases, locks and branches
 
 | TypeScript | Here |
@@ -840,8 +856,9 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `hook:` for the agents and their payloads, `scope:`, `project:` for the projects that govern a path, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `policy:` for what an agent may write and run, `trust:` for the trust in the commands of a repository, `search:` for ranking, similarity, filters and scopes that meet, `memory:` for changes to the knowledge and their ledger, `context:` for what an agent reads before a task, `review:` for the copy, the prompt and the verdict of a review and for what argus says, `launch:` for the path by which the system finds a program, `agent:` for agents and the other programs of a repository, `ledger:` for turns files, logs and totals, `usage:` for what an agent used, `decision:` for signed decisions and the records of earlier commits, `lease:` for leases and the lock of a run, `queue:` for git, places, branches and commands of a run, `claim:` for who holds a task, `worker:` for the ari that works on one, `hookfile:` for the hooks in settings files, `managed:` for installing, removing and receipts, `home-guard:` for the refusal to write outside of a fixture, `git-hooks:`, `agents-md:` for the block of ari and the first configuration, `sleep:` for the pass, proposals and what takes them back, `task:` for the life of a task, `document:` for what its commands print, `presence:` for how a person confirms, `approvals-proposals:` and `approvals-decisions:` for what they decide about a task, `task-notes:` for what a task left behind, `verify:` for what `ari verify` judges, `snapshot:` for saved plans, `import:` for the memory of Claude Code, `command:` for `ari note`, `ari context` and `ari memory` with its browser.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `hook:` for the agents and their payloads, `scope:`, `project:` for the projects that govern a path, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `policy:` for what an agent may write and run, `trust:` for the trust in the commands of a repository, `search:` for ranking, similarity, filters and scopes that meet, `memory:` for changes to the knowledge and their ledger, `context:` for what an agent reads before a task, `review:` for the copy, the prompt and the verdict of a review and for what argus says, `launch:` for the path by which the system finds a program, `agent:` for agents and the other programs of a repository, `ledger:` for turns files, logs and totals, `usage:` for what an agent used, `decision:` for signed decisions and the records of earlier commits, `lease:` for leases and the lock of a run, `queue:` for git, places, branches and commands of a run, `claim:` for who holds a task, `worker:` for the ari that works on one, `run:` for the prompt, the turns and the end of a run on one task, `hookfile:` for the hooks in settings files, `managed:` for installing, removing and receipts, `home-guard:` for the refusal to write outside of a fixture, `git-hooks:`, `agents-md:` for the block of ari and the first configuration, `sleep:` for the pass, proposals and what takes them back, `task:` for the life of a task, `document:` for what its commands print, `presence:` for how a person confirms, `approvals-proposals:` and `approvals-decisions:` for what a person decides about a task, `approvals-inbox:` for what waits for one, `task-notes:` for what a task left behind, `verify:` for what `ari verify` judges, `snapshot:` for saved plans, `import:` for the memory of Claude Code, `command:` for `ari note`, `ari context` and `ari memory` with its browser.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
+- **No test asks that something takes less than a time**, because a loaded machine takes longer. To show that ari does not wait for a limit, provide `StillClock(std.sys.Clock.now())` (`testing/still_clock.blood`), under which no limit is ever over; `helper agent-without-time` does so in a process of its own. To show that ari does not wait for a program, let the program sleep for longer than a test may take, or let it hold on until the test removes a file and then say so. That something takes at least a time may be asked.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - **No test may reach the home of a person.** A test that writes below a home, a state directory or a user configuration first calls `require_own_home(dir)`, in the block that provides the environment; it fails unless all those places lie in the fixture. A query of `scripts/` calls `requireOwnHome(root)` of `own-home.ts`. Provide that environment directly around the code that needs it, never around the call of a closure that was passed in, because a closure keeps the services of the place where it was written. The second barrier is `scripts/test.sh`, and `scripts/record.sh` with it: it runs the tests with a temporary directory as HOME (`scripts/throwaway-home.sh`), in which git refuses a commit without a named author, as on the Linux runners.
 - **An answer must not depend on where the temporary directory lies.** It is below `/var/folders` on macOS and in `/tmp` on Linux, so a path such as `/tmp/*` names the fixture on one of them only. Run a new recording with `TMPDIR` below `/tmp` too.

@@ -1,0 +1,194 @@
+namespace argus
+
+priv const BLOOD_SOURCE_BYTES: u64 = 65000
+priv const BLOOD_MAKERS: u64 = 3
+priv const BLOOD_CONTRACT_RANK: u8 = 0
+priv const BLOOD_DIRECT_RANK: u8 = 1
+priv const BLOOD_FURTHER_RANK: u8 = 2
+priv const BLOOD_REFERENCE_SCOPE: str = "Blood static references: the complete target, the types and capabilities that its heading names, and the declarations that it uses, which Blood looks up by namespace without imports. A function that is called directly but lies outside the reference depth or the allowance is shown by its heading alone, which states what it needs and how it fails; its body is unknown, not absent. The call of a service shows its contract: which layer answers is decided where one is provided. The standard library and packages outside the selected files are not shown. Closures that are passed as values and the types of generic or destructured values are not resolved."
+
+/// How a declaration takes part in a selection: how many files away it is, whether as a contract,
+/// directly or through others, and whether its text or only its heading is shown.
+@derive(Copy)
+priv struct BloodChoice {
+    depth: u64
+    rank: u8
+    whole: bool
+}
+
+/// One selection while it is made. `target` is the declaration that is asked about, none for a whole
+/// file; `beyond` holds what helpers use outside the reference depth.
+priv struct BloodSelection {
+    file: u64
+    target: Option<u64>
+    limit: u64
+    allowance: u64
+    chosen: Map<u64, BloodChoice>
+    queue: Vec<u64> = []
+    beyond: Set<str>
+    notes: Map<str, Set<str>>
+}
+
+/// The source of `target` with what it rests on; none when no Blood file of the index holds it.
+priv fn select_blood(mut index: BloodIndex, files: SourceFiles, target: SourceTarget, options: ReferenceOptions) -> Option<ReferenceSelection> {
+    let .Some(file) = file_place(files, target.path) else { return .None }
+    let number = index.targets.lookup(target.id)
+    if number.is_none() && target.group != "files" { return .None }
+    let memo = std.mem.replace(mut index.memo, blood_memo())
+    let s = BloodSelection { file, target: number, limit: options.depth ?? 1, allowance: options.source_bytes ?? BLOOD_SOURCE_BYTES, chosen: Map.new(), beyond: Set.new(), notes: Map.new() }
+    match number {
+        .Some(own) => choose_blood_target(mut s, mut memo, index, own),
+        .None => {
+            for unit in 0..index.symbols[file].units.len() { choose_blood(mut s, index, index.first[file] + unit, BloodChoice { depth: 0, rank: BLOOD_DIRECT_RANK, whole: true }) }
+        },
+    }
+    let at: u64 = 0
+    while at < s.queue.len() {
+        let next = s.queue[at]
+        follow_blood(mut s, mut memo, index, files, next)
+        at += 1
+    }
+    let selection = rendered_blood(mut s, mut memo, index, files, target)
+    index.memo = memo
+    .Some(selection)
+}
+
+/// Chooses the target, what it is a part of, what its heading names and what belongs to it.
+priv fn choose_blood_target(mut s: BloodSelection, mut memo: BloodMemo, index: BloodIndex, own: u64) {
+    choose_blood(mut s, index, own, BloodChoice { depth: 0, rank: BLOOD_CONTRACT_RANK, whole: true })
+    let u = blood_unit_at(index, own)
+    if blood_unit_around(index, own) is .Some(around) {
+        choose_blood_contract(mut s, index, around, false)
+        for promise in blood_promised(index, around) { choose_blood_contract(mut s, index, promise, true) }
+    }
+    for promise in blood_promised(index, own) { choose_blood_contract(mut s, index, promise, true) }
+    for name in u.signature {
+        if blood_type_of(index, name, own) is .Some(named) { choose_blood_contract(mut s, index, named, true) }
+    }
+    if u.kind == .Function || u.kind == .Test { return }
+    for kin in blood_kin(mut memo, index, own) {
+        let whole = s.limit > 0 || index.units[kin].file == s.file
+        choose_blood(mut s, index, kin, BloodChoice { depth: blood_distance(s, index, kin), rank: BLOOD_DIRECT_RANK, whole })
+    }
+}
+
+/// The services of the layer `number`, or the trait of that `impl`.
+priv fn blood_promised(index: BloodIndex, number: u64) -> Vec<u64> {
+    let u = blood_unit_at(index, number)
+    let out: Vec<u64> = []
+    for name in u.promises {
+        if blood_type_of(index, name, number) is .Some(found) { out.push(found) }
+    }
+    out
+}
+
+/// How many files `number` is away from the target: none or one.
+priv fn blood_distance(s: BloodSelection, index: BloodIndex, number: u64) -> u64 {
+    if index.units[number].file == s.file { 0 } else { 1 }
+}
+
+/// Chooses what the target must agree with, at any depth.
+priv fn choose_blood_contract(mut s: BloodSelection, index: BloodIndex, number: u64, whole: bool) {
+    choose_blood(mut s, index, number, BloodChoice { depth: blood_distance(s, index, number), rank: BLOOD_CONTRACT_RANK, whole })
+}
+
+/// Chooses the declaration `number`, or brings it nearer when it is chosen already.
+priv fn choose_blood(mut s: BloodSelection, index: BloodIndex, number: u64, choice: BloodChoice) {
+    let .Some(chosen) = shown_blood_unit(s, index, number) else { return }
+    let next = choice
+    if s.chosen.lookup(chosen) is .Some(former) {
+        if (former.whole || !choice.whole) && former.depth <= choice.depth && former.rank <= choice.rank { return }
+        next = BloodChoice { depth: std.num.min(former.depth, choice.depth), rank: std.num.min(former.rank, choice.rank), whole: former.whole || choice.whole }
+    }
+    s.chosen.insert(chosen, next)
+    if next.whole && next.depth <= s.limit { s.queue.push(chosen) }
+}
+
+/// What is shown for the declaration `number`: the whole contract for an operation of a service or a
+/// trait, and nothing for one of the target, which shows it already.
+priv fn shown_blood_unit(s: BloodSelection, index: BloodIndex, number: u64) -> Option<u64> {
+    if s.target == .Some(number) { return .Some(number) }
+    let .Some(around) = blood_unit_around(index, number) else { return .Some(number) }
+    if s.target == .Some(around) { return .None }
+    match blood_unit_at(index, around).kind {
+        .Service | .Trait => .Some(around),
+        _ => .Some(number),
+    }
+}
+
+/// Chooses what the declaration `number` leads to. What the target calls itself is shown at least by
+/// its heading; what others use beyond the reference depth is only named.
+priv fn follow_blood(mut s: BloodSelection, mut memo: BloodMemo, index: BloodIndex, files: SourceFiles, number: u64) {
+    let .Some(from) = s.chosen.lookup(number) else { return }
+    let file = index.units[number].file
+    let is_own = s.target == .Some(number) || s.target.is_none() && file == s.file
+    let place = followed_blood_unit(mut memo, index, number)
+    for note in memo.links[place].notes { note_blood(mut s, files.files[file].path, note) }
+    for next in memo.links[place].named {
+        if next == number { continue }
+        let u = blood_unit_at(index, next)
+        let depth = from.depth + if index.units[next].file == file { 0 } else { 1 }
+        let rank = if is_own { BLOOD_DIRECT_RANK } else { BLOOD_FURTHER_RANK }
+        if depth > s.limit && !is_own {
+            if shown_blood_unit(s, index, next) is .Some(shown) {
+                if !s.chosen.contains(shown) { s.beyond.insert(blood_qualified(u.space, u.name)) }
+            }
+            continue
+        }
+        let is_short = u.kind != .Layer && u.kind != .Impl
+        choose_blood(mut s, index, next, BloodChoice { depth, rank, whole: depth <= s.limit && (is_short || is_own) })
+    }
+}
+
+priv fn note_blood(mut s: BloodSelection, path: str, note: str) {
+    let at = s.notes.ensure(path.clone(), Set.new())
+    s.notes.with_value_mut(at) { notes =>
+        let _ = notes.insert(note.clone())
+    }
+}
+
+/// What belongs to each type and capability: the functions of a type, its `impl`s and up to three
+/// functions that make one, the layers of a service, the `impl`s of a trait, and the other layers of
+/// the services of a layer. Gathered once for a project.
+priv fn blood_kin(mut memo: BloodMemo, index: BloodIndex, number: u64) -> Vec<u64> {
+    if memo.kin.is_none() {
+        memo.gathered += 1
+        memo.kin = .Some(gathered_blood_kin(index))
+    }
+    let .Some(kin) = memo.kin else { return [] }
+    let out: Vec<u64> = kin.get_cloned(number) ?? []
+    if blood_unit_at(index, number).kind != .Layer { return out }
+    for service in blood_promised(index, number) {
+        for layer in kin.get_cloned(service) ?? [] { if layer != number { out.push(layer) } }
+    }
+    out
+}
+
+priv fn gathered_blood_kin(index: BloodIndex) -> Map<u64, Vec<u64>> {
+    let kin: Map<u64, Vec<u64>> = Map.new()
+    let makers: Map<u64, u64> = Map.new()
+    for number in 0..index.units.len() {
+        let u = blood_unit_at(index, number)
+        match u.kind {
+            .Layer | .Impl => for name in u.promises {
+                if blood_type_of(index, name, number) is .Some(found) { kin.push_entry(found, number) }
+            },
+            .Function => {
+                if u.around.is_some() { continue }
+                let owner = u.name[..last_blood_dot(u.name)].clone()
+                let made = blood_type_of(index, u.result, number)
+                if blood_type_of(index, owner, number) is .Some(found) {
+                    kin.push_entry(found, number)
+                    if made == .Some(found) { continue }
+                }
+                let .Some(found) = made else { continue }
+                let count: u64 = makers.lookup(found) ?? 0
+                if count == BLOOD_MAKERS { continue }
+                makers.insert(found, count + 1)
+                kin.push_entry(found, number)
+            },
+            _ => {},
+        }
+    }
+    kin
+}

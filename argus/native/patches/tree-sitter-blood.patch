@@ -1,0 +1,18 @@
+--- a/grammar.js
++++ b/grammar.js
+@@ -115,6 +115,7 @@
+     [$.with_timeout_expr, $._ident],
+     // Additional contextual words allowed in `_ident` (compiler/syntax/parse_words.blood).
+     [$.assert_expr, $._ident],
++    [$.let_statement, $.assert_expr, $._ident],
+     [$.view_type, $._binder, $._ident],
+     [$.path_segment, $.block_params],
+     [$.quote_open, $._ident],
+@@ -999,6 +1000,7 @@
+     // Canonical `let`: a binding is mutable until borrowed.
+     let_statement: $ => seq(
+       'let',
++      optional('assert'),
+       field('pattern', $._expr),
+       optional($._type_ann),
+       '=',

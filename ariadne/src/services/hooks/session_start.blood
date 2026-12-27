@@ -12,7 +12,7 @@ priv struct SessionStart {
 /// rules and the import hint. A part that cannot be built is left out, and `warnings` says so. The hook of
 /// the user shows nothing of a project whose commands nobody has trusted.
 priv fn session_start(workspace: ActiveWorkspace, agent: HookAgent, mut warnings: Vec<str>, scope: InstallScope) -> SessionStart needs { Store, clikit.Sys } fails { clikit.Fault } {
-    if scope is .User && is_untrusted(workspace)? { return SessionStart { text: fixed_session_text(UNTRUSTED_LINE)? } }
+    if scope is .User && is_untrusted(workspace)? { return SessionStart { text: fixed_session_text(UNTRUSTED_SETUP_LINE)? } }
     let first_name = if workspace.task.is_none() { "the session brief" } else { "the context pack" }
     let first = session_part(mut warnings, first_name, try first_part(workspace))?
     if first is .Some((_, more)) { warnings.append_move(more.clone()) }

@@ -58,6 +58,36 @@ test "syntax: a source that the grammar refuses fails with the message, place an
     }
 }
 
+/// Blood that the grammar of its own repository reads only with patches/tree-sitter-blood.patch, and
+/// the forms that make its scanner look ahead.
+priv const BLOOD_SAMPLE: str = r#"namespace zoo
+
+/// A 🦊.
+pub fn Fox.name(f: Fox) -> str needs { std.sys.Env } fails { Lost } {
+    let assert .Some(tail) = f.tail
+    let named = xs.filter { x => x.ok }
+    if (named.any { x => x.len() > 0 }) { return "$tail ${f.age + 1}" }
+    (named[0])
+}
+
+test "żółw: a fox has a name" { assert Fox.name(fox())? == r"\d" }
+"#
+
+test "syntax: Blood is read with the fields of its declarations, and refused at the place of the fault" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let t = parse_syntax(.Blood, "src/fox.blood", BLOOD_SAMPLE.clone())?
+        let items = named_child_nodes(t, tree_root(t))
+        assert [node_kind(t, n).to_owned() for n in items] == ["namespace_item", "doc_comment", "fn_item", "test_item"]
+        let .Some(parameters) = child_by_field(t, items[2], "parameters") else { fail clikit.fault("Test", "no parameters", "") }
+        assert node_text(t, parameters) == "(f: Fox)"
+        assert child_by_field(t, items[2], "body").is_some() && child_by_field(t, items[3], "name").is_some()
+
+        let refusal = refused(try { let _ = parse_syntax(.Blood, "src/żółw.blood", "namespace a\n\npub fn f() {\n    let ż = 1\n")? })
+        assert refusal.tag == SYNTAX_ERROR_TAG
+        assert refusal.message.starts_with("Blood syntax not understood")
+    }
+}
+
 test "syntax: a source nested a hundred thousand levels deep is read, or refused, without a crash" {
     provide { NativeTrees.Live, TreeSitter } {
         let depth: u64 = 100000
@@ -65,7 +95,7 @@ test "syntax: a source nested a hundred thousand levels deep is read, or refused
         let t = parse_syntax(.TypeScript, "deep.ts", closed)?
         assert tree_len(t) == 3 * depth + 7
         assert node_end(t, tree_root(t)) == 2 * depth + 6
-        for open in [ts("open.ts", repeated("[", depth)), gd("open.gd", repeated("(", depth)), tres("open.tres", "[a]\nb = ${repeated("[", depth)}")] {
+        for open in [ts("open.ts", repeated("[", depth)), gd("open.gd", repeated("(", depth)), tres("open.tres", "[a]\nb = ${repeated("[", depth)}"), bl("open.blood", "const A: u64 = ${repeated("(", depth)}")] {
             assert refused(try { let _ = parse_syntax(open.language, open.path, open.text.clone())? }).tag == SYNTAX_ERROR_TAG
         }
     }

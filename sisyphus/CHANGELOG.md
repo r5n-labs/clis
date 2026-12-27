@@ -1,5 +1,43 @@
 # @r5n/sisyphus
 
+## 🐛 0.18.2 (2026-12-27)
+
+### 🪨 Bug fixes
+
+- [`60cd3a5`](https://github.com/r5n-labs/clis/commit/60cd3a5) fix(clikit): show long questions and answers in full (#264)
+  <details>
+  <summary>Details</summary>
+
+  The prompts cut a path or an address wider than the terminal, a low terminal
+  cut the question, and the line that stays after the answer could hide the
+  answer itself. Long words wrap now, a question that does not fit the height
+  is printed once above the frame, and the question and the answer stay in
+  full.
+  
+  A message can have rows of its own with the new field multiline. It is off
+  by default, because messages can hold names of files, and a line break in
+  such a name must not draw a row.
+  </details>
+
+### 🪨 Build
+
+- [`8510068`](https://github.com/r5n-labs/clis/commit/8510068) build(blood): build with Blood 0.0.25 (#262)
+  <details>
+  <summary>Details</summary>
+
+  The current Blood refuses to work in a checkout that pins an older release,
+  so everyone with an updated toolchain had to override the pin.
+  
+  The ownership check is stricter since 0.0.24: a text that is taken out of a
+  borrowed value has to be cloned. That affects one function of hydra, one of
+  argus and five tests of argus.
+  
+  Blood also tells EPERM from EACCES since 0.0.24. The tables of hydra and
+  sisyphus that turn an error into the words of Node have a default arm, so the
+  compiler did not point at them: sisyphus would have called a refused
+  operation EIO. Both say EPERM now; before, they said EACCES.
+  </details>
+
 ## 🐛 0.18.1 (2026-12-26)
 
 ### 🪨 Bug fixes

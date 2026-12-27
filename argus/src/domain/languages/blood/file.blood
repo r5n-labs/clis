@@ -1,0 +1,127 @@
+namespace argus
+
+priv const BLOOD_ADAPTER_ID: str = "blood"
+priv const BLOOD_LABEL: str = "Blood"
+priv const BLOOD_EXTENSION: str = ".blood"
+
+/// A Blood file and what it declares and uses.
+priv struct BloodFile {
+    file: SourceFile
+    symbols: BloodSymbols
+}
+
+/// The Blood file at `path`: a target for each function, type, capability and test, and one for the
+/// file.
+priv fn parse_blood_file(path: str, move source: str) -> BloodFile needs { NativeTrees } fails { clikit.Fault } {
+    let t = parse_syntax(.Blood, path, move source)?
+    blood_file(mut t, path)
+}
+
+/// The Blood file in a tree, which is searched once however many declarations it has.
+priv fn blood_file(mut t: SyntaxTree, path: str) -> BloodFile {
+    let groups = blood_groups(mut t)
+    let symbols = blood_uses(t, groups)
+    let BloodUnits { units, nodes, .. } = blood_units(t, groups)
+    let ids: Map<str, u64> = Map.new()
+    let targets: Vec<SourceTarget> = []
+    for i in 0..units.len() {
+        let .Some(group) = blood_group(node_kind(t, nodes[i])) else { continue }
+        let target = blood_target(t, groups, path, units, i, nodes[i], group)
+        let same: u64 = ids.lookup(target.id) ?? 0
+        ids.insert(target.id.clone(), same + 1)
+        if same > 0 { target.id = "${target.id}#${same + 1}" }
+        units[i].target = .Some(targets.len())
+        targets.push(move target)
+    }
+    let name = script_file_name(path)
+    targets.push(SourceTarget {
+        id: "files:$path",
+        group: "files",
+        path: path.clone(),
+        owner: name.clone(),
+        name,
+        line: 1,
+        end_line: t.source.count("\n") + 1,
+        source: t.source.clone(),
+        comments: joined(blood_comments(t, groups, tree_root(t)), "\n"),
+        leading_comments: .Some(""),
+    })
+    symbols.units = move units
+    BloodFile { file: SourceFile { adapter_id: BLOOD_ADAPTER_ID, language: BLOOD_LABEL, path: path.clone(), source: t.source.clone(), targets }, symbols }
+}
+
+/// The group of the target that a declaration of this kind is. A constant and another name for a type
+/// have nothing to be asked about.
+priv fn blood_group(kind: str) -> Option<str> {
+    match kind {
+        "fn_item" => .Some("methods"),
+        "struct_item" | "enum_item" | "service_item" | "layer_item" | "trait_item" => .Some("classes"),
+        "test_item" => .Some("tests"),
+        _ => .None,
+    }
+}
+
+/// The target that the declaration `n` is, which `units` holds at `place`. Its owner is what declares
+/// it: a type, a capability or the namespace.
+priv fn blood_target(t: SyntaxTree, groups: NodeGroups, path: str, units: [BloodUnit], place: u64, n: SyntaxNode, group: str) -> SourceTarget {
+    let u = units[place].clone()
+    let (owner, name) = blood_owner(units, place)
+    let calls: Set<str> = Set.new()
+    for use in grouped_within(groups, t, "uses", n) {
+        if !is_blood_call(node_kind(t, use)) { continue }
+        let .Some(callee) = child_by_field(t, use, "function") else { continue }
+        let text = node_text(t, callee)
+        if text.len() <= BLOOD_CALL_BYTES && !text.contains("\n") && !text.contains("(") { calls.insert_str_view(text) }
+    }
+    let leading = js_trimmed_end(t.source[u.start..u.code]).to_owned()
+    let comments: Vec<str> = if leading.is_empty() { [] } else { [leading.clone()] }
+    comments.append_move(blood_comments(t, groups, n))
+    SourceTarget {
+        id: "$group:$path:$owner.$name",
+        group: group.clone(),
+        path: path.clone(),
+        owner,
+        name,
+        line: node_start_row(t, n) + 1,
+        end_line: node_end_row(t, n) + 1,
+        source: t.source[u.code..u.end].clone(),
+        comments: std.text.join(comments, "\n"),
+        leading_comments: .Some(leading),
+        declarations: blood_declarations(t, u, n),
+        references: u.signature.clone(),
+        calls: calls.items(),
+    }
+}
+
+/// The owner and the name of the declaration at `place`.
+priv fn blood_owner(units: [BloodUnit], place: u64) -> (str, str) {
+    let u = units[place]
+    if u.around is .Some(around) { return (units[around].name.clone(), u.name[last_blood_dot(u.name) + 1..].clone()) }
+    let dot = last_blood_dot(u.name)
+    if u.kind != .Function || dot == 0 { return (u.space.clone(), u.name.clone()) }
+    (u.name[..dot].clone(), u.name[dot + 1..].clone())
+}
+
+/// Where the last dot of `name` is, 0 when it has none.
+priv fn last_blood_dot(name: str) -> u64 {
+    (try name.rfind(".")).ok() ?? 0
+}
+
+priv fn blood_comments(t: SyntaxTree, groups: NodeGroups, n: SyntaxNode) -> Vec<str> {
+    let out: Vec<str> = []
+    for comment in grouped_within(groups, t, "comments", n) { out.push(node_text(t, comment).to_owned()) }
+    out
+}
+
+/// What the layer `n` holds beside its operations, for an overview of one that is too large.
+priv fn blood_declarations(t: SyntaxTree, u: BloodUnit, n: SyntaxNode) -> Vec<str> {
+    if u.kind != .Layer { return [] }
+    let out: Vec<str> = [js_trimmed_end(t.source[u.code..u.body]).to_owned()]
+    for member in named_child_nodes(t, n) {
+        match node_kind(t, member) {
+            "let_member" | "const_item" | "defer_statement" => out.push(node_text(t, member).to_owned()),
+            _ => {},
+        }
+    }
+    out
+}

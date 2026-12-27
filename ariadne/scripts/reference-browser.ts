@@ -13,8 +13,6 @@ type Asked = { at: number; choices: Choice[]; initial: string; kind: string; mes
 type Seen<T> = { ran: T; seen: unknown[] };
 type Sized = { columns: number; label: string };
 
-export const UNFINISHED = /^(Tasks|Task|Open task .*)$/;
-const UNFINISHED_HINT = "<unfinished>";
 /** The end of the line about keys that cli-core writes above a question. */
 const LAST_KEY_HINT = "Esc cancel";
 const TYPED_WORDS = [
@@ -70,16 +68,12 @@ class Seat {
 
 let seat: Seat | null = null;
 
-const shownChoice = (given: Given, ticked: readonly unknown[]): Choice => {
-  const label = given.label ?? String(given.value);
-  const isTasks = label === "Tasks";
-  return {
-    disabled: isTasks || given.disabled === true,
-    hint: isTasks ? UNFINISHED_HINT : (given.hint ?? ""),
-    label,
-    ticked: ticked.includes(given.value),
-  };
-};
+const shownChoice = (given: Given, ticked: readonly unknown[]): Choice => ({
+  disabled: given.disabled === true,
+  hint: given.hint ?? "",
+  label: given.label ?? String(given.value),
+  ticked: ticked.includes(given.value),
+});
 
 const listed = (kind: string, { initialValue, initialValues = [], message, options }: Listed): Asked => {
   const choices = options.map((given) => shownChoice(given, initialValues));
@@ -93,7 +87,7 @@ const listed = (kind: string, { initialValue, initialValues = [], message, optio
 
 /** The index of the choice that `answer` stands for, or nothing for Escape. */
 function pickedAt(choices: readonly Choice[], answer: Answer): number | null {
-  const open = choices.flatMap(({ disabled, label }, index) => (disabled || UNFINISHED.test(label) ? [] : [index]));
+  const open = choices.flatMap(({ disabled }, index) => (disabled ? [] : [index]));
   if (answer === null) return null;
   if (typeof answer === "number") return open[answer % open.length] ?? null;
   return open.find((index) => choices[index]?.label.startsWith(answer)) ?? null;

@@ -1,0 +1,22 @@
+{
+  "commits": [
+    {
+      "body": "Prepares ariadne for the native argus, which removes packages/argus. It\ncomes separately, so that the switch does not change the version of ariadne.\n\n- The guide for ariadne moves to argus/docs/ariadne.md, and the links in the\n  documents of ariadne follow.\n- The tests with the real argus use the version that the repository installs\n  once packages/argus is gone. They pass in both states.",
+      "hash": "9bbb8e2",
+      "message": "link the Argus guides where they will stay (#254)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "docs(ariadne): link the Argus guides where they will stay (#254)",
+      "type": "docs"
+    }
+  ],
+  "id": "0003-e11f45b5",
+  "message": "Documentation",
+  "patch": [
+    "@r5n/argus",
+    "@r5n/ariadne"
+  ]
+}

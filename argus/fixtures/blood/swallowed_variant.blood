@@ -1,0 +1,23 @@
+namespace swallowed_variant.good
+
+@derive(Copy)
+pub enum Role { Guest, Member, Owner }
+
+pub fn may_delete(role: Role) -> bool {
+    match role {
+        .Guest | .Member => false,
+        .Owner => true,
+    }
+}
+
+namespace swallowed_variant.bad
+
+@derive(Copy)
+pub enum Role { Guest, Member, Owner }
+
+pub fn may_delete(role: Role) -> bool {
+    match role {
+        .Guest | .Member => false,
+        _ => true,
+    }
+}

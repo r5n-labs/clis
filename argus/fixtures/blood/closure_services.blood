@@ -1,0 +1,24 @@
+namespace closure_services
+
+pub service Clock { fn now() -> u64 }
+
+pub layer Clock.At(time: u64): Clock { fn now() -> u64 { time } }
+
+/// Runs `body` while the clock of this function stands at `time`.
+pub fn at(time: u64, body: () -> u64) -> u64 {
+    provide { Clock.At(time) } { body() + Clock.now() - time }
+}
+
+namespace closure_services.good
+
+/// The time at midnight, which is 0.
+pub fn midnight() -> u64 {
+    provide { closure_services.Clock.At(0) } { closure_services.Clock.now() }
+}
+
+namespace closure_services.bad
+
+/// The time at midnight, which is 0.
+pub fn midnight() -> u64 needs { closure_services.Clock } {
+    closure_services.at(0) { closure_services.Clock.now() }
+}

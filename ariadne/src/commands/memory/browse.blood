@@ -38,7 +38,7 @@ priv fn browse_memory(root: str) needs { Browsing } fails { clikit.Fault } {
         match lead {
             .Knowledge => browse_entries(mut s)?,
             .Search => browse_search(mut s)?,
-            .Tasks => browse_tasks()?,
+            .Tasks => browse_tasks(mut s)?,
             .Snapshots => browse_snapshots(s, .None)?,
             .Exit => break,
         }
@@ -49,7 +49,7 @@ priv fn browse_memory(root: str) needs { Browsing } fails { clikit.Fault } {
 /// `rootOptions`: what there is to look at, with how much of it, or why it cannot be read.
 priv fn root_choices(s: BrowseSession) -> Vec<(clikit.Choice, RootChoice)> needs { Browsing } fails { clikit.Fault } {
     let (knowledge, has_knowledge) = readable_hint(try knowledge_hint(s))?
-    let (tasks, has_tasks) = readable_hint(try tasks_hint())?
+    let (tasks, has_tasks) = readable_hint(try tasks_hint(s))?
     let (snapshots, has_snapshots) = readable_hint(try snapshots_hint(s))?
     [
         (browse_choice("Knowledge", knowledge, !has_knowledge), .Knowledge),
@@ -77,8 +77,11 @@ priv fn knowledge_hint(s: BrowseSession) -> str needs { std.sys.Fs } fails { cli
     "$active active, $archived archived${if local == 0 { "" } else { ", $local local" }}"
 }
 
-priv fn tasks_hint() -> str fails { clikit.Fault } {
-    fail task_notes_missing("ari memory --notes")
+priv fn tasks_hint(s: BrowseSession) -> str needs { Programs } fails { clikit.Fault } {
+    let listing = task_notes_listing(s.root)?
+    let notes: u64 = 0
+    for row in listing.tasks { notes += row.task.record.notes.len() }
+    "${counted(listing.tasks.len(), "task")}, ${counted(notes, "note")}"
 }
 
 priv fn snapshots_hint(s: BrowseSession) -> str needs { Programs } fails { clikit.Fault } {

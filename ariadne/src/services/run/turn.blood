@@ -1,0 +1,218 @@
+namespace ariadne
+
+/// `TurnMark`: what the record of a task held before a turn, so that ari knows afterwards what is new.
+@derive(std.Eq, std.Show)
+priv struct TurnMark {
+    /// The number of its events.
+    history: u64
+    last_failure_at: Option<str>
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum TurnEnd {
+    Finished,
+    TimedOut,
+    Exited,
+}
+
+priv const TURN_ENDS: [(str, TurnEnd); 3] = [("finished", .Finished), ("timed-out", .TimedOut), ("exited", .Exited)]
+
+/// `AgentTurn`: one turn of an agent, for the report of a run.
+@derive(std.Eq, std.Show)
+priv struct AgentTurn {
+    stage: str
+    agent: str
+    model: Option<str>
+    exit_code: u64
+    timed_out: bool
+    started_at: str
+    duration_ms: u64
+    ended: TurnEnd
+    /// Whether the record holds what came of it.
+    settled: bool
+    outcome: SettledOutcome
+    failing: Vec<GateKind>
+}
+
+/// What a turn led to.
+priv enum TurnResult {
+    /// The gates were judged, by the agent itself or by ari.
+    Attempt(StageAttempt),
+    /// Nothing was left behind, for this cause.
+    Silent(str),
+    /// The contract or the gates are no longer those that were frozen.
+    Frozen,
+}
+
+/// What came of judging the gates of a stage.
+priv enum Settlement {
+    Judged { attempt: StageAttempt, recorded: bool },
+    Frozen,
+}
+
+/// `LoopHooks`: who takes note of the agents of a run. What it writes has to be there before the run goes on,
+/// so a failure here is the failure of the run. There is no default: a run that forgot it would leave an agent
+/// behind that nobody finds again.
+priv service RunHooks {
+    /// Whether an agent waits until `on_spawn` has returned.
+    fn holds_agents() -> bool;
+    /// An agent is about to run in the group `group`; before it the record stood at `mark`.
+    fn on_spawn(group: GroupIdentity, mark: TurnMark) fails { clikit.Fault };
+    /// The agent has ended by itself and left something behind, which ari has not judged yet.
+    fn on_exit() fails { clikit.Fault };
+    /// The turn is over; `settled` tells whether the record holds what came of it.
+    fn on_settled(settled: bool) fails { clikit.Fault };
+}
+
+/// A run that nobody takes note of.
+pub layer RunHooks.Nobody: RunHooks {
+    fn holds_agents() -> bool { false }
+    fn on_spawn(_group: GroupIdentity, _mark: TurnMark) fails { clikit.Fault } {}
+    fn on_exit() fails { clikit.Fault } {}
+    fn on_settled(_settled: bool) fails { clikit.Fault } {}
+}
+
+/// `Session`: a run that works on a task.
+priv struct RunSession {
+    root: str
+    id: str
+    /// The settings when the run began.
+    config: AriConfig
+    output: AgentOutput
+    ledger: Ledger
+    /// How often in a row nobody gave a result.
+    faults: u64 = 0
+}
+
+/// `agentTurn`: starts `agent` with the prompt for `lead`, waits for its end, and has its work judged unless
+/// it did that itself or left nothing behind.
+priv fn agent_turn(mut s: RunSession, agent: AgentInvocation, lead: PromptLead) -> (AgentTurn, TurnResult) needs { Workflow, RunHooks } fails { clikit.Fault } {
+    let view = show_task(s.root, s.id)?
+    let record = view.task.record
+    let stage = viewed_stage(view)
+    let before = TurnMark { history: record.history.len(), last_failure_at: if record.last_failure is .Some(f) { .Some(f.at.clone()) } else { .None } }
+    let tree = tree_hash(s.root, [RECORD_GLOB])?
+    let prompt = run_prompt(s.root, s.id, lead)?
+    let seconds = agent.config.timeout_seconds ?? s.config.run.turn_timeout_seconds.to_f64()
+    let started_at = iso_now()
+    let started = std.sys.Clock.now()
+    let fields = LaunchFields { stage: stage.clone(), agent: agent.name.clone(), model: agent.model.clone(), command: agent_argv(agent, PROMPT_PLACEHOLDER)?, attempts: record.attempts, cwd: s.root.clone() }
+    let recorder = task_recorder(s.ledger, fields, s.config.run.usage.get_cloned_str(agent.name))
+    let process = AgentProcess { root: s.root.clone(), config: s.config.clone(), cwd: s.root.clone(), vars: with_variable(agent_environment(agent.config), RUN_VARIABLE, s.ledger.run), stdout: s.output, seconds: .Some(seconds) }
+    let ran = if RunHooks.holds_agents() {
+        run_held_agent(agent, prompt, process, mut recorder) { group => try RunHooks.on_spawn(group, before) }?
+    } else {
+        run_agent_process(agent, prompt, process, mut recorder)?
+    }
+    note_recorded(mut s.ledger, recorder)
+    if s.ledger.turn is .Some(n) { close_open_reviews(s.ledger, n)? }
+    let duration_ms = rounded_ms(std.sys.Clock.now() - started)
+    let unchanged = !ran.timed_out && ran.exit_code != 0 && tree_hash(s.root, [RECORD_GLOB])? == tree
+    if !ran.timed_out && !unchanged { RunHooks.on_exit()? }
+    let turn = AgentTurn {
+        stage, agent: agent.name.clone(), model: agent.model.clone(), exit_code: ran.exit_code, timed_out: ran.timed_out, started_at, duration_ms,
+        ended: if ran.timed_out { .TimedOut } else if ran.exit_code == 0 { .Finished } else { .Exited },
+        settled: false, outcome: .Silent, failing: [],
+    }
+    if recorded_result(show_task(s.root, s.id)?, before) is .Some(own) { return judged_turn(turn, own, true) }
+    if unchanged { return (turn, .Silent("the agent ${agent.name} exited with ${ran.exit_code} and changed nothing")) }
+    match settle_or_frozen(mut s, ran.timed_out)? {
+        .Frozen => {
+            turn.outcome = .Waiting
+            (turn, .Frozen)
+        },
+        .Judged { attempt, recorded } => {
+            if ran.timed_out && !recorded { return (turn, .Silent("the agent ${agent.name} did not finish within ${js_number(seconds)} seconds")) }
+            judged_turn(turn, attempt, recorded)
+        },
+    }
+}
+
+/// `settledTurn`.
+priv fn judged_turn(turn: AgentTurn, attempt: StageAttempt, recorded: bool) -> (AgentTurn, TurnResult) {
+    let out = turn.clone()
+    out.stage = attempt.stage.clone()
+    out.settled = recorded
+    out.outcome = settled_outcome(attempt.outcome)
+    out.failing = failing_kinds(attempt)
+    (out, .Attempt(attempt.clone()))
+}
+
+/// `settleOrFrozen`: has the gates of the stage judged, as `ari done` does, and tells a changed contract from
+/// other failures. With `success_only` a stage that does not pass costs no attempt.
+priv fn settle_or_frozen(mut s: RunSession, success_only: bool) -> Settlement needs { Workflow } fails { clikit.Fault } {
+    let ledger: Option<Ledger> = .Some(s.ledger.clone())
+    let tried = try finish_stage(s.root, CompletionOptions { task: .Some(s.id.clone()), success_only }, mut ledger)
+    if ledger is .Some(own) { s.ledger = own.clone() }
+    if tried is .Err(f) && f.tag == FROZEN_GATES_CHANGED { return .Frozen }
+    let done = tried?.completion
+    write_warnings(done.warnings)
+    let attempt = StageAttempt { outcome: done.outcome, stage: done.stage.clone(), gates: done.gates.clone(), attempts: done.attempts, budget: done.budget, question: done.task.record.question.clone() }
+    .Judged { attempt, recorded: done.recorded }
+}
+
+/// `failingKinds`.
+priv fn failing_kinds(attempt: StageAttempt) -> Vec<GateKind> {
+    let out: Vec<GateKind> = []
+    for gate in attempt.gates { if !gate.ok { out.push(gate.gate) } }
+    out
+}
+
+priv fn settled_outcome(outcome: CompletionOutcome) -> SettledOutcome {
+    match outcome {
+        .Advanced => .Advanced,
+        .Done => .Done,
+        .Failed => .Failed,
+        .Blocked => .Blocked,
+        .Waiting => .Waiting,
+        .Unavailable => .Unavailable,
+    }
+}
+
+/// `recordedResult`: what the record says of a turn that began at `before`, or `.None` when nothing in it is
+/// new. A turn has a result of its own when the agent ran `ari done` or blocked the task.
+priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt> {
+    let record = view.task.record
+    let event = newest_result(record.history[std.num.min(before.history, record.history.len())..])
+    let gates: Vec<GateResult> = if record.last_failure is .Some(failure) { failure.gates.clone() } else { [] }
+    let failed = event is .Some(e) && e.type_ is .Failed
+    let attempt = StageAttempt {
+        outcome: .Failed, stage: if event is .Some(e) && e.stage is .Some(own) { own.clone() } else { viewed_stage(view) }, gates: if failed { gates.clone() } else { [] }, attempts: record.attempts,
+        budget: view.task.contract.attempts, question: record.question.clone(),
+    }
+    if record.status is .Done || record.status is .Blocked {
+        attempt.outcome = if record.status is .Done { .Done } else { .Blocked }
+        return .Some(attempt)
+    }
+    if failed { return .Some(attempt) }
+    if event is .Some(e) && e.type_ is .Advanced {
+        attempt.outcome = .Advanced
+        return .Some(attempt)
+    }
+    let waited = record.last_failure is .Some(failure) && before.last_failure_at != .Some(failure.at.clone())
+    if !waited || !is_waiting(record, viewed_stage(view)) { return .None }
+    attempt.outcome = .Waiting
+    attempt.gates = gates
+    .Some(attempt)
+}
+
+/// `newestFailure`: the failure of the present stage, when nothing was recorded after it.
+priv fn newest_failure(view: TaskView) -> Option<StageAttempt> {
+    let record = view.task.record
+    let .Some(failure) = record.last_failure else { return .None }
+    if !(newest_result(record.history) is .Some(e) && e.type_ is .Failed) { return .None }
+    if !(view.next is .Some(own) && own.stage == failure.stage) { return .None }
+    .Some(StageAttempt { outcome: .Failed, stage: failure.stage.clone(), gates: failure.gates.clone(), attempts: record.attempts, budget: view.task.contract.attempts, question: record.question.clone() })
+}
+
+/// The last of `events` that says what came of a stage.
+priv fn newest_result(events: [HistoryEvent]) -> Option<HistoryEvent> {
+    let out: Option<HistoryEvent> = .None
+    for event in events { if event.type_ is .Advanced || event.type_ is .Done || event.type_ is .Failed { out = .Some(event.clone()) } }
+    out
+}
+
+/// The name of the stage in which the task of `view` is, or nothing for one that is not started.
+priv fn viewed_stage(view: TaskView) -> str {
+    if view.next is .Some(own) { own.stage.clone() } else { "" }
+}

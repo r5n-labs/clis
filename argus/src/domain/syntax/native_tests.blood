@@ -97,7 +97,7 @@ test "syntax: a source that gives no tree is refused, and nothing is closed" {
 
 test "syntax: the foreign calls refuse an unknown grammar, a handle that is no tree and a table that is too small" {
     provide { NativeTrees.Live, TreeSitter } {
-        assert NativeTrees.open(4, "a") == UNKNOWN_LANGUAGE
+        assert NativeTrees.open(5, "a") == UNKNOWN_LANGUAGE
         let rows: Vec<NodeRow> = Vec.filled(8, NodeRow {})
         for handle in [0u64, 1, 2, 3] {
             assert NativeTrees.count(handle) == 0 && NativeTrees.nodes(handle, mut rows) == 0
@@ -111,10 +111,10 @@ test "syntax: the foreign calls refuse an unknown grammar, a handle that is no t
         let ends: Vec<u32> = Vec.filled(NAMES_CAPACITY, 0)
         let little: Vec<u8> = Vec.filled(100, 0)
         let few: Vec<u32> = Vec.filled(100, 0)
-        assert NativeTrees.names(4, false, mut text, mut ends) == 0
+        assert NativeTrees.names(5, false, mut text, mut ends) == 0
         assert NativeTrees.names(0, false, mut little, mut ends) == 0
         assert NativeTrees.names(0, false, mut text, mut few) == 0
-        for language in 0u32..4 { assert NativeTrees.names(language, false, mut text, mut ends) > 0 }
+        for language in 0u32..5 { assert NativeTrees.names(language, false, mut text, mut ends) > 0 }
     }
 }
 

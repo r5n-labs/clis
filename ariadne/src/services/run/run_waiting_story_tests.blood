@@ -1,0 +1,122 @@
+namespace ariadne
+
+/// `ends waiting after the design turn, starts no turn while it waits, and settles after an approval`, `gives
+/// one design turn for a person's note` and `starts no turn for a note written inside an unattended run` of
+/// run-waiting.test.ts.
+priv const RUN_WAITING_STORY: str = r#"
+["put",".ari/packs/designed.yaml","name: designed\nstages:\n  - name: design\n    instruction: Write the design of {id}.\n    gates: [{ kind: scope }, { kind: approval }]\n  - name: implement\n    instruction: Follow the design.\n    gates: [{ kind: checks, select: all, expect: pass }]\n"]
+["agents",{"fake":"echo design >src/design.txt; \"$HOME/bin/ari\" 2026-01-05T10:00:30.000Z note 'I wrote the design'"},{}]
+["trust"]
+["readied","Design it","design-it",{"pack":"designed"}]
+["runAgent",{"agent":"fake","task":"design-it"}]
+["at","2026-01-05T10:01:00.000Z"]
+["runAgent",{"agent":"fake","task":"design-it"}]
+["runAgent",{"agent":"fake"}]
+["agents",{"fake":"echo design >src/design.txt"},{}]
+["trust"]
+["addNote","Split the parser section",false]
+["addNote","- and say why",false]
+["at","2026-01-05T10:02:00.000Z"]
+["runAgent",{"agent":"fake","resume":"interrupted"}]
+["runAgent",{"agent":"fake"}]
+["run","20260105T100200000Z"]
+["addNote","Written inside a run",true]
+["run",null]
+["runAgent",{"agent":"fake"}]
+["at","2026-01-05T10:03:00.000Z"]
+["approveStage","design-it","Ada",false]
+["at","2026-01-05T10:04:00.000Z"]
+["agents",{"fake":"echo done >src/done.txt"},{}]
+["trust"]
+["runAgent",{"agent":"fake"}]
+["approveStage","design-it","Ada",false]
+["at","2026-01-05T10:05:00.000Z"]
+["approveStage","design-it","Ada",false]
+["runAgent",{"agent":"fake"}]
+"#
+
+/// When an approval saves the turn: only one of this stage that is later than the last failure of this stage.
+priv const APPROVED_STORY: str = r#"
+["put",".ari/packs/twofold.yaml","name: twofold\nstages:\n  - name: design\n    instruction: Write it.\n    gates: [{ kind: approval }]\n  - name: look\n    instruction: Have it looked at.\n    gates: [{ kind: review }, { kind: checks, select: all, expect: pass }]\n"]
+["agents",{"fake":"echo x >>src/tries.txt"},{"run":{"retries":0}}]
+["trust"]
+["readied","Look at it","look-at-it",{"pack":"twofold","budget":{"attempts":2},"checks":{"works":{"run":"test -f .git/fine || { echo not fine; exit 1; }"}}}]
+["begin","look-at-it"]
+["approveStage","look-at-it","Ada",false]
+["runAgent",{"agent":"fake"}]
+["approveStage","look-at-it","Ada",false]
+["runAgent",{"agent":"fake"}]
+["at","2026-01-05T10:01:00.000Z"]
+["resolveTask","look-at-it","Try again",false]
+["approveStage","look-at-it","Ada",false]
+["runAgent",{"agent":"fake"}]
+["resolveTask","look-at-it","It is fine now",false]
+["at","2026-01-05T10:02:00.000Z"]
+["approveStage","look-at-it","Ada",false]
+["sh","touch .git/fine"]
+["runAgent",{"agent":"fake"}]
+["sh","rm .git/fine; git add -A -- src; git commit -qm next"]
+["at","2026-01-05T10:05:00.000Z"]
+["readied","Look once more","look-once-more",{"pack":"twofold","checks":{"works":{"run":"test -f .git/fine || { echo not fine; exit 1; }"}}}]
+["begin","look-once-more"]
+["approveStage","look-once-more","Ada",false]
+["done"]
+["done"]
+["put",".ari/packs/twofold.yaml","name: twofold\nstages:\n  - name: design\n    instruction: Write it.\n    gates: [{ kind: approval }]\n  - name: view\n    instruction: Have it viewed.\n    gates: [{ kind: review }, { kind: checks, select: all, expect: pass }]\n"]
+["amendTask","look-once-more","Another name",null,false]
+["at","2026-01-05T10:04:00.000Z"]
+["approveStage","look-once-more","Ada",false]
+["sh","touch .git/fine"]
+["runAgent",{"agent":"fake"}]
+"#
+
+/// A review that a command gives is no gate of a person, so an approval of its stage saves no turn.
+priv const COMMAND_REVIEW_STORY: str = r#"
+["put",".ari/packs/looked.yaml","name: looked\nstages:\n  - name: look\n    instruction: Have it looked at.\n    gates: [{ kind: review }]\n"]
+["agents",{"fake":"echo x >>src/tries.txt; if [ -f .git/once ]; then touch .git/fine; fi; touch .git/once"},{"run":{"retries":0},"review":{"command":"test -f .git/fine || { echo no; exit 1; }"}}]
+["trust"]
+["readied","Command it","command-it",{"pack":"looked","budget":{"attempts":3}}]
+["begin","command-it"]
+["at","2026-01-05T10:01:00.000Z"]
+["approveStage","command-it","Ada",false]
+["runAgent",{"agent":"fake"}]
+"#
+
+/// `ends waiting for a person before any turn` and `after the turn in which the agent changed it`, once with
+/// the contract, once with a pack by an agent that then outlives its limit, and once before a settle.
+priv const FROZEN_STORY: str = r#"
+["put",".ari/packs/single.yaml","name: single\nstages:\n  - name: only\n    instruction: Do it.\n    gates: [{ kind: checks, select: all, expect: pass }]\n"]
+["agents",{"fake":"printf 'One more line.\\n' >>.ari/tasks/change-it.md"},{}]
+["trust"]
+["begun","Change it","change-it",{"pack":"single"}]
+["runAgent",{"agent":"fake","task":"change-it"}]
+["runAgent",{"agent":"fake","task":"change-it"}]
+["amendTask","change-it","One more line",null,false]
+["agents",{"fake":"sed 's/select: all/select: criteria/' .ari/packs/single.yaml >.git/pack; cat .git/pack >.ari/packs/single.yaml; sleep 60"},{"run":{"turnTimeoutSeconds":2,"retries":0}}]
+["trust"]
+["runAgent",{"agent":"fake"}]
+["runAgent",{"agent":"fake","resume":"settle"}]
+["amendTask","change-it","Other words",null,false]
+["runAgent",{"agent":"fake","resume":"settle"}]
+"#
+
+/// `stops when only a person can pass the stage instead of spending the budget on it`.
+priv const SPEC_STORY: str = r#"
+["agents",{"fake":"true"},{}]
+["trust"]
+["readied","Specify it","specify-it",{"pack":"spec-driven"}]
+["runAgent",{"agent":"fake"}]
+["runAgent",{"agent":"fake"}]
+"#
+
+test "run: a stage that waits for a person, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        compare_runs("run-waiting", [("waiting", RUN_WAITING_STORY), ("approved", APPROVED_STORY)])?
+    }
+}
+
+test "run: a contract that changed, and the review of a command, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        compare_runs("run-frozen", [("command-review", COMMAND_REVIEW_STORY), ("frozen", FROZEN_STORY), ("spec", SPEC_STORY)])?
+    }
+}

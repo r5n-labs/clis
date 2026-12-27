@@ -1,0 +1,343 @@
+namespace ariadne
+
+priv const UNTRUSTED_LINE: str = "no commands are trusted for this repository"
+priv const CHANGED_COMMANDS_LINE: str = "these commands differ from the ones trusted for this repository"
+/// Where a clone notes the default branch of the repository that it came from.
+priv const DEFAULT_BRANCH: str = "refs/remotes/origin/HEAD^{commit}"
+
+/// `TrustCandidate`: commands that a person has to trust, and the working trees that would run them.
+priv struct TrustCandidate {
+    item: InboxItem
+    status: TrustStatus
+    worktrees: Vec<str>
+}
+
+/// `Candidate`: a decision that waits for a person.
+priv enum Candidate {
+    Task(TaskCandidate),
+    Trust(TrustCandidate),
+}
+
+/// `Inbox`: what waits for a person in all working trees, the command that records all that is complete, and
+/// what could not be read.
+priv struct Inbox {
+    candidates: Vec<Candidate> = []
+    command: Option<str> = .None
+    warnings: Vec<str> = []
+}
+
+/// `Holder`: the working tree that holds a task, and what could not be read on the way.
+priv struct Holder {
+    held: Option<HeldTask> = .None
+    warnings: Vec<str> = []
+}
+
+priv struct SurveyedTree {
+    root: str
+    config: AriConfig
+    project_packs: Vec<Pack>
+    /// The task that the working tree is at.
+    pointer: Option<str>
+    copies: Vec<StoredTask>
+    /// `.None` when the environment trusts every command.
+    trust: Option<TrustStatus>
+}
+
+/// `Survey`.
+priv struct TreeSurvey {
+    held: Vec<HeldTask> = []
+    warnings: Vec<str> = []
+    trees: Vec<SurveyedTree> = []
+}
+
+/// A working tree by its place in the survey, and its copy of a task.
+priv struct Holding {
+    tree: u64
+    stored: StoredTask
+}
+
+/// `item` of a candidate.
+priv fn item_of(candidate: Candidate) -> InboxItem {
+    match candidate {
+        .Task(own) => own.item.clone(),
+        .Trust(own) => own.item.clone(),
+    }
+}
+
+/// `collectInbox`: every decision that waits, the commands to trust first and then by task.
+priv fn collect_inbox(root: str) -> Inbox needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let survey = survey_trees(root, [])?
+    let tasks: Vec<TaskCandidate> = []
+    for held in survey.held { tasks.append_move(task_candidates(held)?) }
+    with_commands(survey, tasks)
+}
+
+/// The inbox as a person reads it: without the questions of tasks that are done on the default branch, which
+/// nobody has to answer any more. They can still be answered by the id of the task.
+priv fn listed_inbox(root: str) -> Inbox needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let survey = survey_trees(root, [])?
+    let tasks: Vec<TaskCandidate> = []
+    let default: Option<str> = .None
+    let is_asked = false
+    for held in survey.held {
+        for candidate in task_candidates(held)? {
+            if candidate.item.kind is .Answer {
+                if !is_asked { default = default_commit(root)? }
+                is_asked = true
+                if is_done_at(root, default, held.state.stored.task.record)? { continue }
+            }
+            tasks.push(candidate.clone())
+        }
+    }
+    with_commands(survey, tasks)
+}
+
+/// `findHolding`: the working tree that holds the task `id`.
+priv fn find_holding(root: str, id: str) -> Holder needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let survey = survey_trees(root, [id.clone()])?
+    for held in survey.held { if held.state.stored.task.contract.id == id { return Holder { held: .Some(held.clone()), warnings: survey.warnings.clone() } } }
+    Holder { warnings: survey.warnings }
+}
+
+/// The commit of the default branch as this clone knows it, without asking the network.
+priv fn default_commit(root: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let found = run_git(root, ["rev-parse", "--verify", "--quiet", DEFAULT_BRANCH.clone()], GitOptions { allowed: [SUCCESS, GIT_NO] })?
+    if found.exit_code == SUCCESS { .Some(js_trimmed(found.stdout)) } else { .None }
+}
+
+/// Whether `commit` holds the same task as done. In doubt it does not, so the question stays in the list.
+priv fn is_done_at(root: str, commit: Option<str>, record: TaskRecord) -> bool needs { Programs } fails { clikit.Fault } {
+    let .Some(own) = commit else { return false }
+    match (try record_at(root, own, record.id)) {
+        .Ok(found) => if found is .Some(closed) { closed.status is .Done && same_incarnation(closed, record) } else { false },
+        .Err(f) => if is_interruption(f) { fail f } else { false },
+    }
+}
+
+/// The inbox of `survey` with the decisions `tasks`, each with the command that records it.
+priv fn with_commands(survey: TreeSurvey, tasks: [TaskCandidate]) -> Inbox {
+    let sorted = tasks.to_vec()
+    sorted.sort_by { a, b =>
+        let order = utf16_cmp(a.item.task.clone() ?? "", b.item.task.clone() ?? "")
+        if order is .Equal { item_rank(a.item.kind).cmp(item_rank(b.item.kind)) } else { order }
+    }
+    let candidates: Vec<Candidate> = []
+    for own in trust_candidates(survey.trees) { candidates.push(.Trust(own.clone())) }
+    for own in sorted { candidates.push(.Task(own.clone())) }
+    let every: Vec<str> = []
+    let out: Vec<Candidate> = []
+    for candidate in candidates {
+        let codes = recording_codes(candidate, candidates)
+        if codes is .Some(own) { for code in own { if !every.contains(code) { every.push(code.clone()) } } }
+        let command: Option<str> = if codes is .Some(own) { .Some(accept_codes_command(own)) } else { .None }
+        out.push(with_item_command(candidate, command))
+    }
+    Inbox { candidates: out, command: if every.is_empty() { .None } else { .Some(accept_codes_command(every)) }, warnings: survey.warnings.clone() }
+}
+
+priv fn with_item_command(candidate: Candidate, command: Option<str>) -> Candidate {
+    match candidate {
+        .Task(own) => {
+            let out = own.clone()
+            out.item.command = command.clone()
+            .Task(out)
+        },
+        .Trust(own) => {
+            let out = own.clone()
+            out.item.command = command.clone()
+            .Trust(out)
+        },
+    }
+}
+
+/// The place of `kind` in a list and in the order in which decisions are recorded.
+priv fn item_rank(kind: ItemKind) -> u64 {
+    match kind {
+        .Config => 0,
+        .Contract => 1,
+        .Answer => 2,
+        .Stage => 3,
+    }
+}
+
+/// `recordingCodes`: the codes that record `candidate`, with that of a changed contract which has to come first,
+/// or `.None` when codes alone do not.
+priv fn recording_codes(candidate: Candidate, candidates: [Candidate]) -> Option<Vec<str>> {
+    let item = item_of(candidate)
+    let .Some(code) = item.code else { return .None }
+    if !is_complete_item(item) { return .None }
+    if !(candidate is .Task(own) && own.after_contract) { return .Some([code.clone()]) }
+    for other in candidates {
+        let contract = item_of(other)
+        if !(contract.kind is .Contract) || contract.task != item.task || contract.worktree != item.worktree { continue }
+        let .Some(first) = contract.code else { return .None }
+        return if is_complete_item(contract) { .Some([first.clone(), code.clone()]) } else { .None }
+    }
+    .None
+}
+
+priv fn survey_trees(root: str, wanted: [str]) -> TreeSurvey needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let out = TreeSurvey {}
+    let repository = repository_directory(root)
+    for path in listed_worktrees(root)? {
+        if base_name(path, "").starts_with(BASE_WORKTREE_PREFIX) || repository_directory(path) != repository { continue }
+        if surveyed_tree(path, mut out.warnings)? is .Some(tree) { out.trees.push(tree.clone()) }
+    }
+    let listing = read_proposals(root)?
+    out.warnings.append_move(listing.warnings.clone())
+    let proposed = wanted.to_vec()
+    for proposal in listing.proposals { proposed.push(proposal.task.clone()) }
+    for holding in holdings_of(out.trees, proposed, mut out.warnings)? {
+        let tree = out.trees[holding.tree]
+        let state = TaskState { root: tree.root.clone(), config: tree.config.clone(), project_packs: tree.project_packs.clone(), stored: holding.stored.clone() }
+        let holder = try real_path(tree.root)
+        let proposals = proposals_of(listing.proposals, holding.stored.task.contract.id)
+        out.held.push(HeldTask { state, holder: if holder is .Ok(own) { own.clone() } else { tree.root.clone() }, proposals })
+    }
+    out
+}
+
+/// `loadWorktree`: what the working tree `root` holds, or `.None` without ari's files or when they cannot be read.
+priv fn surveyed_tree(root: str, mut warnings: Vec<str>) -> Option<SurveyedTree> needs { Store, clikit.Sys } fails { clikit.Fault } {
+    if !exists_at(join_path(root, ARI_DIRECTORY)) { return .None }
+    match (try loaded_tree(root, mut warnings)) {
+        .Ok(tree) => .Some(tree.clone()),
+        .Err(f) => {
+            if !is_read_failure(f) { fail f }
+            warnings.push("Skipped the worktree at $root: ${f.message}")
+            .None
+        },
+    }
+}
+
+priv fn loaded_tree(root: str, mut warnings: Vec<str>) -> SurveyedTree needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let project_packs = list_project_packs(root)?
+    let trust: Option<TrustStatus> = if trusted_by_environment() { .None } else { .Some(trust_status(root, config)?) }
+    let copies = task_copies(root, config, mut warnings)?
+    let pointer = held_pointer(root, state_directory(root)?, mut warnings)?
+    SurveyedTree { root: root.clone(), config, project_packs, pointer, copies, trust }
+}
+
+/// `readCopies`: the tasks of a working tree. One that cannot be read is worth a warning only while it is held.
+priv fn task_copies(root: str, config: AriConfig, mut warnings: Vec<str>) -> Vec<StoredTask> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<StoredTask> = []
+    for id in task_ids(root)? {
+        match (try read_task(root, id, config)) {
+            .Ok(stored) => { out.push(stored.clone()) },
+            .Err(f) => {
+                if !is_exit(f) { fail f }
+                let status = status_of_record(root, id)?
+                if status == .Some(.Active) || status == .Some(.Blocked) { warnings.push("Task \"$id\" in $root cannot be listed: ${f.message}") }
+            },
+        }
+    }
+    out
+}
+
+/// `recordStatus`.
+priv fn status_of_record(root: str, id: str) -> Option<TaskStatus> needs { std.sys.Fs } fails { clikit.Fault } {
+    match (try read_task_record(root, id)) {
+        .Ok(record) => .Some(record.status),
+        .Err(f) => if is_read_failure(f) { .None } else { fail f },
+    }
+}
+
+/// `readPointer` of inbox.ts.
+priv fn held_pointer(root: str, state: str, mut warnings: Vec<str>) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    match (try read_active(state)) {
+        .Ok(pointer) => if pointer is .Some(own) { .Some(own.task.clone()) } else { .None },
+        .Err(f) => {
+            if !is_exit(f) { fail f }
+            warnings.push("The active task pointer of the worktree at $root cannot be read: ${f.message}")
+            .None
+        },
+    }
+}
+
+/// `holdings`: one working tree for each task that is held, changed after it was done or in `proposed`. A pointer
+/// counts before a copy that says the same, and a pointer to what cannot be read keeps the task from the others.
+priv fn holdings_of(trees: [SurveyedTree], proposed: [str], mut warnings: Vec<str>) -> Vec<Holding> needs { std.sys.Fs } fails { clikit.Fault } {
+    let taken: Vec<str> = []
+    let out: Vec<Holding> = []
+    for i in 0..trees.len() {
+        let tree = trees[i]
+        let .Some(id) = tree.pointer else { continue }
+        if taken.contains(id) { continue }
+        let copy = tree.copies.find({ own => own.task.contract.id == id })
+        if copy is .Some(stored) {
+            if !is_occupying(stored.task) { continue }
+            taken.push(id.clone())
+            out.push(Holding { tree: i, stored: stored.clone() })
+            continue
+        }
+        let status = status_of_record(tree.root, id)?
+        if status is .Some(own) && !(own is .Active || own is .Blocked) { continue }
+        taken.push(id.clone())
+        if status.is_none() { warnings.push("Task \"$id\" is held by the worktree at ${tree.root}, where it cannot be read") }
+    }
+    for rule in HOLDER_RULES {
+        for i in 0..trees.len() {
+            for stored in trees[i].copies {
+                let id = stored.task.contract.id
+                if taken.contains(id) || !holds_by(rule, stored, proposed) { continue }
+                taken.push(id.clone())
+                out.push(Holding { tree: i, stored: stored.clone() })
+            }
+        }
+    }
+    out
+}
+
+/// Why a working tree without a pointer holds a task, the strongest first.
+@derive(Copy)
+priv enum HolderRule {
+    Occupied,
+    ChangedAfterDone,
+    Proposed,
+}
+
+priv const HOLDER_RULES: [HolderRule; 3] = [.Occupied, .ChangedAfterDone, .Proposed]
+
+priv fn holds_by(rule: HolderRule, stored: StoredTask, proposed: [str]) -> bool {
+    match rule {
+        .Occupied => is_occupying(stored.task),
+        .ChangedAfterDone => stored.task.record.status is .Done && contract_drifted(stored),
+        .Proposed => proposed.any({ id => id == stored.task.contract.id }),
+    }
+}
+
+/// `trustCandidates`: the commands that nobody trusts yet, once for all working trees that have the same.
+priv fn trust_candidates(trees: [SurveyedTree]) -> Vec<TrustCandidate> {
+    let needs: Vec<(TrustStatus, Vec<str>)> = []
+    for tree in trees {
+        let .Some(status) = tree.trust else { continue }
+        if !needs_trust(status) { continue }
+        let known: Option<u64> = .None
+        for i in 0..needs.len() { if needs[i].0.sha256 == status.sha256 { known = .Some(i) } }
+        if known is .Some(i) { needs[i].1.push(tree.root.clone()) } else { needs.push((status.clone(), [tree.root.clone()])) }
+    }
+    needs.sort_by { a, b => utf16_cmp(a.0.sha256, b.0.sha256) }
+    let out: Vec<TrustCandidate> = []
+    for (status, worktrees) in needs {
+        let lines: Vec<str> = [trust_line(status)]
+        for command in status.commands { lines.append_move(trusted_command_lines(command)) }
+        lines.push("used in ${std.text.join(worktrees, ", ")}")
+        let view = js_object([("configSha256", clikit.str_json(status.sha256)), ("kind", clikit.str_json(name_of(ITEM_KINDS, .Config))), ("v", count_json(VIEW_VERSION))])
+        out.push(TrustCandidate { item: InboxItem { kind: .Config, worktree: worktrees[0].clone(), code: .Some(item_code(view)), lines }, status: status.clone(), worktrees: worktrees.clone() })
+    }
+    out
+}
+
+/// `trustLine`.
+priv fn trust_line(status: TrustStatus) -> str {
+    if status.state is .Changed { CHANGED_COMMANDS_LINE } else { UNTRUSTED_LINE }
+}
+
+/// `commandLines`.
+priv fn trusted_command_lines(command: TrustedCommand) -> Vec<str> {
+    let out: Vec<str> = ["${command.source}: ${command.command}"]
+    if command.model is .Some(model) { out.push("  model: $model") }
+    if command.environment is .Some(environment) { out.push("  environment: $environment") }
+    out
+}

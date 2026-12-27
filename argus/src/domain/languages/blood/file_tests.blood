@@ -1,0 +1,106 @@
+namespace argus
+
+/// The targets of the Blood source `source`, a line each: what it is, its lines and its calls.
+priv fn blood_target_lines(source: str) -> Vec<str> needs { NativeTrees } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for t in parse_blood_file("src/a.blood", source.clone())?.file.targets { out.push("${t.id} ${t.line}-${t.end_line} [${std.text.join(t.calls, " ")}]") }
+    out
+}
+
+/// The target of `source` whose id is `id`.
+priv fn blood_target_of(source: str, id: str) -> SourceTarget needs { NativeTrees } fails { clikit.Fault, std.NotFound } {
+    for t in parse_blood_file("src/a.blood", source.clone())?.file.targets { if t.id == id { return t.clone() } }
+    fail std.NotFound {}
+}
+
+test "blood: functions, types, capabilities, tests and the file are targets, constants are none" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let lines = blood_target_lines("""
+namespace zoo
+
+const LIMIT: u64 = 3
+type Name = str
+bundle Host = { Files, std.sys.Env }
+
+@derive(Copy)
+pub struct Fox { age: u64 }
+priv linear enum Den { Empty, Taken { by: Fox } }
+fn Fox.older(f: Fox) -> u64 { std.num.min(f.age + 1, LIMIT) }
+pub service Files { fn read(path: str) -> str fails { Lost } }
+layer Files.Live(root: str): Files needs { std.sys.Fs } {
+    let seen = root.len()
+    fn read(path: str) -> str fails { Lost } { open(root, path)?.text() }
+}
+trait Named { fn name(self: Self) -> str }
+impl Named for Fox { fn name(self: Self) -> str = "fox" }
+test "a fox grows older" { assert Fox { age: 1 }.older() == 2 }
+
+namespace zoo.night
+fn wake() { zoo.feed(.All) { fox => fox.run() } }
+""")?
+        assert line_difference(lines, [
+            "classes:src/a.blood:zoo.Fox 7-8 []",
+            "classes:src/a.blood:zoo.Den 9-9 []",
+            "methods:src/a.blood:Fox.older 10-10 [std.num.min]",
+            "classes:src/a.blood:zoo.Files 11-11 []",
+            "methods:src/a.blood:Files.read 11-11 []",
+            "classes:src/a.blood:zoo.Files.Live 12-15 [root.len open]",
+            "methods:src/a.blood:Files.Live.read 14-14 [open]",
+            "classes:src/a.blood:zoo.Named 16-16 []",
+            "methods:src/a.blood:Named.name 16-16 []",
+            "methods:src/a.blood:Named for Fox.name 17-17 []",
+            "tests:src/a.blood:zoo.a fox grows older 18-18 [Fox { age: 1 }.older]",
+            "methods:src/a.blood:zoo.night.wake 21-21 [zoo.feed fox.run]",
+            "files:src/a.blood 1-21 []",
+        ]) == ""
+    }
+}
+
+test "blood: a target has the comments that touch it, and its attributes are part of it" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = """
+// The licence of the file.
+
+namespace zoo // not a comment of what follows
+/// A fox.
+// It is red.
+@derive(Copy)
+struct Fox {
+    /// In years.
+    age: u64
+}
+// Alone.
+
+layer Files.Live: Files {
+    /// Reads.
+    fn read(path: str) -> str { path } // done
+}
+"""
+        let fox = blood_target_of(source, "classes:src/a.blood:zoo.Fox")?
+        assert fox.source == "@derive(Copy)\nstruct Fox {\n    /// In years.\n    age: u64\n}"
+        assert fox.leading_comments == .Some("/// A fox.\n// It is red.")
+        assert fox.comments == "/// A fox.\n// It is red.\n/// In years."
+        let layer = blood_target_of(source, "classes:src/a.blood:zoo.Files.Live")?
+        assert layer.leading_comments == .Some("")
+        let read = blood_target_of(source, "methods:src/a.blood:Files.Live.read")?
+        assert read.source == "    fn read(path: str) -> str { path }"
+        assert read.leading_comments == .Some("    /// Reads.")
+    }
+}
+
+test "blood: two declarations of one name are two targets" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let lines = blood_target_lines("namespace zoo\nfn f() {}\nfn f() {}\ntest \"t\" {}\ntest \"t\" {}\n")?
+        assert lines[0..4] == ["methods:src/a.blood:zoo.f 2-2 []", "methods:src/a.blood:zoo.f#2 3-3 []", "tests:src/a.blood:zoo.t 4-4 []", "tests:src/a.blood:zoo.t#2 5-5 []"]
+    }
+}
+
+test "blood: a manifest and an empty file are only files, and a broken one names the place" {
+    provide { NativeTrees.Live, TreeSitter } {
+        assert blood_target_lines("Package { name: \"zoo\" }\n")? == ["files:src/a.blood 1-2 []"]
+        assert blood_target_lines("")? == ["files:src/a.blood 1-1 []"]
+        let f = refused(try parse_blood_file("src/a.blood", "namespace zoo\nfn f( {\n"))
+        assert f.tag == SYNTAX_ERROR_TAG
+        assert f.message.contains("src/a.blood:2")
+    }
+}

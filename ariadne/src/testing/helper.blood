@@ -26,7 +26,8 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `snapshots <root> <task> <design> <rounds>` changes a design of a task and saves it, again and again.
 /// - `pipe` tells how a program ends that gets SIGPIPE.
 /// - `terminal` does what only a person at a terminal may do.
-/// - `agent <directory> <case>` runs the stand-in for an agent that `<case>` describes.
+/// - `agent <directory> <case>` runs the stand-in for an agent that `<case>` describes, and `agent-without-time`
+///   does so while no limit of time is ever over.
 /// - `environment` prints every variable that it got as JSON, sorted, and `passed` those that ari would
 ///   pass on.
 /// - `clean <directory>` holds everything that ari cleans up, and waits.
@@ -37,6 +38,7 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `regression <root> <base> <command>` evaluates the regression gate of one check and prints its summary.
 /// - `trust <act> <root>` asks a person whether they trust the commands of a checkout; `help_with_trust`
 ///   has the acts.
+/// - `loop-ari <time> <act> ..` is what an agent of a story calls instead of `ari`; `stand_in_ari` has the acts.
 /// - `presence <act> <word>` asks for the presence of a person; `help_with_presence` has the acts.
 pub fn run_helper(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, std.sys.Net } {
     finished(try help(args), false)
@@ -57,7 +59,7 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, 
         "entry" => std.sys.Stdio.eprintln(running_entry()?),
         "refresh" => {
             require_own_home(user_home()?)?
-            std.sys.Stdio.eprintln(name_of(REFRESH_OUTCOMES, refresh_when_stale_as(self_argv(args[1..])?)?))
+            std.sys.Stdio.eprintln(name_of(REFRESH_OUTCOMES, refresh_when_stale_as(.Some(self_argv(args[1..])?))?))
         },
         "own-refresh" => {
             require_own_home(user_home()?)?
@@ -100,6 +102,9 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, 
             std.sys.Stdio.eprintln("allowed")
         },
         "agent" => std.sys.Stdio.eprintln(run_agent_case(parse_js_loosely(args[2]) ?? std.json.Value.Null, args[1])?),
+        "agent-without-time" => provide { StillClock(std.sys.Clock.now()) } {
+            std.sys.Stdio.eprintln(run_agent_case(parse_js_loosely(args[2]) ?? std.json.Value.Null, args[1])?)
+        },
         "environment" => std.sys.Stdio.write_out(std.bytes.of_str(environment_line())) ?? (),
         "passed" => std.sys.Stdio.eprintln(compact_json(texts_json(own_environment().map({ v => "${v.0}=${v.1}" })))),
         "clean" => clean_up_after(args[1])?,
@@ -115,6 +120,7 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, 
             require_own_home(clikit.Sys.cwd() ?? "")?
             return help_with_presence(args[1..])?
         },
+        "loop-ari" => stand_in_ari(args[1..])?,
         "run-race" => race_for_run(args[1], args[2], args[3], std.num.parse_u64(args[4]) ?? 0)?,
         "limited" => std.sys.Stdio.write_out(std.bytes.of_str(limited_line(run_limited(args[1], args[3..], std.num.parse_f64(args[2]) ?? 0.0)?))) ?? (),
         "regression" => judge_regression(args[1], args[2], args[3])?,

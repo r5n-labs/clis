@@ -4,11 +4,20 @@ namespace ariadne
 priv fn ends_soon(path: str) -> bool needs { std.sys.Fs, std.sys.Clock, Groups } {
     let pid: i64 = std.num.parse_i64(js_trimmed(std.sys.Fs.read_text(path) ?? "")) ?? 0
     if pid <= 1 { return false }
-    for _ in 0..200 {
+    for _ in 0..LOOKS_FOR_FILE {
         if !process_alive(pid) { return true }
         std.sys.Clock.sleep(std.time.millis(10))
     }
     false
+}
+
+/// Sleeps for longer than a test may take, so a test that waits for its end fails.
+priv const LONG_SLEEP: str = "sleep 600"
+
+/// Hears no wait that is as long as the one for a signal that ari shares with a program.
+priv layer Interrupts.Impatient: Interrupts needs { Interrupts } {
+    fn wait(limit_ns: u64) -> Option<Interruption> { if limit_ns >= SIGNAL_GRACE_NS { .Some(.Late) } else { Interrupts.wait(limit_ns) } }
+    fn hears_signals() -> bool { Interrupts.hears_signals() }
 }
 
 priv fn shell(script: str, dir: str) -> Program {
@@ -96,18 +105,16 @@ test "child: a program that takes too long is killed, with its whole session whe
     provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-late")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let began = std.sys.Clock.now()
-        let p = shell("trap '' TERM; echo early; sleep 30 & echo $$! >pid; wait", t.path())
+        let p = shell("trap '' TERM; echo early; $LONG_SLEEP & echo $$! >pid; wait", t.path())
         p.apart = true
         p.limit_ms = 300
         let ran = run_program(p)?
         assert ran.timed_out && ran.exit is .Signal { number: 9 }
         assert decoded(ran.stdout.view_of()) == "early\n"
         assert ends_soon(std.path.join(t.path(), "pid"))
-        let alone = shell("exec sleep 30", "")
+        let alone = shell("exec $LONG_SLEEP", "")
         alone.limit_ms = 200
         assert run_program(alone)?.timed_out
-        assert std.sys.Clock.now() - began < 10_000_000_000
     }
 }
 
@@ -116,14 +123,12 @@ test "child: a command leaves nothing running, whatever it did with its output" 
         let t = std.r#test.TempDir.with_prefix("ariadne-left")?
         defer std.r#test.TempDir.close_quiet(move t)
         let pid = std.path.join(t.path(), "pid")
-        let began = std.sys.Clock.now()
-        for script in ["sleep 30 & echo $$! >pid; echo out", "sleep 30 >/dev/null 2>&1 & echo $$! >pid; echo out"] {
+        for script in ["$LONG_SLEEP & echo $$! >pid; echo out", "$LONG_SLEEP >/dev/null 2>&1 & echo $$! >pid; echo out"] {
             let o = run_command(script, t.path(), 20.0)?
             assert o.exit_code == .Some(0) && !o.timed_out && o.output_tail == "out"
             assert ends_soon(pid)
         }
-        assert std.sys.Clock.now() - began < 10_000_000_000
-        let p = shell("sleep 30 >/dev/null 2>&1 & echo $$! >pid", t.path())
+        let p = shell("$LONG_SLEEP >/dev/null 2>&1 & echo $$! >pid", t.path())
         p.apart = true
         assert exit_number(run_program(p)?.exit) == 0
         assert ends_soon(pid)
@@ -162,11 +167,10 @@ test "wait: a signal ends the wait for a child, and the child has ended before t
         let t = std.r#test.TempDir.with_prefix("ariadne-signal")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = t.path().clone()
-        let began = std.sys.Clock.now()
         let signals: [i32; 3] = [std.os.SIGHUP, std.os.SIGINT, std.os.SIGTERM]
         for sig in signals {
             provide { Interrupts.Live } {
-                let f = refused(try run_program(shell(signalling(sig, "exec sleep 30"), dir)))
+                let f = refused(try run_program(shell(signalling(sig, "exec $LONG_SLEEP"), dir)))
                 assert f.tag == clikit.SIGNAL_TAG && f.code.to_i64() == 128 + sig.to_i64()
                 assert !process_alive(std.num.parse_i64(js_trimmed(std.sys.Fs.read_text(std.path.join(dir, "pid"))?))?)
                 assert is_interruption(refused(try run_program(shell("touch after", dir))))
@@ -177,23 +181,20 @@ test "wait: a signal ends the wait for a child, and the child has ended before t
             }
         }
         assert !std.sys.Fs.exists(std.path.join(dir, "after"))? && std.sys.Fs.exists(std.path.join(dir, "cleaned"))?
-        assert std.sys.Clock.now() - began < 10_000_000_000
     }
 }
 
-test "wait: a signal kills a command that is deaf to it, and what it started" {
+test "wait: a signal kills a command and what it started without telling them first" {
     provide { std.sys.Host, Groups.Live } {
         let t = std.r#test.TempDir.with_prefix("ariadne-deaf")?
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Interrupts.Live } {
-            let began = std.sys.Clock.now()
-            let script = "trap '' HUP INT TERM; sleep 30 & echo $$! >pid; kill -TERM ${std.sys.Process.pid()}; wait"
+            let script = "trap '' HUP INT; trap ': >told' TERM; (trap '' TERM; exec $LONG_SLEEP) & echo $$! >pid; kill -TERM ${std.sys.Process.pid()}; while :; do wait; done"
             assert refused(try run_command(script, t.path(), 60.0)).code == 143
-            assert ends_soon(std.path.join(t.path(), "pid"))
-            assert std.sys.Clock.now() - began < 2_000_000_000
+            assert ends_soon(std.path.join(t.path(), "pid")) && !exists_at(std.path.join(t.path(), "told"))
         }
         provide { Interrupts.Live } {
-            let deaf = shell("trap '' HUP INT TERM; sleep 30 & echo $$! >pid; kill -TERM ${std.sys.Process.pid()}; wait", t.path())
+            let deaf = shell("trap '' HUP INT TERM; $LONG_SLEEP & echo $$! >pid; kill -TERM ${std.sys.Process.pid()}; wait", t.path())
             deaf.apart = true
             assert refused(try run_program(deaf)).code == 143
             assert ends_soon(std.path.join(t.path(), "pid"))
@@ -207,7 +208,7 @@ test "wait: a child has time to clean up after a signal, and what it leaves is k
         defer std.r#test.TempDir.close_quiet(move t)
         for apart in [false, true] {
             provide { Interrupts.Live } {
-                let script = "trap 'sleep 0.1; echo bye >bye; exit 3' TERM; (trap '' TERM; exec sleep 30) & echo $$! >pid; kill -TERM ${std.sys.Process.pid()}; wait"
+                let script = "trap 'sleep 0.1; echo bye >bye; exit 3' TERM; (trap '' TERM; exec $LONG_SLEEP) & echo $$! >pid; kill -TERM ${std.sys.Process.pid()}; wait"
                 let p = shell(if apart { script } else { "trap 'sleep 0.1; echo bye >bye; exit 3' TERM; kill -TERM ${std.sys.Process.pid()}; while :; do sleep 0.02; done" }, t.path())
                 p.apart = apart
                 assert refused(try run_program(p)).code == 143
@@ -227,12 +228,12 @@ test "wait: a child that ends by the signal first does not hide it" {
             assert f.code == 130 && is_interruption(f)
         }
         provide { Interrupts.Live } {
-            let began = std.sys.Clock.now()
-            assert exit_number(run_program(shell("exit 1", ""))?.exit) == 1
             let apart = shell("exit 130", "")
             apart.apart = true
-            assert exit_number(run_program(apart)?.exit) == 130
-            assert std.sys.Clock.now() - began < 1_500_000_000
+            provide { Interrupts.Impatient } {
+                assert exit_number(run_program(shell("exit 1", ""))?.exit) == 1
+                assert exit_number(run_program(apart)?.exit) == 130
+            }
         }
         provide { Interrupts.Unheard } { assert exit_number(run_program(shell("exit 130", ""))?.exit) == 130 }
     }

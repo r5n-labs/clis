@@ -17,7 +17,7 @@ priv fn browse_entries(mut s: BrowseSession) needs { Browsing } fails { clikit.F
         choices.push(browse_choice("Back", "", false))
         let .Some(at) = picked_at("Knowledge entries", choices, 0)? else { return }
         if at == entries.len() + 1 { return }
-        if at == 0 { browse_filters(mut s)? } else { browse_entry(s, entries[at - 1].id)? }
+        if at == 0 { browse_filters(mut s)? } else { browse_entry(mut s, entries[at - 1].id)? }
     }
 }
 
@@ -44,7 +44,7 @@ priv fn browse_search(mut s: BrowseSession) needs { Browsing } fails { clikit.Fa
         choices.push(browse_choice("Back", "", false))
         let .Some(at) = picked_at("Matches for \"$query\"", choices, 0)? else { return }
         if at == matches.len() { return }
-        browse_entry(s, matches[at].entry.id)?
+        browse_entry(mut s, matches[at].entry.id)?
     }
 }
 
@@ -53,7 +53,7 @@ priv fn searched_entries(s: BrowseSession, query: str) -> Vec<KnowledgeMatch> ne
 }
 
 /// `entryView`: the entry `id` in full, and what a person can do with it.
-priv fn browse_entry(s: BrowseSession, id: str) needs { Browsing } fails { clikit.Fault } {
+priv fn browse_entry(mut s: BrowseSession, id: str) needs { Browsing } fails { clikit.Fault } {
     while true {
         let .Some((view, known)) = guarded(try viewed_entry(s, id))? else { return }
         let entry = view.entry.clone()
@@ -71,7 +71,7 @@ priv fn browse_entry(s: BrowseSession, id: str) needs { Browsing } fails { cliki
             .Unarchive => {
                 if guarded(try restore_knowledge(s.root, s.local, entry.id))? is .Some(done) { say(visible_text(render_unarchived(done))) }
             },
-            .OpenTask(task) => browse_task(task)?,
+            .OpenTask(task) => browse_task(mut s, task)?,
         }
     }
 }
@@ -113,7 +113,7 @@ priv fn browse_filters(mut s: BrowseSession) needs { Browsing } fails { clikit.F
             0 => choose_kinds(mut s)?,
             1 => choose_status(mut s)?,
             2 => choose_tier(mut s)?,
-            3 => browse_tasks()?,
+            3 => choose_task(mut s)?,
             4 => choose_paths(mut s)?,
             5 => {
                 s.filter = EntryFilter {}
@@ -149,6 +149,19 @@ priv fn choose_tier(mut s: BrowseSession) needs { Browsing } fails { clikit.Faul
     let initial: u64 = 0
     for i in 0..tiers.len() { if tiers[i] == s.filter.tier { initial = i } }
     if picked_at("Tier to show", choices, initial)? is .Some(at) { s.filter.tier = tiers[at] }
+}
+
+priv fn choose_task(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
+    let .Some(listing) = guarded(try task_notes_listing(s.root))? else { return }
+    let choices: Vec<clikit.Choice> = [browse_choice("Any task", "", false)]
+    let initial: u64 = 0
+    for row in listing.tasks {
+        let contract = row.task.contract
+        if s.filter.task == .Some(contract.id.clone()) { initial = choices.len() }
+        choices.push(browse_choice(contract.id, "${name_of(TASK_STATUSES, row.task.record.status)}, ${contract.title}", false))
+    }
+    let .Some(at) = picked_at("Entries from task", choices, initial)? else { return }
+    s.filter.task = if at == 0 { .None } else { .Some(listing.tasks[at - 1].task.contract.id.clone()) }
 }
 
 priv fn choose_paths(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {

@@ -1,0 +1,250 @@
+namespace argus
+
+/// The place of the expression that every name of a pattern is, the first of each file.
+priv const BLOOD_PATTERN: u32 = 0
+
+/// The expressions and local names of a file while they are read. A node is read once.
+priv struct BloodReader {
+    symbols: BloodSymbols
+    places: Map<str, u32>
+    known: Map<SyntaxNode, u32>
+    values: Vec<(u64, SyntaxNode)>
+}
+
+/// What the file uses, in the order of its source.
+priv fn blood_uses(t: SyntaxTree, groups: NodeGroups) -> BloodSymbols {
+    let r = BloodReader { symbols: BloodSymbols { expressions: [.Unknown], starts: [0] }, places: Map.new(), known: Map.new(), values: [] }
+    for n in grouped_nodes(groups, "uses") {
+        match node_kind(t, n) {
+            "parameter" | "closure_parameter" => bind_blood_name(mut r, t, n, node_end(t, n), blood_scope_end(t, n), .None),
+            "let_member" | "loop_state" => bind_blood_name(mut r, t, n, node_end(t, n), blood_scope_end(t, n), child_by_field(t, n, "value")),
+            "block_params" => bind_blood_block(mut r, t, n),
+            "let_statement" => bind_blood_let(mut r, t, groups, n),
+            "for_expr" | "comprehension" | "match_arm" | "catch_arm" => bind_blood_pattern(mut r, t, groups, n, child_by_field(t, n, "pattern"), node_end(t, n)),
+            "binary_expr" => {
+                if is_blood_pattern_test(t, n) { bind_blood_pattern(mut r, t, groups, n, child_by_field(t, n, "right"), std.u64.MAX) }
+            },
+            "type_path" => {
+                let name = blood_name_place(mut r, blood_path_name(t, n))
+                push_blood_expression(mut r, .Type(name), node_start(t, n))
+            },
+            _ => {
+                let _ = blood_expression(mut r, t, n)
+            },
+        }
+    }
+    for i in 0..r.values.len() {
+        let (binding, n) = r.values[i]
+        r.symbols.bindings[binding].value = known_blood_value(r, t, n)
+    }
+    let BloodReader { symbols, .. } = move r
+    symbols
+}
+
+priv fn blood_name_place(mut r: BloodReader, move name: str) -> u32 {
+    if r.places.lookup(name) is .Some(known) { return known }
+    let place = r.symbols.names.len().to_u32()
+    r.places.insert(name.clone(), place)
+    r.symbols.names.push(move name)
+    place
+}
+
+priv fn push_blood_expression(mut r: BloodReader, e: BloodExpression, start: u64) -> u32 {
+    let place = r.symbols.expressions.len().to_u32()
+    r.symbols.expressions.push(e)
+    r.symbols.starts.push(start.to_u32())
+    place
+}
+
+/// The place of the expression that `n` is. A chain of members and calls is read from its first name
+/// on, however long it is.
+priv fn blood_expression(mut r: BloodReader, t: SyntaxTree, n: SyntaxNode) -> u32 {
+    let chain: Vec<SyntaxNode> = []
+    let at = n
+    let last: Option<u32> = .None
+    while last.is_none() {
+        if r.known.lookup(at) is .Some(known) {
+            last = .Some(known)
+            break
+        }
+        chain.push(at)
+        let .Some(inner) = blood_chain_start(t, at) else {
+            last = .Some(blood_chain_base(mut r, t, at))
+            break
+        }
+        at = inner
+    }
+    let place: u32 = last ?? 0
+    while chain.try_pop() is .Some(node) {
+        place = blood_chain_link(mut r, t, node, place)
+        r.known.insert(node, place)
+    }
+    place
+}
+
+/// The part of the expression `n` that comes before its last member, call or body.
+priv fn blood_chain_start(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    match node_kind(t, n) {
+        "member_expr" | "applied_member_expr" => child_by_field(t, n, "object"),
+        "call_expr" | "generic_call_expr" | "call_block_expr" => child_by_field(t, n, "function"),
+        "construct_expr" => {
+            let .Some(first) = first_blood_code(t, n) else { return .None }
+            if node_kind(t, first) == "field_initializer" { .None } else { .Some(first) }
+        },
+        "question_expr" | "primary" | "applied_head" => first_blood_code(t, n),
+        _ => .None,
+    }
+}
+
+/// The first named child of `n` that is no comment.
+priv fn first_blood_code(t: SyntaxTree, n: SyntaxNode) -> Option<SyntaxNode> {
+    for child in named_child_nodes(t, n) {
+        if !is_blood_comment(t, child) { return .Some(child) }
+    }
+    .None
+}
+
+/// The expression at the start of a chain: a dotted name, `self`, or nothing that can be followed.
+priv fn blood_chain_base(mut r: BloodReader, t: SyntaxTree, n: SyntaxNode) -> u32 {
+    let start = node_start(t, n)
+    match node_kind(t, n) {
+        "path" => {
+            let place: Option<u32> = .None
+            for segment in named_child_nodes(t, n) {
+                if is_blood_comment(t, segment) { continue }
+                let name = blood_name_place(mut r, node_text(t, segment).to_owned())
+                let e: BloodExpression = if place is .Some(of) { .Member { of, name } } else { .Name(name) }
+                place = .Some(push_blood_expression(mut r, e, start))
+            }
+            place ?? push_blood_expression(mut r, .Unknown, start)
+        },
+        "self" | "self_type" => {
+            let name = blood_name_place(mut r, node_text(t, n).to_owned())
+            push_blood_expression(mut r, .Name(name), start)
+        },
+        _ => push_blood_expression(mut r, .Unknown, start),
+    }
+}
+
+/// The expression `n`, whose start is the expression `of`.
+priv fn blood_chain_link(mut r: BloodReader, t: SyntaxTree, n: SyntaxNode, of: u32) -> u32 {
+    let start = node_start(t, n)
+    match node_kind(t, n) {
+        "member_expr" | "applied_member_expr" => {
+            let .Some(property) = child_by_field(t, n, "property") else { return of }
+            let name = blood_name_place(mut r, node_text(t, property).to_owned())
+            push_blood_expression(mut r, .Member { of, name }, start)
+        },
+        "call_expr" | "generic_call_expr" => push_blood_expression(mut r, .Call(of), start),
+        "call_block_expr" => {
+            let is_called = if child_by_field(t, n, "function") is .Some(callee) { is_blood_call(node_kind(t, callee)) } else { false }
+            if is_called { of } else { push_blood_expression(mut r, .Call(of), start) }
+        },
+        "construct_expr" => push_blood_expression(mut r, .Made(of), start),
+        _ => of,
+    }
+}
+
+/// The expression that gives the value `n`, when it was read: behind `move` and `?`, and before `catch`
+/// or `??`, which keep the type.
+priv fn known_blood_value(r: BloodReader, t: SyntaxTree, n: SyntaxNode) -> Option<u32> {
+    loop (at: SyntaxNode = n) {
+        if r.known.lookup(at) is .Some(known) { break .Some(known) }
+        let inner: Option<SyntaxNode> = match node_kind(t, at) {
+            "primary" | "question_expr" => first_blood_code(t, at),
+            "unary_expr" => if node_text(t, at).starts_with("move") { first_blood_code(t, at) } else { .None },
+            "catch_expr" => child_by_field(t, at, "value"),
+            _ => .None,
+        }
+        let .Some(next) = inner else { break .None }
+        continue(next)
+    }
+}
+
+/// Where a name ends that is declared by the parameter, the state or the member `n`: with what its
+/// list belongs to.
+priv fn blood_scope_end(t: SyntaxTree, n: SyntaxNode) -> u64 {
+    let .Some(list) = node_parent(t, n) else { return node_end(t, n) }
+    if node_kind(t, list) != "parameters" { return node_end(t, list) }
+    node_end(t, node_parent(t, list) ?? list)
+}
+
+/// Binds the name of `n` to the type that it writes, or to that of `value`.
+priv fn bind_blood_name(mut r: BloodReader, t: SyntaxTree, n: SyntaxNode, from: u64, until: u64, value: Option<SyntaxNode>) {
+    let .Some(named) = child_by_field(t, n, "name") else { return }
+    let name = blood_name_place(mut r, node_text(t, named).to_owned())
+    let written = plain_blood_type(t, child_by_field(t, n, "type"))
+    if value is .Some(given) { r.values.push((r.symbols.bindings.len(), given)) }
+    r.symbols.bindings.push(BloodBinding { name, start: node_start(t, n), from, until, written })
+}
+
+/// Binds the parameters of a closure or of a block.
+priv fn bind_blood_block(mut r: BloodReader, t: SyntaxTree, n: SyntaxNode) {
+    let until = node_end(t, node_parent(t, n) ?? n)
+    for child in named_child_nodes(t, n) {
+        if node_field(t, child) == "name" {
+            let name = blood_name_place(mut r, node_text(t, child).to_owned())
+            r.symbols.bindings.push(BloodBinding { name, start: node_start(t, n), from: node_end(t, n), until })
+        } else if node_field(t, child) == "type" && !r.symbols.bindings.is_empty() {
+            let last = r.symbols.bindings.len() - 1
+            r.symbols.bindings[last].written = plain_blood_type(t, .Some(child))
+        }
+    }
+}
+
+/// Binds the names of a `let`, from its end to that of the block around it.
+priv fn bind_blood_let(mut r: BloodReader, t: SyntaxTree, groups: NodeGroups, n: SyntaxNode) {
+    let .Some(pattern) = child_by_field(t, n, "pattern") else { return }
+    let statement = node_parent(t, n) ?? n
+    let until = node_end(t, node_parent(t, statement) ?? statement)
+    let first = r.symbols.bindings.len()
+    bind_blood_names(mut r, t, groups, pattern, node_start(t, n), node_end(t, n), until)
+    if r.symbols.bindings.len() != first + 1 || node_kind(t, pattern) != "primary" { return }
+    r.symbols.bindings[first].written = plain_blood_type(t, child_by_field(t, n, "type"))
+    if child_by_field(t, n, "value") is .Some(value) { r.values.push((first, value)) }
+}
+
+/// Binds the names of `pattern`, a part of `n`, up to `until`. Those of a comprehension come after what
+/// they are for.
+priv fn bind_blood_pattern(mut r: BloodReader, t: SyntaxTree, groups: NodeGroups, n: SyntaxNode, pattern: Option<SyntaxNode>, until: u64) {
+    let .Some(p) = pattern else { return }
+    let from = if node_kind(t, n) == "comprehension" { node_start(t, n) } else { node_end(t, p) }
+    bind_blood_names(mut r, t, groups, p, node_start(t, n), from, until)
+}
+
+/// Binds every name that the pattern `p` gives to a part of a value. Such a name is no use of anything.
+priv fn bind_blood_names(mut r: BloodReader, t: SyntaxTree, groups: NodeGroups, p: SyntaxNode, start: u64, from: u64, until: u64) {
+    for n in grouped_within(groups, t, "uses", p) {
+        if node_kind(t, n) == "construct_expr" {
+            for field in named_child_nodes(t, n) {
+                if node_kind(t, field) != "field_initializer" || child_by_field(t, field, "value").is_some() { continue }
+                let name = blood_name_place(mut r, node_text(t, field).to_owned())
+                r.symbols.bindings.push(BloodBinding { name, start, from, until })
+            }
+        }
+        if node_kind(t, n) != "path" || r.known.contains(n) { continue }
+        let text = node_text(t, n)
+        if !is_blood_local_name(text) { continue }
+        r.known.insert(n, BLOOD_PATTERN)
+        let name = blood_name_place(mut r, text.to_owned())
+        r.symbols.bindings.push(BloodBinding { name, start, from, until })
+    }
+}
+
+/// Whether `text` is one name that starts as those of locals do; one with a capital is a constant or a
+/// type.
+priv fn is_blood_local_name(text: str) -> bool {
+    if text.is_empty() || text.contains(".") { return false }
+    text.byte(0) == '_' || text.byte(0) >= 'a' && text.byte(0) <= 'z'
+}
+
+/// Whether `n` is `value is pattern`.
+priv fn is_blood_pattern_test(t: SyntaxTree, n: SyntaxNode) -> bool {
+    let .Some(left) = child_by_field(t, n, "left") else { return false }
+    let at = node_next_sibling(t, left)
+    while at is .Some(operator) {
+        if !is_blood_comment(t, operator) { return node_kind(t, operator) == "is" }
+        at = node_next_sibling(t, operator)
+    }
+    false
+}

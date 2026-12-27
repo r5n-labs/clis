@@ -1,6 +1,8 @@
 namespace ariadne
 
 priv const SCORE_DECIMALS: u64 = 2
+/// What stands in front of the further lines of a note or an answer.
+priv const FURTHER_MARGIN: str = "      "
 
 /// `renderEntries`: a line for each of `entries`.
 priv fn render_entries(entries: [KnowledgeEntry]) -> str {
@@ -66,4 +68,57 @@ priv fn first_line_of(text: str) -> str {
 
 priv fn listed_or_none(values: Vec<str>) -> str {
     if values.is_empty() { NOTHING_LISTED.clone() } else { std.text.join(values, ", ") }
+}
+
+/// `renderNotesListing`: a line for each task, then for each that cannot be read.
+priv fn render_notes_listing(listing: TaskNotesListing) -> str {
+    let lines: Vec<str> = []
+    for row in listing.tasks {
+        let contract = row.task.contract
+        lines.push("${contract.id}  ${name_of(TASK_STATUSES, row.task.record.status)}  ${counted(row.task.record.notes.len(), "note")} (${unpromoted_notes(row.task.record)} unpromoted), ${counted(row.answers, "answer")}, ${counted_as(row.entries, "entry", "entries")}  ${contract.title}")
+    }
+    for one in listing.invalid { lines.push("${one.id}  unreadable  ${one.problem}") }
+    if lines.is_empty() { return "No tasks yet. Run '$NEW_TASK_COMMAND'" }
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+/// `renderTaskNotes`: everything that a task left behind.
+priv fn render_task_notes(own: TaskNotes) -> str {
+    let (contract, record) = (own.task.contract.clone(), own.task.record.clone())
+    let (notes, answers, entries): (Vec<str>, Vec<str>, Vec<str>) = ([], [], [])
+    for i in 0..record.notes.len() {
+        let note = record.notes[i].clone()
+        let lines = item_lines(note.text)
+        lines[0] = "$ITEM_MARGIN$i ${note.at} ${first_line_of(note.text)}${if note.promoted { " (promoted)" } else { "" }}"
+        notes.append_move(lines)
+    }
+    for one in own.answers {
+        if one.asked_at is .Some(at) { answers.append_move(item_lines("$at asked: ${one.question ?? ""}")) }
+        answers.append_move(item_lines(if one.answered_at is .Some(at) { "$at answered: ${one.answer ?? ""}" } else { "waiting for an answer" }))
+    }
+    for entry in own.entries {
+        let archived = if entry.status is .Archived { " (archived)" } else { "" }
+        entries.push("$ITEM_MARGIN${name_of(KNOWLEDGE_KINDS, entry.kind)} ${entry.id}$archived${entry_marks(entry.id, entry.sources)}: ${first_line_of(entry.text)}")
+    }
+    let lines: Vec<str> = ["${contract.id}: ${contract.title}", "Status: ${name_of(TASK_STATUSES, record.status)}  Pack: ${contract.pack}", "Scope: ${listed_or_none(contract.scope)}"]
+    lines.append_move(titled_lines("Notes", move notes))
+    lines.append_move(titled_lines("Answers", move answers))
+    lines.append_move(titled_lines("Entries from this task", move entries))
+    lines.append_move(["Entries it used: ${listed_or_none(record.knowledge_used)}", "Snapshots in this worktree: ${own.snapshots.len()}; ari memory --snapshots --task ${contract.id} lists them"])
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+/// `text` as an item of a list, its further lines below the first one.
+priv fn item_lines(text: str) -> Vec<str> {
+    let lines = text.split("\n")
+    for i in 0..lines.len() { lines[i] = "${if i == 0 { ITEM_MARGIN } else { FURTHER_MARGIN }}${lines[i]}" }
+    lines
+}
+
+/// `section`: `lines` below `title`, or that there are none.
+priv fn titled_lines(title: str, move lines: Vec<str>) -> Vec<str> {
+    if lines.is_empty() { return ["$title: $NOTHING_LISTED"] }
+    let out: Vec<str> = ["$title:"]
+    out.append_move(lines)
+    out
 }
