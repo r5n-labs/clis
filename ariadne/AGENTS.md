@@ -67,7 +67,8 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
 | `services/setup_check/` | what is wrong with a setup: the checks and their result (`check.blood`), those of a user (`user_probes.blood`) and of a project (`project_probes.blood`), and the few files that they may read (`reader.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`, `doctor_render.blood`) |
-| `commands/install/` | `ari install` in a project (`install.blood`), its questions (`questions.blood`), what `--check` finds different (`drift.blood`), and the texts: the state (`status_text.blood`), the plan (`plan_text.blood`), the result (`report_text.blood`), and how lines fit into the terminal (`look.blood`); `ari install --scope user` (`install_user.blood`) and its texts (`user_report.blood`) |
+| `commands/install/` | `ari install` in a project (`install.blood`), its questions (`questions.blood`), what `--check` finds different (`drift.blood`), and the texts: the state (`status_text.blood`), the plan (`plan_text.blood`), the result (`report_text.blood`), and how lines fit into the terminal (`look.blood`); `ari install --scope user` (`install_user.blood`) and its texts (`user_report.blood`); `--presence` of both commands (`install_presence.blood`) |
+| `commands/uninstall/` | `ari uninstall` for a project and a user (`uninstall.blood`) and its texts (`report.blood`) |
 | `commands/memory/` | `ari note` (`note.blood`), `ari context` (`context.blood`), `ari verify` (`verify.blood`, `verify_render.blood`) and `ari memory` (`memory.blood`): what its options ask for (`modes.blood`), the texts for a person (`render.blood`, `sleep_render.blood`, `import_render.blood`, and `commands/snapshot_render.blood`), and the browser (`browse.blood`, `browse_knowledge.blood`, `browse_tasks.blood`, `browse_format.blood`) |
 | `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/decisions/` | what a person decides about a task and signs: the signed text (`payload.blood`), whether signatures are required (`policy.blood`), the settings of git (`git_signing.blood`), signing and checking (`sign.blood`, `verify_signature.blood`), what a signature backs (`backing.blood`), and what commands call (`recording.blood`, `local_check.blood`) |
@@ -86,8 +87,6 @@ Rules live in `domain/`, which reads at most; files, locks and processes live in
 What the TypeScript Ariadne does and this build does not. Whoever finishes an entry takes it out. The section itself stays: checks of closed tasks look for it.
 
 - The program answers `--help`, `--version` and the commands of `ari_commands()` in `cli/commands.blood`, and refuses every other command. What is in `commands/` for the others is called by its tests.
-- `ari install` refuses `--presence` with `unported`.
-- `ari uninstall` has the parts that remove files, and no plan, no questions and no command.
 
 ## Text
 
@@ -857,6 +856,8 @@ What a person and an installation write below `agents`, `routing` and `review` o
 | the command `install`, `ctx.args` | `install_command_doc()`, `asked_install(options)`, which gives an `InstallRequest` |
 | `runInstall(ctx)` | `run_install(request, version, visual, colours)?` gives a `clikit.Outcome` |
 | `runUserInstall(ctx)`, `renderUserReport(report)` | `run_user_install(request, version, visual, colours)?`, which `run_install` calls for `--scope user`; `render_user_install(report)` |
+| `runUninstall(ctx)`, `renderUninstall(report)` | `run_uninstall(request, version, visual, colours)?`, `render_uninstall(report, colours)` |
+| `allowAgents(output, flags)`, `disallowAgents(output, flags)` | `allow_agents(given, colours)?`, `disallow_agents(given, colours)?`; `given` names every option of the command line, also one that is `false` |
 | `flagAnswers`, `unattendedAnswers`, `needsSetup` | the same names in snake case, in `answers.blood`; `kind_flags` holds the targets that the flags name |
 | `promptAnswers(state, fixed)` | `ask_answers(state, fixed, colours)?` |
 | `executePlan(root, plan, mode, events)` | `execute_plan(root, plan, mode, tell)?` gives an `Execution`; `tell` hears an `ExecutionStep` after each target |

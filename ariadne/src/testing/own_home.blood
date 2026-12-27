@@ -21,7 +21,14 @@ priv fn require_own_home(dir: str) needs { UserPlaces } fails { clikit.Fault } {
 
 /// Fails unless the place that `path` leads to lies in `dir`.
 priv fn require_inside(dir: str, path: str) needs { std.sys.Fs } fails { clikit.Fault } {
-    if !lies_in(canonical_path(dir), canonical_path(path)) { fail outside_fault(dir, path) }
+    require_all_inside(dir, [path.clone()])?
+}
+
+/// `require_inside` for each of `paths`, which reads no directory twice.
+priv fn require_all_inside(dir: str, paths: [str]) needs { std.sys.Fs } fails { clikit.Fault } {
+    let known = KnownPlaces {}
+    let whole = known_place(mut known, dir)
+    for path in paths { if !lies_in(whole, known_place(mut known, path)) { fail outside_fault(dir, path) } }
 }
 
 /// Whether `place` is the directory `whole` or lies in it. Both are followed to their ends.

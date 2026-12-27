@@ -147,6 +147,7 @@ priv const SIGNING_STORY: str = r##"
 ["run-person",[],"--signing"]
 ["person",[null],"--signing"]
 ["person",["No"],"--signing"]
+["person",["No"],"--signing","--run-setup","make all"]
 ["person",["tdd",1,1,"No",null]]
 ["person",["tdd",1,1,"No","No","No"]]
 ["person",["tdd",1,1,"No","Yes","No"]]
@@ -176,6 +177,7 @@ priv const SIGNING_STORY: str = r##"
 ["person",["Yes"],"--signing"]
 ["shell","git config --unset gpg.ssh.program"]
 ["person",["Yes"],"--signing","--agent","claude","--hooks"]
+["person",["No","No"],"--pack","bdd","--agent","claude","--hooks"]
 "##
 
 /// Runs that stop half way: at the first step, in the middle, at the last one and within one that has several files.
@@ -193,6 +195,50 @@ priv const HALF_WAY_STORY: str = r##"
 ["ari","--yes"]
 ["shell","rm -r .git/hooks/pre-push"]
 ["ari","--yes"]
+["put","files/project/lefthook.yml","pre-commit: {}\n"]
+["shell","rm -r .codex; mkdir .codex; chmod 555 .codex"]
+["ari","--yes"]
+["ari","--yes","--json"]
+["shell","chmod 755 .codex"]
+"##
+
+/// A step that cannot be taken behind steps that could, and an installation of which only the settings are gone.
+priv const BLOCKED_STORY: str = r##"
+["shell","git init -q"]
+["put","files/project/.claude/settings.json","{"]
+["ari","--agent","claude,codex","--hooks"]
+["ari","--agent","claude,codex","--hooks","--json"]
+["ari","--agent","claude,codex","--hooks","--dry-run"]
+["remove","files/project/.claude/settings.json"]
+["ari","--yes"]
+["remove","files/project/.ari/config.json"]
+["ari","--agent","claude","--hooks"]
+["remove","files/project/.ari/config.json"]
+["ari","--git-hooks","--json"]
+"##
+
+/// A machine without any agent.
+priv const NO_AGENT_STORY: str = r##"
+["shell","git init -q"]
+["ari","--yes"]
+["ari","--yes","--json"]
+["ari","--yes","--check"]
+["ari","--yes","--git-hooks"]
+["ari","--yes"]
+"##
+
+/// A person whose installation stands in its own way.
+priv const BLOCKED_ANSWERS_STORY: str = r##"
+["shell","git init -q"]
+["put","files/project/.claude/settings.json","{"]
+["person",["tdd","No"],"--agent","claude,codex","--hooks","--dry-run"]
+["person",["tdd","No"],"--agent","claude,codex","--hooks"]
+["remove","files/project/.claude/settings.json"]
+["person",["tdd",3,15,"No","Yes"]]
+["person",[]]
+["shell","rm .git/hooks/pre-push; mkdir -p .git/hooks/pre-push/x"]
+["person",[3,15,"No","Yes"]]
+["person",["No","Yes"],"--agent","claude","--git-hooks"]
 "##
 
 /// A person who takes everything that ari offers, and one who changes their mind.
@@ -341,12 +387,14 @@ priv fn install_answer(ran: Result<clikit.Outcome, clikit.Fault>, json: bool) ->
     }
 }
 
-/// Runs `ari install` with the words `args`.
-priv fn run_install_words(args: [std.json.Value], json: bool, visual: bool) -> clikit.Outcome needs { StoryPlaces } fails { clikit.Fault } {
+/// Runs `ari install` with the words `args`, or with `takes` the command that takes an installation away.
+priv fn run_install_words(takes: bool, args: [std.json.Value], json: bool, visual: bool) -> clikit.Outcome needs { StoryPlaces } fails { clikit.Fault } {
     let words: Vec<str> = []
     for arg in args { words.push(arg.as_str() ?? "") }
-    let call = command_call(install_command_doc(), words, json)?
-    run_install(asked_install(call.options), "0", visual, false)?
+    let call = command_call(if takes { uninstall_command_doc() } else { install_command_doc() }, words, json)?
+    provide { Presence.StandIn } {
+        if takes { run_uninstall(asked_uninstall(call.options), "0", visual, false)? } else { run_install(asked_install(call.options), "0", visual, false)? }
+    }
 }
 
 /// A project with tasks and knowledge, and the way back to them after each change.
@@ -361,7 +409,7 @@ priv fn resumed_story() -> Vec<std.json.Value> fails { std.json.Bad } {
         told(["put", "files/project/.ari/tasks/greeting.json", task_record("greeting", "done", "[]")]), again.clone(), told(["put", "files/project/.ari/tasks/greeting.json", "{"]), again.clone(), told(["remove", "files/project/.ari/tasks/greeting.json"]), again.clone(),
         told(["remove", "files/project/.ari/tasks/greeting.md"]), told(["remove", "files/project/.git/ari/active.json"]),
         told(["put", "files/project/.ari/config.json", "{\"knowledge\":{\"maxBytes\":30,\"maxEntryBytes\":30}}"]), told(["put", "files/project/.ari/knowledge/a.md", "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nBun installs are fast.\n"]), told(["put", "files/project/.ari/knowledge/b.md", "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nBun installs are quick.\n"]), again.clone(),
-        told(["put", ledger.clone(), work.replace("KIND", "pass").replace("PROPOSAL", "{\"sha256\":\"${repeated("9", DIGEST_DIGITS)}\"}")]), again.clone(), told(["ari", "--yes"]), told(["put", ledger.clone(), work.replace("KIND", "supersede").replace("PROPOSAL", "null")]), again.clone(), told(["put", ledger.clone(), "{"]), again.clone(),
+        told(["put", ledger.clone(), work.replace("KIND", "pass").replace("PROPOSAL", "{\"sha256\":\"${repeated("9", DIGEST_DIGITS)}\"}")]), again.clone(), told(["ari", "--yes"]), told(["put", ledger.clone(), work.replace("KIND", "supersede").replace("PROPOSAL", "null")]), again.clone(), told(["put", ledger.clone(), work.replace("KIND", "apply").replace("PROPOSAL", "null")]), again.clone(), told(["put", ledger.clone(), "{"]), again.clone(),
         told(["put", "files/project/.ari/knowledge/b.md", "no entry"]), again.clone(),
     ])
     story
@@ -371,7 +419,8 @@ priv fn resumed_story() -> Vec<std.json.Value> fails { std.json.Bad } {
 priv const INSIDE_RUN: (str, str) = ("ARI_RUN", "run-1")
 
 /// The steps `ari` and `person` of a story: a command line by itself, and one that a person at a terminal answers with
-/// the script `args[0]`. Those that start with `run-` run inside an unattended run.
+/// the script `args[0]`. `take` and `person-take` are the same for taking an installation away. Those that start with
+/// `run-` run inside an unattended run.
 priv fn installing_step(root: str, name: str, args: [std.json.Value]) -> std.json.Value needs { StoryPlaces } fails { clikit.Fault } {
     if name.starts_with("run-") {
         let vars = std.sys.Env.vars()
@@ -381,15 +430,15 @@ priv fn installing_step(root: str, name: str, args: [std.json.Value]) -> std.jso
     }
     require_story_inside(root)?
     let owners: Map<str, u32> = Map.new()
-    let is_person = name == "person"
+    let (is_person, takes) = (name.starts_with("person"), name.ends_with("take"))
     let words = if is_person { args[1..].to_vec() } else { args.to_vec() }
     let json = words.any({ word => word.as_str() == .Some(JSON_FLAG) })
     provide { clikit.Sys.Fixed(join_path(root, TEST_PROJECT), clikit.Sys.euid(), owners), std.sys.Stdio.Capture } {
-        if !is_person { return provide { JsonConsole } { js_object(install_answer(try run_install_words(words, json, false), json)) } }
+        if !is_person { return provide { JsonConsole } { js_object(install_answer(try run_install_words(takes, words, json, false), json)) } }
         let script: Vec<str> = []
         for answer in items_of(args[0]) { script.push(compact_json(answer)) }
         provide { ScriptedSeat(script, root, SEAT_COLUMNS) } {
-            let told = install_answer(try { provide { AtTerminal } { run_install_words(words, json, !json)? } }, json)
+            let told = install_answer(try { provide { AtTerminal } { run_install_words(takes, words, json, !json)? } }, json)
             let seen: Vec<std.json.Value> = []
             for line in SeatControl.lines() { seen.push(parse_js(beside_no_label(line)) ?? .Null) }
             told.push(("seen", js_list(seen)))
@@ -626,6 +675,8 @@ test "installing: a project gets what TypeScript would give it, and a refusal wr
         assert_same_install(mut r, "refused", dir, agent_programs(INSTALLED_AGENTS), written_steps(REFUSED_STORY)?)?
         assert_same_install(mut r, "half way", dir, agent_programs(INSTALLED_AGENTS), written_steps(HALF_WAY_STORY)?)?
         assert_same_install(mut r, "nobody", dir, [], written_steps(WHOLE_STORY)?)?
+        assert_same_install(mut r, "no agent", dir, [], written_steps(NO_AGENT_STORY)?)?
+        assert_same_install(mut r, "blocked", dir, agent_programs(INSTALLED_AGENTS), written_steps(BLOCKED_STORY)?)?
         assert_same_install(mut r, "people", dir, agent_programs(INSTALLED_AGENTS), written_steps(HANDMADE_STORY)?)?
         assert_same_install(mut r, "resumed", dir, agent_programs(INSTALLED_AGENTS), resumed_story()?)?
         close_recording(r)?
@@ -640,6 +691,7 @@ test "installing: a person is asked what TypeScript asks, and nothing is written
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         assert_same_install(mut r, "answered", dir, agent_programs(INSTALLED_AGENTS), written_steps(ANSWERED_STORY)?)?
+        assert_same_install(mut r, "in the way", dir, agent_programs(INSTALLED_AGENTS), written_steps(BLOCKED_ANSWERS_STORY)?)?
         assert_same_install(mut r, "doubled", dir, agent_programs(INSTALLED_AGENTS), written_steps(DOUBLED_STORY)?)?
         assert_same_install(mut r, "trusted", dir, agent_programs(INSTALLED_AGENTS), written_steps(TRUSTED_STORY)?)?
         assert_same_install(mut r, "signing", dir, agent_programs(INSTALLED_AGENTS), written_steps(SIGNING_STORY)?)?

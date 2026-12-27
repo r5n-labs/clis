@@ -84,7 +84,8 @@ function requireStoryInside(root: string): void {
 async function commandActs(root: string): Promise<Record<string, Act>> {
   const { defineCli } = await import(join(checkout, "packages/core/index.ts"));
   const { install } = await loadSource("commands/install.ts");
-  const cli = defineCli({ bin: "ari", commands: [install], description: "x", name: "x", version: "0" });
+  const { uninstall } = await loadSource("commands/uninstall.ts");
+  const cli = defineCli({ bin: "ari", commands: [install, uninstall], description: "x", name: "x", version: "0" });
   const inProject = async <T>(run: () => Promise<T>): Promise<T> => {
     requireStoryInside(root);
     const directory = process.cwd();
@@ -95,18 +96,28 @@ async function commandActs(root: string): Promise<Record<string, Act>> {
       process.chdir(directory);
     }
   };
-  const ari = (...words: string[]) => inProject(async () => shown(await printed(() => cli.run(["install", ...words]))));
-  const person = (script: Scripted[], ...words: string[]) =>
-    inProject(async () => {
-      const { ran, seen } = await browsed(root, script, () => printed(() => cli.run(["install", ...words])));
-      return { ...shown(ran), seen };
-    });
-  return {
-    ari,
-    person,
-    "run-ari": (...words: string[]) => inRun(() => ari(...words)),
-    "run-person": (script: Scripted[], ...words: string[]) => inRun(() => person(script, ...words)),
+  const alone =
+    (command: string) =>
+    (...words: string[]) =>
+      inProject(async () => shown(await printed(() => cli.run([command, ...words]))));
+  const seated =
+    (command: string) =>
+    (script: Scripted[], ...words: string[]) =>
+      inProject(async () => {
+        const { ran, seen } = await browsed(root, script, () => printed(() => cli.run([command, ...words])));
+        return { ...shown(ran), seen };
+      });
+  const acts: Record<string, Act> = {
+    ari: alone("install"),
+    person: seated("install"),
+    "person-take": seated("uninstall"),
+    take: alone("uninstall"),
   };
+  const inside = Object.entries(acts).map(([name, act]): [string, Act] => [
+    `run-${name}`,
+    (...given) => inRun(async () => act(...given)),
+  ]);
+  return { ...acts, ...Object.fromEntries(inside) };
 }
 
 async function inRun<T>(act: () => Promise<T>): Promise<T> {
@@ -171,6 +182,7 @@ async function told(run: () => unknown): Promise<string> {
 
 export const installQueries: Record<string, Query> = {
   "installation-document": async () => described((await loadSource("commands/install.ts")).install),
+  "uninstalling-document": async () => described((await loadSource("commands/uninstall.ts")).uninstall),
   "installation-plans": async () => {
     const planner = await loadSource("services/install/planner.ts");
     const lines: string[] = [];

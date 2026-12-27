@@ -20,6 +20,7 @@ priv const PROPOSE_STORY: str = r#"
 ["ari",{},"approve","--json"]
 ["blockTask","answer-it","Which format?",false]
 ["ari",{},"propose","answer-it","--answer"," Plain \n","--json"]
+["ari",{},"propose","answer-it","--answer"," \n","--json"]
 ["ari",{},"propose","answer-it","--answer","Markdown"]
 ["ari",{},"approve","--json"]
 ["ari",{},"propose","answer-it","--answer","<long 301>","--json"]

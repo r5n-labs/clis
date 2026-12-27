@@ -26,6 +26,8 @@ priv fn installation_places() -> Vec<(str, str)> needs { UserPlaces } fails { cl
 /// each step that can change a link, a variable or that list.
 priv fn require_installation_inside(dir: str) needs { UserPlaces } fails { clikit.Fault } {
     require_own_home(dir)?
-    for (_, path) in installation_places()? { require_inside(dir, path)? }
-    for path in created_directories()? { require_inside(dir, path)? }
+    let places: Vec<str> = []
+    for (_, path) in installation_places()? { places.push(path.clone()) }
+    require_all_inside(dir, places)?
+    require_all_inside(dir, created_directories()?)?
 }
