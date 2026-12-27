@@ -93,6 +93,8 @@ work writeBranchFile ["another","@at-two",null]
 ok null
 work sh ["git update-ref refs/heads/ari/integration at-finished"]
 ok ""
+work requireUsableBranch ["ari/integration"]
+ok null
 work applyStartRule ["ari/integration","@at-aside","run-11"]
 ok {"backup":null,"diverged":true,"tip":"901bd7f452c3cdee82a702a618e0ff87e83c2892"}
 work readBranchFile []

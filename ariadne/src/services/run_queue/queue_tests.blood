@@ -249,6 +249,7 @@ REFS
 ["work","readBranchFile"]
 ["work","writeBranchFile","another","@at-two",null]
 ["work","sh","git update-ref refs/heads/ari/integration at-finished"]
+["work","requireUsableBranch","ari/integration"]
 ["work","applyStartRule","ari/integration","@at-aside","run-11"]
 ["work","readBranchFile"]
 ["work","put",".git/ari/run/branch.json","{"]
