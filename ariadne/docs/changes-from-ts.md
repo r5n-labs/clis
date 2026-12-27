@@ -50,6 +50,17 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | On macOS, a path in another case or another normal form gets the stored spelling from the system, also below a directory that may be entered but not listed | ari looks the name up in the listing of its directory, so below such a directory it keeps the spelling that was given | Blood has no call that names an open file |
 | On macOS, `/.vol/<device>/<inode>` becomes the path of the file | it stays as it is | no call tells ari the path of an inode |
 
+## Agents and runs
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A signal while ari writes down the group of an agent that is held back is heard afterwards, and the agent starts | the agent never starts, and the run ends | the write is a wait like any other |
+| A file that is neither a program nor a text (it holds a NUL byte) fails as `AgentStartFailed` when it is started directly, and ends with 126 behind the gate | it ends with 126 in both ways | Blood hands such a file to a shell when the system refuses it, as the gate does |
+| An agent named like a property of every JavaScript object (`--agent constructor`) is found, and fails with a `TypeError`, or as a review agent with `is not configured as a review agent` | `No agent "constructor" is configured` | there is no such agent |
+| The result of Claude with a `subtype` named like such a property gives a line without `status`, which no later ari can read | the status is `error`, as for every other unknown `subtype` | the turn would be missing from the totals |
+| A number from 2^64 on, or an exit code beyond 2^53 - 1, may stand in a line of a turns file | the line is passed over, like every line that ari does not know | counts are 64-bit integers; ari writes no such number |
+| A ledger entry with a number from 2^53 - 1 on makes ari count for ever when it names the next one | refused: `The ledger entry <name> has a number that nothing can follow` | a double cannot count any further there, so no name is ever free |
+
 ## Patterns
 
 | TypeScript | Blood | Reason |

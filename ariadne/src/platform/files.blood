@@ -6,6 +6,9 @@ priv const TEMPORARY_ATTEMPTS: u64 = 100
 priv const TEMPORARY_LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 priv const TEMPORARY_VARIABLES: [str; 3] = ["TMPDIR", "TMP", "TEMP"]
 priv const DEFAULT_TEMPORARY_DIRECTORY: str = "/tmp"
+/// The errors of a command line that is too long, and of a file that is no program.
+priv const E2BIG: i32 = 7
+priv const ENOEXEC: i32 = 8
 /// How many links to something missing `canonical_path` follows.
 priv const LINK_LIMIT: u64 = 40
 
@@ -39,6 +42,8 @@ priv fn other_system_words(code: i32) -> Option<str> {
     if code == std.os.ENOSPC { return .Some("ENOSPC: no space left on device") }
     if code == std.os.EROFS { return .Some("EROFS: read-only file system") }
     if code == std.os.EMFILE { return .Some("EMFILE: too many open files") }
+    if code == E2BIG { return .Some("E2BIG: argument list too long") }
+    if code == ENOEXEC { return .Some("ENOEXEC: unknown error") }
     if code == std.os.EXDEV { return .Some("EXDEV: cross-device link not permitted") }
     .None
 }
@@ -114,9 +119,18 @@ priv fn link_at(path: str) -> Option<str> needs { std.sys.Fs } {
 
 /// `readFileSync(path)`.
 priv fn read_bytes(path: str) -> Vec<u8> needs { std.sys.Fs } fails { clikit.Fault } {
-    std.sys.Fs.read(path) catch {
-        e => if e.kind is .IsDir { fail plain_fault("${system_words(e.kind)}, read") } else { fail file_fault("open", path, e) },
-    }
+    std.sys.Fs.read(path) catch { e => fail read_fault(path, e) }
+}
+
+/// Why the file `path` cannot be read.
+priv fn read_fault(path: str, e: std.sys.IoError) -> clikit.Fault {
+    if e.kind is .IsDir { plain_fault("${system_words(e.kind)}, read") } else { file_fault("open", path, e) }
+}
+
+/// `read_file`, or `.None` when nothing stands at `path`.
+priv fn read_file_if_there(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let bytes = std.sys.Fs.read(path) catch { e => if e.kind is .NotFound { return .None } else { fail read_fault(path, e) } }
+    .Some(std.text.from_utf8_lossy(bytes))
 }
 
 /// `readFileSync(path, "utf8")`: bytes that are not UTF-8 become U+FFFD, and a byte order mark stays.
@@ -153,6 +167,12 @@ priv fn remove_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let directory = here is .Some(s) && s.kind is .Dir
     if directory { fail plain_fault("Path is a directory: rm returned EISDIR (is a directory) $path") }
     std.sys.Fs.remove(path) catch { e => if !(e.kind is .NotFound || e.kind is .NotDir) { fail file_fault("rm", path, e) } }
+}
+
+/// `rmSync(path, { force: true, recursive: true })`: removes a directory with all it holds, a file or a
+/// link, but never what a link leads to.
+priv fn remove_tree(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    std.sys.Fs.remove_tree(path) catch { e => if !(e.kind is .NotFound || e.kind is .NotDir) { fail file_fault("rm", path, e) } }
 }
 
 /// `tmpdir()` of Node.

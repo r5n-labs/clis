@@ -1,0 +1,335 @@
+namespace ariadne
+
+/// The form of the lines in a turns file.
+priv const TURNS_VERSION: f64 = 1.0
+priv const LAUNCH_KEYS: [str; 15] = ["v", "type", "run", "task", "at", "n", "role", "turn", "stage", "agent", "model", "command", "attempts", "cwd", "log"]
+priv const EXIT_KEYS: [str; 19] = [
+    "v", "type", "run", "task", "at", "n", "role", "pid", "pgid", "start", "durationMs", "exitCode", "signal", "timedOut", "truncated", "interrupted", "outputBytes", "usage",
+    "error",
+]
+priv const SETTLED_KEYS: [str; 12] = ["v", "type", "run", "task", "at", "turn", "stage", "outcome", "attempts", "tree", "failing", "fault"]
+/// The largest number that JavaScript counts to without a gap.
+priv const LARGEST_WHOLE: f64 = 9_007_199_254_740_991.0
+priv const USAGE_KEYS: [str; 6] = ["parser", "sessionId", "status", "agentTurns", "tokens", "costUsd"]
+priv const TOKEN_KEYS: [str; 5] = ["input", "output", "cacheRead", "cacheWrite", "reasoning"]
+
+/// How a turn of a task ended for the run.
+@derive(Copy, std.Eq, std.Show)
+priv enum SettledOutcome {
+    Advanced,
+    Done,
+    Failed,
+    Blocked,
+    Waiting,
+    Unavailable,
+    Silent,
+}
+
+priv const SETTLED_OUTCOMES: [(str, SettledOutcome); 7] = [
+    ("advanced", .Advanced), ("done", .Done), ("failed", .Failed), ("blocked", .Blocked), ("waiting", .Waiting), ("unavailable", .Unavailable), ("silent", .Silent),
+]
+
+/// What every line of a turns file has.
+@derive(std.Eq, std.Show)
+priv struct LineBase {
+    run: str
+    task: str
+    at: str
+}
+
+/// What ari starts, and for which stage.
+@derive(std.Eq, std.Show)
+priv struct LaunchFields {
+    stage: str
+    agent: str
+    model: Option<str>
+    /// Its command, with the place of the prompt instead of the prompt.
+    command: Vec<str>
+    attempts: u64
+    cwd: str
+}
+
+/// An agent is about to start.
+@derive(std.Eq, std.Show)
+priv struct LaunchLine {
+    base: LineBase
+    /// The number of the process among those of the task in this run, from 1.
+    n: u64
+    role: AgentRole
+    /// The process of the task whose `ari done` asked for a review.
+    turn: Option<u64>
+    fields: LaunchFields
+    log: str
+}
+
+/// An agent has ended, or did not start.
+@derive(std.Eq, std.Show)
+priv struct ExitLine {
+    base: LineBase
+    n: u64
+    role: AgentRole
+    end: ProcessEnd
+    /// Whether somebody else found out that it had ended.
+    interrupted: bool
+}
+
+/// How a recorded process ended.
+@derive(std.Eq, std.Show)
+priv struct ProcessEnd {
+    pid: Option<u64> = .None
+    pgid: Option<u64> = .None
+    start: Option<str> = .None
+    duration_ms: Option<u64> = .None
+    /// 128 and the number for a signal.
+    exit_code: Option<i64> = .None
+    signal: Option<str> = .None
+    timed_out: bool = false
+    /// Whether its log misses some of its output.
+    truncated: bool = false
+    output_bytes: u64 = 0
+    usage: Option<Usage> = .None
+    /// Why it did not start.
+    error: Option<str> = .None
+}
+
+/// The run has decided what a turn led to.
+@derive(std.Eq, std.Show)
+priv struct SettledLine {
+    base: LineBase
+    fields: SettledFields
+}
+
+/// What a turn led to.
+@derive(std.Eq, std.Show)
+priv struct SettledFields {
+    turn: Option<u64>
+    stage: str
+    outcome: SettledOutcome
+    attempts: u64
+    tree: Option<str>
+    failing: Vec<str>
+    /// The process that is to blame when the task got nowhere.
+    fault: Option<u64>
+}
+
+/// One line of a turns file.
+@derive(std.Eq, std.Show)
+priv enum TurnLine {
+    Launch(LaunchLine),
+    Exit(ExitLine),
+    Settled(SettledLine),
+}
+
+/// `readTurnLine`: the line `v`, or none for one that this ari does not know.
+priv fn read_turn_line(v: std.json.Value) -> Option<TurnLine> {
+    let read = try parse_turn_line(v)
+    if read is .Ok(line) { .Some(line.clone()) } else { .None }
+}
+
+priv fn parse_turn_line(v: std.json.Value) -> TurnLine fails { ValidationError } {
+    let head = require_object(.Some(v), "line")?
+    if given_number(field(head, "v"), "v", "must be 1")? != TURNS_VERSION { fail invalid("v must be 1") }
+    match text_member(head, "type") ?? "" {
+        "launch" => .Launch(read_launch_line(v)?),
+        "exit" => .Exit(read_exit_line(v)?),
+        "settled" => .Settled(read_settled_line(v)?),
+        _ => fail invalid("type must be launch, exit or settled"),
+    }
+}
+
+priv fn read_line_base(raw: std.json.Value) -> LineBase fails { ValidationError } {
+    LineBase { at: read_string(field(raw, "at"), "at")?, run: read_string(field(raw, "run"), "run")?, task: read_string(field(raw, "task"), "task")? }
+}
+
+priv fn read_launch_line(v: std.json.Value) -> LaunchLine fails { ValidationError } {
+    let raw = read_object(.Some(v), "launch", LAUNCH_KEYS)?
+    LaunchLine {
+        base: read_line_base(raw)?,
+        n: read_positive_integer(field(raw, "n"), "n")?,
+        role: read_enum(AGENT_ROLES, field(raw, "role"), "role")?,
+        turn: read_nullable(field(raw, "turn"), "turn", read_positive_integer)?,
+        fields: LaunchFields {
+            stage: read_string(field(raw, "stage"), "stage")?,
+            agent: read_string(field(raw, "agent"), "agent")?,
+            model: read_nullable_string(field(raw, "model"), "model")?,
+            command: read_string_list(field(raw, "command"), "command")?,
+            attempts: read_non_negative_integer(field(raw, "attempts"), "attempts")?,
+            cwd: read_string(field(raw, "cwd"), "cwd")?,
+        },
+        log: read_string(field(raw, "log"), "log")?,
+    }
+}
+
+priv fn read_exit_line(v: std.json.Value) -> ExitLine fails { ValidationError } {
+    let raw = read_object(.Some(v), "exit", EXIT_KEYS)?
+    let end = ProcessEnd {
+        pid: read_nullable(field(raw, "pid"), "pid", read_positive_integer)?,
+        pgid: read_nullable(field(raw, "pgid"), "pgid", read_positive_integer)?,
+        start: read_nullable_string(field(raw, "start"), "start")?,
+        duration_ms: read_nullable(field(raw, "durationMs"), "durationMs", read_non_negative_integer)?,
+        exit_code: read_nullable(field(raw, "exitCode"), "exitCode", read_whole_number)?,
+        signal: read_nullable_string(field(raw, "signal"), "signal")?,
+        timed_out: read_boolean(field(raw, "timedOut"), "timedOut")?,
+        truncated: read_boolean(field(raw, "truncated"), "truncated")?,
+        output_bytes: read_non_negative_integer(field(raw, "outputBytes"), "outputBytes")?,
+        usage: read_nullable(field(raw, "usage"), "usage", read_usage)?,
+        error: read_nullable_string(field(raw, "error"), "error")?,
+    }
+    ExitLine { base: read_line_base(raw)?, n: read_positive_integer(field(raw, "n"), "n")?, role: read_enum(AGENT_ROLES, field(raw, "role"), "role")?, end, interrupted: read_boolean(field(raw, "interrupted"), "interrupted")? }
+}
+
+priv fn read_settled_line(v: std.json.Value) -> SettledLine fails { ValidationError } {
+    let raw = read_object(.Some(v), "settled", SETTLED_KEYS)?
+    let fields = SettledFields {
+        turn: read_nullable(field(raw, "turn"), "turn", read_positive_integer)?,
+        stage: read_string(field(raw, "stage"), "stage")?,
+        outcome: read_enum(SETTLED_OUTCOMES, field(raw, "outcome"), "outcome")?,
+        attempts: read_non_negative_integer(field(raw, "attempts"), "attempts")?,
+        tree: read_nullable_string(field(raw, "tree"), "tree")?,
+        failing: read_string_list(field(raw, "failing"), "failing")?,
+        fault: read_nullable(field(raw, "fault"), "fault", read_positive_integer)?,
+    }
+    SettledLine { base: read_line_base(raw)?, fields }
+}
+
+priv fn read_usage(v: Option<view std.json.Value>, path: str) -> Usage fails { ValidationError } {
+    let raw = read_object(v, path, USAGE_KEYS)?
+    Usage {
+        parser: read_enum(USAGE_PARSERS, field(raw, "parser"), child_path(path, "parser"))?,
+        session_id: read_nullable_string(field(raw, "sessionId"), child_path(path, "sessionId"))?,
+        status: read_enum(USAGE_STATUSES, field(raw, "status"), child_path(path, "status"))?,
+        agent_turns: read_nullable(field(raw, "agentTurns"), child_path(path, "agentTurns"), read_usage_count)?,
+        tokens: read_nullable(field(raw, "tokens"), child_path(path, "tokens"), read_usage_tokens)?,
+        cost_usd: read_nullable(field(raw, "costUsd"), child_path(path, "costUsd"), read_usage_amount)?,
+    }
+}
+
+priv fn read_usage_tokens(v: Option<view std.json.Value>, path: str) -> UsageTokens fails { ValidationError } {
+    let raw = read_object(v, path, TOKEN_KEYS)?
+    UsageTokens {
+        input: read_nullable(field(raw, "input"), child_path(path, "input"), read_usage_count)?,
+        output: read_nullable(field(raw, "output"), child_path(path, "output"), read_usage_count)?,
+        cache_read: read_nullable(field(raw, "cacheRead"), child_path(path, "cacheRead"), read_usage_count)?,
+        cache_write: read_nullable(field(raw, "cacheWrite"), child_path(path, "cacheWrite"), read_usage_count)?,
+        reasoning: read_nullable(field(raw, "reasoning"), child_path(path, "reasoning"), read_usage_count)?,
+    }
+}
+
+/// None for `null`; a member that is absent is refused by `read`.
+priv fn read_nullable<T>(v: Option<view std.json.Value>, path: str, read: (Option<view std.json.Value>, str) -> T fails E) -> Option<T> fails E {
+    if v is .Some(value) && value.is_null() { return .None }
+    .Some(read(v, path)?)
+}
+
+priv fn read_whole_number(v: Option<view std.json.Value>, path: str) -> i64 fails { ValidationError } {
+    let x = given_number(v, path, "must be an integer")?
+    if !x.is_finite() || x.trunc() != x || x.abs() > LARGEST_WHOLE { fail invalid("$path must be an integer") }
+    x.to_i64()
+}
+
+/// `readAmount`: a number from 0 on.
+priv fn read_usage_amount(v: Option<view std.json.Value>, path: str) -> f64 fails { ValidationError } {
+    let x = given_number(v, path, "must be a non-negative number")?
+    if !x.is_finite() || x < 0.0 { fail invalid("$path must be a non-negative number") }
+    x
+}
+
+/// `readNonNegativeInteger` for a count of any size.
+priv fn read_usage_count(v: Option<view std.json.Value>, path: str) -> f64 fails { ValidationError } {
+    let x = given_number(v, path, "must be a non-negative integer")?
+    if !x.is_finite() || x.trunc() != x || x < 0.0 { fail invalid("$path must be a non-negative integer") }
+    x
+}
+
+/// The task that `line` is about.
+priv fn line_task(line: TurnLine) -> str {
+    match line {
+        .Launch(own) => own.base.task.clone(),
+        .Exit(own) => own.base.task.clone(),
+        .Settled(own) => own.base.task.clone(),
+    }
+}
+
+/// The numbers of the processes of `task` that have ended.
+priv fn ended_processes(lines: [TurnLine], task: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for line in lines { if line is .Exit(own) && own.base.task == task { out.push(own.n) } }
+    out
+}
+
+/// `openTaskTurn`: the last agent of `task` that has not ended, reviews aside.
+priv fn open_task_turn(lines: [TurnLine], task: str) -> Option<LaunchLine> {
+    let ended = ended_processes(lines, task)
+    let open: Option<LaunchLine> = .None
+    for line in lines {
+        let .Launch(own) = line else { continue }
+        if own.base.task == task && own.role == .Task && !ended.any({ n => n == own.n }) { open = .Some(own.clone()) }
+    }
+    open
+}
+
+/// `line` as the turns file holds it, but for the order of its members.
+priv fn turn_line_json(line: TurnLine) -> std.json.Value {
+    match line {
+        .Launch(own) => launch_line_json(own),
+        .Exit(own) => exit_line_json(own),
+        .Settled(own) => settled_line_json(own),
+    }
+}
+
+priv fn line_json(kind: str, base: LineBase, members: Vec<(str, std.json.Value)>) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [("v", number_json(TURNS_VERSION)), ("type", clikit.str_json(kind)), ("run", clikit.str_json(base.run)), ("task", clikit.str_json(base.task)), ("at", clikit.str_json(base.at))]
+    for m in members { out.push((m.0.clone(), copied(m.1))) }
+    js_object(move out)
+}
+
+priv fn launch_line_json(line: LaunchLine) -> std.json.Value {
+    line_json("launch", line.base, [
+        ("n", count_json(line.n)),
+        ("role", clikit.str_json(name_of(AGENT_ROLES, line.role))),
+        ("turn", optional_count_json(line.turn)),
+        ("stage", clikit.str_json(line.fields.stage)),
+        ("agent", clikit.str_json(line.fields.agent)),
+        ("model", clikit.opt_json(line.fields.model)),
+        ("command", texts_json(line.fields.command)),
+        ("attempts", count_json(line.fields.attempts)),
+        ("cwd", clikit.str_json(line.fields.cwd)),
+        ("log", clikit.str_json(line.log)),
+    ])
+}
+
+priv fn exit_line_json(line: ExitLine) -> std.json.Value {
+    let end = line.end
+    line_json("exit", line.base, [
+        ("n", count_json(line.n)),
+        ("role", clikit.str_json(name_of(AGENT_ROLES, line.role))),
+        ("pid", optional_count_json(end.pid)),
+        ("pgid", optional_count_json(end.pgid)),
+        ("start", clikit.opt_json(end.start)),
+        ("durationMs", optional_count_json(end.duration_ms)),
+        ("exitCode", if end.exit_code is .Some(code) { number_json(code.to_f64()) } else { std.json.Value.Null }),
+        ("signal", clikit.opt_json(end.signal)),
+        ("timedOut", std.json.Value.Bool(end.timed_out)),
+        ("truncated", std.json.Value.Bool(end.truncated)),
+        ("interrupted", std.json.Value.Bool(line.interrupted)),
+        ("outputBytes", count_json(end.output_bytes)),
+        ("usage", if end.usage is .Some(usage) { usage_json(usage) } else { std.json.Value.Null }),
+        ("error", clikit.opt_json(end.error)),
+    ])
+}
+
+priv fn settled_line_json(line: SettledLine) -> std.json.Value {
+    line_json("settled", line.base, [
+        ("turn", optional_count_json(line.fields.turn)),
+        ("stage", clikit.str_json(line.fields.stage)),
+        ("outcome", clikit.str_json(name_of(SETTLED_OUTCOMES, line.fields.outcome))),
+        ("attempts", count_json(line.fields.attempts)),
+        ("tree", clikit.opt_json(line.fields.tree)),
+        ("failing", texts_json(line.fields.failing)),
+        ("fault", optional_count_json(line.fields.fault)),
+    ])
+}
+
+priv fn optional_count_json(n: Option<u64>) -> std.json.Value {
+    if n is .Some(given) { count_json(given) } else { std.json.Value.Null }
+}

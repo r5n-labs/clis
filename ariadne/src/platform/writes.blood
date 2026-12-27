@@ -85,6 +85,14 @@ priv fn write_masked(path: str, bytes: [u8], mode: u32) needs { std.sys.Fs } fai
     if written is .Err(e) { fail plain_fault("${system_words(e.kind)}, write") }
 }
 
+/// `appendFileSync(path, text)`.
+priv fn append_text(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .Append, NEW_FILE_MODE) catch { e => fail file_fault("open", path, e) }
+    let written = try std.sys.Fs.write_all(fd, std.bytes.of_str(text))
+    std.sys.Fs.close_quiet(move fd)
+    if written is .Err(e) { fail plain_fault("${system_words(e.kind)}, write") }
+}
+
 /// `randomUUID()`.
 priv fn random_id() -> str needs { std.sys.Random } fails { clikit.Fault } {
     let id = std.Uuid.v4() catch { std.os.Errno { code } => fail plain_fault("${system_words(std.sys.io_of(code, "").kind)}, getrandom") }

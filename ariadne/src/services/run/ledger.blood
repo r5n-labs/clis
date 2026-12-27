@@ -1,0 +1,175 @@
+namespace ariadne
+
+/// `Ledger`: the turns file of a run and the logs of its agents, as one task of the run writes them.
+@derive(std.Eq, std.Show)
+priv struct Ledger {
+    paths: RunPaths
+    run: str
+    task: str
+    /// The process that works on the task now.
+    turn: Option<u64> = .None
+    /// The reviews that this ari has started.
+    reviews: Vec<u64> = []
+}
+
+/// What a start and an end of a process are written to, `ProcessRecorder` as data.
+priv enum RecordTarget {
+    /// Nothing: no log, and no line.
+    Nothing,
+    /// The ledger, with `usage` as the form in which the agent says what it used.
+    Turns { ledger: Ledger, role: AgentRole, fields: LaunchFields, usage: Option<UsageParser> },
+    /// The log of the notify command, behind the line `heading`.
+    Notify { paths: RunPaths, run: str, heading: str },
+}
+
+/// A target, and the number of the process once its start is written.
+priv struct Recorder {
+    target: RecordTarget
+    n: Option<u64> = .None
+}
+
+/// `runLedger`.
+priv fn run_ledger(paths: RunPaths, run: str, task: str) -> Ledger {
+    Ledger { paths: paths.clone(), run: run.clone(), task: task.clone() }
+}
+
+/// `ledgerFromEnvironment`: the ledger of the run that this ari was started in by an agent, or none when
+/// there is none, or the agent works on another task than `task`. Without `task` it is the active one.
+priv fn ledger_from_environment(root: str, task: Option<str>) -> Option<Ledger> needs { Programs } fails { clikit.Fault } {
+    let run = std.sys.Env.var(RUN_VARIABLE) ?? ""
+    if !is_timestamp_id(run) { return .None }
+    let .Some(id) = (if task.is_some() { task } else { recorded_task(root)? }) else { return .None }
+    let open = try open_ledger(root, run, id)
+    match open {
+        .Ok(ledger) => ledger.clone(),
+        .Err(f) => if is_interruption(f) { fail f } else { .None },
+    }
+}
+
+/// The active task of the worktree `root`, none when ari cannot read which one it is.
+priv fn recorded_task(root: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let state = try state_directory(root)
+    let active: Result<Option<ActivePointer>, clikit.Fault> = match state {
+        .Ok(directory) => try read_active(directory),
+        .Err(f) => .Err(f.clone()),
+    }
+    match active {
+        .Ok(pointer) => if pointer is .Some(own) { .Some(own.task.clone()) } else { .None },
+        .Err(f) => if is_exit(f) { .None } else { fail f },
+    }
+}
+
+priv fn open_ledger(root: str, run: str, task: str) -> Option<Ledger> needs { Programs } fails { clikit.Fault } {
+    let paths = run_paths(root)?
+    if !turns_file_exists(paths, run) { return .None }
+    let .Some(open) = open_task_turn(read_turns(paths, run)?, task) else { return .None }
+    let ledger = run_ledger(paths, run, task)
+    ledger.turn = .Some(open.n)
+    .Some(ledger)
+}
+
+/// A recorder that writes nothing.
+priv fn no_recorder() -> Recorder {
+    Recorder { target: .Nothing }
+}
+
+/// `taskRecorder`: for the agent that works on the task.
+priv fn task_recorder(ledger: Ledger, fields: LaunchFields, usage: Option<UsageParser>) -> Recorder {
+    Recorder { target: .Turns { ledger: ledger.clone(), role: .Task, fields: fields.clone(), usage } }
+}
+
+/// `reviewRecorder`: for an agent that reviews the work of the present turn.
+priv fn review_recorder(ledger: Ledger, fields: LaunchFields) -> Recorder {
+    Recorder { target: .Turns { ledger: ledger.clone(), role: .Review, fields: fields.clone(), usage: .None } }
+}
+
+/// `notifyRecorder`.
+priv fn notify_recorder(paths: RunPaths, run: str, heading: str) -> Recorder {
+    Recorder { target: .Notify { paths: paths.clone(), run: run.clone(), heading: heading.clone() } }
+}
+
+/// Notes in `ledger` which process `recorder` has started: the turn of the task, or one more review.
+/// Whoever gave a ledger to a recorder calls this when the process has ended, also when it failed.
+priv fn note_recorded(mut ledger: Ledger, recorder: Recorder) {
+    let .Some(n) = recorder.n else { return }
+    let .Turns { role, .. } = recorder.target else { return }
+    if role == .Task { ledger.turn = .Some(n) } else { ledger.reviews.push(n) }
+}
+
+/// `launch`: writes that the process is about to start, and gives the log that takes its output.
+priv fn record_launch(mut r: Recorder) -> LogWriter needs { Programs, FileMode } fails { clikit.Fault } {
+    let launched: Option<u64> = .None
+    let log = match r.target {
+        .Nothing => append_log(NO_LOG)?,
+        .Notify { paths, run, heading } => {
+            private_log_directory(paths, run)?
+            let own = append_log(notify_log_path(paths, run))?
+            note_log(mut own, heading)
+            own
+        },
+        .Turns { ledger, role, fields, .. } => {
+            private_log_directory(ledger.paths, ledger.run)?
+            let turn: Option<u64> = if role == .Review { ledger.turn } else { .None }
+            let line = append_launch(ledger.paths, ledger_line_base(ledger), role, turn, fields)?
+            launched = .Some(line.n)
+            open_recorded_log(ledger, line)?
+        },
+    }
+    r.n = launched
+    log
+}
+
+priv fn private_log_directory(paths: RunPaths, run: str) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    private_directory(paths.logs)?
+    private_directory(run_log_directory(paths, run))?
+}
+
+/// The log of `line`; when it cannot be opened, the ledger says that the agent did not start.
+priv fn open_recorded_log(ledger: Ledger, line: LaunchLine) -> LogWriter needs { Programs, FileMode } fails { clikit.Fault } {
+    open_log(line.log) catch {
+        cause => {
+            append_turn(ledger.paths, .Exit(ExitLine { base: ledger_line_base(ledger), n: line.n, role: line.role, end: start_failed(cause), interrupted: false }))?
+            let f = clikit.fault(
+                "AgentStartFailed",
+                "Agent \"${line.fields.agent}\" could not start: its log ${line.log} could not be opened for task ${ledger.task}",
+                "Check that the run's log directory is writable and has free space, then run again",
+            )
+            f.causes = [cause.message.clone()]
+            fail f
+        },
+    }
+}
+
+/// `startFailed`: the end of a process that never ran.
+priv fn start_failed(cause: clikit.Fault) -> ProcessEnd {
+    ProcessEnd { duration_ms: .Some(0), error: .Some(cause.message.clone()) }
+}
+
+/// `exit`: writes how the process of `r` ended. A review says nothing about its usage.
+priv fn record_exit(r: Recorder, end: ProcessEnd) needs { Programs, FileMode } fails { clikit.Fault } {
+    let .Some(n) = r.n else { return }
+    let .Turns { ledger, role, .. } = r.target else { return }
+    let own = end.clone()
+    if role == .Review { own.usage = .None }
+    append_turn(ledger.paths, .Exit(ExitLine { base: ledger_line_base(ledger), n, role, end: own, interrupted: false }))?
+}
+
+/// `closeOpenReviews`: writes the end of the reviews that `turn` left without one.
+priv fn close_open_reviews(ledger: Ledger, turn: u64) needs { Programs, FileMode } fails { clikit.Fault } {
+    let lines = read_turns(ledger.paths, ledger.run)?
+    let ended = ended_processes(lines, ledger.task)
+    for line in lines {
+        let .Launch(own) = line else { continue }
+        if own.base.task != ledger.task || own.role != .Review || own.turn != .Some(turn) || ended.any({ n => n == own.n }) { continue }
+        append_turn(ledger.paths, .Exit(ExitLine { base: ledger_line_base(ledger), n: own.n, role: .Review, end: ProcessEnd {}, interrupted: true }))?
+    }
+}
+
+/// `recordSettled`: writes what the run made of a turn.
+priv fn record_settled(ledger: Ledger, fields: SettledFields) needs { Programs, FileMode } fails { clikit.Fault } {
+    append_turn(ledger.paths, .Settled(SettledLine { base: ledger_line_base(ledger), fields: fields.clone() }))?
+}
+
+priv fn ledger_line_base(ledger: Ledger) -> LineBase needs { std.sys.Clock } {
+    LineBase { run: ledger.run.clone(), task: ledger.task.clone(), at: iso_now() }
+}
