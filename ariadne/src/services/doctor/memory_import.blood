@@ -1,0 +1,56 @@
+namespace ariadne
+
+priv const MEMORY_IMPORT_CHECK: str = "Claude Code memory import"
+priv const LOCAL_KNOWLEDGE_CHECK: str = "local knowledge"
+
+/// `checkMemoryImport`: whether files of Claude Code's memory wait for `ari memory --import`. Nothing, when it
+/// keeps none for the working tree `root`.
+priv fn check_memory_import(root: str) -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
+    let context = import_context(root, root)?
+    let location = locate_claude_memory(context, .None)?
+    let .Some(directory) = location.directory.clone() else { return [] }
+    if memory_file_names(directory)?.is_empty() { return [] }
+    if !auto_memory_decision_at(root, context.main_checkout)?.off {
+        return [doctor_pass(MEMORY_IMPORT_CHECK, "Claude Code's auto memory is on here, so ari does not offer the import")]
+    }
+    if location.via != .Some(.Project) || location.shared {
+        let via = if location.via is .Some(way) { name_of(MEMORY_VIAS, way) } else { "unknown" }
+        return [doctor_pass(MEMORY_IMPORT_CHECK, "$directory serves other projects too ($via), so ari does not offer the import; '$IMPORT_COMMAND' still reads it")]
+    }
+    let state = read_import_state(context, location, false)?
+    let total = state.files.len()
+    if state.pending == 0 { return [doctor_pass(MEMORY_IMPORT_CHECK, "$total file(s) in $directory are imported or rejected")] }
+    [doctor_warn(MEMORY_IMPORT_CHECK, "${state.pending} of $total file(s) in $directory are neither imported nor rejected${lost_imports(state)}", IMPORT_COMMAND)]
+}
+
+/// What the check says about files that were imported in a working tree that is gone.
+priv fn lost_imports(state: ImportState) -> str {
+    let gone: u64 = 0
+    let worktrees: Vec<str> = []
+    for file in state.files {
+        if !file.pending || !(file.status is .Elsewhere) { continue }
+        gone += 1
+        if file.worktree is .Some(place) && !worktrees.contains(place) { worktrees.push(place.clone()) }
+    }
+    if gone == 0 { return "" }
+    "; $gone of them were imported in ${std.text.join(worktrees, ", ")}, which no longer exists, and are not on this branch"
+}
+
+/// `checkLocalKnowledge`: whether the local entries below `local` can be read and are within `max_bytes`.
+priv fn check_local_knowledge(local: str, max_bytes: u64) -> Vec<DoctorCheck> needs { std.sys.Fs } fails { clikit.Fault } {
+    if !exists_at(local_knowledge_directory(local)) { return [] }
+    let entries: Vec<KnowledgeEntry> = []
+    for id in local_ids(local)? {
+        let path = local_path(local, id)
+        match (try read_local_entry(local, id)) {
+            .Ok(entry) => if entry is .Some(own) { entries.push(own.clone()) },
+            .Err(f) => {
+                if !is_exit(f) { fail f }
+                return [doctor_fail(LOCAL_KNOWLEDGE_CHECK, "$path cannot be read: ${f.message}", local_fix_hint(path))]
+            },
+        }
+    }
+    let bytes = active_text_bytes(entries)
+    let used = "${counted_as(entries.len(), "local entry", "local entries")}, $bytes of $max_bytes bytes of active local knowledge"
+    [if bytes <= max_bytes { doctor_pass(LOCAL_KNOWLEDGE_CHECK, used) } else { doctor_warn(LOCAL_KNOWLEDGE_CHECK, "$used: over the budget", LOCAL_BUDGET_HINT) }]
+}
