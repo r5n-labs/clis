@@ -1,7 +1,17 @@
 import fs from "node:fs";
 import { dirname, join } from "node:path";
 import { requireOwnHome } from "./own-home";
-import { checkout, inputFile, inputLines, inputs, loadSource, outcome, plain, type Query } from "./reference-kit";
+import {
+  checkout,
+  inputFile,
+  inputLines,
+  inputs,
+  loadSource,
+  outcome,
+  plain,
+  type Query,
+  sourceRoot,
+} from "./reference-kit";
 import { allowLoopback } from "./reference-network";
 
 type Env = Record<string, string | undefined>;
@@ -18,6 +28,13 @@ type CheckStory = {
   unheard: boolean;
 };
 
+type CommandStory = { root: string; entry: string; seat: string; args: string[]; vars: Env };
+
+const NO_WAY_OUT = join(import.meta.dir, "reference-loopback.ts");
+const TERMINAL = ["stdin", "stdout"].map((name) => `Object.defineProperty(process.${name}, "isTTY", { value: true });`);
+const PARSER_WORDS = /JSON Parse error: .*/g;
+const OWN_WORDS = "The file is not valid JSON";
+const VERSION_MARK = "<version>";
 const REFERENCE = join(import.meta.dir, "reference.ts");
 const REGISTRY_MARK = "<registry>";
 const TIME = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g;
@@ -55,8 +72,8 @@ function asked(control: string): string[] {
   return lines;
 }
 
-function inEnvironment(argv: string[], env: Env): { exitCode: number; stdout: string; stderr: string } {
-  const { exitCode, stderr, stdout } = Bun.spawnSync([process.execPath, "--no-env-file", ...argv], { env });
+function inEnvironment(argv: string[], env: Env, cwd?: string): { exitCode: number; stdout: string; stderr: string } {
+  const { exitCode, stderr, stdout } = Bun.spawnSync([process.execPath, "--no-env-file", ...argv], { cwd, env });
   return { exitCode, stderr: stderr.toString(), stdout: stdout.toString() };
 }
 
@@ -81,7 +98,37 @@ function checkLine(story: CheckStory, control: string, url: string): string {
   return plain(line).replaceAll(url, REGISTRY_MARK).replaceAll(TIME, "<time>").replaceAll(WHY, "$1 (<why>)");
 }
 
+const unframed = (text: string) =>
+  text
+    .replace(/^│\n/gm, "")
+    .replace(/^[▲●] {2}/gm, "")
+    .replace(PARSER_WORDS, OWN_WORDS);
+const logOf = (root: string, name: string) => readOr(join(root, "logs", name), "").replaceAll(root, "<root>");
+
+function commandLine(story: CommandStory, version: string, control: string, url: string): string {
+  const { args, entry, root, seat, vars } = story;
+  const file = join(root, entry);
+  fs.mkdirSync(dirname(file), { recursive: true });
+  const cli = `await import(${JSON.stringify(join(sourceRoot, "cli.ts"))});`;
+  fs.writeFileSync(file, [...(seat === "terminal" ? TERMINAL : []), cli, ""].join("\n"));
+  const env = Object.fromEntries(Object.entries(vars).map(([name, value]) => [name, value ?? ""]));
+  requireOwnHome(join(root, "home"), env);
+  const ran = inEnvironment(["--preload", NO_WAY_OUT, file, "update", ...args], env, root);
+  const said = [ran.exitCode, ran.stdout, unframed(ran.stderr), logOf(root, "manager.log"), logOf(root, "ari.log")];
+  const line = JSON.stringify([...said, asked(control)]);
+  const shown = line.replaceAll(root, "<root>").replaceAll(url, REGISTRY_MARK).replaceAll(version, VERSION_MARK);
+  return shown.replaceAll(TIME, "<time>").replaceAll(WHY, "$1 (<why>)");
+}
+
 export const updateQueries: Record<string, Query> = {
+  "update-commands": async () => {
+    const [stories = "", control = "", url = ""] = inputs;
+    const { version } = await import(join(sourceRoot, "../package.json"));
+    const reply = `HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{"latest":"${version}"}`;
+    fs.writeFileSync(join(control, "replies", "running"), reply);
+    const told = JSON.parse(fs.readFileSync(stories, "utf8")) as CommandStory[];
+    return told.map((story) => commandLine(story, version, control, url)).join("\n");
+  },
   "update-check": async () => {
     const { checkNow } = await service("check");
     allowLoopback();

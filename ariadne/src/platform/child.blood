@@ -34,6 +34,8 @@ pub struct Program {
     /// Gives it the standard input of ari instead, for a program that asks a person. Its standard output
     /// goes nowhere then, so that nothing which it leaves behind keeps ari waiting.
     shares_input: bool = false
+    /// Gives it all of ari's terminal, its input and both outputs. `Ran` then holds nothing of what it wrote.
+    attached: bool = false
     /// The longest it may take, without a limit at 0.
     limit_ms: u64 = 0
     /// Puts it into a session of its own, where no key of the terminal reaches it. Everything it
@@ -128,7 +130,7 @@ priv fn start_child(p: Program) -> std.sys.IoChild needs { std.sys.Fs, std.sys.E
 
 /// `start_child` with `program` as the path of what runs. The caller has asked for an interruption.
 priv fn start_child_as(p: Program, program: str) -> std.sys.IoChild needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
-    let options = std.sys.SpawnOptions { stdin: if p.shares_input { .Inherit } else if p.input.is_some() { .Pipe } else { .Null }, stdout: if p.shares_input { .Null } else { .Capture }, stderr: .Capture, own_group: false, reset_sigpipe: true, detached: p.apart }
+    let options = std.sys.SpawnOptions { stdin: if p.shares_input || p.attached { .Inherit } else if p.input.is_some() { .Pipe } else { .Null }, stdout: if p.attached { .Inherit } else if p.shares_input { .Null } else { .Capture }, stderr: if p.attached { .Inherit } else { .Capture }, own_group: false, reset_sigpipe: true, detached: p.apart }
     launch(program, Launch { args: p.argv[1..].to_vec(), cwd: p.cwd.clone(), vars: child_vars(p.vars, p.bare) }, options)?
 }
 
