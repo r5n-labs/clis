@@ -1,0 +1,167 @@
+namespace ariadne
+
+priv const TRUST_FORMAT_VERSION: u64 = 1
+priv const BASE_VARIABLES: str = "the base set of variables only"
+priv const EVERY_VARIABLE: str = "the whole environment, with every token in it"
+priv const ARGUS_BASE_SHOWN: str = "{base}"
+priv const ARGUS_ONLY_SHOWN: str = "{changed-files}"
+priv const ARGUS_FILE_SHOWN: str = "{verdicts-file}"
+priv const ARGUS_SENDS_SOURCE: str = "argus sends the source of the changed files to the model endpoint"
+
+/// `TrustedCommand`: a command that ari would run, as a person sees it before they trust it: where it
+/// stands, what happens to a model, and which variables it gets.
+@derive(std.Eq, std.Show)
+priv struct TrustedCommand {
+    source: str
+    command: str
+    model: Option<str> = .None
+    environment: Option<str> = .None
+}
+
+/// `TrustSubject`: what a person trusts, and the digest that stands for it. Whatever changes a command,
+/// or which agent may run, changes the digest.
+@derive(std.Eq, std.Show)
+priv struct TrustSubject {
+    sha256: str
+    commands: Vec<TrustedCommand>
+}
+
+/// A command gate of a pack of the project.
+priv struct PackCommand {
+    pack: str
+    stage: str
+    run: str
+}
+
+/// `trustSubject`: everything that `config` and the packs of the project `root` let ari run.
+priv fn trust_subject(root: str, config: AriConfig) -> TrustSubject needs { std.sys.Fs } fails { clikit.Fault } {
+    let gates = pack_commands(root)?
+    let digest = sha256_hex(std.bytes.of_str(stable_stringify(trust_document(config, gates))))
+    TrustSubject { sha256: digest, commands: trusted_commands(config, gates) }
+}
+
+/// What the digest covers. A section that came later is left out where it is not set, so that older
+/// records stay valid.
+priv fn trust_document(config: AriConfig, gates: [PackCommand]) -> std.json.Value {
+    let runs: Vec<std.json.Value> = []
+    for gate in gates {
+        runs.push(js_object([("pack", clikit.str_json(gate.pack)), ("run", clikit.str_json(gate.run)), ("stage", clikit.str_json(gate.stage))]))
+    }
+    let out: Vec<(str, std.json.Value)> = [
+        ("agents", agents_json(config.agents)),
+        ("packCommands", js_list(move runs)),
+        ("regressionSetup", texts_json(config.regression_setup)),
+        ("reviewCommand", clikit.opt_json(config.review.command)),
+        ("version", count_json(TRUST_FORMAT_VERSION)),
+    ]
+    if config.review.argus is .Some(argus) { out.push(("reviewArgus", review_argus_json(argus))) }
+    if config.run.notify is .Some(notify) { out.push(("runNotify", run_notify_json(notify))) }
+    if !config.run.setup.is_empty() { out.push(("runSetup", run_setup_json(config.run.setup))) }
+    js_object(move out)
+}
+
+/// The command gates of the packs in `root`, by the names of the packs.
+priv fn pack_commands(root: str) -> Vec<PackCommand> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<PackCommand> = []
+    if !exists_at(join_path(root, ARI_DIRECTORY)) { return out }
+    for pack in list_project_packs(root)? {
+        for stage in pack.stages {
+            for gate in stage.gates {
+                if gate is .Command { run, .. } {
+                    out.push(PackCommand { pack: pack.name.clone(), stage: stage.name.clone(), run: run.clone() })
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `describeCommands`.
+priv fn trusted_commands(config: AriConfig, gates: [PackCommand]) -> Vec<TrustedCommand> {
+    let out: Vec<TrustedCommand> = []
+    for i in 0..config.agents.len() {
+        out.append_move(agent_commands(config.agents.keys_view()[i], config.agents.values_view()[i]))
+    }
+    if config.review.command is .Some(command) {
+        out.push(TrustedCommand { source: "review.command", command: command.clone() })
+    }
+    if config.review.argus is .Some(argus) { out.append_move(argus_commands(argus)) }
+    for i in 0..config.regression_setup.len() {
+        out.push(TrustedCommand { source: "regression.setup[$i]", command: config.regression_setup[i].clone() })
+    }
+    for i in 0..config.run.setup.len() {
+        out.push(TrustedCommand { source: "run.setup[$i]", command: shown_argv(config.run.setup[i]) })
+    }
+    if config.run.notify is .Some(notify) {
+        out.push(TrustedCommand { source: "run.notify", command: shown_argv(notify.command), environment: .Some(named_variables(notify.env)) })
+    }
+    for gate in gates {
+        out.push(TrustedCommand { source: ".ari/packs/${gate.pack}: stage ${gate.stage}, command gate", command: gate.run.clone() })
+    }
+    out
+}
+
+/// `describeAgent`: the command of the agent `name`, and the one for reviews when it has its own.
+priv fn agent_commands(name: str, agent: AgentConfig) -> Vec<TrustedCommand> {
+    let environment = agent_variables(agent)
+    let out: Vec<TrustedCommand> = [
+        TrustedCommand { source: "agents.$name.command", command: shown_argv(agent.command), model: model_note(agent, agent.command), environment: .Some(environment.clone()) },
+    ]
+    if agent.review_command is .Some(argv) {
+        out.push(TrustedCommand { source: "agents.$name.reviewCommand", command: shown_argv(argv), model: model_note(agent, argv), environment: .Some(environment) })
+    }
+    out
+}
+
+/// `environmentOf`.
+priv fn agent_variables(agent: AgentConfig) -> str {
+    if agent.inherit_env == .Some(true) { return EVERY_VARIABLE }
+    if agent.env is .Some(names) { named_variables(names) } else { BASE_VARIABLES }
+}
+
+/// `modelOf`: how a model gets into `argv`, or `.None` when none does.
+priv fn model_note(agent: AgentConfig, argv: [str]) -> Option<str> {
+    let model: Option<str> = if agent.model is .Some(name) { .Some(shown_argv([name.clone()])) } else { .None }
+    if argv.any({ part => part.contains(MODEL_PLACEHOLDER) }) {
+        return .Some(if model is .Some(name) { "fills $MODEL_PLACEHOLDER with $name by default" } else { "fills $MODEL_PLACEHOLDER when a model is named" })
+    }
+    let .Some(given) = agent.model_flag else { return .None }
+    let flag = shown_argv([given.clone()])
+    .Some(if model is .Some(name) { "appends $flag $name by default" } else { "appends $flag $MODEL_PLACEHOLDER when a model is named" })
+}
+
+/// `describeArgus`: each call of argus, with the parts in braces that ari fills in.
+priv fn argus_commands(argus: ReviewArgus) -> Vec<TrustedCommand> {
+    let call = ArgusInvocation { config_path: argus.config.clone(), base: ARGUS_BASE_SHOWN, only: .Some(ARGUS_ONLY_SHOWN), file: .Some(ARGUS_FILE_SHOWN) }
+    let out: Vec<TrustedCommand> = []
+    for step in argus_steps(argus) {
+        let variables = "$BASE_VARIABLES and ${std.text.join(argus_step_variables(step), ", ")}, when set"
+        let environment = if step is .Run { "$variables; $ARGUS_SENDS_SOURCE" } else { variables }
+        out.push(TrustedCommand { source: "review.argus.command", command: shown_argv(argus_argv(argus, step, call)), environment: .Some(environment) })
+    }
+    out
+}
+
+/// `namedEnvironment`: the variables of a command that gets `names` besides the usual ones.
+priv fn named_variables(names: Vec<str>) -> str {
+    if names.is_empty() { BASE_VARIABLES } else { "$BASE_VARIABLES and ${std.text.join(names, ", ")}" }
+}
+
+/// `shellLine`: `argv` on one line, with a word in quotes unless all of it is plain.
+priv fn shown_argv(argv: [str]) -> str {
+    let words: Vec<str> = []
+    for word in argv { words.push(if is_plain_argument(word) { word.clone() } else { js_string(word) }) }
+    std.text.join(words, " ")
+}
+
+/// `/^[\w@%+=:,./{}-]+$/`.
+priv fn is_plain_argument(word: str) -> bool {
+    for i in 0..word.len() {
+        let plain = match word.byte(i) {
+            '_' | '@' | '%' | '+' | '=' | ':' | ',' | '.' | '/' | '{' | '}' | '-' => true,
+            b => (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9'),
+        }
+        if !plain { return false }
+    }
+    !word.is_empty()
+}
