@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { dirname, join } from "node:path";
+import { fenceFiles } from "./fence";
 import { requireInside, requireOwnHome } from "./own-home";
 import { type Ask, answersTo } from "./reference-git";
 import { installationActs } from "./reference-installation";
@@ -158,12 +159,14 @@ export const managedQueries: Record<string, Query> = {
     const steps = JSON.parse(inputFile(0)) as Step[];
     const told = answeredAtHome(root, join(root, HOME), steps);
     if (told !== null) return told;
+    const requireUnfenced = fenceFiles(root);
     const known = await managedActs(root);
     const lines: string[] = [];
     for (const [name, ...args] of steps) {
       const act = known[name];
       if (!act) throw new Error(`No step ${name}`);
       lines.push(`${name} ${JSON.stringify(args)}`, withoutReasons(await answered(() => act(...args))));
+      requireUnfenced();
     }
     return plain([...lines, ...filesUnder(root, FILES)].join("\n")).replaceAll(TEMPORARY_NAME, "/<temporary>");
   },

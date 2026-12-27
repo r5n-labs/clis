@@ -215,6 +215,30 @@ test "user-install: a step that would leave its tree installs nothing" {
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
+test "user-install: nothing is written while another installation runs, or when ari has no place for its receipts" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-user-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(root, [])?), FencedFiles(root) } {
+            require_installation_inside(root)?
+            let plan = plan_user_install(.Some([.Claude, .Codex]), false)?
+            let lock = "$root/.ari/receipts/install.lock"
+            put(lock, "another")?
+            provide { std.sys.Clock.Test } {
+                provide { Interrupts.OnlyFileLocks } {
+                    assert refused(try apply_user_install(plan)).message == "timed out waiting for $lock, which another process holds"
+                }
+            }
+            assert names_in(root)? == [".ari"] && names_in(dir_name(lock))? == ["install.lock"]
+            std.sys.Fs.remove_tree("$root/.ari")?
+            put("$root/.ari", "a file")?
+            assert !refused(try apply_user_install(plan)).message.is_empty()
+            assert names_in(root)? == [".ari"] && read_file("$root/.ari")? == "a file"
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
 test "user-install: a plan, a preview and an installation for a user are those of TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let r = recording("user-plan")?

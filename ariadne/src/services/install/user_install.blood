@@ -258,7 +258,7 @@ priv fn finish_row(mut row: UserRow, agents: [HookAgent], written: Result<Instal
             if is_interruption(f) { fail f.clone() }
             row.action = .Failed
             row.reason = .Some(f.message.clone())
-            row.hint = .Some(hint_of(f, USER_RETRY_HINT))
+            row.hint = .Some(hint_or(f, USER_RETRY_HINT))
         },
     }
 }
@@ -303,7 +303,7 @@ priv fn check_user_row(row: UserRow) -> InstallCheck needs { UserPlaces } fails 
     let holds = holds_what_ari_wrote(row) catch {
         f => {
             if is_interruption(f) { fail f }
-            return InstallCheck { name, ok: false, detail: f.message.clone(), hint: .Some(hint_of(f, USER_RETRY_HINT)) }
+            return InstallCheck { name, ok: false, detail: f.message.clone(), hint: .Some(hint_or(f, USER_RETRY_HINT)) }
         },
     }
     if holds { return InstallCheck { name, ok: true, detail: row.file.clone() } }

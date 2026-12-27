@@ -51,7 +51,7 @@ priv fn check_installed(root: str, row: TargetReport) -> InstallCheck needs { Pr
     let problem = installed_problem(root, row) catch {
         f => {
             if is_interruption(f) { fail f }
-            return InstallCheck { name, ok: false, detail: f.message.clone(), hint: .Some(hint_of(f, "Fix $file")) }
+            return InstallCheck { name, ok: false, detail: f.message.clone(), hint: .Some(hint_or(f, "Fix $file")) }
         },
     }
     if problem is .Some(why) { return InstallCheck { name, ok: false, detail: "$file: $why", hint: .Some(repair_hint(row)) } }

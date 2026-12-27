@@ -167,6 +167,12 @@ priv fn require_user_files_inside(root: str) needs { UserPlaces } fails { clikit
     for (_, agent) in HOOK_AGENTS { require_inside(root, user_hook_location(agent)?)? }
 }
 
+/// `managed_step` behind a fence around `root`. A refusal of the fence fails the whole story, also when the step
+/// passes over it.
+priv fn fenced_step(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Store, clikit.Sys } fails { clikit.Fault } {
+    provide { FencedFiles(root) } { managed_step(root, name, args)? }
+}
+
 /// What Blood does below `root` for `steps`: two lines for each, and then every file.
 priv fn managed_lines(root: str, steps: [std.json.Value]) -> str needs { Store, clikit.Sys } fails { clikit.Fault, PatternStopped, std.sys.IoError } {
     require_user_files_inside(root)?
@@ -175,10 +181,11 @@ priv fn managed_lines(root: str, steps: [std.json.Value]) -> str needs { Store, 
         let words = items_of(step)
         let (name, args) = (text_at(words, 0), words[1..].to_vec())
         lines.push("$name ${compact_json(js_list(args.clone()))}")
-        let line: str = match (try managed_step(root, name, args)) {
+        let line: str = match (try fenced_step(root, name, args)) {
             .Ok(value) => if value is .Some(v) { "ok ${js_trimmed_end(stable_line(v))}" } else { "ok nothing" },
             .Err(f) => thrown_line(.Err(f.clone())),
         }
+        require_unfenced(root)?
         lines.push(without_reasons(line))
     }
     for file in files_under(root, "files")? { lines.push(file.clone()) }
