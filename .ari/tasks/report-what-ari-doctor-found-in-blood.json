@@ -1,10 +1,128 @@
 {
   "approvals": [],
   "attempts": 0,
-  "base": null,
-  "contractHash": null,
-  "evidence": [],
-  "gatesHash": null,
+  "base": "aeb9e0c6e3bd8270d751579b59b343915cc3f2ff",
+  "contractHash": "030dd6849e1f05f68bd93976b9f3f068f98848e96860d13055bf27e5f5dbd942",
+  "evidence": [
+    {
+      "at": "2026-12-27T21:38:40.220Z",
+      "gates": [
+        {
+          "checks": [],
+          "details": [],
+          "gate": "criteria",
+          "ok": true,
+          "summary": "5 criteria bound to existing checks"
+        },
+        {
+          "checks": [
+            {
+              "command": "~/.blood/bin/blood check && ~/.blood/bin/blood lint",
+              "durationMs": 109,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "blood",
+              "ok": true,
+              "outputSha256": "cf5f7af56b1518784fd558f2590a5116bb10ba155c477f5245eb4365abc6b95b",
+              "outputTail": "ok: check\nok: 0 lint findings",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k 'doctor: the whole report' -k 'doctor: a report' -k 'doctor: no check' -k 'doctor: the program'",
+              "durationMs": 98651,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "report",
+              "ok": true,
+              "outputSha256": "8af9a0f85fd242d6b0180820990a45002d30ef13cd4d264ca10c379029c13044",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=4 executed=4 passed=4 failed=0 skipped=0 refused=0",
+              "timedOut": false
+            },
+            {
+              "command": "sh ariadne/scripts/test.sh -k 'cli: '",
+              "durationMs": 90720,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "words",
+              "ok": true,
+              "outputSha256": "919e16ca4633a651119dc3a25b9b375af7b2847a76987f0a5135d4b807730a0a",
+              "outputTail": "ok: built ariadne.main -> .build/ari\nok: built ariadne.helper.main -> .build/helper\nok listed=0 picked=20 executed=18 passed=20 failed=0 skipped=0 refused=0 cached=2",
+              "timedOut": false
+            },
+            {
+              "command": "grep -q 'run_doctor(cwd, version)' ariadne/AGENTS.md",
+              "durationMs": 8,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "guides",
+              "ok": true,
+              "outputSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "outputTail": "",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "summary": "4 of 4 checks passed"
+        },
+        {
+          "checks": [
+            {
+              "command": "bun run lint:size",
+              "durationMs": 229,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[0]",
+              "ok": true,
+              "outputSha256": "49dc495f9a422632df74bf6c68838412c647f6a9dc47137089b7882c2cbf2f4a",
+              "outputTail": "$ bun tools/scripts/check-file-size.ts\nChecked 1050 tracked TypeScript files; none exceeds 1000 lines.",
+              "timedOut": false
+            },
+            {
+              "command": "bun biome check",
+              "durationMs": 697,
+              "exitCode": 0,
+              "expect": "pass",
+              "name": "invariants[1]",
+              "ok": true,
+              "outputSha256": "ea376607138e541b408f4bf031766322f4ba917f25b9f6fe08502ebd3ade53fc",
+              "outputTail": "packages/ariadne/tests/hooks/approve-dialog.test.ts:74:1 lint/style/useTestHooksInOrder ━━━━━━━━━━━━\n\n  i beforeEach is out of order compared to afterAll.\n  \n    72 │ afterAll(() => shared.dispose());\n    73 │ \n  > 74 │ beforeEach(() => {\n       │ ^^^^^^^^^^^^^^^^^^\n  > 75 │   process.env.HOME = join(shared.parent, \"home\");\n  > 76 │   writeAgentPermission(\"touch-id\", null);\n  > 77 │ });\n       │ ^^\n    78 │ \n    79 │ afterEach(() => {\n  \n  i afterAll is declared here but executes after beforeEach.\n  \n    70 │ });\n    71 │ \n  > 72 │ afterAll(() => shared.dispose());\n       │ ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    73 │ \n    74 │ beforeEach(() => {\n  \n  i Reorder the lifecycle hooks to appear in the order they execute: beforeAll/before, beforeEach, afterEach, afterAll/after.\n  \n\nChecked 1178 files in 547ms. No fixes applied.\nFound 1 info.",
+              "timedOut": false
+            }
+          ],
+          "details": [],
+          "gate": "invariants",
+          "ok": true,
+          "summary": "2 of 2 invariants passed"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "summary": "246 changed files inside the scope"
+        },
+        {
+          "checks": [],
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "summary": "0 locked files unchanged"
+        }
+      ],
+      "stage": "implement",
+      "testHashes": {
+        "ariadne/scripts/fence.test.ts": "6487891fbf132205e7d8cea6dce0babe48e072cd69aeb82251ff64b600aa2d71",
+        "ariadne/scripts/own-home.test.ts": "e5f96e65d0319c4ce8de2f8bbdb9cf8b19348f05e20c375f880b72990628b5b1",
+        "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+        "ariadne/scripts/upgrade-test.ts": "93b4bc0d4b54646327bf1726a6d13a5994459756a80676dcee76ca0e84d5d773",
+        "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+      },
+      "treeHash": "85f5245a1f073b01f8b512f31ff85e410626a8a7"
+    }
+  ],
+  "gatesHash": "bccc826a58c1f285945f56c5fde19a0c37d564ad948a69e30145b61dbbf58918",
   "history": [
     {
       "at": "2026-12-27T19:04:26.763Z",
@@ -19,16 +137,41 @@
       "detail": null,
       "stage": null,
       "type": "ready"
+    },
+    {
+      "at": "2026-12-27T19:04:39.816Z",
+      "by": null,
+      "detail": "aeb9e0c6e3bd8270d751579b59b343915cc3f2ff",
+      "stage": null,
+      "type": "started"
+    },
+    {
+      "at": "2026-12-27T21:38:40.220Z",
+      "by": null,
+      "detail": null,
+      "stage": "implement",
+      "type": "done"
     }
   ],
   "id": "report-what-ari-doctor-found-in-blood",
-  "journalStats": null,
+  "journalStats": {
+    "check": 2,
+    "done": 1,
+    "failedAttempts": 0,
+    "foldedDigest": 218329279549670
+  },
   "knowledgeUsed": [],
   "lastFailure": null,
   "lockHashes": {},
   "notes": [],
   "question": null,
   "stage": 0,
-  "stageTestHashes": {},
-  "status": "ready"
+  "stageTestHashes": {
+    "ariadne/scripts/fence.test.ts": "6487891fbf132205e7d8cea6dce0babe48e072cd69aeb82251ff64b600aa2d71",
+    "ariadne/scripts/own-home.test.ts": "e5f96e65d0319c4ce8de2f8bbdb9cf8b19348f05e20c375f880b72990628b5b1",
+    "ariadne/scripts/unicode-tables.test.ts": "2b31b31da779fa618103133215129c0f8eaf1e7b4e93d3f01e50b99b9994a1a5",
+    "ariadne/scripts/upgrade-test.ts": "93b4bc0d4b54646327bf1726a6d13a5994459756a80676dcee76ca0e84d5d773",
+    "ariadne/scripts/waits.test.ts": "7493079247c5b4047940ef4287d903da273424e2a31ef8d65004ff103921a9cf"
+  },
+  "status": "done"
 }
