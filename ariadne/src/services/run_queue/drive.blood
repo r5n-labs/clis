@@ -129,7 +129,10 @@ priv fn start_running(mut q: Queue, lease: Lease, forget_agent: bool) -> bool ne
         own.step = .None
     })?
     enter_task_with_stage(mut q, report_entry(q, running)?)?
-    if !task_inputs_changed(lease.worktree, id)? { return true }
+    if !task_inputs_changed(lease.worktree, id)? {
+        notify_task_started(mut q.notifier, id)?
+        return true
+    }
     settle_state(mut q, id, .Waiting, .Some(contract_reason(id)), .Contract)?
     false
 }

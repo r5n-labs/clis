@@ -1,0 +1,317 @@
+namespace ariadne
+
+/// The form of `notify.json`.
+priv const NOTIFY_OUTBOX_VERSION: u64 = 1
+priv const OUTBOX_KEYS: [str; 3] = ["version", "delivered", "pending"]
+priv const OUTBOX_ENTRY_KEYS: [str; 4] = ["event", "attempts", "lastAttempt", "lastRun"]
+priv const DELIVERED_KEYS: [str; 4] = ["outcome", "stage", "reason", "action"]
+priv const OUTBOX_SUBJECT: str = "notify.json"
+/// How long an event waits after its first failed attempt, and the longest that it ever waits.
+priv const NOTIFY_RETRY_BASE_MS: u64 = 30_000
+priv const NOTIFY_RETRY_CAP_MS: u64 = 3_600_000
+
+/// `DeliveredKey`: what a person was last told about a task. The outer option tells whether the member is there at
+/// all: a report of an earlier run may not know it.
+@derive(std.Eq, std.Show)
+priv struct DeliveredKey {
+    outcome: QueueOutcome
+    stage: Option<Option<str>> = .None
+    reason: Option<Option<str>> = .None
+    action: Option<Option<PersonAction>> = .None
+}
+
+/// `OutboxEntry`: an event that nobody has got yet.
+@derive(std.Eq, std.Show)
+priv struct OutboxEntry {
+    event: NotifyEvent
+    attempts: u64 = 0
+    last_attempt: Option<str> = .None
+    last_run: Option<str> = .None
+}
+
+/// `Outbox`: the notifications of a clone that wait, and what was delivered.
+@derive(std.Eq, std.Show)
+priv struct Outbox {
+    delivered: Vec<(str, DeliveredKey)> = []
+    pending: Vec<OutboxEntry> = []
+}
+
+/// `LastEvent`: how what a person knows about a task compares with how it stands.
+@derive(Copy, std.Eq)
+priv enum LastEvent {
+    Same,
+    /// The same as far as an earlier report tells, which did not know the stage.
+    Seeded,
+    Differs,
+}
+
+/// `FileRead`.
+priv enum OutboxFile {
+    Read(Outbox),
+    Missing,
+    Unreadable(str),
+}
+
+/// `readOutbox`: the outbox for `run`, and a warning when its file is lost.
+priv fn read_outbox(paths: RunPaths, run: str) -> (Outbox, Option<str>) needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = notify_outbox_path(paths)
+    match read_outbox_file(path)? {
+        .Read(outbox) => (outbox.clone(), .None),
+        .Missing => (seeded_outbox(paths, run)?, .None),
+        .Unreadable(cause) => (seeded_outbox(paths, run)?, .Some("$path cannot be read ($cause); ari starts a new queue of notifications from the newest report that sent any")),
+    }
+}
+
+/// `readQueuedOutbox`: the outbox when its file can be read.
+priv fn read_queued_outbox(paths: RunPaths) -> Option<Outbox> needs { std.sys.Fs } fails { clikit.Fault } {
+    if read_outbox_file(notify_outbox_path(paths))? is .Read(outbox) { .Some(outbox.clone()) } else { .None }
+}
+
+/// `storeOutbox`: writes the outbox for the user alone, and gives the reason when that fails.
+priv fn store_outbox(paths: RunPaths, outbox: Outbox) -> Option<str> needs { Store } fails { clikit.Fault } {
+    let written = try {
+        make_dirs(paths.run, DIRECTORY_MODE)?
+        write_file_atomically(notify_outbox_path(paths), std.bytes.of_str(stable_stringify(outbox_json(outbox))), AtomicWrite { mode: .Some(PRIVATE_FILE_MODE) })?
+    }
+    let .Err(f) = written else { return .None }
+    if file_failure(f).is_none() { fail f }
+    .Some(f.message.clone())
+}
+
+/// `seededOutbox`: what the newest report before `run` that sent anything told a person.
+priv fn seeded_outbox(paths: RunPaths, run: str) -> Outbox needs { std.sys.Fs } fails { clikit.Fault } {
+    let out = Outbox {}
+    let sent: Option<str> = .None
+    for id in report_runs(paths.reports)? { if compare_timestamp_ids(id, run) == .Less && exists_at(notify_log_path(paths, id)) { sent = .Some(id.clone()) } }
+    let .Some(id) = sent else { return out }
+    let .Some(report) = readable_report(run_report_path(paths, id))? else { return out }
+    for task in report.tasks { if is_announced(task.outcome) && task.outcome != .Skipped { pair_up(mut out.delivered, task.id, seeded_key(task)) } }
+    out
+}
+
+/// `readableReport`: the report at `path`, none when nobody can read it.
+priv fn readable_report(path: str) -> Option<QueueReport> needs { std.sys.Fs } fails { clikit.Fault } {
+    match (try parse_report_text(read_file(path)?, path)) {
+        .Ok(report) => .Some(report.clone()),
+        .Err(f) => if is_exit(f) || file_failure(f).is_some() { .None } else { fail f },
+    }
+}
+
+/// `entryKey`. Of a task without an agent only the stage counts, since the reason names a new log every time.
+priv fn delivered_key(task: NotifyTask) -> DeliveredKey {
+    if task.outcome == .Unavailable { return DeliveredKey { outcome: task.outcome, stage: .Some(task.stage.clone()) } }
+    DeliveredKey { outcome: task.outcome, stage: .Some(task.stage.clone()), reason: .Some(task.reason.clone()), action: .Some(task.action.clone()) }
+}
+
+/// `queueTask`: puts how `task` stands into the outbox, unless a person knows it. `fresh` tells that agents have worked
+/// on it since. `false` when nothing changed.
+priv fn queue_task_event(mut outbox: Outbox, report: QueueReport, task: ReportTask, fresh: bool) -> bool {
+    let own = notify_task(task)
+    let key = delivered_key(own)
+    match (if fresh { LastEvent.Differs } else { last_event(outbox, own.id, key) }) {
+        .Same => return false,
+        .Seeded => pair_up(mut outbox.delivered, own.id, key),
+        .Differs => {
+            outbox.pending = outbox.pending.filter({ entry => !is_about(entry, own.id) })
+            outbox.pending.push(OutboxEntry { event: task_event(report, task) })
+        },
+    }
+    true
+}
+
+/// `forgetStarted`: forgets what a person was told about the task `id`, on which an agent works again. The end without
+/// an agent stays, so that nobody hears of it at every attempt.
+priv fn forget_started(mut outbox: Outbox, id: str) -> bool {
+    let last: Option<QueueOutcome> = .None
+    if outbox.delivered.find({ pair => pair.0 == id }) is .Some(pair) { last = .Some(pair.1.outcome) }
+    if queued_task(outbox, id) is .Some(task) { last = .Some(task.outcome) }
+    if last.is_none() || last == .Some(.Unavailable) { return false }
+    unpair(mut outbox.delivered, id)
+    true
+}
+
+/// `queueRun`: puts the end of a run into the outbox in place of an earlier one, which it gives back, and forgets the
+/// tasks that are `finished`.
+priv fn queue_run_event(mut outbox: Outbox, event: NotifyEvent, finished: str -> bool) -> Vec<OutboxEntry> {
+    let replaced = outbox.pending.filter({ entry => entry.event.news is .Run(_) })
+    outbox.pending = outbox.pending.filter({ entry => !(entry.event.news is .Run(_)) })
+    outbox.pending.push(OutboxEntry { event: event.clone() })
+    let kept: Vec<(str, DeliveredKey)> = []
+    for pair in outbox.delivered { if !finished(pair.0) { kept.push(pair.clone()) } }
+    outbox.delivered = kept
+    replaced
+}
+
+/// `withdrawRun`: takes the end of `run` out again and puts what it replaced back. `false` when it is not there.
+priv fn withdraw_run_event(mut outbox: Outbox, run: str, replaced: [OutboxEntry]) -> bool {
+    let kept = outbox.pending.filter({ entry => !(entry.event.news is .Run(_) && entry.event.run == run) })
+    if kept.len() == outbox.pending.len() { return false }
+    for entry in replaced { kept.push(entry.clone()) }
+    outbox.pending = kept
+    true
+}
+
+/// `retryDelay`: how long an event waits after `attempts` attempts, in milliseconds.
+priv fn notify_retry_delay(attempts: u64) -> u64 {
+    let delay = NOTIFY_RETRY_BASE_MS
+    for _ in 1..attempts {
+        delay *= 2
+        if delay >= NOTIFY_RETRY_CAP_MS { return NOTIFY_RETRY_CAP_MS }
+    }
+    delay
+}
+
+/// `dueEvents`: the entries whose time has come at `now`, a time of the clock on the wall. In `run` everything is due
+/// that this run has not tried yet.
+priv fn due_events(outbox: Outbox, now: std.time.Timestamp, run: Option<str>) -> Vec<OutboxEntry> {
+    outbox.pending.filter({ entry => is_due(entry, now, run) })
+}
+
+priv fn is_due(entry: OutboxEntry, now: std.time.Timestamp, run: Option<str>) -> bool {
+    let .Some(last) = entry.last_attempt else { return true }
+    if entry.attempts == 0 || run.is_some() && entry.last_run != run { return true }
+    ms_between(last, now) >= notify_retry_delay(entry.attempts).to_i64()
+}
+
+/// The milliseconds from the time `at`, which was read as one, to `now`.
+priv fn ms_between(at: str, now: std.time.Timestamp) -> i64 {
+    let from = std.time.parse_rfc3339(at) ?? now
+    std.time.between(from, now).ns / NS_PER_MS.to_i64()
+}
+
+/// `notificationsDue`: whether the watch has something to deliver at `now`.
+priv fn are_notifications_due(paths: RunPaths, now: std.time.Timestamp) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let outbox = read_queued_outbox(paths)?
+    outbox is .Some(own) && !due_events(own, now, .None).is_empty()
+}
+
+/// `flushOutbox`: gives every event that is due to `send`, up to the first that nobody takes, and calls `save` after
+/// each. `save` tells whether it goes on. Gives how many were delivered, and the failure.
+priv fn flush_outbox(mut outbox: Outbox, run: Option<str>, send: (NotifyEvent, str) -> Option<NotifyFailure> fails E, save: Outbox -> bool fails E) -> (u64, Option<NotifyFailure>) needs { std.sys.Clock } fails { E } {
+    let delivered: u64 = 0
+    for entry in due_events(outbox, std.sys.Clock.wall(), run) {
+        let failed = send(entry.event, notify_heading(entry, iso_now()))?
+        outbox.pending = without_entry(outbox.pending, entry)
+        if failed is .Some(failure) {
+            let later = entry.clone()
+            later.attempts += 1
+            later.last_attempt = .Some(iso_now())
+            later.last_run = run.clone()
+            outbox.pending.push(later)
+            let _ = save(outbox)?
+            return (delivered, .Some(failure.clone()))
+        }
+        delivered += 1
+        if entry.event.news is .Task(task) { pair_up(mut outbox.delivered, task.id, delivered_key(task)) }
+        if !save(outbox)? { break }
+    }
+    (delivered, .None)
+}
+
+/// `entries` without the first that equals `entry`.
+priv fn without_entry(entries: [OutboxEntry], entry: OutboxEntry) -> Vec<OutboxEntry> {
+    let out: Vec<OutboxEntry> = []
+    let found = false
+    for own in entries {
+        if !found && own == entry { found = true } else { out.push(own.clone()) }
+    }
+    out
+}
+
+/// `heading`: the line before the output of an attempt.
+priv fn notify_heading(entry: OutboxEntry, at: str) -> str {
+    let subject: str = match entry.event.news {
+        .Task(task) => "task ${task.id} ${name_of(QUEUE_OUTCOMES, task.outcome)}",
+        .Run(summary) => "run ${name_of(QUEUE_STATES, summary.state)}",
+    }
+    let attempt: str = if entry.attempts == 0 { "" } else { " (attempt ${entry.attempts + 1})" }
+    "[ari] $at $subject$attempt"
+}
+
+priv fn last_event(outbox: Outbox, id: str, key: DeliveredKey) -> LastEvent {
+    if queued_task(outbox, id) is .Some(task) { return if delivered_key(task) == key { .Same } else { .Differs } }
+    let .Some(pair) = outbox.delivered.find({ pair => pair.0 == id }) else { return .Differs }
+    if pair.1.stage.is_some() { return if pair.1 == key { .Same } else { .Differs } }
+    if pair.1 == stageless_key(key) { .Seeded } else { .Differs }
+}
+
+priv fn is_about(entry: OutboxEntry, id: str) -> bool {
+    entry.event.news is .Task(task) && task.id == id
+}
+
+/// `queuedTask`: what waits to be told about the task `id`.
+priv fn queued_task(outbox: Outbox, id: str) -> Option<NotifyTask> {
+    for entry in outbox.pending { if is_about(entry, id) { return event_task(entry.event) } }
+    .None
+}
+
+/// `stageless`.
+priv fn stageless_key(key: DeliveredKey) -> DeliveredKey {
+    if key.outcome == .Unavailable { return DeliveredKey { outcome: key.outcome } }
+    DeliveredKey { outcome: key.outcome, reason: .Some(key.reason.clone() ?? .None), action: .Some(key.action.clone() ?? .None) }
+}
+
+/// `seededKey`: what a report tells about `task`. One without a stage, although it has a worktree, comes from an ari
+/// that did not write it down.
+priv fn seeded_key(task: ReportTask) -> DeliveredKey {
+    let key = delivered_key(notify_task(task))
+    if task.stage.is_none() && task.worktree.is_some() { stageless_key(key) } else { key }
+}
+
+priv fn read_outbox_file(path: str) -> OutboxFile needs { std.sys.Fs } fails { clikit.Fault } {
+    let text = match (try read_file_if_there(path)) {
+        .Ok(found) => if found is .Some(own) { own.clone() } else { return .Missing },
+        .Err(f) => if file_failure(f).is_some() { return .Unreadable(f.message.clone()) } else { fail f },
+    }
+    let value = parse_js(text) catch { e => return .Unreadable("JSON Parse error: ${e.format_in(std.bytes.of_str(text))}") }
+    match (try parse_outbox(value)) {
+        .Ok(outbox) => .Read(outbox.clone()),
+        .Err(e) => .Unreadable(e.message.clone()),
+    }
+}
+
+/// `parseOutbox`.
+priv fn parse_outbox(value: std.json.Value) -> Outbox fails { ValidationError } {
+    let raw = read_object(.Some(value), OUTBOX_SUBJECT, OUTBOX_KEYS)?
+    let version = read_positive_integer(field(raw, "version"), child_path(OUTBOX_SUBJECT, "version"))?
+    if version != NOTIFY_OUTBOX_VERSION { fail invalid("version $version is not supported") }
+    let delivered = read_map(field(raw, "delivered"), child_path(OUTBOX_SUBJECT, "delivered")) { own, path, _ => read_delivered_key(own, path)? }?
+    Outbox { delivered, pending: read_list(field(raw, "pending"), child_path(OUTBOX_SUBJECT, "pending"), read_outbox_entry)? }
+}
+
+priv fn read_delivered_key(v: Option<view std.json.Value>, path: str) -> DeliveredKey fails { ValidationError } {
+    let raw = read_object(v, path, DELIVERED_KEYS)?
+    let key = DeliveredKey { outcome: read_enum(QUEUE_OUTCOMES, field(raw, "outcome"), child_path(path, "outcome"))? }
+    if field(raw, "stage") is .Some(own) { key.stage = .Some(read_nullable_string(.Some(own), child_path(path, "stage"))?) }
+    if field(raw, "reason") is .Some(own) { key.reason = .Some(read_nullable_string(.Some(own), child_path(path, "reason"))?) }
+    if field(raw, "action") is .Some(own) { key.action = .Some(read_nullable(.Some(own), child_path(path, "action"), read_person_action)?) }
+    key
+}
+
+priv fn read_outbox_entry(v: Option<view std.json.Value>, path: str) -> OutboxEntry fails { ValidationError } {
+    let raw = read_object(v, path, OUTBOX_ENTRY_KEYS)?
+    let last_attempt = read_nullable_string(field(raw, "lastAttempt"), child_path(path, "lastAttempt"))?
+    if last_attempt is .Some(at) && !is_written_time(at) { fail invalid("${child_path(path, "lastAttempt")} must be a time or null") }
+    let attempts = read_non_negative_integer(field(raw, "attempts"), child_path(path, "attempts"))?
+    let event = read_notify_event(field(raw, "event"), child_path(path, "event"))?
+    OutboxEntry { event, attempts, last_attempt, last_run: read_nullable_string(field(raw, "lastRun"), child_path(path, "lastRun"))? }
+}
+
+priv fn outbox_json(outbox: Outbox) -> std.json.Value {
+    let (delivered, pending): (Vec<(str, std.json.Value)>, Vec<std.json.Value>) = ([], [])
+    for (id, key) in outbox.delivered { delivered.push((id.clone(), delivered_key_json(key))) }
+    for entry in outbox.pending {
+        pending.push(js_object([
+            ("attempts", count_json(entry.attempts)), ("event", notify_event_json(entry.event)), ("lastAttempt", clikit.opt_json(entry.last_attempt)), ("lastRun", clikit.opt_json(entry.last_run)),
+        ]))
+    }
+    js_object([("delivered", js_object(delivered)), ("pending", js_list(move pending)), ("version", count_json(NOTIFY_OUTBOX_VERSION))])
+}
+
+priv fn delivered_key_json(key: DeliveredKey) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [("outcome", clikit.str_json(name_of(QUEUE_OUTCOMES, key.outcome)))]
+    if key.stage is .Some(own) { members.push(("stage", clikit.opt_json(own))) }
+    if key.reason is .Some(own) { members.push(("reason", clikit.opt_json(own))) }
+    if key.action is .Some(own) { members.push(("action", if own is .Some(action) { person_action_json(action) } else { .Null })) }
+    js_object(members)
+}

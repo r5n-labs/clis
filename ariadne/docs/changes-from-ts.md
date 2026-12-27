@@ -70,7 +70,9 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A worker starts with the options of Bun that ari itself was started with | it starts with the words of ari alone | the program is ari itself, there is no Bun |
 | When the start time of a new worker cannot be read, ari says that the worker could not start, and the worker goes on | ari stops that worker and says what it could not read | nobody would know of a worker that goes on |
 | A signal while a command of the configuration runs kills it at once | it is told to end and has two seconds before it is killed | the same as for every other command that ari starts |
-| `ari run --all --watch` and `run.notify` | refused with the tag `NotInThisVersion` before anything runs | they are not ported yet; a run that tells nobody although `run.notify` is set would go unnoticed |
+| `ari run --all --watch` | refused with the tag `NotInThisVersion` before anything runs | it is not ported yet |
+| The time of the last attempt in `.git/ari/run/notify.json` may have any form that `Date.parse` takes, some of them in the zone of the machine | the form that ari writes, `2026-01-05T10:00:00.000Z`; with another one the file is read as a damaged one | the others depend on the time zone of the machine, and only ari writes this file |
+| `.git/ari/run/notify.json cannot be read (JSON Parse error: <words>)` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
 | A run names the directories that it leaves alone in the order of the file system | in the order of their names | the report is the same on every system |
 | A record or a contract that this version cannot read for certain (see "Values", "Patterns" and "Verify") is read | the task is skipped, or fails its integration with `verify cannot judge the combined tree of <branch>: ..`, and the run goes on with the others | what ari cannot judge is no pass, and it concerns only that task |
 

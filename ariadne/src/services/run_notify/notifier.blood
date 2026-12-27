@@ -1,0 +1,84 @@
+namespace ariadne
+
+/// `Notifier`: what a run tells a person while it works. Without `run.notify` it has no target and does nothing.
+priv struct RunNotifier {
+    target: Option<NotifyTarget> = .None
+    outbox: Outbox = Outbox {}
+    /// The tasks on which agents have worked since a person heard of them.
+    started: Set<str> = Set.new()
+    /// The first failure of each cause.
+    failures: Vec<(NotifyCause, str)> = []
+    /// What is wrong with the file of the outbox.
+    warning: Option<str> = .None
+    /// The ends of earlier runs that the end of this one replaced.
+    replaced: Vec<OutboxEntry> = []
+}
+
+/// `runNotifier`: the notifier of the run in `report`.
+priv fn run_notifier(config: AriConfig, root: str, paths: RunPaths, run: str) -> RunNotifier needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(notify) = config.run.notify else { return RunNotifier {} }
+    let (outbox, warning) = read_outbox(paths, run)?
+    RunNotifier { target: .Some(NotifyTarget { config: config.clone(), notify: notify.clone(), root: root.clone(), paths: paths.clone(), run: run.clone() }), outbox, warning }
+}
+
+/// `taskEntered`: `task` stands in the report as it says.
+priv fn notify_task_entered(mut n: RunNotifier, report: QueueReport, task: ReportTask) needs { Store } fails { clikit.Fault } {
+    if n.target.is_none() || !is_announced(task.outcome) { return }
+    let fresh = n.started.remove(task.id)
+    if queue_task_event(mut n.outbox, report, task, fresh) { persist_outbox(mut n)? }
+}
+
+/// `taskStarted`: an agent works on the task `id`.
+priv fn notify_task_started(mut n: RunNotifier, id: str) needs { Store } fails { clikit.Fault } {
+    if n.target.is_none() || !forget_started(mut n.outbox, id) { return }
+    n.started.insert(id.clone())
+    persist_outbox(mut n)?
+}
+
+/// `runEnded`: the run in `report` is over; `done` are the tasks that are done on its branch.
+priv fn notify_run_ended(mut n: RunNotifier, report: QueueReport, done: [str]) needs { Store } fails { clikit.Fault } {
+    let .Some(target) = n.target else { return }
+    let leased = lease_ids(target.paths)?
+    n.replaced = queue_run_event(mut n.outbox, run_event(report)) { id => done.any({ own => own == id }) && !report.tasks.any({ task => task.id == id }) && !leased.contains(id) }
+    persist_outbox(mut n)?
+}
+
+/// `flush`: sends what is due, up to the first event that nobody takes.
+priv fn flush_notifications(mut n: RunNotifier) needs { AgentStarts, UserPlaces, std.sys.Random } fails { clikit.Fault } {
+    let .Some(target) = n.target.clone() else { return }
+    let warning = n.warning.clone()
+    let (_, failed) = flush_outbox(mut n.outbox, .Some(target.run.clone()), { event, heading => send_event(target, event, heading)? }) { own =>
+        let unwritten = unwritten_warning(target.paths, own)?
+        if warning.is_none() { warning = unwritten }
+        true
+    }?
+    n.warning = warning
+    if failed is .Some(failure) && !n.failures.any({ known => known.0 == failure.cause }) { n.failures.push((failure.cause, failure.warning.clone())) }
+}
+
+/// `interrupted`: a signal has ended the run, so nobody hears of its end.
+priv fn notify_interrupted(mut n: RunNotifier) needs { Store } fails { clikit.Fault } {
+    let .Some(target) = n.target else { return }
+    if withdraw_run_event(mut n.outbox, target.run, n.replaced) { persist_outbox(mut n)? }
+}
+
+/// `warnings`: what the report says about the notifications.
+priv fn notifier_warnings(n: RunNotifier) -> Vec<str> {
+    let out: Vec<str> = []
+    if n.warning is .Some(warning) { out.push(warning.clone()) }
+    for (_, warning) in n.failures { out.push(warning.clone()) }
+    out
+}
+
+/// `persist`: writes the outbox; one that cannot be written stays in memory.
+priv fn persist_outbox(mut n: RunNotifier) needs { Store } fails { clikit.Fault } {
+    let .Some(target) = n.target else { return }
+    let unwritten = unwritten_warning(target.paths, n.outbox)?
+    if n.warning.is_none() { n.warning = unwritten }
+}
+
+/// `writeOutbox`.
+priv fn unwritten_warning(paths: RunPaths, outbox: Outbox) -> Option<str> needs { Store } fails { clikit.Fault } {
+    let .Some(cause) = store_outbox(paths, outbox)? else { return .None }
+    .Some("${notify_outbox_path(paths)} cannot be written ($cause); ari keeps this run's notifications in memory")
+}

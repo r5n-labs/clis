@@ -59,6 +59,8 @@ priv struct Queue {
     adopted: Vec<(str, AdoptedTask)> = []
     /// The run whose turns a report shows for a task, when it is not this one.
     drivers: Map<str, str> = Map.new()
+    /// What tells a person how the tasks stand.
+    notifier: RunNotifier = RunNotifier {}
 }
 
 /// Gives `key` the value `value`, in the place where it stands already or at the end.
@@ -86,8 +88,9 @@ priv fn save_report(q: Queue) needs { Store } fails { clikit.Fault } {
     write_queue_report(q.paths, q.report)?
 }
 
-/// `record`: puts `task` into the report and saves it.
+/// `record`: puts `task` into the report and saves it, and tells the notifier.
 priv fn enter_task(mut q: Queue, task: ReportTask) needs { Store } fails { clikit.Fault } {
+    notify_task_entered(mut q.notifier, q.report, task)?
     upsert_task(mut q.report, task)
     save_report(q)?
 }

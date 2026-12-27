@@ -1,0 +1,166 @@
+namespace ariadne
+
+/// The form of an event.
+priv const NOTIFY_EVENT_VERSION: u64 = 1
+priv const NOTIFY_EVENT_KEYS: [str; 7] = ["version", "kind", "run", "root", "branch", "task", "summary"]
+priv const NOTIFY_TASK_KEYS: [str; 7] = ["id", "outcome", "stage", "reason", "action", "worktree", "design"]
+priv const NOTIFY_SUMMARY_KEYS: [str; 3] = ["state", "reason", "outcomes"]
+
+/// Whether an event is about a task or about the whole run.
+@derive(Copy, std.Eq)
+priv enum NotifyKind {
+    Task,
+    Run,
+}
+
+priv const NOTIFY_KINDS: [(str, NotifyKind); 2] = [("task", .Task), ("run", .Run)]
+
+/// `NotifyTask`: how a task stands, and what a person does about it.
+@derive(std.Eq, std.Show)
+priv struct NotifyTask {
+    id: str
+    outcome: QueueOutcome
+    stage: Option<str> = .None
+    reason: Option<str> = .None
+    action: Option<PersonAction> = .None
+    worktree: Option<str> = .None
+    design: Option<str> = .None
+}
+
+/// `NotifySummary`: how a run ended, and how many of its tasks have which outcome.
+@derive(std.Eq, std.Show)
+priv struct NotifySummary {
+    state: QueueState
+    reason: Option<str>
+    outcomes: Vec<(QueueOutcome, u64)>
+}
+
+@derive(std.Eq, std.Show)
+priv enum NotifyNews {
+    Task(NotifyTask),
+    Run(NotifySummary),
+}
+
+/// `NotifyEvent`: what the command of `run.notify` is told.
+@derive(std.Eq, std.Show)
+priv struct NotifyEvent {
+    run: str
+    root: str
+    branch: str
+    news: NotifyNews
+    /// Whether it was read from a file, which decides only the order of its members.
+    read_back: bool = false
+}
+
+/// `announced`: whether a person hears of a task that stands so.
+priv fn is_announced(outcome: QueueOutcome) -> bool {
+    outcome != .Running
+}
+
+/// `taskEvent`.
+priv fn task_event(report: QueueReport, task: ReportTask) -> NotifyEvent {
+    event_of(report, .Task(notify_task(task)))
+}
+
+priv fn notify_task(task: ReportTask) -> NotifyTask {
+    NotifyTask {
+        id: task.id.clone(),
+        outcome: task.outcome,
+        stage: task.stage.clone(),
+        reason: task.reason.clone(),
+        action: task.action.clone(),
+        worktree: task.worktree.clone(),
+        design: task.design.clone(),
+    }
+}
+
+/// `runEvent`.
+priv fn run_event(report: QueueReport) -> NotifyEvent {
+    let outcomes: Vec<(QueueOutcome, u64)> = []
+    for (_, outcome) in QUEUE_OUTCOMES { outcomes.push((outcome, report.tasks.count({ task => task.outcome == outcome }))) }
+    event_of(report, .Run(NotifySummary { state: report.state, reason: report.reason.clone(), outcomes }))
+}
+
+priv fn event_of(report: QueueReport, news: NotifyNews) -> NotifyEvent {
+    NotifyEvent { run: report.run.clone(), root: report.root.clone(), branch: report.branch.clone(), news: news.clone() }
+}
+
+/// The task of `event`, when it is about one.
+priv fn event_task(event: NotifyEvent) -> Option<NotifyTask> {
+    if event.news is .Task(task) { .Some(task.clone()) } else { .None }
+}
+
+/// `readNotifyEvent`.
+priv fn read_notify_event(v: Option<view std.json.Value>, path: str) -> NotifyEvent fails { ValidationError } {
+    let raw = read_object(v, path, NOTIFY_EVENT_KEYS)?
+    let version = read_positive_integer(field(raw, "version"), child_path(path, "version"))?
+    if version != NOTIFY_EVENT_VERSION { fail invalid("${child_path(path, "version")} $version is not supported") }
+    let kind = read_enum(NOTIFY_KINDS, field(raw, "kind"), child_path(path, "kind"))?
+    let task = read_nullable(field(raw, "task"), child_path(path, "task"), read_notify_task)?
+    let summary = read_nullable(field(raw, "summary"), child_path(path, "summary"), read_notify_summary)?
+    if (kind == .Task) != task.is_some() || (kind == .Run) != summary.is_some() { fail invalid("$path must carry a task for a task event and a summary for a run event") }
+    let branch = read_string(field(raw, "branch"), child_path(path, "branch"))?
+    let root = read_string(field(raw, "root"), child_path(path, "root"))?
+    let run = read_string(field(raw, "run"), child_path(path, "run"))?
+    let news: NotifyNews = if task is .Some(own) { .Task(own.clone()) } else if summary is .Some(own) { .Run(own.clone()) } else { fail invalid("$path is about nothing") }
+    NotifyEvent { run, root, branch, news, read_back: true }
+}
+
+priv fn read_notify_task(v: Option<view std.json.Value>, path: str) -> NotifyTask fails { ValidationError } {
+    let raw = read_object(v, path, NOTIFY_TASK_KEYS)?
+    let action = read_nullable(field(raw, "action"), child_path(path, "action"), read_person_action)?
+    let design = read_nullable_string(field(raw, "design"), child_path(path, "design"))?
+    let id = read_string(field(raw, "id"), child_path(path, "id"))?
+    let outcome = read_enum(QUEUE_OUTCOMES, field(raw, "outcome"), child_path(path, "outcome"))?
+    let reason = read_nullable_string(field(raw, "reason"), child_path(path, "reason"))?
+    let stage = read_nullable_string(field(raw, "stage"), child_path(path, "stage"))?
+    NotifyTask { id, outcome, stage, reason, action, worktree: read_nullable_string(field(raw, "worktree"), child_path(path, "worktree"))?, design }
+}
+
+priv fn read_notify_summary(v: Option<view std.json.Value>, path: str) -> NotifySummary fails { ValidationError } {
+    let raw = read_object(v, path, NOTIFY_SUMMARY_KEYS)?
+    let outcomes: Vec<(QueueOutcome, u64)> = []
+    let counts = child_path(path, "outcomes")
+    let counted = read_map(field(raw, "outcomes"), counts) { count, at, key =>
+        let _ = read_enum(QUEUE_OUTCOMES, .Some(clikit.str_json(key)), at)?
+        read_non_negative_integer(count, at)?
+    }?
+    for (name, count) in counted { if outcome_named(name) is .Some(outcome) { outcomes.push((outcome, count)) } }
+    for (name, outcome) in QUEUE_OUTCOMES { if !outcomes.any({ own => own.0 == outcome }) { fail invalid("$counts has no count for $name") } }
+    let reason = read_nullable_string(field(raw, "reason"), child_path(path, "reason"))?
+    NotifySummary { state: read_enum(QUEUE_STATES, field(raw, "state"), child_path(path, "state"))?, reason, outcomes }
+}
+
+priv fn outcome_named(name: str) -> Option<QueueOutcome> {
+    for (own, outcome) in QUEUE_OUTCOMES { if own == name { return .Some(outcome) } }
+    .None
+}
+
+/// `event` as the command gets it.
+priv fn notify_event_json(event: NotifyEvent) -> std.json.Value {
+    let (kind, task, summary): (NotifyKind, std.json.Value, std.json.Value) = match event.news {
+        .Task(own) => (.Task, notify_task_json(own), .Null),
+        .Run(own) => (.Run, .Null, notify_summary_json(own)),
+    }
+    let version = count_json(NOTIFY_EVENT_VERSION)
+    let members: Vec<(str, std.json.Value)> = [("branch", clikit.str_json(event.branch)), ("kind", clikit.str_json(name_of(NOTIFY_KINDS, kind))), ("root", clikit.str_json(event.root)), ("run", clikit.str_json(event.run))]
+    if !event.read_back { members.push(("version", version.clone())) }
+    members.push(("summary", summary))
+    members.push(("task", task))
+    if event.read_back { members.push(("version", version)) }
+    js_object(members)
+}
+
+priv fn notify_task_json(task: NotifyTask) -> std.json.Value {
+    js_object([
+        ("action", if task.action is .Some(action) { js_object([("command", clikit.str_json(action.command)), ("cwd", clikit.str_json(action.cwd))]) } else { .Null }),
+        ("design", clikit.opt_json(task.design)), ("id", clikit.str_json(task.id)), ("outcome", clikit.str_json(name_of(QUEUE_OUTCOMES, task.outcome))), ("reason", clikit.opt_json(task.reason)),
+        ("stage", clikit.opt_json(task.stage)), ("worktree", clikit.opt_json(task.worktree)),
+    ])
+}
+
+priv fn notify_summary_json(summary: NotifySummary) -> std.json.Value {
+    let outcomes: Vec<(str, std.json.Value)> = []
+    for (outcome, count) in summary.outcomes { outcomes.push((name_of(QUEUE_OUTCOMES, outcome), count_json(count))) }
+    js_object([("outcomes", js_object(outcomes)), ("reason", clikit.opt_json(summary.reason)), ("state", clikit.str_json(name_of(QUEUE_STATES, summary.state)))])
+}

@@ -2,20 +2,23 @@ namespace ariadne
 
 /// `listings`: adds to the report what the run has not worked on: the tasks of other leases, those that wait for
 /// another one, the drafts, the ready tasks that are not on the branch of the run, and the directories among the
-/// worktrees that no lease names.
-priv fn list_the_rest(mut q: Queue) needs { Programs } fails { clikit.Fault } {
+/// worktrees that no lease names. Gives the tasks that are done on that branch.
+priv fn list_the_rest(mut q: Queue) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     for lease in list_leases(q.paths)? {
         if q.report.tasks.any({ task => task.id == lease.task }) { continue }
         let entry = report_entry(q, lease)?
         entry.stage = stage_there(lease.worktree, lease.task)?
         q.report.tasks.push(entry)
     }
-    let .Some(commit) = queue_revision(q.root, branch_ref(q.branch))? else { return }
+    let .Some(commit) = queue_revision(q.root, branch_ref(q.branch))? else { return [] }
     let tip = read_tip(q.root, commit)?
     q.report.waiting_on = waiting_tasks(q, tip)?
     list_drafts(mut q, tip)?
     q.report.not_on_branch = tasks_not_on_branch(q, tip)?
     keep_foreign_directories(mut q)?
+    let done: Vec<str> = []
+    for task in tip.tasks { if task.record.status == .Done { done.push(task.contract.id.clone()) } }
+    done
 }
 
 /// The status of the task `id` in `tip`, none when it has no such task.

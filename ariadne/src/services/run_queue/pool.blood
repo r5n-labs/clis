@@ -22,6 +22,7 @@ priv fn run_pool(mut q: Queue, mut pool: Vec<RunningTask>) needs { Workflow, std
         stop_if_interrupted()?
         if !is_stopping(q) { refill_pool(mut q, mut pool)? }
         if pool.is_empty() && (q.adopted.is_empty() || is_stopping(q)) { return }
+        flush_notifications(mut q.notifier)?
         if await_worker(q, mut pool)? is .Some(at) { settle_worker(mut q, mut pool, at)? } else { let _ = end_adoptions(mut q)? }
     }
 }
@@ -70,6 +71,7 @@ priv fn start_next(mut q: Queue, mut pool: Vec<RunningTask>, tip: TipState, foun
         }
         start_in_pool(mut q, mut pool, candidate)?
         if !q.busy.contains(candidate.id) { announce_outcome(q, candidate.id) }
+        flush_notifications(mut q.notifier)?
         return true
     }
     false

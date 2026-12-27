@@ -18,7 +18,6 @@ priv fn run_queue(launch: str, options: QueueOptions) -> QueueReport needs { Wor
     let run = next_timestamp_id(iso_now(), { id => exists_at(run_report_path(paths, id)) })
     let me = current_process()?
     let workers = options.workers ?? config.run.workers
-    if config.run.notify.is_some() { fail not_yet_in_blood("run.notify", "Take run.notify out of $CONFIG_PATH; 'ari run --report' shows what waits for a person") }
     let branch = config.run.branch.clone()
     let claim = RunClaim { run: run.clone(), pid: me.pid.to_u64(), start: me.start.clone(), root: root.clone(), branch: branch.clone(), started_at: iso_now() }
     let taken = take_run_lock(paths, claim)?
@@ -101,6 +100,7 @@ priv fn allowed_run_config(root: str, paths: RunPaths, options: QueueOptions) ->
 
 /// `work`: recovers what earlier runs left, then works on one task after another until none can go on.
 priv fn work_on_queue(mut q: Queue, mut pool: Vec<RunningTask>, head: str) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
+    q.notifier = run_notifier(q.config, q.root, q.paths, q.run)?
     ensure_excluded(q.paths, q.location)?
     q.report.warnings = queue_warnings(q)?
     save_report(q)?
@@ -113,7 +113,9 @@ priv fn work_on_queue(mut q: Queue, mut pool: Vec<RunningTask>, head: str) needs
     q.report.diverged = rule.diverged
     save_report(q)?
     if q.workers > 1 { return run_pool(mut q, mut pool)? }
-    while !is_stopping(q) {
+    loop {
+        flush_notifications(mut q.notifier)?
+        if is_stopping(q) { return }
         let .Some(tip) = current_tip(mut q)? else { return }
         recover_leftovers(mut q)?
         adopt_live(mut q)?
@@ -124,6 +126,7 @@ priv fn work_on_queue(mut q: Queue, mut pool: Vec<RunningTask>, head: str) needs
         let found = queue_candidates(mut q, tip)?
         if found.is_empty() { return }
         start_candidate(mut q, found[0])?
+        flush_notifications(mut q.notifier)?
     }
 }
 
@@ -134,17 +137,25 @@ priv fn queue_warnings(q: Queue) -> Vec<str> needs { Programs } fails { clikit.F
     ["run.setup is empty, so packages in task worktrees resolve from $modules; set run.setup to install them in each worktree"]
 }
 
-/// `finish`: completes the report with what the run has not worked on.
-priv fn finish_queue(mut q: Queue) needs { Programs, FileMode, std.sys.Random } fails { clikit.Fault } {
+/// `finish`: completes the report with what the run has not worked on, and tells a person of the end.
+priv fn finish_queue(mut q: Queue) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
     stop_if_interrupted()?
-    if (try list_the_rest(mut q)) is .Err(f) {
-        if is_interruption(f) { fail f }
-        if q.ended.is_none() { q.ended = .Some(run_failure(f)) }
+    let done: Vec<str> = []
+    match (try list_the_rest(mut q)) {
+        .Ok(ids) => { done = ids.clone() },
+        .Err(f) => {
+            if is_interruption(f) { fail f }
+            if q.ended.is_none() { q.ended = .Some(run_failure(f)) }
+        },
     }
     stop_if_interrupted()?
     q.report.state = if q.ended.is_none() { .Finished } else { .Failed }
     if q.ended is .Some(f) { q.report.reason = .Some(reason_of(f)) }
     q.report.ended_at = .Some(iso_now())
+    notify_run_ended(mut q.notifier, q.report, done)?
+    flush_notifications(mut q.notifier)?
+    stop_if_interrupted()?
+    q.report.warnings.append_move(notifier_warnings(q.notifier))
     save_report(q)?
 }
 
@@ -155,6 +166,7 @@ priv fn note_interrupted_queue(mut q: Queue) needs { Store, std.sys.Stdio } fail
     if q.current is .Some(id) && read_lease(q.paths, id)? is .Some(lease) { agent = lease.agent.clone() }
     for id in driven_tasks(q) { mark_interrupted(q.paths, id) }
     if agent is .Some(own) { let _ = stop_proven_group(lease_group(own))? }
+    notify_interrupted(mut q.notifier)?
     q.report.state = .Interrupted
     q.report.ended_at = .Some(iso_now())
     save_report(q)?

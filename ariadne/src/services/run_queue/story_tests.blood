@@ -12,6 +12,7 @@ priv fn compare_queues(name: str, stories: [(str, str)]) needs { UserPlaces, Fil
             let (theirs, mine) = (std.path.join(dir, "$title/typescript"), std.path.join(dir, "$title/blood"))
             for home in [theirs.clone(), mine.clone()] { std.sys.Fs.make_dir_all(home)? }
             let expected = answer(mut r, title, theirs, "queue-story", [story.clone()])?
+            if expected.contains("\nthis does not happen: ") { fail plain_fault("The story $title does not reach its end in TypeScript:\n$expected") }
             assert_same(title, expected, told_queue_story(mine, story)?)
         }
         close_recording(r)?
@@ -21,6 +22,7 @@ priv fn compare_queues(name: str, stories: [(str, str)]) needs { UserPlaces, Fil
 /// What `story` prints when the ari of its home `home` is this one.
 priv fn told_queue_story(home: str, story: str) -> str needs { UserPlaces, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let root = package_root()?
+    let host = current_place()?.host
     for (name, words) in [("ari", "ari"), ("person", "ari person")] {
         let program = std.path.join(home, "bin/$name")
         put(program, "#!/bin/sh\nexec '$root/.build/helper' $words \"$$@\"\n")?
@@ -31,7 +33,7 @@ priv fn told_queue_story(home: str, story: str) -> str needs { UserPlaces, FileM
         let script = "${read_file(std.path.join(root, "scripts/queue-story.sh"))?}\n$story"
         let ran = run_program(Program { argv: ["sh", "-c", script, "story"], cwd: home.clone() })?
         if !ran.stderr.is_empty() { fail plain_fault("The story says ${decoded(ran.stderr.view_of())}") }
-        let names: Vec<str> = ["perl", std.path.join(root, "scripts/queue-story.pl"), home.clone(), current_place()?.host]
+        let names: Vec<str> = ["perl", std.path.join(root, "scripts/queue-story.pl"), home.clone(), host]
         let told = run_program(Program { argv: names, input: .Some(decoded(ran.stdout.view_of())) })?
         "${decoded(told.stdout.view_of())}exit ${exit_number(ran.exit)}"
     }
@@ -69,7 +71,6 @@ test "queue: what this version leaves out is refused before anything runs" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         for (name, members, words) in [
-            ("notify", ",\"run\":{\"notify\":{\"command\":[\"true\"]}}", ""),
             ("watch", "", "--watch"),
         ] {
             let told = own_story(dir, name, "project '$members'\nagent \"$$WORK\"\nready a\ncommit tasks\nari run --all $words --json\nturns\ntold branches git branch --format='%(refname)'\ntold files run_files\n")?

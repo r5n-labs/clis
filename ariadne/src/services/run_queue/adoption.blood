@@ -72,8 +72,17 @@ priv fn settle_recovered(mut q: Queue, lease: Lease) -> LeaseRecovery needs { Tr
         .Cleanup => clean_up_or_keep(mut q, lease)?,
         .Stop | .Left => {},
     }
+    if q.notifier.target.is_some() { announce_recovered(mut q, lease, recovered)? }
     save_report(q)?
     recovered
+}
+
+/// `announceRecovered`: tells the notifier how the task of `before` stands after its recovery.
+priv fn announce_recovered(mut q: Queue, before: Lease, recovered: LeaseRecovery) needs { TrustStore } fails { clikit.Fault } {
+    let after = read_lease(q.paths, before.task)?
+    let entry = if recovered is .Cleanup { integrated_entry(q, before)? } else if after is .Some(own) { report_entry(q, own)? } else { return }
+    entry.stage = if entry.worktree is .Some(worktree) { stage_there(worktree, entry.id)? } else { .None }
+    notify_task_entered(mut q.notifier, q.report, entry)?
 }
 
 priv fn clean_up_or_keep(mut q: Queue, lease: Lease) needs { TrustStore } fails { clikit.Fault } {
