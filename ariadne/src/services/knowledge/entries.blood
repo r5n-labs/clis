@@ -113,7 +113,7 @@ priv fn list_entries(root: str, local: str, options: ListOptions) -> Vec<Knowled
 priv fn search_knowledge(root: str, local: str, query: str, options: ListOptions) -> Vec<KnowledgeMatch> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<KnowledgeMatch> = []
     for one in scored_entries(query, list_entries(root, local, options)?) {
-        if one.score > 0.0 { out.push(KnowledgeMatch { entry: one.entry.clone(), score: rounded_score(one.score) }) }
+        if one.score > 0.0 { out.push(KnowledgeMatch { entry: one.entry.clone(), score: js_round(one.score * SCORE_FACTOR) / SCORE_FACTOR }) }
     }
     out
 }
@@ -131,13 +131,6 @@ priv fn scored_entries(query: str, entries: [KnowledgeEntry]) -> Vec<KnowledgeMa
         if places.get_cloned(ranked.id) is .Some(at) { out.push(KnowledgeMatch { entry: entries[at].clone(), score: ranked.score }) }
     }
     out
-}
-
-/// `Math.round` of the score with four decimals.
-priv fn rounded_score(score: f64) -> f64 {
-    let scaled = score * SCORE_FACTOR
-    let floor = scaled.floor()
-    (if scaled - floor >= 0.5 { floor + 1.0 } else { floor }) / SCORE_FACTOR
 }
 
 /// `showKnowledge`: the entry `id`, and how many of `tasks` used it.
@@ -255,7 +248,7 @@ priv fn stored_entry(root: str, id: str) -> KnowledgeEntry needs { std.sys.Fs } 
 /// `requireChangeable`: refuses to change the entry `id` when agents load its file as instructions.
 priv fn require_changeable(id: str) fails { clikit.Fault } {
     if is_changeable(id) { return }
-    let file = "$KNOWLEDGE_PREFIX$id$KNOWLEDGE_EXTENSION"
+    let file = entry_file(id)
     let message = "Knowledge entry \"$id\" lives in $file, a name that agent CLIs load as instructions, so ari leaves the file as it is"
     fail clikit.fault(INSTRUCTION_NAMED, message, "Rename it to change it: 'git mv $file $KNOWLEDGE_PREFIX<new-id>.md', outside a task or in one whose scope lists $file")
 }

@@ -114,9 +114,12 @@ priv fn link_at(path: str) -> Option<str> needs { std.sys.Fs } {
 
 /// `readFileSync(path)`.
 priv fn read_bytes(path: str) -> Vec<u8> needs { std.sys.Fs } fails { clikit.Fault } {
-    std.sys.Fs.read(path) catch {
-        e => if e.kind is .IsDir { fail plain_fault("${system_words(e.kind)}, read") } else { fail file_fault("open", path, e) },
-    }
+    std.sys.Fs.read(path) catch { e => fail read_fault(path, e) }
+}
+
+/// The failure of `readFileSync(path)`.
+priv fn read_fault(path: str, e: std.sys.IoError) -> clikit.Fault {
+    if e.kind is .IsDir { plain_fault("${system_words(e.kind)}, read") } else { file_fault("open", path, e) }
 }
 
 /// `readFileSync(path, "utf8")`: bytes that are not UTF-8 become U+FFFD, and a byte order mark stays.

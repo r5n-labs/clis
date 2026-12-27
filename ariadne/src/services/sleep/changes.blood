@@ -17,11 +17,52 @@ priv struct Creation {
     notes: Vec<u64> = []
 }
 
+@derive(Copy, std.Eq, std.Show)
+priv enum ChangeKind {
+    Created,
+    Archived,
+    /// Archived in favour of a new entry.
+    Replaced,
+}
+
+priv const CHANGE_KINDS: [(str, ChangeKind); 3] = [("created", .Created), ("archived", .Archived), ("replaced", .Replaced)]
+
+/// What would happen to the file of one entry.
+@derive(std.Eq, std.Show)
+priv struct EntryChange {
+    id: str
+    change: ChangeKind
+    /// Where a new entry comes from, or why an old one goes.
+    reason: str
+    superseded_by: Option<str> = .None
+    diff: Vec<str>
+}
+
+/// `entryChanges`: what `creations` and `retirements` would change, with the files as they are now.
+priv fn entry_changes(root: str, retirements: [Retirement], creations: [Creation]) -> Vec<EntryChange> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<EntryChange> = []
+    for one in creations {
+        out.push(EntryChange { id: one.entry.id.clone(), change: .Created, reason: name_of(CREATION_ORIGINS, one.origin), diff: diff_lines("", serialise_entry(one.entry)) })
+    }
+    for one in retirements {
+        let path = knowledge_path(root, one.after.id)
+        let current = if exists_at(path) { read_file(path)? } else { "" }
+        out.push(EntryChange {
+            id: one.after.id.clone(),
+            change: if one.reason is .Merge { .Replaced } else { .Archived },
+            reason: name_of(RETIRE_REASONS, one.reason),
+            superseded_by: one.after.superseded_by.clone(),
+            diff: diff_lines(current, serialise_entry(one.after)),
+        })
+    }
+    out
+}
+
 /// `plannedRetirements`: `retirements` as the ledger holds them, with the files as they are now.
 priv fn planned_retirements(root: str, retirements: [Retirement]) -> Vec<LedgerArchived> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<LedgerArchived> = []
     for one in retirements {
-        let original = FileSnapshot { bytes: read_bytes(knowledge_path(root, one.after.id))? }
+        let original = snapshot_of(read_bytes(knowledge_path(root, one.after.id))?)
         out.push(LedgerArchived { id: one.after.id.clone(), reason: one.reason, superseded_by: one.after.superseded_by.clone(), original, sha256: entry_hash(one.after) })
     }
     out
