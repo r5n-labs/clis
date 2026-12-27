@@ -34,13 +34,14 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/decisions/` | what stands in an SSH signature (`sshsig.blood`), a public key (`public_key.blood`) and an allowed signers file (`allowed_signers.blood`, `signer_options.blood`) |
 | `domain/shell/` | a shell command line: its pieces (`scan.blood`), commands and words (`words.blood`), braces (`braces.blood`), programs and their options (`programs.blood`, `sed.blood`), names and paths (`places.blood`), and what one command passes on to a later one (`flow.blood`) |
 | `domain/ids.blood`, `domain/ledger_ids.blood`, `domain/faults.blood` | ids made of titles; ids made of times; the two kinds of failure |
-| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`) |
+| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`), the terminal of a command with `--json` (`console.blood`) |
 | `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`) |
 | `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
 | `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`), what the journal holds (`journal_reader.blood`), the entries of a ledger (`ledger_files.blood`) |
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`) |
 | `services/doctor/` | what `ari doctor` finds (`result.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`) |
+| `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
 | `services/user/` | the homes of the user and of the agents (`homes.blood`), the marks of an agent and of a run, the clock (`marks.blood`) |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
@@ -275,6 +276,25 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 - An agent writes these lines. Read each text once, call nothing that calls itself for each level, and work out for the whole list what every command asks for: a hook that is slow on a long line may be ended before it answers. `shell_every_command` reads each level again for the one above it, so it refuses more than 1,000 levels and stops when `Interrupts.Until` says that the time is over. The hook turns that failure into its answer that it could not check the command; never go on with the commands read so far.
 - `placeCommands` looks at the disk, so it comes with the state. Until then the tests take the places from TypeScript.
 
+## Trust
+
+| TypeScript | Here |
+|------------|------|
+| `requireTrustedConfig({ config, root }, action)` | `require_trusted_config(TrustContext { root, config }, action)?` |
+| `isTrusted(context, commands)` | `is_trusted(context, commands)?` |
+| `trustStatus(root, config)`, `needsTrust(status)` | `trust_status(root, config)?`, `needs_trust(status)`; the state is a `TrustState` |
+| `grantTrust(root, config, shown)`, `withdrawTrust(root, sha256)` | `grant_trust(root, config, shown)?`, `withdraw_trust(root, sha256)?` |
+| `carryTrust(root, edit)` of `services/trust/carry.ts` | `carry_trust(root) { => .. }?`; the `carryTrust` of the run queue is another function |
+| `trustSubject`, `commandLines`, `askToTrust`, `trustedByEnvironment` | `trust_subject`, `trust_command_lines`, `ask_to_trust`, `trusted_by_environment` |
+| `readTrustRecord`, `trustedHashes` and the others of `record.ts` and `repository.ts` | the same names in snake case |
+| `showOrGrantTrust`, `revokeTrust` of `commands/trust-mode.ts` | the same names in snake case; `trust_report_json` and `revoke_report_json` give the documents, `render_trust` and `render_revoke` the texts |
+
+- **Whatever starts a command that the configuration or a pack names calls `require_trusted_config` first**, or asks `is_trusted` with the exact command where nobody can be asked. The checks of a contract are not among them.
+- When something cannot be read, the answer is no: a configuration or a pack is a failure for the caller, and a record that is damaged, too large or not the own one counts as none. Never catch one of these failures to go on.
+- A new way to run a command from a file of the repository belongs into `trust_document` and into `trusted_commands`: the first one asks again after a change, the second one shows the command. Leave a new section out of the document while it is not set, because every record that people have holds the digest of today.
+- `clikit.can_ask(false)` in the guard is right for `--json` only because the command line provides `JsonConsole` then. Keep it that way for every command with a document.
+- A test of trust has a home of its own, and `trust_act` stops when the records would lie outside its directory. Never let one reach the records of the person who runs the tests.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -287,7 +307,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `signer:` for signatures, keys and allowed signers, `shell:` for command lines.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `trust:` for the trust in the commands of a repository.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.
