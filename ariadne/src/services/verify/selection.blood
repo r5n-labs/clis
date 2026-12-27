@@ -18,9 +18,9 @@ priv fn has_started(status: TaskStatus) -> bool {
 
 /// `baseWindow`: the commits from the merge base of `reference` and `head` to `head`, under the policy of
 /// `reference`.
-priv fn base_window(root: str, reference: str, head: str) -> VerifyWindow needs { Programs } fails { clikit.Fault } {
+priv fn base_window(root: str, reference: str, head: str) -> VerifyWindow needs { Reading } fails { clikit.Fault } {
     let target = resolve_commit(root, reference)?
-    let .Some(fork) = common_ancestor(root, target, head)? else { fail missing_fork(root, reference)? }
+    let .Some(fork) = known_common_ancestor(root, target, head)? else { fail missing_fork(root, reference)? }
     let commits = range_commits(root, fork, head)?
     VerifyWindow { mode: .Base, head: head.clone(), fork: .Some(fork), ranged: true, target: .Some(target.clone()), commits: .Some(commits), policy: [target] }
 }

@@ -69,7 +69,7 @@ priv fn finished_change_problems(pre_finish: FrozenValues, changes: [FinishedCha
 
 /// `finishedContractProblems`: what the changes after the finish altered in `contract` besides its checks,
 /// invariants and criteria.
-priv fn finished_contract_problems(context: VerifyContext, history: TaskHistory, contract: Contract) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+priv fn finished_contract_problems(context: VerifyContext, history: TaskHistory, contract: Contract) -> Vec<str> needs { Reading } fails { clikit.Fault } {
     let .Some(settled) = history.settled else { return [] }
     if history.finished.is_empty() { return [] }
     let accepted = history.finished[0].at.clone()

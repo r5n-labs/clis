@@ -33,9 +33,11 @@ priv fn verify_again(branch: str, task: DoneTask, old: str, head: str) -> Option
 /// `combinedReport`. What only this version of ari cannot judge stops the task as well, and not the whole run.
 priv fn combined_tree(task: DoneTask, old: str) -> CombinedTree needs { Workflow } fails { clikit.Fault } {
     let judged = try {
-        let report = verify(task.worktree, .Base(old.clone()))?
-        let policy = range_policy(task.worktree, [old.clone()], PolicySource { command: "ari verify --base $old" })?
-        CombinedTree.Judged { report, require_task: policy.require_task }
+        provide { CommitAnswers.Kept } {
+            let report = verify(task.worktree, .Base(old.clone()))?
+            let policy = range_policy(task.worktree, [old.clone()], PolicySource { command: "ari verify --base $old" })?
+            CombinedTree.Judged { report, require_task: policy.require_task }
+        }
     }
     match (try in_task_worktree(task.worktree, task.id, "verifying task \"${task.id}\"", move judged)) {
         .Ok(found) => found,

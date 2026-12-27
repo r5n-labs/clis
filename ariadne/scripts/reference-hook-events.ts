@@ -68,7 +68,39 @@ function ranHook([agent, event, file]: Asked): string {
   return JSON.stringify([agent, event, file, exitCode, stdout.toString(), exitCode === 0 ? warned : reported(warned)]);
 }
 
+function putConfig(home: string, content: string, isOdd: boolean): void {
+  const path = join(home, ".codex", "config.toml");
+  const placed = (text: string) =>
+    text
+      .replaceAll("%", () => 'trust_level = "trusted"')
+      .replaceAll("@", () => join(home, "work"))
+      .replaceAll("~", () => home);
+  requireInside(home, dirname(path));
+  fs.rmSync(path, { force: true, recursive: true });
+  fs.mkdirSync(dirname(path), { recursive: true });
+  const odd: Record<string, () => void> = {
+    dangling: () => fs.symlinkSync("nowhere", path),
+    directory: () => fs.mkdirSync(path),
+    gone: () => {},
+  };
+  const bytes = isOdd ? Buffer.from(content.slice("hex ".length), "hex") : Buffer.alloc(0);
+  const text = placed(isOdd ? '\n[projects."@"]\n%\n' : content);
+  const write = isOdd ? odd[content] : undefined;
+  (write ?? (() => fs.writeFileSync(path, Buffer.concat([bytes, Buffer.from(text)]))))();
+}
+
 export const hookEventQueries: Record<string, Query> = {
+  "codex-trust": async () => {
+    const home = process.cwd();
+    requireOwnHome(home);
+    const { userAnswer } = await loadSource("services/hooks/user-scope.ts");
+    const { hookAdapter } = await loadSource("services/hooks/registry.ts");
+    const answers = (JSON.parse(inputFile(0)) as [string, string, boolean][]).map(([cwd, content, isOdd]) => {
+      putConfig(home, content, isOdd);
+      return userAnswer(hookAdapter("codex"), join(home, cwd));
+    });
+    return plain(answers.join("\n"));
+  },
   "hook-command": () => {
     requireOwnHome(process.cwd());
     return plain((JSON.parse(inputFile(0)) as Asked[]).map(ranHook).join("\n"));

@@ -9,8 +9,8 @@ priv const ALL_KINDS: str = "fact,decision,constraint,pattern,gotcha"
 
 /// Tours of the browser over entries of every kind. The answers stand between `;`: `<` is Escape, and
 /// `<path>` in brackets in front of an answer removes this file of the project first.
-priv const ENTRY_TOURS: [str; 26] = [
-    "Exit", "<", "Knowledge;<;Exit", "Knowledge;Back;Exit",
+priv const ENTRY_TOURS: [str; 27] = [
+    "Exit", "<", "Knowledge;<;Exit", "Knowledge;Back;Exit", "Knowledge;Filter;Status;Active and;Status;<;Back;Back;Exit",
     "Knowledge;Filter;Kinds;constraint,decision;Back;Filter;Clear;Status;Active and;Back;Filter;Clear;Paths;docs/**;Back;Filter;Kinds;fact,gotcha;Status;Active and;Tier;Committed only;Tier;Local only;Back;Filter;Tier;Committed and;Back;Back;Exit",
     "Knowledge;Filter;Kinds;$ALL_KINDS;Kinds;;Kinds;fact;Kinds;fact,pattern;Clear;Kinds;<;Back;Back;Exit", "Knowledge;Filter;Paths;src/{a,b}/**,docs/*.md;Paths;/etc/**;Paths;<;Paths;,;Paths;  ;Paths;../x;Back;Back;Exit",
     "Knowledge;Filter;Status;<;Tier;<;<;<;<", "Search;builds cache;Back;Knowledge;Filter;Status;Active and;Kinds;fact;Back;Back;Search;builds cache;<;Search;;Search;  ;Exit", "Search;<;Exit", "Search;nothing matches this;Exit", "Search;gateway;fact local;Back;constraint local;Archive;Yes;Back;Back;Exit",
@@ -59,6 +59,7 @@ priv fn entry_tours_story() -> Vec<std.json.Value> {
     story.append_move(line_steps(["note --local The~VPN~gateway~is~db.example.internal.", "note --local --kind constraint Ask~before~the~gateway~restarts."], []))
     for tour in ENTRY_TOURS { story.push(tour_step(tour, "")) }
     story.append_move([told(["put", ".ari/knowledge/broken.md", "x"]), tour_step("Knowledge;Exit", ""), tour_step("Snapshots;Back;Search", "")])
+    story.append_move([told(["put", ".ari/knowledge/broken.md", "---\nkind: fact\n\"wi\\u001b[2Kped\": 1\ncreated: \"2026-01-01\"\n---\nx\n"]), tour_step("Knowledge;Exit", ""), told(["remove", ".ari/knowledge/broken.md"]), tour_step("Search;builds \u{202e};Back;Exit", ""), tour_step("Knowledge;Filter;Paths;/etc/\u{202e}**;Back;Back;Exit", "")])
     story
 }
 
