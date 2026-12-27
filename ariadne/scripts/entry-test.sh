@@ -15,6 +15,8 @@ scratch=$(mktemp -d "${TMPDIR:-/tmp}/ariadne entry.XXXXXX")
 scratch=$(CDPATH= cd -P -- "$scratch" && pwd)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
+mkdir "$scratch/home"
+export HOME="$scratch/home"
 
 case "$(uname -s) $(uname -m)" in
   "Darwin arm64") platform=darwin-arm64 ;;

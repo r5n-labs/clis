@@ -67,17 +67,23 @@ const BLOOD_COMMANDS = [
   "sh sisyphus/scripts/launcher-test.sh",
   "sh hydra/scripts/launcher-test.sh",
   "sh argus/scripts/launcher-test.sh",
+  "sh ariadne/scripts/launcher-test.sh",
+  "sh ariadne/scripts/entry-test.sh bun",
   "sh atlas/scripts/build-release.sh",
   "sh sisyphus/scripts/build-release.sh",
   "sh hydra/scripts/build-release.sh",
   "sh argus/scripts/build-release.sh",
+  "sh ariadne/scripts/build-release.sh",
   "sh argus/scripts/smoke-test.sh",
+  "sh ariadne/scripts/smoke-test.sh",
   "sh hydra/scripts/upgrade-test.sh",
   "sh argus/scripts/upgrade-test.sh",
+  "sh ariadne/scripts/upgrade-test.sh",
   "sh atlas/scripts/pack.sh --binaries",
   "sh sisyphus/scripts/pack.sh --binaries",
   "sh hydra/scripts/pack.sh --binaries",
   "sh argus/scripts/pack.sh --binaries",
+  "sh ariadne/scripts/pack.sh --binaries",
 ];
 const bloodJob = ciJobs.blood;
 const bloodSteps = bloodJob?.steps ?? [];
