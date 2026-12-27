@@ -912,14 +912,17 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
 |------------|------|
 | `defineCommand({ name, args, positionals, .. })` | `<name>_command()` gives a `clikit.CommandDoc`, and `run_<name>(..)?` a `clikit.Outcome` with the document, the text and the exit code |
 | `defineCli({ commands })` | `ari_commands()` and `run_named_command` in `cli/commands.blood` |
+| `defineCommand({ name, subcommands })` | a `CommandDoc` for the command itself, and one for each below it, whose name is the whole path: `agents` and `agents list`. `commands_below(commands, above)` gives them |
 | `execute`, `route` | `exec`, `read_request(args, commands)?`, which answers for help and the version and starts nothing |
+| `walkCommands`, `locate` | `located(commands, command, words)?` |
 | `parseGlobalArgs`; `parseCommandArgs` and what `runCommand` checks | `open_words(args)?`; `command_call(command, words, json)?` |
 | `ctx.args`, `ctx.positionals`, `ctx.json` | `CommandCall { options, operands, json }` |
 
 - **A command joins the program with two lines in `cli/commands.blood`:** its `CommandDoc` in `ari_commands()`, in the order of `packages/ariadne/src/cli.ts`, and its call in `run_named_command`, for example `"context" => run_context(operand_at(call.operands, 0), ..)?`. Help, `--help --json`, the options and every refusal follow from the `CommandDoc`. A layer that only one command needs, such as `Progress.Verifying`, is provided in the line of that command. Add the command to `known_commands()` in `cli/words_tests.blood` too: that compares its help and its words with TypeScript.
+- **A command with others below it takes no words of its own:** alone it prints its help, as in TypeScript, and only the commands below it have a line in `run_named_command`. Its tests are in `cli/groups_tests.blood`: words at random, and the calls that both whole programs answer. A removed command below another stands in `REMOVED_BELOW`, so that ari does not call it unknown.
 - `options` is a JSON object with the names of TypeScript, `dryRun` for `--dry-run`. It holds only what was given: a flag as a boolean, and everything else as text, a number in JavaScript's spelling. Defaults belong to the function of the command.
 - In a `CommandDoc`, `value` is empty for a flag, `"number"` for a number and `"value"` for a text. `negatable` marks a flag that has no default in TypeScript, so that the command can tell `--no-x` from nothing.
-- A command that is not there yet is refused with exit 1 by `unported`, also when TypeScript would not know it either. Commands below commands (`ari agents`), the removed ones (`retired.ts`), the menu of `--interactive`, and the suggestions and colours of the help are not there yet.
+- A command that is not there yet is refused with exit 1 by `unported`, also when TypeScript would not know it either. The removed commands (`retired.ts`), the menu of `--interactive`, and the suggestions and colours of the help are not there yet.
 
 ## Recordings
 

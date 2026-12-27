@@ -26,6 +26,11 @@ priv const AGENT_LINES: [str; 38] = [
     "agents remove codex-both", "agents list", "agents add claude --name claude --role both", "agents remove gemini", "agents add gemini --name gemini", "agents list",
 ]
 
+/// The commands below `ari agents`.
+priv fn agents_commands() -> Vec<clikit.CommandDoc> {
+    commands_below(ari_commands(), "agents")
+}
+
 /// The part of a command line behind `agents`.
 priv fn run_agents_words(words: [str]) -> clikit.Outcome needs { TrustStore } fails { clikit.Fault } {
     let name = "agents ${words[0]}"
@@ -134,7 +139,7 @@ test "agents: help tells what it tells in TypeScript" {
         let r = recording("agent-documents")?
         let t = std.r#test.TempDir.with_prefix("ariadne-agents")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let lines: Vec<str> = [AGENTS_DESCRIPTION.clone(), ADVANCED_TIER.clone()]
+        let lines: Vec<str> = [agents_command().description, agents_command().tier]
         for doc in agents_commands() { lines.push(described(doc)) }
         assert_same("documents", answer(mut r, "documents", t.path(), "agent-documents", [])?, std.text.join(lines, "\n"))
         close_recording(r)?

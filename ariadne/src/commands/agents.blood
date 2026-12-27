@@ -1,8 +1,5 @@
 namespace ariadne
 
-/// What help says about the group `ari agents`.
-priv const AGENTS_DESCRIPTION: str = "Configure the agents that 'ari run' and 'ari review' start"
-
 /// The options of `ari agents add`, as the command line gives them.
 priv struct AddAgentFlags {
     model: Option<str> = .None
@@ -10,32 +7,45 @@ priv struct AddAgentFlags {
     role: Option<str> = .None
 }
 
-/// `ari agents list`, `ari agents add` and `ari agents remove`, each with its whole path as its name.
-priv fn agents_commands() -> Vec<clikit.CommandDoc> {
-    [
-        clikit.CommandDoc {
-            name: "agents list",
-            description: "List the configured agents, their roles and the routing; environment values are never shown",
-            examples: ["ari agents list --json"],
-        },
-        clikit.CommandDoc {
-            name: "agents add",
-            description: "Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json",
-            options: [
-                clikit.OptionDoc { flag: "--model", value: "value", description: "Model the agent uses unless the routing or --model says otherwise" },
-                clikit.OptionDoc { flag: "--name", value: "value", description: "Name in config.agents (default: the preset's name)" },
-                clikit.OptionDoc { flag: "--role", value: "value", description: "What the agent does: ${preset_role_names()} (default: task)" },
-            ],
-            positionals: [clikit.PositionalDoc { name: "preset", required: true, description: "Preset: ${preset_names()}" }],
-            examples: ["ari agents add claude", "ari agents add codex --name codex-review --role review --model gpt-5.5", "ari agents add gemini --role both"],
-        },
-        clikit.CommandDoc {
-            name: "agents remove",
-            description: "Remove an agent from .ari/config.json unless the routing or the review gate still names it",
-            positionals: [clikit.PositionalDoc { name: "name", required: true, description: "Agent name in config.agents" }],
-            examples: ["ari agents remove codex-review"],
-        },
-    ]
+/// `ari agents`, which only holds the commands below it.
+priv fn agents_command() -> clikit.CommandDoc {
+    clikit.CommandDoc { name: "agents", description: "Configure the agents that 'ari run' and 'ari review' start", json: false, tier: ADVANCED_TIER }
+}
+
+priv fn agents_list_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "agents list",
+        description: "List the configured agents, their roles and the routing; environment values are never shown",
+        examples: ["ari agents list --json"],
+    }
+}
+
+priv fn agents_add_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "agents add",
+        description: "Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json",
+        options: [
+            clikit.OptionDoc { flag: "--model", value: "value", description: "Model the agent uses unless the routing or --model says otherwise" },
+            clikit.OptionDoc { flag: "--name", value: "value", description: "Name in config.agents (default: the preset's name)" },
+            clikit.OptionDoc { flag: "--role", value: "value", description: "What the agent does: ${preset_role_names()} (default: task)" },
+        ],
+        positionals: [clikit.PositionalDoc { name: "preset", required: true, description: "Preset: ${preset_names()}" }],
+        examples: ["ari agents add claude", "ari agents add codex --name codex-review --role review --model gpt-5.5", "ari agents add gemini --role both"],
+    }
+}
+
+priv fn agents_remove_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "agents remove",
+        description: "Remove an agent from .ari/config.json unless the routing or the review gate still names it",
+        positionals: [clikit.PositionalDoc { name: "name", required: true, description: "Agent name in config.agents" }],
+        examples: ["ari agents remove codex-review"],
+    }
+}
+
+/// The flags that `options` hold, as `options_json` gives them.
+priv fn asked_agent_flags(options: std.json.Value) -> AddAgentFlags {
+    AddAgentFlags { model: text_member(options, "model"), name: text_member(options, "name"), role: text_member(options, "role") }
 }
 
 /// `ari agents list`.

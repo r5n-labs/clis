@@ -8,10 +8,16 @@ priv struct CommandCall {
     json: bool
 }
 
-/// The commands of this build, in the order of the help. Each has a line here and one in `run_named_command`.
+/// The commands of this build, in the order of the help. Each has a line here and one in `run_named_command`. One
+/// below another has its whole path as its name; the command above it has a line here only, and answers with its
+/// help.
 priv fn ari_commands() -> Vec<clikit.CommandDoc> {
     [
         verify_command(),
+        agents_command(),
+        agents_list_command(),
+        agents_add_command(),
+        agents_remove_command(),
     ]
 }
 
@@ -19,6 +25,9 @@ priv fn ari_commands() -> Vec<clikit.CommandDoc> {
 priv fn run_named_command(name: str, call: CommandCall) -> clikit.Outcome needs { Workflow, UserPlaces } fails { clikit.Fault } {
     match name {
         "verify" => provide { Progress.Verifying, CommitAnswers.Kept } { run_verify(asked_verify_flags(call.options))? },
+        "agents list" => run_agents_list()?,
+        "agents add" => run_agents_add(operand_at(call.operands, 0) ?? "", asked_agent_flags(call.options))?,
+        "agents remove" => run_agents_remove(operand_at(call.operands, 0) ?? "")?,
         _ => fail unported(name),
     }
 }

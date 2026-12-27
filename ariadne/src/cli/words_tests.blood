@@ -70,15 +70,19 @@ priv fn told_call(name: str, call: CommandCall) -> std.json.Value {
     js_object([("args", js_object(given)), ("operands", texts_json(call.operands))])
 }
 
+/// The refusal `f` of `args`, as the queries `cli-words` and `cli-groups` write it.
+priv fn told_refusal(args: [str], f: clikit.Fault) -> str {
+    if f.message.starts_with("This build of") { return "nothing of this build" }
+    let document = if asks_for_json(args) { clikit.pretty(clikit.fault_json(f)).replace(NO_HINT, "") } else { "" }
+    "exit ${f.code} ${document}error: ${f.message}\n${if f.hint.is_empty() { "" } else { "hint: ${f.hint}\n" }}"
+}
+
 /// What `args` ask of a program with `known_commands`, as the query `cli-words` writes it.
 priv fn told_words(args: [str]) -> str {
     let told = match (try read_request(args, known_commands())) {
         .Ok(.Say(text)) => "exit 0 ${if text.starts_with("$NAME v") || text.contains("\"exitCodes\"") { "the help" } else { text.replace(VERSION, "0") }}",
         .Ok(.Run(name, call)) => "exit 0 ${if call.json { clikit.pretty(told_call(name, call)) } else { "${compact_json(told_call(name, call))}\n" }}",
-        .Err(f) => if f.message.starts_with("This build of") { "nothing of this build" } else {
-            let document = if asks_for_json(args) { clikit.pretty(clikit.fault_json(f)).replace(NO_HINT, "") } else { "" }
-            "exit ${f.code} ${document}error: ${f.message}\n${if f.hint.is_empty() { "" } else { "hint: ${f.hint}\n" }}"
-        },
+        .Err(f) => told_refusal(args, f),
     }
     "${compact_json(texts_json(args))} $told"
 }
