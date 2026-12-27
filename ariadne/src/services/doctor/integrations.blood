@@ -1,0 +1,55 @@
+namespace ariadne
+
+priv const AGENTS_CHECK: str = "agents"
+priv const GIT_HOOKS_CHECK: str = "git hooks"
+
+/// `targetChecks`: how each of the files stands that an installation writes. Hooks that nobody asked for are no
+/// finding.
+priv fn target_checks(targets: [TargetState]) -> Vec<DoctorCheck> {
+    let out: Vec<DoctorCheck> = []
+    for target in targets {
+        let name = check_name(target.kind, target_agent(target), target.file)
+        if target.problem is .Some(problem) {
+            out.push(doctor_fail(name, problem.message, "Make ${target.file} a valid, readable file by hand, then run '$DOCTOR_COMMAND' again"))
+            continue
+        }
+        match target.status {
+            .Current => out.push(doctor_pass(name, current_target(target))),
+            .Outdated => out.push(doctor_warn(name, "${target.file} is not what this ari installs now", set_up_command(target))),
+            .Missing => if target.kind == .Config { out.push(doctor_warn(name, "${target.file} has no AGENTS.md block, so agents are not told the loop", set_up_command(target))) },
+        }
+    }
+    out
+}
+
+/// `coverageChecks`: what is not set up at all. Hooks are all that an installation has for an agent, so one that is
+/// set up lacks nothing.
+priv fn coverage_checks(state: InstallState) -> Vec<DoctorCheck> {
+    let out: Vec<DoctorCheck> = []
+    if !state.targets.any({ t => t.agent.is_some() && !(t.status is .Missing) }) { out.push(doctor_warn(AGENTS_CHECK, "no agent is set up here: no hooks are installed", INSTALL_COMMAND)) }
+    if state.hook_manager is .Some(manager) {
+        out.push(doctor_pass(GIT_HOOKS_CHECK, "${manager.name} manages them, ${if manager.runs_ari { "and runs ari's checks" } else { "so ari leaves them alone" }}"))
+        return out
+    }
+    if state.targets.any({ t => t.id == GIT_TARGET && t.status is .Missing && t.problem.is_none() }) {
+        out.push(doctor_warn(GIT_HOOKS_CHECK, "not installed: commits and pushes are not checked against the task's scope", "$INSTALL_COMMAND --git-hooks"))
+    }
+    out
+}
+
+priv fn target_agent(target: TargetState) -> Option<str> {
+    if target.agent is .Some(agent) { .Some(name_of(HOOK_AGENTS, agent)) } else { .None }
+}
+
+priv fn current_target(target: TargetState) -> str {
+    match target.kind {
+        .Git => "pre-commit and pre-push run ari",
+        .Config => "the AGENTS.md block is in place",
+        _ => target.file.clone(),
+    }
+}
+
+/// The command that brings `target` up to date.
+priv fn set_up_command(target: TargetState) -> str {
+    install_command(target.kind, target_agent(target)) ?? INSTALL_COMMAND
+}
