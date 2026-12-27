@@ -1674,7 +1674,7 @@ User-level and managed settings of a CLI apply as before, and so do the user-lev
 
 #### Argus candidates as evidence
 
-With `review.argus` configured, `ari review` and the `review` gate (when `review.agent` runs it) add a section to the prompt, headed "Candidates from a decision model (not verified defects)". It lists what [Argus](https://github.com/r5n-labs/clis/blob/develop/packages/argus/README.md) flagged in the files that the task changed: the file and line, the target, the question, the answer and the confidence, the most confident first. The section is a lead for the reviewer, not a finding. It cannot add a finding, a problem or a verdict, the answer format and every fail-closed rule stay as they are, and a review that argus did not help is exactly the review that you had before. Off unless `review.argus` is set; `--no-argus` leaves it out of one run, and `--argus` insists on it (see below).
+With `review.argus` configured, `ari review` and the `review` gate (when `review.agent` runs it) add a section to the prompt, headed "Candidates from a decision model (not verified defects)". It lists what [Argus](https://github.com/r5n-labs/clis/blob/develop/argus/README.md) flagged in the files that the task changed: the file and line, the target, the question, the answer and the confidence, the most confident first. The section is a lead for the reviewer, not a finding. It cannot add a finding, a problem or a verdict, the answer format and every fail-closed rule stay as they are, and a review that argus did not help is exactly the review that you had before. Off unless `review.argus` is set; `--no-argus` leaves it out of one run, and `--argus` insists on it (see below).
 
 ```json
 {

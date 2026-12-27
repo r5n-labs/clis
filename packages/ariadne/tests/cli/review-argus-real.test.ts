@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ari, expectOk, startedTask } from "../helpers/cli";
 import { createRepo, type TestRepo } from "../helpers/git-repo";
@@ -21,7 +21,9 @@ type Review = {
   };
 };
 
-const ARGUS_CLI = join(import.meta.dir, "..", "..", "..", "argus", "src", "cli.ts");
+const REPOSITORY = join(import.meta.dir, "..", "..", "..", "..");
+const ARGUS_SOURCE = join(REPOSITORY, "packages", "argus", "src", "cli.ts");
+const ARGUS_CLI = existsSync(ARGUS_SOURCE) ? ARGUS_SOURCE : join(REPOSITORY, "node_modules", ".bin", "argus");
 const KEY = "fixture-key";
 const CLEF_KEY = "clef-fixture-key";
 const UNSET_ENDPOINTS = {
