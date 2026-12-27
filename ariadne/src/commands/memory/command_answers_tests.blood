@@ -181,6 +181,8 @@ priv fn as_command(asked: std.json.Value, json: bool) -> std.json.Value {
         "listEntries" => filter_words(["memory"], args[0]),
         "searchKnowledge" => filter_words(["memory", "--search", a], args[1]),
         "showKnowledge" => ["memory", a],
+        "notesListing" => ["memory", "--notes"],
+        "notesDocument" => ["memory", "--notes", a],
         "restoreKnowledge" => ["memory", "--unarchive", a],
         "sleep" => ["memory", "--sleep"],
         "previewSleep" => ["memory", "--sleep", "--dry-run"],
@@ -281,8 +283,7 @@ priv fn as_commands(steps: [std.json.Value]) -> Vec<std.json.Value> {
     out
 }
 
-/// Runs `steps` of the query `memory-commands`, as `assert_same_steps` does. The browser also counts the notes
-/// of the tasks in TypeScript, so its git commands are not compared.
+/// Runs `steps` of the query `memory-commands`, as `assert_same_steps` does.
 priv fn assert_same_commands(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let query = StepQuery { name: "memory-commands", places: COMMAND_PLACES.to_vec(), sorted: true, named: true }
     let home = std.path.join(dir, title)
@@ -302,7 +303,7 @@ priv fn assert_same_commands(mut r: Recording, title: str, dir: str, steps: [std
                 continue
             }
             provide { StandingClock(time) } { lines.push(without_reasons(guard_line(try command_act(root, name, words[1..].to_vec())))) }
-            for trace in step_traces(root, query, mut before)? { if name != "browse" || !trace.starts_with("git ") { lines.push(trace.clone()) } }
+            lines.append_move(step_traces(root, query, mut before)?)
         }
         assert_same_told(mut r, title, home, steps, kept, query, lines)?
     }

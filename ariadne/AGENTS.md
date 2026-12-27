@@ -327,23 +327,15 @@ The guard of `privacy-guard.ts` stands on them, and everything that ari writes i
 | `renderReport`, `renderDue`, `renderApplied`, `renderUndone` | `render_sleep` and `render_sleep_preview`, `render_due` and `render_not_due`, `render_proposal` and `render_proposal_preview`, `render_sleep_undo(report, dry_run)` |
 | `renderCandidates`, `renderImportApplied`, `renderImportUndone` | `render_import_candidates`, `render_import`, `render_import_undo` |
 | `renderSave`, `renderListing`, `renderView`, `renderRestore` | `render_saved_snapshot`, `render_snapshots`, `render_snapshot`, `render_restore` |
+| `renderNotesListing`, `renderTaskNotes` | `render_notes_listing(listing)`, `render_task_notes(notes)`, over what `task_notes_listing` and `task_notes` of `services/workflow/` give |
 
 - Each `run_` function gives a `clikit.Outcome`. In JSON mode the program writes `doc`, otherwise `text` with a line break behind it, or as it is when `raw` is set. Failures are for `clikit.report_fault`. Nothing calls these functions yet.
 - `run_memory` needs `clikit.Console`: provide `JsonConsole` when stdout is kept for a document. On a terminal the list writes itself, because the pointer to the browser comes on stderr behind it.
 - `memory_request` decides before anything is read. A new mode or option belongs into `MEMORY_MODES`, into `memory_command()` and into the query `memory-requests`, whose live run asks every set of options.
 - **Only people run `ari memory --restore`.** It refuses inside of an `ari run`, as do `--superseded-by` and `ari note --supersedes`. A test runs it only in a fixture with a home of its own. The browser neither offers nor names it.
-- The browser archives a constraint or a decision only after a yes, and the pointer starts on No. Escape goes back by one question. `guarded` shows why something failed and goes on; a signal and a fault of ari itself end the browser.
+- The browser archives a constraint or a decision only after a yes, and the pointer starts on No. Escape goes back by one question. `guarded` shows why something failed and goes on; a signal and a fault of ari itself end the browser. One `BrowseSession` goes through all lists, because the filter that a person sets in one of them, or that the view of a task sets, holds in the others.
 - The query `memory-commands` works like the query `import` and knows its steps too. Its step `ari` runs a command line, for example `["ari",{},"memory","--all","--json"]`: `in` names another working tree, `env` sets variables and `tty` puts a terminal on the standard streams. Its step `browse` gives a list of answers to the browser: a number that every question can take, the start of a label, a text, `null` for Escape, or an object that removes the file `gone` first. `as_commands` turns steps of the services into command lines, so every story of the services runs through the commands as well.
 - `ScriptedSeat` is a person at a terminal: it reads each question from what `clikit` draws and types the keys of the answer. One test opens the browser at a real terminal, through the act `browse` of the helper program.
-
-### Unfinished
-
-The notes of the tasks cannot be read yet, because `task_notes` and `task_notes_listing` are not ported. These are gaps, not differences that shall stay. Each fails with `This build of ari cannot answer "<command>": it cannot read the notes of tasks yet`:
-
-- `ari memory --notes` and `ari memory --notes <task>`, with their texts `renderNotesListing` and `renderTaskNotes`;
-- in the browser the list `Tasks`, which is shown but cannot be picked, the view of a task behind `Open task <id>`, and the filter `Task`.
-
-`browse_tasks.blood` and `task_notes_missing` are the places to fill. The steps of the browser leave these choices alone (`is_unfinished`, and `UNFINISHED` in `scripts/reference-browser.ts`): remove both with the gaps.
 
 ## Waits and signals
 

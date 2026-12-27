@@ -731,3 +731,174 @@ gone .git/ari/sleep/20260105T100000000Z-2.json
 gone .git/ari/sleep/20260105T100000000Z-3.json
 gone .git/ari/sleep/20260105T100000000Z-4.json
 gone .git/ari/sleep/20260105T100000000Z.json
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/builds-use-bun-too.md
+gone .ari/knowledge/builds-use-bun.md
+gone .ari/knowledge/cache.md
+gone .ari/knowledge/old-fact.md
+gone .ari/knowledge/profile-rule.md
+gone .ari/knowledge/retry-b.md
+gone .ari/knowledge/retry.md
+gone .ari/knowledge/rule-imported.md
+gone .ari/knowledge/search.md
+gone .ari/knowledge/store.md
+gone .ari/knowledge/task-fact.md
+gone .ari/knowledge/the-store-is-a-file.md
+gone .ari/knowledge/the-store-is-gone.md
+gone .ari/tasks/guarded.json
+gone .ari/tasks/guarded.md
+gone .git/ari/local/locks
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":100,\"maxEntryBytes\":100}}"]
+ok nothing
+["put",".ari/knowledge/rule.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nEvery package keeps its own changelog file and its own version.\n"]
+ok nothing
+.ari/knowledge/rule.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nEvery package keeps its own changelog file and its own version.\n"
+["put",".ari/knowledge/choice.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases go out from the develop branch only, never by hand.\n"]
+ok nothing
+.ari/knowledge/choice.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases go out from the develop branch only, never by hand.\n"
+["put",".ari/tasks/take-notes.md","---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/take-notes.md open "---\ntitle: \"Task take-notes\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/take-notes.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"Keep \\u001b[2K this\\nand this\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/take-notes.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"take-notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"Keep \\u001b[2K this\\nand this\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["ari",{},"memory","--sleep","--dry-run"]
+ok {"code":0,"err":"","out":"Dry run: nothing was written\nPruned journals: none\nArchived entries: none\nActive knowledge: 123 of 100 bytes\nConstraints and decisions alone hold 123 bytes, over knowledge.maxBytes (100), so the pass archived nothing for the budget; a person archives a constraint or decision, or raises knowledge.maxBytes\nCandidates: 0 merge clusters, 1 unpromoted notes, 0 overlapping decision pairs\n  promote? take-notes note 0: Keep \\u001b[2K this\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--dry-run","--json"]
+ok {"code":0,"err":"","out":"{\n  \"activeBytes\": 123,\n  \"archived\": [],\n  \"candidates\": {\n    \"clusters\": [],\n    \"decisions\": [],\n    \"notes\": [\n      {\n        \"at\": \"2026-01-05T10:00:00.000Z\",\n        \"note\": 0,\n        \"task\": \"take-notes\",\n        \"text\": \"Keep \\u001b[2K this\\nand this\"\n      }\n    ]\n  },\n  \"maxBytes\": 100,\n  \"pruned\": [],\n  \"protectedBytes\": 123,\n  \"changes\": [],\n  \"dryRun\": true\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep"]
+ok {"code":0,"err":"","out":"Pruned journals: none\nArchived entries: none\nActive knowledge: 123 of 100 bytes\nConstraints and decisions alone hold 123 bytes, over knowledge.maxBytes (100), so the pass archived nothing for the budget; a person archives a constraint or decision, or raises knowledge.maxBytes\nCandidates: 0 merge clusters, 1 unpromoted notes, 0 overlapping decision pairs\n  promote? take-notes note 0: Keep \\u001b[2K this\nLedger entry: none, nothing changed\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--json"]
+ok {"code":0,"err":"","out":"{\n  \"activeBytes\": 123,\n  \"archived\": [],\n  \"candidates\": {\n    \"clusters\": [],\n    \"decisions\": [],\n    \"notes\": [\n      {\n        \"at\": \"2026-01-05T10:00:00.000Z\",\n        \"note\": 0,\n        \"task\": \"take-notes\",\n        \"text\": \"Keep \\u001b[2K this\\nand this\"\n      }\n    ]\n  },\n  \"maxBytes\": 100,\n  \"pruned\": [],\n  \"protectedBytes\": 123,\n  \"ledger\": null\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["sh","rm -rf .ari/knowledge .ari/tasks .git/ari"]
+ok nothing
+gone .ari/knowledge/choice.md
+gone .ari/knowledge/rule.md
+gone .ari/tasks/take-notes.json
+gone .ari/tasks/take-notes.md
+["put",".ari/config.json","{}"]
+ok nothing
+["put",".ari/tasks/ship.md","---\ntitle: \"Task ship\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/ship.md open "---\ntitle: \"Task ship\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/ship.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"ship\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"Learned while doing ship\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"promoted\":false,\"text\":\"More of ship\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/ship.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"ship\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"Learned while doing ship\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"promoted\":false,\"text\":\"More of ship\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".git/ari/journal/ship.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"echo 1\"},\"task\":\"ship\",\"type\":\"shell\"}\n"]
+ok nothing
+.git/ari/journal/ship.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"echo 1\"},\"task\":\"ship\",\"type\":\"shell\"}\n"
+["put",".ari/tasks/a-first.md","---\ntitle: \"Task a-first\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+.ari/tasks/a-first.md open "---\ntitle: \"Task a-first\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"
+["put",".ari/tasks/a-first.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"a-first\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"Learned while doing a-first\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"promoted\":false,\"text\":\"More of a-first\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+ok nothing
+.ari/tasks/a-first.json open "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[{\"at\":\"2025-12-01T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"amended\"}],\"id\":\"a-first\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[{\"at\":\"2026-01-05T10:00:00.000Z\",\"promoted\":false,\"text\":\"Learned while doing a-first\"},{\"at\":\"2025-12-02T10:00:00.000Z\",\"promoted\":false,\"text\":\"More of a-first\"}],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"
+["put",".git/ari/journal/a-first.jsonl","{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"echo 1\"},\"task\":\"a-first\",\"type\":\"shell\"}\n"]
+ok nothing
+.git/ari/journal/a-first.jsonl open "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"command\":\"echo 1\"},\"task\":\"a-first\",\"type\":\"shell\"}\n"
+["put",".ari/knowledge/builds.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+.ari/knowledge/builds.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+["put",".ari/knowledge/builds-too.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"]
+ok nothing
+.ari/knowledge/builds-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+["ari",{},"memory","--sleep"]
+ok {"code":0,"err":"","out":"Pruned journals: a-first, ship\nArchived entries:\n  builds-too (duplicate of builds)\nActive knowledge: 24 of 60000 bytes\nCandidates: 0 merge clusters, 4 unpromoted notes, 0 overlapping decision pairs\n  promote? a-first note 0: Learned while doing a-first\n  promote? a-first note 1: More of a-first\n  promote? ship note 0: Learned while doing ship\n  promote? ship note 1: More of ship\nLedger entry: 20260105T100000000Z\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+gone .git/ari/journal/a-first.jsonl
+gone .git/ari/journal/ship.jsonl
+.ari/knowledge/builds-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds\"\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+.ari/tasks/a-first.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"a-first\",\n  \"journalStats\": {\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 229264710605752,\n    \"shell\": 1\n  },\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Learned while doing a-first\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"More of a-first\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.ari/tasks/ship.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"ship\",\n  \"journalStats\": {\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 171047193824506,\n    \"shell\": 1\n  },\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Learned while doing ship\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"More of ship\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-too\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"fact\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBuilds use bun, not npm.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"658c777e4f0a8fa8d152fde4e3e5399749ed75dfa82e6fa7fae061be8a66b163\"\n      },\n      \"reason\": \"duplicate\",\n      \"sha256\": \"3fa7897022bbf01dd460225dcdb469a4cf1a29aab9788375fc714f478f857d31\",\n      \"supersededBy\": \"builds\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"pass\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [\n    {\n      \"events\": 1,\n      \"task\": \"a-first\"\n    },\n    {\n      \"events\": 1,\n      \"task\": \"ship\"\n    }\n  ],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["ari",{},"memory","--sleep","--json"]
+ok {"code":0,"err":"","out":"{\n  \"activeBytes\": 24,\n  \"archived\": [],\n  \"candidates\": {\n    \"clusters\": [],\n    \"decisions\": [],\n    \"notes\": [\n      {\n        \"at\": \"2026-01-05T10:00:00.000Z\",\n        \"note\": 0,\n        \"task\": \"a-first\",\n        \"text\": \"Learned while doing a-first\"\n      },\n      {\n        \"at\": \"2025-12-02T10:00:00.000Z\",\n        \"note\": 1,\n        \"task\": \"a-first\",\n        \"text\": \"More of a-first\"\n      },\n      {\n        \"at\": \"2026-01-05T10:00:00.000Z\",\n        \"note\": 0,\n        \"task\": \"ship\",\n        \"text\": \"Learned while doing ship\"\n      },\n      {\n        \"at\": \"2025-12-02T10:00:00.000Z\",\n        \"note\": 1,\n        \"task\": \"ship\",\n        \"text\": \"More of ship\"\n      }\n    ]\n  },\n  \"maxBytes\": 60000,\n  \"pruned\": [],\n  \"ledger\": null\n}\n"}
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--undo","--dry-run"]
+ok {"code":0,"err":"","out":"Dry run: nothing was written\nUndoing sleep entry 20260105T100000000Z\nRestored: builds-too\nRemoved: none\nReopened notes: none\nPruned journals are not restored: a-first, ship\n"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--undo","--dry-run","--json"]
+ok {"code":0,"err":"","out":"{\n  \"journalsNotRestored\": [\n    \"a-first\",\n    \"ship\"\n  ],\n  \"removed\": [],\n  \"restored\": [\n    {\n      \"id\": \"builds-too\",\n      \"sha256\": \"658c777e4f0a8fa8d152fde4e3e5399749ed75dfa82e6fa7fae061be8a66b163\"\n    }\n  ],\n  \"undoes\": \"20260105T100000000Z\",\n  \"unpromoted\": [],\n  \"dryRun\": true\n}\n"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--undo"]
+ok {"code":0,"err":"","out":"Undoing sleep entry 20260105T100000000Z\nRestored: builds-too\nRemoved: none\nReopened notes: none\nPruned journals are not restored: a-first, ship\nLedger entry: 20260105T100000000Z-2\n"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/builds-too.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds use bun, not npm.\n"
+.git/ari/sleep/20260105T100000000Z-2.json private "{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"id\": \"20260105T100000000Z-2\",\n  \"kind\": \"undo\",\n  \"removed\": [],\n  \"restored\": [\n    {\n      \"id\": \"builds-too\",\n      \"sha256\": \"658c777e4f0a8fa8d152fde4e3e5399749ed75dfa82e6fa7fae061be8a66b163\"\n    }\n  ],\n  \"undoes\": \"20260105T100000000Z\",\n  \"unpromoted\": [],\n  \"version\": 1\n}\n"
+["ari",{},"memory","--sleep","--undo","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Every 'ari memory --sleep' pass that changed something and every '--apply' writes an entry under <git-path>/ari/sleep/, which keeps the newest 200; an 'ari note --supersedes' entry is undone only by the ledger id that the note printed","message":"The sleep ledger has no entry that changed knowledge and is not undone yet"}}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["put","p.json","{\"promotions\":[{\"entry\":{\"kind\":\"fact\",\"scope\":[],\"text\":\"Shipping needs two notes to be told.\"},\"notes\":[0,1],\"task\":\"ship\"},{\"entry\":{\"kind\":\"fact\",\"scope\":[],\"text\":\"The first task taught something else.\"},\"notes\":[1],\"task\":\"a-first\"}]}"]
+ok nothing
+["ari",{},"memory","--sleep","--apply","p.json","--dry-run"]
+ok {"code":0,"err":"","out":"Dry run: nothing was written\nCreated: shipping-needs-two-notes-to-be, the-first-task-taught-something-else\nArchived: none\nPromoted notes: ship 0, 1; a-first 1\ncreated shipping-needs-two-notes-to-be (promotion)\n  +---\n  +kind: \"fact\"\n  +scope: []\n  +sources: [\"ship\"]\n  +status: \"active\"\n  +supersedes: []\n  +supersededBy: null\n  +created: \"2026-01-05\"\n  +---\n  +Shipping needs two notes to be told.\ncreated the-first-task-taught-something-else (promotion)\n  +---\n  +kind: \"fact\"\n  +scope: []\n  +sources: [\"a-first\"]\n  +status: \"active\"\n  +supersedes: []\n  +supersededBy: null\n  +created: \"2026-01-05\"\n  +---\n  +The first task taught something else.\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--apply","p.json","--dry-run","--json"]
+ok {"code":0,"err":"","out":"{\n  \"archived\": [],\n  \"created\": [\n    {\n      \"id\": \"shipping-needs-two-notes-to-be\",\n      \"kind\": \"fact\",\n      \"origin\": \"promotion\"\n    },\n    {\n      \"id\": \"the-first-task-taught-something-else\",\n      \"kind\": \"fact\",\n      \"origin\": \"promotion\"\n    }\n  ],\n  \"promoted\": [\n    {\n      \"notes\": [\n        0,\n        1\n      ],\n      \"task\": \"ship\"\n    },\n    {\n      \"notes\": [\n        1\n      ],\n      \"task\": \"a-first\"\n    }\n  ],\n  \"changes\": [\n    {\n      \"change\": \"created\",\n      \"diff\": [\n        \"+---\",\n        \"+kind: \\\"fact\\\"\",\n        \"+scope: []\",\n        \"+sources: [\\\"ship\\\"]\",\n        \"+status: \\\"active\\\"\",\n        \"+supersedes: []\",\n        \"+supersededBy: null\",\n        \"+created: \\\"2026-01-05\\\"\",\n        \"+---\",\n        \"+Shipping needs two notes to be told.\"\n      ],\n      \"id\": \"shipping-needs-two-notes-to-be\",\n      \"reason\": \"promotion\",\n      \"supersededBy\": null\n    },\n    {\n      \"change\": \"created\",\n      \"diff\": [\n        \"+---\",\n        \"+kind: \\\"fact\\\"\",\n        \"+scope: []\",\n        \"+sources: [\\\"a-first\\\"]\",\n        \"+status: \\\"active\\\"\",\n        \"+supersedes: []\",\n        \"+supersededBy: null\",\n        \"+created: \\\"2026-01-05\\\"\",\n        \"+---\",\n        \"+The first task taught something else.\"\n      ],\n      \"id\": \"the-first-task-taught-something-else\",\n      \"reason\": \"promotion\",\n      \"supersededBy\": null\n    }\n  ],\n  \"dryRun\": true\n}\n"}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--apply","p.json"]
+ok {"code":0,"err":"","out":"Created: shipping-needs-two-notes-to-be, the-first-task-taught-something-else\nArchived: none\nPromoted notes: ship 0, 1; a-first 1\nLedger entry: 20260105T100000000Z-3\n"}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+.ari/knowledge/shipping-needs-two-notes-to-be.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"ship\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nShipping needs two notes to be told.\n"
+.ari/knowledge/the-first-task-taught-something-else.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"a-first\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe first task taught something else.\n"
+.ari/tasks/a-first.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"a-first\",\n  \"journalStats\": {\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 229264710605752,\n    \"shell\": 1\n  },\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Learned while doing a-first\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"More of a-first\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.ari/tasks/ship.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"ship\",\n  \"journalStats\": {\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 171047193824506,\n    \"shell\": 1\n  },\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"Learned while doing ship\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"promoted\": true,\n      \"text\": \"More of ship\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/local/locks private directory
+.git/ari/sleep/20260105T100000000Z-3.json private "{\n  \"archived\": [],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"shipping-needs-two-notes-to-be\",\n      \"kind\": \"fact\",\n      \"notes\": [\n        0,\n        1\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"3048142ff21154984c724d7df4c2eb953c2fc2a1768baed14738ca0dde728d56\",\n      \"task\": \"ship\"\n    },\n    {\n      \"id\": \"the-first-task-taught-something-else\",\n      \"kind\": \"fact\",\n      \"notes\": [\n        1\n      ],\n      \"origin\": \"promotion\",\n      \"replaces\": [],\n      \"sha256\": \"f70c9fe655f4b7a44145af8a00f835e8cb15a5d7651e480a6461b68abd12b0c1\",\n      \"task\": \"a-first\"\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260105T100000000Z-3\",\n  \"kind\": \"apply\",\n  \"promoted\": [\n    {\n      \"notes\": [\n        0,\n        1\n      ],\n      \"task\": \"ship\"\n    },\n    {\n      \"notes\": [\n        1\n      ],\n      \"task\": \"a-first\"\n    }\n  ],\n  \"proposal\": {\n    \"sha256\": \"8ea68c5951cdb9011b6bb2f7a8cadeba46d6a1ead183d661b011fde719a1f5f2\"\n  },\n  \"pruned\": [],\n  \"reason\": null,\n  \"version\": 1\n}\n"
+["ari",{},"memory","--sleep","--apply","p.json","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Fix the proposal file, then run 'ari memory --sleep --apply <file>' again","message":"The sleep proposal has 3 problem(s):\n  - promotions[0].notes names note 0, which is already promoted\n  - promotions[0].notes names note 1, which is already promoted\n  - promotions[1].notes names note 1, which is already promoted"}}
+git <cat-file> <--batch> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--undo","--dry-run"]
+ok {"code":0,"err":"","out":"Dry run: nothing was written\nUndoing sleep entry 20260105T100000000Z-3\nRestored: none\nRemoved: shipping-needs-two-notes-to-be, the-first-task-taught-something-else\nReopened notes: ship 0, 1; a-first 1\n"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--undo","--dry-run","--json"]
+ok {"code":0,"err":"","out":"{\n  \"journalsNotRestored\": [],\n  \"removed\": [\n    {\n      \"id\": \"shipping-needs-two-notes-to-be\",\n      \"sha256\": \"3048142ff21154984c724d7df4c2eb953c2fc2a1768baed14738ca0dde728d56\"\n    },\n    {\n      \"id\": \"the-first-task-taught-something-else\",\n      \"sha256\": \"f70c9fe655f4b7a44145af8a00f835e8cb15a5d7651e480a6461b68abd12b0c1\"\n    }\n  ],\n  \"restored\": [],\n  \"undoes\": \"20260105T100000000Z-3\",\n  \"unpromoted\": [\n    {\n      \"notes\": [\n        0,\n        1\n      ],\n      \"task\": \"ship\"\n    },\n    {\n      \"notes\": [\n        1\n      ],\n      \"task\": \"a-first\"\n    }\n  ],\n  \"dryRun\": true\n}\n"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+["ari",{},"memory","--sleep","--undo"]
+ok {"code":0,"err":"","out":"Undoing sleep entry 20260105T100000000Z-3\nRestored: none\nRemoved: shipping-needs-two-notes-to-be, the-first-task-taught-something-else\nReopened notes: ship 0, 1; a-first 1\nLedger entry: 20260105T100000000Z-4\n"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
+gone .ari/knowledge/shipping-needs-two-notes-to-be.md
+gone .ari/knowledge/the-first-task-taught-something-else.md
+.ari/tasks/a-first.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"a-first\",\n  \"journalStats\": {\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 229264710605752,\n    \"shell\": 1\n  },\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Learned while doing a-first\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"More of a-first\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.ari/tasks/ship.json open "{\n  \"approvals\": [],\n  \"attempts\": 0,\n  \"base\": \"826fa0a6d29535306976b9dc458a2300be5e39af\",\n  \"contractHash\": null,\n  \"evidence\": [],\n  \"gatesHash\": null,\n  \"history\": [\n    {\n      \"at\": \"2025-12-01T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"created\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"done\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"by\": null,\n      \"detail\": null,\n      \"stage\": null,\n      \"type\": \"amended\"\n    }\n  ],\n  \"id\": \"ship\",\n  \"journalStats\": {\n    \"failedAttempts\": 0,\n    \"foldedDigest\": 171047193824506,\n    \"shell\": 1\n  },\n  \"knowledgeUsed\": [],\n  \"lastFailure\": null,\n  \"lockHashes\": {},\n  \"notes\": [\n    {\n      \"at\": \"2026-01-05T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"Learned while doing ship\"\n    },\n    {\n      \"at\": \"2025-12-02T10:00:00.000Z\",\n      \"promoted\": false,\n      \"text\": \"More of ship\"\n    }\n  ],\n  \"question\": null,\n  \"stage\": 0,\n  \"stageTestHashes\": {},\n  \"status\": \"done\"\n}\n"
+.git/ari/sleep/20260105T100000000Z-4.json private "{\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"id\": \"20260105T100000000Z-4\",\n  \"kind\": \"undo\",\n  \"removed\": [\n    {\n      \"id\": \"shipping-needs-two-notes-to-be\",\n      \"sha256\": \"3048142ff21154984c724d7df4c2eb953c2fc2a1768baed14738ca0dde728d56\"\n    },\n    {\n      \"id\": \"the-first-task-taught-something-else\",\n      \"sha256\": \"f70c9fe655f4b7a44145af8a00f835e8cb15a5d7651e480a6461b68abd12b0c1\"\n    }\n  ],\n  \"restored\": [],\n  \"undoes\": \"20260105T100000000Z-3\",\n  \"unpromoted\": [\n    {\n      \"notes\": [\n        0,\n        1\n      ],\n      \"task\": \"ship\"\n    },\n    {\n      \"notes\": [\n        1\n      ],\n      \"task\": \"a-first\"\n    }\n  ],\n  \"version\": 1\n}\n"
+["ari",{},"memory","--sleep","--undo","--json"]
+ok {"code":1,"failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Every 'ari memory --sleep' pass that changed something and every '--apply' writes an entry under <git-path>/ari/sleep/, which keeps the newest 200; an 'ari note --supersedes' entry is undone only by the ledger id that the note printed","message":"The sleep ledger has no entry that changed knowledge and is not undone yet"}}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--show-toplevel> |
