@@ -6,20 +6,15 @@ type Link = { line: number; target: string };
 
 const REPOSITORY_ROOT = resolve(import.meta.dir, "../..");
 const REPOSITORY_PREFIX = "https://github.com/r5n-labs/clis/blob/develop/";
-const CLIS = ["argus", "atlas", "hydra", "sisyphus"];
-const ARIADNE_DOCUMENTS = [
-  "ariadne/AGENTS.md",
-  "ariadne/docs/changes-from-ts.md",
-  "ariadne/src/services/install/AGENTS.md",
-  "ariadne/src/services/knowledge/AGENTS.md",
-];
+const CLIS = ["argus", "ariadne", "atlas", "hydra", "sisyphus"];
+const AREA_GUIDES = ["ariadne/src/services/install/AGENTS.md", "ariadne/src/services/knowledge/AGENTS.md"];
 const DOCUMENTS = CLIS.flatMap((cli) => [
   `${cli}/README.md`,
   `${cli}/AGENTS.md`,
   ...readdirSync(join(REPOSITORY_ROOT, cli, "docs"))
     .filter((name) => name.endsWith(".md"))
     .map((name) => `${cli}/docs/${name}`),
-]).concat(ARIADNE_DOCUMENTS);
+]).concat(AREA_GUIDES);
 const FENCE = /^\s*(```|~~~)/;
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const INLINE_CODE = /`[^`]*`/g;

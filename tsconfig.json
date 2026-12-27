@@ -1,10 +1,5 @@
 {
   "extends": "./tools/typescript/base.json",
   "files": [],
-  "references": [
-    { "path": "argus/viewer" },
-    { "path": "packages/ariadne" },
-    { "path": "packages/core" },
-    { "path": "tools" }
-  ]
+  "references": [{ "path": "argus/viewer" }, { "path": "packages/core" }, { "path": "tools" }]
 }

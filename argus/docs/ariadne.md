@@ -2,7 +2,7 @@
 
 [Argus](../README.md) / Using Argus from Ariadne
 
-[Ariadne](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/README.md) can show what Argus flagged in the files of a change to the agent that reviews it. The two tools share no code: Ariadne starts the `argus` command, reads its `--json` index and puts the flagged answers in the review prompt as leads. A lead is a candidate, not a finding. The reviewer still answers with its own verdict, and a review that Argus did not help is exactly the review that Ariadne gave before. When you opt in, the reviewer can also answer individual candidates, and Ariadne [imports those explicit answers](#send-the-reviewers-answers-back).
+[Ariadne](https://github.com/r5n-labs/clis/blob/develop/ariadne/README.md) can show what Argus flagged in the files of a change to the agent that reviews it. The two tools share no code: Ariadne starts the `argus` command, reads its `--json` index and puts the flagged answers in the review prompt as leads. A lead is a candidate, not a finding. The reviewer still answers with its own verdict, and a review that Argus did not help is exactly the review that Ariadne gave before. When you opt in, the reviewer can also answer individual candidates, and Ariadne [imports those explicit answers](#send-the-reviewers-answers-back).
 
 ## Set it up
 
@@ -23,7 +23,7 @@ Then name that config in `.ari/config.json`, and trust the configuration with `a
 }
 ```
 
-`ari review` and the `review` gate then add a section headed "Candidates from a decision model (not verified defects)". It holds the flagged answers for the changed files: file and line, target, question, answer and confidence, the most confident first, cut to `maxBytes` with a count of what was left out. [The Ariadne reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#argus-candidates-as-evidence) lists every key and flag.
+`ari review` and the `review` gate then add a section headed "Candidates from a decision model (not verified defects)". It holds the flagged answers for the changed files: file and line, target, question, answer and confidence, the most confident first, cut to `maxBytes` with a count of what was left out. [The Ariadne reference](https://github.com/r5n-labs/clis/blob/develop/ariadne/docs/reference.md#argus-candidates-as-evidence) lists every key and flag.
 
 ## Cached and run mode
 
@@ -55,4 +55,4 @@ The array cannot change the review: the verdict, the findings and the exit statu
 | Snapshot | `argus report create --config <config> --base <base> --only <changed files> --json` | None | The base set and `TYPESAFE_API_URL`, `CLEF_API_URL` and `CLEF_FLASH_API_URL` |
 | Import | `argus report verify <file> --config <config> --base <base> --json` | None | The same |
 
-Nothing new leaves the machine: neither command makes a model request, and neither gets a credential, even in `run` mode (only `argus run` does). Creating a snapshot hashes the project's text files, so it takes longer than `argus run --dry-run`, and a snapshot of the changed files only becomes the latest one beside that config: pass `--snapshot <id>` to the report commands, or use a separate config for reviews that Ariadne runs. The trust record pins both commands, and an untrusted configuration starts neither. [The Ariadne reference](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/docs/reference.md#answers-about-candidates) has the output and the failure cases.
+Nothing new leaves the machine: neither command makes a model request, and neither gets a credential, even in `run` mode (only `argus run` does). Creating a snapshot hashes the project's text files, so it takes longer than `argus run --dry-run`, and a snapshot of the changed files only becomes the latest one beside that config: pass `--snapshot <id>` to the report commands, or use a separate config for reviews that Ariadne runs. The trust record pins both commands, and an untrusted configuration starts neither. [The Ariadne reference](https://github.com/r5n-labs/clis/blob/develop/ariadne/docs/reference.md#answers-about-candidates) has the output and the failure cases.

@@ -39,4 +39,4 @@ An `ari run` or `ari run --watch` that is going on during the update goes on. It
 
 ## From 0.7 to 0.8
 
-See [Migrating from 0.7](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/README.md#migrating-from-07).
+See [Migrating from 0.7](https://github.com/r5n-labs/clis/blob/develop/ariadne/README.md#migrating-from-07).

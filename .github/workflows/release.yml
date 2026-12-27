@@ -239,9 +239,6 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
-      - name: Build
-        run: bun run build
-
       - name: Lint before release
         run: bun biome check
 

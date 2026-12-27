@@ -8,6 +8,7 @@
         "@biomejs/biome": "catalog:",
         "@clack/prompts": "catalog:",
         "@r5n/argus": "catalog:",
+        "@r5n/ariadne": "catalog:",
         "@r5n/sisyphus": "catalog:",
         "@types/bun": "catalog:",
         "lefthook": "catalog:",
@@ -25,20 +26,6 @@
         "prismjs": "catalog:",
         "react": "catalog:",
         "react-dom": "catalog:",
-      },
-    },
-    "packages/ariadne": {
-      "name": "@r5n/ariadne",
-      "version": "0.18.2",
-      "bin": {
-        "ari": "dist/cli.js",
-        "ariadne": "dist/cli.js",
-      },
-      "devDependencies": {
-        "@r5n/cli-core": "workspace:*",
-        "@r5n/tools": "workspace:*",
-        "banditypes": "catalog:",
-        "fastest-levenshtein": "catalog:",
       },
     },
     "packages/core": {
@@ -68,6 +55,7 @@
     "@clack/core": "1.6.0",
     "@clack/prompts": "1.9.0",
     "@r5n/argus": "0.9.0",
+    "@r5n/ariadne": "0.18.2",
     "@r5n/sisyphus": "0.18.2",
     "@types/bun": "1.5.0",
     "@types/prismjs": "1.26.6",
@@ -119,7 +107,7 @@
 
     "@r5n/argus-viewer": ["@r5n/argus-viewer@workspace:argus/viewer"],
 
-    "@r5n/ariadne": ["@r5n/ariadne@workspace:packages/ariadne"],
+    "@r5n/ariadne": ["@r5n/ariadne@0.18.2", "", { "bin": { "ari": "dist/cli.js", "ariadne": "dist/cli.js" } }, "sha512-vk1GGEXsyP8am98345bCxAN62xDGyQXum30xfR6UO79R6rzUx7vUczhh446Lz/c/19iKeUPBZ4eamNWQy8axBw=="],
 
     "@r5n/cli-core": ["@r5n/cli-core@workspace:packages/core"],
 

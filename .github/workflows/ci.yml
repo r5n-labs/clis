@@ -145,32 +145,6 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
-      - name: Checkout submodules
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
-          GIT_CONFIG_VALUE_0: "git@github.com:"
-        run: git submodule update --init --recursive
-
-      - name: Setup workspace
-        uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Build all packages
-        run: bun run build
-
-      - name: Verify CLI executables
-        run: ./packages/ariadne/dist/cli.js --version
-
-      - name: Upload the built packages
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          if-no-files-found: error
-          name: cli-dist
-          path: packages/*/dist
-          retention-days: 1
-
       - name: Pack every npm package with stand-in programs
         run: sh tools/blood/pack-stand-ins.sh "$RUNNER_TEMP/npm-packages"
 
@@ -205,23 +179,6 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
-      - name: Build all packages
-        run: bun run build
-
-      - name: Test Ariadne CLI
-        run: |
-          chmod +x packages/ariadne/dist/cli.js
-          ./packages/ariadne/dist/cli.js --help
-          ./packages/ariadne/dist/cli.js --version
-
-      - name: Check CLI self-descriptions
-        run: |
-          set -euo pipefail
-          for cli in ariadne; do
-            echo "Checking $cli --help --json"
-            "./packages/$cli/dist/cli.js" --help --json | jq -e .commands > /dev/null
-          done
-
       - name: Download the packed packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -233,7 +190,6 @@ jobs:
 
   linux-launchers:
     name: Linux Launchers
-    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -243,16 +199,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
-      - name: Download the built packages
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: cli-dist
-          path: packages
-
-      - name: Restore the executable bits
-        run: chmod +x packages/*/dist/cli.js
-
-      - name: Check the built launchers in Docker
+      - name: Start what old runs and services start, in Docker
         env:
           BUN_IMAGES: >-
             oven/bun:1.2.20@sha256:78f46b81b82d767ee8d729411f6f95089a403c21f17c20a5789df00263d7c5b5
@@ -260,31 +207,8 @@ jobs:
             oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18
         run: |
           set -euo pipefail
-          clis="ariadne"
-          probe="$(mktemp -d)"
-          mkdir "$probe/project"
-          printf 'R5N_PROBE=env-file\n' > "$probe/project/.env"
-          printf 'preload = ["./preload.js"]\n' > "$probe/project/bunfig.toml"
-          printf 'process.env.R5N_PROBE = [process.env.R5N_PROBE, "preload"].filter(Boolean).join("+");\n' > "$probe/project/preload.js"
-          report='console.log(process.env.R5N_PROBE ?? "untouched");'
-          printf '#!/usr/bin/env bun\n%s\n' "$report" > "$probe/control.js"
-          for cli in $clis; do
-            printf '%s\n%s\n' "$(head -n 1 "packages/$cli/dist/cli.js")" "$report" > "$probe/$cli.js"
-          done
-          chmod -R a+rX "$probe"
-          chmod a+x "$probe"/*.js
-          in_project() {
-            docker run --rm --network none --volume "$probe:/probe:ro" --workdir /probe/project --entrypoint "/probe/$1.js" "$image"
-          }
           for image in $BUN_IMAGES; do
             echo "== $image"
-            seen="$(in_project control)"
-            [ "$seen" = "env-file+preload" ] || { echo "::error::$image did not apply both probe files, so this check proves nothing"; exit 1; }
-            for cli in $clis; do
-              seen="$(in_project "$cli")"
-              [ "$seen" = "untouched" ] || { echo "::error::launcher check failed for $cli on $image"; exit 1; }
-              docker run --rm --network none --volume "$PWD:/repo:ro" --entrypoint "/repo/packages/$cli/dist/cli.js" "$image" --version
-            done
             docker run --rm --init --network none --volume "$PWD:/repo:ro" --entrypoint sh "$image" /repo/hydra/scripts/entry-test.sh bun
             docker run --rm --init --network none --volume "$PWD:/repo:ro" --entrypoint sh "$image" /repo/ariadne/scripts/entry-test.sh bun
           done

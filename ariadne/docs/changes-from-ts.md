@@ -1,6 +1,6 @@
 # Changes from the TypeScript Ariadne
 
-Every deliberate difference between the Blood Ariadne and `packages/ariadne`, with its reason. A difference that is not listed here is a bug.
+Every deliberate difference between Ariadne and its last version in TypeScript, 0.18, with its reason. A difference that is not listed here is a bug.
 
 ## Command line
 
