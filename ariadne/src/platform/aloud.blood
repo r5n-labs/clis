@@ -1,0 +1,35 @@
+namespace ariadne
+
+/// Runs `p`, which gets the standard input of ari, and writes what it says on its standard error to that
+/// of ari at once, so that a person can answer it. `stderr` holds the same bytes afterwards.
+priv fn run_aloud(move p: Program) -> Ran needs { Programs, std.sys.Stdio } fails { clikit.Fault } {
+    p.shares_input = true
+    let child = start_child(p)?
+    let pid = child.pid()
+    match (try follow_aloud(mut child, pid, p)) {
+        .Ok(ran) => {
+            let _ = std.sys.IoChild.close_exit(move child) ?? .Unknown
+            hear_shared_signal(ran.exit)?
+            ran
+        },
+        .Err(f) => {
+            stop_child(move child, pid, false, STOP_GRACE_NS)
+            fail f
+        },
+    }
+}
+
+priv fn follow_aloud(mut child: std.sys.IoChild, pid: u32, p: Program) -> Ran needs { Programs, std.sys.Stdio } fails { clikit.Fault } {
+    let said = std.bytes.Bytes.new()
+    let told: u64 = 0
+    let open = true
+    while open {
+        stop_if_interrupted()?
+        open = look_at(mut child, .Stderr, mut said)?
+        if said.len() > told { std.sys.Stdio.write_err_bytes_no_sigpipe(said.view_of()[told..]) ?? () }
+        told = said.len()
+    }
+    let ran = tend_child(mut child, pid, p)?
+    ran.stderr = said
+    ran
+}

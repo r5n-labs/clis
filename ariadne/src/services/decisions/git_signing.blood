@@ -1,0 +1,116 @@
+namespace ariadne
+
+priv const SIGNING_FORMAT: str = "ssh"
+priv const SIGNING_LITERAL: str = "key::"
+priv const PUBLIC_KEY_SUFFIX: str = ".pub"
+priv const HOME_PREFIX: str = "~/"
+priv const SIGNING_PROGRAM: str = "ssh-keygen"
+
+/// `SigningSetup`: how git signs commits for this user, which is how ari signs their decisions.
+@derive(std.Eq, std.Show)
+priv struct SigningSetup {
+    program: str
+    /// The scope of the setting that names the program, or `.None` for the usual one.
+    program_scope: Option<str>
+    principal: str
+    /// The file of the key, or the whole setting when the key stands in it.
+    key_file: str
+    key_scope: str
+    literal: bool
+    public_key: str
+    key_type: str
+    fingerprint: str
+}
+
+/// `SetupResult`: the setup, or why git cannot sign with SSH here.
+@derive(std.Eq, std.Show)
+priv enum SigningFound {
+    Ready(SigningSetup),
+    Unready(str),
+}
+
+/// The key that `user.signingkey` names.
+priv struct SigningKey {
+    key_file: str
+    literal: bool
+    public_key: str
+}
+
+/// Why git cannot sign with SSH.
+priv struct NotReady {
+    why: str
+}
+
+/// `signingSetup`: reads the settings of git in `root`. A program counts only from the settings of the
+/// user or of the system, because a repository must not choose what runs with the key of a person.
+priv fn signing_setup(root: str) -> SigningFound needs { UserPlaces } fails { clikit.Fault } {
+    let setup = ready_setup(root) catch {
+        NotReady { why } => return .Unready(why.clone()),
+        _ => ?,
+    }
+    .Ready(setup)
+}
+
+priv fn ready_setup(root: str) -> SigningSetup needs { UserPlaces } fails { clikit.Fault, NotReady } {
+    if trimmed_setting(git_config_entry(root, "gpg.format")?) != SIGNING_FORMAT { fail NotReady { why: "gpg.format is not ssh" } }
+    let named = git_config_entry(root, "user.signingkey")?
+    let configured = trimmed_setting(named)
+    if configured.is_empty() { fail NotReady { why: "user.signingkey is not set" } }
+    let principal = trimmed_setting(git_config_entry(root, "user.email")?)
+    if principal.is_empty() { fail NotReady { why: "user.email is not set" } }
+    let chosen = git_config_entry(root, "gpg.ssh.program")?
+    if chosen is .Some(entry) && !is_trusted_scope(entry.scope) {
+        fail NotReady { why: "gpg.ssh.program is set in the ${entry.scope} git config; set it only in your global or system git config" }
+    }
+    let wanted = trimmed_setting(chosen)
+    let name = if wanted.is_empty() { SIGNING_PROGRAM } else { wanted }
+    let program_scope: Option<str> = if wanted.is_empty() { .None } else { scope_of(chosen) }
+    let .Some(program) = absolute_program(in_home(name)?) else { fail NotReady { why: "the signing program $name is not on an absolute PATH entry" } }
+    let key = signing_key(root, configured)?
+    let .Some(own) = signer_key(js_trimmed(key.public_key)) else { fail NotReady { why: "user.signingkey does not lead to an SSH public key" } }
+    let public_key = "${own.key_type} ${own.key}"
+    SigningSetup {
+        program,
+        program_scope,
+        principal,
+        key_file: key.key_file,
+        key_scope: scope_of(named) ?? "",
+        literal: key.literal,
+        fingerprint: signer_fingerprint(public_key),
+        public_key,
+        key_type: own.key_type,
+    }
+}
+
+priv fn trimmed_setting(entry: Option<GitConfigEntry>) -> str {
+    if entry is .Some(own) { js_trimmed(own.value) } else { "" }
+}
+
+priv fn scope_of(entry: Option<GitConfigEntry>) -> Option<str> {
+    if entry is .Some(own) { .Some(own.scope.clone()) } else { .None }
+}
+
+/// `isTrustedScope`: whether a setting from `scope` is out of reach of a repository.
+priv fn is_trusted_scope(scope: str) -> bool {
+    scope == "global" || scope == "system"
+}
+
+/// `signingKey`.
+priv fn signing_key(root: str, configured: str) -> SigningKey needs { UserPlaces } fails { clikit.Fault, NotReady } {
+    if configured.starts_with(SIGNING_LITERAL) {
+        return SigningKey { key_file: configured.clone(), literal: true, public_key: js_trimmed(configured[SIGNING_LITERAL.len()..]) }
+    }
+    let expanded = in_home(configured)?
+    let path = if expanded.starts_with("/") { expanded } else { resolve_path(root, expanded) }
+    if !is_plain_file(path)? { fail NotReady { why: "the key file $path does not exist" } }
+    let public_path = if path.ends_with(PUBLIC_KEY_SUFFIX) { path.clone() } else { "$path$PUBLIC_KEY_SUFFIX" }
+    if !is_plain_file(public_path)? { fail NotReady { why: "the public key $public_path does not exist; ari shows its fingerprint before it signs" } }
+    SigningKey { key_file: path, literal: false, public_key: read_file(public_path)? }
+}
+
+/// `expandedHome`.
+priv fn in_home(path: str) -> str needs { UserPlaces } fails { clikit.Fault } {
+    if !path.starts_with(HOME_PREFIX) { return path.clone() }
+    let below = path[HOME_PREFIX.len()..].clone()
+    join_path(home_directory()?, below)
+}
