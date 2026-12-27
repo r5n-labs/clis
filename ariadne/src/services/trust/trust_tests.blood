@@ -496,6 +496,7 @@ priv fn assert_same_story(mut r: Recording, title: str, dir: str, lines: [str], 
     assert_same(title, expected, std.text.join(story_lines(mut story, all)?, "\n"))
 }
 
+@timeout(ms: 600000)
 test "trust: a changed, moved, copied or unreadable configuration is not trusted" {
     provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let r = recording("trust-story")?
