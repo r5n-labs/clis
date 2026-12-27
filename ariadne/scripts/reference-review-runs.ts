@@ -47,7 +47,7 @@ export async function reviewActs(root: string): Promise<Record<string, Act>> {
       return lines.map(await lineShown());
     },
     vars: (given: Record<string, string>) => {
-      Object.assign(process.env, given);
+      for (const [name, value] of Object.entries(given)) process.env[name] = value.replaceAll("<root>", root);
     },
   };
 }

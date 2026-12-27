@@ -245,7 +245,7 @@ priv fn task_lines(root: str, steps: [std.json.Value]) -> Vec<str> needs { Workf
         }
         if name == "vars" {
             if words[1] is .Object { keys, values } {
-                for i in 0..keys.len() { more.push((keys[i].clone(), values[i].as_str() ?? "")) }
+                for i in 0..keys.len() { more.push((keys[i].clone(), (values[i].as_str() ?? "").replace("<root>", root))) }
             }
             lines.push("ok nothing")
             continue

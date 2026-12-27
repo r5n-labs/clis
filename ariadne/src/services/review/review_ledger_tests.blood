@@ -1,0 +1,41 @@
+namespace ariadne
+
+priv const LEDGER_RUN: str = "20260105T120000000Z"
+/// The next reviewer that ari asks does not start.
+priv const LOST_REVIEWER: str = r#"
+["put",".ari/config.json","{\"agents\":{\"critic\":{\"command\":[\"no-such-reviewer\",\"{prompt}\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"critic\"}}"]
+["trust"]
+["amendTask","run-it","Another reviewer",null,false]
+"#
+
+priv fn take_review_steps(root: str, story: str) needs { Workflow } fails { clikit.Fault, std.json.Bad } {
+    for own in review_steps_of(story)? {
+        let words = items_of(own)
+        let _ = task_act(root, words[0].as_str() ?? "", words[1..].to_vec())?
+    }
+}
+
+/// The run loop ends the processes that its ledger names, so the ledger has to know each reviewer that ari
+/// launched, also one whose program is missing. The task has the first number.
+test "review: the ledger of a run knows each reviewer that ari launched in it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-review-ledger")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        let _ = story_user(home, .Kept)?
+        provide { std.sys.Env.Fixed(fixture_env(home, [(RUN_VARIABLE, LEDGER_RUN.clone())])?), JsonConsole } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            take_review_steps(root, std.text.join(LEDGER_STORY.split("\n")[..7].to_vec(), "\n"))?
+            put(std.path.join(root, "src/done.txt"), "done\n")?
+            let ledger = ledger_from_environment(root, .Some("run-it"))?
+            assert ledger is .Some(_)
+            assert complete_stage(root, CompletionOptions {}, mut ledger)?.outcome is .Advanced
+            assert ledger is .Some(own) && own.reviews == [2] && own.turn == .Some(1)
+            take_review_steps(root, LOST_REVIEWER)?
+            assert refused(try complete_stage(root, CompletionOptions {}, mut ledger)).tag == "AgentStartFailed"
+            assert ledger is .Some(own) && own.reviews == [2, 3]
+        }
+    }
+}

@@ -159,15 +159,18 @@ priv const REVIEWER_STORY: str = r#"
 ["read",".git/answers"]
 ["critic","echo '{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"critical\",\"file\":null,\"line\":null,\"summary\":\"It loses data\"}]}'"]
 ["done"]
+["put","src/app.txt","v3\n"]
 ["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'; exit 3"]
 ["done"]
 ["review",{}]
+["critic","echo '{\"verdict\":\"escalate\",\"findings\":[{\"severity\":\"minor\",\"file\":null,\"line\":null,\"summary\":\"Small\"}],\"question\":\"Which one?\"}'; exit 3"]
+["done"]
 ["critic","echo x >src/app.txt; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
 ["done"]
 ["critic","echo x >\"$main/../src/new.txt\"; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
 ["done"]
 ["remove","src/new.txt"]
-["critic","yes aaaaaaa | head -c 1200000"]
+["critic","yes aaaaaaa | head -c 4000000"]
 ["review",{}]
 ["critic","exec sleep 20"]
 ["configured",{"timeoutSeconds":0.5}]
@@ -241,8 +244,10 @@ priv const LEDGER_STORY: str = r#"
 ["turns","20260105T120000000Z"]
 "#
 
-/// What the configuration says of the reviewer itself: its time, its variables and its route. It also
-/// changes a file that a gate of the stage names and that ari leaves out of the tree that it watches.
+/// What the configuration says of the reviewer itself: its time, its variables and its route. The way in
+/// which git is configured to show a change does not reach a reviewer. This one also changes a file that a
+/// gate of the stage names and that ari leaves out of the tree that it watches. At the end the copy would
+/// stand inside the repository.
 priv const OWN_REVIEWER_STORY: str = r#"
 ["put",".ari/packs/moving.yaml","name: moving\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/knowledge/{id}.txt\", minBytes: 1 }\n      - { kind: review }\n"]
 ["configured",{}]
@@ -257,6 +262,10 @@ priv const OWN_REVIEWER_STORY: str = r#"
 ["configured",{"timeoutSeconds":600},{"timeoutSeconds":0.5}]
 ["trust"]
 ["review",{}]
+["sh","git config color.ui always; git config diff.external false; git config diff.renames true; git mv src/app.txt src/moved.txt"]
+["review",{}]
+["read",".git/prompt.txt"]
+["sh","git config --unset color.ui; git config --unset diff.external; git config --unset diff.renames; git mv src/moved.txt src/app.txt"]
 ["critic","exec sleep 20"]
 ["configured",{},{"timeoutSeconds":0.5}]
 ["trust"]
@@ -276,6 +285,13 @@ priv const OWN_REVIEWER_STORY: str = r#"
 ["amendTask","move-it","Another route",null,false]
 ["done"]
 ["review",{}]
+["review",{"task":"move-it"}]
+["vars",{"PATH":"<root>/../bin:tools:/usr/bin:/bin"}]
+["critic","echo \"$PATH\" >\"$main/env\"; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["review",{"task":"move-it"}]
+["read",".git/env"]
+["sh","mkdir -p .git/inside"]
+["vars",{"TMPDIR":"<root>/.git/inside"}]
 ["review",{"task":"move-it"}]
 "#
 
