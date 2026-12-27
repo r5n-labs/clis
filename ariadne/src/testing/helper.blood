@@ -57,7 +57,7 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, 
         "entry" => std.sys.Stdio.eprintln(running_entry()?),
         "refresh" => {
             require_own_home(user_home()?)?
-            std.sys.Stdio.eprintln(name_of(REFRESH_OUTCOMES, refresh_when_stale_as(self_argv(args[1..])?)?))
+            std.sys.Stdio.eprintln(name_of(REFRESH_OUTCOMES, refresh_when_stale_as(.Some(self_argv(args[1..])?))?))
         },
         "own-refresh" => {
             require_own_home(user_home()?)?
