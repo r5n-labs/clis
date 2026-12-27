@@ -32,7 +32,7 @@ priv const CARRIED_STORY: str = r##"
 "##
 
 /// A review command that passes while it changes a file, and one that leaves all of them alone.
-/// Then a stage whose selection names no check of the task.
+/// Then a stage whose selection names no check of the contract any more, which nobody accepted.
 priv const MOVING_STORY: str = r#"
 ["put",".ari/packs/moving.yaml","name: moving\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: review }\n"]
 ["put",".ari/config.json","{\"review\":{\"command\":\"if [ -f .git/moves ]; then echo x >>src/app.txt; fi; true\"}}"]
@@ -57,8 +57,10 @@ priv const MOVING_STORY: str = r#"
 ["trust"]
 ["amendTask","wait-for-it","And another",null,false]
 ["done"]
-["put",".ari/packs/chosen.yaml","name: chosen\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: checks, select: \"expect:regression\", expect: fail }\n"]
-["begun","Choose it","choose-it",{"budget":{"attempts":9},"pack":"chosen"}]
+["put",".ari/packs/chosen.yaml","name: chosen\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: checks, select: \"expect:fail\", expect: fail }\n"]
+["begun","Choose it","choose-it",{"budget":{"attempts":9},"checks":{"works":{"run":"false","expect":"fail"}},"pack":"chosen"}]
+["checkActive"]
+["contract","choose-it",{"budget":{"attempts":9},"pack":"chosen"}]
 ["checkActive"]
 ["done"]
 "#
@@ -91,6 +93,9 @@ priv const HALF_SIGNED_STORY: str = r#"
 ["checkActive"]
 ["approveStage","sign-half","Ada",true]
 ["checkActive"]
+["put","src/more.txt","more\n"]
+["checkActive"]
+["remove","src/more.txt"]
 ["put",".ari/config.json","{\"decisions\":{\"signing\":\"required\"},\"knowledge\":{\"maxEntryBytes\":20}}"]
 ["blockTask","sign-half","Which one?",false]
 ["sh","echo refuse >../mode"]
