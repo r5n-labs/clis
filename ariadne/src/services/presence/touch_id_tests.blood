@@ -91,6 +91,24 @@ test "presence: each refusal has the tag, the words and the code of TypeScript" 
     }
 }
 
+/// A Mac whose check whether there is Touch ID ends with `checked`.
+priv layer CheckedTouch(checked: TouchIdOutcome): Presence {
+    fn account_home() -> Option<str> fails { clikit.Fault } { .None }
+    fn touch_id(mode: TouchIdMode, reason: str) -> TouchIdOutcome fails { clikit.Fault } {
+        assert mode is .Check && reason.is_empty()
+        checked.clone()
+    }
+}
+
+test "presence: a check without a yes means that there is no Touch ID, whatever it says" {
+    for (said, problem) in [
+        ("{\"ok\":true,\"code\":0}", "none"), ("{\"ok\":false,\"code\":-1}", "the fingerprint was not recognised"),
+        ("{\"ok\":false,\"code\":-7}", "no fingerprint is enrolled"), ("", "/usr/bin/osascript did not report a result: it exited with code 0"),
+    ] {
+        provide { CheckedTouch(touch_id_outcome(said, "", 0)) } { assert (touch_id_problem()? ?? "none") == problem }
+    }
+}
+
 /// A file of the user with members that are right, wrong or missing.
 priv fn thrown_home_file(mut g: std.rand.Rng, file: str) -> str {
     let choices: [(str, [str]); 6] = [

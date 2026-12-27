@@ -283,6 +283,18 @@ sh git -C second config --unset user.signingkey; git -C second config gpg.format
 ok nothing
 pinned main main second
 ok {"hint":"Keep the key that was set up as user.signingkey in your global git config, and unset another one in that worktree","message":"Cannot confirm presence with a touch of your security key: git cannot sign with SSH here: gpg.format is not ssh (in <dir>/second), so nothing was recorded","refused":"ApprovePresenceUnavailable"}
+sh git -C second config --unset gpg.format
+ok nothing
+put second.conf [user] signingkey = <dir>/keys/other
+ok nothing
+sh git config --global "includeIf.gitdir:$PWD/second/.path" "$PWD/second.conf"
+ok nothing
+resolve second
+ok {"hint":"Presence can be confirmed with a security key (an sk- key as user.signingkey in your global git config), with Touch ID on a Mac, or by a person in a terminal","message":"Cannot confirm presence with a touch of your security key: the signing key SHA256:nV0+iVrozSGYgx+t9qjP+79rc172jFSo1vYj1OPH5Fs is not the key that was set up, so nothing was recorded","refused":"ApprovePresenceUnavailable"}
+pinned main main second
+ok {"hint":"Keep the key that was set up as user.signingkey in your global git config, and unset another one in that worktree","message":"Cannot confirm presence with a touch of your security key: the signing key SHA256:nV0+iVrozSGYgx+t9qjP+79rc172jFSo1vYj1OPH5Fs is not the key that was set up (in <dir>/second), so nothing was recorded","refused":"ApprovePresenceUnavailable"}
+pinned main second main
+ok {"hint":"Keep the key that was set up as user.signingkey in your global git config, and unset another one in that worktree","message":"Cannot confirm presence with a touch of your security key: the signing key SHA256:nV0+iVrozSGYgx+t9qjP+79rc172jFSo1vYj1OPH5Fs is not the key that was set up (in <dir>/second), so nothing was recorded","refused":"ApprovePresenceUnavailable"}
 put .ari/confirm.json {"v":1,"method":"touch-id","requireVerified":false,"setAt":"now"}
 ok nothing
 variable ARI_TEST_PRESENCE accept

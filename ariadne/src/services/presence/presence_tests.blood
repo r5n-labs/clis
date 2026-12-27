@@ -101,7 +101,7 @@ priv const STORY_FIRST: [str; 61] = [
 ]
 
 /// A person has chosen a way for themselves in `confirm.json`.
-priv const STORY_CHOSEN: [str; 52] = [
+priv const STORY_CHOSEN: [str; 58] = [
     "preference",
     "variable ARI_TEST_PRESENCE accept",
     "put .ari/confirm.json {\"v\":1,\"method\":\"key\",\"publicKey\":null,\"requireVerified\":false,\"setAt\":\"now\"}",
@@ -151,6 +151,12 @@ priv const STORY_CHOSEN: [str; 52] = [
     "pinned main second",
     "sh git -C second config --unset user.signingkey; git -C second config gpg.format openpgp",
     "pinned main main second",
+    "sh git -C second config --unset gpg.format",
+    "put second.conf [user] signingkey = <dir>/keys/other",
+    "sh git config --global \"includeIf.gitdir:$$PWD/second/.path\" \"$$PWD/second.conf\"",
+    "resolve second",
+    "pinned main main second",
+    "pinned main second main",
     "put .ari/confirm.json {\"v\":1,\"method\":\"touch-id\",\"requireVerified\":false,\"setAt\":\"now\"}",
     "variable ARI_TEST_PRESENCE accept",
     "pinned main second",

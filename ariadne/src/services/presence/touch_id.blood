@@ -86,7 +86,7 @@ priv fn touch_id_command(mode: TouchIdMode, reason: str) -> TouchIdCommand needs
         .Check => "check",
         .Confirm => "confirm",
     }
-    TouchIdCommand { argv: [OSASCRIPT, "-l", "JavaScript", "-e", js_trimmed_end(TOUCH_ID_SCRIPT), word, reason.clone(), "$TOUCH_ID_TIMEOUT_MS"], vars }
+    TouchIdCommand { argv: [OSASCRIPT, "-l", "JavaScript", "-e", TOUCH_ID_SCRIPT, word, reason.clone(), "$TOUCH_ID_TIMEOUT_MS"], vars }
 }
 
 /// `runTouchId`: runs `command` and reads its answer. A signal ends the program, and the dialog with it.
