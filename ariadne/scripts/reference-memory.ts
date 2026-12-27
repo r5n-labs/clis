@@ -6,10 +6,13 @@ import { filesUnder, withoutReasons } from "./reference-store";
 
 type Draft = { kind: string; scope: string[]; text: string };
 type Asked = { all?: boolean; filter?: { paths: string[] } };
+type Section = { items: number; text: string };
+type Pack = { estimatedTokens: number; sections: Section[] };
 
 const FIRST_TIME = "2026-01-05T10:00:00.000Z";
 const STATE = ".git/ari";
-const WATCHED = [".ari/knowledge", `${STATE}/sleep`, `${STATE}/local/knowledge`];
+const WATCHED = [".ari/knowledge", `${STATE}/sleep`, `${STATE}/local/knowledge`, `${STATE}/journal`];
+const DIGEST_SHOWN = 8;
 const SystemDate = Date;
 
 let present = SystemDate.parse(FIRST_TIME);
@@ -38,6 +41,7 @@ function changes(before: string[], after: string[]): string[] {
 }
 
 async function memoryActs(root: string): Promise<Record<string, Act>> {
+  const { buildContext } = await loadSource("services/context.ts");
   const knowledge = await loadSource("services/knowledge.ts");
   const { supersedeEntry } = await loadSource("services/knowledge-supersede.ts");
   const { entryTexts, withCommittable } = await loadSource("services/privacy-guard.ts");
@@ -45,6 +49,8 @@ async function memoryActs(root: string): Promise<Record<string, Act>> {
   const ledger = await loadSource("services/sleep-ledger.ts");
   const store = await loadSource("services/store.ts");
   const { needsFiles } = await loadSource("domain/entry-filter.ts");
+  const { sha256Hex } = await loadSource("domain/hash.ts");
+  const { stableStringify } = await loadSource("domain/json.ts");
   const { parseEntry } = await loadSource("domain/knowledge.ts");
   const { withValidation } = await loadSource("domain/validate.ts");
   const [state, local] = [join(root, STATE), join(root, STATE, "local")];
@@ -67,10 +73,24 @@ async function memoryActs(root: string): Promise<Record<string, Act>> {
       present = SystemDate.parse(time);
     },
     budgetFor: knowledge.budgetFor,
+    buildContext: async (asked) => {
+      const pack: Pack = await buildContext(root, asked);
+      return { ...pack, sections: pack.sections.map(({ text, ...rest }) => ({ ...rest, sha256: sha256Hex(text) })) };
+    },
     carryOutLogged: (work: object, message) =>
       ledger.carryOutLogged({ at: "x", id: "20260105T100000000Z", version: 1, ...work }, () => {
         if (message !== null) throw new Error(message);
       }),
+    contextSweep: async (asked: object, from: number, to: number, step: number) => {
+      const seen: string[] = [];
+      for (let budget = from; budget <= to; budget += step) {
+        const pack: Pack = await buildContext(root, { ...asked, budget, journal: false });
+        const items = pack.sections.map((section) => section.items).join(",");
+        const digest = sha256Hex(stableStringify(pack)).slice(0, DIGEST_SHOWN);
+        seen.push(`${budget} ${pack.estimatedTokens} ${items} ${digest}`);
+      }
+      return seen;
+    },
     createEntry: async (input: Draft, origin, budget) => {
       const guard = await withCommittable(root, entryTexts(input, "The entry", "The scope"));
       return knowledge.createEntry(root, state, input, origin, { budget, guard });

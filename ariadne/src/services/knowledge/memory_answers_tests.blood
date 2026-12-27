@@ -2,7 +2,7 @@ namespace ariadne
 
 priv const FIRST_TIME: str = "2026-01-05T10:00:00.000Z"
 priv const STATE_PLACE: str = ".git/ari"
-priv const WATCHED_PLACES: [str; 3] = [".ari/knowledge", ".git/ari/sleep", ".git/ari/local/knowledge"]
+priv const WATCHED_PLACES: [str; 4] = [".ari/knowledge", ".git/ari/sleep", ".git/ari/local/knowledge", ".git/ari/journal"]
 
 /// The time `at` for whoever asks for the date; waits go on as before.
 priv layer StandingClock(at: std.time.Timestamp): std.sys.Clock needs { std.sys.Clock } {
@@ -110,10 +110,12 @@ priv fn memory_act(root: str, name: str, args: [std.json.Value]) -> Option<std.j
         },
         "archiveKnowledge" => entry_json(archive_knowledge(root, local, a, ArchiveOptions { force: args[1].get_view("force") is .Some(b) && (b.as_bool() ?? false), superseded_by: member_or_none(args[1], "supersededBy") })?),
         "budgetFor" => budget_json(budget_for(args[0].as_u64() ?? 0, texts_of(args[1]))),
+        "buildContext" => shown_pack_json(build_context(root, context_options_of(args[0]))?),
         "carryOutLogged" => {
             carry_out_logged(LedgerEntry { id: "20260105T100000000Z", at: "x", work: ledger_work_of(args[0]) }, if given_text(args, 1) is .Some(message) { .Err(plain_fault(message)) } else { .Ok(()) })?
             return .None
         },
+        "contextSweep" => texts_json(swept_context(root, context_options_of(args[0]), args[1].as_u64() ?? 0, args[2].as_u64() ?? 0, args[3].as_u64() ?? 1)?),
         "createEntry" => {
             let draft = draft_of(args[0])
             let guard = entry_guard(root, entry_texts(draft.text, draft.scope, "The entry", "The scope"), .None)?

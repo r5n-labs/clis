@@ -1,0 +1,101 @@
+namespace ariadne
+
+priv const DIGEST_SHOWN: u64 = 8
+
+priv fn context_options_of(v: std.json.Value) -> ContextOptions {
+    ContextOptions {
+        id: member_or_none(v, "id"),
+        budget: if v.get_view("budget") is .Some(n) { .Some(n.as_u64() ?? 0) } else { .None },
+        journal: !(v.get_view("journal") is .Some(b) && !(b.as_bool() ?? true)),
+        command_output: !(v.get_view("commandOutput") is .Some(b) && !(b.as_bool() ?? true)),
+    }
+}
+
+/// `pack` with the hash of the text of each section, which stands in the text of the pack.
+priv fn shown_pack_json(pack: ContextPack) -> std.json.Value {
+    let whole = context_pack_json(pack)
+    let out: Vec<(str, std.json.Value)> = []
+    for key in ["budget", "estimatedTokens", "knowledge", "omitted", "sha256", "task", "text"] {
+        if whole.get_view(key) is .Some(v) { out.push((key.clone(), copied(v))) }
+    }
+    let sections: Vec<std.json.Value> = []
+    for section in pack.sections {
+        sections.push(js_object([
+            ("estimatedTokens", count_json(section.estimated_tokens)), ("items", count_json(section.items)), ("name", clikit.str_json(name_of(CONTEXT_SECTIONS, section.name))),
+            ("sha256", clikit.str_json(sha256_hex(std.bytes.of_str(section.text)))), ("title", clikit.str_json(section.title)),
+        ]))
+    }
+    out.push(("sections", js_list(sections)))
+    js_object(out)
+}
+
+/// A line for the context at every budget from `from` to `to`: the budget, its tokens, the items of its
+/// sections and the start of its hash.
+priv fn swept_context(root: str, options: ContextOptions, from: u64, to: u64, by: u64) -> Vec<str> needs { Programs, FileMode } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    let budget = from
+    while budget <= to {
+        let pack = build_context(root, ContextOptions { id: options.id.clone(), budget: .Some(budget), journal: false, command_output: options.command_output })?
+        let items: Vec<str> = []
+        for section in pack.sections { items.push("${section.items}") }
+        out.push("$budget ${pack.estimated_tokens} ${std.text.join(items, ",")} ${sha256_hex(std.bytes.of_str(stable_stringify(context_pack_json(pack))))[..DIGEST_SHOWN]}")
+        budget += by
+    }
+    out
+}
+
+/// A contract as the tests of TypeScript write one: a line for each of `members`, then `body`.
+priv fn contract_of(members: [(str, std.json.Value)], body: str) -> str {
+    let lines: Vec<str> = ["---"]
+    for m in members { lines.push("${m.0}: ${compact_json(m.1)}") }
+    lines.push("---")
+    "${std.text.join(lines, "\n")}\n$body"
+}
+
+/// The members of a contract with the title `title`, the scope `scope` and one criterion.
+priv fn contract_members(title: str, scope: [str], criterion: str) -> Vec<(str, std.json.Value)> {
+    [
+        ("title", clikit.str_json(title)), ("pack", clikit.str_json("basic")), ("scope", texts_json(scope)), ("checks", js_object([("works", texts_object([("run", "echo missing done file; exit 1")]))])),
+        ("criteria", js_list([js_object([("id", clikit.str_json("AC-1")), ("text", clikit.str_json(criterion)), ("checks", texts_json(["works"]))])])),
+    ]
+}
+
+/// The record of the active task `id` that `change` changes.
+priv fn record_with(id: str, change: TaskRecord -> TaskRecord) -> str {
+    let made = try parse_record(id, parse_js(task_record(id, "active", "[]")) ?? .Null)
+    if made is .Ok(record) { stable_stringify(record_json(change(record))) } else { "" }
+}
+
+/// Steps that write the task `id` and make it the active one.
+priv fn context_task(id: str, contract: str, record: str) -> Vec<std.json.Value> {
+    [told(["put", ".ari/tasks/$id.md", contract.clone()]), told(["put", ".ari/tasks/$id.json", record.clone()]), told(["put", ".git/ari/active.json", "{\"since\":\"$FIRST_TIME\",\"task\":\"$id\"}"])]
+}
+
+priv fn context_step(id: str, budget: u64) -> std.json.Value {
+    step("buildContext", [js_object([("budget", count_json(budget)), ("id", clikit.str_json(id)), ("journal", .Bool(false))])])
+}
+
+priv fn sweep_step(id: str, from: u64, to: u64, by: u64) -> std.json.Value {
+    step("contextSweep", [texts_object([("id", id.clone())]), count_json(from), count_json(to), count_json(by)])
+}
+
+/// A gate that failed.
+priv fn failed_gate(gate: GateKind, summary: str, details: [str], tails: [str]) -> GateResult {
+    let checks: Vec<CheckEvidence> = []
+    for i in 0..tails.len { checks.push(ended_check("check$i", tails[i], false)) }
+    GateResult { gate, ok: false, summary: summary.clone(), details: details.to_vec(), checks }
+}
+
+/// A check whose output ended with `tail`.
+priv fn ended_check(name: str, tail: str, ok: bool) -> CheckEvidence {
+    CheckEvidence { name: name.clone(), expect: .Pass, ok, outcome: CommandOutcome { command: "true", exit_code: .Some(1), timed_out: false, duration_ms: 1, output_sha256: repeated("0", 64), output_tail: tail.clone() } }
+}
+
+/// The record of the task `id` whose last attempt failed at `gates`.
+priv fn failed_record(id: str, gates: [GateResult]) -> str {
+    record_with(id) { record =>
+        let out = record.clone()
+        out.last_failure = .Some(FailedAttempt { stage: "implement", at: FIRST_TIME, tree_hash: "x", gates: gates.to_vec() })
+        out
+    }
+}

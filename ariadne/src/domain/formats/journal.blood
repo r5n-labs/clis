@@ -74,14 +74,18 @@ priv fn detail_json(detail: JournalDetail) -> std.json.Value {
 
 /// `event` with the members in the order of `parseJournalEvent`; the journal holds them sorted.
 priv fn journal_event_json(event: JournalEvent) -> std.json.Value {
-    let detail: Vec<(str, std.json.Value)> = []
-    for i in 0..event.detail.len() { detail.push((event.detail.keys_view()[i].clone(), detail_json(event.detail.values_view()[i]))) }
     js_object([
         ("at", clikit.str_json(event.at)),
-        ("detail", js_object(move detail)),
+        ("detail", journal_detail_json(event)),
         ("task", clikit.str_json(event.task)),
         ("type", clikit.str_json(name_of(JOURNAL_EVENT_TYPES, event.type_))),
     ])
+}
+
+priv fn journal_detail_json(event: JournalEvent) -> std.json.Value {
+    let detail: Vec<(str, std.json.Value)> = []
+    for i in 0..event.detail.len() { detail.push((event.detail.keys_view()[i].clone(), detail_json(event.detail.values_view()[i]))) }
+    js_object(move detail)
 }
 
 priv fn active_pointer_json(pointer: ActivePointer) -> std.json.Value {

@@ -32,13 +32,16 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/yaml/` | YAML as `Bun.YAML` reads it (`value.blood`), repeated and unreadable keys (`keys.blood`, `flow.blood`), front matter (`front_matter.blood`) |
 | `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal and knowledge entries |
 | `domain/privacy/` | what may not get into a commit: secrets and private data (`scan.blood`, `rules.blood`, `values.blood`, `keys.blood`) and copies of local entries (`echo.blood`, `echo_index.blood`, `echo_tokens.blood`, `echo_words.blood`) |
+| `domain/knowledge/` | what is common to all entries: the ranking of a search (`ranking.blood`, `natural_log.blood`), the words of a task (`content_terms.blood`), how alike two texts are (`similarity.blood`, `entry_differences.blood`), which entries a filter keeps (`entry_filter.blood`) and whether two scopes meet (`scope_overlap.blood`, `scope_tokens.blood`) |
 | `domain/ids.blood`, `domain/ledger_ids.blood`, `domain/faults.blood` | ids made of titles; ids made of times; the two kinds of failure |
 | `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`) |
 | `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`) |
 | `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
 | `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`), what the journal holds (`journal_reader.blood`), the entries of a ledger (`ledger_files.blood`) |
 | `services/privacy/` | the guard of every commit: the local entries that a text is compared with (`local_tier.blood`), how a copy is named (`copies.blood`), refusals, withheld texts and changed files (`guard.blood`) |
-| `services/knowledge/` | the local entries of a clone (`local_knowledge.blood`), the text of a note from a file or standard input (`note_input.blood`) |
+| `services/knowledge/` | the local entries of a clone (`local_knowledge.blood`), the text of a note from a file or standard input (`note_input.blood`), new entries before they are written (`drafts.blood`), notes, lists, searches and archives (`entries.blood`), and an entry that replaces another (`supersede.blood`) |
+| `services/sleep/` | the ledger of changes to the knowledge that can be undone (`ledger.blood`) and what an entry of it says about them (`changes.blood`) |
+| `services/context/` | what an agent reads before a task: the parts that always stand in it (`fixed.blood`), those that may be left out (`candidates.blood`, `failure.blood`), how they fit into a budget (`layout.blood`), the result (`pack.blood`) and `build_context` (`context.blood`) |
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`) |
 | `services/doctor/` | what `ari doctor` finds (`result.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`) |
@@ -212,6 +215,35 @@ The guard of `privacy-guard.ts` stands on them, and everything that ari writes i
 - Never put a sample that looks like a secret into a file in one piece. `samples_tests.blood` marks where it is cut with `·`, and `sample` puts it together; `scripts/privacy-texts.ts` does so with `glued`. Recordings hold digests and hexadecimal digits instead of generated texts. The recordings `echo-cases` and `echo-edges` list the tokens of a text in one piece, so give a key there a prefix that no service uses.
 - `scripts/privacy-texts.ts` makes texts with each kind of secret and private data whole, cut, in quotes, over line ends, in look-alikes and in other normal forms, and keys with their lines cut or shifted; `scripts/echo-texts.ts` makes local entries, committed texts and copies of them. `ARIADNE_ROUNDS=<count>` sets how many a recording compares beyond the ones it keeps, and is the seed as well.
 
+## Knowledge and the context of a task
+
+| TypeScript | Here |
+|------------|------|
+| `rankBm25(query, documents)`, `contentTerms(text)`, `similarity(left, right)` | `rank_bm25(query, documents)`, `content_terms(text)`, `similarity(left, right)` |
+| `filterEntries(entries, filter, files)`, `needsFiles(filter)`, `tierOf(entry)` | `filter_entries(entries, filter, files)`, `needs_files(filter)`, `tier_of(id)` |
+| `scopesOverlap(left, right, files)` | `area_meets(area, right)` with `let area = scope_area(left, files)` once for all entries |
+| `globsMayOverlap(a, b)`, `scopeSpecificity(scope, taskScope)` | `globs_may_overlap(a, b)`, `scope_specificity(scope, scope_globs(task_scope))` |
+| `entryDifferences(entries)`, `sameScope(left, right)` | `entry_differences(entries)`, `same_scope(left, right)` |
+| `readDraft`, `noteDraft`, `entryFrom(draft, origin)`, `allocateId(draft, taken)`, `archived(entry, by)` | `read_draft`, `note_draft(config, draft)`, `entry_from(draft, id, origin)`, `allocate_id(draft, mut taken)`, `archived_entry(entry, by)` |
+| `isProtected(entry)`, `isChangeable(entry)`, `protectedBytes`, `keptBytes`, `budgetFor`, `dateOf`, `splitGlobList` | `is_protected(entry.kind)`, `is_changeable(entry.id)`, and the same names in snake case |
+| `createEntry(root, state, draft, origin, { budget, guard })` | `create_entry(root, state, draft, origin, guard, budget)` |
+| `addGlobalNote(root, input)`, `addLocalNote(root, input)` | `add_global_note(root, draft)`, `add_local_note(root, draft)` |
+| `listEntries`, `searchKnowledge`, `showKnowledge`, `archiveKnowledge` | the same names in snake case; the options are `ListOptions` and `ArchiveOptions` |
+| `requireAnyEntry`, `requireEntry`, `requireChangeableEntry`, `requireChangeable`, `rewriteEntry`, `activeSuccessor`, `activeSources`, `repositoryFiles` | the same names in snake case |
+| `supersedeEntry(root, id, input, { force })` | `supersede_entry(root, id, SupersedeInput { .. }, force)` gives `SupersedeResult`, with the warnings for the caller to print |
+| `withSleepLock`, `writeLedger(state, at, body)`, `pruneLedger(state, keep)`, `changesKnowledge(entry)` | `with_sleep_lock(state) { => .. }`, `write_ledger(state, at, work)`, `prune_ledger(state, keep)`, `changes_knowledge(entry.work)` |
+| `carryOutLogged(entry, () => work())` | `carry_out_logged(entry, try { work()? })?` |
+| `plannedRetirements`, `plannedCreations`, `commitRetirements` | the same names in snake case |
+| `buildContext(root, options)` | `build_context(root, ContextOptions { .. })` gives `ContextPack`, and `context_pack_json(pack)` the document |
+| `failureParts(failure, { commandOutput })`, `detailLine`, `summaryLine` | `failure_parts(failure, command_output)`, `detail_line`, `summary_line`, for the prompt of a run too |
+
+- **Never take `std.f64.ln` for a score.** It differs from the logarithm of JavaScript in the last bit for one number in ten, and two entries with the same score then change places. `natural_log` rounds every value correctly.
+- A change of an entry runs inside `with_sleep_lock` and reads the entry again there; a new entry takes its id inside `with_knowledge_ids_lock`. A change of more than one file goes through `write_ledger` and `carry_out_logged` first, so that a change that stops half way says how to take it back. Reading the ledger and undoing an entry of it come with the sleep pass.
+- A caller builds the guard before it takes a lock, and writes through it inside.
+- The bytes of a context are part of its contract: agents keep it by its `sha256`. Every length in `layout.blood` is one of bytes, and `footer_reserve` counts on the longest last line that can come out. Change neither without the sweeps of `context_tests.blood`, which ask for the context at one budget after another.
+- Text that a person, an agent or a check wrote gets into the context only through `quoted`, `item_text`, `fenced_block`, `code_span` or `one_line`. The story `quoting` has a text for every line end and every start of a block of Markdown.
+- The query `memory` does the same steps in a repository for each version and compares the answers, the commands of git and the files of the knowledge, the ledger, the local entries and the journal after each. `StandingClock` and `StandingDate` hold the time still.
+
 ## Waits and signals
 
 TypeScript registers a clean-up for a signal in 15 places, and some of them run git or remove a worktree, which a signal handler cannot do. Here no handler does anything: `main` holds SIGHUP, SIGINT and SIGTERM back with `Interrupts.Live`, every wait hears them, and the clean-ups run on the ordinary way out.
@@ -302,7 +334,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `search:` for ranking, similarity, filters and scopes that meet, `memory:` for changes to the knowledge and their ledger, `context:` for what an agent reads before a task.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.
