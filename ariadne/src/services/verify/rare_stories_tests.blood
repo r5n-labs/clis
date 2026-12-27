@@ -1,0 +1,25 @@
+namespace ariadne
+
+/// The stories of `tell_rare`: checkouts that lack what most of them have.
+priv const RARE_STORIES: [str; 4] = ["no commit and no ari", "ari gone from the checkout", "ari gone from the checkout with broken rules", "ari gone from the checkout with everything pushed"]
+
+/// Makes the history `name` in `w`, as `tell_history` does.
+priv fn tell_rare(mut w: World, name: str) -> Vec<VerifyMode> needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    let seed = world_tip(w, "main")?.commit
+    let _finish = finished_one(mut w, WorldContract {})?
+    if name.ends_with("broken rules") {
+        write_in(mut w, CONFIG_PATH, "{\n")
+        save_world(mut w, "break the rules", [])?
+    }
+    check_out_world(w)?
+    if name.ends_with("pushed") { push_world(w, "main")? }
+    if name.starts_with("no commit") { run_git(w.root, ["symbolic-ref", "HEAD", "refs/heads/unborn"], GitOptions {})? }
+    std.sys.Fs.remove_tree(join_path(w.root, ARI_DIRECTORY))?
+    [.All, .Local, .Base(seed)]
+}
+
+test "verify: checkouts without ari or without a commit are judged as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
+        assert_same_reports(.Rare, "verify-run-rare", RARE_STORIES)?
+    }
+}
