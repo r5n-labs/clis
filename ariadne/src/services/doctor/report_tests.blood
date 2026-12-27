@@ -3,8 +3,6 @@ namespace ariadne
 priv const REPORT_RUNNING: str = "0.9.1"
 /// Programs called ari that are the one that runs, another one, and one that says nothing.
 priv const REPORT_ARIS: [str; 3] = ["#!/bin/sh\necho 'ari 0.9.1'\n", "#!/bin/sh\necho 0.8.0-rc.1\n", "#!/bin/sh\n"]
-priv const LIVE_REPORT_STORIES: u64 = 4
-priv const REPORT_STORY_STEPS: u64 = 12
 
 /// `story` with the report of ari doctor wherever it looks at the state of the installation.
 priv fn reported_steps(story: str) -> Vec<std.json.Value> fails { std.json.Bad } {
@@ -39,7 +37,8 @@ test "doctor: the whole report is told as in TypeScript, in the same order" {
 }
 
 /// A project from before ari until nothing is missing, then what a person or an interruption breaks in it, and at last
-/// a machine without ari and without git.
+/// a machine without ari and without git. It commits before the git hooks are there, because a script has the search
+/// path of the machine, and a hook would start the ari of its owner.
 priv const REPORT_STORY: str = r##"
 ["makeDirectory","files/project"]
 ["doctor"]
@@ -50,9 +49,9 @@ priv const REPORT_STORY: str = r##"
 ["agentsBlock"]
 ["install","claude"]
 ["install","codex"]
+["shell","git add -A; git commit -qm one; mkdir -p deep/er"]
 ["gitHook","pre-commit","755"]
 ["gitHook","pre-push","755"]
-["shell","git add -A; git commit -qm one; mkdir -p deep/er"]
 ["doctor"]
 ["doctor","files/project/deep/er"]
 ["put","files/project/.claude/CLAUDE.md","Mine\n"]
