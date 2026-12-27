@@ -167,6 +167,12 @@ for shell in sh bash dash; do
 done
 out=$(cd "$scratch/.bun/install/global/node_modules/@r5n/ariadne/bin" && sh ariadne arguments ok) || fail "a bare name exited $?"
 expect_eq "a bare name" "$out" "ok|"
+out=$(cd "$scratch/npm/bin" && sh ari arguments ok) || fail "the bare name of a link exited $?"
+expect_eq "the bare name of a link" "$out" "ok|"
+if command -v bash >/dev/null; then
+  out=$(cd "$scratch/links" && PATH="$scratch/npm/bin:$PATH" bash ari arguments ok) || fail "a bare name that bash looks up exited $?"
+  expect_eq "a bare name that bash looks up" "$out" "ok|"
+fi
 out=$(PATH="$scratch/npm/bin:$PATH" && command -v ari >/dev/null && ari arguments ok) || fail "a name on PATH exited $?"
 expect_eq "a name on PATH" "$out" "ok|"
 
@@ -284,12 +290,22 @@ expect_refusal "FreeBSD" "ari: unsupported platform FreeBSD amd64; $supported" b
 expect_refusal "32-bit Arm" "ari: unsupported platform Linux armv7l; $supported" bare Linux armv7l
 expect_refusal "Git Bash on Windows" "ari: unsupported platform MINGW64_NT-10.0-26100 x86_64; $supported" bare MINGW64_NT-10.0-26100 x86_64
 
+# expect_unusable <label> <root>: the program is there and cannot be used.
+expect_unusable() {
+  for shell in sh dash; do
+    command -v "$shell" >/dev/null || continue
+    status=0
+    err=$("$shell" "$2/bin/ari" --version 2>&1) || status=$?
+    expect_eq "$1, $shell: exit code" "$status" 1
+    expect_eq "$1, $shell: message" "$err" "$(missing "$platform" "$(uname -s) $(uname -m)")"
+  done
+}
 bun_global "$scratch/locked" "$platform"
 chmod 644 "$scratch/locked/install/global/node_modules/@r5n/ariadne-$platform/bin/ariadne"
-status=0
-err=$("$scratch/locked/bin/ari" --version 2>&1) || status=$?
-expect_eq "a program that nobody may start: exit code" "$status" 1
-expect_eq "a program that nobody may start: message" "$err" "$(missing "$platform" "$(uname -s) $(uname -m)")"
+expect_unusable "a program that nobody may start" "$scratch/locked"
+bun_global "$scratch/empty" "$platform"
+: > "$scratch/empty/install/global/node_modules/@r5n/ariadne-$platform/bin/ariadne"
+expect_unusable "an empty program" "$scratch/empty"
 
 if [ "$failures" -ne 0 ]; then
   echo "launcher-test: $failures failed" >&2

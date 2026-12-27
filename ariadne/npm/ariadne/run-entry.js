@@ -2,7 +2,6 @@
 // update, and starts its workers and its passes with Bun and this path. A worker takes over a task only
 // when its parent is the run that holds the lease, so this process has to become the native ari: a child
 // of it would have another parent.
-const { dlopen, ptr } = require("bun:ffi");
 const { constants } = require("node:os");
 const { join } = require("node:path");
 
@@ -14,6 +13,7 @@ const LIST_END = 0n;
 const launcher = join(__dirname, "..", "bin", "ariadne");
 
 try {
+  const { dlopen, ptr } = require("bun:ffi");
   const { symbols: system } = dlopen(C_LIBRARIES[process.platform], {
     execv: { args: ["ptr", "ptr"], returns: "i32" },
     signal: { args: ["i32", "ptr"], returns: "ptr" },
@@ -24,6 +24,7 @@ try {
   system.execv(ptr(words[0]), ptr(list));
   console.error(`ari: the system did not start ${launcher}; start 'ari' again`);
 } catch (error) {
-  console.error(`ari: cannot start ${launcher} from Bun ${process.versions.bun}: ${error.message}; start 'ari' again`);
+  const [reason] = error.message.split("\n");
+  console.error(`ari: cannot start ${launcher} from Bun ${process.versions.bun}: ${reason}; start 'ari' again`);
 }
 process.exit(1);

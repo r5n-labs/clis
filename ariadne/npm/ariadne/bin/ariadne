@@ -1,7 +1,8 @@
 #!/bin/sh
 # Starts the program of the platform package. Every hook of ari passes through here, so where npm and
 # bun put ari this starts no other program, and behind any other link only readlink. What needs more
-# is in locate: a package further up, and the words for a failure.
+# is in locate: a package further up, and the words for a failure. An empty program counts as missing,
+# because some shells run it as a script that succeeds, and then a hook would let everything pass.
 
 locate() (
   self=$1
@@ -30,7 +31,7 @@ locate() (
   directory=$(CDPATH= cd -P -- "$(dirname -- "$self")/.." && pwd)
   while :; do
     binary=$directory/node_modules/@r5n/ariadne-$platform/bin/ariadne
-    if [ -f "$binary" ] && [ -x "$binary" ]; then
+    if [ -f "$binary" ] && [ -s "$binary" ] && [ -x "$binary" ]; then
       printf '%s' "$binary"
       exit 0
     fi
@@ -71,7 +72,7 @@ if [ -d /System/Library/CoreServices ]; then _ari_platform=${_ari_platform}darwi
 
 for _ari_scope in "${_ari_self%/*}/../.." "${_ari_self%/*}/../node_modules/@r5n"; do
   _ari_binary=$_ari_scope/ariadne-$_ari_platform/bin/ariadne
-  if [ -f "$_ari_binary" ] && [ -x "$_ari_binary" ]; then exec "$_ari_binary" "$@"; fi
+  if [ -f "$_ari_binary" ] && [ -s "$_ari_binary" ] && [ -x "$_ari_binary" ]; then exec "$_ari_binary" "$@"; fi
 done
 
 _ari_binary=$(locate "$_ari_self") || exit 1

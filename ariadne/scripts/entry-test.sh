@@ -42,6 +42,17 @@ my @blocked = grep { $blocked->ismember($_) } 1 .. 31;
 my @open = grep { my $copy = POSIX::dup($_); defined $copy and POSIX::close($copy) } 0 .. 40;
 print "ignored [@ignored] blocked [@blocked] open [@open]\n";
 PERL
+# One process says that it is ready and waits. A shell that waits for a program takes SIGINT for itself.
+cat > "$scratch/wait.pl" <<'PERL'
+use strict;
+use warnings;
+my ($ready) = @ARGV;
+open my $file, '>', "$ready.new" or die "open: $!";
+print $file $$;
+close $file;
+rename "$ready.new", $ready or die "rename: $!";
+sleep 30;
+PERL
 cat > "$native" <<STUB
 #!/bin/sh
 action=\$1
@@ -50,10 +61,11 @@ case \$action in
   arguments) printf '%s|' "\$@" ;;
   environment) env ;;
   exit) exit "\$1" ;;
+  flood) exec yes ;;
   identity) echo "\$\$ \$PPID" ;;
   signals) exec perl "$scratch/state.pl" ;;
   streams) cat; echo "told on stderr" >&2 ;;
-  wait) echo \$\$ > "\$1.new" && mv "\$1.new" "\$1"; exec sleep 30 ;;
+  wait) exec perl "$scratch/wait.pl" "\$1" ;;
 esac
 STUB
 chmod 755 "$native"
@@ -76,6 +88,9 @@ waitpid($pid, 0);
 print "child $pid $$\n" if $signal eq 'none';
 print $? & 127 ? "signal " . ($? & 127) : "exit " . ($? >> 8), "\n";
 PERL
+
+missing="ari: the package @r5n/ariadne-$platform for $(uname -s) $(uname -m) is not installed, so no command and no hook of ari works; reinstall @r5n/ariadne without --no-optional or --omit=optional
+exit 1"
 
 failures=0
 expect_eq() {
@@ -120,11 +135,48 @@ for given in "$@"; do
     if kill -0 "$(cat "$ready")" 2>/dev/null; then expect_eq "$name: after SIG$1" "still running" "ended"; fi
   done
 
+  # A reader that leaves early ends the writer in both cases, and nobody hears of it.
+  { ari flood 2> "$scratch/said"; echo "exit $?" >> "$scratch/said"; } | head -n 1 > /dev/null
+  { "$native" flood 2> "$scratch/said directly"; echo "exit $?" >> "$scratch/said directly"; } | head -n 1 > /dev/null
+  expect_eq "$name: a reader that leaves" "$(cat "$scratch/said")" "$(cat "$scratch/said directly")"
+
   mv "$native" "$native.away"
-  expect_eq "$name: without the platform package" "$(ari arguments 2>&1 || echo "exit $?")" \
-    "ari: the package @r5n/ariadne-$platform for $(uname -s) $(uname -m) is not installed, so no command and no hook of ari works; reinstall @r5n/ariadne without --no-optional or --omit=optional
-exit 1"
+  expect_eq "$name: without the program" "$(ari arguments 2>&1 || echo "exit $?")" "$missing"
+  mkdir -p "$modules/ariadne-other-x64/bin"
+  cp "$native.away" "$modules/ariadne-other-x64/bin/ariadne"
+  expect_eq "$name: with the program of another platform" "$(ari arguments 2>&1 || echo "exit $?")" "$missing"
+  : > "$native"
+  chmod 755 "$native"
+  expect_eq "$name: with an empty program" "$(ari arguments 2>&1 || echo "exit $?")" "$missing"
+  cp "$native.away" "$native"
+  chmod 644 "$native"
+  expect_eq "$name: with a program that nobody may start" "$(ari arguments 2>&1 || echo "exit $?")" "$missing"
+  # Here the words are those of the shell, which does not come back from exec.
+  printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\363\000\n(\n' > "$native"
+  chmod 755 "$native"
+  status=0
+  ari arguments > "$scratch/answered" 2> "$scratch/said" || status=$?
+  if [ "$status" -eq 0 ] || ! grep -qF "/ariadne-$platform/bin/ariadne" "$scratch/said"; then
+    expect_eq "$name: with a program in a foreign format" "exit $status, $(cat "$scratch/said")" "a failure that names the program"
+  fi
   mv "$native.away" "$native"
+
+  # expect_no_start <label> <text> <replacement> <message>: the entry with one part of it out of reach.
+  expect_no_start() {
+    sed "s|$2|$3|" "$entry" > "$modules/ariadne/dist/broken.js"
+    status=0
+    "$bun" "$modules/ariadne/dist/broken.js" arguments > "$scratch/answered" 2> "$scratch/said" || status=$?
+    expect_eq "$name: $1: exit code" "$status" 1
+    expect_eq "$name: $1: output" "$(cat "$scratch/answered")" ""
+    expect_eq "$name: $1: lines" "$(grep -c '' "$scratch/said")" 1
+    case $(cat "$scratch/said") in
+      "$4"*"; start 'ari' again") ;;
+      *) expect_eq "$name: $1: message" "$(cat "$scratch/said")" "$4...; start 'ari' again" ;;
+    esac
+  }
+  expect_no_start "no bun:ffi" '"bun:ffi"' '"bun:absent"' "ari: cannot start $modules/ariadne/bin/ariadne from Bun"
+  expect_no_start "no C library" '"lib[^"]*"' '"libabsent"' "ari: cannot start $modules/ariadne/bin/ariadne from Bun"
+  expect_no_start "no shell" '"/bin/sh"' '"/bin/absent"' "ari: the system did not start $modules/ariadne/bin/ariadne"
   echo "entry-test: $name done"
 done
 
