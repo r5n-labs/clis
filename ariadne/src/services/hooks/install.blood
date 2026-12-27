@@ -1,0 +1,136 @@
+namespace ariadne
+
+/// The receipts of the settings files in a project.
+priv const PROJECT_RECEIPTS_STORE: str = "hooks.json"
+
+/// `HookFilePlan`: what an installation makes of a settings file.
+priv struct HookFilePlan {
+    next: str
+    hooks: InstallAction
+    settings: Vec<KeyChange>
+    /// The settings that ari adds beside its hooks.
+    added: Vec<(str, std.json.Value)>
+}
+
+/// `InstalledHooks`.
+@derive(std.Eq)
+priv struct InstalledHooks {
+    agent: str
+    file: str
+    action: InstallAction
+    events: Vec<HookEvent>
+    settings: Vec<KeyChange>
+}
+
+/// `UninstalledHooks`.
+@derive(std.Eq)
+priv struct UninstalledHooks {
+    agent: str
+    file: str
+    action: InstallAction
+}
+
+/// `RemovedHooks`: what happened to the hooks, and to the settings beside them.
+@derive(Copy, std.Eq)
+priv struct RemovedHooks {
+    hooks: Removed
+    keys: InstallAction
+}
+
+/// `agentHooksFile`: the settings file of an agent in the project `root`.
+priv struct AgentHooksFile {
+    root: str
+    adapter: HookAdapter
+    state: str
+    /// The settings that ari added to the file earlier.
+    recorded: Vec<(str, std.json.Value)>
+}
+
+impl RemovableFile for AgentHooksFile {
+    fn place(target: Self) -> ManagedPlace {
+        ManagedPlace { base: target.root.clone(), file: target.adapter.file.clone(), receipts: target.state.clone(), store: PROJECT_RECEIPTS_STORE.clone() }
+    }
+    fn is_managed(target: Self, text: Option<str>) -> bool fails { clikit.Fault } { hooks_in_text(target.adapter, text)? }
+    fn without_ari(target: Self, text: str) -> Option<str> fails { clikit.Fault } {
+        let settings = without_hook_set(project_hooks(target.adapter), text)?
+        .Some(json_object_text(.Some(text.clone()), without_recorded_keys(settings, target.recorded))?)
+    }
+}
+
+impl ManagedFile for AgentHooksFile {
+    fn with_ari(target: Self, text: Option<str>) -> str fails { clikit.Fault } { plan_hook_file(target.adapter, text)?.next }
+}
+
+/// `agentHooksFile`.
+priv fn agent_hooks_file(root: str, adapter: HookAdapter, state: str) -> AgentHooksFile needs { std.sys.Fs } {
+    AgentHooksFile { root: root.clone(), adapter: adapter.clone(), state: state.clone(), recorded: recorded_keys(state, adapter.file) }
+}
+
+/// `installAgentHooks`: puts the hooks for `adapter` into its settings file in the project `root`, whose state
+/// directory is `state`.
+priv fn install_agent_hooks(root: str, adapter: HookAdapter, state: str) -> InstalledHooks needs { Store } fails { clikit.Fault } {
+    let plan = plan_hook_file(adapter, settings_text(root, adapter.file)?)?
+    let _ = install_managed_file(agent_hooks_file(root, adapter, state))?
+    record_keys(state, adapter.file, plan.added)?
+    InstalledHooks { agent: adapter.name.clone(), file: adapter.file.clone(), action: plan.hooks, events: implemented_events(adapter), settings: plan.settings.clone() }
+}
+
+/// `planHookFile`: what an installation makes of the settings file `before`.
+priv fn plan_hook_file(adapter: HookAdapter, before: Option<str>) -> HookFilePlan fails { clikit.Fault } {
+    let text = agent_hooks_text(adapter, before)?
+    let hooks = planned_action(before, text)
+    if adapter.defaults.is_empty() { return HookFilePlan { next: text, hooks, settings: [], added: [] } }
+    let settings = parse_json_object(adapter.file, text)?
+    let added = missing_keys(adapter.defaults, settings)
+    let next = if added.is_empty() { text } else { json_object_text(.Some(text), js_object(with_members(members_of(settings), added)))? }
+    HookFilePlan { next, hooks, settings: planned_keys(adapter.defaults, before, settings), added }
+}
+
+/// `agentHooksText`: the settings file `before` with the hooks for `adapter`.
+priv fn agent_hooks_text(adapter: HookAdapter, before: Option<str>) -> str fails { clikit.Fault } {
+    hook_set_text(project_hooks(adapter), before)?
+}
+
+/// `uninstallAgentHooks`.
+priv fn uninstall_agent_hooks(root: str, adapter: HookAdapter, state: str) -> UninstalledHooks needs { Store } fails { clikit.Fault } {
+    let view = disk_view()
+    let removed = remove_agent_hooks(root, adapter, state, mut view, true)?
+    let action = if removed.hooks.action == .Unchanged { removed.keys } else { removed.hooks.action }
+    UninstalledHooks { agent: adapter.name.clone(), file: adapter.file.clone(), action }
+}
+
+/// `removeAgentHooks`: takes the hooks for `adapter`, and the settings that ari added, out of the settings file,
+/// and with `forget` what ari remembers of them.
+priv fn remove_agent_hooks(root: str, adapter: HookAdapter, state: str, mut view: FileView, forget: bool) -> RemovedHooks needs { Store } fails { clikit.Fault } {
+    let hooks = remove_managed_file(agent_hooks_file(root, adapter, state), mut view, forget)?
+    let keys = remove_recorded_keys(root, adapter.file, state, mut view)?
+    if forget { forget_keys(state, adapter.file)? }
+    RemovedHooks { hooks, keys }
+}
+
+priv fn remove_recorded_keys(root: str, file: str, state: str, mut view: FileView) -> InstallAction needs { Store } fails { clikit.Fault } {
+    let .Some(text) = view_text(view, root, file)? else { return .Unchanged }
+    let recorded = recorded_keys(state, file)
+    if recorded.is_empty() { return .Unchanged }
+    let next = json_object_text(.Some(text.clone()), without_recorded_keys(parse_json_object(file, text)?, recorded))?
+    let action = planned_action(.Some(text), next)
+    if action != .Unchanged { write_view(mut view, root, file, next)? }
+    action
+}
+
+/// `settingsPending`: whether the settings file `text` lacks a setting that ari wants.
+priv fn settings_pending(adapter: HookAdapter, text: Option<str>) -> bool fails { clikit.Fault } {
+    if adapter.defaults.is_empty() { return false }
+    let settings: std.json.Value = if text is .Some(given) { parse_json_object(adapter.file, given)? } else { js_object([]) }
+    !missing_keys(adapter.defaults, settings).is_empty()
+}
+
+/// `agentHooksInstalled`: whether the project `root` has hooks for `adapter`.
+priv fn agent_hooks_installed(root: str, adapter: HookAdapter) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    hooks_in_text(adapter, settings_text(root, adapter.file)?)?
+}
+
+/// `hooksInText`: whether the settings file `text` holds a hook for `adapter`.
+priv fn hooks_in_text(adapter: HookAdapter, text: Option<str>) -> bool fails { clikit.Fault } {
+    hook_set_in_text(project_hooks(adapter), text)?
+}

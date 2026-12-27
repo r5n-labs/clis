@@ -1,0 +1,83 @@
+namespace ariadne
+
+/// The file with the settings that ari added beside its hooks.
+priv const SETTINGS_KEYS_STORE: str = "settings-keys.json"
+
+/// `KeyAction`: what an installation does to a setting that ari wants; `Skipped` when the user chose another
+/// value.
+@derive(Copy, std.Eq, std.Show)
+priv enum KeyAction {
+    Created,
+    Updated,
+    Unchanged,
+    Skipped,
+}
+
+priv const KEY_ACTIONS: [(str, KeyAction); 4] = [("created", .Created), ("updated", .Updated), ("unchanged", .Unchanged), ("skipped", .Skipped)]
+
+/// `KeyChange`.
+@derive(std.Eq, std.Show)
+priv struct KeyChange {
+    key: str
+    action: KeyAction
+}
+
+/// `plannedKeys`: what becomes of the settings `defaults` in a file with the text `before` and the value
+/// `settings`.
+priv fn planned_keys(defaults: [(str, std.json.Value)], before: Option<str>, settings: std.json.Value) -> Vec<KeyChange> {
+    let out: Vec<KeyChange> = []
+    for (key, value) in defaults {
+        let action: KeyAction = match member_of(settings, key) {
+            .Some(own) => if is_same_json(own, value) { .Unchanged } else { .Skipped },
+            .None => if before.is_none() { .Created } else { .Updated },
+        }
+        out.push(KeyChange { key: key.clone(), action })
+    }
+    out
+}
+
+/// `missingKeys`: those of `defaults` that `settings` does not have.
+priv fn missing_keys(defaults: [(str, std.json.Value)], settings: std.json.Value) -> Vec<(str, std.json.Value)> {
+    defaults.to_vec().filter({ entry => member_of(settings, entry.0).is_none() })
+}
+
+/// `recordedKeys`: the settings that ari added to `file`, as it wrote them.
+priv fn recorded_keys(state: str, file: str) -> Vec<(str, std.json.Value)> needs { std.sys.Fs } {
+    members_of(member_value(read_key_receipts(state), file) ?? .Null)
+}
+
+/// `recordKeys`: remembers that ari added `keys` to `file`.
+priv fn record_keys(state: str, file: str, keys: [(str, std.json.Value)]) needs { Store } fails { clikit.Fault } {
+    if keys.is_empty() { return }
+    let receipts = read_key_receipts(state)
+    let merged = with_members(members_of(member_value(receipts, file) ?? .Null), keys)
+    write_key_receipts(state, with_members(receipts, [(file.clone(), js_object(merged))]))?
+}
+
+/// `forgetKeys`: forgets what ari added to `file`.
+priv fn forget_keys(state: str, file: str) needs { Store } fails { clikit.Fault } {
+    let receipts = read_key_receipts(state)
+    if member_value(receipts, file).is_none() { return }
+    write_key_receipts(state, receipts.filter({ entry => entry.0 != file }))?
+}
+
+/// `withoutRecordedKeys`: `settings` without the members of `recorded` that still have the value which ari gave
+/// them.
+priv fn without_recorded_keys(settings: std.json.Value, recorded: [(str, std.json.Value)]) -> std.json.Value {
+    js_object(members_of(settings).filter({ entry => !(member_value(recorded, entry.0) is .Some(own) && is_same_json(entry.1, own)) }))
+}
+
+/// The recorded settings of every file, each an object; none when the store cannot be read.
+priv fn read_key_receipts(state: str) -> Vec<(str, std.json.Value)> needs { std.sys.Fs } {
+    let read = read_state(join_path(state, SETTINGS_KEYS_STORE)) ?? .Null
+    let out: Vec<(str, std.json.Value)> = []
+    for (file, entry) in record_members(read) ?? [] {
+        let .Some(keys) = record_members(entry) else { return [] }
+        out.push((file.clone(), js_object(keys)))
+    }
+    out
+}
+
+priv fn write_key_receipts(state: str, receipts: [(str, std.json.Value)]) needs { Store } fails { clikit.Fault } {
+    write_private_json(join_path(state, SETTINGS_KEYS_STORE), js_object(receipts.to_vec()))?
+}

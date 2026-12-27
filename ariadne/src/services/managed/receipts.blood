@@ -1,0 +1,79 @@
+namespace ariadne
+
+priv const PRIVATE_MODE: u32 = 0o600
+
+/// `InstallReceipt`: what a file held before ari wrote into it, or `.None` when ari made it, and what it held
+/// afterwards.
+@derive(std.Eq, std.Show)
+priv struct InstallReceipt {
+    original: Option<str>
+    installed: str
+}
+
+/// `ReceiptStore`: the receipts of a state directory as one look finds them.
+@derive(std.Eq, std.Show)
+priv enum ReceiptStore {
+    Absent,
+    Unreadable { path: str },
+    Readable { path: str, receipts: Vec<(str, InstallReceipt)> },
+}
+
+/// `inspectReceipts`: the receipts in the file `store` of the state directory `state`.
+priv fn inspect_receipts(state: str, store: str) -> ReceiptStore needs { std.sys.Fs } {
+    let path = join_path(state, store)
+    if !exists_at(path) { return .Absent }
+    if read_receipts(path) is .Some(receipts) { .Readable { path, receipts: receipts.clone() } } else { .Unreadable { path } }
+}
+
+/// `readReceipt`: the receipt for `file`. A store that cannot be read has none.
+priv fn read_receipt(state: str, file: str, store: str) -> Option<InstallReceipt> needs { std.sys.Fs } {
+    receipt_of(read_receipts(join_path(state, store)) ?? [], file)
+}
+
+/// `writeReceipt`: keeps `receipt` for `file`, or forgets the one that it has.
+priv fn write_receipt(state: str, file: str, receipt: Option<InstallReceipt>, store: str) needs { Store } fails { clikit.Fault } {
+    let path = join_path(state, store)
+    if receipt.is_none() && read_receipt(state, file, store).is_none() { return }
+    make_dirs(state, DIRECTORY_MODE)?
+    with_file_lock(path) { =>
+        let held = read_receipts(path) ?? []
+        if receipt.is_none() && receipt_of(held, file).is_none() { return }
+        let kept = held.filter({ entry => entry.0 != file })
+        if receipt is .Some(made) { kept.push((file.clone(), made.clone())) }
+        let members: Vec<(str, std.json.Value)> = []
+        for (name, entry) in kept { members.push((name.clone(), js_object([("installed", clikit.str_json(entry.installed)), ("original", clikit.opt_json(entry.original))]))) }
+        write_private_json(path, js_object(members))?
+    }?
+}
+
+/// Writes a file of ari's state that only the user may read.
+priv fn write_private_json(path: str, value: std.json.Value) needs { Store } fails { clikit.Fault } {
+    write_through_links(path, std.bytes.of_str("${compact_json(value)}\n"), .Some(PRIVATE_MODE))?
+}
+
+priv fn receipt_of(receipts: [(str, InstallReceipt)], file: str) -> Option<InstallReceipt> {
+    for (name, receipt) in receipts {
+        if name == file { return .Some(receipt.clone()) }
+    }
+    .None
+}
+
+/// The receipts in the file `path`, or `.None` when one of them is no receipt.
+priv fn read_receipts(path: str) -> Option<Vec<(str, InstallReceipt)>> needs { std.sys.Fs } {
+    let .Some(value) = read_state(path) else { return .None }
+    let .Some(members) = record_members(value) else { return .None }
+    let out: Vec<(str, InstallReceipt)> = []
+    for (file, entry) in members {
+        let .Some(installed) = string_field(entry, "installed") else { return .None }
+        let original: Option<str> = match member_of(entry, "original") {
+            .Some(given) => match given {
+                .Str(text) => .Some(text.clone()),
+                .Null => .None,
+                _ => return .None,
+            },
+            .None => return .None,
+        }
+        out.push((file.clone(), InstallReceipt { original, installed }))
+    }
+    .Some(out)
+}

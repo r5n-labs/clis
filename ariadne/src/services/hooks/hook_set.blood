@@ -1,0 +1,207 @@
+namespace ariadne
+
+priv const HOOK_COMMAND: str = "ari hook"
+priv const HOOKS_KEY: str = "hooks"
+priv const FLAT_FORMAT_VERSION: u64 = 1
+priv const USER_TIMEOUT_SECONDS: u64 = 30
+/// What the command of a user's hook holds and the one of a project does not.
+priv const USER_SCOPE_MARK: str = "ARI_HOOK_SCOPE=user exec ari hook"
+priv const SESSION_START: str = "session-start"
+
+/// Whose hooks a set holds: those of a project, or the one that a user has for every directory.
+@derive(Copy, std.Eq, std.Show)
+priv enum HookOwner {
+    Project,
+    User,
+}
+
+/// `HookSet`: the hooks of ari in one settings file, and how it knows them again.
+@derive(std.Eq, std.Show)
+priv struct HookSet {
+    agent: HookAgent
+    owner: HookOwner
+    /// The settings file as a message names it.
+    file: str
+    layout: HookLayout
+    registrations: Vec<HookRegistration>
+}
+
+/// The hooks of a project for `adapter`.
+priv fn project_hooks(adapter: HookAdapter) -> HookSet {
+    HookSet { agent: adapter.agent, owner: .Project, file: adapter.file.clone(), layout: adapter.layout, registrations: adapter.registrations.clone() }
+}
+
+/// The hook that a user has for `agent` in the settings file `file`.
+priv fn user_hooks(agent: HookAgent, file: str) -> HookSet {
+    HookSet { agent, owner: .User, file: file.clone(), layout: adapter_of(agent).layout, registrations: [user_registration(agent)] }
+}
+
+/// `USER_REGISTRATIONS`.
+priv fn user_registration(agent: HookAgent) -> HookRegistration {
+    let (agent_event, matcher): (str, Option<str>) = match agent {
+        .Claude | .Codex => ("SessionStart", .Some(SESSION_SOURCES)),
+        .Gemini => ("SessionStart", .Some("*")),
+        .Cursor | .Copilot => ("sessionStart", .None),
+    }
+    HookRegistration { event: .SessionStart, agent_event, matcher, timeout_seconds: USER_TIMEOUT_SECONDS }
+}
+
+/// `userHookCommand`: what the hook of a user runs. It does nothing where there is no ari.
+priv fn user_hook_command(agent: HookAgent) -> str {
+    let text = "command -v ari >/dev/null 2>&1 || exit 0; $USER_SCOPE_MARK ${name_of(HOOK_AGENTS, agent)} $SESSION_START"
+    if agent == .Codex { "sh -c '$text'" } else { text }
+}
+
+/// `hookSetText`: the settings file `before` with the hooks of `set`.
+priv fn hook_set_text(set: HookSet, before: Option<str>) -> str fails { clikit.Fault } {
+    let settings: std.json.Value = if before is .Some(text) { parse_json_object(set.file, text)? } else { js_object([]) }
+    json_object_text(before, with_registrations(settings, set, set.registrations)?)?
+}
+
+/// `hookSetInText`: whether the settings file `text` holds a hook of `set`.
+priv fn hook_set_in_text(set: HookSet, text: Option<str>) -> bool fails { clikit.Fault } {
+    let .Some(given) = text else { return false }
+    let settings = parse_json_object(set.file, given)?
+    let .Some(hooks) = member_of(settings, HOOKS_KEY) else { return false }
+    for (_, value) in members_of(hooks) {
+        for entry in list_items(value) ?? [copied(value)] {
+            if !entry_commands(entry, set).is_empty() { return true }
+        }
+    }
+    false
+}
+
+/// `withoutHookSet`: the value of the settings file `text` without the hooks of `set`.
+priv fn without_hook_set(set: HookSet, text: str) -> std.json.Value fails { clikit.Fault } {
+    with_registrations(parse_json_object(set.file, text)?, set, [])?
+}
+
+/// `withRegistrations`: `settings` with exactly the hooks `registrations` of `set`. Every other hook keeps its
+/// place, and an event that held nothing else goes.
+priv fn with_registrations(settings: std.json.Value, set: HookSet, registrations: [HookRegistration]) -> std.json.Value fails { clikit.Fault } {
+    let members = members_of(settings)
+    let existing = member_value(members, HOOKS_KEY) ?? js_object([])
+    if !(existing is .Object { .. }) { fail malformed_hooks(set, "\"hooks\" value that is not an object") }
+    let events = members_of(existing)
+    for r in registrations {
+        if !events.any({ entry => entry.0 == r.agent_event }) { events.push((r.agent_event.clone(), .Null)) }
+    }
+    let merged: Vec<(str, std.json.Value)> = []
+    for (event, value) in events {
+        let entries: Vec<std.json.Value> = if value is .Null { [] } else { list_items(value) ?? fail malformed_hooks(set, "hooks.$event that is not a list") }
+        let next = merged_event(entries, set, registrations.to_vec().filter({ r => r.agent_event == event }))
+        if !next.is_empty() || entries.is_empty() { merged.push((event.clone(), js_list(next))) }
+    }
+    let out = members.filter({ entry => entry.0 != HOOKS_KEY })
+    if set.layout == .Flat {
+        let version = member_value(out, "version") ?? .Null
+        out = with_members(out, [("version", if version is .Null { count_json(FLAT_FORMAT_VERSION) } else { version })])
+    }
+    if !merged.is_empty() { out.push((HOOKS_KEY.clone(), js_object(merged))) }
+    js_object(out)
+}
+
+priv fn malformed_hooks(set: HookSet, problem: str) -> clikit.Fault {
+    exit_fault("${set.file} has a $problem", "Fix ${set.file}")
+}
+
+/// `mergeEvent`: the hooks of one event with those of `registrations`. A hook of ari that stands there already
+/// is written again in its place, and a new one comes last.
+priv fn merged_event(entries: [std.json.Value], set: HookSet, registrations: [HookRegistration]) -> Vec<std.json.Value> {
+    let pending = registrations.to_vec()
+    let out: Vec<std.json.Value> = []
+    for entry in entries {
+        let commands = entry_commands(entry, set)
+        for kept in without_managed(entry, set) { out.push(copied(kept)) }
+        let waiting: Vec<HookRegistration> = []
+        for r in pending {
+            if commands.contains(set_command(set, r.event)) { out.push(managed_entry(set, r)) } else { waiting.push(r.clone()) }
+        }
+        pending = waiting
+    }
+    for r in pending { out.push(managed_entry(set, r)) }
+    out
+}
+
+priv fn managed_entry(set: HookSet, r: HookRegistration) -> std.json.Value {
+    let handler = set_handler(set, r)
+    if set.layout == .Flat { return handler }
+    let members: Vec<(str, std.json.Value)> = [(HOOKS_KEY.clone(), js_list([handler]))]
+    if r.matcher is .Some(matcher) { members.push(("matcher", clikit.str_json(matcher))) }
+    js_object(members)
+}
+
+/// `withoutManaged`: `entry` without the handlers of ari, or nothing when it held no other one.
+priv fn without_managed(entry: std.json.Value, set: HookSet) -> Vec<std.json.Value> {
+    let handlers = handlers_of(entry, set)
+    let kept: Vec<std.json.Value> = []
+    for handler in handlers {
+        if managed_commands(handler, set).is_empty() { kept.push(copied(handler)) }
+    }
+    if kept.len() == handlers.len() { return [copied(entry)] }
+    if kept.is_empty() { return [] }
+    [js_object(with_members(members_of(entry), [(HOOKS_KEY.clone(), js_list(kept))]))]
+}
+
+/// The commands of ari in `entry`.
+priv fn entry_commands(entry: std.json.Value, set: HookSet) -> Vec<str> {
+    let out: Vec<str> = []
+    for handler in handlers_of(entry, set) {
+        for command in managed_commands(handler, set) { out.push(command.clone()) }
+    }
+    out
+}
+
+priv fn handlers_of(entry: std.json.Value, set: HookSet) -> Vec<std.json.Value> {
+    if set.layout == .Flat { return [copied(entry)] }
+    list_items(member_value(members_of(entry), HOOKS_KEY) ?? .Null) ?? []
+}
+
+/// The texts of `handler` that run a hook of `set`.
+priv fn managed_commands(handler: std.json.Value, set: HookSet) -> Vec<str> {
+    let out: Vec<str> = []
+    for (_, value) in members_of(handler) {
+        if value is .Str(text) && set_owns(set, text) { out.push(text.clone()) }
+    }
+    out
+}
+
+/// `set.command(event)`: what the hook for `event` runs.
+priv fn set_command(set: HookSet, event: HookEvent) -> str {
+    match set.owner {
+        .Project => "$HOOK_COMMAND ${name_of(HOOK_AGENTS, set.agent)} ${name_of(HOOK_EVENTS, event)}",
+        .User => user_hook_command(set.agent),
+    }
+}
+
+/// `set.owns(value)`: whether `value` runs a hook of `set`, also one that another version of ari wrote.
+priv fn set_owns(set: HookSet, value: str) -> bool {
+    let agent = name_of(HOOK_AGENTS, set.agent)
+    match set.owner {
+        .Project => value.starts_with("$HOOK_COMMAND $agent "),
+        .User => value.contains("$USER_SCOPE_MARK $agent "),
+    }
+}
+
+/// `set.entry(registration)`: the handler for `r`.
+priv fn set_handler(set: HookSet, r: HookRegistration) -> std.json.Value {
+    let command = set_command(set, r.event)
+    match set.owner {
+        .Project => hook_handler(set.agent, command, r),
+        .User => user_handler(set.agent, command),
+    }
+}
+
+/// The handler of a user's hook. It carries none of the keys that let a hook stop an agent.
+priv fn user_handler(agent: HookAgent, command: str) -> std.json.Value {
+    let run = clikit.str_json(command)
+    let kind = ("type", clikit.str_json("command"))
+    let seconds = count_json(USER_TIMEOUT_SECONDS)
+    match agent {
+        .Claude => js_object([("command", run), ("timeout", seconds), kind]),
+        .Codex => js_object([("command", run), ("statusMessage", clikit.str_json("ari $SESSION_START")), ("timeout", seconds), kind]),
+        .Copilot => js_object([("bash", run), ("timeoutSec", seconds), kind]),
+        .Cursor => js_object([("command", run), ("timeout", seconds)]),
+        .Gemini => js_object([("command", run), ("name", clikit.str_json("ari-user-$SESSION_START")), ("timeout", count_json(USER_TIMEOUT_SECONDS * MS_PER_SECOND)), kind]),
+    }
+}

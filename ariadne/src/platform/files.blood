@@ -154,6 +154,12 @@ priv fn remove_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
     std.sys.Fs.remove(path) catch { e => if !(e.kind is .NotFound || e.kind is .NotDir) { fail file_fault("rm", path, e) } }
 }
 
+/// `rmSync(path)`: as `remove_file`, but fails when nothing stands at `path`.
+priv fn remove_present_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    if entry_at(path)?.is_none() { fail plain_fault("${system_words(.NotFound)}, lstat '$path'") }
+    remove_file(path)?
+}
+
 /// `tmpdir()` of Node.
 priv fn temporary_root() -> str needs { std.sys.Env } {
     for name in TEMPORARY_VARIABLES {
