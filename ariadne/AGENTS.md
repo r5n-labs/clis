@@ -671,6 +671,7 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
 - A turn has a result of its own when the agent ran `ari done` or blocked the task; `recorded_result` finds it by the mark that was taken before the turn. Otherwise ari judges the gates itself, unless the agent failed and changed nothing.
 - **The end of a stage writes in this order:** the line of the journal, the record, then the snapshot; at the last stage the record, the removal of the journal, then the active task. A stop in between leaves what TypeScript leaves. The story `writes-order` in `workflow/finish_tests.blood` pins it: a stand-in for git notes the files at each command.
 - **A story with agents** goes through `assert_same_runs`. `["agents", {name: script}, {settings}]` configures shell scripts as agents, and the step `runAgent` gives the report, the prompts, the calls of the hooks and the new lines of the turns file. An agent that needs ari calls `"$HOME/bin/ari" <time> done`, `block <id> <question>` or `note <text>`, a stand-in of the fixture (`testing/loop_helper.blood`); never let one call `ari` from PATH, which is the ari of the user.
+- **What someone else does between two turns** cannot come from the agent, whose group ends with it. `MEANWHILE_STORY` in `run/run_silent_story_tests.blood` starts it from the stand-in for git (`.git/meddle`) and lets it wait for the line `settled` in the turns file, so the order depends on no clock.
 
 ## Leases, locks and branches
 
