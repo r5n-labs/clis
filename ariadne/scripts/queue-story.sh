@@ -44,14 +44,24 @@ REVIEWED=',"review":{"agent":"critic","command":null}'
 # agent <script>: what the agent does. "$id" is its task and "$1" its prompt. `lead` writes the number of its process
 # group to "$HOME/<task>.leader", and `hold <name>` waits for "$HOME/<name>", two minutes at most, so that no agent
 # outlives a story that failed. "$n" counts the turns of the story. `end_run <signal>` signals the run of the turn once
-# its lease names the agent.
+# its lease names the agent, and `end_worker <signal>` the ari that started the agent.
+#
+# Agents that work at once wait for each other: `say <word>` adds "<task> <word>" to "$HOME/order", `heard <task> <word>`
+# waits for that line, `landed <task>` until its file is on the branch of the run, and `stands <task> <state>` until its
+# lease has that state.
 agent() {
   cat >"$HOME/agent.sh" <<AGENT
 id=\$(basename "\$PWD")
 lead() { echo \$\$ >"$HOME/lead.\$id"; mv "$HOME/lead.\$id" "$HOME/\$id.leader"; }
 hold() { looks=0; until [ -e "$HOME/\$1" ] || [ "\$looks" -ge $LOOKS ]; do looks=\$((looks + 1)); sleep 0.1; done; }
+awaits() { looks=0; until "\$@" 2>/dev/null || [ "\$looks" -ge $LOOKS ]; do looks=\$((looks + 1)); sleep 0.1; done; }
+say() { echo "\$id \$1" >>"$HOME/order"; }
+heard() { awaits grep -qx "\$1 \$2" "$HOME/order"; }
+landed() { awaits '$GIT' -C "$HOME/project" cat-file -e "ari/integration:\$1/file.txt"; }
+stands() { awaits grep -q "\"state\": *\"\$2\"" "$HOME/project/.git/ari/run/tasks/\$1.json"; }
 noted() { until grep -Eq "\"pgid\": ?\$\$(,|\\$)" "$HOME/project/.git/ari/run/tasks/\$id.json"; do sleep 0.05; done; }
 end_run() { noted; "$HOME/bin/end-run" "\$1"; }
+end_worker() { noted; [ "\$PPID" -gt 1 ] && kill "-\$1" "\$PPID"; }
 printf '%s %s\n' "\$id" "\$ARI_RUN" >>"$HOME/turns"
 n=\$(grep -c . "$HOME/turns")
 printf '%s\n=== turn ===\n' "\$1" >>"$HOME/prompts"
@@ -258,6 +268,9 @@ run_files() { [ ! -d .git/ari/run ] || (cd .git/ari/run && find . -type f | LC_A
 # ledgers: the turns files of all runs; modes: who may read what a run leaves.
 ledgers() { for ledger in .git/ari/run/turns/*.jsonl; do told "$ledger" cat "$ledger"; done; }
 modes() { (cd .git/ari/run && find . | LC_ALL=C sort | perl -ne 'chomp; printf "%04o %s\n", (lstat($_))[2] & 07777, $_'); }
+# worker_files: what the workers of all runs wrote; worker_of <id>: the number of the worker of a task, for `one`.
+worker_files() { for file in .git/ari/run/workers/*/*; do case "$file" in *.log) told "$file" sed 's/^/! /' "$file" ;; *) told "$file" cat "$file" ;; esac; done; }
+worker_of() { perl -MJSON::PP -0ne 'print decode_json($_)->{pid}' ".git/ari/run/tasks/$1.json" >"$HOME/$1.worker"; }
 worktrees() { git worktree list --porcelain | grep '^worktree \|^branch \|^detached\|^locked'; }
 
 # state: everything that a run leaves behind.

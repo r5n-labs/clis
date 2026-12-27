@@ -36,5 +36,6 @@ $text =~ s/\bari-base-\w{6}\b/ari-base-<random>/g;
 # clikit words an error on the error output without the frame of cli-core.
 $text =~ s/^! \x{e2}\x{94}\x{82}\n//gm;
 $text =~ s/^! \x{e2}\x{96}[\x{b2}\x{a0}]  /! error: /gm;
-$text =~ s/^! \x{e2}\x{97}\x{8f}  /! hint: /gm;
+$text =~ s/^! \x{e2}\x{97}\x{8f}  (?!caused by: )/! hint: /gm;
+$text =~ s/^! \x{e2}\x{97}\x{8f}  /! /gm;
 print $text;
