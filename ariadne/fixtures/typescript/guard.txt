@@ -549,10 +549,10 @@ ok nothing
 ["exemptionRevision"]
 ok "HEAD"
 git <rev-parse> <--git-path> <ari> |
-["put",".ari/tasks/guarded.json","{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+["sh","mkdir -p .ari/tasks; printf '{\"approvals\":[],\"attempts\":0,\"base\":\"%s\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}' \"$(git rev-parse base)\" >.ari/tasks/guarded.json"]
 ok nothing
 ["exemptionRevision"]
-ok "base"
+ok "8277efaa76ff245f0d7ee6b0e3fa1fd3b467d76a"
 git <rev-parse> <--git-path> <ari> |
 ["put","AGENTS.md","# Agents\n\n- Ask the platform team before you rotate the deploy keys on a Friday afternoon.\n"]
 ok nothing
@@ -564,7 +564,7 @@ ok nothing
 refused LocalCopyRefused "The note repeats the local entry local:0123456789ae; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ae' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <8277efaa76ff245f0d7ee6b0e3fa1fd3b467d76a> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 git <cat-file> <--batch> |
 ["requireCommittable",[["Remember: Ask the platform team before you rotate the deploy keys on a Friday afternoon","The note"]],"HEAD"]
 ok nothing

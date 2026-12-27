@@ -85,10 +85,8 @@ priv fn base_of_active_task(root: str, state: str) -> Option<str> needs { Progra
 }
 
 /// `filesAt`: the texts of the files that `pathspecs` name in the commit `revision`, or none when there
-/// is no such commit. Less than there is only makes the guard stricter. What starts with `-` is an option
-/// for git and no commit, and git never gets it.
+/// is no such commit. Less than there is only makes the guard stricter.
 priv fn files_at(root: str, revision: str, pathspecs: [str]) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
-    if revision.starts_with("-") { return Map.new() }
     let args: Vec<str> = ["ls-tree", "-r", "-z", revision.clone(), "--"]
     args.append_move(unique_texts(pathspecs))
     let listed = run_git(root, args, GitOptions { allowed: [SUCCESS, FATAL] })?

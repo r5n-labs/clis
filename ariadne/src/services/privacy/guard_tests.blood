@@ -9,7 +9,9 @@ priv const SUITE_RULE: str = "Run the whole test suite before you push any chang
 priv const RUNNER_RULES: str = "# Agents\n\n- Integration tests run against ci-runner.acme.internal.\n"
 priv const TOKEN_SAMPLE: str = "gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
 priv const KEY_SAMPLE: str = "-----BEGIN OPEN·SSH PRIVATE KEY-----\nZmFrZS1rZXktbWF0ZXJpYWwtbGluZS0wLWZha2Uta2V5LW1hdGVyaWFsLWxpbmUt\nZmFrZS1rZXktbWF0ZXJpYWwtbGluZS0xLWZha2Uta2V5LW1hdGVyaWFsLWxpbmUt\n-----END OPEN·SSH PRIVATE KEY-----"
-priv const GUARDED_RECORD: str = "{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"
+/// The hash of the first commit of a fixture, whose author and time never change.
+priv const FIRST_COMMIT: str = "826fa0a6d29535306976b9dc458a2300be5e39af"
+priv const GUARDED_RECORD: str = "{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"
 priv const COMMIT_ALL: str = "git add -A; git commit -q --allow-empty -m more"
 
 /// A step of the query `guard` whose arguments are texts.
@@ -41,6 +43,11 @@ priv fn knowledge_file(id: str, text: str) -> std.json.Value {
 
 priv fn changed_since(base: str, changed: [str], except: [str]) -> std.json.Value {
     js_list([clikit.str_json("changedAriFileProblems"), clikit.str_json(base), texts_json(changed), texts_json(except)])
+}
+
+/// A step that writes the record of a task that started at the commit with the tag `base`.
+priv fn guarded_at_base() -> std.json.Value {
+    told(["sh", "mkdir -p .ari/tasks; printf '${GUARDED_RECORD.replace(FIRST_COMMIT, "%s")}' \"$$(git rev-parse base)\" >.ari/tasks/guarded.json"])
 }
 
 priv fn redaction_step(texts: [str]) -> std.json.Value {
@@ -115,7 +122,7 @@ priv fn changes_story() -> Vec<std.json.Value> {
         local_file("0123456789ad", VAULT_NOTE, "active"), local_file("0123456789ae", KEYS_NOTE, "active"),
         refusal_of(SUITE_RULE, "The entry"), refusal_of("Always write the changelog entry before you tag a release of any package.", "The entry"), refusal_of(VAULT_NOTE, "The entry"), refusal_of(KEYS_NOTE, "The entry"),
         asked("requireCommittable", [(SUITE_RULE, "The entry")], [clikit.str_json("nowhere")]), asked("requireCommittable", [(SUITE_RULE, "The entry")], [clikit.str_json("base")]),
-        told(["put", ".git/ari/active.json", "{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"guarded\"}"]), told(["exemptionRevision"]), told(["put", ".ari/tasks/guarded.json", GUARDED_RECORD]), told(["exemptionRevision"]),
+        told(["put", ".git/ari/active.json", "{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"guarded\"}"]), told(["exemptionRevision"]), guarded_at_base(), told(["exemptionRevision"]),
         told(["put", "AGENTS.md", "# Agents\n\n- $KEYS_NOTE.\n"]), knowledge_file("deploy-keys", "$KEYS_NOTE."), told(["sh", COMMIT_ALL]), refusal_of("Remember: $KEYS_NOTE", "The note"),
         asked("requireCommittable", [("Remember: $KEYS_NOTE", "The note")], [clikit.str_json("HEAD")]), changed_since("base", ["AGENTS.md", ".ari/knowledge/deploy-keys.md"], []), changed_since("HEAD", ["AGENTS.md", ".ari/knowledge/deploy-keys.md"], []),
         told(["put", ".ari/tasks/guarded.json", "{"]), told(["exemptionRevision"]), told(["put", ".git/ari/active.json", "["]), told(["exemptionRevision"]), told(["put", ".git/ari/active.json", "{\"since\":\"x\",\"task\":\"No Id\"}"]), told(["exemptionRevision"]), told(["remove", ".git/ari/active.json"]),

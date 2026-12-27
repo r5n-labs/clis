@@ -35,7 +35,7 @@ ok nothing
 ok []
 ["put",".ari/tasks/greeting.md","---\ntitle: Task greeting\nscope:\n  - src/**\nchecks: []\n---\nGoal.\n"]
 ok nothing
-["put",".ari/tasks/greeting.json","{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+["put",".ari/tasks/greeting.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"greeting\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
 ok nothing
 ["activeSources"]
 ok ["greeting"]
@@ -46,14 +46,14 @@ ok {"created":"2026-02-28","id":"profile-resolution-stays-synchronous","kind":"c
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/profile-resolution-stays-synchronous.md open "---\nkind: \"constraint\"\nscope: [\"src/{a,b}/**\", \"docs/**\"]\nsources: [\"greeting\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-02-28\"\n---\nProfile resolution stays synchronous\n"
 ["addGlobalNote",{"kind":"gotcha","scope":["src/[a,b].ts"],"text":" Zażółć gęślą jaźń: 😀 stays\r\nas it is \n"}]
 ok {"created":"2026-02-28","id":"zazolc-gesla-jazn-stays-as-it","kind":"gotcha","scope":["src/[a,b].ts"],"sources":["greeting"],"status":"active","supersededBy":null,"supersedes":[],"text":"Zażółć gęślą jaźń: 😀 stays\r\nas it is"}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/zazolc-gesla-jazn-stays-as-it.md open "---\nkind: \"gotcha\"\nscope: [\"src/[a,b].ts\"]\nsources: [\"greeting\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-02-28\"\n---\nZażółć gęślą jaźń: 😀 stays\r\nas it is\n"
 ["addLocalNote",{"kind":"fact","scope":["src/**"],"text":"The staging database answers on db7.corp.internal port 6432"}]
 ok {"created":"2026-02-28","id":"local:379e245ddd2a","kind":"fact","scope":["src/**"],"sources":["greeting"],"status":"active","supersededBy":null,"supersedes":[],"text":"The staging database answers on db7.corp.internal port 6432"}
@@ -70,43 +70,43 @@ refused LocalCopyRefused "The entry repeats a host name from the local entry loc
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addGlobalNote",{"kind":"fact","scope":["db7.corp.internal/**"],"text":"Harmless"}]
 refused LocalCopyRefused "The scope repeats a host name from the local entry local:379e245ddd2a; local entries stay in this clone" | "Read the local entry with 'ari memory local:379e245ddd2a' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addGlobalNote",{"kind":"fact","scope":[],"text":"token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}]
 refused PrivateDataRefused "The entry holds a token or secret (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addGlobalNote",{"kind":"fact","scope":["../outside"],"text":"short"}]
 refused Exit "Invalid note: note.scope[0] must not contain a .. segment" | "Shorten the text or fix the --kind and --scope values"
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addGlobalNote",{"kind":"fact","scope":["a\tb"],"text":"short"}]
 refused Exit "Invalid note: note.scope[0] holds a line break or control character" | "Shorten the text or fix the --kind and --scope values"
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addGlobalNote",{"kind":"fact","scope":[""],"text":"short"}]
 refused Exit "Invalid note: note.scope[0] is empty" | "Shorten the text or fix the --kind and --scope values"
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addGlobalNote",{"kind":"fact","scope":[],"text":" \n"}]
 refused Exit "Invalid note: note.text must not be empty" | "Shorten the text or fix the --kind and --scope values"
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addLocalNote",{"kind":"fact","scope":["../outside"],"text":"short"}]
 refused Exit "Invalid note: note.scope[0] must not contain a .. segment" | "Shorten the text or fix the --kind and --scope values"
 git <rev-parse> <--git-path> <ari> |
@@ -150,15 +150,15 @@ refused Exit "Knowledge entry \"missing\" does not exist" | "Run 'ari memory --a
 refused Exit "Knowledge entry \"local:0123456789ab\" does not exist" | "Run 'ari memory --all' to see every entry"
 ["put",".ari/tasks/first.md","---\ntitle: Task first\nscope:\n  - src/**\nchecks: []\n---\nGoal.\n"]
 ok nothing
-["put",".ari/tasks/first.json","{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"first\",\"journalStats\":null,\"knowledgeUsed\":[\"profile-rule\",\"runner-fact\",\"profile-rule\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+["put",".ari/tasks/first.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"first\",\"journalStats\":null,\"knowledgeUsed\":[\"profile-rule\",\"runner-fact\",\"profile-rule\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
 ok nothing
 ["put",".ari/tasks/second.md","---\ntitle: Task second\nscope:\n  - src/**\nchecks: []\n---\nGoal.\n"]
 ok nothing
-["put",".ari/tasks/second.json","{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"second\",\"journalStats\":null,\"knowledgeUsed\":[\"profile-rule\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
+["put",".ari/tasks/second.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"second\",\"journalStats\":null,\"knowledgeUsed\":[\"profile-rule\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"done\"}"]
 ok nothing
 ["put",".ari/tasks/third.md","---\ntitle: Task third\nscope:\n  - src/**\nchecks: []\n---\nGoal.\n"]
 ok nothing
-["put",".ari/tasks/third.json","{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"third\",\"journalStats\":null,\"knowledgeUsed\":[\"profile-rule\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"ready\"}"]
+["put",".ari/tasks/third.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"third\",\"journalStats\":null,\"knowledgeUsed\":[\"profile-rule\"],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"ready\"}"]
 ok nothing
 ["showKnowledge","profile-rule"]
 ok {"entry":{"created":"2026-01-01","id":"profile-rule","kind":"constraint","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Profile resolution stays synchronous."},"uses":0}
@@ -229,28 +229,28 @@ ok {"created":"2026-02-28","id":"one-fact-here","kind":"fact","scope":[],"source
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/one-fact-here.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"greeting\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-02-28\"\n---\nOne fact here.\n"
 ["addGlobalNote",{"kind":"pattern","scope":[],"text":"One pattern here."}]
 ok {"created":"2026-02-28","id":"one-pattern-here","kind":"pattern","scope":[],"sources":["greeting"],"status":"active","supersededBy":null,"supersedes":[],"text":"One pattern here."}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/one-pattern-here.md open "---\nkind: \"pattern\"\nscope: []\nsources: [\"greeting\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-02-28\"\n---\nOne pattern here.\n"
 ["addGlobalNote",{"kind":"gotcha","scope":[],"text":"One gotcha here."}]
 ok {"created":"2026-02-28","id":"one-gotcha-here","kind":"gotcha","scope":[],"sources":["greeting"],"status":"active","supersededBy":null,"supersedes":[],"text":"One gotcha here."}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/one-gotcha-here.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"greeting\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-02-28\"\n---\nOne gotcha here.\n"
 ["addGlobalNote",{"kind":"constraint","scope":[],"text":"One rule here."}]
 refused Exit "Invalid knowledge entry \"garbled\": the file must start with a \"---\" line that opens the front matter" | "Restore .ari/knowledge/garbled.md from git"
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["listEntries",{"all":false,"filter":{"kinds":[],"paths":[],"task":null,"tier":null}}]
 refused Exit "Invalid knowledge entry \"garbled\": the file must start with a \"---\" line that opens the front matter" | "Restore .ari/knowledge/garbled.md from git"
 ["showKnowledge","garbled"]
@@ -265,7 +265,7 @@ refused Exit "Invalid note: note.text is 26 bytes, but a knowledge entry holds a
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addLocalNote",{"kind":"fact","scope":[],"text":"far too long for the limit"}]
 refused Exit "Invalid note: note.text is 26 bytes, but a knowledge entry holds at most 10" | "Shorten the text or fix the --kind and --scope values"
 git <rev-parse> <--git-path> <ari> |
@@ -275,13 +275,13 @@ refused Exit "Invalid note: note.text is 14 bytes, but a knowledge entry holds a
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addGlobalNote",{"kind":"fact","scope":[],"text":" ten bytes "}]
 ok {"created":"2026-02-28","id":"ten-bytes","kind":"fact","scope":[],"sources":["greeting"],"status":"active","supersededBy":null,"supersedes":[],"text":"ten bytes"}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/ten-bytes.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"greeting\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-02-28\"\n---\nten bytes\n"
 ["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":40,\"maxEntryBytes\":40}}"]
 ok nothing
@@ -294,19 +294,19 @@ refused KnowledgeOverBudget "Constraints and decisions would hold 82 bytes of ac
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addGlobalNote",{"kind":"constraint","scope":[],"text":"x"}]
 refused KnowledgeOverBudget "Constraints and decisions would hold 43 bytes of active text, over knowledge.maxBytes (40)" | "Keep the rule as a task note with 'ari note \"<text>\"' so a later sleep proposal can promote it, and ask a person to archive a constraint or decision or to raise knowledge.maxBytes in .ari/config.json"
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addGlobalNote",{"kind":"fact","scope":[],"text":"This text may stand beside the budget."}]
 ok {"created":"2026-02-28","id":"this-text-may-stand-beside-the","kind":"fact","scope":[],"sources":["greeting"],"status":"active","supersededBy":null,"supersedes":[],"text":"This text may stand beside the budget."}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/this-text-may-stand-beside-the.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"greeting\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-02-28\"\n---\nThis text may stand beside the budget.\n"
 ["remove",".git/ari/active.json"]
 ok nothing
@@ -671,7 +671,7 @@ ok true
 === superseded
 ["put",".ari/tasks/notes.md","---\ntitle: Task notes\nscope:\n  - src/**\nchecks: []\n---\nGoal.\n"]
 ok nothing
-["put",".ari/tasks/notes.json","{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+["put",".ari/tasks/notes.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"notes\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
 ok nothing
 ["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"notes\"}"]
 ok nothing
@@ -686,7 +686,7 @@ ok {"entry":{"created":"2026-01-05","id":"builds-use-bun-not-npm","kind":"constr
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/builds-use-bun-not-npm.md open "---\nkind: \"constraint\"\nscope: [\"src/**\"]\nsources: [\"notes\"]\nstatus: \"active\"\nsupersedes: [\"builds-use-npm\"]\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nBuilds use Bun, not npm.\n"
 .ari/knowledge/builds-use-npm.md open "---\nkind: \"constraint\"\nscope: [\"src/**\"]\nsources: [\"earlier-task\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun-not-npm\"\ncreated: \"2025-11-01\"\n---\nBuilds use npm.\n"
 .git/ari/sleep/20260105T100000000Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-use-npm\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"constraint\\\"\\nscope: [\\\"src/**\\\"]\\nsources: [\\\"earlier-task\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2025-11-01\\\"\\n---\\nBuilds use npm.\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"1a0bea24d92a864253292f04b48e32da980391953aab250360010fcc8563bb39\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"e497bcf14561875080f9a95d889883abbcd67e7954006381b8c2852da5aca80c\",\n      \"supersededBy\": \"builds-use-bun-not-npm\"\n    }\n  ],\n  \"at\": \"2026-01-05T10:00:00.000Z\",\n  \"created\": [\n    {\n      \"id\": \"builds-use-bun-not-npm\",\n      \"kind\": \"constraint\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"builds-use-npm\"\n      ],\n      \"sha256\": \"774c0c61160fd62072278a0e86b54faeb6b334609943d8169723d61b543e7fa9\",\n      \"task\": null\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260105T100000000Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes builds-use-npm\",\n  \"version\": 1\n}\n"

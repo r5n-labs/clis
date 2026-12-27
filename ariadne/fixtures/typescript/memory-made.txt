@@ -1,7 +1,7 @@
 === made
 ["put",".ari/tasks/guarded.md","---\ntitle: Task guarded\nscope:\n  - src/**\nchecks: []\n---\nGoal.\n"]
 ok nothing
-["put",".ari/tasks/guarded.json","{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+["put",".ari/tasks/guarded.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
 ok nothing
 ["put",".gitignore","ignored/\n"]
 ok nothing
@@ -112,7 +112,7 @@ refused Exit "Invalid note: note.text must not be empty" | "Shorten the text or 
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["supersedeEntry","missing",{"text":"SameSame claude\t\t"},false]
 refused KnowledgeProtected "Knowledge entry \"missing\" is a constraint; constraint entries are superseded only on purpose" | "Add --force to the same 'ari note --global --supersedes missing' command if the new entry replaces it on purpose"
 git <rev-parse> <--git-path> <ari> |
@@ -130,7 +130,7 @@ ok {"created":"2026-09-15","id":"lodz-same","kind":"fact","scope":["src/a/x.ts"]
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/lodz-same.md open "---\nkind: \"fact\"\nscope: [\"src/a/x.ts\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\n- ŁÓDŹ\\Same\n"
 ["listEntries",{"all":false,"filter":{"kinds":[],"paths":[],"task":null,"tier":null}}]
 ok [{"created":"2026-09-15","id":"lodz-same","kind":"fact","scope":["src/a/x.ts"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"- ŁÓDŹ\\Same"},{"created":"2026-01-01","id":"missing","kind":"constraint","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds db7.corp.internaluse db7.corp.internalsame"},{"created":"2026-01-01","id":"same-2","kind":"gotcha","scope":["src/**","docs/*.md"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases releases . \tReleases\n10.20.30.40"},{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."}]
@@ -147,7 +147,7 @@ refused PrivateDataRefused "The entry holds an internal host name (line 2); it w
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["archiveKnowledge","builds-use-npm",{"force":false}]
 refused Exit "Knowledge entry \"builds-use-npm\" is already archived" | "Run 'ari memory' to see the active entries"
 git <rev-parse> <--git-path> <ari> |
@@ -166,7 +166,7 @@ ok {"created":"2026-09-15","id":"builds-lodz","kind":"decision","scope":["docs/*
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/builds-lodz.md open "---\nkind: \"decision\"\nscope: [\"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\nbuilds ŁÓDŹ\n"
 ["put",".git/ari/active.json","{\"since\":\"x\",\"task\":\"guarded\"}"]
 ok nothing
@@ -215,7 +215,7 @@ ok {"created":"2026-09-15","id":"builds-lodzbuilds","kind":"pattern","scope":[],
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/builds-lodzbuilds.md open "---\nkind: \"pattern\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\nBuilds ŁÓDŹbuilds\n"
 ["put",".ari/knowledge/claude.md","---\nkind: \"gotcha\"\nscope: [\"**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds\n"]
 ok nothing
@@ -225,7 +225,7 @@ ok {"entry":{"created":"2026-09-15","id":"go-through-take-ten-minutes","kind":"p
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/go-through-take-ten-minutes.md open "---\nkind: \"pattern\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: [\"missing\"]\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\ngo through  ---\ntake ten minutes\n"
 .ari/knowledge/missing.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"go-through-take-ten-minutes\"\ncreated: \"2026-01-01\"\n---\nBuilds , builds Same???\n"
 .git/ari/sleep/20260915T080000123Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"missing\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"pattern\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBuilds , builds Same???\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"55c250ee6e9e8e619eb7c8f0cafdbeef8607099ab6fcdf02e68454fe1b3a4cfe\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"572580ba8598f094e9250889178f29bf84a6efa2b55ec7a19bda3426f0d68dd2\",\n      \"supersededBy\": \"go-through-take-ten-minutes\"\n    }\n  ],\n  \"at\": \"2026-09-15T08:00:00.123Z\",\n  \"created\": [\n    {\n      \"id\": \"go-through-take-ten-minutes\",\n      \"kind\": \"pattern\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"missing\"\n      ],\n      \"sha256\": \"71447ed8eafd73592bf1abd1387eb7dd3df1f00f646a9da028324ede92b7bf29\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260915T080000123Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes missing\",\n  \"version\": 1\n}\n"
@@ -237,7 +237,7 @@ refused PrivateDataRefused "The entry holds an internal host name (line 1); it w
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["put",".ari/knowledge/same.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame Same\t, - \r\n,\n"]
 ok nothing
 .ari/knowledge/same.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame Same\t, - \r\n,\n"
@@ -248,7 +248,7 @@ ok {"created":"2026-09-15","id":"constraint","kind":"constraint","scope":[],"sou
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/constraint.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\n,\n"
 ["supersedeEntry","missing",{"text":"","kind":"pattern"},true]
 refused KnowledgeArchived "Knowledge entry \"missing\" is already archived" | "It is superseded by \"go-through-take-ten-minutes\"; pass --supersedes go-through-take-ten-minutes to correct the entry that holds now"
@@ -261,14 +261,14 @@ ok {"created":"2026-09-15","id":"the-workflow","kind":"decision","scope":["docs/
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/the-workflow.md open "---\nkind: \"decision\"\nscope: [\"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\nthe workflow\n"
 ["addGlobalNote",{"kind":"constraint","scope":["src/{a,b}/**"],"text":"Same😀straße  10.20.30.40take ten minutes"}]
 refused PrivateDataRefused "The entry holds an IP address (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["requireChangeableEntry","builds-use-npm"]
 ok {"created":"2026-01-01","id":"builds-use-npm","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"archived","supersededBy":null,"supersedes":[],"text":"Builds éZażółć -"}
 ["addGlobalNote",{"kind":"gotcha","scope":["db7.corp.internal/**"],"text":"ReleasesBuilds local:0123456789ab"}]
@@ -276,7 +276,7 @@ refused LocalCopyRefused "The entry cites the local entry local:0123456789ab; lo
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["archiveKnowledge","local:0123456789ab",{"force":true,"supersededBy":"builds-use-bun"}]
 refused Exit "Knowledge entry \"local:0123456789ab\" is already archived" | "Run 'ari memory' to see the active entries"
 ["addLocalNote",{"kind":"constraint","scope":["src/{a,b}/**"],"text":"local:0123456789abgo through Releases, \\"}]
@@ -289,7 +289,7 @@ refused LocalCopyRefused "The entry cites the local entry local:0123456789ab; lo
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["supersedeEntry","local:0123456789ab",{"text":"Bundb7.corp.internal. Builds  ","kind":"constraint"},false]
 refused Exit "Knowledge entry \"local:0123456789ab\" does not exist" | "Run 'ari memory --all' to see every entry"
 git <rev-parse> <--git-path> <ari> |
@@ -301,7 +301,7 @@ ok {"created":"2026-09-15","id":"builds","kind":"gotcha","scope":["src/{a,b}/**"
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/builds.md open "---\nkind: \"gotcha\"\nscope: [\"src/{a,b}/**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\nbuilds\n"
 ["addLocalNote",{"kind":"gotcha","scope":["**","**"],"text":"Builds - # \\Zażółć "}]
 ok {"created":"2026-09-15","id":"local:d3c66024a757","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds - # \\Zażółć"}
@@ -313,7 +313,7 @@ ok {"created":"2026-09-15","id":"db7-corp-internal-builds-same-zazolc","kind":"g
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/db7-corp-internal-builds-same-zazolc.md open "---\nkind: \"gotcha\"\nscope: [\"**\", \"**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\n😀db7.corp.internal---\nBuilds same Zażółć\n"
 ["supersedeEntry","fact",{"text":""},true]
 refused Exit "Knowledge entry \"fact\" does not exist" | "Run 'ari memory --all' to see every entry"
@@ -325,7 +325,7 @@ ok {"entry":{"created":"2026-01-19","id":"strasse-same-go-through-strasse","kind
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/builds-use-bun.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"strasse-same-go-through-strasse\"\ncreated: \"2026-01-01\"\n---\nSame  # ŁÓDŹ\nSame\n"
 .ari/knowledge/strasse-same-go-through-strasse.md open "---\nkind: \"decision\"\nscope: [\"src/**\", \"**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: [\"builds-use-bun\"]\nsupersededBy: null\ncreated: \"2026-01-19\"\n---\nstraße Same # go through straße\n"
 .git/ari/sleep/20260915T080000123Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-use-bun\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"pattern\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nSame  # ŁÓDŹ\\r\\nSame\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"ddc77a57e1dc94252aae18f76508d79b1c3ab5e6001fc268baea863534946872\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"75e892c9674f064e0c405353f24b75793dc44eedd831fbc6076df555663d854e\",\n      \"supersededBy\": \"strasse-same-go-through-strasse\"\n    }\n  ],\n  \"at\": \"2026-01-19T09:00:00.191Z\",\n  \"created\": [\n    {\n      \"id\": \"strasse-same-go-through-strasse\",\n      \"kind\": \"decision\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"builds-use-bun\"\n      ],\n      \"sha256\": \"7cfc82dc3260c4a404e77131c3cc0afcbcc27a6ee9182796a6e3c04f96d80e48\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260915T080000123Z-2\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes builds-use-bun\",\n  \"version\": 1\n}\n"
@@ -334,27 +334,27 @@ refused LocalCopyRefused "The entry cites the local entry local:0123456789ab; lo
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addGlobalNote",{"kind":"decision","scope":["docs/*.md","docs/*.md"],"text":" 😀"}]
 ok {"created":"2026-01-19","id":"decision","kind":"decision","scope":["docs/*.md","docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"😀"}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/decision.md open "---\nkind: \"decision\"\nscope: [\"docs/*.md\", \"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-19\"\n---\n😀\n"
 ["addGlobalNote",{"kind":"fact","scope":[],"text":"the workflow😀10.20.30.4010.20.30.40same "}]
 ok {"created":"2026-01-19","id":"the-workflow-10-20-30-4010","kind":"fact","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"the workflow😀10.20.30.4010.20.30.40same"}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/the-workflow-10-20-30-4010.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-19\"\n---\nthe workflow😀10.20.30.4010.20.30.40same\n"
 ["addGlobalNote",{"kind":"gotcha","scope":[],"text":"claudenpm "}]
 ok {"created":"2026-01-19","id":"claudenpm","kind":"gotcha","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"claudenpm"}
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/claudenpm.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-19\"\n---\nclaudenpm\n"
 ["put",".ari/knowledge/0123456789ab.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases db7.corp.internal---\nreleases #\n"]
 ok nothing
@@ -379,7 +379,7 @@ refused PrivateDataRefused "The scope holds an internal host name (line 1); it w
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["keptBytes","missing"]
 ok 117
 ["searchKnowledge","builds",{"all":true,"filter":{"kinds":["fact","constraint","pattern","gotcha"],"paths":["src/{a,b}/**"],"task":null,"tier":null}}]
@@ -409,7 +409,7 @@ ok {"entry":{"created":"2026-01-19","id":"claudebun-take-ten-minutes","kind":"go
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/claudebun-take-ten-minutes.md open "---\nkind: \"gotcha\"\nscope: [\"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: [\"same\"]\nsupersededBy: null\ncreated: \"2026-01-19\"\n---\nclaudeBun\r\n take ten minutes😀\n"
 .ari/knowledge/same.md open "---\nkind: \"decision\"\nscope: [\"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"claudebun-take-ten-minutes\"\ncreated: \"2026-01-01\"\n---\nReleases ???builds releases \ndb7.corp.internal\n"
 .git/ari/sleep/20260915T080000123Z-3.json private "{\n  \"archived\": [\n    {\n      \"id\": \"same\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"decision\\\"\\nscope: [\\\"docs/*.md\\\"]\\nsources: [\\\"guarded\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nReleases ???builds releases \\ndb7.corp.internal\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"9561aacc1d0d5c7e610dec5d3dda14a8da189c7d7dfe0e719fe4eec31e35fb99\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"d1624d73699ddba71df637935248bc0828668d49825ea72ffd31cfb76999d1ed\",\n      \"supersededBy\": \"claudebun-take-ten-minutes\"\n    }\n  ],\n  \"at\": \"2026-01-19T09:00:00.191Z\",\n  \"created\": [\n    {\n      \"id\": \"claudebun-take-ten-minutes\",\n      \"kind\": \"gotcha\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"same\"\n      ],\n      \"sha256\": \"7d7604b2d4ffa311be48ee2ed8b0c7b171f5ae3dbcff02fd7c5f1bcafe0c06b5\",\n      \"task\": null\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260915T080000123Z-3\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes same\",\n  \"version\": 1\n}\n"
@@ -424,7 +424,7 @@ refused Exit "Invalid note: note.text must not be empty" | "Shorten the text or 
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["remove",".git/ari/active.json"]
 ok nothing
 ["at","2026-08-12T00:00:00.218Z"]
@@ -456,7 +456,7 @@ refused KnowledgeOverBudget "Constraints and decisions would hold 86 bytes of ac
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["keptBytes","builds-use-npm"]
 ok 91
 ["put",".ari/knowledge/claude.md","---\nkind: \"pattern\"\nscope: [\"**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2026-01-01\"\n---\nSame\n"]
@@ -490,7 +490,7 @@ ok {"created":"2026-07-12","id":"releasesbuilds","kind":"pattern","scope":["**",
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .ari/knowledge/releasesbuilds.md open "---\nkind: \"pattern\"\nscope: [\"**\", \"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-07-12\"\n---\nReleasesbuilds\n"
 ["requireChangeableEntry","missing"]
 ok {"created":"2026-01-01","id":"missing","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases"}
@@ -502,13 +502,13 @@ refused PrivateDataRefused "The entry holds an IP address (line 1); it would be 
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addGlobalNote",{"kind":"pattern","scope":["docs/*.md"],"text":" local:0123456789ab"}]
 refused LocalCopyRefused "The entry cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["searchKnowledge","Bunreleases \r\n - ",{"all":true,"filter":{"kinds":["fact","constraint","pattern","gotcha"],"paths":[],"task":"guarded","tier":null}}]
 ok []
 ["put",".ari/knowledge/builds-use-npm.md","---\nkind: \"constraint\"\nscope: [\"**\", \"**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame use\n"]
@@ -522,7 +522,7 @@ refused PrivateDataRefused "The entry holds an IP address (line 1); it would be 
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds straße the workflow\n"]
 ok nothing
 .git/ari/local/knowledge/0123456789ab.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds straße the workflow\n"
@@ -545,13 +545,13 @@ refused Exit "Invalid note: note.scope[0] is empty" | "Shorten the text or fix t
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["addGlobalNote",{"kind":"pattern","scope":[],"text":"local:0123456789abuse \nSame😀"}]
 refused LocalCopyRefused "The entry cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
 git <rev-parse> <--git-path> <ari> |
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["supersedeEntry","same",{"text":""},true]
 refused KnowledgeArchived "Knowledge entry \"same\" is already archived" | "It is superseded by \"claudebun-take-ten-minutes\"; pass --supersedes claudebun-take-ten-minutes to correct the entry that holds now"
 git <rev-parse> <--git-path> <ari> |
