@@ -47,11 +47,16 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc, std.sys.Net } 
         },
         "aged-race" => write_text(std.path.join(args[2], "won-${args[3]}"), race_for_aged_locks(args[1], args[3], std.num.parse_u64(args[4]) ?? 0, std.num.parse_i64(args[5]) ?? 0)?)?,
         "registry" => serve_registry(args[1]) catch { e => fail plain_fault("The registry of the test ended: ${e.kind.message()}") },
-        "update" => return help_with_update(args[1..])?,
+        "update" => if args[1] == "--json" { note_child(args)? } else { return help_with_update(args[1..])? },
         "child" => note_child(args[1..])?,
+        "entry" => std.sys.Stdio.eprintln(running_entry()?),
         "refresh" => {
             require_own_home(user_home()?)?
             std.sys.Stdio.eprintln(name_of(REFRESH_OUTCOMES, refresh_when_stale_as(self_argv(args[1..])?)?))
+        },
+        "own-refresh" => {
+            require_own_home(user_home()?)?
+            std.sys.Stdio.eprintln(start_update_refresh()? ?? "no warning")
         },
         "refresh-race" => race_for_refresh(args[1], args[2], std.num.parse_u64(args[3]) ?? 0, std.num.parse_i64(args[4]) ?? 0)?,
         "read" => {

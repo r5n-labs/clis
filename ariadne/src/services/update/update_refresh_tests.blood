@@ -177,6 +177,47 @@ test "update: ari goes on while its child waits for the registry, and the child 
     }
 }
 
+/// Writes `text` to `path` when ari asks for random bytes, which it does right before it takes the lock.
+priv layer AnsweredMeanwhile(path: str, text: str): std.sys.Random needs { std.sys.Fs } {
+    fn bytes(n: u64) -> Vec<u8> fails { std.os.Errno } {
+        std.sys.Fs.write(path, std.bytes.of_str(text)) ?? ()
+        let out: Vec<u8> = []
+        for i in 0..n { out.push((i % 251).to_u8()) }
+        out
+    }
+}
+
+test "update: the child is this ari itself, which checks and answers in JSON" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-own-child")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let home = std.path.join(dir, "home")
+        std.sys.Fs.make_dir_all(home)?
+        let vars = refresh_vars(home, [])
+        let ran = run_program(Program { argv: ["${package_root()?}/.build/helper", "own-refresh"], cwd: dir.clone(), vars: vars.map({ v => (v.0.clone(), .Some(v.1.clone())) }), bare: true })?
+        assert exit_number(ran.exit) == 0 && std.text.from_utf8_lossy(ran.stderr.view_of()) == "no warning\n"
+        assert appears(std.path.join(home, "child"), LOOKS_FOR_FILE)
+        assert read_file(std.path.join(home, "child"))?.starts_with("[[\"update\",\"--json\"],")
+    }
+}
+
+test "update: who gets the lock after another has asked starts no child and gives the lock back" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-answered")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let home = std.path.join(dir, "home")
+        provide { std.sys.Env.Fixed(refresh_env(home, [])?) } {
+            empty_state(dir, home)?
+            let fresh: str = cache_of(1, .None, STORY_REGISTRY) ?? ""
+            provide { AnsweredMeanwhile(update_cache_path()?, fresh.clone()) } { assert refresh_when_stale_as([std.path.join(dir, "gone")])? == .Fresh }
+            assert read_file(update_cache_path()?)? == fresh
+            assert !exists_at(update_lock_path()?)
+        }
+    }
+}
+
 test "update: a child that cannot start leaves no lock, and a lock of another stays" {
     provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
         let t = std.r#test.TempDir.with_prefix("ariadne-no-child")?
@@ -189,9 +230,11 @@ test "update: a child that cannot start leaves no lock, and a lock of another st
             let f = refused(try refresh_when_stale_as([std.path.join(dir, "gone")]))
             assert refresh_warning(f)? == "ari could not start the update check (${f.message})" && f.message.contains("gone")
             assert !exists_at(lock)
-            put(lock, "mine")?
-            release_refresh_lock()?
-            assert exists_at(lock)
+            for text in ["", "mine"] {
+                put(lock, text)?
+                release_refresh_lock()?
+                assert exists_at(lock)
+            }
         }
         for (owner, left) in [("", true), ("another", true), ("mine", false)] {
             provide { std.sys.Env.Fixed(refresh_env(home, [("ARI_UPDATE_LOCK", owner.clone()), ("ARI_UPDATE_CHECK", "0")])?) } {

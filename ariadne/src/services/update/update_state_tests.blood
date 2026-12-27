@@ -267,6 +267,20 @@ test "update: ari knows the package manager by the place it runs from, and its c
     }
 }
 
+test "update: ari knows where its program is behind the link that a package manager made" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-entry")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let link = std.path.join(t.path(), "ari")
+        let program = "${package_root()?}/.build/helper"
+        std.sys.Fs.symlink(program, link)?
+        for start in [link, program.clone()] {
+            let ran = run_program(Program { argv: [start.clone(), "entry"] })?
+            assert std.text.from_utf8_lossy(ran.stderr.view_of()) == "${real_path(program)?}\n"
+        }
+    }
+}
+
 /// A state file with its link and its mode, and what `--notify` writes into it.
 priv struct StateStory {
     text: Option<str>
@@ -326,6 +340,37 @@ test "update: --notify writes the state file as cli-core does and leaves what it
 /// Three octal digits of a mode.
 priv fn octal(mode: u64) -> str {
     "${mode / 64 % 8}${mode / 8 % 8}${mode % 8}"
+}
+
+/// Lets the holder of the lock `lock` write `text` into `path` and give the lock back while ari waits.
+priv layer Interrupts.SavedMeanwhile(path: str, text: str): Interrupts needs { std.sys.Fs } {
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        if limit_ns == FILE_LOCK_POLL_MS * NS_PER_MS && exists_at("$path.lock") {
+            std.sys.Fs.write(path, std.bytes.of_str(text)) ?? ()
+            std.sys.Fs.remove("$path.lock") ?? ()
+        }
+        .None
+    }
+    fn hears_signals() -> bool { false }
+}
+
+test "update: a state file that another program spoils while ari waits for it stays as it is" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-spoilt")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(update_env(std.path.join(dir, "home"), [])?) } {
+            empty_state(dir, std.path.join(dir, "home"))?
+            let path = join_path(user_state()?, CLI_STATE_FILE)
+            put(path, "{}")?
+            put("$path.lock", "somebody")?
+            provide { Interrupts.SavedMeanwhile(path, "{\"updates\":") } {
+                let said = refused(try set_cli_state(NOTIFY_KEY, "off"))
+                assert said.tag == STATE_FAULT && said.message == "Cannot overwrite unreadable config at $path"
+            }
+            assert read_file(path)? == "{\"updates\":"
+        }
+    }
 }
 
 test "update: a state file that is no text, or that another program holds, stays as it is" {
