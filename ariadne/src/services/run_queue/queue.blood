@@ -18,7 +18,8 @@ priv fn run_queue(launch: str, options: QueueOptions) -> QueueReport needs { Wor
     let run = next_timestamp_id(iso_now(), { id => exists_at(run_report_path(paths, id)) })
     let me = current_process()?
     let workers = options.workers ?? config.run.workers
-    if workers > 1 { fail not_yet_in_blood("ari run --all with more than one worker") }
+    if workers > 1 { fail not_yet_in_blood("'ari run --all' with more than one worker", "Pass --workers 1, or set run.workers to 1") }
+    if config.run.notify.is_some() { fail not_yet_in_blood("run.notify", "Take run.notify out of $CONFIG_PATH; 'ari run --report' shows what waits for a person") }
     let branch = config.run.branch.clone()
     let claim = RunClaim { run: run.clone(), pid: me.pid.to_u64(), start: me.start.clone(), root: root.clone(), branch: branch.clone(), started_at: iso_now() }
     let taken = take_run_lock(paths, claim)?

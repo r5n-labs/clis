@@ -5,6 +5,8 @@ priv const WORKERS_HINT: str = "Pass --workers <1-$MAX_RUN_WORKERS>, or leave it
 priv const INTERVAL_RANGE: str = "--interval takes a whole number of seconds from $MIN_WATCH_INTERVAL_SECONDS to $MAX_WATCH_INTERVAL_SECONDS"
 priv const INTERVAL_HINT: str = "Pass --interval <$MIN_WATCH_INTERVAL_SECONDS-$MAX_WATCH_INTERVAL_SECONDS>, or leave it out to use run.watchIntervalSeconds (default 60)"
 
+priv const ONE_PASS_HINT: str = "Run 'ari run --all' again whenever new work may be there"
+
 /// What a person asked `ari run` for.
 priv struct RunFlags {
     /// `--all`: "Run every ready task, each in its own worktree and branch, and integrate it on run.branch".
@@ -61,7 +63,7 @@ priv fn perform_run(flags: RunFlags) -> RunAnswer needs { Workflow, std.sys.Stdi
     let model = model_option(flags.model, "--model")?
     let root = project_root()?
     let output: AgentOutput = if flags.json { .Stderr } else { .Inherit }
-    if mode == .Watch { fail not_yet_in_blood("ari run --all --watch") }
+    if mode == .Watch { fail not_yet_in_blood("'ari run --all --watch'", ONE_PASS_HINT) }
     if mode == .All {
         let workers: Option<u64> = if flags.workers is .Some(n) { .Some(n.to_u64()) } else { .None }
         let report = run_queue(root, QueueOptions { agent, model, output, workers })?
@@ -74,8 +76,8 @@ priv fn perform_run(flags: RunFlags) -> RunAnswer needs { Workflow, std.sys.Stdi
 }
 
 /// A part of `ari run` that this version does not have.
-priv fn not_yet_in_blood(command: str) -> clikit.Fault {
-    clikit.fault("NotInThisVersion", "'$command' is not in this version of ari yet", "Run 'ari run --all' with one worker")
+priv fn not_yet_in_blood(what: str, hint: str) -> clikit.Fault {
+    clikit.fault("NotInThisVersion", "$what is not in this version of ari yet", hint)
 }
 
 /// `runMode`: what `flags` ask for, or why they do not go together.
