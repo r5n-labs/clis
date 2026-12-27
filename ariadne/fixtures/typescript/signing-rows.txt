@@ -1,0 +1,68 @@
+=== rows
+ok "does not set decisions.signing" decisions.signing is required
+ok "does not exist" .ari/allowed_signers lists ice@example.test
+ok "lists no key for " .ari/allowed_signers lists 
+ok "does not set decisions.signing" decisions.signing is required
+refused ".ari/config.json is not valid JSON (<reason>)" | "Fix the JSON syntax of .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: decisions.signing must be one of off, required" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+ok null decisions.signing is required
+refused "Invalid config: decisions.signing must be one of off, required" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: decisions must be an object that holds only decisions.signing, one of off, required" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: decisions must be an object that holds only decisions.signing, one of off, required" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: decisions must be an object that holds only decisions.signing, one of off, required" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: decisions must be an object that holds only decisions.signing, one of off, required" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: decisions.signing must be one of off, required" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: decisions.signing must be one of off, required" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: pack must be a string" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: config has unknown key \"nope\"; expected $schema, pack, requireTask, checkTimeoutSeconds, testGlobs, regression, review, context, knowledge, snapshots, hooks, run, agents, routing, decisions" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: config has unknown key \"1\"; expected $schema, pack, requireTask, checkTimeoutSeconds, testGlobs, regression, review, context, knowledge, snapshots, hooks, run, agents, routing, decisions" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: config must be an object" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: config must be an object" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused ".ari/config.json is not valid JSON (<reason>)" | "Fix the JSON syntax of .ari/config.json" [Exit] decisions.signing is required
+refused ".ari/config.json is not valid JSON (<reason>)" | "Fix the JSON syntax of .ari/config.json" [Exit] decisions.signing is required
+refused ".ari/config.json is not valid JSON (<reason>)" | "Fix the JSON syntax of .ari/config.json" [Exit] decisions.signing is required
+refused ".ari/config.json is not valid JSON (<reason>)" | "Fix the JSON syntax of .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: decisions.signing must be one of off, required" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+refused "Invalid config: config has unknown key \"__proto__\"; expected $schema, pack, requireTask, checkTimeoutSeconds, testGlobs, regression, review, context, knowledge, snapshots, hooks, run, agents, routing, decisions" | "Fix the reported value in .ari/config.json" [Exit] decisions.signing is required
+ok "lists no key for ice@example.test" .ari/allowed_signers lists ice@example.test
+ok "lists no key for ice@example.test" .ari/allowed_signers lists ice@example.test
+ok "lists no key for ice@example.test" .ari/allowed_signers lists ice@example.test
+ok "lists no key for ice@example.test" .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok "lists no key for ice@example.test" .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok "line 1 cannot be read" .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok "line 1 cannot be read" .ari/allowed_signers lists ice@example.test
+ok "line 1 cannot be read" .ari/allowed_signers lists ice@example.test
+ok "line 1 cannot be read" .ari/allowed_signers lists ice@example.test
+ok null .ari/allowed_signers lists ice@example.test
+ok "lists no key for " .ari/allowed_signers lists 
+ok "lists no key for a b" .ari/allowed_signers lists a b
+ok "lists no key for a,b" .ari/allowed_signers lists a,b
+ok "lists no key for a\"b" .ari/allowed_signers lists a"b
+ok "lists no key for *@example.test" .ari/allowed_signers lists *@example.test
+ok "lists no key for a?" .ari/allowed_signers lists a?
+ok "lists no key for !a" .ari/allowed_signers lists !a
+ok "lists no key for a!b" .ari/allowed_signers lists a!b
+ok "lists no key for #a" .ari/allowed_signers lists #a
+ok "lists no key for a#b" .ari/allowed_signers lists a#b
+ok "lists no key for a b" .ari/allowed_signers lists a b
+ok "lists no key for \\ufeffa" .ari/allowed_signers lists \ufeffa
+ok "lists no key for a\tb" .ari/allowed_signers lists a	b
+ok "lists no key for a\nb" .ari/allowed_signers lists a
+b
+ok "lists no key for ż@example.test" .ari/allowed_signers lists ż@example.test
+ok "lists no key for a\\u2028b" .ari/allowed_signers lists a\u2028b
+ok "lists no key for a\\u200bb" .ari/allowed_signers lists a\u200bb
+ok "lists no key for a\\b" .ari/allowed_signers lists a\b
+ok "lists no key for 🧵" .ari/allowed_signers lists 🧵

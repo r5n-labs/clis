@@ -1,0 +1,137 @@
+namespace ariadne
+
+priv const EDIT_NOW: u64 = 1_767_268_860_000
+/// What `user.email` may hold, and what a list of allowed signers would read as something else than one name.
+priv const EDIT_PRINCIPALS: [str; 20] = [
+    "ice@example.test", "", "a b", "a,b", "a\"b", "*@example.test", "a?", "!a", "a!b", "#a", "a#b", "a\u{A0}b", "\u{FEFF}a", "a\tb", "a\nb", "\u{17C}@example.test", "a\u{2028}b", "a\u{200B}b", "a\\b", "\u{1F9F5}",
+]
+priv const EDIT_REASONS: [str; 4] = ["gpg.format is not ssh", "", "a\nb\tc", "\u{1B}[31mred \u{202E}back"]
+priv const EDIT_CONFIGS: [str; 22] = [
+    "{}", "{\n  // mine\n  \"pack\": \"tdd\"\n}\n", "{\"decisions\":{\"signing\":\"optional\"}}", "{\"decisions\":{\"signing\":\"required\"}}\n", "{\"decisions\":{}}", "{\"decisions\":7}", "{\"decisions\":null}", "{\"decisions\":[1]}", "{\"decisions\":{\"other\":1}}",
+    "{\"decisions\":{\"signing\":\"never\"}}", "{\"decisions\":{\"signing\":\"optional\"},\"pack\":\"tdd\"}", "{\"pack\":7}", "{\"nope\":1}", "{\"1\":2}", "[]", "null", "{", "", "\u{FEFF}{}", "{\r\n\t\"checkTimeoutSeconds\": 5,\r\n}", "{\"decisions\":{\"signing\":\"optional\"},\"decisions\":{}}", "{\"__proto__\":{}}",
+]
+
+/// The lists of allowed signers that a project may have when a person sets up the key `key`.
+priv fn edit_lists(key: str) -> Vec<str> {
+    let name = SIGNER_NAME
+    let own = "$name namespaces=\"ari-decision\" $key"
+    [
+        "", "\n", "# mine", "# mine\n", "$name $key", "$name $key\n", "$own\r\n", "$name $key laptop", "*@example.test $key\n", "other@example.test $key\n", "$name namespaces=\"git\" $key\n", "$name cert-authority $key\n",
+        "$name ${SIGNER_KEYS[3]}\n", "$name valid-before=\"20200101\" $key\n", "# a\n\n$name valid-after=\"20990101\" $key", "$name valid-after=\"20200101\",valid-before=\"20210101Z\" $key\n", "$name valid-before=\"20200101\" $key\n$own\n",
+        "$name valid-before=\"20990101\" $key\n", "$name valid-before=\"2020\" $key\n", "$name not-a-key\n", "nonsense",
+    ]
+}
+
+/// The setup of a person called `principal` with the key `key`.
+priv fn edit_setup(principal: str, key: str) -> SigningSetup {
+    SigningSetup {
+        program: "/usr/bin/ssh-keygen", program_scope: .None, principal: principal.clone(), key_file: "/keys/person", key_scope: "global", literal: false,
+        public_key: key.clone(), key_type: key.split(" ")[0].clone(), fingerprint: "SHA256:abc\u{202E}def",
+    }
+}
+
+priv struct AskedEdit {
+    signing: SigningFound
+    config: Option<str> = .Some("{}")
+    signers: Option<str> = .None
+    now: u64 = EDIT_NOW
+}
+
+priv fn asked_edits() -> Vec<AskedEdit> {
+    let out: Vec<AskedEdit> = []
+    for principal in EDIT_PRINCIPALS {
+        out.push(AskedEdit { signing: .Ready(edit_setup(principal, SIGNER_KEYS[0])) })
+        out.push(AskedEdit { signing: .Ready(edit_setup(principal, SIGNER_KEYS[0])), signers: .Some("$principal ${SIGNER_KEYS[0]}\n") })
+    }
+    for reason in EDIT_REASONS { out.push(AskedEdit { signing: .Unready(reason.clone()) }) }
+    for key in SIGNER_KEYS {
+        for text in edit_lists(key) { out.push(AskedEdit { signing: .Ready(edit_setup(SIGNER_NAME, key)), signers: .Some(text.clone()) }) }
+    }
+    for now in SIGNER_NOWS {
+        for text in edit_lists(SIGNER_KEYS[0]) { out.push(AskedEdit { signing: .Ready(edit_setup(SIGNER_NAME, SIGNER_KEYS[0])), signers: .Some(text.clone()), now }) }
+    }
+    for text in EDIT_CONFIGS { out.push(AskedEdit { signing: .Ready(edit_setup(SIGNER_NAME, SIGNER_KEYS[1])), config: .Some(text.clone()) }) }
+    out.push(AskedEdit { signing: .Ready(edit_setup(SIGNER_NAME, SIGNER_KEYS[1])), config: .None })
+    out.push(AskedEdit { signing: .Unready("no key"), config: .None })
+    out
+}
+
+priv fn asked_edit_json(asked: AskedEdit) -> std.json.Value {
+    let signing = match asked.signing {
+        .Ready(setup) => js_object([("setup", setup_json(setup)), ("reason", .Null)]),
+        .Unready(why) => js_object([("setup", .Null), ("reason", clikit.str_json(why))]),
+    }
+    js_object([("signing", signing), ("config", clikit.opt_json(asked.config)), ("signers", clikit.opt_json(asked.signers)), ("now", count_json(asked.now))])
+}
+
+priv fn signing_edit_json(edit: SigningEdit) -> std.json.Value {
+    let changes: Vec<std.json.Value> = []
+    for change in edit.changes { changes.push(js_object([("action", action_json(change.action)), ("detail", clikit.str_json(change.detail)), ("file", clikit.str_json(change.file)), ("key", clikit.str_json(change.key))])) }
+    let writes: Vec<std.json.Value> = []
+    for write in edit.writes { writes.push(js_object([("file", clikit.str_json(write.file)), ("next", clikit.str_json(write.next))])) }
+    js_object([("changes", js_list(changes)), ("writes", js_list(writes))])
+}
+
+/// `fault_line` with the tag of a failure behind it.
+priv fn tagged_line(outcome: Result<std.json.Value, clikit.Fault>) -> str {
+    let line = fault_line(outcome)
+    if outcome is .Err(f) { "$line [${f.tag}]" } else { line }
+}
+
+priv fn signing_edit_line(asked: AskedEdit) -> str {
+    let edited: Result<std.json.Value, clikit.Fault> = match (try signing_edit(asked.signing, asked.config, asked.signers, asked.now)) {
+        .Ok(edit) => .Ok(signing_edit_json(edit)),
+        .Err(f) => .Err(f.clone()),
+    }
+    let offer = if usable_signing(asked.signing, asked.signers, asked.now) is .Some(setup) { signing_offer(setup) } else { "none" }
+    without_reasons("${tagged_line(edited)} $offer")
+}
+
+test "install-signing: what requires signed decisions is that of TypeScript" {
+    provide { std.sys.Host, FileMode.Live } { try {
+        let r = recording("signing-edits")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-signing-edits")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let given: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        for asked in asked_edits() {
+            given.push(asked_edit_json(asked))
+            lines.push(signing_edit_line(asked))
+        }
+        let expected = answer(mut r, "edits", dir, "signing-edits", [given_json(dir, js_list(given))?])?
+        assert_same("edits", expected, std.text.join(lines, "\n"))
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "install-signing: what is wrong with a file that signing needs is that of TypeScript" {
+    provide { std.sys.Host, FileMode.Live } { try {
+        let r = recording("signing-rows")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-signing-rows")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let (root, theirs) = ("$dir/blood", "$dir/typescript")
+        std.sys.Fs.make_dir_all(theirs)?
+        let (given, lines): (Vec<std.json.Value>, Vec<str>) = ([], [])
+        let rows: Vec<(str, Option<str>, Option<str>, Option<str>)> = [(CONFIG_PATH, .None, .None, .Some(SIGNING_KEY)), (ALLOWED_SIGNERS_PATH, .None, .None, .Some(SIGNER_NAME)), (ALLOWED_SIGNERS_PATH, .None, .Some("$SIGNER_NAME ${SIGNER_KEYS[0]}\n"), .None)]
+        for text in EDIT_CONFIGS { rows.push((CONFIG_PATH, .Some(text.clone()), .None, .Some(SIGNING_KEY))) }
+        for text in edit_lists(SIGNER_KEYS[0]) { rows.push((ALLOWED_SIGNERS_PATH, .Some("{}"), .Some(text.clone()), .Some(SIGNER_NAME))) }
+        for principal in EDIT_PRINCIPALS { rows.push((ALLOWED_SIGNERS_PATH, .Some("{}"), .Some("$SIGNER_NAME ${SIGNER_KEYS[0]}\n"), .Some(principal.clone()))) }
+        for (file, config, signers, key) in rows {
+            given.push(js_object([("file", clikit.str_json(file)), ("config", clikit.opt_json(config)), ("signers", clikit.opt_json(signers)), ("key", clikit.opt_json(key))]))
+            for (path, text) in [(CONFIG_PATH.clone(), config.clone()), (ALLOWED_SIGNERS_PATH, signers.clone())] {
+                std.sys.Fs.make_dir_all(dir_name("$root/$path"))?
+                if text is .Some(own) { put("$root/$path", own)? } else { remove_file("$root/$path")? }
+            }
+            let told: Result<std.json.Value, clikit.Fault> = match (try signing_problem(root, file, key)) {
+                .Ok(problem) => .Ok(clikit.opt_json(problem)),
+                .Err(f) => .Err(f.clone()),
+            }
+            lines.push(without_reasons("${tagged_line(told)} ${signing_description(file, key)}"))
+        }
+        let expected = answer(mut r, "rows", theirs, "signing-rows", [given_json(theirs, js_list(given))?])?
+        assert_same("rows", expected, std.text.join(lines, "\n").replace(root, "<dir>"))
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
