@@ -154,11 +154,19 @@ priv fn planned_json(state: InstallState, answers: InstallAnswers) -> std.json.V
     ])
 }
 
+/// `thrown_line` with the tag of a failure behind it, as the queries of an installation write it.
+priv fn tagged_line(outcome: Result<Option<std.json.Value>, clikit.Fault>) -> str {
+    match outcome {
+        .Ok(value) => if value is .Some(v) { "ok ${js_trimmed_end(stable_line(v))}" } else { "ok nothing" },
+        .Err(f) => if f.tag == ERROR_TAG { thrown_line(.Err(f.clone())) } else { "${thrown_line(.Err(f.clone()))} ${f.tag}" },
+    }
+}
+
 /// The two lines of the query `installation-plans` for one plan.
 priv fn planned_lines(state: InstallState, answers: InstallAnswers) -> Vec<str> {
-    let plan: Result<std.json.Value, clikit.Fault> = match (try plan_install(state, answers)) {
-        .Ok(made) => .Ok(install_plan_json(made)),
+    let plan: Result<Option<std.json.Value>, clikit.Fault> = match (try plan_install(state, answers)) {
+        .Ok(made) => .Ok(.Some(install_plan_json(made))),
         .Err(f) => .Err(f.clone()),
     }
-    ["ok ${js_trimmed_end(stable_line(planned_json(state, answers)))}", if plan is .Ok(v) { "ok ${js_trimmed_end(stable_line(v))}" } else { thrown_line(plan) }]
+    [tagged_line(.Ok(.Some(planned_json(state, answers)))), tagged_line(plan)]
 }
