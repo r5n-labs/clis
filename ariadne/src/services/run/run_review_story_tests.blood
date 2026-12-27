@@ -52,14 +52,20 @@ priv const AGENT_REVIEW_STORY: str = r#"
 ["runAgent",{"agent":"fake"}]
 "#
 
-test "run: a reviewer that gives no verdict, asks a person or is cut off, as in TypeScript" {
+test "run: a reviewer that gives no verdict is asked again, as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
-        let r = recording("run-reviews")?
-        let t = std.r#test.TempDir.with_prefix("ariadne-reviewed-run")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        let stories: [(str, str); 4] = [("unheard", UNHEARD_STORY), ("escalated", ESCALATED_STORY), ("cut-off", CUT_OFF_STORY), ("agent-review", AGENT_REVIEW_STORY)]
-        for (title, story) in stories { assert_same_runs(mut r, title, dir, story, .Kept)? }
-        close_recording(r)?
+        compare_runs("run-reviews", [("unheard", UNHEARD_STORY)])?
+    }
+}
+
+test "run: a reviewer that asks a person, and a review that is no gate of a person, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        compare_runs("run-review-answers", [("escalated", ESCALATED_STORY), ("agent-review", AGENT_REVIEW_STORY)])?
+    }
+}
+
+test "run: a reviewer that is cut off with its agent, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        compare_runs("run-review-cut-off", [("cut-off", CUT_OFF_STORY)])?
     }
 }

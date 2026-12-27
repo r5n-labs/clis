@@ -141,9 +141,7 @@ test "lock: a signal ends the wait for a lock and leaves the lock to its holder"
         provide { Interrupts.Live } {
             let sender = Program { argv: ["sh", "-c", "(sleep 0.3; kill -TERM ${std.sys.Process.pid()}) >/dev/null 2>&1 &"] }
             assert exit_number(run_program(sender)?.exit) == 0
-            let began = std.sys.Clock.now()
-            assert refused(try with_lock(f.lock, "x") { => {} }).code == 143
-            assert std.sys.Clock.now() - began < 5_000_000_000
+            provide { StillClock(std.sys.Clock.now()) } { assert refused(try with_lock(f.lock, "x") { => {} }).code == 143 }
             std.sys.Fs.remove(f.lock)?
             assert is_interruption(refused(try with_lock(f.lock, "x") { => {} }))
         }

@@ -109,14 +109,14 @@ priv const SPEC_STORY: str = r#"
 ["runAgent",{"agent":"fake"}]
 "#
 
-test "run: a stage that waits for a person, and a contract that changed, as in TypeScript" {
+test "run: a stage that waits for a person, as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
-        let r = recording("run-waiting")?
-        let t = std.r#test.TempDir.with_prefix("ariadne-waiting-run")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = real_path(t.path())?
-        let stories: [(str, str); 5] = [("waiting", RUN_WAITING_STORY), ("approved", APPROVED_STORY), ("command-review", COMMAND_REVIEW_STORY), ("frozen", FROZEN_STORY), ("spec", SPEC_STORY)]
-        for (title, story) in stories { assert_same_runs(mut r, title, dir, story, .Kept)? }
-        close_recording(r)?
+        compare_runs("run-waiting", [("waiting", RUN_WAITING_STORY), ("approved", APPROVED_STORY)])?
+    }
+}
+
+test "run: a contract that changed, and the review of a command, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        compare_runs("run-frozen", [("command-review", COMMAND_REVIEW_STORY), ("frozen", FROZEN_STORY), ("spec", SPEC_STORY)])?
     }
 }
