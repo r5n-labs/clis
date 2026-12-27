@@ -15,9 +15,11 @@ type Manifest = {
 
 const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const REFERENCE = "atlas";
-const UNITS = ["argus", "atlas", "hydra", "sisyphus"];
+const UNITS = ["argus", "ariadne", "atlas", "hydra", "sisyphus"];
+const WITH_OWN_LAUNCHER = ["ariadne"];
 const BINS: Record<string, string[]> = {
   argus: ["argus"],
+  ariadne: ["ari", "ariadne"],
   atlas: ["atlas"],
   hydra: ["hydra"],
   sisyphus: ["sis", "sisyphus"],
@@ -30,7 +32,8 @@ const PLATFORMS = [
   { cpu: ["arm64"], libc: ["glibc"], os: ["linux"], platform: "linux-arm64" },
   { cpu: ["x64"], libc: ["glibc"], os: ["linux"], platform: "linux-x64" },
 ];
-const SCRIPTS = ["build-release.sh", "launcher-test.sh", "pack.sh"];
+const SCRIPTS = ["build-release.sh", "pack.sh"];
+const LAUNCHER_TEST = "launcher-test.sh";
 const EXECUTABLE_BITS = 0o111;
 const SETTING = /^([a-z]+)="?(.*?)"?$/;
 const PACKAGE_VERSION = /^ *version: "([^"]+)"$/m;
@@ -84,15 +87,17 @@ describe.each(UNITS)("the npm packaging of %s", (unit) => {
   });
 
   test("runs the shared script of the same name for its own packages", () => {
-    for (const script of SCRIPTS) {
+    const shared = WITH_OWN_LAUNCHER.includes(unit) ? SCRIPTS : [...SCRIPTS, LAUNCHER_TEST];
+    for (const script of shared) {
       expect(read(`${unit}/scripts/${script}`)).toBe(
         `#!/bin/sh\nset -eu\n\nexec sh "$(dirname -- "$0")/../../tools/blood/${script}" ${unit} "$@"\n`,
       );
     }
   });
 
-  test("has the launcher of atlas under its own names, executable", () => {
-    expect(read(launcherOf(unit))).toBe(renamed(read(launcherOf(REFERENCE)), settings.title ?? "", unit));
+  test("has the launcher of atlas under its own names or one of its own, executable", () => {
+    const shared = renamed(read(launcherOf(REFERENCE)), settings.title ?? "", unit);
+    expect(read(launcherOf(unit)) === shared).toBe(!WITH_OWN_LAUNCHER.includes(unit));
     expect(statSync(join(REPOSITORY_ROOT, launcherOf(unit))).mode & EXECUTABLE_BITS).toBe(EXECUTABLE_BITS);
   });
 
