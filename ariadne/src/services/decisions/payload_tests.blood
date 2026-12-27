@@ -97,6 +97,59 @@ priv fn thrown_decisions(seed: u64, count: u64) -> Vec<AskedDecision> fails { cl
     out
 }
 
+/// `next` with the true signature of its newest event, a decision that changed `prior`.
+priv fn signed_newest(prior: TaskRecord, next: TaskRecord, kind: DecisionKind) -> TaskRecord fails { clikit.Fault } {
+    let at = next.history[next.history.len() - 1].at.clone()
+    with_signature(next, SignatureEntry { kind, at, signer: DECISION_SIGNER_NAME, payload: decision_payload(next, kind, DECISION_SIGNER_NAME, prior)?, signature: "good" })
+}
+
+/// `record` with an accepted and signed contract whose hash repeats `digit`; it moves the base unless `base`
+/// is `-`.
+priv fn signed_contract(record: TaskRecord, digit: str, gates: Option<str>, base: str, at: str) -> TaskRecord fails { clikit.Fault } {
+    let frozen = decision_frozen()
+    frozen.contract_hash = repeated(digit, DIGEST_DIGITS)
+    frozen.gates_hash = gates.clone()
+    let moved: Option<str> = if base == "-" { .None } else { .Some(repeated(base, 40)) }
+    signed_newest(record, amend_record(record, Amendment { frozen, reason: "Change $digit", stage: .None, base: moved }, "$DECISION_STEP_TIME$at")?, .Contract)?
+}
+
+/// A task with every kind of decision: two accepted contracts in front of its start, then one that keeps
+/// the base, one that moves it, an answer, an approval and one more contract.
+priv fn task_with_all_decisions() -> TaskRecord fails { clikit.Fault } {
+    let record = mark_ready(new_record("one", "${DECISION_STEP_TIME}00.000Z"), "${DECISION_STEP_TIME}01.000Z")?
+    record = signed_contract(record, "a", .None, "-", "02.000Z")?
+    record = signed_contract(record, "b", .Some(repeated("8", DIGEST_DIGITS)), "-", "03.000Z")?
+    record = start_record(record, repeated("1", 40), decision_frozen(), "${DECISION_STEP_TIME}04.000Z")?
+    record = signed_contract(record, "c", .Some(repeated("9", DIGEST_DIGITS)), "-", "05.000Z")?
+    record = signed_contract(record, "d", .None, "2", "06.000Z")?
+    let blocked = block_record(record, "Which?", "${DECISION_STEP_TIME}07.000Z", .None, without_local_ids)?
+    record = signed_newest(blocked, resolve_record(blocked, "This one", "${DECISION_STEP_TIME}08.000Z")?, .Answer)?
+    record = signed_newest(record, approve_record(record, decision_reviewed("design"), "${DECISION_STEP_TIME}09.000Z")?, .Stage)?
+    signed_contract(record, "e", .Some(repeated("7", DIGEST_DIGITS)), "-", "10.000Z")?
+}
+
+/// That task, once as it is and then with every member of every signed payload changed once in each way.
+priv fn aimed_decisions() -> Vec<AskedDecision> fails { clikit.Fault, std.json.Bad } {
+    let whole = task_with_all_decisions()?
+    let out: Vec<AskedDecision> = [AskedDecision { prior: whole.clone(), record: whole.clone(), signer: DECISION_SIGNER_NAME }]
+    let .Some(entries) = whole.signatures.clone() else { fail plain_fault("The task has no signatures") }
+    for at in 0..entries.len() {
+        let .Object { keys, values } = parse_js(entries[at].payload)? else { continue }
+        for i in 0..keys.len() {
+            for other in ["null", "3", "\"x\""] {
+                let pairs: Vec<(str, std.json.Value)> = []
+                for j in 0..keys.len() { pairs.push((keys[j].clone(), if i == j { parse_js(other)? } else { copied(values[j]) })) }
+                let changed = entries.clone()
+                changed[at].payload = stable_line(js_object(move pairs))
+                let record = whole.clone()
+                record.signatures = .Some(changed)
+                out.push(AskedDecision { prior: whole.clone(), record, signer: DECISION_SIGNER_NAME })
+            }
+        }
+    }
+    out
+}
+
 priv fn asked_decisions(asked: [AskedDecision]) -> std.json.Value {
     let out: Vec<std.json.Value> = []
     for own in asked { out.push(js_object([("prior", record_json(own.prior)), ("record", record_json(own.record)), ("signer", clikit.str_json(own.signer))])) }
@@ -182,6 +235,9 @@ test "decision: payloads, what differs from them and what backs a decision are t
         let r = recording("decision-records")?
         let chosen = thrown_decisions(91, CHOSEN_DECISIONS)?
         assert_same_lines("chosen", decision_texts(chosen), answer(mut r, "chosen", t.path(), "decision-records", [given_json(t.path(), asked_decisions(chosen))?])?, decision_lines(chosen))
+        let aimed = aimed_decisions()?
+        assert aimed.len() > 300
+        assert_same_digests(mut r, "aimed", "decision-records", t.path(), asked_decisions(aimed), decision_texts(aimed), decision_lines(aimed))?
         let made = thrown_decisions(92, RECORDED_DECISIONS)?
         assert_same_digests(mut r, "made", "decision-records", t.path(), asked_decisions(made), decision_texts(made), decision_lines(made))?
         if is_live(r) {
