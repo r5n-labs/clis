@@ -172,7 +172,24 @@ priv fn sleep_lines_story() -> Vec<std.json.Value> {
     story.append_move([told(["sh", DROP_MEMORY]), budget_step(100, 100), plain_entry("rule", .Constraint, "Every package keeps its own changelog file and its own version."), plain_entry("choice", .Decision, "Releases go out from the develop branch only, never by hand.")])
     story.append_move(past_steps(PastTask { id: "take-notes", notes: [Note { at: FIRST_TIME, text: "Keep \u{1b}[2K this\nand this", promoted: false }] }))
     story.append_move(line_steps(["memory --sleep --dry-run", "memory --sleep"], []))
+    story.append_move(undone_lines())
     story
+}
+
+/// A pass that prunes the journals of two tasks, a proposal that promotes notes of both, and what undoing them says.
+priv fn undone_lines() -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = [told(["sh", DROP_MEMORY]), told(["put", ".ari/config.json", "{}"])]
+    for id in ["ship", "a-first"] {
+        out.append_move(past_steps(PastTask { id: id.clone(), notes: [Note { at: FIRST_TIME, text: "Learned while doing $id", promoted: false }, Note { at: END_TIME, text: "More of $id", promoted: false }] }))
+        out.push(journal_step(id, shell_line(id, FIRST_TIME, "echo 1")))
+    }
+    out.append_move([plain_entry("builds", .Fact, "Builds use bun, not npm."), plain_entry("builds-too", .Fact, "Builds use bun, not npm.")])
+    out.append_move(line_steps(["memory --sleep", "memory --sleep --undo --dry-run", "memory --sleep --undo"], []))
+    let promotions = items_of(promotion_member("ship", [0, 1], "fact", [], "Shipping needs two notes to be told.").1)
+    promotions.append_move(items_of(promotion_member("a-first", [1], "fact", [], "The first task taught something else.").1))
+    out.push(told(["put", "p.json", compact_json(proposal_of([("promotions", js_list(promotions))]))]))
+    out.append_move(line_steps(["memory --sleep --apply p.json --dry-run", "memory --sleep --apply p.json", "memory --sleep --undo --dry-run", "memory --sleep --undo"], []))
+    out
 }
 
 /// What the tests of TypeScript check of snapshots, which hold a design and its context.
@@ -187,13 +204,29 @@ priv fn snapshot_lines_story() -> Vec<std.json.Value> {
     story.append_move(line_steps(CONTEXT_LINES, []))
     story.append_move([told(["put", ".git/ari/snapshots/20260105T100000000Z.json", "{"])])
     story.append_move(line_steps(["memory --snapshots", "memory --snapshots 20260105T100000000Z"], []))
+    story.append_move(restored_lines())
     story
+}
+
+/// Restores of a plan that also holds files outside the designs, one with a hidden character in its name, in a history
+/// that keeps three entries.
+priv fn restored_lines() -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = [told(["sh", DROP_SNAPSHOTS]), told(["put", ".ari/config.json", "{\"snapshots\":{\"keep\":3}}"]), told(["put", ".ari/packs/write-up.yaml", WRITE_UP])]
+    out.append_move(planned_task("write-up"))
+    let hidden = "docs/$PLANNED\u{1b}[2K.md"
+    out.append_move([design_step(PLAN_PATH, "v1"), told(["put", "docs/$PLANNED.md", "docs v1\n"]), told(["put", hidden, "hidden v1\n"])])
+    out.append_move([ran(["memory", "--snapshot"]), ran(["memory", "--snapshots", SAVE_IDS[0]]), ran(["memory", "--restore", SAVE_IDS[0], "--dry-run"]), ran(["memory", "--restore", SAVE_IDS[0]]), told(["remove", PLAN_PATH]), ran(["memory", "--restore", SAVE_IDS[0], "--dry-run"]), ran(["memory", "--restore", SAVE_IDS[0]])])
+    out.append_move([ran(["memory", "--snapshots", SAVE_IDS[1]]), ran(["memory", "--snapshots"])])
+    for i in 2..4 { out.append_move([design_step(PLAN_PATH, "v$i"), ran(["memory", "--snapshot", "--reason", "Version $i"]), ran(["memory", "--snapshots", SAVE_IDS[i]])]) }
+    out.append_move([tampered(SAVE_IDS[3], "v3", "v9"), ran(["memory", "--snapshots", SAVE_IDS[3]]), ran(["memory", "--restore", SAVE_IDS[3]]), ran(["memory", "--snapshots"])])
+    out
 }
 
 /// What the tests of TypeScript check of the import.
 priv fn import_lines_story() -> Vec<std.json.Value> {
     let story = fresh_home()
     story.append_move(line_steps(["memory --import"], []))
+    story.append_move([told(["put", "../.claude/settings.json", "{"]), ran(["memory", "--import"]), told(["remove", "../.claude/settings.json"]), ran_with([("CLAUDE_CONFIG_DIR", "<home>/hidden\u{1b}[2K-config")], ["memory", "--import"])])
     story.append_move(memory_steps())
     story.append_move([told(["put", ".claude/settings.json", NO_AUTO_MEMORY]), told(["put", PROPOSAL_PLACE, whole_import()])])
     story.append_move(line_steps(IMPORT_LINES, []))
@@ -350,6 +383,7 @@ test "command: the stories of snapshots and imports give the same through the co
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_told_stories("memory-commands-plans", plan_stories(), more_plan_stories())? } } }
 }
 
+@timeout(ms: 900000)
 test "command: made-up knowledge, plans and memories end through the commands as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_made_commands()? } } }
 }
