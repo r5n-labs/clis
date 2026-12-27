@@ -124,14 +124,14 @@ priv fn moves_git_hooks(text: str) -> bool {
     let parts = given.split("[")
     for i in 1..parts.len() {
         let space = parts[i - 1][js_trimmed_end(parts[i - 1]).len()..]
-        let starts_line = i == 1 && space.len() == parts[0].len() || holds_line_end(space)
+        let starts_line = i == 1 && space.len() == parts[0].len() || setup_space_ends_line(space)
         if starts_line && js_trimmed(parts[i]).starts_with(INCLUDE_SECTION) { return true }
     }
     false
 }
 
 /// Whether `space` holds the end of a line, as `^` of a pattern of JavaScript sees one.
-priv fn holds_line_end(space: str) -> bool {
+priv fn setup_space_ends_line(space: str) -> bool {
     for c in space.chars() { if c == '\n' || c == '\r' || is_line_separator(c) { return true } }
     false
 }
