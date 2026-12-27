@@ -33,21 +33,28 @@ priv fn same_incarnation(left: TaskRecord, right: TaskRecord) -> bool {
 
 /// `recordAt`: the record of the task `id` in `commit`, or `.None` without one that can be read.
 priv fn record_at(root: str, commit: str, id: str) -> Option<TaskRecord> needs { Programs } fails { clikit.Fault } {
-    let .Some(text) = file_at(root, commit, record_file(id)?)? else { return .None }
-    let .Some(value) = parse_js_loosely(text) else { return .None }
-    match (try parse_record(id, value)) {
-        .Ok(record) => .Some(record),
-        .Err(f) => if is_exit(f) { .None } else { fail f },
-    }
+    let file = record_file(id)?
+    let .Some(text) = file_at(root, commit, file)? else { return .None }
+    let .Some(value) = stored_json(text, "$file at ${short_commit(commit)}")? else { return .None }
+    readable(try parse_record(id, value))?
 }
 
 /// `contractAt`: the contract of the task `id` in `commit`, or `.None` when the commit has none.
 priv fn contract_at(root: str, commit: str, id: str, config: AriConfig) -> Option<ContractVersion> needs { Programs } fails { clikit.Fault } {
-    let .Some(text) = file_at(root, commit, contract_file(id)?)? else { return .None }
-    match (try parse_contract(id, text, config)) {
-        .Ok(contract) => .Some(ContractVersion { text, contract: .Some(contract) }),
-        .Err(f) => if is_exit(f) { .Some(ContractVersion { text, contract: .None }) } else { fail f },
-    }
+    let file = contract_file(id)?
+    let .Some(text) = file_at(root, commit, file)? else { return .None }
+    let contract = readable(try parse_contract(id, text, config))?
+    if contract is .Some(own) { require_matchable(own, "$file at ${short_commit(commit)}")? }
+    .Some(ContractVersion { text, contract })
+}
+
+/// Fails for a glob of `contract`, which the file `name` holds, that `Bun.Glob` may match otherwise than
+/// this version. A contract is parsed with such a glob, and only its start names it, so a task that
+/// TypeScript started would be judged by other files without a word.
+priv fn require_matchable(contract: Contract, name: str) fails { clikit.Fault } {
+    let problems = field_glob_problems("scope", contract.scope)
+    problems.append_move(field_glob_problems("lock", contract.lock))
+    for problem in problems { if is_refused_here_alone(problem) { fail plain_fault("$name: $problem") } }
 }
 
 /// `recordVersions`: the record of the task `id` in every commit up to `head` that changed it, the oldest

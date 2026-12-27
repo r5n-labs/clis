@@ -40,7 +40,7 @@ priv fn gates_at(root: str, commit: str, name: str) -> Option<StoredGates> needs
     let config_text = file_at(root, commit, CONFIG_PATH)?
     let config = AriConfig {}
     if config_text is .Some(text) {
-        let .Some(value) = parse_js_loosely(text) else { return .None }
+        let .Some(value) = stored_json(text, "$CONFIG_PATH at ${short_commit(commit)}")? else { return .None }
         let .Some(own) = readable(try parse_config(value))? else { return .None }
         config = own
     }

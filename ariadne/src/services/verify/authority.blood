@@ -177,8 +177,8 @@ priv fn authority_problems(context: VerifyContext, history: TaskHistory, authori
         out.push(if history.frozen.amended { "the record's $name differs from its newest accepted change" } else { "the record changed $name after $at without an accepted change" })
     }
     let .Some(started_with) = authority.record.contract_hash else { return out }
-    if contract_at(context.root, authority.commit, authority.record.id, context.config)? is .Some(stored) {
-        let hash = hash_contract(stored.text)
+    if file_at(context.root, authority.commit, contract_file(authority.record.id)?)? is .Some(text) {
+        let hash = hash_contract(text)
         if hash == started_with || history.frozen.accepted_contracts.contains(hash) { return out }
     }
     out.push("the contract at $at does not match the hash that its record froze")

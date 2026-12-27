@@ -88,12 +88,16 @@ priv fn amendment_holder(history: TaskHistory, record: TaskRecord, change: Accep
 }
 
 /// `storedContract`: the newest contract of the task `id` up to the commit `tip` whose hash `accepts` takes.
+/// A version with another hash is not parsed, so what this version cannot read there stops nothing.
 priv fn stored_contract(context: VerifyContext, id: str, tip: str, accepts: str -> bool) -> Option<ContractInCommit> needs { Programs } fails { clikit.Fault } {
-    let args: Vec<str> = ["log", "--full-history", "--topo-order", "--format=%H", tip.clone(), "--", contract_file(id)?]
+    let file = contract_file(id)?
+    let args: Vec<str> = ["log", "--full-history", "--topo-order", "--format=%H", tip.clone(), "--", file.clone()]
     for commit in run_git(context.root, args, GitOptions {})?.stdout.split("\n") {
         if commit.is_empty() { continue }
+        let .Some(text) = file_at(context.root, commit, file)? else { continue }
+        if !accepts(hash_contract(text)) { continue }
         let .Some(stored) = contract_at(context.root, commit, id, context.config)? else { continue }
-        if stored.contract is .Some(contract) && accepts(hash_contract(stored.text)) { return .Some(ContractInCommit { commit: commit.clone(), contract: contract.clone() }) }
+        if stored.contract is .Some(contract) { return .Some(ContractInCommit { commit: commit.clone(), contract: contract.clone() }) }
     }
     .None
 }
