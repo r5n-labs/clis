@@ -167,20 +167,21 @@ test "path: known places of a decision are listed and followed once, also for a 
                     let finder = ProjectFinder {}
                     let _ = shell_decision(mut finder, line, work)?
                 }
-                assert_calls_once(line, CallNotes.lines()[before..], work)
+                assert_calls_once(line, CallNotes.lines()[before..], dir)
             }
             let before = CallNotes.lines().len()
             provide { NotedFiles } {
                 let finder = ProjectFinder {}
                 for word in words { assert edit_problem(mut finder, resolve_path(work, word))?.is_none() }
             }
-            assert_calls_once("edits", CallNotes.lines()[before..], work)
+            assert_calls_once("edits", CallNotes.lines()[before..], dir)
         }
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
 
-/// Checks that the decision about `asked` listed `work` and asked for nothing twice.
-priv fn assert_calls_once(asked: str, calls: [str], work: str) needs { std.sys.Stdio } {
+/// Checks that the decision about `asked` listed `parent`, which holds a name beyond ASCII, and asked for
+/// nothing twice.
+priv fn assert_calls_once(asked: str, calls: [str], parent: str) needs { std.sys.Stdio } {
     assert_same("calls that repeat for $asked", "", std.text.join(repeated_calls(calls), "\n"))
-    assert calls.any({ line => line.starts_with("list $work") })
+    assert calls.any({ line => line == "list $parent" })
 }
