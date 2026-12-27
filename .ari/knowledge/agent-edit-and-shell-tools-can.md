@@ -2,7 +2,7 @@
 kind: "gotcha"
 scope: ["packages/ariadne/**"]
 sources: ["quote-stored-text-and-split-failures-in-the"]
-status: "archived"
+status: "active"
 supersedes: []
 supersededBy: null
 created: "2026-12-16"

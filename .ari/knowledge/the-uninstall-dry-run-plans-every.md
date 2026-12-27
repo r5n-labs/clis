@@ -2,7 +2,7 @@
 kind: "gotcha"
 scope: ["packages/ariadne/src/services/uninstall/**"]
 sources: ["take-note-text-from-a-file-or-stdin"]
-status: "archived"
+status: "active"
 supersedes: []
 supersededBy: null
 created: "2026-12-19"
