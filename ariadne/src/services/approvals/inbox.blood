@@ -181,7 +181,10 @@ priv fn survey_trees(root: str, wanted: [str]) -> TreeSurvey needs { Store, clik
     let repository = repository_directory(root)
     for path in listed_worktrees(root)? {
         if base_name(path, "").starts_with(BASE_WORKTREE_PREFIX) || repository_directory(path) != repository { continue }
-        if surveyed_tree(path, mut out.warnings)? is .Some(tree) { out.trees.push(tree.clone()) }
+        match move surveyed_tree(path, mut out.warnings)? {
+            .Some(tree) => out.trees.push(move tree),
+            .None => (),
+        }
     }
     let listing = read_proposals(root)?
     out.warnings.append_move(listing.warnings.clone())
@@ -200,8 +203,8 @@ priv fn survey_trees(root: str, wanted: [str]) -> TreeSurvey needs { Store, clik
 /// `loadWorktree`: what the working tree `root` holds, or `.None` without ari's files or when they cannot be read.
 priv fn surveyed_tree(root: str, mut warnings: Vec<str>) -> Option<SurveyedTree> needs { Store, clikit.Sys } fails { clikit.Fault } {
     if !exists_at(join_path(root, ARI_DIRECTORY)) { return .None }
-    match (try loaded_tree(root, mut warnings)) {
-        .Ok(tree) => .Some(tree.clone()),
+    match move (try loaded_tree(root, mut warnings)) {
+        .Ok(tree) => .Some(move tree),
         .Err(f) => {
             if !is_read_failure(f) { fail f }
             warnings.push("Skipped the worktree at $root: ${f.message}")
@@ -223,8 +226,8 @@ priv fn loaded_tree(root: str, mut warnings: Vec<str>) -> SurveyedTree needs { S
 priv fn task_copies(root: str, config: AriConfig, mut warnings: Vec<str>) -> Vec<StoredTask> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<StoredTask> = []
     for id in task_ids(root)? {
-        match (try read_task(root, id, config)) {
-            .Ok(stored) => { out.push(stored.clone()) },
+        match move (try read_task(root, id, config)) {
+            .Ok(stored) => out.push(move stored),
             .Err(f) => {
                 if !is_exit(f) { fail f }
                 let status = status_of_record(root, id)?
