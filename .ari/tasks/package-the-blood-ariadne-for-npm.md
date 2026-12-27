@@ -62,11 +62,11 @@ checks:
     expect: pass
     timeout: 900
   update:
-    run: sh ariadne/scripts/test.sh -k update:
+    run: "sh ariadne/scripts/test.sh -k update:"
     expect: pass
     timeout: 1200
   blood:
-    run: ~/.blood/bin/blood check && ~/.blood/bin/blood lint
+    run: "~/.blood/bin/blood check && ~/.blood/bin/blood lint"
     expect: pass
     timeout: 900
 invariants:
