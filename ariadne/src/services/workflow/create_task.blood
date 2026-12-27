@@ -1,0 +1,133 @@
+namespace ariadne
+
+priv const TASK_ID_WORDS: u64 = 8
+priv const TEMPLATE_SCOPE_LINE: str = "\nscope: []\n"
+
+priv struct CreateOptions {
+    pack: Option<str> = .None
+    scope: Vec<str> = []
+    priority: Option<Priority> = .None
+    labels: Option<Vec<str>> = .None
+}
+
+priv struct CreatedTask {
+    task: Task
+    contract_path: str
+    designs: Vec<ScaffoldedDesign>
+}
+
+/// `ContractProblem`: what keeps a contract from being accepted. The kind decides the tag of the refusal.
+priv enum ContractProblem {
+    Invalid(str),
+    /// It repeats a local entry.
+    Copied(str),
+    /// It holds secrets or private data.
+    Private(str),
+}
+
+/// `createTask`: a draft with the template of its contract and of its designs.
+priv fn create_task(root: str, title: str, options: CreateOptions) -> CreatedTask needs { Workflow } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let name = js_trimmed(title)
+    let slug = slugify(name, TASK_ID_WORDS)
+    if slug.is_empty() { fail exit_fault("The title \"$title\" has no letters or digits to build a task id from", "Run ari task --new \"<title>\"") }
+    let pack = resolve_pack(options.pack ?? workspace.config.pack, workspace.project_packs)?
+    for glob in options.scope {
+        if written_file_glob_problem(glob) is .Some(problem) { fail exit_fault("Scope glob ${shown_glob(glob)} $problem", "Pass globs relative to the root") }
+    }
+    let texts: Vec<Committable> = [Committable { text: name.clone(), place: "The title" }]
+    if options.labels is .Some(labels) { for label in labels { texts.push(Committable { text: label.clone(), place: "The label" }) } }
+    for glob in options.scope { texts.push(Committable { text: glob.clone(), place: "The scope" }) }
+    require_committable(root, texts, .None)?
+    let id = unique_id(slug, taken_task_ids(root)?)
+    let text = with_scope(contract_template(name, pack.name, options.priority, options.labels), options.scope)?
+    let record = new_record(id, iso_now())
+    create_task_files(root, workspace.state, record, text)?
+    let designs = scaffold_designs(root, pack, id, name)?
+    CreatedTask { contract_path: contract_file(id)?, designs, task: Task { contract: parse_contract(id, text, workspace.config)?, record } }
+}
+
+/// `withScope`: the template with `scope` in place of its empty list.
+priv fn with_scope(template: str, scope: [str]) -> str fails { clikit.Fault } {
+    if scope.is_empty() { return template.clone() }
+    let at = template.find(TEMPLATE_SCOPE_LINE) catch { std.NotFound { .. } => fail plain_fault("The contract template has no empty scope line") }
+    "${template[..at]}\nscope: ${yaml_list(scope)}\n${template[at + TEMPLATE_SCOPE_LINE.len()..]}"
+}
+
+/// `readyTask`: a draft whose contract is complete becomes a task that can be started.
+priv fn ready_task(root: str, id: str) -> Task needs { Workflow } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let stored = read_task(root, id, workspace.config)?
+    let contract = stored.task.contract
+    let at = iso_now()
+    let _ = mark_ready(stored.task.record, at)?
+    let problems = invalid_problems(contract_problems(contract, workspace.packs))
+    problems.append_move(invalid_problems(unknown_dependencies(root, contract)?))
+    problems.append_move(invalid_problems(cycle_problems(workspace, contract)?))
+    problems.append_move(contract_copies(root, stored.contract_text, .None)?)
+    require_no_problems(id, problems, "Fix ${contract_file(id)?}, then run 'ari task $id --ready'")?
+    let record = update_record(root, workspace.state, id) { fresh => mark_ready(fresh, at)? }?
+    Task { contract, record }
+}
+
+priv fn invalid_problems(problems: [str]) -> Vec<ContractProblem> {
+    let out: Vec<ContractProblem> = []
+    for problem in problems { out.push(.Invalid(problem.clone())) }
+    out
+}
+
+/// `contractCopies`: what the contract holds and must not. `revision` is as for `read_local_tier`.
+priv fn contract_copies(root: str, contract_text: str, revision: Option<str>) -> Vec<ContractProblem> needs { Guard } fails { clikit.Fault } {
+    let texts: Vec<Committable> = [Committable { text: contract_text.clone(), place: "the contract" }]
+    let tier = read_local_tier(root, revision)?
+    let out: Vec<ContractProblem> = []
+    for copy in local_copy_messages(texts, tier) { out.push(.Copied(copy.clone())) }
+    if !out.is_empty() { return out }
+    for problem in private_data_problems(tier.patterns, texts)? { out.push(.Private(problem.clone())) }
+    out
+}
+
+/// `requireNoProblems`.
+priv fn require_no_problems(id: str, problems: [ContractProblem], hint: str) fails { clikit.Fault } {
+    if problems.is_empty() { return }
+    let lines: Vec<str> = []
+    let copied = false
+    let personal = false
+    for problem in problems {
+        match problem {
+            .Invalid(text) => lines.push("  - $text"),
+            .Copied(text) => {
+                copied = true
+                lines.push("  - $text")
+            },
+            .Private(text) => {
+                personal = true
+                lines.push("  - $text")
+            },
+        }
+    }
+    let message = "The contract of \"$id\" has ${problems.len} problem(s):\n${std.text.join(lines, "\n")}"
+    if copied { fail clikit.fault(LOCAL_COPY_REFUSED, message, "$LOCAL_COPIES_HINT. $hint") }
+    if personal { fail clikit.fault(PRIVATE_DATA_REFUSED, message, "$PRIVATE_HINT. $hint") }
+    fail exit_fault(message, hint)
+}
+
+/// `unknownDependencies`.
+priv fn unknown_dependencies(root: str, contract: Contract) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let ids = task_ids(root)?
+    let out: Vec<str> = []
+    for dependency in contract.depends {
+        if !js_trimmed(dependency).is_empty() && dependency != contract.id && !ids.contains(dependency) { out.push("depends names the unknown task \"$dependency\"") }
+    }
+    out
+}
+
+/// `cycleProblems`: the circle of dependencies that `contract` is in. That it depends on itself is a
+/// problem of the contract already.
+priv fn cycle_problems(workspace: Workspace, contract: Contract) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let depends: Map<str, Vec<str>> = Map.new()
+    for task in list_tasks(workspace.root, workspace.config)?.tasks { depends.insert(task.contract.id.clone(), task.contract.depends.clone()) }
+    depends.insert(contract.id.clone(), contract.depends.clone().filter({ dependency => dependency != contract.id }))
+    let found = cycle_through(contract.id, { id => depends.get_cloned(id) ?? [] })
+    if found is .Some(cycle) { [cycle_problem(cycle)] } else { [] }
+}

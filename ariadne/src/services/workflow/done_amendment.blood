@@ -1,0 +1,51 @@
+namespace ariadne
+
+priv const FOLLOW_UP: str = "create a follow-up with 'ari task --new \"<title>\"'"
+
+/// `requireDoneChange`: the contract of a task that is done may change its checks, invariants and criteria
+/// only. It is compared with the one that the task finished under, which some commit has to hold.
+priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_text: str) needs { Programs } fails { clikit.Fault } {
+    let id = task.contract.id
+    let file = contract_file(id)?
+    let finished = task.record.contract_hash
+    if finished == .Some(hash_contract(contract_text)) {
+        fail clikit.fault(
+            "DoneContractUnchanged",
+            "The contract of done task \"$id\" is the one it finished under, so there is no change to accept",
+            "Change its checks, invariants or criteria in $file first, or $FOLLOW_UP for other work",
+        )
+    }
+    let frozen: Option<Contract> = if finished is .Some(hash) { committed_contract(root, id, hash, config)? } else { .None }
+    let .Some(before) = frozen else {
+        fail clikit.fault(
+            "DoneContractNotCommitted",
+            "git holds no commit of the contract that done task \"$id\" finished under, so the change cannot be compared with it",
+            "Commit the finished task with its contract, then change the contract and run '${accept_command(id)}' again, or $FOLLOW_UP",
+        )
+    }
+    let changed = done_change_fields(before, task.contract)
+    if changed.is_empty() { return }
+    let fields = std.text.join(changed, ", ")
+    fail clikit.fault(
+        "DoneContractChangeRefused",
+        "Task \"$id\" is done, so an accepted change may alter only its checks, invariants and criteria, but this one also changes $fields",
+        "Restore $fields in $file, and $FOLLOW_UP for that work",
+    )
+}
+
+/// `committedContract`: the contract of the task `id` with the hash `hash` from the history of HEAD.
+priv fn committed_contract(root: str, id: str, hash: str, config: AriConfig) -> Option<Contract> needs { Programs } fails { clikit.Fault } {
+    let file = contract_file(id)?
+    let log = run_git(root, ["log", "--full-history", "--format=%H", "HEAD", "--", file.clone()], GitOptions { allowed: [SUCCESS, FATAL] })?
+    if log.exit_code != SUCCESS { return .None }
+    for commit in log.stdout.split("\n") {
+        if commit.is_empty() { continue }
+        let .Some(text) = file_at(root, commit, file)? else { continue }
+        if hash_contract(text) != hash { continue }
+        return match (try parse_contract(id, text, config)) {
+            .Ok(contract) => .Some(contract.clone()),
+            .Err(f) => if is_exit(f) { .None } else { fail f },
+        }
+    }
+    .None
+}

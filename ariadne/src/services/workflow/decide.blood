@@ -1,0 +1,185 @@
+namespace ariadne
+
+priv const KEEP_THE_PACK: str = "Keep the pack that the passed stages belong to, or create a follow-up with 'ari task --new <title>'"
+
+priv struct AmendOptions {
+    onto: Option<str> = .None
+    signer: Option<DecisionSigner> = .None
+}
+
+priv struct BlockedTask {
+    task: Task
+    /// Why parts of the question were left out of the record.
+    withheld: Vec<str>
+}
+
+priv struct ResolvedTask {
+    task: Task
+    knowledge_id: Option<str>
+}
+
+/// `amendTask`: a person accepts the contract of the task `id` as it is now, or moves its base.
+priv fn amend_task(root: str, id: str, reason: str, options: AmendOptions) -> Task needs { Workflow } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let stored = read_task(root, id, workspace.config)?
+    let task = stored.task
+    let contract = task.contract
+    let record = task.record
+    let started = is_occupying(task)
+    let done = record.status is .Done
+    require_committable(root, [Committable { text: reason.clone(), place: "The reason" }], record.base)?
+    if options.onto.is_some() && !started {
+        let without = "Run '${accept_command(id)}' without --onto"
+        fail exit_fault("Task \"$id\" is ${name_of(TASK_STATUSES, record.status)}; only an active or blocked task has a base to move", if done { "$without, or $FOLLOW_UP" } else { without })
+    }
+    if done { require_done_change(root, workspace.config, task, stored.contract_text)? }
+    let lock_hashes = if done { record.lock_hashes.clone() } else { file_hashes(root, contract.lock)? }
+    let reviewed = !done && !(record.status is .Draft)
+    let copies = contract_copies(root, stored.contract_text, record.base)?
+    let problems: Vec<ContractProblem> = if done { invalid_problems(amendable_problems(contract, workspace.packs)) } else { [] }
+    if reviewed {
+        problems.append_move(invalid_problems(contract_problems(contract, workspace.packs)))
+        problems.append_move(invalid_problems(cycle_problems(workspace, contract)?))
+    }
+    problems.append_move(copies)
+    let fix = "Fix ${contract_file(id)?}, then run '${accept_command(id)}' again"
+    require_no_problems(id, problems, if done { "$fix, or $FOLLOW_UP" } else { fix })?
+    if started { require_stage_continuity(task, contract_pack(workspace, contract)?)? }
+    let stage: Option<str> = if reviewed { .Some(current_stage(task, contract_pack(workspace, contract)?)?.name.clone()) } else { .None }
+    if started { require_lock_coverage(contract, lock_hashes)? }
+    let stage_test_hashes = if started { scoped_test_hashes(root, workspace.config, contract)? } else { record.stage_test_hashes.clone() }
+    let base: Option<str> = if options.onto is .Some(onto) { .Some(merge_base(root, "HEAD", resolve_commit(root, onto)?)?) } else { .None }
+    let gates_hash = if done { record.gates_hash.clone() } else { current_gates_hash(workspace, contract) }
+    let amendment = Amendment { frozen: FrozenHashes { contract_hash: hash_contract(stored.contract_text), gates_hash, lock_hashes, stage_test_hashes }, reason: reason.clone(), stage, base }
+    let at = iso_now()
+    let signed = signed_decision(SigningInput { root: root.clone(), config: workspace.config.clone(), record: record.clone(), kind: .Contract, signer: options.signer.clone() }) { current => amend_record(current, amendment, at)? }?
+    let amended = update_record(root, workspace.state, id) { fresh => seal_decision(fresh, signed, .Contract) { current => amend_record(current, amendment, at)? }? }?
+    Task { contract: contract.clone(), record: amended }
+}
+
+/// `requireStageContinuity`: the stages that the task passed have to be the first ones of `pack`.
+priv fn require_stage_continuity(task: Task, pack: Pack) fails { clikit.Fault } {
+    let evidence = task.record.evidence
+    for i in 0..evidence.len() {
+        if i < pack.stages.len() && evidence[i].stage == pack.stages[i].name { continue }
+        fail exit_fault("Task \"${task.record.id}\" passed stage \"${evidence[i].stage}\", which pack \"${pack.name}\" does not have as stage ${i + 1}", KEEP_THE_PACK)
+    }
+}
+
+/// `uncoveredLock`: the first glob of `lock` that matches none of `paths`.
+priv fn uncovered_lock(contract: Contract, paths: [str]) -> Option<str> {
+    for glob in contract.lock {
+        if !paths.any({ path => matches_any(path, [glob.clone()]) }) { return .Some(glob.clone()) }
+    }
+    .None
+}
+
+/// `requireLockCoverage`.
+priv fn require_lock_coverage(contract: Contract, lock_hashes: Map<str, str>) fails { clikit.Fault } {
+    let .Some(glob) = uncovered_lock(contract, lock_hashes.keys_view()) else { return }
+    fail exit_fault(
+        "Lock glob ${compact_json(clikit.str_json(glob))} of task \"${contract.id}\" matches no file that git tracks or would track",
+        "Fix the lock list in ${contract_file(contract.id)?}: escape [ ] { } * ? with a backslash, and lock only files that are not ignored",
+    )
+}
+
+/// `blockTask`: the active task waits for the answer of a person to `reason`, of which only what may be
+/// committed gets into the record.
+priv fn block_task(root: str, id: str, reason: str, by_run: bool) -> BlockedTask needs { Workflow } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let task = read_task(root, id, workspace.config)?.task
+    let at = iso_now()
+    let by: Option<str> = if by_run { .Some(RUN_BLOCK_AUTHOR.clone()) } else { .None }
+    let _ = block_record(task.record, reason, at, by, { text => without_local_ids(text) })?
+    let shown = withheld_text(reason, read_local_tier(root, task.record.base)?)?
+    let record = update_record(root, workspace.state, id) { fresh => block_record(fresh, shown.text, at, by, { text => without_local_ids(text) })? }?
+    BlockedTask { task: Task { contract: task.contract.clone(), record }, withheld: shown.withheld.clone() }
+}
+
+/// `resolveTask`: a person answers a blocked task. The answer becomes a decision of the project, unless
+/// `ari run` asked.
+priv fn resolve_task(root: str, id: str, answer: str, signer: Option<DecisionSigner>) -> ResolvedTask needs { Workflow } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let task = read_task(root, id, workspace.config)?.task
+    let scope = task.contract.scope.clone()
+    let at = iso_now()
+    let _ = resolve_record(task.record, answer, at)?
+    let by_run = blocked_by_run(task.record)
+    if !by_run { require_writable_scope(id, scope)? }
+    let text = js_trimmed(answer)
+    let answered: Vec<Committable> = [Committable { text: text.clone(), place: "The answer" }]
+    require_committable(root, answered, task.record.base)?
+    let limit = workspace.config.knowledge.max_entry_bytes
+    if !by_run { require_entry_room(text, limit)? }
+    let guard = entry_guard(root, answered, task.record.base)?
+    let signed = signed_decision(SigningInput { root: root.clone(), config: workspace.config.clone(), record: task.record.clone(), kind: .Answer, signer: signer.clone() }) { current => resolve_record(current, answer, at)? }?
+    let created: Option<str> = .None
+    let written = try update_record(root, workspace.state, id) { fresh =>
+        let resolved = seal_decision(fresh, signed, .Answer) { current => resolve_record(current, answer, at)? }?
+        if blocked_by_run(fresh) { return with_guard(guard) { => resolved.clone() }? }
+        require_writable_scope(id, scope)?
+        require_entry_room(text, limit)?
+        let draft = EntryDraft { kind: .Decision, scope: scope.clone(), text: text.clone() }
+        created = .Some(create_entry(root, workspace.state, draft, EntryOrigin { created: date_of(at), sources: [id.clone()] }, guard, .None)?.id.clone())
+        resolved
+    }
+    match move written {
+        .Ok(record) => ResolvedTask { task: Task { contract: task.contract.clone(), record }, knowledge_id: created },
+        .Err(f) => {
+            if created is .Some(entry) { remove_file(knowledge_path(root, entry))? }
+            fail f
+        },
+    }
+}
+
+/// `requireEntryRoom`.
+priv fn require_entry_room(text: str, limit: u64) fails { clikit.Fault } {
+    if text.len() <= limit { return }
+    fail exit_fault("The answer is ${text.len()} bytes, but a knowledge entry holds at most $limit", "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json")
+}
+
+/// `requireWritableScope`: the answer gets the scope of the task, whose globs have to be ones that an entry
+/// may have.
+priv fn require_writable_scope(id: str, scope: [str]) fails { clikit.Fault } {
+    for glob in scope {
+        let .Some(problem) = written_glob_problem(glob) else { continue }
+        fail clikit.fault(
+            UNWRITABLE_SCOPE,
+            "The answer becomes a decision entry with the scope of task \"$id\", whose glob ${shown_glob(glob)} $problem",
+            "Fix the glob in ${contract_file(id)?}, run '${accept_command(id)}', then answer again",
+        )
+    }
+}
+
+/// `approveStage`: `by` approves the present stage of the task as the working tree is now.
+priv fn approve_stage(root: str, id: str, by: str, signer: Option<DecisionSigner>) -> Task needs { Workflow } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let stored = read_task(root, id, workspace.config)?
+    let task = stored.task
+    let current = task.record
+    let pack = contract_pack(workspace, task.contract)?
+    if current.status is .Active { require_frozen_gates(workspace, stored)? }
+    let stage = current_stage(task, pack)?
+    let approved = ApprovedStage { stage: stage.name.clone(), by: by.clone(), state: reviewed_state(root, stage, id)? }
+    let at = iso_now()
+    let signed = signed_decision(SigningInput { root: root.clone(), config: workspace.config.clone(), record: current.clone(), kind: .Stage, signer: signer.clone() }) { own => approve_record(own, approved, at)? }?
+    let record = update_record(root, workspace.state, id) { fresh =>
+        if current.stage != fresh.stage {
+            fail exit_fault("Task \"${fresh.id}\" moved to another stage while its approval was recorded", "Review the current stage, then run 'ari approve ${fresh.id}' again")
+        }
+        seal_decision(fresh, signed, .Stage) { own => approve_record(own, approved, at)? }?
+    }?
+    Task { contract: task.contract.clone(), record }
+}
+
+/// `addNote`: a note on the task that this worktree holds. The caller has asked whether `text` may be
+/// committed.
+priv fn note_on_task(root: str, text: str, by_run: bool) -> Task needs { Workflow } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let id = active_task_id(workspace)?
+    let task = read_task(root, id, workspace.config)?.task
+    let at = iso_now()
+    let by: Option<NoteAuthor> = if by_run { .Some(.Run) } else { .None }
+    let record = update_record(root, workspace.state, id) { fresh => add_note(fresh, text, at, by)? }?
+    Task { contract: task.contract.clone(), record }
+}
