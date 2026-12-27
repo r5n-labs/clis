@@ -208,6 +208,9 @@ priv fn snapshot_lines_story() -> Vec<std.json.Value> {
     story
 }
 
+/// The record of the task of the snapshots.
+priv const RECORD_PLACE: str = ".ari/tasks/$PLANNED.json"
+
 /// Restores of a plan that also holds files outside the designs, one with a hidden character in its name, in a history
 /// that keeps three entries.
 priv fn restored_lines() -> Vec<std.json.Value> {
@@ -218,7 +221,9 @@ priv fn restored_lines() -> Vec<std.json.Value> {
     out.append_move([ran(["memory", "--snapshot"]), ran(["memory", "--snapshots", SAVE_IDS[0]]), ran(["memory", "--restore", SAVE_IDS[0], "--dry-run"]), ran(["memory", "--restore", SAVE_IDS[0]]), told(["remove", PLAN_PATH]), ran(["memory", "--restore", SAVE_IDS[0], "--dry-run"]), ran(["memory", "--restore", SAVE_IDS[0]])])
     out.append_move([ran(["memory", "--snapshots", SAVE_IDS[1]]), ran(["memory", "--snapshots"])])
     for i in 2..4 { out.append_move([design_step(PLAN_PATH, "v$i"), ran(["memory", "--snapshot", "--reason", "Version $i"]), ran(["memory", "--snapshots", SAVE_IDS[i]])]) }
-    out.append_move([tampered(SAVE_IDS[3], "v3", "v9"), ran(["memory", "--snapshots", SAVE_IDS[3]]), ran(["memory", "--restore", SAVE_IDS[3]]), ran(["memory", "--snapshots"])])
+    out.append_move([ran(["memory", "--restore", SAVE_IDS[2]]), ran(["memory", "--snapshots", SAVE_IDS[0]]), tampered(SAVE_IDS[3], "v3", "v9"), ran(["memory", "--snapshots", SAVE_IDS[3]]), ran(["memory", "--restore", SAVE_IDS[3]]), ran(["memory", "--snapshots"])])
+    let ended = record_with(PLANNED) { record => TaskRecord { stage: 1, status: .Done, ..record.clone() } }
+    out.append_move([told(["put", RECORD_PLACE, ended]), ran(["memory", "--snapshot", "--task", PLANNED]), ran(["memory", "--snapshots", "--task", PLANNED])])
     out
 }
 
@@ -226,10 +231,11 @@ priv fn restored_lines() -> Vec<std.json.Value> {
 priv fn import_lines_story() -> Vec<std.json.Value> {
     let story = fresh_home()
     story.append_move(line_steps(["memory --import"], []))
-    story.append_move([told(["put", "../.claude/settings.json", "{"]), ran(["memory", "--import"]), told(["remove", "../.claude/settings.json"]), ran_with([("CLAUDE_CONFIG_DIR", "<home>/hidden\u{1b}[2K-config")], ["memory", "--import"])])
+    story.append_move([told(["put", "../.claude/settings.json", "{\"autoMemoryDirectory\":\"relative/path\"}"]), ran(["memory", "--import"]), told(["remove", "../.claude/settings.json"]), ran_with([("CLAUDE_CONFIG_DIR", "<home>/hidden\u{1b}[2K-config")], ["memory", "--import"])])
     story.append_move(memory_steps())
     story.append_move([told(["put", ".claude/settings.json", NO_AUTO_MEMORY]), told(["put", PROPOSAL_PLACE, whole_import()])])
     story.append_move(line_steps(IMPORT_LINES, []))
+    story.append_move([memory_step("MEMORY.md", "# An index without a link\n"), ran(["memory", "--import"])])
     story
 }
 
