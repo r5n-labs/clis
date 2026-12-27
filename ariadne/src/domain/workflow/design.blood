@@ -91,7 +91,7 @@ priv fn section_problem(name: str, sections: [MarkdownSection], path: str) -> Op
     let first: u64 = 0
     for i in 0..sections.len {
         if sections[i].key != key { continue }
-        if count == 0 { first = i }
+        first = i
         count += 1
     }
     if count == 0 { return .Some("Add the section '$name' to $path") }

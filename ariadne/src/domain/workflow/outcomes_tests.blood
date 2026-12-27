@@ -72,16 +72,68 @@ priv fn outcome_forms(gates: [GateResult], record: TaskRecord, stage: str) -> st
     ]))
 }
 
-priv fn compare_outcomes(mut r: Recording, dir: str, title: str, seed: u64, count: u64) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+/// The gates that a stage ended with, and a record that `stage` is asked about.
+priv struct OutcomeCase {
+    gates: Vec<GateResult>
+    record: TaskRecord
+    stage: str = "design"
+}
+
+priv fn thrown_outcomes(seed: u64, count: u64) -> Vec<OutcomeCase> {
     let g = std.rand.seeded(seed)
-    let asked: Vec<std.json.Value> = []
-    let own: Vec<str> = []
+    let out: Vec<OutcomeCase> = []
     for _ in 0..count {
         let gates = thrown_gates(mut g)
         let record = thrown_wait(mut g)
-        let stage: str = if g.below(6) == 0 { "red" } else { "design" }
-        asked.push(members_json([("gates", gate_results_json(gates)), ("record", record_json(record)), ("stage", clikit.str_json(stage))]))
-        own.push(outcome_forms(gates, record, stage))
+        out.push(OutcomeCase { gates, record, stage: if g.below(6) == 0 { "red" } else { "design" } })
+    }
+    out
+}
+
+/// Every set of the four classes that the open gates of an active task can have.
+priv fn mixed_outcomes() -> Vec<OutcomeCase> {
+    let failed = CheckEvidence { name: "review:codex", expect: .Pass, ok: false, outcome: CommandOutcome { command: "x", exit_code: .Some(1), timed_out: false, duration_ms: 1, output_sha256: "", output_tail: "" } }
+    let classes: [GateResult; 4] = [
+        GateResult { gate: .Approval, ok: false, summary: "stage design has no approval" },
+        GateResult { gate: .Review, ok: false, summary: review_summary("codex", .Unavailable), details: ["the review agent printed nothing"], checks: [failed.clone()] },
+        GateResult { gate: .Review, ok: false, summary: review_summary("codex", .Escalated), details: [question_detail("Which API?")], checks: [failed.clone()] },
+        GateResult { gate: .Checks, ok: false, summary: "1 of 1 checks fail", checks: [failed.clone()] },
+    ]
+    let out: Vec<OutcomeCase> = []
+    for chosen in 0..16u64 {
+        let gates: Vec<GateResult> = [GateResult { gate: .Scope, ok: true, summary: "1 changed file in scope" }]
+        for i in 0..classes.len {
+            if (chosen >> i) & 1 == 1 { gates.push(classes[i].clone()) }
+        }
+        let record = new_record("x", "a")
+        record.status = .Active
+        record.last_failure = .Some(FailedAttempt { stage: "design", at: "m", tree_hash: "", gates: gates.clone() })
+        out.push(OutcomeCase { gates, record })
+    }
+    out
+}
+
+/// Summaries that end as those about the files of ari do, or nearly so.
+priv fn worded_outcomes() -> Vec<OutcomeCase> {
+    let out: Vec<OutcomeCase> = []
+    for held in ARI_FILES_HELD {
+        for files in [1u64, 2] {
+            let whole = ari_files_held(files, held.1)
+            let unnumbered = whole[1..].clone()
+            for summary in ["x; $whole", "; $whole", "x; 1$whole", whole, " $whole", "x;$whole", "x: $whole", "x; -$whole", "x; $unnumbered", "x;$unnumbered", "x; $whole\n", "x; $whole."] {
+                out.push(OutcomeCase { gates: [GateResult { gate: .Approval, ok: false, summary: summary.clone() }], record: new_record("x", "a") })
+            }
+        }
+    }
+    out
+}
+
+priv fn compare_outcomes(mut r: Recording, dir: str, title: str, cases: [OutcomeCase]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let asked: Vec<std.json.Value> = []
+    let own: Vec<str> = []
+    for one in cases {
+        asked.push(members_json([("gates", gate_results_json(one.gates)), ("record", record_json(one.record)), ("stage", clikit.str_json(one.stage))]))
+        own.push(outcome_forms(one.gates, one.record, one.stage))
     }
     compare_lines(mut r, dir, title, "gate-outcomes", asked, own)?
 }
@@ -91,8 +143,10 @@ test "outcome: gates, stages and waiting tasks are classified as in TypeScript" 
         let t = std.r#test.TempDir.with_prefix("ariadne-outcome")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("gate-outcomes")?
-        compare_outcomes(mut r, t.path(), "thrown", 101, RECORDED_OUTCOMES)?
-        compare_outcomes(mut r, t.path(), LIVE_TITLE, 102, if is_live(r) { live_rounds(LIVE_OUTCOMES) } else { 0 })?
+        compare_outcomes(mut r, t.path(), "mixed", mixed_outcomes())?
+        compare_outcomes(mut r, t.path(), "worded", worded_outcomes())?
+        compare_outcomes(mut r, t.path(), "thrown", thrown_outcomes(101, RECORDED_OUTCOMES))?
+        compare_outcomes(mut r, t.path(), LIVE_TITLE, thrown_outcomes(102, if is_live(r) { live_rounds(LIVE_OUTCOMES) } else { 0 }))?
         close_recording(r)?
     }
 }

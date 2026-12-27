@@ -47,8 +47,8 @@ priv fn regression_courses() -> Vec<RegressionCourse> {
         },
         RegressionCourse {
             name: "kinds",
-            script: "rm -r swap.test.d; echo flat >swap.test.d; rm was.test; mkdir was.test; echo below >was.test/y.test.txt; rm held; mkdir held; echo mine >held/kept.test.txt; mv tests/deep ../moved; ln -s ../../moved tests/deep; mkfifo pipe.test.x; mkdir only.test.d",
-            changed: .Some(["swap.test.d", "was.test/y.test.txt", "held/kept.test.txt", "tests/deep/x.test.txt", "pipe.test.x", "only.test.d", "missing.test.x", "swap.test.d/x.test.txt", ".ari/y.test.txt", "tests/deep"]),
+            script: "rm -r swap.test.d; echo flat >swap.test.d; rm was.test; mkdir was.test; echo below >was.test/y.test.txt; rm held; mkdir -p held/deep; echo mine >held/kept.test.txt; echo new >held/deep/new.test.txt; mv tests/deep ../moved; ln -s ../../moved tests/deep; mkfifo pipe.test.x; mkdir only.test.d",
+            changed: .Some(["held/deep/new.test.txt", "swap.test.d", "was.test/y.test.txt", "held/kept.test.txt", "tests/deep/x.test.txt", "pipe.test.x", "only.test.d", "missing.test.x", "swap.test.d/x.test.txt", ".ari/y.test.txt", "tests/deep"]),
             checks: usual.clone(),
         },
         RegressionCourse {
@@ -204,6 +204,7 @@ test "regression: the checks run on the base commit and on the working tree as i
                 for side in ["typescript", "blood"] { build_fixture(std.path.join(dir, "$side/${course.name}/repo"), "$BASE_FILES${course.script}")? }
             }
             std.sys.Fs.remove(std.path.join(dir, "hooked")) ?? ()
+            for name in ["kept.test.txt", "deep/kept.test.txt"] { put(std.path.join(dir, "outside/$name"), "what the link of the base commit leads to")? }
             for (title, live) in [("courses", false), ("courses of git", true)] {
                 if live && !is_live(r) { continue }
                 let own = courses_of(courses, live)
@@ -216,6 +217,8 @@ test "regression: the checks run on the base commit and on the working tree as i
             }
         }
         assert !exists_at(std.path.join(dir, "hooked"))
+        assert exists_at(std.path.join(dir, "outside/kept.test.txt"))
+        assert !exists_at(std.path.join(dir, "outside/deep/new.test.txt"))
         close_recording(r)?
     }
 }
