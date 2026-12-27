@@ -10,6 +10,7 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `record-race <root> <state> <task> <rounds>` adds one to the attempts of a task under its lock.
 /// - `read <most> [<mark>]` makes the file `<mark>` and tells how many bytes its standard input gave.
 /// - `note` writes the note that its standard input gives, or why there is none.
+/// - `global-notes <root> <text> <rounds>` adds the same note to the knowledge of a project again and again.
 /// - `pipe` tells how a program ends that gets SIGPIPE.
 /// - `terminal` does what only a person at a terminal may do.
 /// - `clean <directory>` holds everything that ari cleans up, and waits.
@@ -30,6 +31,11 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } fails { cliki
             std.sys.Stdio.eprintln("${read_input(std.num.parse_u64(args[1]) ?? 0)?.len()}")
         },
         "note" => std.sys.Stdio.eprintln(note_line(try read_note_stdin())),
+        "global-notes" => {
+            for _ in 0..std.num.parse_u64(args[3]) ?? 0 {
+                provide { LocalWarnings.Once } { let _ = add_global_note(args[1], EntryDraft { kind: .Fact, text: args[2].clone() })? }
+            }
+        },
         "pipe" => std.sys.Stdio.eprintln("${exit_number(run_program(Program { argv: ["sh", "-c", "kill -PIPE $$$$; exit 1"] })?.exit)}"),
         "terminal" => {
             require_terminal("ari example", "remove", "removing")?

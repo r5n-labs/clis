@@ -28,6 +28,12 @@ ok nothing
 ok [{"created":"2026-01-05","id":"local:0123456789ab-2","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Ünïcode ✨ 🎉"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Changed é."}]
 ["activeTextBytes"]
 ok 18
+["requireLocalBudget",["é","🎉"],23]
+refused Exit "The local knowledge would hold 24 bytes of active text, over knowledge.maxBytes (23)" | "Archive local entries with 'ari memory <id> --archive'"
+["requireLocalBudget",["é","🎉"],24]
+ok nothing
+["writeLocalEntry","local:eeeeeeeeeeee","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nNew.\n"]
+ok nothing
 ["withLocks"]
 ok 2
 ["put",".git/ari/local/knowledge/0123456789ab-10.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789ab-10.md\n"]
@@ -55,7 +61,7 @@ ok nothing
 ["put",".git/ari/local/knowledge/ffffffffffff.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nffffffffffff.md\n"]
 ok nothing
 ["localIds"]
-ok ["local:0123456789ab-10","local:0123456789ab-2","local:0123456789ab","local:ffffffffffff"]
+ok ["local:0123456789ab-10","local:0123456789ab-2","local:0123456789ab","local:eeeeeeeeeeee","local:ffffffffffff"]
 ["readLocalEntry","local:0123456789ab"]
 ok {"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Changed é."}
 ["readLocalEntry","local:0123456789ab-2"]
@@ -116,12 +122,8 @@ ok ["local:8991848705ca","local:8991848705ca-2",4]
 ok ["local:8991848705ca","local:8991848705ca-2",4]
 ["requireLocalBudget",["",""],60]
 ok nothing
-["requireLocalBudget",["é","🎉"],45]
-refused Exit "The local knowledge would hold 57 bytes of active text, over knowledge.maxBytes (45)" | "Archive local entries with 'ari memory <id> --archive'"
-["requireLocalBudget",["é","🎉"],46]
-refused Exit "The local knowledge would hold 57 bytes of active text, over knowledge.maxBytes (46)" | "Archive local entries with 'ari memory <id> --archive'"
 ["requireLocalBudget",["",""],0]
-refused Exit "The local knowledge would hold 51 bytes of active text, over knowledge.maxBytes (0)" | "Archive local entries with 'ari memory <id> --archive'"
+refused Exit "The local knowledge would hold 55 bytes of active text, over knowledge.maxBytes (0)" | "Archive local entries with 'ari memory <id> --archive'"
 ["sh","git worktree add -q ../linked-$(basename \"$PWD\"); cd ../linked-$(basename \"$PWD\"); test -f .git"]
 ok nothing
 ["put",".git/ari/local/knowledge/0123456789ac.md","not an entry\n"]
@@ -129,9 +131,17 @@ ok nothing
 ["listLocalKnowledge"]
 refused Exit "Invalid knowledge entry \"local:0123456789ac\": the file must start with a \"---\" line that opens the front matter" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ac.md; local entries are not in git"
 ["readLocalKnowledgeLeniently"]
-ok {"entries":[{"created":"2026-01-05","id":"local:0123456789ab-10","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"0123456789ab-10.md"},{"created":"2026-01-05","id":"local:0123456789ab-2","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Ünïcode ✨ 🎉"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Changed é."},{"created":"2026-01-05","id":"local:ffffffffffff","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"ffffffffffff.md"}],"unreadable":[{"id":"local:0123456789ac","path":"<root>/.git/ari/local/knowledge/0123456789ac.md","problem":"Invalid knowledge entry \"local:0123456789ac\": the file must start with a \"---\" line that opens the front matter","text":"not an entry\n"}]}
+ok {"entries":[{"created":"2026-01-05","id":"local:0123456789ab-10","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"0123456789ab-10.md"},{"created":"2026-01-05","id":"local:0123456789ab-2","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Ünïcode ✨ 🎉"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Changed é."},{"created":"2026-01-05","id":"local:eeeeeeeeeeee","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"New."},{"created":"2026-01-05","id":"local:ffffffffffff","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"ffffffffffff.md"}],"unreadable":[{"id":"local:0123456789ac","path":"<root>/.git/ari/local/knowledge/0123456789ac.md","problem":"Invalid knowledge entry \"local:0123456789ac\": the file must start with a \"---\" line that opens the front matter","text":"not an entry\n"}]}
 ["readLocalEntry","local:0123456789ac"]
 refused Exit "Invalid knowledge entry \"local:0123456789ac\": the file must start with a \"---\" line that opens the front matter" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ac.md; local entries are not in git"
+["sh","mv .git/ari/local/knowledge .git/ari/local/kept; echo x >.git/ari/local/knowledge"]
+ok nothing
+["readLocalEntry","builds-use-bun"]
+ok null
+["readLocalEntry","local:0123456789ab"]
+refused Error "ENOTDIR: not a directory, scandir '<root>/.git/ari/local/knowledge'" | ""
+["sh","rm .git/ari/local/knowledge; mv .git/ari/local/kept .git/ari/local/knowledge"]
+ok nothing
 .git/ari/local/knowledge private directory
 .git/ari/local/knowledge/.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n.md\n"
 .git/ari/local/knowledge/0123456789a.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789a.md\n"
@@ -145,6 +155,7 @@ refused Exit "Invalid knowledge entry \"local:0123456789ac\": the file must star
 .git/ari/local/knowledge/0123456789abc.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789abc.md\n"
 .git/ari/local/knowledge/0123456789ac.md open "not an entry\n"
 .git/ari/local/knowledge/ABCDEFABCDEF.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nABCDEFABCDEF.md\n"
+.git/ari/local/knowledge/eeeeeeeeeeee.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNew.\n"
 .git/ari/local/knowledge/ffffffffffff.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nffffffffffff.md\n"
 .git/ari/local/knowledge/local:0123456789ab.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nlocal:0123456789ab.md\n"
 .git/ari/local/knowledge/x.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nx.md\n"

@@ -1,0 +1,65 @@
+namespace ariadne
+
+/// The member of the journal event of a context that holds the entries in it.
+priv const CONTEXT_IDS_KEY: str = "ids"
+priv const CONTEXT_TOKENS_KEY: str = "tokens"
+
+/// How the context of a task is built.
+@derive(std.Eq, std.Show)
+priv struct ContextOptions {
+    /// The task, or the active one.
+    id: Option<str> = .None
+    /// The most tokens, or `context.budget` of the settings.
+    budget: Option<u64> = .None
+    /// Whether the journal of the task notes which entries were read.
+    journal: bool = true
+    /// Whether the output of failed checks may stand in it.
+    command_output: bool = true
+}
+
+/// `buildContext`: what an agent reads before it works on a task. It names every entry that counts as used
+/// once the task is done, so the journal gets those that are committed, never a local one.
+priv fn build_context(root: str, options: ContextOptions) -> ContextPack needs { Programs, FileMode } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let state = state_directory(root)?
+    let id = if options.id is .Some(given) { given.clone() } else { require_active_id(state)? }
+    let budget = options.budget ?? config.context.budget
+    let task = read_task(root, id, config)?.task
+    let entries = active_entries(root, local_directory(root)?)?
+    let scope = task.contract.scope
+    let area = scope_area(scope, repository_files(root)?)
+    let header = header_section(root, task)?
+    let rules = relevant_rules(area, entries)
+    let query = task_query(task.contract)
+    let candidates = failure_candidates(task.record.last_failure, options.command_output)
+    candidates.append_move(rule_candidates(scope, rules, query))
+    candidates.append_move(note_candidates(task.record.notes))
+    candidates.append_move(knowledge_candidates(area, entries, rules, query))
+    candidates.append_move(journal_candidates(journal_tail(state, id, config.context.journal_tail)?))
+    let pack = assemble_context(id, contract_file(id)?, budget, header, contract_section(task.contract), candidates)
+    if options.journal && !(task.record.status is .Done) { append_journal(state, context_event(pack))? }
+    pack
+}
+
+/// The journal event of `pack`.
+priv fn context_event(pack: ContextPack) -> JournalEvent needs { std.sys.Clock } {
+    let committed: Vec<str> = []
+    for id in pack.knowledge { if !is_local_id(id) { committed.push(id.clone()) } }
+    let detail: Map<str, JournalDetail> = Map.new()
+    detail.insert(CONTEXT_IDS_KEY.clone(), .Texts(committed))
+    detail.insert(CONTEXT_TOKENS_KEY.clone(), .Number(pack.estimated_tokens.to_f64()))
+    JournalEvent { at: iso_now(), type_: .Context, task: pack.task.clone(), detail }
+}
+
+/// The active entries of the repository, then the local ones.
+priv fn active_entries(root: str, local: str) -> Vec<KnowledgeEntry> needs { std.sys.Fs } fails { clikit.Fault } {
+    let entries = list_knowledge(root)?
+    entries.append_move(list_local_knowledge(local)?)
+    entries.retain { entry => entry.status is .Active }
+    entries
+}
+
+priv fn require_active_id(state: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(active) = read_active(state)? else { fail exit_fault("No task is active in this worktree", "Pass a task id: ari context <id>") }
+    active.task
+}

@@ -1,0 +1,158 @@
+namespace ariadne
+
+/// What a new entry says, before it has an id.
+@derive(std.Eq, std.Show)
+priv struct EntryDraft {
+    kind: KnowledgeKind
+    scope: Vec<str> = []
+    text: str
+}
+
+/// Where a new entry comes from.
+@derive(std.Eq, std.Show)
+priv struct EntryOrigin {
+    /// A date, `YYYY-MM-DD`.
+    created: str
+    /// The tasks and files from which it was learnt.
+    sources: Vec<str> = []
+    supersedes: Vec<str> = []
+}
+
+/// How many bytes the active constraints and decisions may hold, and what to do when they would hold more.
+@derive(std.Eq, std.Show)
+priv struct KnowledgeBudget {
+    max_bytes: u64
+    hint: str
+}
+
+priv const KNOWLEDGE_ID_WORDS: u64 = 6
+priv const ISO_DATE_LENGTH: u64 = 10
+priv const KNOWLEDGE_OVER_BUDGET: str = "KnowledgeOverBudget"
+priv const NOTE_DRAFT_HINT: str = "Shorten the text or fix the --kind and --scope values"
+priv const TASK_NOTE_HINT: str = "Keep the rule as a task note with 'ari note \"<text>\"' so a later sleep proposal can promote it, and ask a person to archive a constraint or decision or to raise knowledge.maxBytes in .ari/config.json"
+priv const NO_TASK_HINT: str = "No task is active, so ask a person to archive a constraint or decision or to raise knowledge.maxBytes in .ari/config.json; inside a task, keep the rule as a task note with 'ari note \"<text>\"' so a later sleep proposal can promote it"
+
+/// `readDraft`: an entry that a person or an agent wrote, with a text of at most `limit` bytes.
+priv fn read_draft(kind: Option<view std.json.Value>, scope: Option<view std.json.Value>, text: Option<view std.json.Value>, path: str, limit: u64) -> EntryDraft fails { ValidationError } {
+    let written = js_trimmed(read_non_empty_string(text, "$path.text")?)
+    if written.len() > limit { fail invalid("$path.text is ${written.len()} bytes, but a knowledge entry holds at most $limit") }
+    let known = read_enum(KNOWLEDGE_KINDS, kind, "$path.kind")?
+    EntryDraft { kind: known, scope: read_written_glob_list(scope, "$path.scope")?, text: written }
+}
+
+/// `noteDraft`: `input` as a note may hold it.
+priv fn note_draft(config: AriConfig, input: EntryDraft) -> EntryDraft fails { clikit.Fault } {
+    let (kind, scope, text) = (clikit.str_json(name_of(KNOWLEDGE_KINDS, input.kind)), texts_json(input.scope), clikit.str_json(input.text))
+    with_validation("note", NOTE_DRAFT_HINT, try read_draft(.Some(kind), .Some(scope), .Some(text), "note", config.knowledge.max_entry_bytes))?
+}
+
+/// `entryFrom`: the new entry `id`.
+priv fn entry_from(draft: EntryDraft, id: str, origin: EntryOrigin) -> KnowledgeEntry {
+    KnowledgeEntry {
+        id: id.clone(),
+        kind: draft.kind,
+        scope: draft.scope.clone(),
+        sources: origin.sources.clone(),
+        supersedes: origin.supersedes.clone(),
+        created: origin.created.clone(),
+        text: draft.text.clone(),
+    }
+}
+
+/// `allocateId`: an id for `draft`, which it adds to `taken`.
+priv fn allocate_id(draft: EntryDraft, mut taken: Vec<str>) -> str {
+    let slug = slugify(draft.text, KNOWLEDGE_ID_WORDS)
+    let id = unique_id(if slug.is_empty() { name_of(KNOWLEDGE_KINDS, draft.kind) } else { slug }, taken)
+    taken.push(id.clone())
+    id
+}
+
+/// `archived`: `entry` as it stands once it no longer holds.
+priv fn archived_entry(entry: KnowledgeEntry, superseded_by: Option<str>) -> KnowledgeEntry {
+    let out = entry.clone()
+    out.status = .Archived
+    out.superseded_by = superseded_by.clone()
+    out
+}
+
+/// `isProtected`: whether entries of the kind `kind` are archived only on purpose.
+priv fn is_protected(kind: KnowledgeKind) -> bool {
+    kind is .Constraint || kind is .Decision
+}
+
+/// `isChangeable`: whether ari may change the file of the entry `id`. Agents load some names as
+/// instructions.
+priv fn is_changeable(id: str) -> bool {
+    !INSTRUCTION_IDS.any { name => name == id }
+}
+
+/// `protectedBytes`: what the active constraints and decisions of `entries` hold.
+priv fn protected_bytes(entries: [KnowledgeEntry]) -> u64 {
+    let sum: u64 = 0
+    for entry in entries { if entry.status is .Active && is_protected(entry.kind) { sum += entry.text.len() } }
+    sum
+}
+
+/// `protectedDraftBytes`.
+priv fn protected_draft_bytes(drafts: [EntryDraft]) -> u64 {
+    let sum: u64 = 0
+    for draft in drafts { if is_protected(draft.kind) { sum += draft.text.len() } }
+    sum
+}
+
+/// `keptBytes`: what the active entries hold that no pass of ari may archive.
+priv fn kept_bytes(entries: [KnowledgeEntry]) -> u64 {
+    let sum: u64 = 0
+    for entry in entries { if entry.status is .Active && (is_protected(entry.kind) || !is_changeable(entry.id)) { sum += entry.text.len() } }
+    sum
+}
+
+/// `requireProtectedRoom`: refuses a constraint or a decision for which `budget` has no room once the
+/// entries `retired` are gone. Other kinds are not checked, so no entry is read for them.
+priv fn require_protected_room(root: str, draft: EntryDraft, budget: Option<KnowledgeBudget>, retired: [str]) needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(most) = budget else { return }
+    if !is_protected(draft.kind) { return }
+    let entries = list_knowledge(root)?
+    let kept: Vec<KnowledgeEntry> = []
+    for entry in entries { if !retired.any({ id => id == entry.id }) { kept.push(entry.clone()) } }
+    let total = protected_bytes(kept) + draft.text.len()
+    if total <= most.max_bytes || total <= protected_bytes(entries) { return }
+    fail clikit.fault(KNOWLEDGE_OVER_BUDGET, "Constraints and decisions would hold $total bytes of active text, over knowledge.maxBytes (${most.max_bytes})", most.hint)
+}
+
+/// `budgetFor`: the budget for an entry that comes from the tasks `sources`.
+priv fn budget_for(max_bytes: u64, sources: [str]) -> KnowledgeBudget {
+    KnowledgeBudget { max_bytes, hint: if sources.len > 0 { TASK_NOTE_HINT } else { NO_TASK_HINT } }
+}
+
+/// `dateOf`: the date of the time `at`.
+priv fn date_of(at: str) -> str {
+    utf16_prefix(at, ISO_DATE_LENGTH).clone()
+}
+
+/// `splitGlobList`: the globs of a list with commas, where a comma within brackets belongs to its glob.
+priv fn split_glob_list(value: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let closers: Vec<u32> = []
+    let glob = ""
+    let escaped = false
+    for c in value.chars() {
+        if escaped || c == '\\' {
+            glob.push_scalar(c)
+            escaped = !escaped
+            continue
+        }
+        if c == '[' || c == '{' {
+            closers.push(if c == '[' { ']' } else { '}' })
+        } else if !closers.is_empty() && closers[closers.len() - 1] == c { closers.truncate(closers.len() - 1) }
+        if c == ',' && closers.is_empty() {
+            out.push(js_trimmed(glob))
+            glob = ""
+            continue
+        }
+        glob.push_scalar(c)
+    }
+    out.push(js_trimmed(glob))
+    out.retain { one => !one.is_empty() }
+    out
+}

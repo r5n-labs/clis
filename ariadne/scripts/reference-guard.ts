@@ -3,8 +3,8 @@ import { dirname, join } from "node:path";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
 import { filesUnder } from "./reference-store";
 
-type Step = [name: string, ...args: never[]];
-type Act = (...args: never[]) => unknown;
+export type Step = [name: string, ...args: never[]];
+export type Act = (...args: never[]) => unknown;
 type Text = [text: string, where: string];
 type Refusal = Error & { _tag?: string; hint?: string };
 
@@ -30,7 +30,7 @@ function commandsRun(): string[] {
   return lines.map((line) => `git${line.slice(line.indexOf(LAST_SETTING) + LAST_SETTING.length)}`);
 }
 
-async function acts(root: string): Promise<Record<string, Act>> {
+export async function guardActs(root: string): Promise<Record<string, Act>> {
   const guard = await loadSource("services/privacy-guard.ts");
   const own = await loadSource("services/local-knowledge.ts");
   const { parseEntry } = await loadSource("domain/knowledge.ts");
@@ -108,26 +108,28 @@ async function acts(root: string): Promise<Record<string, Act>> {
   };
 }
 
+export async function takeStep(step: Step, known: Record<string, Act>, lines: string[]): Promise<void> {
+  const { stableStringify } = await loadSource("domain/json.ts");
+  const [name, ...args] = JSON.parse(JSON.stringify(step).replaceAll(PIECE_MARK, "")) as Step;
+  const act = known[name];
+  if (!act) throw new Error(`No step ${name}`);
+  lines.push(JSON.stringify(step));
+  try {
+    const value = await act(...args);
+    lines.push(value === undefined ? "ok nothing" : `ok ${JSON.stringify(JSON.parse(stableStringify(value)))}`);
+  } catch (error) {
+    lines.push(refusal(error));
+  }
+  lines.push(...commandsRun());
+}
+
 export const guardQueries: Record<string, Query> = {
   guard: async () => {
-    const { stableStringify } = await loadSource("domain/json.ts");
     const root = join(process.cwd(), "typescript");
-    const known = await acts(root);
+    const known = await guardActs(root);
     const lines: string[] = [];
     process.stderr.write = (text: string | Uint8Array) => lines.push(`stderr ${JSON.stringify(String(text))}`) > 0;
-    for (const step of JSON.parse(inputFile(0)) as Step[]) {
-      const [name, ...args] = JSON.parse(JSON.stringify(step).replaceAll(PIECE_MARK, "")) as Step;
-      const act = known[name];
-      if (!act) throw new Error(`No step ${name}`);
-      lines.push(JSON.stringify(step));
-      try {
-        const value = await act(...args);
-        lines.push(value === undefined ? "ok nothing" : `ok ${JSON.stringify(JSON.parse(stableStringify(value)))}`);
-      } catch (error) {
-        lines.push(refusal(error));
-      }
-      lines.push(...commandsRun());
-    }
+    for (const step of JSON.parse(inputFile(0)) as Step[]) await takeStep(step, known, lines);
     const left = fs.existsSync(join(root, LOCAL)) ? filesUnder(root, LOCAL) : [];
     return plain([...lines, ...left].join("\n")).replaceAll("<dir>/typescript", "<root>");
   },

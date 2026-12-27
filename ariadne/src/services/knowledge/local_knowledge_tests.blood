@@ -14,22 +14,30 @@ priv fn local_name(name: str) -> str {
     "$LOCAL_PLACE/knowledge/$name"
 }
 
+/// A step that asks whether `texts` fit into `most` bytes together with the active entries.
+priv fn budget_ask(texts: [str], most: u64) -> std.json.Value {
+    js_list([clikit.str_json("requireLocalBudget"), texts_json(texts), count_json(most)])
+}
+
 priv fn local_story() -> Vec<std.json.Value> {
     let story: Vec<std.json.Value> = [
         told(["localDirectory"]), told(["localIds"]), told(["listLocalKnowledge"]), told(["readLocalKnowledgeLeniently"]), told(["activeTextBytes"]), told(["readLocalEntry", "local:0123456789ab"]), told(["localFixHint", "a/b.md"]), told(["localPath", "local:0123456789ab"]),
         told(["writeLocalEntry", "local:0123456789ab", "$ENTRY_HEAD${LOCAL_TEXTS[0]}\n"]), told(["writeLocalEntry", "local:0123456789ab", "${ENTRY_HEAD}Other.\n"]), told(["rewriteLocalEntry", "local:0123456789ab", "---\nkind: gotcha\nstatus: archived\ncreated: \"2026-01-06\"\n---\nChanged é.\n"]),
-        told(["rewriteLocalEntry", "local:0123456789ab-2", "$ENTRY_HEAD${LOCAL_TEXTS[2]}\n"]), told(["listLocalKnowledge"]), told(["activeTextBytes"]), told(["withLocks"]),
+        told(["rewriteLocalEntry", "local:0123456789ab-2", "$ENTRY_HEAD${LOCAL_TEXTS[2]}\n"]), told(["listLocalKnowledge"]), told(["activeTextBytes"]), budget_ask(["é", "🎉"], 23), budget_ask(["é", "🎉"], 24), told(["writeLocalEntry", "local:eeeeeeeeeeee", "${ENTRY_HEAD}New.\n"]), told(["withLocks"]),
     ]
     for name in LOCAL_NAMES { if name != "0123456789ab.md" && name != "0123456789ab-2.md" { story.push(told(["put", local_name(name), "$ENTRY_HEAD$name\n"])) } }
     story.push(told(["localIds"]))
     for id in LOCAL_ASKED { story.push(told(["readLocalEntry", id.clone()])) }
     for text in LOCAL_TEXTS { for taken in [["y", "z"], ["local:0123456789ab", "x"]] { story.push(js_list([clikit.str_json("localIdFor"), clikit.str_json(text), texts_json(taken)])) } }
-    for (texts, most) in [(["", ""], 60u64), (["é", "🎉"], 45), (["é", "🎉"], 46), (["", ""], 0)] { story.push(js_list([clikit.str_json("requireLocalBudget"), texts_json(texts), count_json(most)])) }
+    story.append_move([budget_ask(["", ""], 60), budget_ask(["", ""], 0)])
     story.push(told(["sh", "git worktree add -q ../linked-$$(basename \"$$PWD\"); cd ../linked-$$(basename \"$$PWD\"); test -f .git"]))
     story.push(told(["put", local_name("0123456789ac.md"), "not an entry\n"]))
     story.push(told(["listLocalKnowledge"]))
     story.push(told(["readLocalKnowledgeLeniently"]))
     story.push(told(["readLocalEntry", "local:0123456789ac"]))
+    story.push(told(["sh", "mv $LOCAL_PLACE/knowledge $LOCAL_PLACE/kept; echo x >$LOCAL_PLACE/knowledge"]))
+    for id in ["builds-use-bun", "local:0123456789ab"] { story.push(told(["readLocalEntry", id.clone()])) }
+    story.push(told(["sh", "rm $LOCAL_PLACE/knowledge; mv $LOCAL_PLACE/kept $LOCAL_PLACE/knowledge"]))
     story
 }
 

@@ -1,0 +1,84 @@
+namespace ariadne
+
+priv struct RankDocument {
+    id: str
+    text: str
+}
+
+@derive(std.Eq, std.Show)
+priv struct RankedDocument {
+    id: str
+    score: f64
+}
+
+priv struct IndexedDocument {
+    id: str
+    frequencies: Map<str, u64>
+    length: u64
+}
+
+priv const TERM_SATURATION: f64 = 1.2
+priv const LENGTH_NORMALISATION: f64 = 0.75
+priv const IDF_SMOOTHING: f64 = 0.5
+
+/// `tokenize` of bm25.ts: the words of `text`, which start with a letter or a digit.
+priv fn rank_tokens(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let token = ""
+    for c in js_lower(normalised(text, .Nfc)).chars() {
+        if in_ranges(CLASS_VARIATION_SELECTOR, c) || in_ranges(CLASS_ME, c) { continue }
+        if is_word_character(c) || !token.is_empty() && in_ranges(CLASS_M, c) {
+            token.push_scalar(c)
+            continue
+        }
+        if !token.is_empty() { out.push(token.clone()) }
+        token = ""
+    }
+    if !token.is_empty() { out.push(token) }
+    out
+}
+
+/// `rankBm25`: `documents` from the best to the worst answer to `query`, with those that score the same in
+/// the order of their ids.
+priv fn rank_bm25(query: str, documents: [RankDocument]) -> Vec<RankedDocument> {
+    let terms = unique_sorted(rank_tokens(query))
+    let indexed: Vec<IndexedDocument> = []
+    let total: u64 = 0
+    for document in documents {
+        let one = indexed_document(document)
+        total += one.length
+        indexed.push(one)
+    }
+    let average = if indexed.is_empty() { 0.0 } else { total.to_f64() / indexed.len().to_f64() }
+    let weights: Vec<f64> = []
+    for term in terms { weights.push(inverse_document_frequency(term, indexed)) }
+    let out: Vec<RankedDocument> = []
+    for document in indexed { out.push(RankedDocument { id: document.id.clone(), score: rank_score(document, terms, weights, average) }) }
+    out.sort_by { a, b => if a.score > b.score { .Less } else if a.score < b.score { .Greater } else { utf16_cmp(a.id, b.id) } }
+    out
+}
+
+priv fn indexed_document(document: RankDocument) -> IndexedDocument {
+    let tokens = rank_tokens(document.text)
+    let frequencies: Map<str, u64> = Map.new()
+    for token in tokens { frequencies.insert(token.clone(), (frequencies.get_cloned(token) ?? 0) + 1) }
+    IndexedDocument { id: document.id.clone(), frequencies, length: tokens.len() }
+}
+
+priv fn inverse_document_frequency(term: str, documents: [IndexedDocument]) -> f64 {
+    let containing: u64 = 0
+    for document in documents { if document.frequencies.contains(term) { containing += 1 } }
+    natural_log(1.0 + ((documents.len - containing).to_f64() + IDF_SMOOTHING) / (containing.to_f64() + IDF_SMOOTHING))
+}
+
+/// The operations stand in the order of TypeScript, because each of them rounds.
+priv fn rank_score(document: IndexedDocument, terms: [str], weights: [f64], average: f64) -> f64 {
+    let relative = if average == 0.0 { 1.0 } else { document.length.to_f64() / average }
+    let length_factor = TERM_SATURATION * (1.0 - LENGTH_NORMALISATION + LENGTH_NORMALISATION * relative)
+    let sum: f64 = 0.0
+    for i in 0..terms.len {
+        let frequency = (document.frequencies.get_cloned(terms[i]) ?? 0).to_f64()
+        sum += weights[i] * frequency * (TERM_SATURATION + 1.0) / (frequency + length_factor)
+    }
+    sum
+}

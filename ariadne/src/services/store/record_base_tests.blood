@@ -1,0 +1,27 @@
+namespace ariadne
+
+/// The first test of `record-base.test.ts`, for what stands on a record without its command. The values that
+/// are no hash either are those of `NO_COMMITS`.
+test "record: the base of a task never reaches git as an option that writes a file and hides a change" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-base")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = guarded_project(dir)?
+        let written = std.path.join(dir, "written-by-git")
+        let option = "--output=$written"
+        let file = std.path.join(root, record_file("guarded")?)
+        provide { std.sys.Env.Fixed(guarded_env(dir)?) } {
+            let base = read_task_record(root, "guarded")?.base ?? ""
+            put(std.path.join(root, "AGENTS.md"), "Changed.\n")?
+            assert changed_files_since(root, base)?.contains("AGENTS.md")
+            put(file, read_file(file)?.replace(base, option))?
+            let f = refused(try read_task_record(root, "guarded"))
+            assert f.message == "Invalid task record \"guarded\": base must be a full commit hash or null, got ${js_string(option)}"
+            assert f.hint == "Restore ${record_file("guarded")?} from git; only ari writes it" && is_exit(f)
+            assert exemption_revision(root)? == HEAD_REVISION
+            let _ = read_local_tier(root, .None)?
+            assert !exists_at(written)
+        }
+    }
+}

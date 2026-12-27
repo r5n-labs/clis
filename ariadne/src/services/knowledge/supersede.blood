@@ -1,0 +1,94 @@
+namespace ariadne
+
+/// A note that replaces an entry. What it leaves out comes from that entry.
+@derive(std.Eq, std.Show)
+priv struct SupersedeInput {
+    kind: Option<KnowledgeKind> = .None
+    scope: Option<Vec<str>> = .None
+    text: str
+}
+
+@derive(std.Eq, std.Show)
+priv struct SupersededLink {
+    id: str
+    superseded_by: str
+}
+
+@derive(std.Eq, std.Show)
+priv struct SupersedeResult {
+    entry: KnowledgeEntry
+    superseded: Vec<SupersededLink>
+    /// The id of the entry of the sleep ledger that undoes it.
+    ledger: str
+    warnings: Vec<str>
+}
+
+priv const KNOWLEDGE_PROTECTED: str = "KnowledgeProtected"
+
+/// `supersedeEntry`: writes a new entry and archives the entry `old_id` in favour of it. `force` replaces a
+/// constraint or a decision as well.
+priv fn supersede_entry(root: str, old_id: str, input: SupersedeInput, force: bool) -> SupersedeResult needs { Guard, Store } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let state = state_directory(root)?
+    let at = iso_now()
+    let draft = superseding_draft(config, supersedable(root, old_id, force)?, input)?
+    let sources = active_sources(root, state)?
+    let budget: Option<KnowledgeBudget> = .Some(budget_for(config.knowledge.max_bytes, sources))
+    let guard = entry_guard(root, entry_texts(draft.text, draft.scope, "The entry", "The scope"), .None)?
+    let origin = EntryOrigin { created: date_of(at), sources, supersedes: [old_id.clone()] }
+    with_sleep_lock(state) { =>
+        let (entry, ledger) = with_knowledge_ids_lock(state) { =>
+            with_guard(guard) { =>
+                let old = supersedable(root, old_id, force)?
+                require_protected_room(root, draft, budget, [old_id.clone()])?
+                let created = entry_from(draft, free_entry_id(root, draft)?, origin)
+                let retirements: [Retirement; 1] = [Retirement { after: archived_entry(old, .Some(created.id.clone())), reason: .Merge }]
+                let logged = write_ledger(state, at, LedgerWork {
+                    kind: .Apply,
+                    forced: force,
+                    reason: .Some("ari note --supersedes $old_id"),
+                    archived: planned_retirements(root, retirements)?,
+                    created: planned_creations([Creation { entry: created.clone(), origin: .Merge, replaces: [old_id.clone()] }]),
+                })?
+                carry_out_logged(logged, try {
+                    write_knowledge_entry(root, created)?
+                    commit_retirements(root, retirements)?
+                })?
+                (created, logged.id.clone())
+            }?
+        }?
+        let link = SupersededLink { id: old_id.clone(), superseded_by: entry.id.clone() }
+        SupersedeResult { entry, superseded: [link], warnings: prune_ledger(state, ledger), ledger }
+    }?
+}
+
+/// An id for `draft` that names no file, also when another spelling of it does.
+priv fn free_entry_id(root: str, draft: EntryDraft) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let taken = knowledge_ids(root)?
+    loop {
+        let id = allocate_id(draft, mut taken)
+        if entry_at(knowledge_path(root, id))?.is_none() { return id }
+    }
+}
+
+/// The entry `id` when a note may replace it.
+priv fn supersedable(root: str, id: str, force: bool) -> KnowledgeEntry needs { std.sys.Fs } fails { clikit.Fault } {
+    let entry = require_changeable_entry(root, id)?
+    if entry.status is .Archived {
+        let hint = if active_successor(root, entry)? is .Some(holds) {
+            "It is superseded by \"$holds\"; pass --supersedes $holds to correct the entry that holds now"
+        } else { "Run 'ari memory $id --unarchive' first, or write a plain 'ari note --global' entry" }
+        fail clikit.fault(KNOWLEDGE_ARCHIVED, "Knowledge entry \"$id\" is already archived", hint)
+    }
+    if force || !is_protected(entry.kind) { return entry }
+    let kind = name_of(KNOWLEDGE_KINDS, entry.kind)
+    let hint = "Add --force to the same 'ari note --global --supersedes $id' command if the new entry replaces it on purpose"
+    fail clikit.fault(KNOWLEDGE_PROTECTED, "Knowledge entry \"$id\" is a $kind; $kind entries are superseded only on purpose", hint)
+}
+
+priv fn superseding_draft(config: AriConfig, old: KnowledgeEntry, input: SupersedeInput) -> EntryDraft fails { clikit.Fault } {
+    let scope = if input.scope is .Some(own) { own.clone() } else {
+        with_validation("note", "The scope is inherited from \"${old.id}\"; pass --scope to replace it", try read_written_glob_list(.Some(texts_json(old.scope)), "note.scope"))?
+    }
+    note_draft(config, EntryDraft { kind: input.kind ?? old.kind, scope, text: input.text.clone() })?
+}

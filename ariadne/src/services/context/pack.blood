@@ -1,0 +1,84 @@
+namespace ariadne
+
+@derive(Copy, std.Eq, std.Show)
+priv enum ContextSectionName {
+    Task,
+    Contract,
+    Failure,
+    Rules,
+    Notes,
+    Knowledge,
+    Journal,
+}
+
+priv const CONTEXT_SECTIONS: [(str, ContextSectionName); 7] = [
+    ("task", .Task), ("contract", .Contract), ("failure", .Failure), ("rules", .Rules), ("notes", .Notes), ("knowledge", .Knowledge), ("journal", .Journal),
+]
+
+/// A section of the context of a task as it was built.
+@derive(std.Eq, std.Show)
+priv struct ContextSection {
+    name: ContextSectionName
+    title: str
+    items: u64
+    estimated_tokens: u64
+    text: str
+}
+
+/// How much of a section did not fit, and which entries when the section holds rules.
+@derive(std.Eq, std.Show)
+priv struct ContextOmission {
+    section: ContextSectionName
+    count: u64
+    ids: Option<Vec<str>> = .None
+}
+
+/// What an agent reads before it works on the task `task`.
+@derive(std.Eq, std.Show)
+priv struct ContextPack {
+    task: str
+    /// The most tokens that the pack was to hold.
+    budget: u64
+    estimated_tokens: u64
+    sha256: str
+    /// The entries in the pack, committed and local.
+    knowledge: Vec<str>
+    sections: Vec<ContextSection>
+    omitted: Vec<ContextOmission>
+    text: str
+}
+
+/// What a section is called, and what one and several of its items are.
+priv fn section_labels(name: ContextSectionName) -> (str, str, str) {
+    match name {
+        .Task => ("Task", "task header", "task headers"),
+        .Contract => ("Contract", "contract", "contracts"),
+        .Failure => ("Last failed attempt", "part of the failed attempt", "parts of the failed attempt"),
+        .Rules => ("Constraints and decisions", "constraint or decision entry", "constraint or decision entries"),
+        .Notes => ("Task notes", "task note", "task notes"),
+        .Knowledge => ("Knowledge", "knowledge entry", "knowledge entries"),
+        .Journal => ("Journal tail", "journal event", "journal events"),
+    }
+}
+
+/// `pack` as `ari context --json` writes it.
+priv fn context_pack_json(pack: ContextPack) -> std.json.Value {
+    let sections: Vec<std.json.Value> = []
+    for section in pack.sections {
+        sections.push(js_object([
+            ("estimatedTokens", count_json(section.estimated_tokens)), ("items", count_json(section.items)), ("name", clikit.str_json(name_of(CONTEXT_SECTIONS, section.name))),
+            ("text", clikit.str_json(section.text)), ("title", clikit.str_json(section.title)),
+        ]))
+    }
+    let omitted: Vec<std.json.Value> = []
+    for omission in pack.omitted {
+        let members: Vec<(str, std.json.Value)> = [("count", count_json(omission.count))]
+        if omission.ids is .Some(ids) { members.push(("ids", texts_json(ids))) }
+        members.push(("section", clikit.str_json(name_of(CONTEXT_SECTIONS, omission.section))))
+        omitted.push(js_object(members))
+    }
+    js_object([
+        ("budget", count_json(pack.budget)), ("estimatedTokens", count_json(pack.estimated_tokens)), ("knowledge", texts_json(pack.knowledge)), ("omitted", js_list(omitted)),
+        ("sections", js_list(sections)), ("sha256", clikit.str_json(pack.sha256)), ("task", clikit.str_json(pack.task)), ("text", clikit.str_json(pack.text)),
+    ])
+}

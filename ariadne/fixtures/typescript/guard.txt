@@ -8,6 +8,9 @@ git <rev-parse> <--git-path> <ari> |
 ["readLocalTier"]
 ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[]}
 git <rev-parse> <--git-common-dir> |
+["committedRedaction",null,["ﬁrst see local:0123456789ab, ½"]]
+ok ["ﬁrst see <local id>, ½"]
+git <rev-parse> <--git-common-dir> |
 ["requireCommittable",[["Remember: The staging database answers on db7.corp.internal port 6432","The entry"]]]
 refused PrivateDataRefused "The entry holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
 git <rev-parse> <--git-common-dir> |
@@ -394,6 +397,17 @@ ok ["<local text>","see <local id> at <local text>","token=<redacted token> at ~
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["put",".git/ari/local/knowledge/0123456789ab-2.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nAnother service on db7.corp.internal\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789aa.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\ndb7 corp internal\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789aa-2.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nvpn.corp.internal\n"]
+ok nothing
+["localCopyMessages",[["db7.corp.internal","A"],["SHORT phrase, here","A"],["vpn.corp.internal","A"]]]
+ok ["A repeats the local entry local:0123456789aa; local entries stay in this clone","A repeats a host name from the local entry local:0123456789ab; local entries stay in this clone","A repeats a host name from the local entry local:0123456789ab-2; local entries stay in this clone","A repeats the local entry local:0123456789b2; local entries stay in this clone","A repeats a host name from the local entry local:0123456789aa-2; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["withCommittable",[["Fine.","The entry"],["Harmless.","The scope"]],null,"a.txt"]
 ok "a.txt"
 git <rev-parse> <--git-common-dir> |
@@ -437,12 +451,25 @@ ok []
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["keptCopyMessages",[["cache9.corp.internal","entries[1]"]],[["entries[2]","One cache9.corp.internal"],["entries[10]","Two cache9.corp.internal"]]]
+ok ["entries[1] repeats entries[10], which this proposal keeps local; local entries stay in this clone","entries[1] repeats entries[2], which this proposal keeps local; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["keptCopyMessages",[["cache9.corp.internal","entries[1]"]],[["entries[3]","cache9 corp internal"],["entries[2]","One cache9.corp.internal"]]]
+ok ["entries[1] repeats entries[2], which this proposal keeps local; local entries stay in this clone","entries[1] repeats entries[3], which this proposal keeps local; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["keptCopyMessages",[["x","y"]],[]]
 ok []
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 .git/ari/local/knowledge open directory
+.git/ari/local/knowledge/0123456789aa-2.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nvpn.corp.internal\n"
+.git/ari/local/knowledge/0123456789aa.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\ndb7 corp internal\n"
+.git/ari/local/knowledge/0123456789ab-2.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nAnother service on db7.corp.internal\n"
 .git/ari/local/knowledge/0123456789ab.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nThe staging database answers on db7.corp.internal port 6432\n"
 .git/ari/local/knowledge/0123456789ac.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nThe VPN gateway for staging answers on gate.example.corp.\n"
 .git/ari/local/knowledge/0123456789ad.md open "---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\nThe backup vault rotates its keys every second Tuesday of the month.\n"
@@ -469,6 +496,19 @@ ok nothing
 ok {"paths":[".ari/knowledge/changelog.md","AGENTS.md"],"texts":["---\nkind: fact\ncreated: \"2026-01-05\"\n---\nWrite the changelog entry before you tag a release of any package.\n","# Rules\n\n- Run the whole test suite before you push any change to the main branch.\n"]}
 git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 git <cat-file> <--batch> |
+["keptCopyMessages",[["Run the whole test suite before you push any change to the main branch.","entries[1]"]],[["entries[0]","Remember to run the whole test suite before you push any change to the main branch, as agreed."]]]
+ok ["entries[1] repeats entries[0], which this proposal keeps local; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+["put",".ari/knowledge/plain.txt","The VPN gateway for staging answers on gate.example.corp.\n"]
+ok nothing
+["sh","git add -A; git commit -q --allow-empty -m more; git update-index --add --cacheinfo 160000,$(git rev-parse HEAD),.ari/knowledge/linked.md; git commit -qm linked"]
+ok nothing
+["committedTexts","HEAD"]
+ok {"paths":[".ari/knowledge/changelog.md","AGENTS.md"],"texts":["---\nkind: fact\ncreated: \"2026-01-05\"\n---\nWrite the changelog entry before you tag a release of any package.\n","# Rules\n\n- Run the whole test suite before you push any change to the main branch.\n"]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["sh","rm .ari/knowledge/plain.txt; git add -A; git commit -q --allow-empty -m more"]
+ok nothing
 ["committedTexts","nowhere"]
 ok {"paths":[],"texts":[]}
 git <ls-tree> <-r> <-z> <nowhere> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
@@ -482,6 +522,12 @@ ok nothing
 ok nothing
 ["put",".git/ari/local/knowledge/0123456789ae.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nAsk the platform team before you rotate the deploy keys on a Friday afternoon\n"]
 ok nothing
+["keptCopyMessages",[["Run the whole test suite before you push any change to the main branch.","entries[1]"]],[["entries[0]","Remember to run the whole test suite before you push any change to the main branch, as agreed."]]]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
 ["requireCommittable",[["Run the whole test suite before you push any change to the main branch.","The entry"]]]
 ok nothing
 git <rev-parse> <--git-common-dir> |
@@ -520,10 +566,10 @@ ok nothing
 ["exemptionRevision"]
 ok "HEAD"
 git <rev-parse> <--git-path> <ari> |
-["put",".ari/tasks/guarded.json","{\"approvals\":[],\"attempts\":0,\"base\":\"base\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+["sh","mkdir -p .ari/tasks; printf '{\"approvals\":[],\"attempts\":0,\"base\":\"%s\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}' \"$(git rev-parse base)\" >.ari/tasks/guarded.json"]
 ok nothing
 ["exemptionRevision"]
-ok "base"
+ok "8277efaa76ff245f0d7ee6b0e3fa1fd3b467d76a"
 git <rev-parse> <--git-path> <ari> |
 ["put","AGENTS.md","# Agents\n\n- Ask the platform team before you rotate the deploy keys on a Friday afternoon.\n"]
 ok nothing
@@ -535,7 +581,7 @@ ok nothing
 refused LocalCopyRefused "The note repeats the local entry local:0123456789ae; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ae' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
 git <rev-parse> <--git-common-dir> |
 git <rev-parse> <--git-path> <ari> |
-git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <ls-tree> <-r> <-z> <8277efaa76ff245f0d7ee6b0e3fa1fd3b467d76a> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 git <cat-file> <--batch> |
 ["requireCommittable",[["Remember: Ask the platform team before you rotate the deploy keys on a Friday afternoon","The note"]],"HEAD"]
 ok nothing

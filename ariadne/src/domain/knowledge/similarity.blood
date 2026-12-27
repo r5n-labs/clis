@@ -1,0 +1,70 @@
+namespace ariadne
+
+priv const WORD_BITS: u64 = 64
+
+/// `similarity`: 1 for texts that are equal, 0 for texts that have nothing in common. It counts UTF-16
+/// units, as JavaScript does.
+priv fn similarity(left: str, right: str) -> f64 {
+    let (a, b) = (code_units(left), code_units(right))
+    let longest = std.num.max(a.len(), b.len())
+    if longest == 0 { 1.0 } else { 1.0 - edit_distance(a, b).to_f64() / longest.to_f64() }
+}
+
+priv fn code_units(text: str) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for c in text.chars() {
+        out.push(first_code_unit(c))
+        if c >= SUPPLEMENTARY { out.push(second_code_unit(c)) }
+    }
+    out
+}
+
+/// How many units have to be put in, taken out or replaced to make `b` of `a` (Myers, with 64 rows of the
+/// table in each word).
+priv fn edit_distance(a: [u32], b: [u32]) -> u64 {
+    if a.len == 0 || b.len == 0 { return std.num.max(a.len, b.len) }
+    let blocks = (a.len + WORD_BITS - 1) / WORD_BITS
+    let rows: Map<u32, Vec<u64>> = Map.new()
+    for i in 0..a.len {
+        let bits = rows.get_cloned(a[i]) ?? empty_words(blocks)
+        bits[i / WORD_BITS] |= 1u64 << (i % WORD_BITS)
+        rows.insert(a[i], bits)
+    }
+    let none = empty_words(blocks)
+    let up: Vec<u64> = []
+    for _ in 0..blocks { up.push(std.u64.MAX) }
+    let down = empty_words(blocks)
+    let last = (a.len - 1) % WORD_BITS
+    let distance = a.len
+    for unit in b {
+        let equal = rows.get_view(unit) ?? none
+        let more = true
+        let less = false
+        for k in 0..blocks {
+            let same = equal[k]
+            let vertical = same | down[k]
+            if less { same |= 1 }
+            let horizontal = (std.u64.wrapping_add(same & up[k], up[k]) ^ up[k]) | same
+            let grown = down[k] | ~(horizontal | up[k])
+            let shrunk = up[k] & horizontal
+            let top = if k == blocks - 1 { last } else { WORD_BITS - 1 }
+            let grows = grown >> top & 1 == 1
+            let shrinks = shrunk >> top & 1 == 1
+            grown = grown << 1 | if more { 1u64 } else { 0 }
+            shrunk = shrunk << 1 | if less { 1u64 } else { 0 }
+            up[k] = shrunk | ~(vertical | grown)
+            down[k] = grown & vertical
+            more = grows
+            less = shrinks
+        }
+        if more { distance += 1 }
+        if less { distance -= 1 }
+    }
+    distance
+}
+
+priv fn empty_words(count: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for _ in 0..count { out.push(0) }
+    out
+}

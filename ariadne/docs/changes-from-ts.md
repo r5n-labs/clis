@@ -66,7 +66,6 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | When ari may not look into the directory of the local entries, or into that of the active task and its record, there are none | a failure: `EACCES: permission denied, stat '<path>'` | the guard would take every text for clean, or excuse a copy that was committed during the task |
 | A changed design, contract or knowledge entry whose name is not UTF-8 is not searched | refused: `<path> cannot be searched for private data, because its name is not UTF-8` | ari cannot open it by the name that git gives, and would commit it unread |
 | A symbolic link whose target is not UTF-8 is searched with U+FFFD in its place | a failure that names the link | what is committed is not what was searched |
-| A `base` in the record of a task that starts with `-` is an option of `git ls-tree`: with `--help` the guard fails or finds nothing, depending on the version of git | git never gets it. It counts as a commit that does not exist, so nothing is excused | the record is a committed file, and nothing in it may choose what a git command does |
 | A search never gives up, so there is no such refusal | the refusal starts with the place of the text: `The note: The search for secrets and private data gave up on line 2, ..` | the author has to find it |
 
 ## Hooks
@@ -76,6 +75,12 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | `ari hook constructor <event>` answers `function Object() { [native code] } hooks run only as in-process plugins` with exit 1, and so does every property that a JavaScript object has | `Unknown agent "constructor"` with exit 2 | TypeScript finds the property of the object instead of an agent |
 | `toolArgs`, the JSON text in a payload of Copilot, may be nested as deep as memory allows | more than 128 levels are refused, so the hook denies the command | the limit of Blood's reader; an answer of "no command" would let the command pass unseen |
 | An edit of `/.vol/<device>/<inode>` is judged by the path of the file | it is refused: `ari cannot tell which file <path> is` | no call tells ari the path of an inode, and the file may be one that the project guards |
+
+## Knowledge and context
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A score adds up logarithms of the C library, which are wrong in the last bit for about one number in two thousand, and not for the same ones on macOS and Linux | each logarithm is rounded correctly | the same search gives the same order on every system; no difference in order or score showed in 230,000 generated steps |
 
 ## Configuration
 

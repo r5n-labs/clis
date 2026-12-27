@@ -11,11 +11,13 @@ import { journalQueries } from "./reference-journal";
 import { type Query, query } from "./reference-kit";
 import { lockQueries } from "./reference-locks";
 import { markdownQueries } from "./reference-markdown";
+import { memoryQueries } from "./reference-memory";
 import { noteQueries } from "./reference-note";
 import { patternQueries } from "./reference-patterns";
 import { privacyQueries } from "./reference-privacy";
 import { processQueries } from "./reference-processes";
 import { recordQueries } from "./reference-records";
+import { searchQueries } from "./reference-search";
 import { settingsQueries } from "./reference-settings";
 import { shellQueries } from "./reference-shell";
 import { spellingQueries } from "./reference-spelling";
@@ -39,11 +41,13 @@ const queries: Record<string, Query> = {
   ...journalQueries,
   ...lockQueries,
   ...markdownQueries,
+  ...memoryQueries,
   ...noteQueries,
   ...patternQueries,
   ...privacyQueries,
   ...processQueries,
   ...recordQueries,
+  ...searchQueries,
   ...settingsQueries,
   ...shellQueries,
   ...spellingQueries,

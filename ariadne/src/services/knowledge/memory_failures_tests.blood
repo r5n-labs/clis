@@ -1,0 +1,180 @@
+namespace ariadne
+
+priv const WRITERS: u64 = 4
+priv const NOTES_OF_A_WRITER: u64 = 5
+
+/// A project whose knowledge holds the fact `old` and nothing else. `dir` is the home of its user.
+priv struct MemoryFixture {
+    root: str
+    local: str
+    knowledge: str
+    ledger: str
+    sleep_lock: str
+}
+
+priv fn memory_fixture(dir: str) -> MemoryFixture needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+    let root = std.path.join(dir, "root")
+    build_fixture(root, "git init -q; git commit -q --allow-empty -m first; mkdir -p .ari/knowledge .git/ari/locks; echo '{}' >.ari/config.json")?
+    let f = MemoryFixture { root: root.clone(), local: "$root/.git/ari/local", knowledge: "$root/.ari/knowledge", ledger: "$root/.git/ari/sleep", sleep_lock: "$root/.git/ari/locks/sleep.ledger.lock" }
+    put_entry(f, KnowledgeEntry { id: "old", kind: .Fact, created: ENTRY_DATE, text: "Builds use npm." })?
+    f
+}
+
+priv fn put_entry(f: MemoryFixture, entry: KnowledgeEntry) needs { std.sys.Fs } fails { std.sys.IoError } {
+    put("${f.knowledge}/${entry.id}.md", serialise_entry(entry))?
+}
+
+priv fn entry_text(f: MemoryFixture, id: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    read_file("${f.knowledge}/$id.md")?
+}
+
+/// Moves the file `from` to `to` and gives the lock `lock` back while ari waits for it: what another process
+/// does between two looks.
+priv struct Meanwhile {
+    lock: str
+    from: str
+    to: str
+}
+
+priv layer Interrupts.Beside(other: Meanwhile): Interrupts needs { std.sys.Fs } {
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        if limit_ns == LOCK_POLL_MS * NS_PER_MS && exists_at(other.from) {
+            std.sys.Fs.rename(other.from, other.to) ?? ()
+            std.sys.Fs.remove(other.lock) ?? ()
+        }
+        .None
+    }
+    fn hears_signals() -> bool { false }
+}
+
+test "memory: who waits for the sleep lock changes nothing while it stays held" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-memory")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = provide { Interrupts.Unheard } { memory_fixture(dir)? }
+            put(f.sleep_lock, provide { Interrupts.Unheard } { lock_owner()? })?
+            let before = watched_files(f.root)?
+            provide { std.sys.Clock.Test } {
+                provide { Interrupts.OnlyLocks } {
+                    let asks = [refused(try archive_knowledge(f.root, f.local, "old", ArchiveOptions {})), refused(try supersede_entry(f.root, "old", SupersedeInput { text: NEW_TEXT }, false))]
+                    for f in asks { assert f.message == "Another ari process is still changing the sleep ledger" }
+                }
+            }
+            assert watched_files(f.root)? == before
+        }
+    }
+}
+
+test "memory: an entry is read again under the lock, so what another process did meanwhile counts" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-memory")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = provide { Interrupts.Unheard } { memory_fixture(dir)? }
+            let owner = provide { Interrupts.Unheard } { lock_owner()? }
+            let changed = "$dir/changed.md"
+            let next = KnowledgeEntry { id: "next", kind: .Fact, created: ENTRY_DATE, text: "Builds use Bun." }
+            put_entry(f, next)?
+            for id in ["old", "next"] {
+                put(f.sleep_lock, owner)?
+                put(changed, serialise_entry(archived_entry(KnowledgeEntry { id: id.clone(), kind: .Fact, created: ENTRY_DATE, text: "Changed meanwhile." }, .None)))?
+                provide { Interrupts.Beside(Meanwhile { lock: f.sleep_lock.clone(), from: changed.clone(), to: "${f.knowledge}/$id.md" }) } {
+                    let refusal = if id == "old" { refused(try supersede_entry(f.root, "old", SupersedeInput { text: NEW_TEXT }, false)) } else {
+                        put_entry(f, KnowledgeEntry { id: "old", kind: .Fact, created: ENTRY_DATE, text: "Builds use npm." })?
+                        refused(try archive_knowledge(f.root, f.local, "old", ArchiveOptions { superseded_by: .Some("next") }))
+                    }
+                    assert refusal.tag == KNOWLEDGE_ARCHIVED
+                    assert refusal.message == (if id == "old" { "Knowledge entry \"old\" is already archived" } else { "Knowledge entry \"next\" is archived, so it cannot supersede \"old\"" })
+                }
+                assert !exists_at(changed) && entry_text(f, id)?.contains("Changed meanwhile.")
+            }
+            assert !exists_at(f.ledger) && names_in(f.knowledge)? == ["next.md", "old.md"]
+            put(f.sleep_lock, owner)?
+            put(changed, serialise_entry(KnowledgeEntry { id: "old", kind: .Fact, created: ENTRY_DATE, text: "Changed meanwhile." }))?
+            provide { Interrupts.Beside(Meanwhile { lock: f.sleep_lock.clone(), from: changed.clone(), to: "${f.knowledge}/old.md" }) } {
+                assert archive_knowledge(f.root, f.local, "old", ArchiveOptions {})?.text == "Changed meanwhile."
+            }
+        }
+    }
+}
+
+test "memory: writers at the same time keep every note under a name of its own" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-memory")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let f = provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } { memory_fixture(dir)? }
+        let vars: [(str, Option<str>); 2] = [("HOME", .Some(dir.clone())), ("GIT_CONFIG_NOSYSTEM", .Some("1"))]
+        for i in 0..WRITERS { start_background(dir, "writer$i", [lock_program(.Blood)?, "global-notes", f.root.clone(), "Same words", "$NOTES_OF_A_WRITER"], vars)? }
+        for i in 0..WRITERS { assert background_exit(dir, "writer$i")? == 0 }
+        let expected: Vec<str> = ["old", "same-words"]
+        for i in 2..WRITERS * NOTES_OF_A_WRITER + 1 { expected.push("same-words-$i") }
+        assert unique_sorted(knowledge_ids(f.root)?) == unique_sorted(expected)
+    }
+}
+
+test "memory: a new entry never takes the file of another spelling of its name" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-memory")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = memory_fixture(dir)?
+            let other = "${f.knowledge}/Builds-Use-Bun-Not-Npm.md"
+            put(other, NO_ENTRY)?
+            let same_file = exists_at("${f.knowledge}/builds-use-bun-not-npm.md")
+            let made = supersede_entry(f.root, "old", SupersedeInput { text: NEW_TEXT }, false)?
+            assert made.entry.id == (if same_file { "builds-use-bun-not-npm-2" } else { "builds-use-bun-not-npm" })
+            assert read_file(other)? == NO_ENTRY && parse_entry(made.entry.id, entry_text(f, made.entry.id)?)?.text == NEW_TEXT
+            assert parse_entry("old", entry_text(f, "old")?)?.superseded_by == .Some(made.entry.id.clone())
+            let next = "${f.knowledge}/Same-Words.md"
+            put(next, NO_ENTRY)?
+            let noted = try add_global_note(f.root, EntryDraft { kind: .Fact, text: "Same words" })
+            assert if same_file { refused(noted).message.contains("already exists") } else { noted?.id == "same-words" }
+            assert read_file(next)? == NO_ENTRY
+        }
+    }
+}
+
+test "memory: a change that stops half way says how to take it back, and a write that fails is told" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-memory")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = memory_fixture(dir)?
+            let old = entry_text(f, "old")?
+            close_place(f.knowledge, "555")?
+            let stopped = refused(try supersede_entry(f.root, "old", SupersedeInput { text: NEW_TEXT }, false))
+            assert refused(try add_global_note(f.root, EntryDraft { kind: .Fact, text: "x" })).message.starts_with("EACCES: permission denied, ")
+            assert refused(try archive_knowledge(f.root, f.local, "old", ArchiveOptions {})).message.starts_with("EACCES: permission denied, ")
+            close_place(f.knowledge, "755")?
+            let ledgers = names_in(f.ledger)?
+            assert ledgers.len() == 1
+            let id = base_name(ledgers[0], ENTRY_EXTENSION)
+            assert stopped.tag == SLEEP_INTERRUPTED && stopped.causes.len() == 1 && stopped.causes[0].starts_with("EACCES: permission denied, ")
+            assert stopped.message == "Sleep ledger entry $id stopped half way: ${stopped.causes[0]}"
+            assert stopped.hint == "Run 'ari memory --sleep --undo $id' to reverse what it changed, then run the command again"
+            assert names_in(f.knowledge)? == ["old.md"] && entry_text(f, "old")? == old
+            close_place(f.ledger, "000")?
+            assert refused(try supersede_entry(f.root, "old", SupersedeInput { text: NEW_TEXT }, false)).message.starts_with("EACCES: permission denied, ")
+            close_place(f.ledger, "700")?
+            assert names_in(f.knowledge)? == ["old.md"] && names_in(f.ledger)? == ledgers && entry_text(f, "old")? == old
+            assert names_in("${f.root}/.git/ari/locks")?.is_empty()
+        }
+    }
+}
+
+test "memory: a signal during the work of a ledger entry stays a signal" {
+    provide { std.sys.Host, Interrupts.Live } {
+        signal_self(std.os.SIGTERM)
+        let heard = refused(try pause(60_000))
+        let entry = LedgerEntry { id: "20260105T100000000Z", at: FIRST_TIME, work: LedgerWork { kind: .Apply } }
+        let ended = refused(try carry_out_logged(entry, .Err(heard.clone())))
+        assert is_interruption(ended) && ended.code == heard.code
+    }
+}
