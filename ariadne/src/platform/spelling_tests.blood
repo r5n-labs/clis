@@ -5,15 +5,16 @@ priv const COMPOSED_NAME: str = "caf\u{e9}.txt"
 priv const DECOMPOSED_NAME: str = "cafe\u{301}.txt"
 
 /// Directories, links, two names of one file, a repository and a worktree of it.
-priv const SPELLED_FIXTURE: str = "mkdir -p Src/Deep Pair Exact; echo a >Src/Deep/A.txt; echo e >Src/caf\u{e9}.txt; echo p >Pair/One.txt; ln Pair/One.txt Pair/Two.txt; ln -s src/DEEP Link; ln -s src/none/X Dangling; mkdir Repo; cd Repo; git init -q; echo a >a.txt; git add -A; git commit -qm base; git worktree add -q ../Tree -b tree; cd ../Tree; sed 's|/Repo/|/repo/|' .git >pointer; cat pointer >.git; rm pointer"
+priv const SPELLED_FIXTURE: str = "mkdir -p Src/Deep Pair Exact; echo a >Src/Deep/A.txt; echo e >Src/caf\u{e9}.txt; echo s >Src/\u{3c2}b; echo i >Src/I.txt; echo d >Src/\u{131}.txt; echo p >Pair/One.txt; ln Pair/One.txt Pair/Two.txt; ln -s src/DEEP Link; ln -s src/none/X Dangling; mkdir Repo; cd Repo; git init -q; echo a >a.txt; git add -A; git commit -qm base; git worktree add -q ../Tree -b tree; cd ../Tree; sed 's|/Repo/|/repo/|' .git >pointer; cat pointer >.git; rm pointer"
 
 /// Questions about names in another case.
-priv const CASE_QUESTIONS: [(str, str); 33] = [
+priv const CASE_QUESTIONS: [(str, str); 37] = [
     ("real", "Src/Deep/A.txt"), ("real", "src/deep/a.TXT"), ("real", "SRC"), ("real", "src/"), ("real", "src/missing"), ("canonical", "src/missing/X"), ("canonical", "SRC/deep/new.txt"),
     ("real", "SRC/deep/../DEEP/a.txt"), ("canonical", "SRC/../src/deep/x"), ("real", "missing/../src"), ("real", "Link/a.txt"), ("real", "link"), ("canonical", "link/new.txt"), ("canonical", "Dangling"),
     ("canonical", "dangling/y"), ("real", "Pair/One.txt"), ("real", "Pair/Two.txt"), ("real", "pair/two.TXT"), ("real", "PAIR/ONE.txt"), ("repository", "Repo"), ("repository", "repo"), ("repository", "REPO"),
     ("repository", "Tree"), ("repository", "tree"), ("real", "tree/A.txt"), ("canonical", "repo/.GIT/x"), ("real", "/"), ("real", "Link/../Pair/One.txt"), ("real", "link/../A.txt"),
     ("real", "missing/../none"), ("canonical", "link/../new.txt"), ("real", "Src/Deep/A.txt/.."), ("real", "Src/Deep/A.txt/"),
+    ("real", "Src/\u{3c3}b"), ("real", "Src/\u{3a3}B"), ("real", "Src/i.txt"), ("real", "src/\u{131}.TXT"),
 ]
 
 /// Answers `questions` under `dir` as the query `spellings` does.
@@ -71,7 +72,13 @@ test "path: two names that differ in case alone stay two files where the file sy
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         put("$dir/Src/name.txt", "lower")?
-        if ignores_case(dir) { return }
+        if ignores_case(dir) {
+            put("$dir/Src/AI", "two names that only the folding of ari takes for one")?
+            if exists_at("$dir/Src/A\u{131}") { return }
+            std.sys.Fs.link_os(std.path.OsPath.from_str("$dir/Src/AI"), std.path.OsPath.from_str("$dir/Src/A\u{131}"))?
+            assert real_path("$dir/src/ai")? == "$dir/Src/ai"
+            return
+        }
         put("$dir/Src/NAME.txt", "upper")?
         put("$dir/src/name.txt", "other")?
         std.sys.Fs.link_os(std.path.OsPath.from_str("$dir/Src/name.txt"), std.path.OsPath.from_str("$dir/Src/Name.txt"))?
@@ -86,8 +93,9 @@ test "path: a file is found under its stored name, however its accents are given
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         put("$dir/Src/$COMPOSED_NAME", "e")?
+        put("$dir/Src/\u{ac00}", "a name without a letter of ASCII")?
         if exists_at("$dir/Src/$DECOMPOSED_NAME") {
-            assert_same_spellings("spellings-any-form", dir, [("real", "Src/$DECOMPOSED_NAME"), ("real", "Src/$COMPOSED_NAME"), ("canonical", "Src/$DECOMPOSED_NAME/x")])?
+            assert_same_spellings("spellings-any-form", dir, [("real", "Src/$DECOMPOSED_NAME"), ("real", "Src/$COMPOSED_NAME"), ("canonical", "Src/$DECOMPOSED_NAME/x"), ("real", "Src/\u{1100}\u{1161}")])?
             return
         }
         put("$dir/Src/$DECOMPOSED_NAME", "two")?
@@ -106,6 +114,8 @@ test "path: a file on the data volume of macOS has its short path" {
             return
         }
         assert_same_spellings("spellings-data-volume", dir, [("real", "$DATA_VOLUME<dir>/Src/a.txt"), ("canonical", "$DATA_VOLUME<dir>/Src/new.txt"), ("real", DATA_VOLUME), ("canonical", "$DATA_VOLUME/no-such-directory/x")])?
+        let other = "$DATA_VOLUME/System"
+        if exists_at(other) && !is_same_file(other, "/System") { assert_same_spellings("spellings-own-directory", dir, [("real", other.clone()), ("canonical", "$other/no-such-file")])? }
     }
 }
 

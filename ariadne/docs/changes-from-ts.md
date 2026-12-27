@@ -47,8 +47,9 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | Without `HOME`, the home comes from the account by a call of the system | from the program that knows the accounts (`id -P` or `getent`), and a failure `Ari cannot tell the home directory of this user` when it is missing | Blood has no such call; the directory is the same |
 | `Cannot edit JSON`: a text that is not JSON gives the words of the parser alone, and one with something behind its value is changed | `Cannot edit JSON: <words of the parser>` for both | ari reads the text before it changes it, so neither happens in a command; a file that is no JSON must not be written |
 | A line of the journal, a record in an earlier commit or a state file such as the receipts of an installation may hold half a surrogate pair | it is read with U+FFFD in its place | such a file is no JSON for a strict reader, and ari would count or undo less without a word |
-| On macOS, a path in another case or another normal form gets the stored spelling from the system, also below a directory that may be entered but not listed | ari looks the name up in the listing of its directory, so below such a directory it keeps the spelling that was given | Blood has no call that names an open file |
+| On macOS, a path in another case or another normal form gets the stored spelling from the system, also below a directory that may be entered but not listed | ari looks the name up in the listing of its directory, so below such a directory it keeps the spelling that was given, and also for a file with two names in one directory that differ only in letters such as `I` and `ı` | Blood has no call that names an open file |
 | On macOS, `/.vol/<device>/<inode>` becomes the path of the file | it stays as it is | no call tells ari the path of an inode |
+| A settings file, `AGENTS.md` or the configuration may hold bytes that are not UTF-8; an installation or a removal writes U+FFFD over them | the file is refused and stays as it is: `<file> is not UTF-8 text` | the file belongs to the user, and what stood there would be lost |
 
 ## Agents and runs
 
@@ -101,6 +102,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | `ari hook constructor <event>` answers `function Object() { [native code] } hooks run only as in-process plugins` with exit 1, and so does every property that a JavaScript object has | `Unknown agent "constructor"` with exit 2 | TypeScript finds the property of the object instead of an agent |
 | `toolArgs`, the JSON text in a payload of Copilot, may be nested as deep as memory allows | more than 128 levels are refused, so the hook denies the command | the limit of Blood's reader; an answer of "no command" would let the command pass unseen |
 | An edit of `/.vol/<device>/<inode>` is judged by the path of the file | it is refused: `ari cannot tell which file <path> is` | no call tells ari the path of an inode, and the file may be one that the project guards |
+| A setting `-0` is not the `0` that a receipt records, so it stays when ari takes its settings out | they are the same number, so it goes | JSON that ari writes has no `-0`; ari records only `false` today, so no file of it is concerned |
 
 ## Knowledge and context
 

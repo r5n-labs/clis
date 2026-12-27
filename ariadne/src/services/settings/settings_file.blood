@@ -10,13 +10,16 @@ pub enum InstallAction { Created, Updated, Unchanged, Removed }
 
 pub const INSTALL_ACTIONS: [(str, InstallAction); 4] = [("created", .Created), ("updated", .Updated), ("unchanged", .Unchanged), ("removed", .Removed)]
 
-/// `settingsText`: the text of the settings file `file` of `root`, or `.None` when there is none.
+/// `settingsText`: the text of the settings file `file` of `root`, or `.None` when there is none. Bytes that are
+/// not UTF-8 are refused: a text with U+FFFD in their place would be written back over them.
 priv fn settings_text(root: str, file: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let path = join_path(root, file)
     if !exists_at(path) { return .None }
     let regular = target_at(path)? is .Some(s) && s.kind is .File
     if !regular { fail exit_fault("$file is not a regular file", "Replace $file with a regular file, then run the command again") }
-    .Some(read_file(path)?)
+    let decoded = try std.text.from_utf8(read_bytes(path)?)
+    let .Ok(text) = decoded else { fail exit_fault("$file is not UTF-8 text", "Save $file as UTF-8, then run the command again") }
+    .Some(text)
 }
 
 /// `parseJsonObject`: the object in `text`, which may hold comments; `file` names it to the user.

@@ -1,0 +1,42 @@
+namespace ariadne
+
+/// `InstallScope`: for whom ari installs something.
+@derive(Copy, std.Eq, std.Show)
+priv enum InstallScope {
+    Project,
+    User,
+}
+
+priv const INSTALL_SCOPES: [(str, InstallScope); 2] = [("project", .Project), ("user", .User)]
+
+/// `ScopeBase`: the directory below which an installation writes, and the one with its receipts.
+@derive(std.Eq, std.Show)
+priv struct ScopeBase {
+    scope: InstallScope
+    base: str
+    receipts: str
+}
+
+/// `requireScope`: the scope that the option `--scope` names; a project without one.
+priv fn require_scope(value: Option<str>) -> InstallScope fails { clikit.Fault } {
+    let given = value ?? "project"
+    let names: Vec<str> = []
+    for (name, scope) in INSTALL_SCOPES {
+        if name == given { return scope }
+        names.push(name.clone())
+    }
+    fail clikit.usage_error("Unknown scope \"$given\"", "Choose one of: ${std.text.join(names, ", ")}")
+}
+
+/// `scopeBase`: the places for `scope`, in the repository that holds `cwd` or in the home of the user.
+priv fn scope_base(scope: InstallScope, cwd: str) -> ScopeBase needs { UserPlaces } fails { clikit.Fault } {
+    if scope == .User { return ScopeBase { scope, base: user_home()?, receipts: user_receipts()? } }
+    let root = repository_root(cwd)?
+    let receipts = state_directory(root)?
+    ScopeBase { scope, base: root, receipts }
+}
+
+/// `displayPath`: `file` as a message shows it.
+priv fn display_path(scope: InstallScope, file: str) -> str {
+    if scope == .User { "~/$file" } else { file.clone() }
+}

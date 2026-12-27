@@ -1,0 +1,62 @@
+namespace ariadne
+
+priv const RECORDED_KEYS_CASES: u64 = 120
+priv const LIVE_KEYS_CASES: u64 = 20_000
+priv const RECORDED_SETTINGS: str = "{\"autoMemoryEnabled\":false,\"b\":[1,{\"c\":null},[]],\"o\":{\"x\":1,\"y\":{\"z\":\"é\"}},\"0\":0}"
+/// Settings beside `RECORDED_SETTINGS`: the same in another order, and ones that come close to it.
+priv const CLOSE_SETTINGS: [str; 12] = [
+    "{}", "{\"o\":{\"y\":{\"z\":\"é\"},\"x\":1},\"0\":0,\"b\":[1,{\"c\":null},[]],\"autoMemoryEnabled\":false}", "{\"o\":{\"x\":1}}", "{\"o\":{\"x\":1,\"y\":{\"z\":\"é\"},\"more\":1}}", "{\"o\":{\"x\":1,\"z\":{\"z\":\"é\"}}}",
+    "{\"b\":[1,{\"c\":null}]}", "{\"b\":[1,{\"c\":null},[],[]]}", "{\"b\":[1,[],{\"c\":null}]}", "{\"b\":{\"0\":1,\"1\":{\"c\":null},\"2\":[]}}", "{\"autoMemoryEnabled\":0,\"0\":false}", "{\"autoMemoryEnabled\":null,\"0\":\"0\"}",
+    "{\"b\":[1,{\"c\":null},{}],\"o\":[]}",
+]
+
+/// What becomes of the settings `settings` and of `recorded`, as the query `recorded-keys` tells it.
+priv fn recorded_keys_line(settings: std.json.Value, recorded: std.json.Value) -> str {
+    let keys = json_members(recorded)
+    let actions: Vec<str> = []
+    for change in planned_keys(keys, .Some("{}"), settings) { actions.push(name_of(KEY_ACTIONS, change.action)) }
+    compact_json(js_list([without_recorded_keys(settings, keys), js_object(missing_keys(keys, settings)), changes_json(planned_keys(keys, .None, settings)), texts_json(actions)]))
+}
+
+/// Pairs of settings and of what ari recorded: `count` times one of both changed at random.
+priv fn thrown_key_pairs(seed: u64, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let g = std.rand.seeded(seed)
+    let recorded = parse_js(RECORDED_SETTINGS)?
+    let out: Vec<std.json.Value> = []
+    while out.len() < count {
+        let changed = mangled(mut g, recorded, EDIT_POOL, EDIT_NAMES)?
+        if !(changed is .Object { .. }) { continue }
+        out.push(js_list(if g.below(3) == 0 { [recorded.clone(), changed] } else { [changed, recorded.clone()] }))
+    }
+    out
+}
+
+priv fn recorded_keys_lines(pairs: [std.json.Value]) -> Vec<str> {
+    let out: Vec<str> = []
+    for pair in pairs {
+        let both = items_of(pair)
+        out.push(recorded_keys_line(both[0], both[1]))
+    }
+    out
+}
+
+test "managed: only a setting that still has the value which ari gave it is taken out, as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("recorded-keys")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-recorded-keys")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let pairs: Vec<std.json.Value> = []
+        for settings in CLOSE_SETTINGS { pairs.push(js_list([parse_js(settings)?, parse_js(RECORDED_SETTINGS)?])) }
+        for pair in thrown_key_pairs(81, RECORDED_KEYS_CASES)? { pairs.push(pair.clone()) }
+        let shown: Vec<str> = []
+        for pair in pairs { shown.push(compact_json(pair)) }
+        assert_same_lines("pairs", shown, answer(mut r, "pairs", t.path(), "recorded-keys", [given_json(t.path(), js_list(pairs.clone()))?])?, recorded_keys_lines(pairs))
+        if is_live(r) {
+            let more = thrown_key_pairs(82, live_rounds(LIVE_KEYS_CASES))?
+            let texts: Vec<str> = []
+            for pair in more { texts.push(compact_json(pair)) }
+            assert_same_lines("more pairs", texts, reference_text(r, t.path(), "recorded-keys", [given_json(t.path(), js_list(more.clone()))?])?, recorded_keys_lines(more))
+        }
+        close_recording(r)?
+    }
+}

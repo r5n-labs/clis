@@ -1,0 +1,98 @@
+namespace ariadne
+
+priv const RECORDED_BLOCKS: u64 = 120
+priv const LIVE_BLOCKS: u64 = 20_000
+priv const BLOCK_PIECES: [str; 28] = [
+    "<!-- ari:begin -->", "<!-- ari:end -->", "<!-- ari:begin -->\n", "<!-- ari:end -->\n", "\n", "\n", "\r\n", "\r", " ", "   ", "    ", "\t", "```", "```\n", "````", "~~~", "~~~\n", "~~~~", "`", "~", "text", "é😀",
+    "<!-- ari:begin -->x", "<!-- ari:BEGIN -->", "\u{a0}", "\u{2028}", "\u{feff}", "```js\n",
+]
+/// A configuration, the pack and the setup that a person chose for it.
+priv const CONFIG_CHANGES: [(str, str, str); 20] = [
+    ("", "", ""),
+    ("", "basic", ""),
+    ("", "strict", ""),
+    ("", "", "[\"bun\",\"install\"]"),
+    ("", "strict", "[]"),
+    ("{}", "", ""),
+    ("{}", "basic", ""),
+    ("{ // mine\n  \"pack\": \"strict\", // chosen\n  \"requireTask\": true\n}\n", "basic", "[\"make\"]"),
+    ("{ // mine\n  \"pack\": \"strict\", // chosen\n  \"requireTask\": true\n}\n", "strict", ""),
+    ("{\r\n\t\"run\": { \"retries\": 1, \"setup\": [[\"make\"]] }\r\n}", "", "[\"make\"]"),
+    ("{\r\n\t\"run\": { \"retries\": 1, \"setup\": [[\"make\"], [\"test\"]] }\r\n}", "", "[\"make\"]"),
+    ("{\"run\":{}}", "", "[\"\"]"),
+    ("{\"run\":{}}", "", "[\"a\",\"b\"]"),
+    ("{\"run\":7}", "strict", ""),
+    ("{\"pack\":\"\"}", "strict", ""),
+    ("{\"unknown\":1}", "strict", ""),
+    ("{}", "no pack", ""),
+    ("{}", "../up", "[\"x\"]"),
+    ("[]", "strict", ""),
+    ("no json", "strict", ""),
+]
+
+priv fn block_line(text: Option<str>) -> str {
+    let made = try agents_block_text(text)
+    match made {
+        .Ok(block) => "ok ${js_string(block)}",
+        .Err(f) => fault_line(.Err(f.clone())),
+    }
+}
+
+/// `text` as one of the inputs of a query: null for an empty one.
+priv fn chosen_text(text: str) -> Option<str> {
+    if text.is_empty() { .None } else { .Some(text.clone()) }
+}
+
+priv fn changed_config_line(text: str, pack: str, setup: str) -> str fails { std.json.Bad } {
+    let words: Option<Vec<str>> = if setup.is_empty() { .None } else { given_words([parse_js(setup)?], 0) }
+    let made = try config_text(chosen_text(text), chosen_text(pack), words)
+    without_reasons(match made {
+        .Ok(next) => "ok ${js_string(next)}",
+        .Err(f) => thrown_line(.Err(f.clone())),
+    })
+}
+
+test "agents-md: the block is put into AGENTS.md as in TypeScript, and the text around it stays" {
+    provide { std.sys.Host } {
+        let r = recording("agents-blocks")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-agents-blocks")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let block = agents_block_text(.None)?
+        let texts: Vec<str> = ["", "# Rules", "# Rules\n", "# Rules\r\n", "# Rules\r\n\r\ntext", block.clone(), "# Rules\n\n$block\n## Footer\n", "$block$block", "```\n$block```\n", "```\n$block", "```a`b\n$block```\n", "~~~a`b\n$block~~~\n", "```\r\n$block```\r\ntext\r\n"]
+        for text in thrown_texts(71, RECORDED_BLOCKS, BLOCK_PIECES, 12) { texts.push(text.clone()) }
+        let lines: Vec<str> = [block_line(.None)]
+        let asked: Vec<std.json.Value> = [.Null]
+        for text in texts {
+            lines.push(block_line(.Some(text.clone())))
+            asked.push(clikit.str_json(text))
+        }
+        let shown: Vec<str> = ["nothing"]
+        for text in texts { shown.push(text.clone()) }
+        assert_same_lines("blocks", shown, answer(mut r, "blocks", t.path(), "agents-blocks", [given_json(t.path(), js_list(asked))?])?, lines)
+        if is_live(r) {
+            let more = thrown_texts(72, live_rounds(LIVE_BLOCKS), BLOCK_PIECES, 14)
+            let mine: Vec<str> = []
+            for text in more { mine.push(block_line(.Some(text.clone()))) }
+            assert_same_lines("more blocks", more, reference_text(r, t.path(), "agents-blocks", [given_json(t.path(), texts_json(more))?])?, mine)
+        }
+        close_recording(r)?
+    }
+}
+
+test "agents-md: the configuration gets the pack and the setup of runs as in TypeScript, and keeps the rest" {
+    provide { std.sys.Host } {
+        let r = recording("config-texts")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-config-texts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let asked: Vec<std.json.Value> = []
+        let shown: Vec<str> = []
+        let lines: Vec<str> = []
+        for (text, pack, setup) in CONFIG_CHANGES {
+            asked.push(js_list([clikit.opt_json(chosen_text(text)), clikit.opt_json(chosen_text(pack)), if setup.is_empty() { .Null } else { parse_js(setup)? }]))
+            shown.push("$text, $pack, $setup")
+            lines.push(changed_config_line(text, pack, setup)?)
+        }
+        assert_same_lines("configurations", shown, answer(mut r, "configurations", t.path(), "config-texts", [given_json(t.path(), js_list(asked))?])?, lines)
+        close_recording(r)?
+    }
+}
