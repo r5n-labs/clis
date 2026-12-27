@@ -15,6 +15,8 @@ scratch=$(mktemp -d "${TMPDIR:-/tmp}/ariadne entry.XXXXXX")
 scratch=$(CDPATH= cd -P -- "$scratch" && pwd)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
+mkdir "$scratch/home"
+export HOME="$scratch/home"
 
 case "$(uname -s) $(uname -m)" in
   "Darwin arm64") platform=darwin-arm64 ;;
@@ -163,7 +165,7 @@ for given in "$@"; do
 
   # expect_no_start <label> <text> <replacement> <message>: the entry with one part of it out of reach.
   expect_no_start() {
-    sed "s|$2|$3|" "$entry" > "$modules/ariadne/dist/broken.js"
+    sed "s|$2|$3|g" "$entry" > "$modules/ariadne/dist/broken.js"
     status=0
     "$bun" "$modules/ariadne/dist/broken.js" arguments > "$scratch/answered" 2> "$scratch/said" || status=$?
     expect_eq "$name: $1: exit code" "$status" 1

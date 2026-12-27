@@ -56,7 +56,7 @@ test "presence: only the entry point has the real dialog, and no test starts the
         let rules: [AllowedPlaces; 6] = [
             AllowedPlaces { words: REAL_LAYER, files: ["/src/main.blood", "/presence/service.blood"] },
             AllowedPlaces { words: BUILT_VARIABLE, files: ["/testing/harness_tests.blood", "/testing/recording_tests.blood", "/scripts/test.sh"] },
-            AllowedPlaces { words: BUILT_PATH, files: ["/testing/recording_tests.blood", "/scripts/test.sh", "/presence/safety_tests.blood"] },
+            AllowedPlaces { words: BUILT_PATH, files: ["/testing/recording_tests.blood", "/scripts/test.sh", "/scripts/launcher-test.sh", "/presence/safety_tests.blood"] },
             AllowedPlaces { words: DIALOG_CALL, files: ["/presence/service.blood", "/presence/touch_id.blood", "/presence/touch_id_tests.blood", "/testing/presence_helper.blood"] },
             AllowedPlaces { words: DIALOG_POLICY, files: ["/presence/touch_id.blood"] },
             AllowedPlaces { words: LAX_CHECK, files: [] },
@@ -78,6 +78,12 @@ test "presence: only the entry point has the real dialog, and no test starts the
         let main = read_file("${package_root()?}/src/main.blood")?
         assert !main.contains("StandIn") && main.contains("${REAL_LAYER.0}${REAL_LAYER.1}")
         assert read_file("${package_root()?}/src/services/presence/service.blood")?.contains("\npub service Presence {\n")
+        let started: Vec<str> = []
+        for line in read_file("${package_root()?}/scripts/launcher-test.sh")?.split("\n") {
+            if line.contains("/real/") || line.contains("\"$$binary\"") { started.push(line.clone()) }
+        }
+        assert started.len() == 3 && started[0].starts_with("package ") && started[1].starts_with("program ")
+        assert started[2].contains("/bin/ariadne\" --version)")
         for words in ["approve one", "approve", "--json approve one --yes", "install --presence", "uninstall --presence=on", "approve --help"] {
             for refused_ in [refused(try released_program(words.split(" "))), refused(try ari_transcript(words.split(" "), "/"))] {
                 assert refused_.message == "A test must not start 'ari $words', which can open a real dialog"
