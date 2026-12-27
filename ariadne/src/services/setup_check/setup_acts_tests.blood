@@ -11,6 +11,15 @@ priv fn setup_step(root: str, name: str, args: [std.json.Value]) -> Option<std.j
             change_mode(join_path(root, first), octal_number(second)) ?? ()
             .None
         },
+        "checkReceipts" => {
+            let scopes: Vec<ScopeBase> = []
+            for scope in args { scopes.push(test_scope(root, scope.as_str() ?? "")) }
+            .Some(doctor_check_json(check_receipts(scopes)))
+        },
+        "checkUserSetup" => {
+            let now = std.time.parse_rfc3339(first) catch { _ => fail plain_fault("No time $first") }
+            provide { StandingClock(now) } { .Some(checks_json(check_user_setup()?.map(without_unread_words))) }
+        },
         "claudeState" => {
             let servers = claude_state_servers()?
             let shown: Vec<std.json.Value> = []

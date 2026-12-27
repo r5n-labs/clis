@@ -2,6 +2,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
+import { setupChecks } from "./reference-doctor";
 import { inputLines, loadSource, outcome, type Query } from "./reference-kit";
 
 type Act = (...args: never[]) => unknown;
@@ -92,6 +93,7 @@ export async function setupActs(places: Places, viewOf: (name: string) => View):
     task: null,
   });
   const acts: Record<string, Act> = {
+    ...(await setupChecks({ home, project, state })),
     chmod: (path, mode: string) => chmodSync(join(root, path), Number.parseInt(mode, OCTAL)),
     claudeState: () => {
       const servers = claude.claudeStateServers(env);

@@ -1,0 +1,99 @@
+namespace ariadne
+
+/// A project in `work`, a worktree of it in `linked`, and a directory `keys` with the public keys of a person.
+priv const DOCTOR_PROJECT: str = r#"git init -q -b main work; cd work; mkdir .ari; echo '{}' >.ari/config.json; git add -A; git commit -qm one
+git worktree add -q -b side ../linked"#
+/// A process that no system has.
+priv const NOBODY: str = "\"pid\":2147483647,\"host\":\"<host>\",\"start\":null"
+
+priv fn doctor_line(place: str, vars: str, name: str) -> str {
+    "[\"$place\",\"doctor\",$vars,\"$name\"]"
+}
+
+priv fn put_line(path: str, text: str) -> str {
+    "[\"work\",\"put\",\"$path\",${js_string(text)}]"
+}
+
+priv fn shell_act(script: str) -> str {
+    "[\"work\",\"sh\",${js_string(script)}]"
+}
+
+/// The lease of the task `id` in the worktree `place`, whose run has ended.
+priv fn lease_text(id: str, place: str) -> str {
+    let lease = FULL_LEASE.replace("\"task\":\"a\"", "\"task\":\"$id\"").replace("<dir>/work/a", place).replace("\"pid\":41,\"start\":\"s\"", "\"pid\":2147483647,\"start\":null")
+    "[\"work\",\"put\",\".git/ari/run/tasks/$id.json\",$lease]"
+}
+
+/// What the tests of TypeScript check of the state of the runs, each fault alone and then all of them together.
+priv fn run_state_acts() -> Vec<str> {
+    let look = doctor_line("work", "{}", "run")
+    let acts: Vec<str> = [look.clone(), shell_act("mkdir -p .git/ari/run"), look.clone(), doctor_line("linked", "{}", "run")]
+    for members in [
+        NOBODY, "\"pid\":\"<pid>\",\"host\":\"<host>\",\"start\":\"<start>\",\"processSpace\":\"<space>\"", "\"pid\":\"<pid>\",\"host\":\"<host>\",\"start\":\"another start\",\"processSpace\":\"<space>\"",
+        "\"pid\":\"<pid>\",\"host\":\"renamed\",\"start\":\"<start>\",\"processSpace\":\"<space>\"", "\"pid\":7,\"host\":\"elsewhere\",\"start\":null", "\"pid\":7,\"host\":\"<host>\",\"start\":null,\"processSpace\":\"$LOCK_OTHER_SPACE\"",
+    ] { acts.append_move([lock_line(members), look.clone()]) }
+    for text in ["", "{", "{\"version\":2}"] { acts.append_move([put_line(".git/ari/run/lock.json", text), look.clone()]) }
+    acts.append_move([
+        shell_act("rm .git/ari/run/lock.json; mkdir -p .ari-worktrees/a ../far; echo x >.ari-worktrees/file; ln -s ../../far .ari-worktrees/link"), look.clone(),
+        lease_text("a", "<dir>/work/.ari-worktrees/a"), look.clone(), lease_text("b", "<dir>/work/.ari-worktrees/gone"), look.clone(),
+        put_line(".git/ari/run/tasks/c.json", "{"), put_line(".git/ari/run/tasks/9.json", "{}"), look.clone(), lease_text("a", "<dir>/work/.ari-worktrees/../.ari-worktrees/a"), look.clone(),
+        shell_act("rm .git/ari/run/tasks/[bc9].json; rm -r .ari-worktrees; mkdir -p ../trees/a; ln -s trees ../through"), lease_text("a", "<dir>/through/a"),
+        put_line(".ari/config.json", "{\"run\":{\"worktrees\":\"~/trees\",\"branch\":\"side\"}}"), look.clone(), doctor_line("linked", "{}", "run"),
+        put_line(".ari/config.json", "{\"run\":{\"worktrees\":\"../trees\",\"branch\":\"main\",\"setup\":[[\"true\"]]}}"), look.clone(), put_line(".ari/config.json", "{\"run\":7}"), look.clone(), put_line(".ari/config.json", "{}"),
+        shell_act("echo node_modules/ >.gitignore; git add .gitignore; git commit -qm ignore; mkdir -p node_modules/pkg; echo x >node_modules/pkg/index.js"), look.clone(),
+        shell_act("rm -r node_modules; mkdir -p .venv/bin; echo x >.venv/bin/python"), look.clone(), shell_act("rm -r .venv; mkdir -p deep/vendor; echo x >deep/a; git add deep; echo x >deep/vendor/x"), look.clone(),
+        shell_act("rm -r deep/vendor; echo x >vendor"), look.clone(), shell_act("git add vendor"), look.clone(), doctor_line("work", "{}", "run led"), look.clone(), doctor_line("work", "{}", "run left"), look.clone(), doctor_line("work", "{}", "run held"),
+    ])
+    acts
+}
+
+test "doctor: the state of the runs is told as in TypeScript, and stays as it is" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        assert_same_queue_story("doctor-runs", QueueStory {
+            script: DOCTOR_PROJECT,
+            acts: std.text.join(run_state_acts(), "\n"),
+        })?
+    }
+}
+
+test "doctor: a home outside the fixture is refused on both sides before a check reads" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let acts: Vec<str> = []
+        for vars in ["{\"HOME\":\"/nowhere\"}", "{\"HOME\":\"<dir>/..\"}", "{\"TMPDIR\":\"/nowhere\"}", "{\"CLAUDE_CONFIG_DIR\":\"/nowhere/claude\"}", "{\"CODEX_HOME\":\"/nowhere\"}", "{\"XDG_CONFIG_HOME\":\"/nowhere\"}", "{\"GIT_CONFIG_GLOBAL\":\"/nowhere\"}"] {
+            for name in ["update", "signing", "run"] { acts.push(doctor_line("work", vars, name)) }
+        }
+        acts.push("[\"\",\"files\",\".ari\"]")
+        assert_same_queue_story("doctor-homes", QueueStory { script: DOCTOR_PROJECT, acts: std.text.join(acts, "\n") })?
+        assert read_file(recording("doctor-homes")?.path)?.split(HOME_REFUSAL).len() == acts.len()
+    }
+}
+
+/// The caches of the newest release that a check may find, for a version of ari.
+priv fn update_acts() -> Vec<str> {
+    let told = STORY_TIMES[0].clone()
+    let own = "{\"$REGISTRY_VARIABLE\":\"$STORY_REGISTRY\"}"
+    let acts: Vec<str> = [update_act(own, "0.17.1")]
+    for (latest, next) in [("99.0.0", ""), ("0.17.1", ""), ("0.17.0", "0.18.0-rc.1"), ("", "")] {
+        let tag: Option<str> = if latest.is_empty() { .None } else { .Some(latest.clone()) }
+        let other: Option<str> = if next.is_empty() { .None } else { .Some(next.clone()) }
+        acts.push("[\"\",\"put\",\".ari/update.json\",${cache_text(told, .Some(told.clone()), STORY_REGISTRY, tag, other, .None, 0)}]")
+        for current in ["0.17.1", "0.18.0-rc.0", "100.0.0"] { acts.push(update_act(own, current)) }
+    }
+    for text in [cache_text(told, .None, STORY_REGISTRY, .Some("99.0.0"), .None, .Some("why"), 0), cache_text(told, .Some(told.clone()), "http://other.invalid/", .Some("99.0.0"), .None, .None, 0), "{", "7"] {
+        acts.append_move(["[\"\",\"put\",\".ari/update.json\",${js_string(text)}]", update_act(own, "0.17.1")])
+    }
+    acts.push("[\"\",\"put\",\".ari/update.json\",${cache_text(told, .Some(told.clone()), STORY_REGISTRY, .Some("99.0.0"), .None, .None, 0)}]")
+    for vars in [own, "{}", "{\"$REGISTRY_VARIABLE\":\"$STORY_REGISTRY\",\"CI\":\"1\"}", "{\"$REGISTRY_VARIABLE\":\"no address\"}"] { acts.push(update_act(vars, "0.17.1")) }
+    acts
+}
+
+/// The step that asks what the cache says to the version `current` with the variables `vars`.
+priv fn update_act(vars: str, current: str) -> str { "[\"work\",\"doctor\",$vars,\"update\",\"$current\"]" }
+
+test "doctor: the newest release that the cache names is told as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        assert_same_queue_story("doctor-update", QueueStory { script: DOCTOR_PROJECT, acts: std.text.join(update_acts(), "\n") })?
+        let told = read_file(recording("doctor-update")?.path)?
+        for part in ["is available", "is up to date", "ok []"] { assert told.contains(part) }
+    }
+}
