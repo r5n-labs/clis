@@ -1,0 +1,101 @@
+namespace ariadne
+
+/// The tags of the failures that callers of the workflow tell apart.
+pub const FROZEN_GATES_CHANGED: str = "FrozenGatesChanged"
+pub const TASK_DONE_ON_BRANCH: str = "TaskDoneOnBranch"
+pub const POINTER_NOT_RESTORED: str = "PointerNotRestored"
+pub const TREE_CHANGED_DURING_GATES: str = "TreeChangedDuringGates"
+pub const UNWRITABLE_SCOPE: str = "UnwritableScope"
+
+priv const NEXT_HINT: str = "Run 'ari next' to see what to do"
+priv const CLAIM_SUBJECT: str = "the tasks that worktrees hold"
+
+/// `Workspace`: the project of one step, with its packs and the state directory of ari.
+priv struct Workspace {
+    root: str
+    config: AriConfig
+    packs: Vec<Pack>
+    project_packs: Vec<Pack>
+    state: str
+}
+
+/// What to do in a stage.
+@derive(std.Eq, std.Show)
+priv struct StageInstruction {
+    stage: str
+    instruction: str
+}
+
+/// `openWorkspace`.
+priv fn open_workspace(root: str) -> Workspace needs { Programs } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let project_packs = list_project_packs(root)?
+    let packs = available_packs(project_packs)
+    Workspace { root: root.clone(), config, packs, project_packs, state: state_directory(root)? }
+}
+
+/// `packOf`: the pack of `contract`, or the failure that no such pack exists.
+priv fn contract_pack(workspace: Workspace, contract: Contract) -> Pack fails { clikit.Fault } {
+    resolve_pack(contract.pack, workspace.project_packs)?
+}
+
+/// `currentGatesHash`: the hash of the gates of `contract` as they are now, none without its pack.
+priv fn current_gates_hash(workspace: Workspace, contract: Contract) -> Option<str> {
+    for pack in workspace.packs {
+        if pack.name == contract.pack { return .Some(gates_hash(pack, workspace.config)) }
+    }
+    .None
+}
+
+/// `instructionFor`.
+priv fn instruction_for(task: Task, pack: Pack) -> StageInstruction fails { clikit.Fault } {
+    let stage = current_stage(task, pack)?
+    StageInstruction { stage: stage.name.clone(), instruction: stage_instruction(stage, task.contract.id) }
+}
+
+/// `requireActivePointer`: the id of the task that this worktree holds.
+priv fn active_task_id(workspace: Workspace) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(pointer) = read_active(workspace.state)? else { fail exit_fault("No task is active in this worktree", NEXT_HINT) }
+    pointer.task.clone()
+}
+
+/// `requireActiveTask`: the task that this worktree works on, which has to be `expected` when that is given.
+priv fn active_stored_task(workspace: Workspace, expected: Option<str>) -> StoredTask needs { std.sys.Fs } fails { clikit.Fault } {
+    let id = active_task_id(workspace)?
+    if expected is .Some(wanted) && id != wanted {
+        fail exit_fault("This worktree holds task \"$id\", not \"$wanted\", so ari does not finish the stage of either", "Run one 'ari run' per worktree, and leave .git/ari/active.json to ari")
+    }
+    let stored = read_task(workspace.root, id, workspace.config)?
+    let record = stored.task.record
+    match record.status {
+        .Active => stored.clone(),
+        .Blocked => fail exit_fault("Task \"$id\" is blocked: ${record.question.clone() ?? "no question was recorded"}", occupying_hint(id, .Blocked)),
+        .Draft | .Ready | .Done => fail exit_fault("Task \"$id\" is ${name_of(TASK_STATUSES, record.status)}, not active", NEXT_HINT),
+    }
+}
+
+/// What ends the hold of the task `id` on its worktree.
+priv fn occupying_hint(id: str, status: TaskStatus) -> str {
+    if status is .Blocked { "A person answers it with '${answer_command(id, "<text>")}'" } else { "Finish it with 'ari done', or block it with '${block_command(id)}'" }
+}
+
+/// `requireFrozenGates`: the contract and its gates have to be those that the task was started with.
+priv fn require_frozen_gates(workspace: Workspace, stored: StoredTask) fails { clikit.Fault } {
+    let contract = stored.task.contract
+    let record = stored.task.record
+    let hint = "Ask a person to accept the change ('${accept_command(contract.id)}')"
+    if record.contract_hash != .Some(hash_contract(stored.contract_text)) { fail clikit.fault(FROZEN_GATES_CHANGED, "The contract of \"${contract.id}\" changed after it was frozen", hint) }
+    if current_gates_hash(workspace, contract) != record.gates_hash {
+        fail clikit.fault(FROZEN_GATES_CHANGED, "The gates of \"${contract.id}\" changed after they were frozen: its pack, or the test globs, regression setup or review command of .ari/config.json", hint)
+    }
+}
+
+/// `frozenInputsChanged`: whether the active task `id` waits for a person because its contract or its gates
+/// changed.
+priv fn frozen_inputs_changed(root: str, id: str) -> bool needs { Programs } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let stored = read_task(root, id, workspace.config)?
+    let record = stored.task.record
+    if !(record.status is .Active) { return false }
+    record.contract_hash != .Some(hash_contract(stored.contract_text)) || current_gates_hash(workspace, stored.task.contract) != record.gates_hash
+}

@@ -1,0 +1,228 @@
+namespace ariadne
+
+/// What may change while the gates run: ari writes there itself.
+priv const UNJUDGED_PATHS: [str; 1] = [".ari/knowledge/**"]
+priv const STAGE_CLASSES: [(str, StageClass); 5] = [("passed", .Passed), ("failed", .Failed), ("escalated", .Escalated), ("waiting", .Waiting), ("unavailable", .Unavailable)]
+
+/// What the gates of the present stage said, without any effect on the record.
+priv struct StageCheck {
+    task: Task
+    stage: str
+    gates: Vec<GateResult>
+    ok: bool
+    contract_changed: bool
+    gates_changed: bool
+}
+
+priv struct CompletionOptions {
+    /// The task that has to be the active one.
+    task: Option<str> = .None
+    /// Records nothing for a stage that did not pass.
+    success_only: bool = false
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum CompletionOutcome {
+    Advanced,
+    Done,
+    Failed,
+    Blocked,
+    Waiting,
+    Unavailable,
+}
+
+priv struct StageCompletion {
+    outcome: CompletionOutcome
+    task: Task
+    stage: str
+    gates: Vec<GateResult>
+    next: Option<StageInstruction> = .None
+    attempts: u64
+    budget: u64
+    recorded: bool
+    warnings: Vec<str> = []
+}
+
+/// The gates of a stage as they were judged, and what a record needs of them.
+priv struct JudgedStage {
+    stage: Stage
+    gates: Vec<GateResult>
+    /// `gates` as the record may hold them.
+    kept: Vec<GateResult>
+    outcome: StageClass
+    tree: str
+    /// When the gates started and when they were done.
+    started: str
+    at: str
+}
+
+/// `checkActive`: evaluates the gates of the active task and writes nothing but the journal.
+priv fn check_active(root: str, mut ledger: Option<Ledger>) -> StageCheck needs { Workflow } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let stored = active_stored_task(workspace, .None)?
+    let task = stored.task
+    let pack = contract_pack(workspace, task.contract)?
+    let stage = current_stage(task, pack)?
+    let tree = tree_hash(root, [RECORD_GLOB])?
+    let gates = evaluate_stage(StageInput { root: root.clone(), task: task.clone(), pack, config: workspace.config.clone() }, mut ledger)?
+    let ok = gates.all({ gate => gate.ok })
+    let outcome = classify_stage(gates)
+    stop_if_interrupted()?
+    append_journal(workspace.state, gate_event(.Check, task.contract.id, JudgedStage { stage: stage.clone(), gates: gates.clone(), kept: [], outcome, tree, started: "", at: iso_now() }))?
+    let contract_changed = task.record.contract_hash != .Some(hash_contract(stored.contract_text))
+    let gates_changed = current_gates_hash(workspace, task.contract) != task.record.gates_hash
+    StageCheck { stage: stage.name.clone(), gates, ok, contract_changed, gates_changed, task: task.clone() }
+}
+
+/// `completeStage`: evaluates the gates of the active task and records what they say: the next stage, a
+/// failed attempt, a question for a person or a wait for one. An interrupted ari records nothing.
+priv fn complete_stage(root: str, options: CompletionOptions, mut ledger: Option<Ledger>) -> StageCompletion needs { Workflow } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let stored = active_stored_task(workspace, options.task)?
+    let task = stored.task
+    let contract = task.contract
+    require_frozen_gates(workspace, stored)?
+    require_signed_decisions(LocalDecisions { root: root.clone(), config: workspace.config.clone(), record: task.record.clone() })?
+    let pack = contract_pack(workspace, contract)?
+    let stage = current_stage(task, pack)?
+    let started = iso_now()
+    settle_trust_first(workspace, stage)?
+    let tree = tree_hash(root, [RECORD_GLOB])?
+    let gates = evaluate_stage(StageInput { root: root.clone(), task: task.clone(), pack: pack.clone(), config: workspace.config.clone() }, mut ledger)?
+    let redaction = committed_redaction(root, task.record.base)?
+    let kept = committed_text(gates, { text => redact_committed(redaction, text)? })?
+    let judged = JudgedStage { stage, outcome: classify_stage(gates), gates, kept, tree, started, at: iso_now() }
+    if judged.outcome is .Passed { require_unchanged_judged_tree(root, contract.id, judged.tree)? }
+    stop_if_interrupted()?
+    append_journal(workspace.state, gate_event(.Done, contract.id, judged))?
+    let journal = whole_journal(workspace.state, contract.id)?
+    let budget = contract.attempts
+    let completion = StageCompletion { outcome: .Failed, task: task.clone(), stage: judged.stage.name.clone(), gates: judged.gates.clone(), attempts: task.record.attempts, budget, recorded: false }
+    if judged.outcome is .Unavailable || options.success_only && judged.outcome is .Failed {
+        if judged.outcome is .Unavailable { completion.outcome = .Unavailable }
+        return completion
+    }
+    completion.recorded = true
+    let attempt = FailedAttempt { stage: judged.stage.name.clone(), at: judged.at.clone(), tree_hash: judged.tree.clone(), gates: judged.kept.clone() }
+    let record = match judged.outcome {
+        .Failed => settle_record(workspace, task.record, journal) { current => record_failure(current, attempt, budget, { text => without_local_ids(text) })? }?,
+        .Escalated => {
+            let escalation = escalation_of(judged.gates)
+            let question = redact_committed(redaction, "$REVIEWER_ASKS${if escalation is .Some(own) { own.question.clone() } else { "" }}")?
+            let by: Option<str> = if escalation is .Some(own) { .Some(own.by.clone()) } else { .None }
+            settle_record(workspace, task.record, journal) { current => block_record(current, question, judged.at, by, { text => without_local_ids(text) })? }?
+        },
+        .Waiting => {
+            attempt.at = judged.started.clone()
+            settle_record(workspace, task.record, journal) { current => record_waiting(current, attempt, { text => without_local_ids(text) })? }?
+        },
+        .Passed => settle_passed(workspace, task, pack, judged, journal)?,
+        .Unavailable => fail plain_fault("A review without a verdict cannot be recorded"),
+    }
+    completion.attempts = record.attempts
+    completion.task = Task { contract: contract.clone(), record: record.clone() }
+    completion.outcome = match judged.outcome {
+        .Failed => if record.status is .Blocked { .Blocked } else { .Failed },
+        .Escalated => .Blocked,
+        .Waiting => .Waiting,
+        .Passed => if record.status is .Done { .Done } else { .Advanced },
+        .Unavailable => .Unavailable,
+    }
+    if completion.outcome is .Advanced { completion.next = .Some(instruction_for(completion.task, pack)?) }
+    if completion.outcome is .Done {
+        remove_journal(workspace.state, contract.id)?
+        if release_worktree(workspace, contract.id)? is .Some(warning) { completion.warnings.push(warning.clone()) }
+    }
+    completion
+}
+
+/// Records that the stage passed, and for the last one what the journal counts.
+priv fn settle_passed(workspace: Workspace, task: Task, pack: Pack, judged: JudgedStage, journal: [JournalEvent]) -> TaskRecord needs { Workflow } fails { clikit.Fault } {
+    let test_hashes = scoped_test_hashes(workspace.root, workspace.config, task.contract)?
+    let evidence = StageEvidence { stage: judged.stage.name.clone(), at: judged.at.clone(), tree_hash: judged.tree.clone(), gates: judged.kept.clone(), test_hashes: test_hashes.clone() }
+    settle_record(workspace, task.record, journal) { current =>
+        let passed = record_stage_success(current, evidence, pack.stages.len(), test_hashes, { text => without_local_ids(text) })?
+        if passed.status is .Done { with_journal_stats(passed, journal) } else { passed }
+    }?
+}
+
+/// Writes what `change` makes of the record, unless another ari changed meanwhile what the gates of `seen`
+/// were judged by.
+priv fn settle_record(workspace: Workspace, seen: TaskRecord, journal: [JournalEvent], change: TaskRecord -> TaskRecord fails E) -> TaskRecord needs { Store } fails { clikit.Fault, E } {
+    update_record(workspace.root, workspace.state, seen.id) { fresh =>
+        if gate_inputs(seen) != gate_inputs(fresh) {
+            fail exit_fault("Task \"${fresh.id}\" changed while its gates ran, so their result no longer applies", "Run 'ari done' again; another ari command changed its status, stage, approvals, contract or frozen hashes")
+        }
+        change(with_knowledge_used(fresh, context_ids(journal)))?
+    }?
+}
+
+/// `gateInputs`: what the gates of a stage depend on in the record, as one text.
+priv fn gate_inputs(record: TaskRecord) -> str {
+    let out = record.clone()
+    out.evidence = []
+    out.last_failure = .None
+    out.notes = []
+    out.knowledge_used = []
+    out.journal_stats = .None
+    out.question = .None
+    out.history = []
+    "${record.evidence.len()} ${stable_stringify(record_json(out))}"
+}
+
+priv fn whole_journal(state: str, id: str) -> Vec<JournalEvent> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<JournalEvent> = []
+    each_journal_batch(state, id) { batch => for event in batch { out.push(event.clone()) } }?
+    out
+}
+
+/// `gateEvent`: the line of the journal about the gates of a stage.
+priv fn gate_event(type_: JournalEventType, id: str, judged: JudgedStage) -> JournalEvent {
+    let failing: Vec<str> = []
+    for gate in judged.gates { if !gate.ok { failing.push(name_of(GATE_KINDS, gate.gate)) } }
+    let detail: Map<str, JournalDetail> = Map.new()
+    detail.insert("ok", .Flag(failing.is_empty()))
+    detail.insert("failing", .Texts(failing))
+    detail.insert("outcome", .Text(name_of(STAGE_CLASSES, judged.outcome)))
+    detail.insert("stage", .Text(judged.stage.name.clone()))
+    detail.insert("tree", .Text(judged.tree.clone()))
+    JournalEvent { at: judged.at.clone(), type_, task: id.clone(), detail }
+}
+
+/// `settleTrustFirst`: asks a person at the terminal for their trust before the first gate runs, not in the
+/// middle of the gates.
+priv fn settle_trust_first(workspace: Workspace, stage: Stage) needs { TrustPrompt } fails { clikit.Fault } {
+    if !clikit.can_ask(false) || !stage.gates.any({ gate => starts_configured_commands(gate_kind(gate), workspace.config) }) { return }
+    require_trusted_config(TrustContext { root: workspace.root.clone(), config: workspace.config.clone() }, "run the gates of stage \"${stage.name}\"")?
+}
+
+/// Whether a gate runs a command of the configuration or of a pack.
+priv fn starts_configured_commands(kind: GateKind, config: AriConfig) -> bool {
+    match kind {
+        .Command => true,
+        .Regression => !config.regression_setup.is_empty(),
+        .Review => config.review.agent.is_some() || config.review.command.is_some(),
+        .Approval | .Artifact | .Checks | .Criteria | .Invariants | .Locked | .Scope | .TestsUnchanged => false,
+    }
+}
+
+/// `requireUnchangedJudgedTree`: the tree has to be the one that the gates judged.
+priv fn require_unchanged_judged_tree(root: str, id: str, judged: str) needs { Workflow } fails { clikit.Fault } {
+    let after = tree_hash(root, [RECORD_GLOB])?
+    if after == judged { return }
+    if changed_files_between(root, judged, after)?.all({ path => matches_any(path, UNJUDGED_PATHS) }) { return }
+    fail clikit.fault(
+        TREE_CHANGED_DURING_GATES,
+        "Nothing was recorded for task \"$id\": the working tree changed while the gates ran",
+        "Keep checks and invariants from writing files that git tracks or would track (ignore what they generate), then run 'ari done' again",
+    )
+}
+
+/// `releaseWorktree`: forgets the active task that is done. A failure is a warning, because the record is
+/// written already.
+priv fn release_worktree(workspace: Workspace, id: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let released = try with_lock(claim_lock_path(workspace.root)?, CLAIM_SUBJECT) { => clear_active(workspace.state, id)? }
+    let .Err(f) = released else { return .None }
+    if is_interruption(f) { fail f }
+    .Some("Task \"$id\" is done, but ari could not clear the active pointer of this worktree (${f.message}); a pointer on a done task holds nothing, and the next 'ari task <id> --start' replaces it")
+}

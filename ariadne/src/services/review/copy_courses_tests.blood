@@ -73,6 +73,8 @@ priv fn copy_courses() -> Vec<CopyCourse> {
             change: "w out/AGENTS.md 'changed rules'; git add -A; git commit -qm change; git sparse-checkout set --no-cone /src/ /.mcp.json\n",
         },
         CopyCourse { name: "inside", before: "w CLAUDE.md rules\n", change: "mkdir scratch\n", vars: [("TMPDIR", "{root}/scratch")] },
+        CopyCourse { name: "at-root", before: "w CLAUDE.md rules\n", change: "mkdir scratch\n", vars: [("TMPDIR", "{root}")] },
+        CopyCourse { name: "beside", before: "w CLAUDE.md rules\n", change: "mkdir \"$$PWD-beside\"\n", vars: [("TMPDIR", "{root}-beside")] },
         CopyCourse { name: "name-taken", before: "w .mcp.json '{}'; w .mcp.json.ari-withheld kept\n" },
         CopyCourse {
             name: "imports",
@@ -146,6 +148,16 @@ priv fn copy_courses() -> Vec<CopyCourse> {
             change: "w AGENTS.md changed; w .claude/settings.json '{}'; git config core.hooksPath .githooks; for h in post-checkout post-index-change reference-transaction; do x .githooks/$$h \"#!/bin/sh\\necho $$h >>\\\"\\$${HOOK_LOG:-/dev/null}\\\"\\n\"; done\n",
             reviewer: "git add --all; git -c user.name=p -c user.email=p@example.test commit -q --allow-empty -m probe; git checkout -q -- .\n",
             vars: [("HOOK_LOG", "{root}/../hooked")],
+        },
+        CopyCourse {
+            name: "nothing-to-restore",
+            before: "w CLAUDE.md 'See @guides/ and @.git\\n'; w guides/CLAUDE.md base; w guides/mise.toml base; w plain/AGENTS.md base; w src/app.txt v1; w .claude/.gitattributes '* -text'; w .claude/notes.txt base\n",
+            change: "rm -r guides plain; l guides src; w plain text; w src/app.txt v2; w .claude/notes.txt changed\n",
+        },
+        CopyCourse {
+            name: "attributes-stay",
+            before: "w CLAUDE.md base; w .claude/.gitattributes '* -text'; w .claude/notes.txt base; w src/app.txt v1\n",
+            change: "w CLAUDE.md changed; w src/app.txt v2\n",
         },
         CopyCourse {
             name: "left-out",

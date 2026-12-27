@@ -1,0 +1,126 @@
+namespace ariadne
+
+/// `ari approve <id> --contract on a done task` of approve-done.test.ts.
+priv const FINISHED_STORY: str = r#"
+["begun","Finish it","finish-it",{}]
+["put","src/done.txt","done\n"]
+["done"]
+["amendTask","finish-it","Again",null,false]
+["amendTask","finish-it","Move it","base",false]
+["contract","finish-it",{"checks":{"works":{"run":"true"}},"title":"Finish it"}]
+["amendTask","finish-it","Not committed yet",null,false]
+["contract","finish-it",{"title":"Finish it"}]
+["sh","git add src .ari/tasks/finish-it.md; git commit -qm finished"]
+["contract","finish-it",{"scope":["src/**","docs/**"],"title":"Finish it"}]
+["amendTask","finish-it","Another scope",null,false]
+["contract","finish-it",{"lock":["src/app.txt"],"title":"Finish it"}]
+["amendTask","finish-it","Another lock",null,false]
+["contract","finish-it",{"pack":"sdlc","title":"Finish it"}]
+["amendTask","finish-it","Another pack",null,false]
+["contract","finish-it",{"depends":["another-task"],"labels":["ui"],"priority":"low","title":"Finish it differently","budget":{"attempts":5}}]
+["amendTask","finish-it","Many others",null,false]
+["contract","finish-it",{"checks":{"works":{"run":"true"}},"criteria":[{"checks":["works","gone"],"id":"AC-1","text":"The change is done"}],"title":"Finish it"}]
+["amendTask","finish-it","A check that is gone",null,false]
+["contract","finish-it",{"checks":{"works":{"run":"true"}},"title":"Finish it"}]
+["amendTask","finish-it","",null,false]
+["amendTask","finish-it","Its check changed",null,false]
+["showTask","finish-it"]
+["frozenInputsChanged","finish-it"]
+["contract","finish-it",{"checks":{"works":{"run":"false"}},"title":"Finish it"}]
+["amendTask","finish-it","The accepted one is in no commit",null,false]
+["contract","finish-it",{"checks":{"works":{"run":"true"}},"title":"Finish it"}]
+["sh","git add .ari/tasks/finish-it.md; git commit -qm accepted; git rm -q --cached .ari/tasks/finish-it.md; git commit -qm gone"]
+["contract","finish-it",{"checks":{"works":{"run":"false"}},"invariants":["true"],"criteria":[{"checks":["works"],"id":"AC-2","text":"Another one"}],"title":"Finish it"}]
+["amendTask","finish-it","From an earlier commit",null,false]
+["sh","git update-ref -d HEAD"]
+["contract","finish-it",{"title":"Finish it"}]
+["amendTask","finish-it","No commit at all",null,false]
+"#
+
+/// Decisions of a person who signs them, in a project that asks for signatures.
+priv const SIGNED_STORY: str = r#"
+["sh","mkdir -p ../keys; echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person' >../keys/person.pub; echo 'the private half' >../keys/person; git config gpg.format ssh; git config user.signingkey \"$(cd ../keys; pwd)/person\"; echo right >../mode"]
+["put",".ari/config.json","{\"decisions\":{\"signing\":\"required\"}}"]
+["put",".ari/allowed_signers","ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+["sh","git add -A; git commit -qm signed"]
+["begun","Sign it","sign-it",{"budget":{"attempts":9},"pack":"spec-driven"}]
+["checkActive"]
+["approveStage","sign-it","Ada",false]
+["approveStage","sign-it","Ada",true]
+["checkActive"]
+["contract","sign-it",{"budget":{"attempts":9},"checks":{"works":{"run":"true"}},"pack":"spec-driven"}]
+["amendTask","sign-it","Without a signature",null,false]
+["sh","echo refuse >../mode"]
+["amendTask","sign-it","With a key that refuses",null,true]
+["sh","echo right >../mode"]
+["amendTask","sign-it","With a signature",null,true]
+["checkActive"]
+["done"]
+["sh","echo quiet >../mode"]
+["approveStage","sign-it","Ada",true]
+["sh","echo right >../mode"]
+["approveStage","sign-it","Ada",true]
+["sh","echo quiet >../mode"]
+["checkActive"]
+["sh","echo right >../mode"]
+["sh","sed -i.bak 's/\"by\": \"Ada\"/\"by\": \"Eve\"/' .ari/tasks/sign-it.json; rm .ari/tasks/sign-it.json.bak"]
+["checkActive"]
+["sh","sed -i.bak 's/\"by\": \"Eve\"/\"by\": \"Ada\"/' .ari/tasks/sign-it.json; rm .ari/tasks/sign-it.json.bak"]
+["done"]
+["blockTask","sign-it","Which cache?",false]
+["resolveTask","sign-it","The shared one",false]
+["sh","echo refuse >../mode"]
+["resolveTask","sign-it","The shared one",true]
+["listEntries",{"all":true}]
+["sh","echo right >../mode"]
+["resolveTask","sign-it","The shared one",true]
+["listEntries",{"all":true}]
+["put",".ari/config.json","{}"]
+["done"]
+["contract","sign-it",{"checks":{"works":{"run":"test -f src/app.txt"}},"pack":"spec-driven"}]
+["amendTask","sign-it","After the end",null,true]
+"#
+
+/// Each operation once, for the git commands that it runs.
+priv const COMMANDS_STORY: str = r#"
+["addLocalNote",{"kind":"fact","scope":[],"text":"The runner is build7.corp.internal"}]
+["createTask","Ask git",{}]
+["contract","ask-git",{"budget":{"attempts":9},"lock":["src/app.txt"],"pack":"sdlc"}]
+["readyTask","ask-git"]
+["begin","ask-git"]
+["showTask","ask-git"]
+["listTasks",{}]
+["checkActive"]
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/ask-git.md"]
+["frozenInputsChanged","ask-git"]
+["addNote","A note",false]
+["approveStage","ask-git","Ada",false]
+["done"]
+["done"]
+["put","src/done.txt","done\n"]
+["done"]
+["blockTask","ask-git","Which cache?",false]
+["resolveTask","ask-git","The shared one",false]
+["blockTask","ask-git","Which cache?",true]
+["resolveTask","ask-git","The shared one again",false]
+["contract","ask-git",{"budget":{"attempts":9},"checks":{"works":{"run":"true"}},"pack":"sdlc"}]
+["amendTask","ask-git","No lock","base",false]
+["approveStage","ask-git","Ada",false]
+["done"]
+["sh","git add src .ari/tasks/ask-git.md; git commit -qm done"]
+["contract","ask-git",{"budget":{"attempts":9},"checks":{"works":{"run":"false"}},"pack":"sdlc"}]
+["amendTask","ask-git","After the end",null,false]
+"#
+
+test "task: decisions about a finished task and signed decisions are those of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("task-decisions")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-decided")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "finished", dir, task_steps_of(FINISHED_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "signed", dir, task_steps_of(SIGNED_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "commands", dir, task_steps_of(COMMANDS_STORY)?, .Commands)?
+        close_recording(r)?
+    }
+}

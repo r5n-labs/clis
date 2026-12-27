@@ -1,0 +1,215 @@
+namespace ariadne
+
+/// All that changing a task takes. A new service in it changes no other part.
+pub bundle Workflow = { Gates, Guard, TrustPrompt }
+
+/// `StageInput`: the task whose gates are evaluated, with its pack and the configuration.
+priv struct StageInput {
+    root: str
+    task: Task
+    pack: Pack
+    config: AriConfig
+}
+
+priv const COMMAND_GATE_ACTION: str = "run a command gate of a project pack"
+
+/// `evaluateStage`: the gates of the present stage of the task in their order. A gate that could not run is
+/// a gate that did not pass, and an interrupted wait is no answer of a gate. What a person or a reviewer
+/// judged has to be the state after the last gate too. `ledger` hears which reviews start.
+priv fn evaluate_stage(input: StageInput, mut ledger: Option<Ledger>) -> Vec<GateResult> needs { Workflow } fails { clikit.Fault } {
+    let stage = current_stage(input.task, input.pack)?
+    let out: Vec<GateResult> = []
+    let again: Vec<(u64, Recheck)> = []
+    for i in 0..stage.gates.len() {
+        let gate = stage.gates[i].clone()
+        if !is_review_kind(gate_kind(gate)) {
+            out.push(evaluate_gate(gate, input)?)
+            continue
+        }
+        let judged = reviewed_gate(gate_kind(gate), input, stage, mut ledger)?
+        out.push(judged.result.clone())
+        if i + 1 < stage.gates.len() && judged.recheck is .Some(recheck) { again.push((i, recheck.clone())) }
+    }
+    if !again.is_empty() {
+        let state = reviewed_state(input.root, stage, input.task.contract.id)?
+        for own in again { out[own.0] = rechecked(own.1, input, stage.name, state) }
+    }
+    with_ari_file_problems(out, input, stage)?
+}
+
+/// `results` with what changed files of ari hold and must not: the gate that judges files fails with it.
+priv fn with_ari_file_problems(move results: Vec<GateResult>, input: StageInput, stage: Stage) -> Vec<GateResult> needs { Workflow } fails { clikit.Fault } {
+    let except: Vec<str> = []
+    for gate in stage.gates {
+        if artifact_gate(gate) is .Some(own) && is_structured(own) { except.push(artifact_file(own.path, input.task.contract.id)) }
+    }
+    let base = base_of_gates(input.task)?
+    let found = changed_ari_file_problems(input.root, base, changed_files_since(input.root, base)?, except)?
+    if found.problems.is_empty() || results.is_empty() { return results }
+    let held: Vec<str> = []
+    if found.local > 0 { held.push(ari_files_held(found.local, .LocalText)) }
+    if found.personal > 0 { held.push(ari_files_held(found.personal, .PrivateData)) }
+    let at = carrier_of(results)
+    let summary = "${results[at].summary}; ${std.text.join(held, "; ")}"
+    results[at].summary = summary
+    results[at].ok = false
+    results[at].details.append_move(found.problems.clone())
+    results
+}
+
+/// The gate that carries the problems of the files of ari: the scope, else an artifact, else the first one
+/// that no person and no reviewer judges.
+priv fn carrier_of(results: [GateResult]) -> u64 {
+    for kind in [GateKind.Scope, GateKind.Artifact] {
+        for i in 0..results.len {
+            if results[i].gate == kind { return i }
+        }
+    }
+    for i in 0..results.len {
+        if !is_review_kind(results[i].gate) { return i }
+    }
+    0
+}
+
+priv fn is_review_kind(kind: GateKind) -> bool {
+    kind is .Approval || kind is .Review
+}
+
+/// `scopedTestHashes`: the test files inside the scope of `contract` with their hashes.
+priv fn scoped_test_hashes(root: str, config: AriConfig, contract: Contract) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
+    let scope = globs_of(contract.scope)
+    let hashes = file_hashes(root, config.test_globs)?
+    let out: Map<str, str> = Map.new()
+    for i in 0..hashes.len() {
+        let path = hashes.keys_view()[i]
+        if !is_ari_path(path) && any_glob_matches(scope, path) { out.insert(path.clone(), hashes.values_view()[i].clone()) }
+    }
+    out
+}
+
+/// `reviewedState`: what a person or a reviewer judges: the tree without the records and the knowledge, and
+/// the files that the artifact gates of `stage` name.
+priv fn reviewed_state(root: str, stage: Stage, id: str) -> ReviewedState needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let artifacts: Map<str, str> = Map.new()
+    for gate in stage.gates {
+        let .Some(own) = artifact_gate(gate) else { continue }
+        let path = artifact_file(own.path, id)
+        let file = join_path(root, path)
+        if target_at(file)? is .Some(found) && found.kind is .File { artifacts.insert(path, sha256_hex(read_bytes(file)?)) }
+    }
+    ReviewedState { artifact_hashes: artifacts, tree_hash: .Some(tree_hash(root, OUTSIDE_APPROVAL)?) }
+}
+
+/// `hashDifferences`: `added`, `deleted` or `changed` with each path whose hash is another one in `actual`.
+priv fn hash_differences(expected: Map<str, str>, actual: Map<str, str>) -> Vec<str> {
+    let paths: Vec<str> = expected.keys_view().to_vec()
+    for path in actual.keys_view() { paths.push(path.clone()) }
+    let out: Vec<str> = []
+    for path in unique_sorted(paths) {
+        match (expected.lookup(path), actual.lookup(path)) {
+            (.Some(before), .Some(after)) => if before != after { out.push("changed $path") },
+            (.None, _) => out.push("added $path"),
+            (_, .None) => out.push("deleted $path"),
+        }
+    }
+    out
+}
+
+priv fn evaluate_gate(gate: Gate, input: StageInput) -> GateResult needs { Workflow } fails { clikit.Fault } {
+    let contract = input.task.contract
+    match gate {
+        .Criteria => criteria_gate(contract),
+        .Checks { select, expect } => checks_gate(select, expect, contract, input.root)?,
+        .Invariants => invariants_gate(input)?,
+        .Scope => scope_gate(input)?,
+        .Locked => {
+            let differences = hash_differences(input.task.record.lock_hashes, file_hashes(input.root, contract.lock)?)
+            unchanged_gate(.Locked, differences, input.task.record.lock_hashes.len(), "locked", ["unchanged", "changed"])
+        },
+        .TestsUnchanged => {
+            let differences = hash_differences(input.task.record.stage_test_hashes, scoped_test_hashes(input.root, input.config, contract)?)
+            unchanged_gate(.TestsUnchanged, differences, input.task.record.stage_test_hashes.len(), "test", ["unchanged since the stage started", "changed since the stage started"])
+        },
+        .Regression => {
+            let base = base_of_gates(input.task)?
+            let changed_files = changed_files_since(input.root, base)?
+            evaluate_regression(RegressionInput { root: input.root.clone(), contract: contract.clone(), config: input.config.clone(), base, changed_files }) { action => require_trusted_config(trust_of(input), action)? }?
+        },
+        .Artifact { .. } => stage_artifact(gate, input)?,
+        .Command { run } => command_gate(run, input)?,
+        .Approval | .Review => fail plain_fault("A gate that a person or a reviewer judges came to the wrong place"),
+    }
+}
+
+priv fn trust_of(input: StageInput) -> TrustContext {
+    TrustContext { root: input.root.clone(), config: input.config.clone() }
+}
+
+priv fn criteria_gate(contract: Contract) -> GateResult {
+    let details = criteria_problems(contract)
+    let count = details.len()
+    let summary = if count == 0 { "${counted_as(contract.criteria.len(), "criterion", "criteria")} bound to existing checks" } else { "$count criteria ${plural(count, "problem", "problems")}" }
+    GateResult { gate: .Criteria, ok: count == 0, summary, details }
+}
+
+priv fn checks_gate(select: CheckSelection, expect: StageExpectation, contract: Contract, root: str) -> GateResult needs { Gates } fails { clikit.Fault } {
+    let selected = select_checks(contract, select)
+    if selected.is_empty() { return GateResult { gate: .Checks, ok: false, summary: "no check matches the selection \"${name_of(CHECK_SELECTIONS, select)}\"" } }
+    let verb = if expect is .Pass { "passed" } else { "failed as expected" }
+    commands_gate(.Checks, run_specs(command_specs(selected), expect, root, .None)?, ["check", "checks"], verb)
+}
+
+priv fn invariants_gate(input: StageInput) -> GateResult needs { Gates } fails { clikit.Fault } {
+    let invariants = input.task.contract.invariants
+    let specs: Vec<CommandSpec> = []
+    for i in 0..invariants.len() { specs.push(CommandSpec { name: "invariants[$i]", run: invariants[i].clone(), timeout_seconds: input.config.check_timeout_seconds }) }
+    commands_gate(.Invariants, run_specs(specs, .Pass, input.root, .None)?, ["invariant", "invariants"], "passed")
+}
+
+/// The gate of several commands: how many of them did what was expected.
+priv fn commands_gate(gate: GateKind, checks: Vec<CheckEvidence>, nouns: [str; 2], verb: str) -> GateResult {
+    let details = failing_checks(checks)
+    let count = checks.len()
+    GateResult { gate, ok: details.is_empty(), summary: "${count - details.len()} of ${counted_as(count, nouns[0], nouns[1])} $verb", details, checks: checks.clone() }
+}
+
+priv fn scope_gate(input: StageInput) -> GateResult needs { Gates } fails { clikit.Fault } {
+    let contract = input.task.contract
+    let scope = globs_of(contract.scope)
+    let changed = scoped_paths(changed_files_since(input.root, base_of_gates(input.task)?)?, design_artifacts(.Some(input.pack.clone()), contract.id))
+    let outside = changed.clone().filter({ path => !any_glob_matches(scope, path) })
+    let files = "changed ${plural(changed.len(), "file", "files")}"
+    let summary = if outside.is_empty() { "${changed.len()} $files inside the scope" } else { "${outside.len()} of ${changed.len()} $files outside the scope" }
+    GateResult { gate: .Scope, ok: outside.is_empty(), summary, details: outside }
+}
+
+/// The gate of files that must not change: `count` of them had a hash, and `differences` tell what is new.
+priv fn unchanged_gate(gate: GateKind, differences: Vec<str>, count: u64, noun: str, ends: [str; 2]) -> GateResult {
+    let ok = differences.is_empty()
+    let told = if ok { count } else { differences.len() }
+    GateResult { gate, ok, summary: "$told $noun ${plural(told, "file", "files")} ${if ok { ends[0] } else { ends[1] }}", details: differences.clone() }
+}
+
+priv fn stage_artifact(gate: Gate, input: StageInput) -> GateResult needs { Workflow } fails { clikit.Fault } {
+    let .Some(own) = artifact_gate(gate) else { fail plain_fault("The gate is no artifact gate") }
+    let contract = input.task.contract
+    let path = artifact_file(own.path, contract.id)
+    let tier: Option<LocalTier> = if is_structured(own) { .Some(read_local_tier(input.root, .Some(base_of_gates(input.task)?))?) } else { .None }
+    let file = working_artifact(input.root, path)?
+    artifact_result(ArtifactInput { gate: own, contract: contract.clone(), path: path.clone(), file }) { text => if tier is .Some(known) { committable_file_messages(path, text, known)? } else { [] } }?
+}
+
+priv fn command_gate(run: str, input: StageInput) -> GateResult needs { Workflow } fails { clikit.Fault } {
+    require_trusted_config(trust_of(input), COMMAND_GATE_ACTION)?
+    let spec = CommandSpec { name: "command", run: run.clone(), timeout_seconds: input.config.check_timeout_seconds }
+    let checks = run_specs([spec], .Pass, input.root, .None)?
+    let details = failing_checks(checks)
+    let ok = details.is_empty()
+    GateResult { gate: .Command, ok, summary: "$run ${if ok { "passed" } else { "failed" }}", details, checks }
+}
+
+/// The commit from which the change of a task counts.
+priv fn base_of_gates(task: Task) -> str fails { clikit.Fault } {
+    let .Some(base) = task.record.base else { fail plain_fault("Task \"${task.contract.id}\" has no base commit; gates run only after 'ari task <id> --start'") }
+    base.clone()
+}

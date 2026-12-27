@@ -1,0 +1,108 @@
+namespace ariadne
+
+priv const RECORDED_TASK_STEPS: u64 = 90
+priv const LIVE_TASK_STEPS: u64 = 60
+priv const LIVE_TASK_STORIES: u64 = 3
+priv const SECONDS_OF_A_STEP: u64 = 7
+priv const THROWN_TASKS: [str; 3] = ["one", "two", "three"]
+priv const THROWN_PACKS: [str; 5] = ["basic", "sdlc", "spec-driven", "own", "own"]
+/// A pack with every gate that needs no review command and no base worktree.
+priv const OWN_PACK: str = r#"name: own
+stages:
+  - name: first
+    instruction: Do the first half.
+    gates:
+      - { kind: criteria }
+      - { kind: checks, select: all, expect: fail }
+      - { kind: scope }
+  - name: second
+    instruction: Do the second half.
+    gates:
+      - { kind: checks, select: all, expect: pass }
+      - { kind: invariants }
+      - { kind: lock }
+      - { kind: approval, by: human }
+"#
+priv const THROWN_CHECKS: [str; 5] = ["test -f src/done.txt", "test -f src/done.txt", "true", "false", "test -s docs/guide.md"]
+priv const THROWN_FILES: [(str, str); 6] = [
+    ("src/done.txt", "done\n"), ("src/app.txt", "v2\n"), ("src/app.txt", "v1\n"), ("docs/guide.md", "A guide.\n"), ("other/place.txt", "Outside.\n"), (".ari/packs/own.yaml", OWN_PACK),
+]
+/// Commands that people and other programs run between two calls of ari.
+priv const THROWN_COMMANDS: [str; 12] = [
+    "rm -f src/done.txt", "git add src docs other; git commit -qm more --allow-empty", "git add .ari/tasks/*.md; git commit -qm contracts --allow-empty", "rm -rf other docs",
+    "echo '{\"requireTask\":true}' >.ari/config.json", "echo '{}' >.ari/config.json", "echo '{\"decisions\":{\"signing\":7}}' >.ari/config.json",
+    "echo '{\"testGlobs\":[\"src/**\"]}' >.ari/config.json", "rm -f .git/ari/active.json", "mkdir -p docs other src", "git config user.name 'Grace Example'",
+    "sed 's/do the second half/do it/; s/Do the first half/Begin/' .ari/packs/own.yaml >own.new && mv own.new .ari/packs/own.yaml",
+]
+
+/// The contract of a thrown task, which asks for things that its pack or the project may refuse.
+priv fn thrown_task_contract(mut g: std.rand.Rng, id: str) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [
+        ("budget", js_object([("attempts", count_json(2 + g.below(5)))])), ("checks", js_object([("works", texts_object([("run", one_of(mut g, THROWN_CHECKS))]))])),
+        ("pack", clikit.str_json(one_of(mut g, THROWN_PACKS))),
+    ]
+    if g.below(3) == 0 { members.push(("lock", texts_json([one_of(mut g, ["src/app.txt", "docs/**"])]))) }
+    if g.below(3) == 0 { members.push(("invariants", texts_json([one_of(mut g, ["true", "test ! -e other", "false"])]))) }
+    if g.below(4) == 0 { members.push(("scope", texts_json([one_of(mut g, ["src/**", "docs/**", "**"]), "src/done.txt"]))) }
+    if g.below(6) == 0 { members.push(("depends", texts_json([one_of(mut g, THROWN_TASKS)]))) }
+    contract_step(id, "The task $id", js_object(members))
+}
+
+/// One operation on a thrown task: mostly those that carry it on.
+priv fn thrown_task_step(mut g: std.rand.Rng) -> std.json.Value {
+    let id = one_of(mut g, THROWN_TASKS)
+    match g.below(32) {
+        0 | 1 => thrown_task_contract(mut g, id),
+        2 | 3 => told(["readyTask", id]),
+        4 | 5 => told(["startTask", id]),
+        6 => told(["begin", id]),
+        7 | 8 | 9 | 10 | 11 | 12 | 13 => step("completeStage", [.Null, .Bool(g.below(3) == 0)]),
+        14 => told(["checkActive"]),
+        15 => told([if g.below(2) == 0 { "next" } else { "checkActive" }]),
+        16 | 17 => step("approveStage", [clikit.str_json(id), clikit.str_json(one_of(mut g, ["Ada", "Ada", " "])), .Bool(false)]),
+        18 | 19 => step("amendTask", [clikit.str_json(id), clikit.str_json("Change ${g.below(3)}"), if g.below(4) == 0 { clikit.str_json(one_of(mut g, ["base", "gone"])) } else { .Null }, .Bool(false)]),
+        20 => step("blockTask", [clikit.str_json(id), clikit.str_json("Which one?"), .Bool(g.below(2) == 0)]),
+        21 | 22 => step("resolveTask", [clikit.str_json(id), clikit.str_json("The answer ${g.below(3)}"), .Bool(false)]),
+        23 => step("addNote", [clikit.str_json("Note ${g.below(4)}"), .Bool(false)]),
+        24 => if g.below(2) == 0 { told(["showTask", id]) } else { told(["next"]) },
+        25 => step("listTasks", [js_object([])]),
+        26 | 27 | 28 => {
+            let (path, text) = THROWN_FILES[g.below(THROWN_FILES.len)]
+            told(["put", path.clone(), text.clone()])
+        },
+        29 => told(["sh", "mkdir -p .ari/designs; printf 'd%.0s' $$(seq ${190 + g.below(20)}) >.ari/designs/$id.md"]),
+        _ => told(["sh", one_of(mut g, THROWN_COMMANDS)]),
+    }
+}
+
+/// A story of three tasks that exist at its start, the same for the same seed.
+priv fn thrown_task_story(seed: u64, count: u64) -> Vec<std.json.Value> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<std.json.Value> = [told(["put", ".ari/packs/own.yaml", OWN_PACK])]
+    for id in THROWN_TASKS {
+        out.push(step("createTask", [clikit.str_json(id), js_object([])]))
+        out.push(thrown_task_contract(mut g, id))
+        out.push(told(["readyTask", id.clone()]))
+    }
+    for i in 0..count {
+        let now = i * SECONDS_OF_A_STEP
+        out.push(told(["at", "2026-01-05T${signer_padded(11 + now / 3600, 2)}:${signer_padded(now / 60 % 60, 2)}:${signer_padded(now % 60, 2)}.000Z"]))
+        out.push(thrown_task_step(mut g))
+    }
+    out
+}
+
+@timeout(ms: 1200000)
+test "task: thrown stories of three tasks go as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("task-thrown")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-thrown")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "thrown", dir, thrown_task_story(131, RECORDED_TASK_STEPS), .Kept)?
+        if is_live(r) {
+            for i in 0..live_rounds(LIVE_TASK_STORIES) { assert_same_tasks(mut r, "live$i", dir, thrown_task_story(1_000 + i, LIVE_TASK_STEPS), .Live)? }
+        }
+        close_recording(r)?
+    }
+}

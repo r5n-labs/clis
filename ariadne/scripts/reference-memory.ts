@@ -18,7 +18,7 @@ const SystemDate = Date;
 
 let present = SystemDate.parse(FIRST_TIME);
 
-class StandingDate extends SystemDate {
+export class StandingDate extends SystemDate {
   constructor(...given: [value: string | number | Date] | []) {
     super(given[0] ?? present);
   }
@@ -26,6 +26,10 @@ class StandingDate extends SystemDate {
   static override now(): number {
     return present;
   }
+}
+
+export function standAt(time: string): void {
+  present = SystemDate.parse(time);
 }
 
 const pathOf = (line: string) => line.slice(0, line.indexOf(" "));
@@ -41,7 +45,7 @@ function changes(before: string[], after: string[]): string[] {
   return [...gone.map((path) => `gone ${path}`), ...after.filter((line) => !known.has(line))];
 }
 
-async function memoryActs(root: string): Promise<Record<string, Act>> {
+export async function memoryActs(root: string): Promise<Record<string, Act>> {
   const { collectCauses } = await loadSource("../../core/src/util/error-causes.ts");
   const { buildContext } = await loadSource("services/context.ts");
   const knowledge = await loadSource("services/knowledge.ts");
@@ -72,7 +76,7 @@ async function memoryActs(root: string): Promise<Record<string, Act>> {
     },
     archiveKnowledge: (id, asked) => knowledge.archiveKnowledge(root, local, id, asked),
     at: (time: string) => {
-      present = SystemDate.parse(time);
+      standAt(time);
     },
     budgetFor: knowledge.budgetFor,
     buildContext: async (asked) => {

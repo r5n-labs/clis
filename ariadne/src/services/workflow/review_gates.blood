@@ -1,0 +1,125 @@
+namespace ariadne
+
+/// What a judgement does not cover: ari itself writes there meanwhile.
+priv const OUTSIDE_APPROVAL: [str; 2] = [".ari/tasks/**", ".ari/knowledge/**"]
+priv const CHANGED_DURING_REVIEW: str = "the working tree changed while the review ran"
+priv const CHANGED_AFTER_REVIEW: str = "the working tree changed while the gates after the review ran"
+priv const REVIEW_COMMAND_ACTION: str = "run review.command"
+
+/// The approvals of a stage: those of the record, and those that count when they have to be signed.
+priv struct StageApprovals {
+    kind: GateKind
+    recorded: Vec<Approval>
+    signed: Option<Vec<Approval>>
+}
+
+/// What has to hold again once the gates after a review or an approval have run.
+priv enum Recheck {
+    /// The state that the review in `passed` judged.
+    Judged { passed: GateResult, state: ReviewedState },
+    Approved(StageApprovals),
+}
+
+/// What a gate that a person or a reviewer judges says now.
+priv struct ReviewedGate {
+    result: GateResult
+    recheck: Option<Recheck>
+}
+
+/// Who judges the review gate.
+priv enum Reviewer {
+    Agent(str),
+    Command(str),
+    People,
+}
+
+/// The gate of the kind `kind`: a reviewer when the configuration names one, else the approvals of people.
+/// A review counts only when nothing changed while it ran.
+priv fn reviewed_gate(kind: GateKind, input: StageInput, stage: Stage, mut ledger: Option<Ledger>) -> ReviewedGate needs { Workflow } fails { clikit.Fault } {
+    let reviewer = if kind is .Review { reviewer_of(input.config) } else { Reviewer.People }
+    let action = match reviewer {
+        .Agent(name) => "start the agent \"$name\"",
+        .Command(_) => REVIEW_COMMAND_ACTION.clone(),
+        .People => return approval_gate(kind, input, stage)?,
+    }
+    let id = input.task.contract.id
+    require_trusted_config(trust_of(input), action)?
+    let before = reviewed_state(input.root, stage, id)?
+    let review = match reviewer {
+        .Agent(_) => agent_review_gate(input, stage.name, mut ledger)?,
+        .Command(run) => command_review(run, input)?,
+        .People => fail plain_fault("People judge without a reviewer"),
+    }
+    if !review.ok { return ReviewedGate { result: review, recheck: .None } }
+    let after = reviewed_state(input.root, stage, id)?
+    if is_same_state(before, after) { return ReviewedGate { result: review.clone(), recheck: .Some(.Judged { passed: review, state: after }) } }
+    let changed = GateResult { gate: .Review, ok: false, summary: CHANGED_DURING_REVIEW.clone(), checks: review.checks.clone() }
+    if reviewer is .Agent(name) {
+        changed.summary = review_summary(name, .Unavailable)
+        changed.details = [CHANGED_DURING_REVIEW.clone()]
+    }
+    ReviewedGate { result: changed, recheck: .None }
+}
+
+priv fn reviewer_of(config: AriConfig) -> Reviewer {
+    if config.review.agent is .Some(name) { return .Agent(name.clone()) }
+    if config.review.command is .Some(run) { .Command(run.clone()) } else { .People }
+}
+
+/// `recheck` against `state`, the state after the last gate.
+priv fn rechecked(recheck: Recheck, input: StageInput, stage: str, state: ReviewedState) -> GateResult {
+    match recheck {
+        .Judged { passed, state: judged } => if is_same_state(judged, state) { passed.clone() } else { GateResult { gate: passed.gate, ok: false, summary: CHANGED_AFTER_REVIEW.clone(), checks: passed.checks.clone() } },
+        .Approved(approvals) => approval_result(approvals, stage, input.task.contract.id, state),
+    }
+}
+
+priv fn is_same_state(left: ReviewedState, right: ReviewedState) -> bool {
+    left.tree_hash == right.tree_hash && hash_differences(left.artifact_hashes, right.artifact_hashes).is_empty()
+}
+
+priv fn approval_gate(kind: GateKind, input: StageInput, stage: Stage) -> ReviewedGate needs { Workflow } fails { clikit.Fault } {
+    let record = input.task.record
+    let recorded = record.approvals.clone().filter({ approval => approval.stage == stage.name })
+    let signed = counted_approvals(LocalDecisions { root: input.root.clone(), config: input.config.clone(), record: record.clone() }, recorded)?
+    let approvals = StageApprovals { kind, recorded, signed }
+    let result = approval_result(approvals, stage.name, input.task.contract.id, reviewed_state(input.root, stage, input.task.contract.id)?)
+    let recheck: Option<Recheck> = if result.ok { .Some(.Approved(approvals)) } else { .None }
+    ReviewedGate { result, recheck }
+}
+
+/// Whether somebody approved the stage as `state` is.
+priv fn approval_result(approvals: StageApprovals, stage: str, id: str, state: ReviewedState) -> GateResult {
+    let approve = "a human runs 'ari approve $id'"
+    if approvals.signed is .Some(signed) && signed.is_empty() {
+        return not_approved(approvals.kind, "stage $stage has no approval with a valid signature; a person runs 'ari approve $id' with a key that $ALLOWED_SIGNERS_PATH lists")
+    }
+    let counted: Vec<Approval> = if approvals.signed is .Some(signed) { signed.clone() } else { approvals.recorded.clone() }
+    if counted.is_empty() { return not_approved(approvals.kind, "stage $stage has no approval; $approve") }
+    let current = counted.clone().filter({ approval => is_same_state(approval.state, state) })
+    if !current.is_empty() { return GateResult { gate: approvals.kind, ok: true, summary: "stage $stage approved by ${approvers(current)}" } }
+    not_approved(approvals.kind, "the working tree changed after ${approvers(counted)} approved stage $stage; $approve again")
+}
+
+priv fn not_approved(kind: GateKind, summary: str) -> GateResult {
+    GateResult { gate: kind, ok: false, summary: summary.clone() }
+}
+
+priv fn approvers(approvals: [Approval]) -> str {
+    let names: Vec<str> = []
+    for approval in approvals {
+        if !names.contains(approval.by) { names.push(approval.by.clone()) }
+    }
+    std.text.join(names, ", ")
+}
+
+/// The review by the command of the configuration.
+priv fn command_review(run: str, input: StageInput) -> GateResult needs { Workflow } fails { clikit.Fault } {
+    let limit = review_limit(input.config, .None)
+    require_trusted_config(trust_of(input), REVIEW_COMMAND_ACTION)?
+    let checks = run_specs([CommandSpec { name: "review", run: run.clone(), timeout_seconds: limit.seconds }], .Pass, input.root, .None)?
+    let details = failing_checks(checks)
+    let ok = details.is_empty()
+    if checks.any({ check => check.outcome.timed_out }) { details.push(review_limit_detail(limit)) }
+    GateResult { gate: .Review, ok, summary: if ok { "the review command passed" } else { "the review command failed" }, details, checks }
+}

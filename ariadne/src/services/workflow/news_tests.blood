@@ -1,0 +1,133 @@
+namespace ariadne
+
+/// A stage that fails while the record gets one more event of its history, which no gate looked at, and what
+/// the agent had read by then. Then a dependency that closes a circle, and a finished task that is amended
+/// after its gates and its locked file changed: the hashes of what it passed stay.
+priv const NEWS_STORY: str = r#"
+["begun","Hear late","hear-late",{"budget":{"attempts":9},"checks":{"works":{"run":"sed 's/\"history\": \\[/\"history\": [{\"at\":\"2026-01-05T09:00:00.000Z\",\"by\":null,\"detail\":\"earlier\",\"stage\":null,\"type\":\"amended\"},/' .ari/tasks/hear-late.json >.git/next.json; cp .git/next.json .ari/tasks/hear-late.json; test -f src/done.txt"}}}]
+["appendJournal",{"at":"2026-01-05T10:01:30.000Z","detail":{"contextIds":["zeta-fact","some-fact"]},"task":"hear-late","type":"context"}]
+["done"]
+["showTask","hear-late"]
+["createTask","Go second",{}]
+["contract","go-second",{"depends":["hear-late"]}]
+["contract","hear-late",{"depends":["go-second"]}]
+["amendTask","hear-late","A circle",null,false]
+["contract","hear-late",{"lock":["src/app.txt"]}]
+["amendTask","hear-late","No circle",null,false]
+["put","src/done.txt","done\n"]
+["done"]
+["sh","git add src .ari/tasks/hear-late.md; git commit -qm finished"]
+["put",".ari/config.json","{\"testGlobs\":[\"src/**\"]}"]
+["put","src/app.txt","v9\n"]
+["contract","hear-late",{"checks":{"works":{"run":"true"}},"lock":["src/app.txt"]}]
+["amendTask","hear-late","Its check changed",null,false]
+["showTask","hear-late"]
+"#
+
+/// Answers and contracts that break more than one rule, so that the order of the refusals shows, a base that
+/// is no ancestor of the present commit, an answer whose record cannot be written, so that its entry goes
+/// again, and tests that a person accepts after they changed.
+priv const ANSWERS_STORY: str = r#"
+["addLocalNote",{"kind":"fact","scope":[],"text":"The build cache answers on cache9.corp.internal."}]
+["put",".ari/config.json","{\"knowledge\":{\"maxEntryBytes\":40}}"]
+["sh","git add -A; git commit -qm limit"]
+["begun","Ask it","ask-it",{"budget":{"attempts":9}}]
+["contract","ask-it",{"title":"Move it to cache9.corp.internal"}]
+["amendTask","ask-it","A private title",null,false]
+["contract","ask-it",{"scope":["docs/\u2028x/**"]}]
+["blockTask","ask-it","Which one?",false]
+["frozenInputsChanged","ask-it"]
+["resolveTask","ask-it","It is cache9.corp.internal",false]
+["contract","ask-it",{}]
+["resolveTask","ask-it","It is cache9.corp.internal, which is a long answer for an entry",false]
+["resolveTask","ask-it","It is another one, which is a long answer for an entry",false]
+["resolveTask","ask-it","Zażółć gęślą jaźń, zażółć gęślą",false]
+["resolveTask","ask-it","The other one",false]
+["contract","ask-it",{"depends":["nobody"]}]
+["readyTask","ask-it"]
+["contract","ask-it",{}]
+["createTask","Only a directory",{"scope":["src/"]}]
+["sh","git update-ref refs/heads/side $(git commit-tree -p HEAD -m side HEAD^{tree})"]
+["amendTask","ask-it","Onto the side","side",false]
+["showTask","ask-it"]
+["blockTask","ask-it","Which one now?",false]
+["sh","chmod 555 .ari/tasks"]
+["resolveTask","ask-it","An unkept one",false]
+["sh","chmod 755 .ari/tasks"]
+["listEntries",{"all":true}]
+["resolveTask","ask-it","A kept one",false]
+["listEntries",{"all":true}]
+["sh","rm .git/ari/active.json"]
+["begun","Test it","test-it",{"budget":{"attempts":9},"pack":"tdd","scope":["src/**","tests/**"]}]
+["put","tests/one.test.ts","one\n"]
+["done"]
+["put","src/done.txt","done\n"]
+["put","tests/one.test.ts","two\n"]
+["done"]
+["amendTask","test-it","The test was wrong",null,false]
+["done"]
+"#
+
+/// Two finished tasks that a person accepts another contract for. The first one finished under a contract that
+/// nobody can read, and git loses the history before the second one.
+priv const LOST_STORY: str = r#"
+["begun","Fold it","fold-it",{}]
+["put","src/done.txt","done\n"]
+["done"]
+["put",".ari/tasks/fold-it.md","broken\n"]
+["sh","sed 's/\"contractHash\": \"[0-9a-f]*\"/\"contractHash\": \"cdd6c109503d4e19cad782eef4d9ba162af0d84727445edbb9d300df1adc6048\"/' .ari/tasks/fold-it.json >.git/next.json; cp .git/next.json .ari/tasks/fold-it.json; git add src .ari/tasks/fold-it.md; git commit -qm folded"]
+["contract","fold-it",{"title":"Fold it","checks":{"works":{"run":"true"}}}]
+["amendTask","fold-it","Another check",null,false]
+["remove",".ari/tasks/fold-it.md"]
+["remove",".ari/tasks/fold-it.json"]
+["remove",".git/ari/active.json"]
+["begun","Keep it","keep-it",{}]
+["put","src/done.txt","again\n"]
+["done"]
+["sh","git add src .ari/tasks/keep-it.md; git commit -qm kept"]
+["contract","keep-it",{"title":"Keep it","checks":{"works":{"run":"true"}}}]
+["sh","lost=$(git rev-parse base); mv .git/objects/$(echo $lost | cut -c1-2)/$(echo $lost | cut -c3-) .git/lost"]
+["amendTask","keep-it","Another check",null,false]
+["sh","lost=$(git rev-parse base); mv .git/lost .git/objects/$(echo $lost | cut -c1-2)/$(echo $lost | cut -c3-)"]
+["amendTask","keep-it","Another check",null,false]
+"#
+
+/// A start leaves the designs alone that the pack asks this task for, and no other file beside them. It names the files
+/// that git hides only when they changed. The task that the worktree held is gone, so it holds nobody back.
+/// A contract that no program could read is a failure of ari and nothing to do next.
+priv const DESIGNED_STORY: str = r#"
+["put",".ari/packs/plain.yaml","name: plain\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.txt\" }\n"]
+["sh","git add -A; git commit -qm pack"]
+["createTask","Plan it",{"pack":"plain"}]
+["contract","plan-it",{"pack":"plain"}]
+["readyTask","plan-it"]
+["put",".ari/designs/plan-it.txt","a plan\n"]
+["put",".ari/designs/other.txt","another\n"]
+["startTask","plan-it"]
+["remove",".ari/designs/other.txt"]
+["sh","git update-index --skip-worktree src/app.txt .ari/config.json; echo v2 >src/app.txt"]
+["startTask","plan-it"]
+["sh","git update-index --no-skip-worktree src/app.txt .ari/config.json; git checkout -q src/app.txt"]
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T08:00:00.000Z\",\"task\":\"gone\"}\n"]
+["startTask","plan-it"]
+["next"]
+["sh","mv .ari/tasks/plan-it.md .git/plan-it.md; mkdir .ari/tasks/plan-it.md"]
+["next"]
+["sh","rmdir .ari/tasks/plan-it.md; mv .git/plan-it.md .ari/tasks/plan-it.md"]
+["next"]
+"#
+
+@timeout(ms: 600000)
+test "task: news during the gates, answers that break two rules and accepted changes go as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("task-news")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-news")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "news", dir, task_steps_of(NEWS_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "answers", dir, task_steps_of(ANSWERS_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "lost", dir, task_steps_of(LOST_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "designed", dir, task_steps_of(DESIGNED_STORY)?, .Kept)?
+        close_recording(r)?
+    }
+}

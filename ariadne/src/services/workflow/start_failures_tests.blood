@@ -1,0 +1,103 @@
+namespace ariadne
+
+priv const EARLIER_POINTER: str = "{\n  \"since\": \"2026-01-05T08:00:00.000Z\",\n  \"task\": \"first\"\n}\n"
+
+/// Interrupts ari as soon as it waits for a lock, and from then on.
+priv layer Interrupts.EndsAtLock: Interrupts {
+    let ended: Atomic<bool> = Atomic.new(false)
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        if limit_ns == LOCK_POLL_MS * NS_PER_MS { ended.store(true, .SeqCst) }
+        if ended.load(.SeqCst) { .Some(.Late) } else { .None }
+    }
+    fn hears_signals() -> bool { false }
+}
+
+/// The places of a project with the ready tasks `first` and `second`.
+priv struct StartPlaces {
+    root: str
+    state: str
+    tasks: str
+    active: str
+    /// The lock of the record of `second`.
+    lock: str
+}
+
+priv fn start_places(home: str) -> StartPlaces needs { Workflow } fails { clikit.Fault, std.sys.IoError } {
+    let root = std.path.join(home, "root")
+    build_fixture(root, "git init -q; git config user.name t; git config user.email t@example.test; $TASK_FIXTURE")?
+    let state = std.path.join(root, STATE_PLACE)
+    for id in ["first", "second"] {
+        for step in [told(["createTask", id.clone(), "{}"]), contract_step(id, "The task $id", js_object([])), told(["readyTask", id.clone()])] {
+            let words = items_of(step)
+            let _ = task_act(root, words[0].as_str() ?? "", words[1..].to_vec())?
+        }
+    }
+    build_fixture(root, "git add -A; git commit -qm tasks; mkdir -p .git/ari/locks")?
+    StartPlaces { tasks: std.path.join(root, ".ari/tasks"), active: std.path.join(state, ACTIVE_FILE), lock: record_lock_path(state, "second")?, root, state }
+}
+
+/// `a start whose pointer cannot be written ..`, `a start whose record cannot be written ..` and `a start whose
+/// record and previous pointer cannot be written ..` of active-pointer.test.ts.
+test "task: a start that cannot be recorded leaves the task ready and the earlier pointer in place" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-unstarted")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(home, [])?), JsonConsole } {
+            require_own_home(home)?
+            let p = start_places(home)?
+
+            close_place(p.state, "555")?
+            let unnamed = refused(try start_task(p.root, "second"))
+            close_place(p.state, "755")?
+            assert unnamed.message.starts_with("EACCES: permission denied, ") && !exists_at(p.active)
+            assert read_task_record(p.root, "second")?.status is .Ready
+
+            put(p.active, EARLIER_POINTER)?
+            close_place(p.tasks, "555")?
+            let unrecorded = refused(try start_task(p.root, "second"))
+            close_place(p.tasks, "755")?
+            assert unrecorded.message.starts_with("EACCES: permission denied, ") && read_file(p.active)? == EARLIER_POINTER
+            assert read_task_record(p.root, "second")?.status is .Ready
+
+            put(p.lock, lock_owner()?)?
+            provide { Interrupts.EndsAtLock } {
+                assert is_interruption(refused(try start_task(p.root, "second")))
+            }
+            assert read_file(p.active)? == EARLIER_POINTER && read_task_record(p.root, "second")?.status is .Ready
+
+            let broken = std.path.join(home, "broken.json")
+            std.sys.Fs.remove(p.active)?
+            put(broken, "{")?
+            close_place(p.tasks, "555")?
+            let lost = provide { Interrupts.Beside(Meanwhile { lock: p.lock.clone(), from: broken.clone(), to: p.active.clone() }) } { refused(try start_task(p.root, "second")) }
+            close_place(p.tasks, "755")?
+            assert !exists_at(broken) && lost.tag == POINTER_NOT_RESTORED && lost.code == 1
+            assert lost.causes.len() == 1 && lost.causes[0].starts_with("EACCES: permission denied, ")
+            assert lost.message.starts_with("Task \"second\" was not started (${lost.causes[0]}), and the previous active pointer could not be put back: ${p.active} is not valid JSON")
+            assert lost.hint == "Run 'ari next' to see which task this worktree holds now"
+            assert read_task_record(p.root, "second")?.status is .Ready
+        }
+    }
+}
+
+test "task: a draft that was made ready and could not start says so, whatever stopped it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-drafted")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(home, [])?), JsonConsole } {
+            require_own_home(home)?
+            let p = start_places(home)?
+            let draft = create_task(p.root, "Drafted", CreateOptions {})?.task.contract.id.clone()
+            let step = items_of(contract_step(draft, "Drafted", js_object([])))
+            let _ = task_act(p.root, "put", step[1..].to_vec())?
+            close_place(p.state, "555")?
+            let f = refused(try start_draft_task(p.root, draft))
+            close_place(p.state, "755")?
+            assert f.message.starts_with("EACCES: permission denied, ") && f.message.ends_with(" (task \"$draft\" was made ready and stays ready)")
+            assert f.hint == "Run 'ari task $draft --start' again once the cause is fixed" && is_exit(f) && f.code == 1
+            assert f.message.starts_with(f.causes[0]) && read_task_record(p.root, draft)?.status is .Ready
+        }
+    }
+}

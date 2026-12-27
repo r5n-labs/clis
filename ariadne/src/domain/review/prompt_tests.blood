@@ -40,6 +40,25 @@ priv fn thrown_prompt(mut g: std.rand.Rng) -> (ReviewPromptInput, Vec<HistoryEve
     (input, history)
 }
 
+/// The question about the prompt for `input`, whose answers come from `history`.
+priv fn prompt_input_json(input: ReviewPromptInput, history: [HistoryEvent]) -> std.json.Value {
+    let events: Vec<std.json.Value> = []
+    for event in history { events.push(history_event_json(event)) }
+    let members: Vec<(str, std.json.Value)> = [
+        ("base", clikit.str_json(input.base)), ("changedFiles", texts_json(input.changed_files)), ("contract", members_json([("id", clikit.str_json(input.contract.id)), ("title", clikit.str_json(input.contract.title))])), ("contractPath", clikit.str_json(input.contract_path)),
+        ("contractText", clikit.str_json(input.contract_text)), ("diff", clikit.str_json(input.diff)), ("history", js_list(events)), ("stage", clikit.str_json(input.stage)),
+    ]
+    if input.argus is .Some(found) { members.push(("argus", members_json([("candidates", argus_candidates_json(found.candidates)), ("maxBytes", count_json(found.max_bytes))]))) }
+    js_object(members)
+}
+
+/// The length of the prompt for `input`, the prompt or its hash, and the section of argus.
+priv fn prompt_line(input: ReviewPromptInput) -> str {
+    let written = review_prompt(input)
+    let shown: str = if written.prompt.len() <= WHOLE_PROMPT_BYTES { written.prompt } else { sha256_hex(std.bytes.of_str(written.prompt)) }
+    compact_json(list_json([count_json(written.prompt.len()), clikit.str_json(shown), section_json(written.argus)]))
+}
+
 test "review: the prompt of a reviewer is the same as in TypeScript, at any length" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-prompt")?
@@ -52,17 +71,8 @@ test "review: the prompt of a reviewer is the same as in TypeScript, at any leng
             let own: Vec<str> = []
             for _ in 0..count {
                 let (input, history) = thrown_prompt(mut g)
-                let events: Vec<std.json.Value> = []
-                for event in history { events.push(history_event_json(event)) }
-                let members: Vec<(str, std.json.Value)> = [
-                    ("base", clikit.str_json(input.base)), ("changedFiles", texts_json(input.changed_files)), ("contract", members_json([("id", clikit.str_json(input.contract.id)), ("title", clikit.str_json(input.contract.title))])), ("contractPath", clikit.str_json(input.contract_path)),
-                    ("contractText", clikit.str_json(input.contract_text)), ("diff", clikit.str_json(input.diff)), ("history", js_list(events)), ("stage", clikit.str_json(input.stage)),
-                ]
-                if input.argus is .Some(found) { members.push(("argus", members_json([("candidates", argus_candidates_json(found.candidates)), ("maxBytes", count_json(found.max_bytes))]))) }
-                asked.push(js_object(members))
-                let written = review_prompt(input)
-                let shown: str = if written.prompt.len() <= WHOLE_PROMPT_BYTES { written.prompt } else { sha256_hex(std.bytes.of_str(written.prompt)) }
-                own.push(compact_json(list_json([count_json(written.prompt.len()), clikit.str_json(shown), section_json(written.argus)])))
+                asked.push(prompt_input_json(input, history))
+                own.push(prompt_line(input))
             }
             compare_lines(mut r, t.path(), title, "review-prompts", asked, own)?
         }

@@ -1,0 +1,128 @@
+namespace ariadne
+
+/// Which gate tells of private text when a stage has more than one that could: a plain artifact gate reads
+/// its file no closer than the others, and the scope comes before it. The tests of a task are its own files,
+/// never those of ari, even when the globs of the tests and the scope hold them.
+priv const CARRIED_STORY: str = r##"
+["put",".ari/packs/filed.yaml","name: filed\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.md\", minBytes: 1 }\n      - { kind: scope }\n"]
+["put",".ari/packs/kept.yaml","name: kept\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.md\", minBytes: 1 }\n"]
+["sh","git add -A; git commit -qm packs"]
+["addLocalNote",{"kind":"fact","scope":[],"text":"The build cache answers on cache9.corp.internal."}]
+["begun","File it","file-it",{"budget":{"attempts":9},"pack":"filed"}]
+["put",".ari/designs/file-it.md","# Design\n\nIt reads from cache9.corp.internal.\n"]
+["checkActive"]
+["done"]
+["put",".ari/designs/file-it.md","# Design\n\nNothing private.\n"]
+["done"]
+["begun","Keep it","keep-it",{"budget":{"attempts":9},"pack":"kept"}]
+["put",".ari/designs/keep-it.md","# Design\n\nIt reads from cache9.corp.internal.\n"]
+["done"]
+["put",".ari/designs/keep-it.md","# Design\n\nNothing private.\n"]
+["done"]
+["put",".ari/config.json","{\"testGlobs\":[\"**/*.md\"]}"]
+["begun","Test all","test-all",{"budget":{"attempts":9},"pack":"tdd","scope":["**"]}]
+["put","tests/one.md","one\n"]
+["put",".ari/designs/notes.md","one\n"]
+["done"]
+["put","src/done.txt","done\n"]
+["put",".ari/designs/notes.md","two\n"]
+["done"]
+["put","tests/one.md","two\n"]
+["done"]
+"##
+
+/// A review command that passes while it changes a file, and one that leaves all of them alone.
+/// Then a stage whose selection names no check of the contract any more, which nobody accepted.
+priv const MOVING_STORY: str = r#"
+["put",".ari/packs/moving.yaml","name: moving\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: review }\n"]
+["put",".ari/config.json","{\"review\":{\"command\":\"if [ -f .git/moves ]; then echo x >>src/app.txt; fi; true\"}}"]
+["sh","git add -A; git commit -qm packs"]
+["trust"]
+["begun","Move it","move-it",{"budget":{"attempts":9},"pack":"moving"}]
+["put",".git/moves","yes"]
+["checkActive"]
+["done"]
+["remove",".git/moves"]
+["done"]
+["put",".ari/config.json","{\"review\":{\"command\":\"exec sleep 20\",\"timeoutSeconds\":0.5}}"]
+["trust"]
+["begun","Wait for it","wait-for-it",{"budget":{"attempts":9},"pack":"moving"}]
+["checkActive"]
+["done"]
+["put",".ari/config.json","{\"checkTimeoutSeconds\":1,\"review\":{\"command\":\"sleep 1.5; echo no; exit 3\"}}"]
+["trust"]
+["amendTask","wait-for-it","Another command",null,false]
+["done"]
+["put",".ari/config.json","{\"review\":{\"command\":\"true\"}}"]
+["trust"]
+["amendTask","wait-for-it","And another",null,false]
+["done"]
+["put",".ari/packs/chosen.yaml","name: chosen\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: checks, select: \"expect:fail\", expect: fail }\n"]
+["begun","Choose it","choose-it",{"budget":{"attempts":9},"checks":{"works":{"run":"false","expect":"fail"}},"pack":"chosen"}]
+["checkActive"]
+["contract","choose-it",{"budget":{"attempts":9},"pack":"chosen"}]
+["checkActive"]
+["done"]
+"#
+
+/// A review that is the last gate has nothing to look at again, so git is asked no more. Its command starts
+/// only once a person trusts it.
+priv const LAST_REVIEW_STORY: str = r#"
+["put",".ari/packs/closing.yaml","name: closing\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: scope }\n      - { kind: review }\n  - name: open\n    instruction: Open it.\n    gates:\n      - { kind: review }\n      - { kind: scope }\n"]
+["put",".ari/config.json","{\"review\":{\"command\":\"true\"}}"]
+["sh","git add -A; git commit -qm packs"]
+["begun","Close it","close-it",{"pack":"closing"}]
+["put","src/done.txt","done\n"]
+["checkActive"]
+["done"]
+["trust"]
+["checkActive"]
+["done"]
+["checkActive"]
+["done"]
+"#
+
+/// An approval from before the project asked for signatures beside one that is signed: only the second counts.
+priv const HALF_SIGNED_STORY: str = r#"
+["begun","Sign half","sign-half",{"budget":{"attempts":9},"pack":"spec-driven"}]
+["approveStage","sign-half","Bob",false]
+["checkActive"]
+["approveStage","sign-half","Bob",false]
+["checkActive"]
+["put",".ari/config.json","{\"decisions\":{\"signing\":\"required\"}}"]
+["checkActive"]
+["approveStage","sign-half","Ada",true]
+["checkActive"]
+["put","src/more.txt","more\n"]
+["checkActive"]
+["remove","src/more.txt"]
+["put",".ari/config.json","{\"decisions\":{\"signing\":\"required\"},\"knowledge\":{\"maxEntryBytes\":20}}"]
+["blockTask","sign-half","Which one?",false]
+["sh","echo refuse >../mode"]
+["resolveTask","sign-half","An answer that is too long for an entry",true]
+["sh","echo right >../mode"]
+["resolveTask","sign-half","A short one",true]
+["put",".ari/config.json","{}"]
+["checkActive"]
+"#
+
+/// The steps of `SIGNED_STORY` that give the person a key, and the project the public half.
+priv fn signing_steps() -> str {
+    let lines = SIGNED_STORY.split("\n")
+    "${lines[1]}\n${lines[3]}\n${lines[4]}"
+}
+
+@timeout(ms: 600000)
+test "gate: one gate tells of the files of ari, and a review counts only for what it saw" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("carried-gates")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-carriers")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "carried", dir, task_steps_of(CARRIED_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "last-review", dir, task_steps_of(LAST_REVIEW_STORY)?, .Commands)?
+        assert_same_tasks(mut r, "moving", dir, task_steps_of(MOVING_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "half-signed", dir, task_steps_of("${signing_steps()}$HALF_SIGNED_STORY")?, .Kept)?
+        close_recording(r)?
+    }
+}

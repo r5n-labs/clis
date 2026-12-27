@@ -67,13 +67,15 @@ test "review: argus runs only when its state cannot change the tree under review
             build_fixture(std.path.join(dir, "plain"), "git init -q; mkdir -p .argus sub 'ignored é'; echo '{}' >.argus/config.json; echo '{}' >config.json; echo '{}' >'ignored é/config.json'; echo '/ignored*/' >.gitignore; ln -s ../outside link")?
             build_fixture(std.path.join(dir, "listed"), "git init -q; mkdir .argus; echo '{}' >.argus/config.json; printf '.argus/cache/\\n.argus/reports/\\n.argus/reviews/\\n.argus/verifications/\\n' >.gitignore")?
             build_fixture(std.path.join(dir, "partly"), "git init -q; mkdir .argus; echo '{}' >.argus/config.json; printf '.argus/cache/\\n.argus/reports/\\n' >.gitignore")?
+            build_fixture(std.path.join(dir, "mostly"), "git init -q; mkdir .argus; echo '{}' >.argus/config.json; printf '.argus/cache/\\n.argus/reports/\\n.argus/reviews/\\n' >.gitignore")?
+            std.sys.Fs.symlink("plain", std.path.join(dir, "linked"))?
             build_fixture(std.path.join(dir, "outside"), "echo '{}' >config.json; mkdir cache; cd cache; git init -q")?
             build_fixture(std.path.join(dir, "none"), "mkdir .argus; echo '{}' >.argus/config.json")?
             let asked: Vec<std.json.Value> = []
             let own: Vec<str> = []
             for (directory, configured) in [
                 ("plain", ".argus/config.json"), ("plain", "config.json"), ("plain", "ignored é/config.json"), ("plain", "missing.json"), ("plain", "link/config.json"), ("plain", "../outside/config.json"), ("plain", "{home}/outside/config.json"), ("plain", "sub/../.argus//config.json"), ("plain", ".argus/config.json/x"), ("plain", ".argus"),
-                ("listed", ".argus/config.json"), ("partly", ".argus/config.json"), ("outside/cache", "../config.json"), ("none", ".argus/config.json"),
+                ("listed", ".argus/config.json"), ("partly", ".argus/config.json"), ("mostly", ".argus/config.json"), ("linked", ".argus/config.json"), ("outside/cache", "../config.json"), ("none", ".argus/config.json"),
             ] {
                 asked.push(members_json([("configured", clikit.str_json(configured)), ("directory", clikit.str_json(directory))]))
                 own.push(argus_state_line(std.path.join(dir, directory), configured.replace("{home}", dir)).replace(dir, "<home>"))
