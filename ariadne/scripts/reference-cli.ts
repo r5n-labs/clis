@@ -10,7 +10,7 @@ type Context = {
 };
 
 const HINT_OF_A_CAUSE = /^● {4}.*\n/gm;
-const asksPerson = (word: string): boolean => word === "approve" || word.startsWith("--presence");
+export const asksPerson = (word: string): boolean => word === "approve" || word.startsWith("--presence");
 
 function ran(args: string[]): string {
   if (args.some(asksPerson)) throw new Error(`A query must not start 'ari ${args.join(" ")}', which can open a dialog`);
@@ -28,7 +28,11 @@ function ran(args: string[]): string {
 async function words(): Promise<string> {
   const { defineCli } = await import(join(checkout, "packages/core/index.ts"));
   const { context, memory, note, verify } = (await loadSource("commands/memory/index.ts")).memoryCommands;
-  const commands = [note, context, memory, verify].map((command) => ({ ...command, run: answerWithWords }));
+  const { hook, update } = await loadSource("commands/index.ts");
+  const commands = [note, context, memory, update, verify, hook].map((command) => ({
+    ...command,
+    run: answerWithWords,
+  }));
   const cli = defineCli({ bin: "ari", commands, description: "x", name: "Ariadne", version: "0" });
   const lines: string[] = [];
   for (const asked of JSON.parse(inputFile(0)) as string[][]) {

@@ -17,14 +17,17 @@ priv enum Request {
 }
 
 /// Runs Ariadne on the command-line words `args` and returns the exit code.
-priv fn exec(args: [str]) -> u8 needs { Workflow, UserPlaces } {
+priv fn exec(args: [str]) -> u8 needs { Workflow, UserPlaces, std.os.Libc } {
     finished(try answered(args), asks_for_json(args))
 }
 
-priv fn answered(args: [str]) -> u8 needs { Workflow, UserPlaces } fails { clikit.Fault } {
+priv fn answered(args: [str]) -> u8 needs { Workflow, UserPlaces, std.os.Libc } fails { clikit.Fault } {
     match read_request(args, ari_commands())? {
         .Say(text) => clikit.write_stdout(text),
-        .Run(name, call) => clikit.report_outcome(run_named_command(name, call)?, call.json),
+        .Run(name, call) => {
+            if call.json { provide { JsonConsole } { return clikit.report_outcome(run_named_command(name, call)?, true) } }
+            clikit.report_outcome(run_named_command(name, call)?, false)
+        },
     }
 }
 

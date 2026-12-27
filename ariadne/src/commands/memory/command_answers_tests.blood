@@ -6,75 +6,11 @@ priv bundle Seated = { Guard, Store, UserPlaces, clikit.Console, std.os.Libc }
 priv const COMMAND_PLACES: [str; 9] = [".ari/designs", ".ari/knowledge", ".ari/tasks", "docs", ".git/ari/journal", ".git/ari/local", ".git/ari/locks", ".git/ari/sleep", ".git/ari/snapshots"]
 priv const JSON_FLAG: str = "--json"
 
-/// The name that TypeScript gives the option `flag`: `dryRun` for `--dry-run`.
-priv fn option_member(flag: str) -> str {
-    let parts = flag[2..].clone().split("-")
-    let out = parts[0].clone()
-    for i in 1..parts.len() { out.push("${parts[i][..1].upper()}${parts[i][1..]}") }
-    out
-}
-
-/// The options of `words` as `doc` declares them, with the names of TypeScript, and the operands. The parser
-/// of the program itself comes with another slice.
-priv fn command_words(doc: clikit.CommandDoc, words: [str]) -> (std.json.Value, Vec<str>) fails { clikit.Fault } {
-    let flags: Vec<(str, std.json.Value)> = []
-    let operands: Vec<str> = []
-    let i: u64 = 0
-    while i < words.len {
-        let word = words[i].clone()
-        i += 1
-        if word == JSON_FLAG { continue }
-        if !word.starts_with("--") {
-            operands.push(word)
-            continue
-        }
-        let known = false
-        for option in doc.options {
-            if option.flag != word { continue }
-            known = true
-            if option.value.is_empty() {
-                flags.push((option_member(word), std.json.Value.Bool(true)))
-                continue
-            }
-            flags.push((option_member(word), clikit.str_json(words[i])))
-            i += 1
-        }
-        if !known { fail plain_fault("${doc.name} has no option $word") }
-    }
-    (js_object(flags), operands)
-}
-
-priv fn asked_note_flags(flags: std.json.Value) -> NoteFlags {
-    NoteFlags {
-        file: flag_text(flags, "file"),
-        force: is_on(flags, "force"),
-        global: is_on(flags, "global"),
-        kind: flag_text(flags, "kind"),
-        local: is_on(flags, "local"),
-        scope: flag_text(flags, "scope"),
-        stdin: is_on(flags, "stdin"),
-        supersedes: flag_text(flags, "supersedes"),
-    }
-}
-
 /// Runs the command line `words`, without the name of the program.
-priv fn run_words(words: [str], json: bool) -> clikit.Outcome needs { Workflow, UserPlaces, std.os.Libc } fails { clikit.Fault } {
-    let rest = words[1..].to_vec()
-    match words[0] {
-        "note" => {
-            let (flags, operands) = command_words(note_command(), rest)?
-            run_note(asked_note_flags(flags), operands)?
-        },
-        "context" => {
-            let (flags, operands) = command_words(context_command(), rest)?
-            let budget: Option<f64> = if flag_text(flags, "budget") is .Some(text) { .Some(js_number_value(text)) } else { .None }
-            run_context(operand_at(operands, 0), budget)?
-        },
-        "memory" => {
-            let (flags, operands) = command_words(memory_command(), rest)?
-            run_memory(asked_flags(flags), operands, json)?
-        },
-        _ => fail plain_fault("No command ${words[0]}"),
+priv fn run_words(words: [str]) -> clikit.Outcome needs { Workflow, UserPlaces, std.os.Libc } fails { clikit.Fault } {
+    match read_request(words, ari_commands())? {
+        .Run(name, call) => run_named_command(name, call)?,
+        .Say(_) => fail plain_fault("No command in ${std.text.join(words.to_vec(), " ")}"),
     }
 }
 
@@ -87,7 +23,7 @@ priv fn ari_answer(root: str, args: [std.json.Value]) -> std.json.Value needs { 
     let is_terminal = args[0].get_view("tty") is .Some(.Bool(true))
     let owners: Map<str, u32> = Map.new()
     provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet } {
-        let ran = if is_terminal { provide { ScriptedSeat([], root, SEAT_COLUMNS) } { try run_words(words, json) } } else { provide { JsonConsole } { try run_words(words, json) } }
+        let ran = if is_terminal { provide { ScriptedSeat([], root, SEAT_COLUMNS) } { try run_words(words) } } else { provide { JsonConsole } { try run_words(words) } }
         let seen = clikit.captured(0)
         match ran {
             .Ok(outcome) => {
@@ -112,7 +48,7 @@ priv fn browse_answer(root: str, args: [std.json.Value]) -> std.json.Value needs
     let owners: Map<str, u32> = Map.new()
     provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet } {
         provide { ScriptedSeat(script, root, SEAT_COLUMNS) } {
-            let ran = try run_words(["memory", "--browse"], false)
+            let ran = try run_words(["memory", "--browse"])
             let seen: Vec<std.json.Value> = []
             for line in SeatControl.lines() { seen.push(parse_js(line) ?? .Null) }
             let (code, out): (u8, str) = match ran { .Ok(outcome) => (outcome.code, outcome.text.clone()), .Err(f) => (f.code, "") }

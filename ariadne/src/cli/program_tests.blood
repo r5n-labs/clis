@@ -1,0 +1,103 @@
+namespace ariadne
+
+/// One call of the program: its words, where `~` stands for a blank inside a word, the file beside the project that
+/// is its standard input, and the directory below the project where it runs.
+priv struct ProgramCall {
+    line: str
+    input: str = "/dev/null"
+    place: str = "."
+}
+
+/// Starts the program `$0` with the words behind `$1`, which names its standard input, or closes that.
+priv const WITH_INPUT: str = "f=$$1; shift; [ \"$$f\" = closed ] && exec \"$$0\" \"$$@\" <&-; exec \"$$0\" \"$$@\" <\"$$f\""
+priv const PASSING: [(str, str); 4] = [("[0-9a-f]{64}", "<hash>"), ("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z", "<time>"), ("\\d{8}T\\d{9}Z", "<moment>"), ("\\d{4}-\\d\\d-\\d\\d", "<day>")]
+
+priv const NOTE_CALLS: [(str, str); 32] = [
+    ("note", ""), ("note --json", ""), ("note Found it in the program", ""), ("note Found~it again --json", ""), ("--json note Found~it~before~the~name", ""), ("note -- --json is a word", ""), ("note --stdin", "finding"), ("note --stdin --json", "finding"),
+    ("note --stdin", "blank"), ("note --stdin --json", "blank"), ("note --stdin", "bytes"), ("note --stdin", "large"), ("note --stdin", "closed"), ("note --stdin words", "finding"), ("note words are enough", "finding"), ("note --file ../finding", ""),
+    ("note --file ../finding --json", ""), ("note --file ../gone", ""), ("note --file ../gone --json", ""), ("note --file ../finding --stdin", "finding"), ("note --global Taught~by~the~program", ""), ("note --global --kind=gotcha --scope src/**,docs/*.md --json The~program~forgets", ""),
+    ("note --global --kind nope Text", ""), ("note --global --supersedes builds-use-bun Builds~use~Bun~1.4.", ""), ("note --global --supersedes store Text --json", ""), ("note --global --stdin --kind decision", "finding"), ("note --local The~gateway~is~db.example.internal.", ""),
+    ("note --local --json The~gateway~restarts~at~night.", ""), ("note --local --global Text", ""), ("note -x", ""), ("note --glob Text", ""), ("note --no-global --kind fact Text", ""),
+]
+priv const CONTEXT_CALLS: [(str, str); 14] = [
+    ("context", ""), ("context --json", ""), ("context --budget 300", ""), ("context --budget=0x200 --json", ""), ("context --budget 0", ""), ("context --budget x", ""), ("context --budget 12.5 --json", ""), ("context guarded", ""), ("context missing", ""), ("context missing --json", ""),
+    ("context one two", ""), ("context --no-budget", ""), ("-j context guarded --budget 1e2", ""), ("context --budget", ""),
+]
+priv const MEMORY_CALLS: [(str, str); 40] = [
+    ("memory", ""), ("memory --json", ""), ("memory --all", ""), ("memory --search bun", ""), ("memory --search --json the gateway", ""), ("memory --kind fact,gotcha --all --json", ""), ("memory --path=src/app/main.ts", ""), ("memory --tier local", ""), ("memory --task guarded --json", ""),
+    ("memory builds-use-bun", ""), ("memory taught-by-the-program --json", ""), ("memory missing", ""), ("memory missing --json", ""), ("memory --notes", ""), ("memory --notes design-it", ""), ("memory --notes design-it --json", ""), ("memory --archive retry", ""), ("memory retry --unarchive --json", ""), ("memory --archive store", ""),
+    ("memory store --archive --force --json", ""), ("memory --archive", ""), ("memory --snapshots", ""), ("memory --snapshot --reason Before~the~change", ""), ("memory --snapshots --json", ""), ("memory --snapshots 20190101T000000000Z", ""), ("memory --browse", ""), ("memory --browse --json", ""), ("memory --import", ""),
+    ("memory --import --from ../exported --json", ""), ("memory --import --apply ../gone.json", ""), ("memory --sleep --search x", ""), ("memory --sleep --undo", ""), ("memory --kind x --json", ""), ("memory --if-due", ""), ("memory -- --search", ""), ("memory --no-all --json", ""), ("memory --serch bun", ""),
+    ("memory --search", ""), ("memory --json=false --kind decision", ""), ("memory --interactive", ""),
+]
+/// Calls below the project, beside it, and about nothing but the command.
+priv const PLACED_CALLS: [(str, str); 8] = [("memory --kind decision", "docs"), ("note From~below", "docs"), ("memory", ".."), ("memory --json", ".."), ("context", ".."), ("note Text", ".."), ("note --help", ".."), ("context --help --json", "..")]
+
+priv fn program_calls() -> Vec<ProgramCall> {
+    let out: Vec<ProgramCall> = []
+    for group in [NOTE_CALLS.to_vec(), CONTEXT_CALLS.to_vec(), MEMORY_CALLS.to_vec()] {
+        for (line, input) in group { out.push(if input.is_empty() { ProgramCall { line: line.clone() } } else { ProgramCall { line: line.clone(), input: input.clone() } }) }
+    }
+    for (line, place) in PLACED_CALLS { out.push(ProgramCall { line: line.clone(), place: place.clone() }) }
+    out
+}
+
+/// What the program wrote and how it ended when it ran `call` in the project `root`, whose files lie beside it.
+priv fn program_transcript(root: str, call: ProgramCall) -> str needs { Programs } fails { clikit.Fault } {
+    let words = call.line.split(" ").map({ word => word.replace("~", " ") })
+    if asks_a_person(words) { fail plain_fault("A test must not start 'ari ${call.line}', which can open a real dialog") }
+    let .Some(program) = std.sys.Env.var("ARI_OF_THE_TEST") else { fail plain_fault("The fixture names no program") }
+    let argv: Vec<str> = ["sh", "-c", WITH_INPUT.clone(), program, if call.input.starts_with("/") || call.input == "closed" { call.input.clone() } else { std.path.join(dir_name(root), call.input) }]
+    argv.append_move(words)
+    let ran = run_program(Program { argv, cwd: resolve_path(root, call.place) })?
+    "exit ${exit_number(ran.exit)}\n${decoded(ran.stdout.view_of()).replace(NO_HINT, "")}--- stderr\n${decoded(ran.stderr.view_of())}"
+}
+
+/// The files that calls read, and a memory of Claude Code.
+priv fn put_program_inputs(home: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    put(std.path.join(home, "finding"), "Read from\na file.\n")?
+    put(std.path.join(home, "blank"), " \n")?
+    put(std.path.join(home, "large"), "a".repeat(70_000))?
+    std.sys.Fs.write(std.path.join(home, "bytes"), [0x61u8, 0xff, 0x62])?
+    put(std.path.join(home, "exported/MEMORY.md"), INDEX)?
+    put(std.path.join(home, "exported/feedback_testing.md"), FEEDBACK)?
+}
+
+priv fn compare_program_calls() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, PatternStopped } {
+    let r = recording("program-memory")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-program")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    let .Some(program) = std.sys.Env.var("ARIADNE_BIN") else { fail plain_fault("ARIADNE_BIN is not set; run the tests with scripts/test.sh") }
+    provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_OF_THE_TEST", program)])?) } {
+        require_own_home(dir)?
+        put("$dir/.gitconfig", FIXTURE_CONFIG)?
+        let roots: Vec<str> = []
+        for side in ["blood", "typescript"] {
+            let root = std.path.join(dir, "$side/work")
+            build_fixture(root, "git init -q; mkdir .ari; echo '{}' >.ari/config.json; git add -A; git commit -qm first")?
+            let steps = kinds_steps()
+            steps.append_move(planned_task("sdlc"))
+            prepared(root, steps)?
+            put_program_inputs(dir_name(root))?
+            roots.push(root)
+        }
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        for call in program_calls() {
+            asked.push(texts_json([call.line.clone(), call.input.clone(), call.place.clone()]))
+            own.push("$$ ari ${call.line} <${call.input}\n${program_transcript(roots[0], call)?}")
+        }
+        let expected = answer(mut r, "calls", dir, "program", [given_json(dir, js_list(asked))?, roots[1].clone()])?
+        let told = std.text.join(own, "\n").replace(roots[0], "<root>").replace(dir_name(roots[0]), "<home>")
+        for (time, mark) in PASSING { told = js_replaced(js_pattern(time, "g"), told, mark)? }
+        assert_same("calls", expected, told)
+    }
+    close_recording(r)?
+}
+
+test "program: ari answers note, context and memory as the TypeScript program does" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc, clikit.Console.Live } {
+        compare_program_calls() catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? }
+    }
+}

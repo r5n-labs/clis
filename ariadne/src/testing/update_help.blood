@@ -40,7 +40,7 @@ priv fn help_with_update(args: [str]) -> u8 needs { UserPlaces, FileMode, std.sy
 }
 
 priv fn say_update(entry: str, current: str, options: UpdateOptions) -> u8 needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
-    clikit.write_stdout(update_answer_text(run_update(current, entry, options)?, options.json))
+    clikit.report_outcome(update_outcome(run_update(current, entry, options)?), options.json)
 }
 
 /// Tells the words and the variables that this process got, in the file `child` of its home.

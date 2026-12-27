@@ -9,6 +9,8 @@ priv const SOURCE_ENTRY: str = "work/checkout/src/cli.ts"
 priv const STORY_ARI: str = "0.17.1"
 priv const VERSION_MARK: str = "<version>"
 priv const INSTALLED_FILE: str = "installed-version"
+/// Where the copies of the built program stand in a fixture.
+priv const PROGRAM_PLACE: str = "programs"
 
 /// One call of `ari update` in a home of its own.
 priv struct UpdateStory {
@@ -123,10 +125,22 @@ priv fn build_rig(root: str, story: UpdateStory, url: str) -> Vec<(str, str)> ne
     vars
 }
 
-/// What the program `helper` does as the ari of `story`, in the shape of `update-commands`.
+/// Puts a copy of the built program where each package manager keeps an ari, below `dir`: it finds its manager
+/// from there.
+priv fn install_programs(dir: str) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    for entry in [BUN_ENTRY, NPM_ENTRY, PNPM_ENTRY, YARN_ENTRY, SOURCE_ENTRY] {
+        let place = std.path.join(dir, entry)
+        std.sys.Fs.make_dir_all(dir_name(place))?
+        assert exit_number(run_program(Program { argv: ["cp", "${package_root()?}/.build/ari", place] })?.exit) == 0
+    }
+}
+
+/// What the installed program does as the ari of `story`, in the shape of `update-commands`. The program `helper`
+/// takes its place where a story needs a terminal that is none.
 priv fn update_story_line(s: RegistryStand, root: str, story: UpdateStory) -> str needs { Programs, FileMode } fails { clikit.Fault, std.sys.IoError } {
     let vars = build_rig(root, story, s.url)?
-    let argv: Vec<str> = ["${package_root()?}/.build/helper", "update", std.path.join(root, story.entry), STORY_ARI.clone(), if story.terminal { "terminal" } else { "pipe" }]
+    let programs = std.path.join(s.dir, PROGRAM_PLACE)
+    let argv: Vec<str> = if story.terminal { ["${package_root()?}/.build/helper", "update", std.path.join(root, story.entry), STORY_ARI.clone(), "terminal"] } else { [std.path.join(programs, story.entry), "update"] }
     argv.append_move(story.args.clone())
     let ran = run_program(Program { argv, cwd: root.clone(), vars: vars.map({ v => (v.0.clone(), .Some(v.1.clone())) }), bare: true })?
     let said = [std.text.from_utf8_lossy(ran.stdout.view_of()), without_labels(std.text.from_utf8_lossy(ran.stderr.view_of())), rig_log(root, "manager.log")?, rig_log(root, "ari.log")?]
@@ -134,7 +148,7 @@ priv fn update_story_line(s: RegistryStand, root: str, story: UpdateStory) -> st
     for text in said { line.push(clikit.str_json(text)) }
     line.push(texts_json(heard_requests(s)?))
     assert rig_log(root, "refused")?.is_empty()
-    masked_check(compact_json(js_list(line)), "<none>", s.url).replace(root, "<root>").replace(STORY_ARI, VERSION_MARK)
+    masked_check(compact_json(js_list(line)), "<none>", s.url).replace(programs, "<root>").replace(root, "<root>").replace(STORY_ARI, VERSION_MARK)
 }
 
 /// `text` without the words in front of a failure and its hint, where TypeScript draws a frame.
@@ -158,6 +172,7 @@ test "update: the command answers, refuses and updates as in TypeScript" {
         let s = start_registry(dir)?
         defer put(std.path.join(s.control, "stop"), "") ?? ()
         std.sys.Fs.write(std.path.join(s.control, "replies/running"), reply_text("200 OK", [], "{\"latest\":\"$STORY_ARI\"}"))?
+        install_programs(std.path.join(dir, PROGRAM_PLACE))?
         let r = recording("update-commands")?
         let own: Vec<str> = []
         let asked: Vec<std.json.Value> = []
@@ -193,12 +208,13 @@ test "update: the package manager and the new ari ask the person at the terminal
         let dir = real_path(t.path())?
         let s = start_registry(dir)?
         defer put(std.path.join(s.control, "stop"), "") ?? ()
+        install_programs(std.path.join(dir, PROGRAM_PLACE))?
         for (name, second, code, last) in [("both", "yes", 0u64, "The new ari ran its user-scope install."), ("half", "no", 1u64, "ari was updated, but 'ari install --scope user' exited 1")] {
             let root = std.path.join(dir, name)
             let story = UpdateStory { entry: BUN_ENTRY.clone(), args: ["--apply"], manager_exit: ASKING.clone(), ari_install: ASKING.clone(), installed: true }
             let vars = build_rig(root, story, s.url)?.map({ v => if v.0 == PATH_VARIABLE { "PATH=${v.1}:/usr/bin:/bin" } else { "${v.0}=${v.1}" } })
             vars.push("TERM=xterm")
-            let argv: [str; 6] = ["${package_root()?}/.build/helper", "update", std.path.join(root, BUN_ENTRY), STORY_ARI.clone(), "pipe", "--apply"]
+            let argv: [str; 3] = [std.path.join(dir, "$PROGRAM_PLACE/$BUN_ENTRY"), "update", "--apply"]
             let seen = clikit.run_on_terminal(clikit.Seat {}, root, .Some(vars.clone()), argv, [clikit.typed("Go on, add?", "yes\r"), clikit.typed("Go on, install?", "$second\r")])?
             assert seen.code == code && seen.restored
             assert seen.screen.contains("heard yes") && seen.screen.contains("heard $second") && seen.screen.contains(last)

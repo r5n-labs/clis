@@ -34,11 +34,11 @@ priv const ODD_INPUTS: [(str, str, str); 2] = [
 priv const WIDE_OBJECT: str = "fffe7b007d00"
 priv const HOOK_REPOSITORY: str = "git init -q; mkdir -p .ari docs; echo '{}' >.ari/config.json; git add -A; git commit -qm first"
 
-/// Runs `ari hook` of the program `helper` for `asked` below the fixture `dir`, as the query `hook-command`.
-priv fn hook_command_line(helper: str, dir: str, asked: (str, str, str)) -> str needs { Programs } fails { clikit.Fault } {
+/// Runs `ari hook` of the program `ari` for `asked` below the fixture `dir`, as the query `hook-command`.
+priv fn hook_command_line(ari: str, dir: str, asked: (str, str, str)) -> str needs { Programs } fails { clikit.Fault } {
     let (agent, event, file) = asked
     let p = Program {
-        argv: ["sh", "-c", "exec \"$$0\" hook \"$$1\" \"$$2\" <\"$$3\"", helper.clone(), agent.clone(), event.clone(), std.path.join(dir, file)],
+        argv: ["sh", "-c", WITH_INPUT.clone(), ari.clone(), if file == "closed" { file.clone() } else { std.path.join(dir, file) }, "hook", agent.clone(), event.clone()],
         cwd: std.path.join(dir, "work"),
         vars: [("ARI_UPDATE_CHECK", .Some("0"))],
     }
@@ -54,7 +54,7 @@ test "hook: the command reads the standard input and writes as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-hook-command")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        let helper = "${package_root()?}/.build/helper"
+        let ari = "${package_root()?}/.build/ari"
         provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_UPDATE_CHECK", "0")])?) } {
             require_own_home(dir)?
             put("$dir/.gitconfig", FIXTURE_CONFIG)?
@@ -73,10 +73,10 @@ test "hook: the command reads the standard input and writes as in TypeScript" {
             for one in asked { given.push(texts_json([one.0.clone(), one.1.clone(), one.2.clone()])) }
             let expected = answer(mut r, "commands", dir, "hook-command", [given_json(dir, js_list(given))?])?
             let lines: Vec<str> = []
-            for one in asked { lines.push(hook_command_line(helper, dir, one)?) }
+            for one in asked { lines.push(hook_command_line(ari, dir, one)?) }
             assert_same("the command", expected, std.text.join(lines, "\n").replace(dir, "<dir>"))
             std.sys.Fs.write("$dir/wide", std.text.from_hex(WIDE_OBJECT)?)?
-            let denied = hook_command_line(helper, dir, ("claude", "before-shell", "wide"))?
+            let denied = hook_command_line(ari, dir, ("claude", "before-shell", "wide"))?
             assert denied.contains("deny") && denied.contains("ari could not check this before-shell event: The hook payload on stdin is not a JSON object")
         }
         close_recording(r)?

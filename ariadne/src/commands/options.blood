@@ -1,0 +1,53 @@
+namespace ariadne
+
+/// Whether the flag `name` is given and not negated.
+priv fn is_on(flags: std.json.Value, name: str) -> bool {
+    field(flags, name) is .Some(.Bool(true))
+}
+
+/// The value of the option `name`, as it was typed.
+priv fn flag_text(flags: std.json.Value, name: str) -> Option<str> {
+    let .Some(value) = field(flags, name) else { return .None }
+    if value.as_str() is .Some(typed) { .Some(typed.clone()) } else { .None }
+}
+
+priv fn asked_note_flags(flags: std.json.Value) -> NoteFlags {
+    NoteFlags {
+        file: flag_text(flags, "file"),
+        force: is_on(flags, "force"),
+        global: is_on(flags, "global"),
+        kind: flag_text(flags, "kind"),
+        local: is_on(flags, "local"),
+        scope: flag_text(flags, "scope"),
+        stdin: is_on(flags, "stdin"),
+        supersedes: flag_text(flags, "supersedes"),
+    }
+}
+
+priv fn asked_flags(flags: std.json.Value) -> MemoryFlags {
+    MemoryFlags {
+        all: is_on(flags, "all"),
+        apply: flag_text(flags, "apply"),
+        archive: is_on(flags, "archive"),
+        browse: is_on(flags, "browse"),
+        dry_run: is_on(flags, "dryRun"),
+        force: is_on(flags, "force"),
+        from: flag_text(flags, "from"),
+        if_due: is_on(flags, "ifDue"),
+        import_: is_on(flags, "import"),
+        kind: flag_text(flags, "kind"),
+        notes: is_on(flags, "notes"),
+        path: flag_text(flags, "path"),
+        reason: flag_text(flags, "reason"),
+        restore: is_on(flags, "restore"),
+        search: is_on(flags, "search"),
+        sleep: is_on(flags, "sleep"),
+        snapshot: is_on(flags, "snapshot"),
+        snapshots: is_on(flags, "snapshots"),
+        superseded_by: flag_text(flags, "supersededBy"),
+        task: flag_text(flags, "task"),
+        tier: flag_text(flags, "tier"),
+        unarchive: is_on(flags, "unarchive"),
+        undo: is_on(flags, "undo"),
+    }
+}
