@@ -76,6 +76,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | `ari hook constructor <event>` answers `function Object() { [native code] } hooks run only as in-process plugins` with exit 1, and so does every property that a JavaScript object has | `Unknown agent "constructor"` with exit 2 | TypeScript finds the property of the object instead of an agent |
 | `toolArgs`, the JSON text in a payload of Copilot, may be nested as deep as memory allows | more than 128 levels are refused, so the hook denies the command | the limit of Blood's reader; an answer of "no command" would let the command pass unseen |
 | An edit of `/.vol/<device>/<inode>` is judged by the path of the file | it is refused: `ari cannot tell which file <path> is` | no call tells ari the path of an inode, and the file may be one that the project guards |
+| A setting `-0` is not the `0` that a receipt records, so it stays when ari takes its settings out | they are the same number, so it goes | JSON that ari writes has no `-0`; ari records only `false` today, so no file of it is concerned |
 
 ## Knowledge and context
 
