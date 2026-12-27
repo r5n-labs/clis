@@ -25,6 +25,7 @@ import { shellQueries } from "./reference-shell";
 import { signingQueries } from "./reference-signing";
 import { spellingQueries } from "./reference-spelling";
 import { storeQueries } from "./reference-store";
+import { taskQueries } from "./reference-tasks";
 import { textQueries } from "./reference-text";
 import { trustQueries } from "./reference-trust";
 import { valueQueries } from "./reference-values";
@@ -58,6 +59,7 @@ const queries: Record<string, Query> = {
   ...signingQueries,
   ...spellingQueries,
   ...storeQueries,
+  ...taskQueries,
   ...textQueries,
   ...trustQueries,
   ...valueQueries,

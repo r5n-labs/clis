@@ -1,0 +1,67 @@
+namespace ariadne
+
+/// Runs the script `.git/meddle` once, before the first git command whose words hold those in
+/// `.git/meddle.when`: what another program does while ari works.
+priv const MEDDLE: str = r#"if [ -f .git/meddle ]; then
+  when=$(cat .git/meddle.when)
+  case " $* " in
+    *"$when"*)
+      mv .git/meddle .git/meddled
+      sh .git/meddled >/dev/null 2>&1
+      ;;
+  esac
+fi
+"#
+priv const TASK_FIXTURE: str = "git init -q; mkdir -p src .ari; echo v1 >src/app.txt; echo '{}' >.ari/config.json; git add -A; git commit -qm first; git tag base"
+
+/// What a story of the query `tasks` is compared by beyond the answers and the files.
+@derive(Copy, std.Eq)
+priv enum StoryKind {
+    /// The answers belong to the recording.
+    Kept,
+    /// So do the git commands of each step.
+    Commands,
+    /// Only a live run compares it.
+    Live,
+}
+
+/// The user of a story, whose home is `home` and whose git may be meddled with.
+priv fn story_user(home: str, kind: StoryKind) -> std.sys.EnvMap needs { std.sys.Fs, std.sys.Env, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let vars = logged_git(home)?
+    let program = std.path.join(home, "bin/git")
+    let parts = read_file(program)?.split("\n")
+    let steps = if kind is .Commands { std.text.join(parts[1..].to_vec(), "\n") } else { "${parts[parts.len() - 2]}\n" }
+    put(program, "${parts[0]}\n$MEDDLE$steps")?
+    let keygen = std.path.join(home, "bin/ssh-keygen")
+    put(keygen, read_file("${package_root()?}/fixtures/stand-ins/ssh-keygen")?)?
+    for own in [program, keygen] { change_mode(own, 0o755)? }
+    vars
+}
+
+/// Runs `steps` in a new repository for each version, and compares everything that `task_lines` gives.
+priv fn assert_same_tasks(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kind: StoryKind) needs { Workflow } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let home = std.path.join(dir, title)
+    let mine = std.path.join(home, "blood")
+    let log = std.path.join(home, "git.log")
+    std.sys.Fs.make_dir_all(home)?
+    provide { std.sys.Env.Fixed(story_user(home, kind)?), JsonConsole } {
+        require_own_home(home)?
+        let roots: Vec<str> = if is_live(r) { [std.path.join(home, "typescript"), mine.clone()] } else { [mine.clone()] }
+        for root in roots { build_fixture(root, TASK_FIXTURE)? }
+        std.sys.Fs.remove(log) ?? ()
+        let given = given_json(home, js_list(steps.to_vec()))?
+        let expected = if kind is .Live { reference_text(r, home, "tasks", [given])? } else { answer(mut r, title, home, "tasks", [given])? }
+        assert_same(title, expected, timeless(std.text.join(task_lines(mine, steps)?, "\n").replace(mine, "<root>").replace(home, "<dir>")))
+    }
+}
+
+/// The git commands that the last step ran, sorted, because TypeScript runs some of them at the same time.
+priv fn step_commands(log: str) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for command in (std.sys.Fs.read_text(log) ?? "").split("\n") {
+        if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) { out.push("git${halves.after}") }
+    }
+    std.sys.Fs.remove(log) ?? ()
+    out.sort_by({ a, b => utf16_cmp(a, b) })
+    out
+}
