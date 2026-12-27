@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { dirname, join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { requireOwnHome } from "./own-home";
 import { atTerminal, browsed, type Scripted, takeQuestions } from "./reference-browser";
 import type { Act } from "./reference-guard";
@@ -37,9 +38,24 @@ const JSON_FLAG = "--json";
 const PICTURED = ["decisions", "revoke"];
 /** What cli-core writes to standard error about a failure starts with this. */
 const FAILURE_START = /│\n[▲■]/;
+/** The same with its message, and with its hint when it has one. */
+const FAILURE = /│\n[▲■] +(.*)\n(?:│\n● +(.*)\n)?/;
+/** A tab in a question stands as two spaces in Blood, because its width depends on the place where it starts. */
+const TAB = "\t";
+const TAB_SHOWN = "  ";
 const OTHER_WORKTREE = /\.d\/[^/]+$/;
 const KEY_MODE = "mode";
 const LONG_WORD = /^<long (\d+)>$/;
+
+const withoutTabs = (own: Json): Json =>
+  typeof own.message === "string" ? { ...own, message: own.message.replaceAll(TAB, TAB_SHOWN) } : own;
+
+/** What a person at a terminal reads about a command that failed with `err`. */
+function failureSaid(err: string): Json[] {
+  const [, message, hint] = FAILURE.exec(stripVTControlCharacters(err)) ?? [];
+  if (message === undefined) throw new Error(`cli-core told the failure in another way: ${JSON.stringify(err)}`);
+  return [{ say: `warning: ${message}` }, ...(hint === undefined ? [] : [{ say: `hint: ${hint}` }])];
+}
 
 let pictures: string[] = [];
 
@@ -181,7 +197,7 @@ export async function approveActs(root: string): Promise<Record<string, Act>> {
       const before = await names();
       pictures = [];
       const words = withCodes(argv, before, root);
-      const { code, err, out, ...more } = await ran(asked, words);
+      const { code, err, out, seen, ...more } = await ran(asked, words);
       const said = reasonsSaid();
       const document = argv.includes(JSON_FLAG) && out !== "" ? JSON.parse(out) : null;
       const failure = document?.error;
@@ -194,6 +210,9 @@ export async function approveActs(root: string): Promise<Record<string, Act>> {
           : { failure: { ...failure, hint: failure.hint ?? "" } }),
         ...(said.length === 0 ? {} : { reasons: said }),
         ...more,
+        ...(Array.isArray(seen)
+          ? { seen: [...seen.map(withoutTabs), ...(isUnexplained ? failureSaid(err) : [])] }
+          : {}),
       };
       const known = [...before, ...(await names())];
       return JSON.parse(known.reduce((text, [own, name]) => text.replaceAll(own, name), JSON.stringify(answer)));

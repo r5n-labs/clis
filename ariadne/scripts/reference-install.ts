@@ -22,6 +22,7 @@ const PROGRAMS = `${FILES}/bin`;
 const GIT_PROGRAM = "bin";
 const TARGET_KINDS = ["hooks", "config", "git", "routing", "memory", "signing"];
 const WHOLE_PATH = "WHOLE_PATH";
+const DOCTOR_RUNNING = "0.9.1";
 const GIT_DIRECTORY = `${PROJECT}/.git/`;
 const GIT_WORDS = / with exit code \d+: [^"]*"/g;
 const PLACE_AND_TIME = /\b[0-9a-f]{64}(?=\.json)|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g;
@@ -135,6 +136,8 @@ async function installActs(root: string): Promise<Record<string, Act>> {
   const { selfCheck } = await loadSource("services/install/self-check.ts");
   const { readConfig } = await loadSource("services/store.ts");
   const { grantTrust, needsTrust, trustStatus } = await loadSource("services/trust/status.ts");
+  const { runDoctor } = await loadSource("services/doctor/run.ts");
+  const { renderDoctor } = await loadSource("commands/doctor-render.ts");
   return {
     ...(await managedActs(root)),
     ...(await doctorSetupActs(root)),
@@ -143,6 +146,10 @@ async function installActs(root: string): Promise<Record<string, Act>> {
       TARGET_KINDS.flatMap((kind) =>
         [null, "codex"].map((agent) => [installCommand({ agent, kind }), undoCommand({ agent, kind })]),
       ),
+    doctor: async (cwd = PROJECT) => {
+      const report = await runDoctor({ cwd: join(root, cwd), version: DOCTOR_RUNNING });
+      return { report, text: renderDoctor(report) };
+    },
     known: (given: boolean) => state.detectInstallState(project, given ? readConfig(project) : null),
     legacyState: (inProject: boolean) => state.detectLegacyState(inProject ? project : null),
     selfCheck: (rows) => selfCheck(project, rows),
