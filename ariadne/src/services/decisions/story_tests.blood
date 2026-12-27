@@ -166,6 +166,10 @@ priv fn decision_told(s: DecisionStory, place: str, name: str, words: [str]) -> 
             js_object([("label", clikit.str_json(policy.label)), ("required", std.json.Value.Bool(policy.required)), ("signers", clikit.opt_json(policy.signers))])
         },
         "record-at" => shown_record(record_at(place, words[1], words[2])?),
+        "same" => {
+            let .Some(earlier) = record_at(place, words[1], words[2])? else { fail plain_fault("No record there") }
+            .Bool(same_incarnation(earlier, local_task(place, words[2])?.record))
+        },
         "setup" => match signing_setup(place)? {
             .Ready(setup) => js_object([("reason", .Null), ("setup", setup_json(setup))]),
             .Unready(why) => js_object([("reason", clikit.str_json(why)), ("setup", .Null)]),
