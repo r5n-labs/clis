@@ -159,6 +159,19 @@ export const managedQueries: Record<string, Query> = {
       writeReceipt(state, `${name}-${round}`, { installed: name, original: null }, "race.json");
     return "";
   },
+  "recorded-keys": async () => {
+    const { missingKeys, plannedKeys, withoutRecordedKeys } = await loadSource("services/hooks/settings-keys.ts");
+    const pairs = JSON.parse(inputFile(0)) as [settings: object, recorded: object][];
+    return pairs
+      .map(([settings, recorded]) => [
+        withoutRecordedKeys(settings, recorded),
+        missingKeys(recorded, settings),
+        plannedKeys(recorded, null, settings),
+        plannedKeys(recorded, "{}", settings).map(({ action }: { action: string }) => action),
+      ])
+      .map((answers) => JSON.stringify(answers))
+      .join("\n");
+  },
   scopes: async () => {
     const scope = await loadSource("services/integrations/scope.ts");
     const lines = [undefined, "project", "user", "", "Project"].map((name) =>
