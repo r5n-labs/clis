@@ -9,6 +9,9 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `lock-race <lock> <counter> <rounds>` adds one to the number in the file `<counter>` under the lock.
 /// - `record-race <root> <state> <task> <rounds>` adds one to the attempts of a task under its lock.
 /// - `receipt-race <state> <name> <rounds>` writes receipts for `<name>-0`, `<name>-1` and so on.
+/// - `aged-race <directory> <control> <name> <count> <start>` wants the abandoned locks `0.lock`, `1.lock` and so on in
+///   `<directory>`, each at a moment counted from `<start>`, and writes the numbers of those that it got to
+///   `<control>/won-<name>`.
 /// - `read <most> [<mark>]` makes the file `<mark>` and tells how many bytes its standard input gave.
 /// - `note` writes the note that its standard input gives, or why there is none.
 /// - `global-notes <root> <text> <rounds>` adds the same note to the knowledge of a project again and again.
@@ -37,6 +40,7 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } fails { cliki
         "receipt-race" => {
             for i in 0..std.num.parse_u64(args[3]) ?? 0 { write_receipt(args[1], "${args[2]}-$i", .Some(InstallReceipt { original: .None, installed: args[2].clone() }), "race.json")? }
         },
+        "aged-race" => write_text(std.path.join(args[2], "won-${args[3]}"), race_for_aged_locks(args[1], args[3], std.num.parse_u64(args[4]) ?? 0, std.num.parse_i64(args[5]) ?? 0)?)?,
         "read" => {
             if args.len > 2 { write_text(args[2], "")? }
             std.sys.Stdio.eprintln("${read_input(std.num.parse_u64(args[1]) ?? 0)?.len()}")
@@ -194,6 +198,20 @@ priv fn race_for_record(root: str, state: str, id: str, rounds: u64) needs { Sto
             next
         }?
     }
+}
+
+/// How far apart the moments are at which two processes want the same abandoned lock.
+priv const AGED_RACE_STEP_MS: i64 = 4
+priv const AGED_LIMIT_MS: i64 = 60_000
+
+priv fn race_for_aged_locks(directory: str, name: str, count: u64, start_ms: i64) -> str needs { Programs } fails { clikit.Fault } {
+    let won: Vec<str> = []
+    for i in 0..count {
+        let moment = (start_ms + i.to_i64() * AGED_RACE_STEP_MS) * NS_PER_MS.to_i64()
+        while std.sys.Clock.wall().ns < moment {}
+        if take_aged_lock(join_path(directory, "$i.lock"), name, AGED_LIMIT_MS, 0)? { won.push("$i") }
+    }
+    std.text.join(won, " ")
 }
 
 priv fn write_text(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
