@@ -11,6 +11,7 @@ import { hookEventQueries } from "./reference-hook-events";
 import { hookQueries } from "./reference-hooks";
 import { importQueries } from "./reference-import";
 import { installQueries } from "./reference-install";
+import { installationQueries } from "./reference-installation";
 import { journalQueries } from "./reference-journal";
 import { type Query, query } from "./reference-kit";
 import { lockQueries } from "./reference-locks";
@@ -62,6 +63,7 @@ const queries: Record<string, Query> = {
   ...hookQueries,
   ...importQueries,
   ...installQueries,
+  ...installationQueries,
   ...journalQueries,
   ...lockQueries,
   ...loopQueries,

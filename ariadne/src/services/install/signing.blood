@@ -1,0 +1,134 @@
+namespace ariadne
+
+/// `SigningChange`: what setting up signed decisions does to one file, and to which entry in it.
+@derive(std.Eq)
+priv struct SigningChange {
+    file: str
+    key: str
+    action: InstallAction
+    detail: str
+}
+
+/// A file with the text that it gets.
+@derive(std.Eq)
+priv struct SigningWrite {
+    file: str
+    next: str
+}
+
+/// `SigningEdit`: the files of a project that change when people have to sign their decisions.
+@derive(std.Eq)
+priv struct SigningEdit {
+    writes: Vec<SigningWrite>
+    changes: Vec<SigningChange>
+}
+
+/// A setup that ari can list, and whether the list has its key already.
+priv struct ListedSetup {
+    setup: SigningSetup
+    listed: bool
+}
+
+priv const SIGNING_NAME: str = "decision signing"
+priv const SIGNING_COMMAND: str = "ari install --signing"
+priv const SIGNING_KEY: str = "decisions.signing"
+priv const SIGNING_SETUP_QUESTION: str = "Require a signature on people's decisions?"
+priv const SIGNING_UPGRADE: str = "ari 0.10 rejects decisions in .ari/config.json: upgrade every copy of ari first"
+priv const SIGNING_UNAVAILABLE_TAG: str = "InstallSigningUnavailable"
+priv const SIGNING_REQUIRED: str = "required"
+/// What the list of allowed signers gives a meaning, beside blanks.
+priv const UNSAFE_PRINCIPAL: str = ",\"*?!"
+priv const SIGNING_INSTALL_HINT: str = "Set git up to sign with SSH as for signed commits (git config --global gpg.format ssh, git config --global user.signingkey <key file>, and user.email), then run 'ari install --signing' again"
+priv const SIGNING_PRINCIPAL_HINT: str = "Set user.email to your plain address, without whitespace, commas, quotes or the pattern characters * ? !, then run 'ari install --signing' again"
+
+/// `signingEdit`: what requires signed decisions in a project with the configuration `config` and the list of allowed
+/// signers `signers`. Fails when git cannot sign with SSH here, or when the list limits the key on purpose.
+priv fn signing_edit(signing: SigningFound, config: Option<str>, signers: Option<str>, now: u64) -> SigningEdit fails { clikit.Fault } {
+    let checked = listed_setup(signing, signers, now)?
+    let signers_next = if checked.listed { (signers ?? "").clone() } else { with_signer(signers, checked.setup) }
+    let config_next = signing_config_text(config)?
+    SigningEdit {
+        changes: [
+            SigningChange { file: ALLOWED_SIGNERS_PATH.clone(), key: checked.setup.principal.clone(), action: planned_action(signers, signers_next), detail: signing_key_detail(checked.setup) },
+            SigningChange { file: CONFIG_PATH.clone(), key: SIGNING_KEY.clone(), action: planned_action(config, config_next), detail: SIGNING_REQUIRED.clone() },
+        ],
+        writes: [SigningWrite { file: ALLOWED_SIGNERS_PATH.clone(), next: signers_next }, SigningWrite { file: CONFIG_PATH.clone(), next: config_next }],
+    }
+}
+
+/// `signingOffer`: what a person reads before ari asks whether to require signatures.
+priv fn signing_offer(setup: SigningSetup) -> str {
+    visible_line("Signing lists ${setup.key_type} ${setup.fingerprint} of ${setup.principal} in $ALLOWED_SIGNERS_PATH and sets $SIGNING_KEY to $SIGNING_REQUIRED")
+}
+
+/// `usableSigning`: the setup when `signing_edit` would take it.
+priv fn usable_signing(signing: SigningFound, signers: Option<str>, now: u64) -> Option<SigningSetup> {
+    let checked = try listed_setup(signing, signers, now)
+    if move checked is .Ok(found) { .Some(found.setup) } else { .None }
+}
+
+/// `signingProblem`: what is wrong with the row of a report that names `file` and the entry `key`.
+priv fn signing_problem(root: str, file: str, key: Option<str>) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    if file == CONFIG_PATH { return if requires_signing(read_ari_config(root)?.signing) { .None } else { .Some("does not set $SIGNING_KEY") } }
+    let .Some(text) = working_signers(root)? else { return .Some("does not exist") }
+    if signer_unreadable_line(text) is .Some(line) { return .Some("line $line cannot be read") }
+    let principal = key ?? ""
+    if signer_lists_principal(text, principal) { .None } else { .Some("lists no key for ${escape_hidden(principal)}") }
+}
+
+/// `signingDescription`: the same for a row that is right.
+priv fn signing_description(file: str, key: Option<str>) -> str {
+    if file == CONFIG_PATH { "$SIGNING_KEY is $SIGNING_REQUIRED" } else { "$ALLOWED_SIGNERS_PATH lists ${escape_hidden(key ?? "")}" }
+}
+
+/// `checkedSetup`: a list that has the key for another time only was limited by a person, so ari does not list the key
+/// again.
+priv fn listed_setup(signing: SigningFound, signers: Option<str>, now: u64) -> ListedSetup fails { clikit.Fault } {
+    let setup = match signing {
+        .Ready(found) => found.clone(),
+        .Unready(why) => fail signing_refusal("git cannot sign with SSH here: ${visible_line(why)}", SIGNING_INSTALL_HINT),
+    }
+    if !is_safe_principal(setup.principal) { fail signing_refusal("user.email \"${visible_line(setup.principal)}\" cannot name you in $ALLOWED_SIGNERS_PATH", SIGNING_PRINCIPAL_HINT) }
+    match signer_listing(signers ?? "", setup.principal, setup.public_key, now) {
+        .Listed => ListedSetup { setup, listed: true },
+        .Unlisted(.None) => ListedSetup { setup, listed: false },
+        .Unlisted(.Some(window)) => fail signing_refusal(
+            "line ${window.line} of $ALLOWED_SIGNERS_PATH lists your key ${setup.key_type} ${setup.fingerprint} ${signer_window_text(window)}, so ari will not list it again",
+            "A line with valid-before or valid-after limits that key on purpose, often to revoke it: set user.signingkey to a new key, or change the line in $ALLOWED_SIGNERS_PATH by hand, then run 'ari install --signing' again",
+        ),
+    }
+}
+
+/// Whether the list of allowed signers takes `principal` for one name, and its line for no comment.
+priv fn is_safe_principal(principal: str) -> bool {
+    if principal.starts_with(SIGNER_COMMENT) { return false }
+    for c in principal.chars() { if is_js_space(c) { return false } }
+    for i in 0..UNSAFE_PRINCIPAL.len() { if principal.contains(UNSAFE_PRINCIPAL[i..i + 1]) { return false } }
+    true
+}
+
+/// `appendedSigner`: the list `text` with a line for `setup` at its end.
+priv fn with_signer(text: Option<str>, setup: SigningSetup) -> str {
+    let before = text ?? ""
+    let separator = if before.is_empty() || before.ends_with("\n") { "" } else { "\n" }
+    "$before$separator${setup.principal} namespaces=\"$DECISION_NAMESPACE\" ${setup.public_key}\n"
+}
+
+/// `configText` of signing.ts: the configuration `text` with signatures required, as far as ari can read the result.
+priv fn signing_config_text(text: Option<str>) -> str fails { clikit.Fault } {
+    let .Some(before) = text else { fail exit_fault("$CONFIG_PATH does not exist, so ari cannot require signed decisions", "Run 'ari install' first; it creates .ari/config.json") }
+    let settings = json_members(parse_json_object(CONFIG_PATH, before)?)
+    let decisions = with_members(json_members(member_value(settings, "decisions") ?? .Null), [("signing", clikit.str_json(SIGNING_REQUIRED))])
+    let next = js_object(with_members(settings, [("decisions", js_object(decisions))]))
+    if config_problem(next) is .Some(problem) { fail clikit.fault(INVALID_CONFIG_TAG, "ari cannot require signed decisions: $problem", "Fix $CONFIG_PATH, then run '$SIGNING_COMMAND' again") }
+    json_object_text(text, next)?
+}
+
+/// `keyDetail`.
+priv fn signing_key_detail(setup: SigningSetup) -> str {
+    "${setup.key_type} ${setup.fingerprint} (user.signingkey from the ${setup.key_scope} git config)"
+}
+
+priv fn signing_refusal(message: str, hint: str) -> clikit.Fault {
+    clikit.fault(SIGNING_UNAVAILABLE_TAG, message, hint)
+}
