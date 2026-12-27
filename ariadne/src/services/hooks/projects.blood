@@ -1,0 +1,166 @@
+namespace ariadne
+
+/// The first component of a path that leaves its directory.
+priv const PARENT_COMPONENT: str = ".."
+/// What git answers for the places of a repository, one line each.
+priv const DESCRIBE_REPOSITORY: [str; 6] = ["rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir", "--git-path", STATE_DIRECTORY]
+
+/// `Project`: a repository that ari looks after. Either `workspace` or `fault` is there.
+priv struct Project {
+    root: str
+    workspace: Option<ActiveWorkspace> = .None
+    fault: Option<str> = .None
+    /// The git directory of the working tree and the one that its worktrees share, each once.
+    git_directories: Vec<str>
+}
+
+/// A repository as git describes it, or with the `fault` that git cannot read it.
+priv struct Repository {
+    root: str
+    git_directories: Vec<str>
+    fault: Option<str> = .None
+    place: Option<GitPlace> = .None
+}
+
+/// `projectFinder`: finds the projects that govern a path and asks git once for each repository.
+/// `projects` holds those found so far, in the order in which they were opened.
+priv struct ProjectFinder {
+    projects: Vec<Project> = []
+    opened: Map<str, u64> = Map.new()
+    governed: Map<str, Vec<u64>> = Map.new()
+    repositories: Map<str, Option<Repository>> = Map.new()
+}
+
+/// `at`: the place in `finder.projects` of the innermost project that governs the absolute `path`.
+priv fn project_at(mut finder: ProjectFinder, path: str) -> Option<u64> needs { UserPlaces } fails { clikit.Fault } {
+    governing_projects(mut finder, path)?.get_cloned(0)
+}
+
+/// `governing`: the places in `finder.projects` of all projects that govern the absolute `path`, from the
+/// inside out. A repository that the one around it does not ignore is part of it. A path that names its file
+/// by numbers is refused, because the file may be one that a project guards.
+priv fn governing_projects(mut finder: ProjectFinder, path: str) -> Vec<u64> needs { UserPlaces } fails { clikit.Fault } {
+    let place = canonical_path(path)
+    if is_numbered_file(place) { fail exit_fault("ari cannot tell which file $path is", "Name the file by its path") }
+    let directory = existing_directory(place)
+    if finder.governed.lookup(directory) is .Some(known) { return known }
+    let out = governing_directory(mut finder, directory)?
+    finder.governed.insert(directory, out.clone())
+    out
+}
+
+/// `inside`: the path of the absolute `path` in `directory`, empty for the directory itself, or `.None` when
+/// it lies outside.
+priv fn inside(directory: str, path: str) -> Option<str> {
+    let file = relative_path(directory, path)
+    if file == PARENT_COMPONENT || file.starts_with("$PARENT_COMPONENT/") { .None } else { .Some(file) }
+}
+
+/// `isDirectory` of projects.ts: also false when that cannot be told. `is_directory` fails there.
+priv fn is_directory_at(path: str) -> bool needs { std.sys.Fs } {
+    is_directory(path) ?? false
+}
+
+/// `holdsProject`: whether `directory` is a repository with a project of ari. The home directory holds
+/// ari's own state, so there it takes a configuration too.
+priv fn holds_project(directory: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    if !exists_at(join_path(directory, GIT_ENTRY)) || !exists_at(join_path(directory, ARI_DIRECTORY)) { return false }
+    exists_at(join_path(directory, CONFIG_PATH)) || directory != canonical_path(user_home()?)
+}
+
+/// `faultOf`: the message of `f` and its hint.
+priv fn fault_text(f: clikit.Fault) -> str {
+    if f.hint.is_empty() { f.message.clone() } else { "${f.message} (${f.hint})" }
+}
+
+priv fn governing_directory(mut finder: ProjectFinder, directory: str) -> Vec<u64> needs { UserPlaces } fails { clikit.Fault } {
+    let out: Vec<u64> = []
+    let above = directories_above(directory)
+    let holding: Set<str> = Set.new()
+    for place in above {
+        if holds_project(place)? { holding.insert(place.clone()) }
+    }
+    if holding.is_empty() { return out }
+    let inner: Option<Repository> = .None
+    for candidate in above {
+        if !exists_at(join_path(candidate, GIT_ENTRY)) { continue }
+        let .Some(repository) = repository_at(mut finder, candidate)? else { continue }
+        if inner is .Some(within) && is_separate(within, repository)? { break }
+        if holding.contains(candidate) { out.push(opened_project(mut finder, repository)?) }
+        inner = .Some(repository)
+    }
+    out
+}
+
+/// `directory` and every directory above it.
+priv fn directories_above(directory: str) -> Vec<str> {
+    let out: Vec<str> = [directory.clone()]
+    let at = directory.clone()
+    while dir_name(at) != at {
+        at = dir_name(at)
+        out.push(at.clone())
+    }
+    out
+}
+
+/// The innermost directory on the way to `path` that stands.
+priv fn existing_directory(path: str) -> str needs { std.sys.Fs } {
+    let at = path.clone()
+    while !is_directory_at(at) && dir_name(at) != at { at = dir_name(at) }
+    at
+}
+
+/// The repository whose working tree starts at `directory`, or `.None` when git finds another one there.
+priv fn repository_at(mut finder: ProjectFinder, directory: str) -> Option<Repository> needs { Programs } fails { clikit.Fault } {
+    if finder.repositories.lookup(directory) is .Some(known) { return known }
+    let out = describe_repository(directory)?
+    finder.repositories.insert(directory.clone(), out.clone())
+    out
+}
+
+priv fn describe_repository(directory: str) -> Option<Repository> needs { Programs } fails { clikit.Fault } {
+    let answer = run_git(directory, DESCRIBE_REPOSITORY, GitOptions { allowed: [SUCCESS, FATAL] })?
+    if answer.exit_code != SUCCESS {
+        return .Some(Repository { root: directory.clone(), git_directories: [join_path(directory, GIT_ENTRY)], fault: .Some("git cannot read the repository at $directory") })
+    }
+    let lines = answer.stdout.split("\n")
+    if canonical_path(lines.get_cloned(0) ?? "") != directory { return .None }
+    let common = resolve_path(directory, lines.get_cloned(2) ?? "")
+    let git_directories: Vec<str> = [canonical_path(lines.get_cloned(1) ?? "")]
+    let shared = canonical_path(common)
+    if !git_directories.contains(shared) { git_directories.push(shared) }
+    .Some(Repository { root: directory.clone(), git_directories, place: .Some(GitPlace { state: resolve_path(directory, lines.get_cloned(3) ?? ""), common }) })
+}
+
+/// Whether `inner` is a repository of its own and no part of `outer`: another worktree of the same one, or
+/// one that `outer` ignores.
+priv fn is_separate(inner: Repository, outer: Repository) -> bool needs { Programs } fails { clikit.Fault } {
+    if inner.fault.is_none() && inner.git_directories.get_cloned(inner.git_directories.len() - 1) == outer.git_directories.get_cloned(outer.git_directories.len() - 1) { return true }
+    if outer.fault.is_some() { return false }
+    let ignored = run_git(outer.root, ["check-ignore", "-q", "--", inner.root.clone()], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?
+    ignored.exit_code == SUCCESS
+}
+
+/// The place of the project in `repository`, which is opened when it is new.
+priv fn opened_project(mut finder: ProjectFinder, repository: Repository) -> u64 needs { Programs } fails { clikit.Fault } {
+    if finder.opened.lookup(repository.root) is .Some(known) { return known }
+    let project = open_project(repository)?
+    let at = finder.projects.len()
+    finder.projects.push(project)
+    finder.opened.insert(repository.root.clone(), at)
+    at
+}
+
+priv fn open_project(repository: Repository) -> Project needs { Programs } fails { clikit.Fault } {
+    let out = Project { root: repository.root.clone(), git_directories: repository.git_directories.clone(), fault: repository.fault.clone() }
+    let .Some(place) = repository.place else { return out }
+    let opened = try open_active_workspace_at(repository.root, place)
+    match move opened {
+        .Ok(workspace) => { out.workspace = .Some(workspace) },
+        .Err(f) => {
+            if !is_exit(f) { fail f }
+            out.fault = .Some(fault_text(f))
+        },
+    }
+    out
+}

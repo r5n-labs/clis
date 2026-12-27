@@ -1,0 +1,228 @@
+namespace ariadne
+
+priv const QUICK_TIMEOUT_SECONDS: u64 = 30
+priv const SLOW_TIMEOUT_SECONDS: u64 = 120
+priv const CODEX_PATCH_TOOL: str = "apply_patch"
+priv const GEMINI_SHELL_TOOL: str = "run_shell_command"
+/// The matcher of a session start in Claude Code and in Codex.
+priv const SESSION_SOURCES: str = "startup|resume|clear|compact|fork"
+priv const GIT_AGENT: str = "git"
+/// The agents that only run hooks as plugins in their own process.
+priv const PLUGIN_ONLY_AGENTS: [(str, str); 2] = [("amp", "Amp"), ("opencode", "OpenCode")]
+/// More levels than any payload has. A text beyond the limit of `parse_js` counts as unreadable, not as
+/// one without a command.
+priv const DEEP_JSON_LEVELS: u64 = 1_000_000
+
+/// `HOOK_ADAPTERS`.
+priv fn hook_adapters() -> Vec<HookAdapter> {
+    let out: Vec<HookAdapter> = []
+    for (_, agent) in HOOK_AGENTS { out.push(adapter_of(agent)) }
+    out
+}
+
+/// The adapter of `agent`.
+priv fn adapter_of(agent: HookAgent) -> HookAdapter {
+    match agent {
+        .Claude => HookAdapter {
+            agent, name: "claude", label: "Claude Code", support: .Verified, file: ".claude/settings.json", layout: .Grouped, defaults: [(AUTO_MEMORY_KEY.clone(), .Bool(false))],
+            registrations: with_lifecycle([
+                registration(.BeforeEdit, "PreToolUse", "Edit|Write|NotebookEdit"),
+                registration(.BeforeShell, "PreToolUse", "Bash|PowerShell|Monitor"),
+                registration(.AfterTool, "PostToolUse", "Edit|Write|NotebookEdit|Bash|PowerShell|Monitor"),
+            ]),
+        },
+        .Codex => HookAdapter {
+            agent, name: "codex", label: "Codex CLI", support: .Verified, file: ".codex/hooks.json", layout: .Grouped,
+            registrations: with_lifecycle([
+                registration(.BeforeEdit, "PreToolUse", "^apply_patch$$"),
+                registration(.BeforeShell, "PreToolUse", "^Bash$$"),
+                registration(.AfterTool, "PostToolUse", "^(Bash|apply_patch)$$"),
+            ]),
+        },
+        .Gemini => HookAdapter {
+            agent, name: "gemini", label: "Gemini CLI", support: .Verified, file: ".gemini/settings.json", layout: .Grouped,
+            registrations: [
+                registration(.BeforeEdit, "BeforeTool", "write_file|replace"),
+                registration(.BeforeShell, "BeforeTool", GEMINI_SHELL_TOOL),
+                registration(.AfterTool, "AfterTool", "write_file|replace|run_shell_command"),
+                registration(.Stop, "AfterAgent", "*"),
+                registration(.PreCompact, "PreCompress", "*"),
+                registration(.SessionStart, "SessionStart", "*"),
+            ],
+        },
+        .Cursor => HookAdapter {
+            agent, name: "cursor", label: "Cursor", support: .Partial, file: ".cursor/hooks.json", layout: .Flat,
+            registrations: [
+                registration(.BeforeShell, "beforeShellExecution", ""),
+                registration(.AfterTool, "afterFileEdit", ""),
+                registration(.Stop, "stop", ""),
+                registration(.PreCompact, "preCompact", ""),
+                registration(.SessionStart, "sessionStart", ""),
+            ],
+        },
+        .Copilot => HookAdapter {
+            agent, name: "copilot", label: "GitHub Copilot CLI", support: .Partial, file: ".github/hooks/ari.json", layout: .Flat,
+            registrations: [
+                registration(.BeforeShell, "preToolUse", "bash|powershell"),
+                registration(.Stop, "agentStop", ""),
+                registration(.PreCompact, "preCompact", ""),
+                registration(.SessionStart, "sessionStart", ""),
+            ],
+        },
+    }
+}
+
+/// `hookAdapter`: the adapter with the name `name`.
+priv fn hook_adapter(name: str) -> HookAdapter fails { clikit.Fault } {
+    for (known, agent) in HOOK_AGENTS {
+        if known == name { return adapter_of(agent) }
+    }
+    if name == GIT_AGENT { fail clikit.usage_error("git hooks run 'ari scope --staged' and 'ari verify' directly", "Run 'ari install --git-hooks'") }
+    for (known, label) in PLUGIN_ONLY_AGENTS {
+        if known != name { continue }
+        fail exit_fault("$label hooks run only as in-process plugins, which ari does not ship", "Rely on the AGENTS.md block from 'ari install', the git hooks from 'ari install --git-hooks' and 'ari verify --base <ref>' in CI")
+    }
+    let names: Vec<str> = []
+    for (known, _) in HOOK_AGENTS { names.push(known.clone()) }
+    fail clikit.usage_error("Unknown agent \"$name\"", "Choose one of: ${std.text.join(names, ", ")}")
+}
+
+/// `implementedEvents`: the events of `adapter`, each once.
+priv fn implemented_events(adapter: HookAdapter) -> Vec<HookEvent> {
+    let out: Vec<HookEvent> = []
+    for r in adapter.registrations {
+        if !out.contains(r.event) { out.push(r.event) }
+    }
+    out
+}
+
+/// A registration; an empty `matcher` stands for none.
+priv fn registration(event: HookEvent, agent_event: str, matcher: str) -> HookRegistration {
+    let slow = event == .Stop || event == .PreCompact
+    HookRegistration {
+        event,
+        agent_event: agent_event.clone(),
+        matcher: if matcher.is_empty() { .None } else { .Some(matcher.clone()) },
+        timeout_seconds: if slow { SLOW_TIMEOUT_SECONDS } else { QUICK_TIMEOUT_SECONDS },
+    }
+}
+
+/// `rows` and the three events that Claude Code and Codex share.
+priv fn with_lifecycle(move rows: Vec<HookRegistration>) -> Vec<HookRegistration> {
+    rows.push(registration(.Stop, "Stop", ""))
+    rows.push(registration(.PreCompact, "PreCompact", "manual|auto"))
+    rows.push(registration(.SessionStart, "SessionStart", SESSION_SOURCES))
+    rows
+}
+
+/// `handler` of an adapter: the entry for the hook `r` that runs `command`.
+priv fn hook_handler(agent: HookAgent, command: str, r: HookRegistration) -> std.json.Value {
+    let run = clikit.str_json(command)
+    let event = name_of(HOOK_EVENTS, r.event)
+    let seconds = count_json(r.timeout_seconds)
+    let kind = ("type", clikit.str_json("command"))
+    let guards = is_permission_event(r.event)
+    match agent {
+        .Claude => if guards { js_object([("command", run), ("onFailure", clikit.str_json("block")), ("timeout", seconds), kind]) } else { js_object([("command", run), ("timeout", seconds), kind]) },
+        .Codex => js_object([("command", run), ("statusMessage", clikit.str_json("ari $event")), ("timeout", seconds), kind]),
+        .Gemini => js_object([("command", run), ("name", clikit.str_json("ari-$event")), ("timeout", count_json(r.timeout_seconds * MS_PER_SECOND)), kind]),
+        .Cursor => if guards { js_object([("command", run), ("failClosed", .Bool(true)), ("timeout", seconds)]) } else { js_object([("command", run), ("timeout", seconds)]) },
+        .Copilot => {
+            let members: Vec<(str, std.json.Value)> = [("bash", run.clone())]
+            if r.matcher is .Some(matcher) { members.push(("matcher", clikit.str_json(matcher))) }
+            for more in [("powershell", run), ("timeoutSec", seconds), kind] { members.push(more.clone()) }
+            js_object(members)
+        },
+    }
+}
+
+/// `parse` of an adapter: what the object `payload`, which the agent gave to the hook for `event`, says. `fallback` is
+/// the working directory of ari. It fails when the payload hides what the agent is about to do.
+priv fn hook_input(agent: HookAgent, event: HookEvent, payload: std.json.Value, fallback: str) -> HookInput needs { clikit.Sys } fails { clikit.Fault } {
+    let cwd = payload_cwd(payload, fallback)
+    let command = nested_string(payload, "tool_input", "command")
+    let tool = string_field(payload, "tool_name")
+    match agent {
+        .Claude | .Gemini => {
+            let edited = nested_string(payload, "tool_input", "file_path")
+            let path = if edited.is_some() { edited } else { nested_string(payload, "tool_input", "notebook_path") }
+            let directory: Option<str> = if tool == .Some(GEMINI_SHELL_TOOL) { nested_string(payload, "tool_input", "dir_path") } else { .None }
+            HookInput { event, cwd: resolve_from_here(cwd, directory ?? "")?, paths: listed(path), command, tool }
+        },
+        .Codex => if tool == .Some(CODEX_PATCH_TOOL) { HookInput { event, cwd, paths: patch_paths(command ?? ""), tool } } else { HookInput { event, cwd, command, tool } },
+        .Cursor => {
+            let place = string_field(payload, "cwd") ?? nested_string(payload, "workspace_roots", "0") ?? fallback.clone()
+            let edited: Option<str> = if event == .AfterTool { string_field(payload, "file_path") } else { .None }
+            HookInput { event, cwd: place, paths: listed(edited), command: string_field(payload, "command") }
+        },
+        .Copilot => HookInput { event, cwd, command: copilot_command(payload)?, tool: string_field(payload, "toolName") },
+    }
+}
+
+priv fn listed(path: Option<str>) -> Vec<str> {
+    if path is .Some(p) { [p.clone()] } else { [] }
+}
+
+/// The command in `toolArgs`, which Copilot gives as an object or as its JSON.
+priv fn copilot_command(payload: std.json.Value) -> Option<str> fails { clikit.Fault } {
+    let .Some(args) = member_of(payload, "toolArgs") else { return .None }
+    let .Str(text) = args else { return string_field(args, "command") }
+    if parse_js_loosely(text) is .Some(read) { return string_field(read, "command") }
+    let deep = try std.json.Doc.parse_with(text, std.json.ParseOptions { max_depth: DEEP_JSON_LEVELS })
+    if deep is .Ok(_) { fail plain_fault("toolArgs of the hook payload is nested too deep to read") }
+    .None
+}
+
+/// `resolve(base, path)` of Node, where a `base` that is not absolute starts at the working directory.
+priv fn resolve_from_here(base: str, path: str) -> str needs { clikit.Sys } fails { clikit.Fault } {
+    if path.starts_with(SEPARATOR) || base.starts_with(SEPARATOR) { return resolve_path(base, path) }
+    let here = clikit.Sys.cwd() catch { e => fail file_fault("getcwd", "", e) }
+    resolve_path(resolve_path(here, base), path)
+}
+
+/// `renderDecision`: what ari prints to give `decision` to the agent.
+priv fn render_decision(agent: HookAgent, event: HookEvent, decision: HookDecision) -> str {
+    let (reason, text): (str, str) = match decision {
+        .Deny { reason } | .Block { reason } => (reason.clone(), ""),
+        .Context { text } => ("", text.clone()),
+        .Allow => ("", ""),
+    }
+    match decision {
+        .Allow => allow_answer(agent, event),
+        .Context { .. } => match agent {
+            .Claude | .Codex => text,
+            .Gemini => compact_json(js_object([("hookSpecificOutput", js_object([("additionalContext", clikit.str_json(text))]))])),
+            .Cursor => compact_json(js_object([("additional_context", clikit.str_json(text))])),
+            .Copilot => compact_json(js_object([("additionalContext", clikit.str_json(text))])),
+        },
+        .Block { .. } => match agent {
+            .Claude | .Codex | .Copilot => decision_json("block", reason),
+            .Gemini => decision_json("deny", reason),
+            .Cursor => compact_json(js_object([("followup_message", clikit.str_json(reason))])),
+        },
+        .Deny { .. } => {
+            let said = clikit.str_json(reason)
+            let deny = clikit.str_json("deny")
+            match agent {
+                .Claude | .Codex => compact_json(js_object([("hookSpecificOutput", js_object([("hookEventName", clikit.str_json("PreToolUse")), ("permissionDecision", deny), ("permissionDecisionReason", said)]))])),
+                .Gemini => decision_json("deny", reason),
+                .Cursor => compact_json(js_object([("agent_message", said.clone()), ("permission", deny), ("user_message", said)])),
+                .Copilot => compact_json(js_object([("permissionDecision", deny), ("permissionDecisionReason", said)])),
+            }
+        },
+    }
+}
+
+priv fn decision_json(decision: str, reason: str) -> str {
+    compact_json(js_object([("decision", clikit.str_json(decision)), ("reason", clikit.str_json(reason))]))
+}
+
+/// What an agent wants to read when ari allows `event`; most want nothing.
+priv fn allow_answer(agent: HookAgent, event: HookEvent) -> str {
+    match agent {
+        .Claude | .Gemini => "",
+        .Codex => if event == .Stop { "{}" } else { "" },
+        .Cursor => if is_permission_event(event) { "{\"permission\":\"allow\"}" } else { "{}" },
+        .Copilot => if is_permission_event(event) { "{\"permissionDecision\":\"allow\"}" } else { "" },
+    }
+}

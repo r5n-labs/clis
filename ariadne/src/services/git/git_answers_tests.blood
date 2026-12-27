@@ -106,6 +106,11 @@ priv fn map_json(m: Map<str, str>) -> std.json.Value {
 /// The lines of the query `git-answers` for `scenarios` under `dir`: each question, what Blood answers
 /// and the git commands it ran.
 priv fn git_answer_lines(dir: str, scenarios: [GitScenario], live: bool) -> Vec<str> needs { Programs, std.sys.Random } fails { std.json.Bad } {
+    answer_lines(dir, scenarios, live) { root, name, args => thrown_line(try git_answer(root, name, args)) }?
+}
+
+/// The same for another query, whose questions `ask` answers with a line.
+priv fn answer_lines(dir: str, scenarios: [GitScenario], live: bool, ask: (str, str, [std.json.Value]) -> str) -> Vec<str> needs { std.sys.Fs } fails { std.json.Bad } {
     let log = std.path.join(dir, "git.log")
     let lines: Vec<str> = []
     for s in scenarios {
@@ -114,7 +119,7 @@ priv fn git_answer_lines(dir: str, scenarios: [GitScenario], live: bool) -> Vec<
             let name = words[0].as_str() ?? ""
             let args = words[1..].to_vec()
             lines.push("${s.name} $name ${compact_json(js_list(args.clone()))}")
-            lines.push(thrown_line(try git_answer(std.path.join(dir, s.name), name, args)))
+            lines.push(ask(std.path.join(dir, s.name), name, args))
             lines.push(std.sys.Fs.read_text(log) ?? "")
             std.sys.Fs.remove(log) ?? ()
         }

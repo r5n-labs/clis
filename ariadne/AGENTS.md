@@ -35,6 +35,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/privacy/` | what may not get into a commit: secrets and private data (`scan.blood`, `rules.blood`, `values.blood`, `keys.blood`) and copies of local entries (`echo.blood`, `echo_index.blood`, `echo_tokens.blood`, `echo_words.blood`) |
 | `domain/decisions/` | what stands in an SSH signature (`sshsig.blood`), a public key (`public_key.blood`) and an allowed signers file (`allowed_signers.blood`, `signer_options.blood`) |
 | `domain/shell/` | a shell command line: its pieces (`scan.blood`), commands and words (`words.blood`), braces (`braces.blood`), programs and their options (`programs.blood`, `sed.blood`), names and paths (`places.blood`), and what one command passes on to a later one (`flow.blood`) |
+| `domain/hooks/` | the agents that ari knows (`adapters.blood`), the types of their hooks (`hook_types.blood`), what is in a payload (`payload.blood`) |
 | `domain/ids.blood`, `domain/ledger_ids.blood`, `domain/faults.blood` | ids made of titles; ids made of times; the two kinds of failure |
 | `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`), whole directories (`trees.blood`) and the terminal of a command with `--json` (`console.blood`) |
 | `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`) |
@@ -43,6 +44,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/workflow/` | the parts of the gates: commands and their evidence (`evidence.blood`), what the person hears meanwhile (`progress.blood`), a temporary worktree of a commit (`base_worktree.blood`), the regression gate (`regression.blood`), the artifact gate (`artifact_gate.blood`), the templates of designs (`design_scaffold.blood`) |
 | `services/privacy/` | the guard of every commit: the local entries that a text is compared with (`local_tier.blood`), how a copy is named (`copies.blood`), refusals, withheld texts and changed files (`guard.blood`) |
 | `services/knowledge/` | the local entries of a clone (`local_knowledge.blood`), the text of a note from a file or standard input (`note_input.blood`) |
+| `services/hooks/` | the active task of a working tree (`active.blood`), its scope (`scope.blood`), the projects that govern a path (`projects.blood`) |
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`) |
 | `services/doctor/` | what `ari doctor` finds (`result.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`) |
@@ -555,6 +557,22 @@ priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_t
 - `clikit.can_ask(false)` in the guard is right for `--json` only because the command line provides `JsonConsole` then. Keep it that way for every command with a document.
 - A test of trust has a home of its own, and `trust_act` stops when the records would lie outside its directory. Never let one reach the records of the person who runs the tests.
 
+## Agents, the active task and its scope
+
+| TypeScript | Here |
+|------------|------|
+| `HOOK_ADAPTERS`, `hookAdapter(name)`, `implementedEvents(adapter)` | `hook_adapters()`, `hook_adapter(name)`, `implemented_events(adapter)`; `HookAdapter` holds what is known of an agent, `HookAgent` names it |
+| `adapter.handler(command, registration)`, `adapter.parse(event, payload, cwd)`, `renderDecision(adapter, event, decision)` | `hook_handler(agent, command, registration)`, `hook_input(agent, event, payload, cwd)`, `render_decision(agent, event, decision)` |
+| `isHookEvent(name)`, `PERMISSION_EVENTS.has(event)` | `hook_event_named(name)`, `is_permission_event(event)`; the names stand in `HOOK_EVENTS` |
+| `fieldOf`, `stringField`, `payloadCwd`, `patchPaths` | `member_of`, `string_field`, `payload_cwd`, `patch_paths` |
+| `openActiveWorkspace(root, located)`, `contractDrift(task, text)` | `open_active_workspace(root)`, or `open_active_workspace_at(root, place)`, which runs no git; `contract_drift(task, text)` |
+| `checkScope(root, { staged })`, `artifactsOf(root, contract)` | `check_scope(root, staged)` gives `ScopeReport`, with `scope_report_json` for the document; `artifacts_of(root, contract)` |
+| `projectFinder()`, `finder.governing(path)`, `finder.at(path)`, `finder.opened()` | `ProjectFinder {}`, `governing_projects(mut finder, path)`, `project_at(mut finder, path)`, `finder.projects`; the first two give places in the last |
+| `holdsProject`, `inside`, `isDirectory`, `faultOf` of `projects.ts`; `relative(from, to)` | `holds_project`, `inside`, `is_directory_at`, `fault_text`; `relative_path(from, to)` |
+
+- `hook_input` and `governing_projects` fail when they cannot tell what an agent is about to do. A hook that asks for permission denies then; never turn such a failure into "nothing found".
+- Add a repository to `scope_scenarios()` or `project_scenarios()` for a new question. Both versions also have to run the same git commands. A question whose answer depends on the letter case of file names goes into `live`.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -567,7 +585,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `trust:` for the trust in the commands of a repository.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `hook:` for the agents and their payloads, `scope:`, `project:` for the projects that govern a path, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `trust:` for the trust in the commands of a repository.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.

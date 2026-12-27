@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
 
 type Asked = { directory: string; questions: [name: string, ...args: unknown[]][] };
-type Ask = (root: string, ...args: never[]) => unknown;
+export type Ask = (root: string, ...args: never[]) => unknown;
 
 const GIT_LOG = "git.log";
 
@@ -60,22 +60,21 @@ async function asks(): Promise<Record<string, Ask>> {
   };
 }
 
-export const gitQueries: Record<string, Query> = {
-  "git-answers": async () => {
-    const known = await asks();
-    const lines: string[] = [];
-    for (const { directory, questions } of JSON.parse(inputFile(0)) as Asked[]) {
-      const root = join(process.cwd(), directory);
-      for (const [name, ...args] of questions) {
-        const ask = known[name];
-        if (!ask) throw new Error(`No question ${name}`);
-        lines.push(
-          `${directory} ${name} ${JSON.stringify(args)}`,
-          await answered(() => ask(root, ...(args as never[]))),
-        );
-        lines.push(commandsRun());
-      }
+export async function answersTo(known: Record<string, Ask>, ordered = (log: string): string => log): Promise<string> {
+  const lines: string[] = [];
+  for (const { directory, questions } of JSON.parse(inputFile(0)) as Asked[]) {
+    const root = join(process.cwd(), directory);
+    for (const [name, ...args] of questions) {
+      const ask = known[name];
+      if (!ask) throw new Error(`No question ${name}`);
+      lines.push(
+        `${directory} ${name} ${JSON.stringify(args)}`,
+        await answered(() => ask(root, ...(args as never[]))),
+        ordered(commandsRun()),
+      );
     }
-    return plain(lines.join("\n"));
-  },
-};
+  }
+  return plain(lines.join("\n"));
+}
+
+export const gitQueries: Record<string, Query> = { "git-answers": async () => answersTo(await asks()) };

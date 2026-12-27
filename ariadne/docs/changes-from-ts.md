@@ -69,6 +69,14 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | A `base` in the record of a task that starts with `-` is an option of `git ls-tree`: with `--help` the guard fails or finds nothing, depending on the version of git | git never gets it. It counts as a commit that does not exist, so nothing is excused | the record is a committed file, and nothing in it may choose what a git command does |
 | A search never gives up, so there is no such refusal | the refusal starts with the place of the text: `The note: The search for secrets and private data gave up on line 2, ..` | the author has to find it |
 
+## Hooks
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| `ari hook constructor <event>` answers `function Object() { [native code] } hooks run only as in-process plugins` with exit 1, and so does every property that a JavaScript object has | `Unknown agent "constructor"` with exit 2 | TypeScript finds the property of the object instead of an agent |
+| `toolArgs`, the JSON text in a payload of Copilot, may be nested as deep as memory allows | more than 128 levels are refused, so the hook denies the command | the limit of Blood's reader; an answer of "no command" would let the command pass unseen |
+| An edit of `/.vol/<device>/<inode>` is judged by the path of the file | it is refused: `ari cannot tell which file <path> is` | no call tells ari the path of an inode, and the file may be one that the project guards |
+
 ## Configuration
 
 | TypeScript | Blood | Reason |

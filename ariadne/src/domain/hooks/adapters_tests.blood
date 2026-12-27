@@ -1,0 +1,147 @@
+namespace ariadne
+
+priv const TEST_COMMAND: str = "ari hook"
+priv const TEST_AGENTS: [str; 10] = ["claude", "codex", "gemini", "cursor", "copilot", "git", "amp", "opencode", "", "Claude"]
+priv const TEST_EVENTS: [str; 6] = ["before-edit", "stop", "", "Stop", "beforeEdit", "toString"]
+
+/// Pieces of a payload value, as JSON.
+priv const PAYLOAD_VALUES: [str; 20] = [
+    "\"/work/place\"", "\"sub/dir\"", "\"../up\"", "\"\"", "\"/a/../b/./c/\"", "null", "7", "true", "[]", "[\"/first\",\"/second\"]", "[7]", "{}", "{\"0\":\"/zero\"}", "\"src/a b.ts\"",
+    "\"\\ud83d\\ude00/\\u00e9\"", "\"ls -la && echo \\\"x\\\"\"", "\"apply_patch\"", "\"run_shell_command\"", "\"Bash\"", "\"a\\u0000b\"",
+]
+priv const PAYLOAD_KEYS: [str; 13] = ["cwd", "tool_name", "command", "file_path", "notebook_path", "dir_path", "workspace_roots", "toolName", "toolArgs", "tool_input", "prompt", "__proto__", "0"]
+priv const PATCH_PIECES: [str; 21] = [
+    "*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: ", "*** Move File: ", "*** Add File:", "*** add File: ", "+", " ", "\t", "\u{a0}", "\u{2028}", "\r", "\n", "\r\n", "src/a.ts",
+    "b c.ts", "/abs", "../é", "*** Begin Patch\n", "@@",
+]
+priv const TOOL_ARGS: [str; 12] = [
+    "{\"command\":\"ls\"}", "\"{\\\"command\\\":\\\"rm x\\\"}\"", "\"{\\\"command\\\":7}\"", "\"not json\"", "\"\"", "\"[1]\"", "\"\\\"text\\\"\"", "\"null\"", "[\"command\"]", "7",
+    "\"{\\\"command\\\":\\\"a\\\",\\\"command\\\":\\\"b\\\"}\"", "\"{\\\"command\\\":\\\"a\\\"} // c\"",
+]
+
+/// An object of up to `most` random members; some of them hold objects themselves.
+priv fn thrown_payload(mut g: std.rand.Rng, most: u64, depth: u64) -> str {
+    let members: Vec<str> = []
+    for _ in 0..g.below(most + 1) {
+        let key = PAYLOAD_KEYS[g.below(PAYLOAD_KEYS.len)]
+        let nested = depth > 0 && (key == "tool_input" || g.below(12) == 0)
+        let value: str = if nested && g.below(4) > 0 { thrown_payload(mut g, most, depth - 1) } else if key == "toolArgs" && g.below(3) > 0 { TOOL_ARGS[g.below(TOOL_ARGS.len)].clone() } else { PAYLOAD_VALUES[g.below(PAYLOAD_VALUES.len)].clone() }
+        members.push("${js_string(key)}:$value")
+    }
+    "{${std.text.join(members, ",")}}"
+}
+
+/// Payloads that the agents send, ones that they never do, and random ones.
+priv fn payload_texts(count: u64) -> Vec<str> {
+    let out: Vec<str> = [
+        "[]", "{}", "[{\"cwd\":\"/x\"}]",
+        "{\"cwd\":\"/w\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"src/a.ts\",\"notebook_path\":\"n.ipynb\"}}",
+        "{\"cwd\":\"/w\",\"tool_name\":\"NotebookEdit\",\"tool_input\":{\"notebook_path\":\"/w/n.ipynb\"}}",
+        "{\"cwd\":\"/w\",\"tool_name\":\"NotebookEdit\",\"tool_input\":{\"file_path\":null,\"notebook_path\":\"/w/n.ipynb\"}}",
+        "{\"cwd\":\"/w\",\"tool_name\":\"run_shell_command\",\"tool_input\":{\"command\":\"ls\",\"dir_path\":\"sub\"}}",
+        "{\"cwd\":\"/w\",\"tool_name\":\"run_shell_command\",\"tool_input\":{\"command\":\"ls\",\"dir_path\":\"/other/../x\"}}",
+        "{\"cwd\":\"/w/\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls\",\"dir_path\":\"sub\"}}",
+        "{\"cwd\":\"relative/place\",\"tool_input\":{}}", "{\"tool_name\":\"apply_patch\"}", "{\"workspace_roots\":[\"/first\",\"/second\"],\"file_path\":\"/first/a\",\"command\":\"ls\"}",
+        "{\"cwd\":\"/w\",\"workspace_roots\":[\"/first\"],\"file_path\":7}", "{\"workspace_roots\":{\"0\":\"/zero\"}}", "{\"workspace_roots\":\"/text\"}", "{\"cwd\":\"/one\",\"cwd\":\"/two\"}",
+    ]
+    for args in TOOL_ARGS { out.push("{\"cwd\":\"/w\",\"toolName\":\"bash\",\"toolArgs\":$args}") }
+    out.push(nested_arguments(20, true))
+    for depth in [20u64, 200, 5000] { out.push(nested_arguments(depth, false)) }
+    for patch in thrown_texts(401, count, PATCH_PIECES, 14) { out.push("{\"cwd\":\"/w\",\"tool_name\":\"apply_patch\",\"tool_input\":{\"command\":${js_string(patch)}}}") }
+    let g = std.rand.seeded(402)
+    for _ in 0..count { out.push(thrown_payload(mut g, 7, 2)) }
+    out
+}
+
+/// A payload of Copilot whose `toolArgs` holds `depth` lists in each other, which end only when `closed`.
+priv fn nested_arguments(depth: u64, closed: bool) -> str {
+    let end = if closed { "${"]".repeat(depth)}}" } else { "" }
+    "{\"toolArgs\":${js_string("{\"command\":\"deep\",\"x\":${"[".repeat(depth)}$end")}}"
+}
+
+/// What the query `hook-payloads` writes for one payload.
+priv fn payload_line(text: str, fallback: str) -> str needs { clikit.Sys } {
+    let out: Vec<str> = []
+    for adapter in hook_adapters() {
+        for (name, event) in HOOK_EVENTS { out.push("${adapter.name} $name ${thrown_line(try parsed_payload(adapter.agent, event, text, fallback))}") }
+    }
+    std.text.join(out, "; ")
+}
+
+priv fn parsed_payload(agent: HookAgent, event: HookEvent, text: str, fallback: str) -> std.json.Value needs { clikit.Sys } fails { clikit.Fault } {
+    let payload = parse_js(text) catch { std.json.Bad { .. } => fail plain_fault("The test wrote no JSON: $text") }
+    let found = hook_input(agent, event, payload, fallback)?
+    js_list([clikit.str_json(found.cwd), texts_json(found.paths), clikit.opt_json(found.command), clikit.opt_json(found.tool)])
+}
+
+/// What the query `hook-adapters` writes.
+priv fn adapter_lines() -> Vec<str> {
+    let out: Vec<str> = []
+    let decisions: [(str, HookDecision); 4] = [("allow", .Allow), ("deny", .Deny { reason: "no \"way\"\n<é>" }), ("block", .Block { reason: "" }), ("context", .Context { text: "a\tb\u{2028}c" })]
+    for a in hook_adapters() {
+        let events: Vec<str> = []
+        for event in implemented_events(a) { events.push(name_of(HOOK_EVENTS, event)) }
+        let layout = if a.layout == .Flat { "flat" } else { "grouped" }
+        out.push(compact_json(js_list([clikit.str_json(a.name), clikit.str_json(a.label), clikit.str_json(name_of(AGENT_SUPPORTS, a.support)), clikit.str_json(a.file), clikit.str_json(layout), js_object(a.defaults.clone()), texts_json(events)])))
+        for r in a.registrations {
+            out.push(compact_json(js_list([clikit.str_json(name_of(HOOK_EVENTS, r.event)), clikit.str_json(r.agent_event), clikit.opt_json(r.matcher), count_json(r.timeout_seconds), hook_handler(a.agent, TEST_COMMAND, r)])))
+        }
+        for (name, event) in HOOK_EVENTS {
+            for (kind, decision) in decisions { out.push("${a.name} $name $kind ${js_string(render_decision(a.agent, event, decision))}") }
+        }
+    }
+    for name in TEST_AGENTS { out.push("$name ${thrown_line(try agent_label(name))}") }
+    let names: Vec<str> = []
+    for (name, _) in HOOK_EVENTS { names.push(name.clone()) }
+    for name in TEST_EVENTS { names.push(name.clone()) }
+    for name in names {
+        let event = hook_event_named(name)
+        out.push("$name ${event.is_some()} ${event is .Some(known) && is_permission_event(known)}")
+    }
+    out
+}
+
+priv fn agent_label(name: str) -> std.json.Value fails { clikit.Fault } {
+    clikit.str_json(hook_adapter(name)?.label)
+}
+
+test "hook: the agents, their hooks and their answers are those of TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("hook-adapters")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-hook-adapters")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        assert_same("adapters", answer(mut r, "adapters", t.path(), "hook-adapters", [])?, std.text.join(adapter_lines(), "\n"))
+        close_recording(r)?
+        assert refused(try hook_adapter("constructor")).message == "Unknown agent \"constructor\""
+    }
+}
+
+test "hook: a payload of an agent is read as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("hook-payloads")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-hook-payloads")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { clikit.Sys = clikit.Sys.Fixed(dir.clone(), 0, Map.new()) } {
+            for live in [false, true] {
+                if live && !is_live(r) { continue }
+                let asked = if live { payload_texts(live_rounds(2000)) } else { payload_texts(60) }
+                let given: Vec<str> = []
+                for text in asked { given.push(payload_line(text, "$dir/fallback").replace(dir, "<dir>").replace(dir_name(dir), "<above>")) }
+                let input = [given_json(dir, texts_json(asked))?]
+                let expected = if live { reference_text(r, dir, "hook-payloads", input)? } else { answer(mut r, "payloads", dir, "hook-payloads", input)? }
+                assert_same_lines("payloads", asked, expected, given)
+            }
+        }
+        close_recording(r)?
+    }
+}
+
+test "hook: a command that is nested too deep to read is refused, not passed over" {
+    provide { clikit.Sys = clikit.Sys.Fixed("/work", 0, Map.new()) } {
+        for depth in [200u64, 5000] {
+            let read = refused(try parsed_payload(.Copilot, .BeforeShell, nested_arguments(depth, true), "/work"))
+            assert read.message == "toolArgs of the hook payload is nested too deep to read"
+        }
+    }
+}
