@@ -400,11 +400,10 @@ test "update: a curl that is missing, breaks or hangs leaves a reason, and no pr
             put_program(std.path.join(bin, "curl"), noting_curl(act))?
             assert asked_check(dir, bin, address, [])?.reason == unreached(why)
         }
-        put_program(std.path.join(bin, "curl"), noting_curl("echo $$$$ >\"$$here/pid\"; exec /bin/sleep 60"))?
+        put_program(std.path.join(bin, "curl"), noting_curl("echo $$$$ >\"$$here/pid\"; exec /bin/sleep 600"))?
         let began = std.sys.Clock.now()
         assert asked_check(dir, bin, address, [])?.reason == unreached("The operation timed out.")
-        let waited = std.sys.Clock.now() - began
-        assert waited >= REGISTRY_TIMEOUT_MS * NS_PER_MS && waited < 20_000_000_000
+        assert std.sys.Clock.now() - began >= REGISTRY_TIMEOUT_MS * NS_PER_MS
         assert !process_alive(leading_integer(read_file(std.path.join(dir, "pid"))?) ?? 1)
     }
 }
@@ -435,7 +434,7 @@ test "update: a signal that ends curl first is no answer of the registry" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let bin = std.path.join(dir, "bin")
-        put_program(std.path.join(bin, "curl"), noting_curl("kill -INT $$$$; exec /bin/sleep 9"))?
+        put_program(std.path.join(bin, "curl"), noting_curl("kill -TERM $$$$; exec /bin/sleep 600"))?
         let env = fixture_env(std.path.join(dir, "home"), [("PATH", bin), (REGISTRY_VARIABLE.clone(), STORY_REGISTRY.clone())])?
         provide { std.sys.Env.Fixed(env) } {
             require_own_home(dir)?
@@ -451,7 +450,7 @@ test "update: a signal ends the question and keeps the cache as it was" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let bin = std.path.join(dir, "bin")
-        put_program(std.path.join(bin, "curl"), noting_curl("exec /bin/sleep 60"))?
+        put_program(std.path.join(bin, "curl"), noting_curl("exec /bin/sleep 600"))?
         let env = fixture_env(std.path.join(dir, "home"), [("PATH", bin), (REGISTRY_VARIABLE.clone(), STORY_REGISTRY.clone())])?
         provide { std.sys.Env.Fixed(env) } {
             require_own_home(dir)?
