@@ -1,0 +1,345 @@
+namespace ariadne
+
+/// How many bytes of directories and variables ari copies for the commands of one command line. Each
+/// `cd` that may fail can double the directories, and so can each `X=$$X$$X` a value, so a short line can
+/// ask for more than fits in memory.
+priv const SHELL_COPY_LIMIT: u64 = 16777216
+/// The separators behind which a `cd` in front of them is still known to have worked.
+priv const MOVE_KEEPERS: [str; 6] = ["&&", "(", "<(", ">(", ")", "`"]
+/// The separators in front of a command that may not run.
+priv const CONDITIONAL_SEPARATORS: [str; 4] = ["&&", "||", "|", "|&"]
+priv const SKIPPING_SEPARATORS: [str; 3] = ["||", "|", "|&"]
+priv const AND_SEPARATOR: str = "&&"
+priv const CD_OPTIONS: [str; 5] = ["-L", "-P", "-e", "-@", "--"]
+priv const EXPORT_PROGRAM: str = "export"
+/// Programs that name variables without a change of their values.
+priv const NAME_KEEPERS: [str; 2] = ["export", "readonly"]
+
+/// Where a list of commands starts, `PlaceStart` of shell-places.ts.
+priv struct ShellStart {
+    place: ShellPlace
+    names: Map<str, str>
+    exported: Vec<str>
+    nested: bool
+}
+
+/// What the placements of one command line and of the code in it share: the projects to which a changed
+/// word may lead, and how much ari may still copy.
+priv struct ShellPlacer {
+    roots: Vec<str>
+    left: u64 = SHELL_COPY_LIMIT
+}
+
+/// A `cd` whose success is not known yet: where it leads, and where the shell may have stayed.
+priv struct ShellMove {
+    kept: Vec<ShellPlace>
+    target: ShellPlace
+}
+
+/// What is known at one point of a shell, `Frame` of shell-places.ts. `pending` are the variables that
+/// have a value only when the commands in front of the next separator worked.
+priv struct ShellFrame {
+    place: ShellPlace
+    previous: Option<ShellPlace> = .None
+    stack: Vec<ShellPlace> = []
+    names: Map<str, str>
+    exported: Set<str>
+    pending: Set<str> = Set.new()
+    moved: Option<ShellMove> = .None
+}
+
+/// What a command does to a variable.
+priv enum NameChange {
+    Forget(str),
+    Record { name: str, value: str },
+    Export(str),
+    Pend(str),
+}
+
+/// `startAt`: the start of a command line in the directory `cwd`.
+priv fn shell_start(cwd: str) -> ShellStart {
+    ShellStart { place: ShellPlace { directories: [cwd.clone()], unknown: false }, names: Map.new(), exported: [], nested: false }
+}
+
+/// Takes `bytes` of what ari may copy. A line that asks for more fails, so that the hook stops it.
+priv fn ShellPlacer.take(mut p: ShellPlacer, bytes: u64) fails { clikit.Fault } {
+    if bytes > p.left { fail exit_fault("The command changes directories and variables too often for ari to follow it", "Split it into several commands") }
+    p.left -= bytes
+}
+
+/// `placeCommands`: where each of `commands` may run, and the variables that are known there.
+priv fn place_shell_commands(mut placer: ShellPlacer, commands: [ShellCommand], start: ShellStart) -> Vec<ShellPlaced> needs { std.sys.Fs, std.sys.Env, Interrupts } fails { clikit.Fault } {
+    let shapes = shell_shapes(commands)
+    let saved: Vec<ShellFrame> = []
+    let frame = ShellFrame { place: start.place.clone(), names: start.names.clone(), exported: Set.new() }
+    for name in start.exported { let _ = frame.exported.insert(name.clone()) }
+    let out: Vec<ShellPlaced> = []
+    for i in 0..commands.len {
+        stop_if_interrupted()?
+        for at in 0..commands[i].separators.len() {
+            if !shell_among(MOVE_KEEPERS, commands[i].separators[at]) { frame.settle(mut placer)? }
+            match shapes[i].changes[at] {
+                .Stay => (),
+                .Enter => {
+                    placer.take(shell_frame_size(frame))?
+                    saved.push(frame.clone())
+                },
+                .Leave => if saved.try_pop() is .Some(outer) { frame = outer },
+            }
+        }
+        if i + 1 < commands.len { let _ = names_for_command(mut placer, frame, commands[i + 1])? }
+        let (names, exported) = names_for_command(mut placer, frame, commands[i])?
+        placer.take(shell_place_size(frame.place))?
+        out.push(ShellPlaced { command: commands[i].clone(), place: frame.place.clone(), nested: start.nested || !saved.is_empty(), names, exported, closer: shapes[i].closer })
+        let changes = shell_name_changes(frame, commands, shapes, i)
+        frame.go(mut placer, commands, shapes, i)?
+        for change in move changes { frame.change_name(move change) }
+    }
+    out
+}
+
+/// The variables of `frame` that later questions about `command` can ask for, and the exported ones. Each
+/// mention of a variable counts, since each puts the value into the text. The command behind it is asked
+/// about too, whose words name a directory when it is a `mktemp`.
+priv fn names_for_command(mut placer: ShellPlacer, frame: ShellFrame, command: ShellCommand) -> (Map<str, str>, Vec<str>) fails { clikit.Fault } {
+    let runner = shell_runner(command)
+    let evaluates = runner is .Some(own) && own.name == SHELL_EVAL
+    if evaluates {
+        placer.take(shell_names_size(frame))?
+        return (frame.names.clone(), frame.exported.items())
+    }
+    let wanted: Vec<str> = []
+    for list in [command.words.clone(), command.inputs.clone(), command.outputs.clone(), command.documents.clone(), command.expanded.clone()] {
+        for text in list { wanted.append_move(shell_mentioned_names(text)) }
+    }
+    let words = shell_simple_words(command)
+    let exported: Vec<str> = if runner.is_some() || (!words.is_empty() && words[0] == "git") { frame.exported.items() } else { [] }
+    wanted.append_cloned(exported)
+    let names: Map<str, str> = Map.new()
+    for name in wanted {
+        let .Some(value) = shell_name_value(name, frame.names, frame.place) else { continue }
+        placer.take(name.len() + value.len())?
+        if frame.names.contains(name) { names.insert(name.clone(), value) }
+    }
+    (names, exported)
+}
+
+/// `childNames`: the variables of a shell that `from` starts with the assignments `assigned` in front of
+/// it. It `inherits` the exported ones unless something such as `env -i` takes them away.
+priv fn shell_child_names(from: ShellPlaced, assigned: [str], inherits: bool) -> (Map<str, str>, Vec<str>) {
+    let names: Map<str, str> = Map.new()
+    let exported: Set<str> = Set.new()
+    if inherits {
+        for name in from.exported {
+            let _ = exported.insert(name.clone())
+            if from.names.get_cloned(name) is .Some(value) { names.insert(name.clone(), value) }
+        }
+    }
+    for word in assigned {
+        let (name, appends, value) = shell_assignment(word)
+        let expanded = shell_expanded_names(value, from)
+        let _ = exported.insert(name.clone())
+        if appends || is_shell_dynamic_word(expanded) { let _ = names.remove(name) } else { names.insert(name, expanded) }
+    }
+    (names, exported.items())
+}
+
+/// The name in the assignment `word`, whether it adds to the value, and the value.
+priv fn shell_assignment(word: str) -> (str, bool, str) {
+    let end = shell_name_end(word, 0)
+    let appends = is_shell_byte(word, end, '+')
+    let from = if appends { end + 2 } else { end + 1 }
+    (word[..end].clone(), appends, word[std.num.min(from, word.len())..].clone())
+}
+
+/// `settle`: ends a chain such as `cd a && b`. What it did is certain for no command behind it.
+priv fn ShellFrame.settle(mut f: ShellFrame, mut placer: ShellPlacer) fails { clikit.Fault } {
+    for name in f.pending.items() { let _ = f.names.remove(name) }
+    f.pending = Set.new()
+    let moved = f.moved.take()
+    let .Some(own) = moved else { return }
+    f.place = joined_places(mut placer, own.target, own.kept)?
+}
+
+/// The place that is `target` or one of `kept`.
+priv fn joined_places(mut placer: ShellPlacer, target: ShellPlace, kept: [ShellPlace]) -> ShellPlace fails { clikit.Fault } {
+    let size = shell_place_size(target)
+    for place in kept { size += shell_place_size(place) }
+    placer.take(size)?
+    let places: Vec<ShellPlace> = [target.clone()]
+    for place in kept { places.push(place.clone()) }
+    shell_union(places)
+}
+
+/// `recordNames`: what the command at `at` does to the variables of `frame`.
+priv fn shell_name_changes(frame: ShellFrame, commands: [ShellCommand], shapes: [ShellShape], at: u64) -> Vec<NameChange> needs { std.sys.Env } {
+    let command = commands[at].clone()
+    let simple = shell_simple_words(command)
+    let out: Vec<NameChange> = []
+    if !simple.is_empty() && simple[0] == SHELL_EVAL {
+        for inner in shell_commands(std.text.join(simple[1..].to_vec(), " ")) { forget_rebound(mut out, inner.words) }
+        return out
+    }
+    let exporting = !command.words.is_empty() && command.words[0] == EXPORT_PROGRAM
+    let assignments = if exporting { command.words[1..].to_vec() } else { command.words.clone() }
+    if assignments.is_empty() || !assignments.all({ word => is_shell_assignment(word) }) {
+        forget_rebound(mut out, command.words)
+        return out
+    }
+    let certain = shell_stands_alone(command, shapes[at])
+    let joined = !certain && is_joined_by_and(command, shapes[at])
+    for i in 0..assignments.len() {
+        let (name, appends, value) = shell_assignment(assignments[i])
+        let recorded: Option<str> = if !appends && (certain || joined) { assigned_value(frame, commands, at, value, i + 1 == assignments.len()) } else { .None }
+        if exporting { out.push(.Export(name.clone())) }
+        if joined { out.push(.Pend(name.clone())) }
+        out.push(if recorded is .Some(own) { NameChange.Record { name, value: own } } else { NameChange.Forget(name) })
+    }
+    out
+}
+
+/// `forgetRebound`: a command with `words` may give each variable that it names another value.
+priv fn forget_rebound(mut out: Vec<NameChange>, words: [str]) {
+    if words.len == 0 { return }
+    let keeps = shell_among(NAME_KEEPERS, words[0]) && !words[1..].any({ word => is_shell_option(word) })
+    for word in words {
+        if is_shell_assignment(word) {
+            out.push(.Forget(word[..shell_name_end(word, 0)].clone()))
+        } else if !keeps {
+            out.push(.Forget(word.clone()))
+        } else if words[0] == EXPORT_PROGRAM && word != EXPORT_PROGRAM {
+            out.push(.Export(word.clone()))
+        }
+    }
+}
+
+priv fn ShellFrame.change_name(mut f: ShellFrame, move change: NameChange) {
+    match move change {
+        .Forget(name) => { let _ = f.names.remove(name) },
+        .Record { name, value } => f.names.insert(name, value),
+        .Export(name) => { let _ = f.exported.insert(name) },
+        .Pend(name) => { let _ = f.pending.insert(name) },
+    }
+}
+
+/// `assignedValue`: the value that `value` gives a variable, or none when ari does not know it. `last`
+/// says that it stands at the end of its command, where a `$` belongs to a `$(mktemp)` behind it.
+priv fn assigned_value(frame: ShellFrame, commands: [ShellCommand], at: u64, value: str, last: bool) -> Option<str> needs { std.sys.Env } {
+    let flattened: Option<Vec<str>> = if last { flattened_mktemp(commands, at, value) } else { .None }
+    let temporary = if flattened.is_some() { flattened } else { substituted_mktemp(value) }
+    if temporary is .Some(words) { return shell_single_directory(mktemp_place(frame, words)) }
+    let expanded = shell_expanded_in(value, frame.names, frame.place)
+    if is_shell_dynamic_word(expanded) { .None } else { .Some(expanded) }
+}
+
+/// `move`: the shell of `frame` runs the command at `at`, which may lead it to another directory.
+priv fn ShellFrame.go(mut f: ShellFrame, mut placer: ShellPlacer, commands: [ShellCommand], shapes: [ShellShape], at: u64) needs { std.sys.Fs, std.sys.Env, Interrupts } fails { clikit.Fault } {
+    let command = commands[at].clone()
+    let directory = is_shell_directory_command(command)
+    if !directory && !evaluates_move(command)? { return }
+    let words = shell_simple_words(command)
+    let old = f.place.clone()
+    let target = if !directory { shell_anywhere() } else if words[0] == "popd" { f.popped(words[1..]) } else { moved_to(f, commands, placer.roots, at, words) }
+    placer.take(shell_place_size(old) + shell_place_size(target))?
+    if words[0] == "pushd" { f.stack.push(old.clone()) }
+    let certain = directory && command.words[0] == words[0] && shell_stands_alone(command, shapes[at]) && is_known_directory(target)
+    let kept: Vec<ShellPlace> = if f.moved.take() is .Some(own) { own.kept } else { [] }
+    if !certain { kept.push(old.clone()) }
+    f.previous = .Some(old)
+    if command.separators.any({ separator => shell_among(SKIPPING_SEPARATORS, separator) }) {
+        f.place = joined_places(mut placer, target, kept)?
+        return
+    }
+    f.place = target.clone()
+    f.moved = .Some(ShellMove { kept, target })
+}
+
+/// `popped`: where `popd` with `args` leads.
+priv fn ShellFrame.popped(mut f: ShellFrame, args: [str]) -> ShellPlace {
+    if args.len > 0 { return shell_anywhere() }
+    f.stack.try_pop() ?? shell_anywhere()
+}
+
+/// `movedTo`: where `cd` or `pushd` leads, whose words are `words`.
+priv fn moved_to(frame: ShellFrame, commands: [ShellCommand], roots: [str], at: u64, words: [str]) -> ShellPlace needs { std.sys.Env } {
+    let changes = words[0] == "cd"
+    let first: u64 = 1
+    if changes { while first < words.len && shell_among(CD_OPTIONS, words[first]) { first += 1 } }
+    if first + 1 != words.len { return shell_anywhere() }
+    let operand: str = words[first].clone()
+    if operand == "-" && changes { return frame.previous.clone() ?? shell_anywhere() }
+    if !changes && is_stack_entry(operand) { return shell_anywhere() }
+    let flattened = flattened_mktemp(commands, at, operand)
+    let temporary = if flattened.is_some() { flattened } else { substituted_mktemp(operand) }
+    if temporary is .Some(own) { return mktemp_place(frame, own) }
+    let expanded = shell_expanded_in(operand, frame.names, frame.place)
+    if !is_shell_dynamic_word(expanded) { return shell_within(frame.place, expanded) }
+    let out = shell_anywhere()
+    if shell_ari_name(expanded, true) is .Some(own) { for root in roots { out.directories.push(join_path(root, own.suffix)) } }
+    out
+}
+
+/// `/^[+-]\d+$/`: whether `word` names an entry of the stack of `pushd`.
+priv fn is_stack_entry(word: str) -> bool {
+    word.len() > 1 && (word.starts_with("+") || word.starts_with("-")) && shell_digits_end(word, 1) == word.len()
+}
+
+/// `evaluatesMove`: whether `command` is an `eval` whose code changes the directory, also through another
+/// `eval` in it.
+priv fn evaluates_move(command: ShellCommand) -> bool needs { Interrupts } fails { clikit.Fault } {
+    let waiting: Vec<(ShellCommand, u64)> = [(command.clone(), 0)]
+    while waiting.try_pop() is .Some(next) {
+        let (own, depth) = next
+        let words = shell_simple_words(own)
+        if words.is_empty() || words[0] != SHELL_EVAL { continue }
+        stop_if_interrupted()?
+        if depth > MAX_SHELL_DEPTH { fail too_many_shell_levels() }
+        for inner in shell_commands(std.text.join(words[1..].to_vec(), " ")) {
+            if is_shell_directory_command(inner) { return true }
+            waiting.push((inner.clone(), depth + 1))
+        }
+    }
+    false
+}
+
+/// `standsAlone`: whether `command` runs in any case, and in the shell itself.
+priv fn shell_stands_alone(command: ShellCommand, shape: ShellShape) -> bool {
+    !shape.compound && !shape.detached && !command.separators.any({ separator => shell_among(CONDITIONAL_SEPARATORS, separator) })
+}
+
+/// `joinedByAnd`: whether `command` runs in the shell itself when the one in front of it worked.
+priv fn is_joined_by_and(command: ShellCommand, shape: ShellShape) -> bool {
+    if shape.compound || shape.detached || !shell_among(command.separators, AND_SEPARATOR) { return false }
+    !command.separators.any({ separator => shell_among(SKIPPING_SEPARATORS, separator) })
+}
+
+/// `exists`: whether `place` is one directory that is there.
+priv fn is_known_directory(place: ShellPlace) -> bool needs { std.sys.Fs } {
+    if shell_single_directory(place) is .Some(directory) { is_directory_at(directory) } else { false }
+}
+
+priv fn shell_place_size(place: ShellPlace) -> u64 {
+    let size: u64 = 1
+    for directory in place.directories { size += directory.len() }
+    size
+}
+
+priv fn shell_names_size(frame: ShellFrame) -> u64 {
+    let size: u64 = 0
+    for name in frame.names.keys_view() { size += name.len() }
+    for value in frame.names.values_view() { size += value.len() }
+    for name in frame.exported.items_view() { size += name.len() }
+    size
+}
+
+priv fn shell_frame_size(frame: ShellFrame) -> u64 {
+    let size = shell_place_size(frame.place) + shell_names_size(frame)
+    if frame.previous is .Some(place) { size += shell_place_size(place) }
+    for place in frame.stack { size += shell_place_size(place) }
+    for name in frame.pending.items_view() { size += name.len() }
+    if frame.moved is .Some(own) {
+        size += shell_place_size(own.target)
+        for place in own.kept { size += shell_place_size(place) }
+    }
+    size
+}

@@ -264,8 +264,12 @@ priv fn shell_every_command(text: str) -> Vec<ShellCommand> needs { Interrupts }
 
 /// Puts `commands` onto `waiting`, the first one on top.
 priv fn push_nested_commands(mut waiting: Vec<ShellNested>, move commands: Vec<ShellCommand>, depth: u64) fails { clikit.Fault } {
-    if depth > MAX_SHELL_DEPTH && !commands.is_empty() { fail plain_fault("More than 1,000 commands stand inside each other") }
+    if depth > MAX_SHELL_DEPTH && !commands.is_empty() { fail too_many_shell_levels() }
     while commands.try_pop() is .Some(command) { waiting.push(ShellNested { command, depth }) }
+}
+
+priv fn too_many_shell_levels() -> clikit.Fault {
+    plain_fault("More than 1,000 commands stand inside each other")
 }
 
 priv fn holds_shell_blank(text: str) -> bool {

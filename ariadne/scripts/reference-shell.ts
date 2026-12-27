@@ -3,22 +3,24 @@ import { join } from "node:path";
 import { checkout, inputLines, loadSource, type Query, sourceRoot } from "./reference-kit";
 
 type Command = { documents: string[]; words: string[] };
-type Place = { directories: string[]; unknown: boolean };
-type Placed = {
-  closer: number | null;
-  command: Command;
-  exported: ReadonlySet<string>;
-  names: ReadonlyMap<string, string>;
-  nested: boolean;
-  place: Place;
-};
-type File = { placed: Placed; text: string };
+type File = { placed: unknown; text: string };
 type Named = { directories: string[]; names: Record<string, string>; text: string; unknown: boolean };
 
 const TEMPORARY = "/ari-temporary";
 const BRACES = "services/hooks/shell-braces.ts";
 const HOOK_TESTS = "packages/ariadne/tests/hooks";
-const SHELL_TESTS = ["shell", "shell-mentions", "shell-mentions-text", "people-only", "user-scope-guards"];
+const SHELL_TESTS = [
+  "shell",
+  "shell-mentions",
+  "shell-mentions-text",
+  "people-only",
+  "user-scope-guards",
+  "approve-dialog",
+  "never-ask",
+  "shell-braces",
+  "update-guard",
+  "write-ari-paths",
+];
 const SHELL_SOURCES = ["shell-flow", "shell-words", "shell-writes"];
 const SOURCE_TEXT = /"([^"\n]+)"/g;
 const TEXT_LITERAL = /"(?:[^"\\\n]|\\.)*"|`(?:[^`\\$]|\\[`$]|\$(?!\{))*`/g;
@@ -74,20 +76,13 @@ export const shellQueries: Record<string, Query> = {
     const { placeCommands, startAt } = await places();
     const { feedsLater, fedRunner, flowOf, isQuiet } = await flow();
     return inputLines(({ directory, text }: { directory: string; text: string }) => {
-      const placed: Placed[] = placeCommands(shellCommands(text), startAt(directory, [directory]));
-      const shownPlaces = placed.map(({ closer, exported, names, nested, place }) => ({
-        closer,
-        exported: [...exported],
-        names: Object.fromEntries(names),
-        nested,
-        place,
-      }));
+      const placed: unknown[] = placeCommands(shellCommands(text), startAt(directory, [directory]));
       const flows = placed.map((_, index) => {
         const { onward, outputs } = flowOf(placed, index);
         const files = outputs.map((file: File) => [file.text, placed.indexOf(file.placed)]);
         return [onward, files, feedsLater(placed, index, outputs), isQuiet(placed, index)];
       });
-      return JSON.stringify([shownPlaces, flows, fedRunner(placed)]);
+      return JSON.stringify([flows, fedRunner(placed)]);
     });
   },
   "shell-names": async () => {

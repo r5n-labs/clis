@@ -1,0 +1,327 @@
+namespace ariadne
+
+priv const RECORDED_PLACES: u64 = 700
+priv const LIVE_PLACES: u64 = 30_000
+priv const PLACES_AT_ONCE: u64 = 10_000
+/// Stands for the directory of the fixture in the texts of both sides.
+priv const PLACES_MARK: str = "<dir>"
+/// Lies between the directory of a test and its fixture, so that no recorded `cd ..` leaves the directory:
+/// what is above it has another name in each run.
+priv const PLACES_LEVELS: str = "/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a/a"
+/// The directories in which the command lines below run: `work`, and `other` beside it.
+priv const PLACES_SCRIPT: str = "mkdir -p work/sub/deep 'work/a b' work/src work/.ari/designs other/in other/.ari; cd work; echo a >src/app.ts; echo a >x.sh; echo a >'a b/y.sh'; ln -s sub link; ln -s ../other/in out; ln -s src/app.ts app; ln -s nowhere gone"
+/// Commands that change the directory or a variable, and some that ask for them.
+priv const PLACE_COMMANDS: [str; 123] = [
+    "cd sub", "cd sub", "cd deep", "cd ..", "cd ../..", "cd /", "cd", "cd ~", "cd -", "cd link", "cd out", "cd gone", "cd app", "cd missing", "cd 'a b'", "cd a b", "cd -P sub", "cd -L -- sub", "cd -x sub", "cd --", "cd -- -", "cd $$X", "cd $${X}/deep", "cd $$PWD/sub", "cd <dir>/other/in", "cd <dir>/other", "cd *", "cd .ari", "cd $$Z/.ari/designs", "cd .a*", "cd {sub,x}", "cd $$(mktemp -d)", "cd `mktemp -d`", "cd \"$$(mktemp -d /tmp/x.XXX)\"", "cd \"`mktemp -d -p sub`\"",
+    "/bin/cd sub", "A=1 cd sub", "sudo cd sub", "! cd sub", "builtin cd sub", "command cd $$X", "pushd sub", "pushd", "pushd +1", "pushd -2", "pushd -", "pushd /", "pushd $$(mktemp -d)", "popd", "popd +1", "popd -n", "pushd $$X", "eval cd sub", "eval 'cd sub; ls'", "eval \"eval cd sub\"", "eval ls", "eval X=5", "eval 'X=5 Y=6'", "eval \"export X\"", "timeout 5 eval $$X", "eval",
+    "X=sub", "X=", "X=sub Y=$$X", "X=$$Y", "X=\"$$PWD/sub\"", "X=a*", "X=~", "X+=/deep", "export X=sub", "export X", "export", "export -n X", "export X Y=2", "export X=1 Y=$$X", "readonly X", "readonly X=1", "readonly -p X", "unset X", "read X", "local X=1", "declare X=2", "A=1 X=2 ls $$X", "X=$$(mktemp -d)", "X=$$(mktemp)", "X=`mktemp -d`", "X=\"$$(mktemp -d)\"", "Y=1 X=$$(mktemp -t foo)", "X=$$(mktemp -d) Y=1", "PWD=/elsewhere", "HOME=/h", "for X in a b", "GIT_WORK_TREE=$$X", "export GIT_DIR=x",
+    "echo $$X", "echo $${X}/$$Y > $$X", "cat < $$Y", "ls $$PWD $$HOME", "bash -c 'echo $$X'", "git -C $$X status", "sudo bash $$X", "node $$Y", "cat <<EOF\n$$X\nEOF\n", "cat <<'EOF'\n$$X\nEOF\n", "true", "false", "ls",
+    "if true", "then cd sub", "else cd ..", "fi", "while read X", "do cd sub", "done", "{ cd sub", "}", "case $$X in", "a) cd sub", "esac", "select X in a", "until cd sub", "f() { cd sub", "[ -d sub ]",
+]
+priv const PLACE_JOINS: [str; 22] = ["; ", "; ", "; ", "\n", "\n", " && ", " && ", " && ", " || ", " | ", " |& ", " & ", "; (", " && (", ") ", "); ", ") && ", " $$(", " `", "` ", " <(", " >("]
+priv const MKTEMP_WORDS: [str; 28] = [
+    "-d", "-q", "-dq", "-t", "-dt", "-u", "-x", "-", "--directory", "--quiet", "--dry-run", "--tmpdir", "--tmpdir=sub", "--tmpdir=/abs", "--tmpdir=$$X", "--tmpdir=", "-p", "-p sub", "-p $$X", "--suffix=.txt", "--suffix", "a.XXX", "/tmp/a.XXX", "sub/a.XXX", "$$X", "$$PWD/a", "*", "",
+]
+priv const MKTEMP_FORMS: [str; 9] = ["cd $$(mktemp #)", "cd \"$$(mktemp #)\"", "cd `mktemp #`", "X=sub; cd $$(mktemp #)", "X=\"$$(mktemp #)\"; cd $$X", "X=$$( mktemp #); echo $$X", "X=$$(mktemp #; ls); echo $$X", "X=$$(mktemp # | cat); echo $$X", "pushd \"$$(\tmktemp #)\""]
+priv const PLACE_LINES: [str; 30] = [
+    "", "cd missing; cd other; cd more; ls", "cd a; cd b; cd c; cd d; ls", "cd sub && cd deep && ls; ls", "cd sub && X=1 && echo $$X; echo $$X", "cd sub || cd link; ls", "(cd sub; ls); ls", "(cd sub && (cd deep; ls) && ls) && ls", "cd sub & ls", "cd sub | ls; ls", "ls | cd sub; ls", "X=1 | cat; echo $$X", "X=1 & echo $$X", "if cd sub; then ls; fi; ls", "for d in a b; do cd $$d; ls; done; ls", "case x in a) cd sub;; b) ls;; esac; ls", "case x in (a) cd sub;; esac; (ls); ls", "{ cd sub; ls; }; ls",
+    "pushd sub; pushd deep; popd; ls; popd; ls; popd; ls", "pushd sub; (popd; ls); ls; popd; ls", "cd sub; cd -; ls; cd -; ls", "X=sub; cd $$X; X=deep; cd $$X; ls", "X=sub; (X=deep; echo $$X); echo $$X", "export X=1; X=2; bash -c 'echo $$X'", "X=1; bash $$X; export X; bash $$X", "echo `cd sub; ls`; ls", "ls )); ls", "echo `ls (cd sub) `; ls", "cd sub; { cd deep; } ; ls", "X=1 && Y=$$X && (echo $$Y); echo $$Y",
+]
+priv const STEP_COMMANDS: [str; 150] = [
+    "mkdir -p a/b sub", "mkdir -m 755 x", "mkdir --mode 755 x", "mkdir --mode=755 x", "mkdir sub", "rm -rf sub", "rm x.sh", "rm -- -x", "rm", "rmdir sub", "tee x.sh", "tee -a sub", "tee /dev/stderr x", "tee", "touch a", "touch -d yesterday a", "touch --date x a", "touch -r x.sh b", "touch sub", "touch /dev/stdout", "truncate -s 0 x.sh", "truncate --size 0 x.sh", "truncate --size=0 x.sh", "dd if=x.sh of=y.sh", "dd of=sub", "dd of=", "dd of=/dev/fd/2", "dd if=a",
+    "cp x.sh y.sh", "cp x.sh sub", "cp x.sh link", "cp x.sh sub/", "cp x.sh new/", "cp x.sh", "cp", "cp a b sub", "cp a b c", "cp a/ .", "cp -t sub x.sh", "cp --target-directory=sub x.sh", "cp --target-directory sub x.sh", "cp --target sub x", "cp -rt sub x", "cp -S .bak a b", "cp --suffix .bak a b", "cp / sub", "cp .. sub", "cp x.sh gone", "cp x.sh /", "ln -s a b", "ln -sf a sub", "ln a", "mv x.sh y.sh", "mv a b sub", "mv sub/ new", "mv /a b", "mv a /b", "mv a", "/bin/mv a b",
+    "sed -i s/a/b/ x.sh", "sed -i '' s/a/b/ x.sh", "sed -i .bak s/a/b/ x.sh", "sed -i.bak s/a/b/ x.sh y.sh", "sed -i -e s/a/b/ x.sh", "sed -i -e s/a/b/ .bak x.sh", "sed -ie s/a/b/ x.sh", "sed -Ei s/a/b/ x.sh", "sed -ni p x.sh", "sed --in-place s/a/b/ x.sh", "sed --in-place=.b -f s x.sh", "sed -n p x.sh", "sed s/a/b/w y x.sh", "sed -i", "sed -i x", "perl -pi -e s/a/b/ x.sh", "perl -i -pe s/a/b/ x.sh", "perl -pie s/a/b/ x.sh", "perl -i x.pl y", "perl -i .bak x.pl y", "perl -iE x y", "perl x.pl", "perl -e 1",
+    "git checkout -- x.sh", "git checkout main", "git checkout main -- sub", "git checkout --", "git restore x.sh", "git restore --staged x.sh", "git restore -S x.sh", "git restore -SW x.sh", "git restore --staged --worktree x.sh", "git restore -s HEAD x.sh", "git restore --source HEAD~1 x.sh", "git restore --source=HEAD .", "git restore -qS x", "git rm x.sh", "git rm -r --cached sub", "git mv x.sh sub", "git mv a b c", "git -C sub rm y", "git -C sub -C deep mv a b", "git -C /abs rm x", "git -C .. mv a work/sub", "git --work-tree=.. rm x", "git --work-tree .. rm x", "git --work-tree sub rm x", "git --work-tree=out rm x", "GIT_WORK_TREE=/w git rm x", "GIT_WORK_TREE=.. git rm x", "GIT_WORK_TREE=sub GIT_WORK_TREE=out git rm x", "sudo GIT_WORK_TREE=.. git -C sub rm y", "git -C link --work-tree=../sub rm y", "git status", "git stash", "git", "git -C sub", "git add x",
+    "echo a > x.sh", "echo a >> new", "echo a > sub", "echo a > /dev/null", "echo a > /dev/stderr", "echo a 2> /dev/stdin", "echo a > /dev/fd/1", "echo a > /dev/fd/12", "echo a > /dev/fd/01", "echo a > /proc/self/fd/2", "echo a > /proc/thread-self/fd/3", "echo a > /dev/fd/", "echo a > $$X", "echo $$X > y", "echo a > a > b", "> x", "foo a > x", "foo", "node x.js", "bash x.sh", "cat x.sh", "ari next", "ls *", "rm $$X", "rm *.sh", "touch {a,b}", "A=1 rm x", "sudo rm x", "env rm x", "time mkdir y", "xargs rm", "find . -delete", "cp a\\ b c",
+]
+priv const STEP_MOVES: [str; 17] = ["cd sub", "cd sub", "cd ..", "cd /", "cd <dir>/other", "cd link", "cd missing", "cd", "cd -P sub", "cd $$X", "cd sub deep", "pushd sub", "popd", "sudo cd sub", "/bin/cd sub", "ls", "cd ''"]
+priv const STEP_JOINS: [str; 12] = [" && ", " && ", "; ", "; ", "\n", " || ", " | ", " & ", "; (", ") ", " $$(", " |& "]
+priv const ARI_PIECES: [str; 44] = [
+    ".ari", ".ari", ".ARI", ".aRi", "ari", ".", "/", "/", "/", "a", "-", "_", "@", "~", "*", "?", "[a]", "[!b]", "[", "]", "[]a]", "[a-", "z]", "[^a]", "[z-a]", "[\\]", "\\", "{", "}", "{.ari,x}", "$$X", ".a*", ".*", ".?ri", ".[a]ri", ".[a-z]r?", "ż", "🧵", "\u{212A}", "\u{17F}", " ", "+", "(", "|",
+]
+priv const ARI_PATHS: [str; 40] = [
+    "", "/", ".ari", "/.ari", "/.ari/x", "a/.ari", "a/.ari/", "a/.ari//", "./.ari/tasks/x.md", ".ari.bak", "x.ari", "-.ari", ".ari-x", ".arid", "@.ari", ".ari@", "*.ari", "a*/.ari/x", "?.ari/x", "[ab].ari", ".a*", ".a*/", ".a*//", ".a*/x", "/.a*", "/.a*/", "//.a*", "a/.a*", "{.a*}", ".{a*}", ".*", ".[a]ri", ".[!b]ri", ".[!a]ri", ".[]a]ri", ".[z-a]ri", ".[a", ".[\\]ri*", ".ari/.ari", ".Ari/X",
+]
+priv const TRANSFER_PIECES: [str; 40] = [
+    "a", "b/c", "d/", "/", ".", "..", "/x/y", "ż/🧵", "", "-t", "-rt", "-t1", "-", "--", "--target-directory", "--target-directory=", "--target-directory=d", "--target-directoryx", "--target", "-l", "-s", "-sf", "-rl", "-r", "-S", "-rS", ".bak", "--suffix", "--suffix=.b", "--link", "--symbolic-link", "--links", "-C", "--git-dir=x", "--work-tree=w", "--work-tree", "status", "-f", "a b", "$$X",
+]
+priv const TRANSFER_STARTS: [str; 12] = ["cp", "mv", "ln", "git", "git", "GIT_WORK_TREE=a", "GIT_WORK_TREE=", "GIT_DIR=b", "sudo", "GIT_WORK_TREE+=c", "GIT_DIRS=c", "env"]
+priv const SED_PART_LINES: [str; 34] = [
+    "s/a/b/", "s/a/b/w x", "s/a/b", "s/a/b/\n", "s/a/b\nc/", "s/a\\/b/c\\/d/e", "s|a|b|c|d", "s", "s/", "s//", "s///", "s\\a\\b\\", "s\na\nb\n", "y/a/b/", "", "sxaxbx", "s a b c", "s🧵a🧵b🧵c", "s🧵a🧶b🧵c", "s🧵a🧵b\\🧵c🧵", "s/a🧵/b🧵/c🧵", "sżażbż", "s/a/b\\", "s/a\\\n/b/", "s/a/b\r/c", "s/a/b\\\r/c", "s/a/b/c/d/e", "s\"a\"b\"", "s/\u{2028}/b/", "s/\\\u{2028}/b/", "ss/a/b/", "s\u{FFFF}a\u{FFFF}b\u{FFFF}c", "s\u{10000}a\u{10001}b\u{10002}c", "s/a/$${X}/",
+]
+
+/// Command lines of `commands` with `joins` between them.
+priv fn thrown_lines(seed: u64, count: u64, most: u64, commands: [str], joins: [str]) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for _ in 0..count {
+        let line = ""
+        for _ in 0..1 + g.below(most) { line.push("${commands[g.below(commands.len)]}${joins[g.below(joins.len)]}") }
+        out.push(line)
+    }
+    out
+}
+
+/// Each form of a `mktemp` with each option, and with two of them.
+priv fn mktemp_lines() -> Vec<str> {
+    let out: Vec<str> = []
+    for form in MKTEMP_FORMS {
+        for word in MKTEMP_WORDS {
+            out.push(form.replace("#", word))
+            out.push(form.replace("#", "-d $word a.XXX"))
+            out.push(form.replace("#", "$word -p sub"))
+        }
+    }
+    out
+}
+
+/// Each command of `STEP_COMMANDS` alone, below a known directory and below one that is not known.
+priv fn step_lines() -> Vec<str> {
+    let out: Vec<str> = []
+    for command in STEP_COMMANDS { out.append_move([command.clone(), "cd sub && $command", "cd $$X; $command", "cd missing; $command"]) }
+    out
+}
+
+/// A home directory with the directories of the command lines. The environment of both sides names nothing
+/// outside of it.
+priv fn build_places(dir: str) needs { Programs } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } { build_fixture("$dir$PLACES_LEVELS", PLACES_SCRIPT)? }
+}
+
+/// `text` without the parts of its paths that differ between two runs.
+priv fn shown_here(dir: str, text: str) -> str {
+    text.replace("$dir$PLACES_LEVELS", PLACES_MARK).replace(dir, PLACES_MARK)
+}
+
+/// The variables of a shell in the order of their names, as the query `shell-places` shows them.
+priv fn shown_names(names: Map<str, str>, exported: [str]) -> std.json.Value {
+    let known = names.keys()
+    known.sort_by({ a, b => utf16_cmp(a, b) })
+    let pairs: Vec<std.json.Value> = []
+    for name in known { pairs.push(texts_json([name.clone(), names.get_cloned(name) ?? ""])) }
+    let sorted = exported.to_vec()
+    sorted.sort_by({ a, b => utf16_cmp(a, b) })
+    list_json([list_json(move pairs), texts_json(sorted)])
+}
+
+priv fn shown_place(place: ShellPlace) -> std.json.Value {
+    members_json([("directories", texts_json(place.directories)), ("unknown", .Bool(place.unknown))])
+}
+
+/// What Blood knows about the command `entry`, as the query `shell-places` shows it.
+priv fn shown_placed(entry: ShellPlaced) -> std.json.Value {
+    let command = entry.command.clone()
+    let texts: Vec<str> = []
+    for list in [command.words.clone(), command.inputs.clone(), command.outputs.clone(), command.documents.clone(), command.expanded.clone()] {
+        for text in list { texts.push(shell_expanded_names(text, entry)) }
+    }
+    let runner = shell_runner(command)
+    let words = shell_simple_words(command)
+    let children: std.json.Value = .Null
+    if runner.is_some() || (!words.is_empty() && words[0] == "git") {
+        let assigned: Vec<str> = ["A=1", "B+=1", "_c=a$$(b)", "y="]
+        for word in command.words { if is_shell_assignment(word) { assigned.push(word.clone()) } }
+        let shown: Vec<std.json.Value> = []
+        for inherits in [true, false] {
+            let (names, exported) = shell_child_names(entry, assigned, inherits)
+            shown.push(shown_names(names, exported))
+        }
+        children = list_json(move shown)
+    }
+    let all: std.json.Value = if runner is .Some(own) && own.name == SHELL_EVAL { shown_names(entry.names, entry.exported) } else { .Null }
+    list_json([place_json(entry.closer), .Bool(entry.nested), shown_place(entry.place), texts_json(texts), children, all])
+}
+
+priv fn placed_lines(dir: str, texts: [str]) -> Vec<str> needs { std.sys.Fs, std.sys.Env, Interrupts } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    let deep = "$dir$PLACES_LEVELS"
+    for text in texts {
+        let shown: Vec<std.json.Value> = []
+        let placer = ShellPlacer { roots: [join_path(deep, "work"), join_path(deep, "other")] }
+        for entry in place_shell_commands(mut placer, shell_commands(text.replace(PLACES_MARK, deep)), shell_start(join_path(deep, "work")))? { shown.push(shown_placed(entry)) }
+        out.push(shown_here(dir, compact_json(list_json(move shown))))
+    }
+    out
+}
+
+priv fn kind_name(kind: WriteKind) -> str {
+    match kind {
+        .Directory => "directory",
+        .File => "file",
+        .Removed => "removed",
+    }
+}
+
+priv fn stepped_lines(dir: str, texts: [str]) -> Vec<str> needs { std.sys.Fs, Interrupts } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for text in texts {
+        let steps = shell_steps(shell_commands(text.replace(PLACES_MARK, "$dir$PLACES_LEVELS")), join_path("$dir$PLACES_LEVELS", "work"))?
+        let shown: Vec<std.json.Value> = []
+        for step in steps.steps {
+            let targets: Vec<std.json.Value> = []
+            for target in step.targets { targets.push(texts_json([kind_name(target.kind), target.path.clone()])) }
+            shown.push(list_json([list_json(move targets), .Bool(step.resolved), .Bool(step.hidden_output)]))
+        }
+        out.push(shown_here(dir, compact_json(list_json([clikit.str_json(steps.directory), list_json(move shown)]))))
+    }
+    out
+}
+
+test "shell: every command runs where TypeScript puts it, with the same variables" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-places")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        build_places(dir)?
+        let r = recording("shell-places")?
+        let texts: Vec<str> = []
+        for line in PLACE_LINES { texts.push(line.clone()) }
+        for command in PLACE_COMMANDS { texts.append_move(["$command; ls $$X", "X=sub Y=deep; export Y; $command && bash $$X; eval $$Y"]) }
+        texts.append_move(mktemp_lines())
+        texts.append_move(thrown_lines(201, RECORDED_PLACES, 7, PLACE_COMMANDS, PLACE_JOINS))
+        let asked = answered_texts(answer(mut r, "tested", dir, "shell-lines", [])?)
+        texts.append_move(asked)
+        let rounds = live_rounds(LIVE_PLACES)
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            assert_same_digests(mut r, "places", "shell-places", dir, texts_json(texts), texts, placed_lines(dir, texts)?)?
+            if is_live(r) {
+                let more = thrown_lines(202, rounds, 9, PLACE_COMMANDS, PLACE_JOINS)
+                more.append_move(thrown_flows(203, rounds))
+                more.append_move(thrown_shell_lines(204, rounds))
+                for batch in 0..more.len() / PLACES_AT_ONCE + 1 {
+                    let from = batch * PLACES_AT_ONCE
+                    let part = more[from..std.num.min(from + PLACES_AT_ONCE, more.len())].to_vec()
+                    if part.is_empty() { break }
+                    assert_same_lines("more places", part, reference_text(r, dir, "shell-places", [given_json(dir, texts_json(part))?])?, placed_lines(dir, part)?)
+                }
+            }
+        }
+        close_recording(r)?
+    }
+}
+
+test "shell: every command writes what TypeScript says" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-steps")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        build_places(dir)?
+        let r = recording("shell-steps")?
+        let texts = step_lines()
+        for command in STEP_COMMANDS { texts.push(command.replace(" sub", " link").replace("x.sh", "app").replace("y.sh", "gone")) }
+        let moves: Vec<str> = []
+        for move_line in STEP_MOVES { moves.push(move_line.clone()) }
+        let all = moves.clone()
+        for command in STEP_COMMANDS { all.push(command.clone()) }
+        texts.append_move(thrown_lines(205, RECORDED_PLACES, 5, all, STEP_JOINS))
+        let asked = answered_texts(answer(mut r, "tested", dir, "shell-lines", [])?)
+        texts.append_move(asked)
+        let rounds = live_rounds(LIVE_PLACES)
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            assert_same_digests(mut r, "steps", "shell-steps", dir, texts_json(texts), texts, stepped_lines(dir, texts)?)?
+            if is_live(r) {
+                let more = thrown_lines(206, rounds, 6, all, STEP_JOINS)
+                more.append_move(thrown_flows(207, rounds))
+                assert_same_lines("more steps", more, reference_text(r, dir, "shell-steps", [given_json(dir, texts_json(more))?])?, stepped_lines(dir, more)?)
+            }
+        }
+        close_recording(r)?
+    }
+}
+
+priv fn shown_ari_name(name: Option<ShellAriName>) -> std.json.Value {
+    let .Some(own) = name else { return .Null }
+    members_json([("loose", .Bool(own.loose)), ("prefix", clikit.str_json(own.prefix)), ("suffix", clikit.str_json(own.suffix))])
+}
+
+priv fn ari_name_lines(paths: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for path in paths { out.push(compact_json(list_json([shown_ari_name(shell_ari_name(path, true)), shown_ari_name(shell_ari_name(path, false))]))) }
+    out
+}
+
+test "shell: a path names ari's directory where TypeScript finds it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-ari-names")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("shell-ari-names")?
+        let paths: Vec<str> = []
+        for path in ARI_PATHS { paths.push(path.clone()) }
+        paths.append_move(thrown_texts(208, 1500, ARI_PIECES, 6))
+        assert_same_digests(mut r, "names", "shell-ari-names", t.path(), texts_json(paths), paths, ari_name_lines(paths))?
+        if is_live(r) {
+            let more = thrown_texts(209, live_rounds(LIVE_PLACES), ARI_PIECES, 7)
+            assert_same_lines("more names", more, reference_text(r, t.path(), "shell-ari-names", [given_json(t.path(), texts_json(more))?])?, ari_name_lines(more))
+        }
+        close_recording(r)?
+    }
+}
+
+/// Words of `cp`, `mv`, `ln` and `git`, and a script of sed at the end of some.
+priv fn thrown_transfers(seed: u64, count: u64) -> Vec<Vec<str>> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<Vec<str>> = []
+    for script in SED_PART_LINES { out.push(["sed", script.clone()]) }
+    for _ in 0..count {
+        let words: Vec<str> = []
+        for _ in 0..1 + g.below(3) { words.push(TRANSFER_STARTS[g.below(TRANSFER_STARTS.len)].clone()) }
+        for _ in 0..g.below(6) { words.push(TRANSFER_PIECES[g.below(TRANSFER_PIECES.len)].clone()) }
+        if g.below(3) == 0 { words.push(thrown(mut g, SED_SCRIPT_PIECES, 9)) }
+        out.push(words)
+    }
+    out
+}
+
+priv fn transfer_lines(given: [Vec<str>]) -> Vec<str> {
+    let out: Vec<str> = []
+    for words in given {
+        let command = ShellCommand { words: words.clone() }
+        let simple = shell_simple_words(command)
+        let args: Vec<str> = if simple.is_empty() { [] } else { simple[1..].to_vec() }
+        let tree: std.json.Value = .Null
+        if !simple.is_empty() && simple[0] == "git" && shell_git_call(args) is .Some(call) {
+            let own = shell_git_tree(command, call)
+            tree = list_json([clikit.opt_json(own.work_tree), .Bool(own.git_directory)])
+        }
+        let parts: std.json.Value = if shell_sed_parts(words[words.len() - 1]) is .Some(own) { texts_json([own.0.clone(), own.1.clone()]) } else { .Null }
+        out.push(compact_json(list_json([texts_json(shell_copy_sources(args)), texts_json(shell_transferred_paths(args)), tree, parts])))
+    }
+    out
+}
+
+test "shell: copies, trees of git and the parts of a substitution are read as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-transfers")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("shell-transfers")?
+        let given = thrown_transfers(210, 2000)
+        let (asked, shown) = asked_programs(given)
+        assert_same_digests(mut r, "transfers", "shell-transfers", t.path(), asked, shown, transfer_lines(given))?
+        if is_live(r) {
+            let more = thrown_transfers(211, live_rounds(LIVE_PLACES))
+            let (wanted, names) = asked_programs(more)
+            assert_same_lines("more transfers", names, reference_text(r, t.path(), "shell-transfers", [given_json(t.path(), wanted)?])?, transfer_lines(more))
+        }
+        close_recording(r)?
+    }
+}
+
+/// The failure of the placement of `text`, or none.
+priv fn placing_problem(text: str) -> Option<clikit.Fault> needs { std.sys.Fs, std.sys.Env, Interrupts } {
+    let placer = ShellPlacer { roots: [] }
+    let placed = try place_shell_commands(mut placer, shell_commands(text), shell_start(SHELL_START))
+    if placed is .Err(e) { .Some(e) } else { .None }
+}
+
+test "shell: a line whose directories double too often is refused, and long lines are read" {
+    provide { std.sys.Host, Interrupts.Unheard } {
+        let line = ""
+        for i in 0..40u64 { line.push("cd d$i; ") }
+        assert (placing_problem("${line}ls") ?? plain_fault("")).message == "The command changes directories and variables too often for ari to follow it"
+        assert placing_problem("${repeated("cd same; ", 150)}ls").is_none()
+        assert placing_problem("${repeated("(", 900)}ls${repeated(")", 900)}").is_none()
+        assert placing_problem("${repeated("X=1; echo $$X; ", 5000)}ls").is_none()
+        assert placing_problem("${repeated("(cd a", 200)}; ls").is_none()
+        assert (placing_problem("${repeated("eval ", 1100)}cd x") ?? plain_fault("")).message == "More than 1,000 commands stand inside each other"
+    }
+}
