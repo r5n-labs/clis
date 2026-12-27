@@ -891,6 +891,105 @@ branch refs/heads/main
 ./turns/<run 2>.jsonl
 -- checkout
 exit 0
+=== moved-between
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": "ari/integration points at <hash 1>, but ari last left it at <hash 2>; Check the commits after <hash 2> on ari/integration; move it back with 'git update-ref refs/heads/ari/integration <hash 2>', or keep them by deleting <home>/project/.git/ari/run/branch.json",
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "failed",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve a --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/a"
+      },
+      "branch": "ari/task/a",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "a",
+      "outcome": "blocked",
+      "reason": "Which name?",
+      "stage": "implement",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/a"
+    }
+  ],
+  "tip": "<hash 2>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+-- branches
+refs/heads/ari/integration <hash 1> outside ari
+refs/heads/ari/task/a <hash 2> tasks
+refs/heads/main <hash 2> tasks
+-- commits
+<hash 1>
+outside ari
+
+-- worktrees
+worktree <home>/project
+branch refs/heads/main
+worktree <home>/project/.ari-worktrees/a
+branch refs/heads/ari/task/a
+-- leases
+.git/ari/run/tasks/a.json
+{
+  "action": {
+    "command": "ari approve a --answer \"<answer>\"",
+    "cwd": "<home>/project/.ari-worktrees/a"
+  },
+  "agent": null,
+  "branch": "ari/task/a",
+  "commit": null,
+  "fork": "<hash 2>",
+  "pid": <process 1>,
+  "reason": "Which name?",
+  "run": "<run 1>",
+  "start": <start>,
+  "state": "blocked",
+  "step": null,
+  "task": "a",
+  "tip": null,
+  "unavailableRuns": 0,
+  "updated": "<time>",
+  "version": 1,
+  "worktree": "<home>/project/.ari-worktrees/a"
+}
+-- files
+./branch.json
+./logs/<run 1>/a-1.log
+./reports/<run 1>.json
+./tasks/a.json
+./turns/<run 1>.jsonl
+-- checkout
+!! .ari-worktrees/
+-- turns
+a <run 1>
+-- how the turns begin
+# a: a
+Current stage: implement. Implement the change inside the scope until every criterion's checks pass.
+exit 0
 === integrate-checked-out
 $ ari run --all --json
 {

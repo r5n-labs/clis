@@ -611,3 +611,175 @@ branch refs/heads/ari/task/quiet
 -- checkout
 !! .ari-worktrees/
 exit 0
+=== logs-worktree
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve a --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/a"
+      },
+      "branch": "ari/task/a",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "a",
+      "outcome": "blocked",
+      "reason": "Which name?",
+      "stage": "implement",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/a"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+$ ari run --json
+{
+  "agent": null,
+  "outcome": "done",
+  "reason": null,
+  "waitsFor": null,
+  "settles": [],
+  "task": "a",
+  "turns": [
+    {
+      "agent": "queue",
+      "agentExitCode": 0,
+      "durationMs": 0,
+      "ended": "finished",
+      "model": null,
+      "startedAt": "<time>",
+      "failing": [],
+      "outcome": "done",
+      "settled": true,
+      "stage": "implement",
+      "timedOut": false
+    }
+  ]
+}
+= 0
+-- logs
+<run 2>
+<run 3>
+<run 4>
+<run 5>
+<run 6>
+<run 7>
+<run 8>
+<run 9>
+<run 10>
+<run 11>
+<run 12>
+<run 13>
+<run 14>
+<run 15>
+<run 16>
+<run 17>
+<run 18>
+<run 19>
+<run 20>
+<run 21>
+<run 22>
+<run 23>
+<run 24>
+<run 25>
+<run 26>
+<run 1>
+<run 27>
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [
+    {
+      "detail": "committing the done task \"a\"",
+      "id": "a",
+      "kind": "committed"
+    }
+  ],
+  "root": "<home>/project",
+  "run": "<run 28>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 0,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 2>",
+      "design": null,
+      "id": "a",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 2>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+-- logs
+<run 10>
+<run 11>
+<run 12>
+<run 13>
+<run 14>
+<run 15>
+<run 16>
+<run 17>
+<run 18>
+<run 19>
+<run 20>
+<run 21>
+<run 22>
+<run 23>
+<run 24>
+<run 25>
+<run 26>
+<run 1>
+<run 27>
+exit 0

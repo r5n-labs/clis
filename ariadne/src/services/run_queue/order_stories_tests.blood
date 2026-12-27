@@ -389,6 +389,16 @@ git worktree unlock "$PWD/.ari-worktrees/c"
 ari run --all --json
 state
 "#),
+("setup-hooked", r#"project ',"run":{"setup":[["sh","-c","echo junk >junk.txt; exit 4"]]}'
+agent "$WORK"
+ready k
+commit tasks
+printf '#!/bin/sh\necho hook >hook.txt\n' >.git/hooks/post-checkout
+chmod 755 .git/hooks/post-checkout
+ari run --all --json
+told hook cat .ari-worktrees/k/hook.txt
+state
+"#),
 ("creating-kept", r#"project
 agent 'if [ "$id" = c ]; then ari task c --block "Which?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
 ready c
