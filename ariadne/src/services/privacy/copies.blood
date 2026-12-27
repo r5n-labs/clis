@@ -1,0 +1,121 @@
+namespace ariadne
+
+priv const COMMITTED_NOTE: str = "it would be committed"
+priv const STAYS_NOTE: str = "local entries stay in this clone"
+priv const UNKNOWN_ID_HINT: str = "Leave the local id out, or keep the text in local knowledge with 'ari note --local'"
+
+/// `Committable`: a text that would get into a commit, and how a message names it, such as `The note`.
+priv struct Committable {
+    text: str
+    place: str
+}
+
+/// `CopyStyle`: whether a problem is about a text that ari would write or about a file.
+@derive(Copy, std.Eq)
+priv enum CopyStyle { Write, File }
+
+/// `LocalCopy`: what a text repeats of the local entries. `withheld` names it for a record that hides it.
+priv struct LocalCopy {
+    message: str
+    hint: str
+    withheld: str
+}
+
+/// `localCopies`: what `texts` repeat, each message once.
+priv fn local_copies(texts: [Committable], tier: LocalTier, style: CopyStyle) -> Vec<LocalCopy> {
+    let seen: Set<str> = Set.new()
+    let out: Vec<LocalCopy> = []
+    for given in texts {
+        for copy in copies_found(given.place, find_local(given.text, tier.index, .None), tier.index, style) {
+            if seen.insert(copy.message.clone()) { out.push(copy.clone()) }
+        }
+    }
+    out
+}
+
+/// `localCopyMessages`.
+priv fn local_copy_messages(texts: [Committable], tier: LocalTier) -> Vec<str> {
+    messages_of(local_copies(texts, tier, .Write))
+}
+
+/// `fileCopyMessages`.
+priv fn file_copy_messages(path: str, text: str, tier: LocalTier) -> Vec<str> {
+    messages_of(local_copies([Committable { text: text.clone(), place: path.clone() }], tier, .File))
+}
+
+priv fn messages_of(copies: [LocalCopy]) -> Vec<str> {
+    let out: Vec<str> = []
+    for copy in copies { out.push(copy.message.clone()) }
+    out
+}
+
+/// `copiesFound`: the ids that `found` cites, then the entries that it repeats.
+priv fn copies_found(place: str, found: LocalFindings, index: LocalIndex, style: CopyStyle) -> Vec<LocalCopy> {
+    let out: Vec<LocalCopy> = []
+    for id in unique_ids(found.cited) { out.push(cited_copy(place, id, index.ids.contains(id))) }
+    let echoes = found.echoes.clone()
+    for id in found.copies {
+        if !found.echoes.any({ echo => echo.entry == id }) { echoes.push(LocalEcho { entry: id.clone(), kind: .Text, token: .None, matches: [] }) }
+    }
+    echoes.sort_by { a, b => utf16_cmp(a.entry, b.entry) }
+    for echo in echoes { out.push(echo_copy(place, echo, style)) }
+    out
+}
+
+priv fn cited_copy(place: str, id: str, known: bool) -> LocalCopy {
+    let withheld = "the local id $id"
+    if !known { return LocalCopy { message: "$place cites the local id $id; local ids stay in this clone", hint: UNKNOWN_ID_HINT.clone(), withheld } }
+    LocalCopy { message: "$place cites the local entry $id; $STAYS_NOTE, so cite committed entries only", hint: read_hint(id), withheld }
+}
+
+priv fn echo_copy(place: str, echo: LocalEcho, style: CopyStyle) -> LocalCopy {
+    LocalCopy {
+        message: "$place repeats ${echo_description(echo, style)}the local entry ${echo.entry}; $STAYS_NOTE",
+        hint: read_hint(echo.entry),
+        withheld: "${echo_description(echo, .File)}the local entry ${echo.entry}",
+    }
+}
+
+priv fn echo_description(echo: LocalEcho, style: CopyStyle) -> str {
+    match echo.kind {
+        .Text => if style is .File { "the text of " } else { "" },
+        .Words => "words of ",
+        .Token => "${token_description(echo.token ?? .Key)} from ",
+    }
+}
+
+priv fn token_description(token: EchoToken) -> str {
+    match token {
+        .Email => "an e-mail address",
+        .IpAddress => "an IP address",
+        .Url => "a URL",
+        .Host => "a host name",
+        .Key => "a long key-like string",
+    }
+}
+
+priv fn read_hint(id: str) -> str {
+    "Read the local entry with 'ari memory $id' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+}
+
+/// `keptIndex`: the entries that a proposal keeps local, to compare its other texts with, or nothing when
+/// it keeps none.
+priv fn kept_index(kept: [LocalSource], tier: LocalTier) -> Option<LocalIndex> fails { clikit.Fault } {
+    if kept.len == 0 { return .None }
+    .Some(local_index(echo_patterns(), kept, tier.committed.texts)?)
+}
+
+/// `keptCopyMessages`.
+priv fn kept_copy_messages(texts: [Committable], kept: Option<LocalIndex>) -> Vec<str> {
+    let .Some(index) = kept else { return [] }
+    let out: Vec<str> = []
+    for given in texts {
+        let found = find_local(given.text, index, .None)
+        let ids: Vec<str> = found.copies.clone()
+        for echo in found.echoes { ids.push(echo.entry.clone()) }
+        let sorted = unique_texts(ids)
+        sorted.sort_by { a, b => utf16_cmp(a, b) }
+        for id in sorted { out.push("${given.place} repeats $id, which this proposal keeps local; $STAYS_NOTE") }
+    }
+    unique_texts(out)
+}

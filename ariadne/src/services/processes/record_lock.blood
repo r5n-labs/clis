@@ -32,8 +32,14 @@ priv fn with_record_lock<T>(path: str, id: str, use: () -> T fails E) -> T needs
 /// protocol is that of the TypeScript Ariadne, so both exclude each other. A second lock on the same path
 /// inside `use` never gets it.
 priv fn with_lock<T>(path: str, subject: str, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
+    with_checked_lock(path, subject, { => {} }, use)?
+}
+
+/// `with_lock` that runs `check` first, under the same lock, and `use` only when `check` does not fail.
+priv fn with_checked_lock<T>(path: str, subject: str, check: () -> () fails E, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
     let .Some(owner) = take_lock(path, LOCK_TIMEOUT_MS)? else { fail exit_fault("Another ari process is still changing $subject", "Run the command again once it finishes; if no ari process is running, delete $path") }
     errdefer give_back(path, owner)
+    check()?
     let made = use()?
     release_lock(path, owner)?
     made
