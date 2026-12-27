@@ -120,6 +120,30 @@ test "lease: one run at a time has the lock, and only a dead one loses it, as in
     }
 }
 
+/// A lease of the task `a` whose run has the process `owner` and whose agent is `agent`.
+priv fn claimed_lease_line(owner: str, agent: str) -> str {
+    let lease = BARE_LEASE.replace("\"task\":\"b\"", "\"task\":\"a\"").replace("\"pid\":9007199254740991,\"start\":null", owner).replace("\"agent\":null", "\"agent\":$agent")
+    "[\"work\",\"put\",\".git/ari/run/tasks/a.json\",$lease]"
+}
+
+test "lease: a run claims a lease only when neither its run nor its agent lives, as in TypeScript" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let claim = r#"["work","claimLease","a",{"pid":"<pid>","start":"<start>"},"new"]"#
+        let dead = r#""pid":2147483647,"start":null"#
+        let lines: Vec<str> = [claim.clone()]
+        for owner in [dead.clone(), r#""pid":"<pid>","start":"<start>""#, r#""pid":"<pid>","start":null"#, r#""pid":"<pid>","start":"another start""#] {
+            for line in [claimed_lease_line(owner, "null"), claim.clone()] { lines.push(line.clone()) }
+        }
+        for member in [dead.clone(), r#""pid":"<pid>","start":"<start>""#, r#""pid":"<pid>","start":null"#, r#""pid":"<pid>","start":"another start""#] {
+            let agent = "{$member,\"pgid\":2147483647,\"since\":\"t\",\"exited\":false,\"history\":0,\"lastFailureAt\":null}"
+            for line in [claimed_lease_line(dead, agent), claim.clone()] { lines.push(line.clone()) }
+        }
+        lines.push(claimed_lease_line(dead, "null"))
+        lines.push(claim.replace("\"new\"", "null"))
+        assert_same_queue_story("lease-claim", QueueStory { script: LEASE_REPOSITORY, acts: std.text.join(lines, "\n") })?
+    }
+}
+
 /// Lets `racers` take the lock of the runs in turn, `rounds` times each. Half of the time the one before
 /// died with it.
 priv fn race_runs(dir: str, racers: [LockVersion], rounds: u64) needs { Programs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {

@@ -1,0 +1,244 @@
+namespace ariadne
+
+/// Settings of Codex as it writes them, as a person may write them, and broken ones. `@` stands for the path of the
+/// project, `%` for the member that trusts it.
+priv const CODEX_CONFIGS: [str; 78] = [
+    "[projects.\"@\"]\n%\n",
+    "model = \"x\"\n[projects.\"@\"]\ntrust_level = \"untrusted\"\n",
+    "[projects.\"@/elsewhere\"]\n%\n",
+    "[projects.\"@/src\"]\n%\n",
+    "[projects.\"@/src\"]\ntrust_level = \"untrusted\"\n[projects.\"@\"]\n%\n",
+    "[projects.\"@\"]\ntrust_level = \"untrusted\"\n[projects.\"@/src\"]\n%\n",
+    "[projects.'@']\ntrust_level = 'trusted'\n",
+    "projects = { \"@\" = { % } }\n",
+    "projects = { \"@\" = { trust_level = \"untrusted\" }, \"/\" = { % } }\n",
+    "[projects]\n\"@\" = { % }\n",
+    "projects.\"@\".trust_level = \"trusted\"\n",
+    "[projects]\n\"@\".trust_level = \"trusted\"\n",
+    "[ projects . \"@\" ]\n  trust_level=\"trusted\"  \n",
+    "\t[projects.\"@\"]\t# mine\n\t% # and mine\n",
+    "[projects.\"@\"]\r\n%\r\n",
+    "\u{feff}[projects.\"@\"]\n%\n",
+    "[projects.\"@\"]\n%",
+    "[\"projects\".\"@\"]\n\"trust_level\" = \"trusted\"\n",
+    "[projects.\"@\"]\n%\n%\n",
+    "[projects.\"@\"]\n%\ntrust_level = \"untrusted\"\n",
+    "[projects.\"@\"]\ntrust_level = \"untrusted\"\n%\n",
+    "[projects.\"@\"]\n%\n[projects.\"@\"]\nx = 1\n",
+    "[projects.\"@\"]\n%\n[projects.\"@\"]\ntrust_level = \"untrusted\"\n",
+    "projects = { \"@\" = { % } }\n[projects.\"/x\"]\n%\n",
+    "projects = 1\n[projects.\"@\"]\n%\n",
+    "[projects.\"@\".more]\nx = 1\n[projects.\"@\"]\n%\n",
+    "[projects.\"@\"]\n%\n[projects.\"@\".more]\nx = 1\n",
+    "[projects]\n\"@\" = 1\n[projects.\"@\"]\n%\n",
+    "[[projects]]\n\"@\" = { % }\n",
+    "[[projects.\"@\"]]\n%\n",
+    "[projects.\"@\"]\ntrust_level = true\n",
+    "[projects.\"@\"]\ntrust_level = [\"trusted\"]\n",
+    "[projects.\"@\"]\ntrust_level = \"Trusted\"\n",
+    "[projects.\"@\"]\ntrust_level = \" trusted\"\n",
+    "[projects.\"@\"]\nother = \"trusted\"\n",
+    "[projects.\"@\"]\n",
+    "projects = \"trusted\"\n",
+    "[projects]\n\"@\" = \"trusted\"\n",
+    "%\n",
+    "",
+    "# nothing\n",
+    "[projects.\"@\"]\ntrust_level = \"\\u0074rusted\"\n",
+    "[projects.\"@\"]\ntrust_level = \"\\U00000074rusted\"\n",
+    "[projects.\"@\"]\ntrust_level = \"\\x74rusted\"\n",
+    "x = \"\\q\"\n[projects.\"@\"]\n%\n",
+    "x = \"\\ud800\"\n[projects.\"@\"]\n%\n",
+    "x = \"\\e\"\n[projects.\"@\"]\n%\n",
+    "[projects.\"@\"]\ntrust_level = \"\"\"\ntrusted\"\"\"\n",
+    "[projects.\"@\"]\ntrust_level = \"\"\"tru\\\n   sted\"\"\"\n",
+    "[projects.\"@\"]\ntrust_level = '''trusted'''\n",
+    "[projects.\"@\"]\ntrust_level = '''trusted\n'''\n",
+    "d = 2026-01-05T10:00:00Z\ne = 2026-01-05 10:00:00.5+01:00\nf = 2026-01-05\ng = 07:32:00\n[projects.\"@\"]\n%\n",
+    "d = 2026-13-45\n[projects.\"@\"]\n%\n",
+    "g = 07:32\n[projects.\"@\"]\n%\n",
+    "a = 1_000\nb = 0xff\nc = 1e3\nd = inf\ne = -nan\nf = -0\ng = 0b11\nh = 0o7\ni = +1.5\n[projects.\"@\"]\n%\n",
+    "a = 99999999999999999999999\n[projects.\"@\"]\n%\n",
+    "a = 01\n[projects.\"@\"]\n%\n",
+    "a = 1__0\n[projects.\"@\"]\n%\n",
+    "a = .5\n[projects.\"@\"]\n%\n",
+    "a = [1, \"x\", [true], { b = 1 }]\nb = [\n  1, # one\n  2,\n]\n[projects.\"@\"]\n%\n",
+    "a = [1,,2]\n[projects.\"@\"]\n%\n",
+    "a = { b = 1, }\n[projects.\"@\"]\n%\n",
+    "a = {\n  b = 1\n}\n[projects.\"@\"]\n%\n",
+    "a = { b = 1, b = 2 }\n[projects.\"@\"]\n%\n",
+    "[projects.\"@\"]\n%\nx =\n",
+    "[projects.@]\n%\n",
+    "[projects.\"@\"]\ntrust_level\n",
+    "[projects.\"@\"]\ntrust_level = trusted\n",
+    "a = 1 b = 2\n[projects.\"@\"]\n%\n",
+    "[projects.\"@\"] a = 1\n%\n",
+    "[projects.\"@\"]\ntrust_level = \"trusted\n",
+    "[projects.\"@\"\n%\n",
+    "a.b = 1\na.b.c = 2\n[projects.\"@\"]\n%\n",
+    "[a]\nb.c = 1\n[a.b]\nd = 2\n[projects.\"@\"]\n%\n",
+    "x = \"a\tb\"\n1 = 1\n3.14 = \"pi\"\n\"\" = 0\n[projects.\"@\"]\n%\n",
+    "x = \"a\u{1}b\"\n[projects.\"@\"]\n%\n",
+    "# a\u{1}b\n[projects.\"@\"]\n%\n",
+    "x = 1\r[projects.\"@\"]\n%\n",
+]
+/// The same project by its path, through a link to it, and through a link below it.
+priv const TRUSTED_PLACES: [(str, str); 12] = [
+    ("work/src", "[projects.\"@\"]\n%\n"),
+    ("link/src", "[projects.\"@\"]\n%\n"),
+    ("link/src", "[projects.\"@/src\"]\n%\n"),
+    ("link/src", "[projects.\"~/link/src\"]\n%\n"),
+    ("link/src", "[projects.\"~/link\"]\n%\n"),
+    ("link/src", "[projects.\"~/link/src\"]\ntrust_level = \"untrusted\"\n[projects.\"@\"]\n%\n"),
+    ("link/src", "[projects.\"~/link/src\"]\n%\n[projects.\"@/src\"]\ntrust_level = \"untrusted\"\n"),
+    ("link/src", "[projects.\"~/link/src\"]\n%\n[projects.\"@\"]\ntrust_level = \"untrusted\"\n"),
+    ("work/gone/deep", "[projects.\"@/gone/deep\"]\n%\n"),
+    ("work/gone/deep", "[projects.\"@\"]\n%\n"),
+    ("work", "[projects.\"@/\"]\n%\n"),
+    ("other", "[projects.\"@\"]\n%\n"),
+]
+/// What stands in the place of the settings when it is no text: nothing, a directory, a link to nothing, and bytes that
+/// are no UTF-8 as hexadecimal digits in front of settings that trust the project.
+priv const ODD_SETTINGS: [str; 6] = ["gone", "directory", "dangling", "hex 23ff0a", "hex 22ff22203d20310a", "hex ff"]
+priv const TRUSTING: str = "\n[projects.\"@\"]\n%\n"
+priv const TRUST_MEMBER: str = "trust_level = \"trusted\""
+/// Lines that a text throws together.
+priv const CODEX_LINES: [str; 40] = [
+    "[projects.\"@\"]", "[projects.\"@\"]", "[projects.\"@\"]", "[projects.\"@/src\"]", "[projects.'@']", "[projects]", "[[projects]]", "[projects.\"@\".more]", "[ \"projects\" . '@' ]", "[a]",
+    "%", "%", "%", "%", "trust_level = \"untrusted\"", "trust_level = 'trusted' # so", "trust_level = \"\"\"trusted\"\"\"", "\"trust_level\" = \"trusted\"", "trust_level = 1", "trust_level.x = \"trusted\"",
+    "\"@\" = { % }", "\"@\".trust_level = \"trusted\"", "projects.\"@\".trust_level = \"trusted\"", "projects = { \"@\" = { % } }", "projects = { \"@\" = {} }", "\"@\" = 1", "a = 1", "b = [1,", "2]", "c = \"\"\"",
+    "\"\"\"", "d = '''", "'''", "# \"", "", "  ", "a.b = 1", "a = { b = 1,", "}", "e = 2026-01-05",
+]
+/// Values around the largest integers that JavaScript and TOML hold.
+priv const CODEX_NUMBERS: [str; 14] = [
+    "9007199254740991", "9007199254740992", "-9007199254740991", "-9007199254740992", "9223372036854775807", "9223372036854775808", "-9223372036854775808", "-9223372036854775809",
+    "0x20000000000000", "[1, [2, 9007199254740992]]", "{ b = { c = 9007199254740992 } }", "9007199254740992.0", "1e999", "\"9007199254740992\"",
+]
+/// How deep lists may lie in each other for the reader of Blood. Bun knows no such limit.
+priv const MOST_NESTED: u64 = 64
+/// What a text gets in the place of one of its characters, or behind it.
+priv const CODEX_SIGNS: [str; 34] = [
+    "", "", "", "", "\"", "'", "\"\"\"", "[", "]", "{", "}", ".", ",", "=", "#", "\n", "\r", "\r\n", "\t", " ", "\\", "\\u0074", "\\n", "\0", "\u{7f}", "\u{a0}", "\u{2028}", "ż", "@", "%", "-", "_", "1", "\u{feff}",
+]
+priv const RECORDED_CODEX: u64 = 100
+priv const LIVE_CODEX: u64 = 4_000
+priv const CODEX_REPOSITORY: str = "git init -q; mkdir src ../other; ln -s work ../link"
+
+/// What ari and TypeScript are asked: the directory of the session below the home, what stands in the place of the
+/// settings, and whether that is one of `ODD_SETTINGS`.
+priv struct TrustCase {
+    cwd: str = "work/src"
+    content: str
+    is_odd: bool = false
+}
+
+/// Settings that trust the project behind `depth` lists that lie in each other.
+priv fn nested_case(depth: u64) -> TrustCase {
+    TrustCase { content: "a = ${repeated("[", depth)}${repeated("]", depth)}$TRUSTING" }
+}
+
+/// `text` with one to three of its characters replaced.
+priv fn misspelt(mut g: std.rand.Rng, text: str) -> str {
+    let signs: Vec<str> = []
+    for c in text.chars() { signs.push(std.text.from_scalar(c)) }
+    for _ in 0..1 + g.below(3) {
+        let at = g.below(signs.len() + 1)
+        let sign = picked(mut g, CODEX_SIGNS)
+        if at == signs.len() { signs.push(sign) } else if g.below(2) == 0 { signs[at] = sign } else { signs[at].push(sign) }
+    }
+    std.text.join(signs, "")
+}
+
+/// `count` settings: by turns a misspelt one of `CODEX_CONFIGS`, and up to six of `CODEX_LINES`.
+priv fn thrown_codex(seed: u64, count: u64) -> Vec<TrustCase> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<TrustCase> = []
+    for i in 0..count {
+        if i % 2 == 0 {
+            out.push(TrustCase { content: misspelt(mut g, picked(mut g, CODEX_CONFIGS)) })
+            continue
+        }
+        let lines: Vec<str> = []
+        for _ in 0..1 + g.below(6) { lines.push(picked(mut g, CODEX_LINES)) }
+        out.push(TrustCase { content: std.text.join(lines, "\n") })
+    }
+    out
+}
+
+/// Puts the settings of `own` where Codex has them below the home `dir`.
+priv fn put_settings(dir: str, own: TrustCase) needs { Programs } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let path = "$dir/.codex/config.toml"
+    require_inside(dir, "$dir/.codex")?
+    let placed = (if own.is_odd { TRUSTING } else { own.content }).replace("%", TRUST_MEMBER).replace("@", "$dir/work").replace("~", dir)
+    if !own.is_odd { return put(path, placed)? }
+    build_fixture("$dir/.codex", "rm -rf config.toml")?
+    match own.content {
+        "gone" => {},
+        "directory" => std.sys.Fs.make_dir_all(path)?,
+        "dangling" => std.sys.Fs.symlink("nowhere", path)?,
+        _ => {
+            let bytes = std.text.from_hex(own.content[4..])?
+            bytes.append_move(std.bytes.of_str(placed))
+            std.sys.Fs.write(path, bytes)?
+        },
+    }
+}
+
+/// What ari says to `cases`, one line each as the query `codex-trust` writes them.
+priv fn trust_lines(dir: str, cases: [TrustCase]) -> Vec<str> needs { Programs, clikit.Sys } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let out: Vec<str> = []
+    for own in cases {
+        put_settings(dir, own)?
+        out.push(match user_answer(.Codex, "$dir/${own.cwd}")? { .Answer => "answer", .Aside => "aside", .Unsure => "unsure" })
+    }
+    out
+}
+
+/// `cases` for the query `codex-trust`.
+priv fn trust_cases_json(cases: [TrustCase]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for own in cases { out.push(js_list([clikit.str_json(own.cwd), clikit.str_json(own.content), .Bool(own.is_odd)])) }
+    js_list(move out)
+}
+
+/// Asserts that ari gives the answers `expected` of TypeScript to `cases`, below the home `dir`.
+priv fn assert_same_trust(title: str, dir: str, cases: [TrustCase], expected: str) needs { Programs, clikit.Sys, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let texts: Vec<str> = []
+    for own in cases { texts.push(own.content.clone()) }
+    assert_same_lines(title, texts, expected, trust_lines(dir, cases)?)
+}
+
+test "codex: ari takes a project as trusted where TypeScript does" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("codex-trust")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-codex-trust")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let rounds = live_rounds(LIVE_CODEX)
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            build_fixture("$dir/work", CODEX_REPOSITORY)?
+            let adapter = adapter_of(.Codex)
+            std.sys.Fs.make_dir_all("$dir/work/.codex")?
+            put("$dir/work/${adapter.file}", agent_hooks_text(adapter, .None)?)?
+            let odd: Vec<TrustCase> = []
+            for content in ODD_SETTINGS { odd.push(TrustCase { content: content.clone(), is_odd: true }) }
+            let chosen: Vec<TrustCase> = []
+            for (cwd, content) in TRUSTED_PLACES { chosen.push(TrustCase { cwd: cwd.clone(), content: content.clone() }) }
+            for content in CODEX_CONFIGS { chosen.push(TrustCase { content: content.clone() }) }
+            for value in CODEX_NUMBERS { chosen.push(TrustCase { content: "a = $value$TRUSTING" }) }
+            chosen.push(nested_case(MOST_NESTED))
+            for (title, cases) in [("odd", odd), ("chosen", chosen), ("thrown", thrown_codex(97, RECORDED_CODEX))] {
+                assert_same_trust(title, dir, cases, answer(mut r, title, dir, "codex-trust", [given_json(dir, trust_cases_json(cases))?])?)?
+            }
+            let deeper: Vec<TrustCase> = [nested_case(MOST_NESTED + 1), nested_case(3_000)]
+            assert answer(mut r, "deeper", dir, "codex-trust", [given_json(dir, trust_cases_json(deeper))?])? == "aside\naside"
+            assert trust_lines(dir, deeper)? == ["unsure", "unsure"]
+            if is_live(r) {
+                let cases = thrown_codex(98, rounds)
+                assert_same_trust("more thrown", dir, cases, reference_text(r, dir, "codex-trust", [given_json(dir, trust_cases_json(cases))?])?)?
+            }
+        }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}

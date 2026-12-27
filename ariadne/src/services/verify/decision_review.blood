@@ -38,7 +38,7 @@ priv struct DecisionReview {
 }
 
 /// `signingSource`: by the policy of the range, or by the head when there is no range.
-priv fn signing_source(root: str, window: VerifyWindow, source: PolicySource) -> SigningSource needs { Programs } fails { clikit.Fault } {
+priv fn signing_source(root: str, window: VerifyWindow, source: PolicySource) -> SigningSource needs { Reading } fails { clikit.Fault } {
     if range_fork(window).is_none() { return SigningSource { label: HEAD_LABEL, required: false, signers: signers_at(root, window.head)?, timed: true } }
     let policy = range_policy(root, window.policy, source)?
     SigningSource { label: policy.label.clone(), required: policy.signing, signers: range_signers(root, window.policy)?, timed: false }

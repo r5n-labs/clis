@@ -38,7 +38,7 @@ priv struct LocatedGate {
 }
 
 /// `recomputeTask`: judges the gates of every stage that git and the record can prove.
-priv fn recompute_task(mut context: VerifyContext, input: RecomputeInput, decisions: DecisionReview) -> RecomputedGates needs { Guard, UserPlaces, std.sys.Random } fails { clikit.Fault } {
+priv fn recompute_task(mut context: VerifyContext, input: RecomputeInput, decisions: DecisionReview) -> RecomputedGates needs { Guard, UserPlaces, std.sys.Random, CommitAnswers } fails { clikit.Fault } {
     let walk = RecomputeWalk { input: input.clone(), decisions: decisions.clone() }
     let record = input.task.record
     let criteria = false
@@ -73,7 +73,7 @@ priv fn attest_gate(mut walk: RecomputeWalk, gate: GateKind, stage: str, reason:
 }
 
 /// `recomputeGate`. `position` counts the gates of the same kind in front of `gate`.
-priv fn recompute_gate(mut context: VerifyContext, mut walk: RecomputeWalk, entry: StageEvidence, gate: GateResult, position: u64, final_stage: bool) needs { Guard, UserPlaces, std.sys.Random } fails { clikit.Fault } {
+priv fn recompute_gate(mut context: VerifyContext, mut walk: RecomputeWalk, entry: StageEvidence, gate: GateResult, position: u64, final_stage: bool) needs { Guard, UserPlaces, std.sys.Random, CommitAnswers } fails { clikit.Fault } {
     let stage = entry.stage
     match gate.gate {
         .Approval => {
@@ -98,7 +98,7 @@ priv fn recompute_gate(mut context: VerifyContext, mut walk: RecomputeWalk, entr
 }
 
 /// `artifactGate`: the design that a stage asked for, as the judged commit has it.
-priv fn recompute_artifact(mut context: VerifyContext, mut walk: RecomputeWalk, entry: StageEvidence, recorded: GateResult, position: u64) needs { Guard, std.sys.Random } fails { clikit.Fault } {
+priv fn recompute_artifact(mut context: VerifyContext, mut walk: RecomputeWalk, entry: StageEvidence, recorded: GateResult, position: u64) needs { Guard, std.sys.Random, CommitAnswers } fails { clikit.Fault } {
     let stage = entry.stage
     let .Some(located) = located_gate(mut walk, stage, .Artifact, position) else { return }
     let .Some(gate) = artifact_gate(located.gate) else { return }
@@ -137,7 +137,7 @@ priv fn judged_artifact(input: ArtifactInput, tier: Option<LocalTier>) -> GateRe
 
 /// `tracedWhenPassed`: `traced`, or the result against the contract under which the stage passed when only
 /// that one fits.
-priv fn traced_when_passed(context: VerifyContext, mut walk: RecomputeWalk, entry: StageEvidence, input: ArtifactInput, tier: Option<LocalTier>, traced: GateResult) -> GateResult needs { Programs } fails { clikit.Fault } {
+priv fn traced_when_passed(context: VerifyContext, mut walk: RecomputeWalk, entry: StageEvidence, input: ArtifactInput, tier: Option<LocalTier>, traced: GateResult) -> GateResult needs { Reading } fails { clikit.Fault } {
     let path = input.path
     match contract_when_passed(context, walk.input.history, walk.input.task.record, entry.at)? {
         .Unchanged => traced.clone(),
@@ -159,8 +159,8 @@ priv fn traced_when_passed(context: VerifyContext, mut walk: RecomputeWalk, entr
 }
 
 /// `artifactAt` for a commit.
-priv fn committed_artifact(root: str, commit: str, path: str) -> Option<ArtifactFile> needs { Programs } fails { clikit.Fault } {
-    let .Some(text) = file_at(root, commit, path)? else { return .None }
+priv fn committed_artifact(root: str, commit: str, path: str) -> Option<ArtifactFile> needs { Reading } fails { clikit.Fault } {
+    let .Some(text) = known_file_at(root, commit, path)? else { return .None }
     .Some(text_artifact(text))
 }
 
@@ -180,7 +180,7 @@ priv fn ignore_files_on(path: str) -> Vec<str> {
 }
 
 /// `regressionGate`: plans the regression checks against the proven base.
-priv fn recompute_regression(mut context: VerifyContext, mut walk: RecomputeWalk, stage: str, recorded: GateResult) needs { UserPlaces, std.sys.Random } fails { clikit.Fault } {
+priv fn recompute_regression(mut context: VerifyContext, mut walk: RecomputeWalk, stage: str, recorded: GateResult) needs { UserPlaces, std.sys.Random, CommitAnswers } fails { clikit.Fault } {
     let history = walk.input.history.clone()
     let task = walk.input.task.clone()
     if history.frozen.base.is_none() {

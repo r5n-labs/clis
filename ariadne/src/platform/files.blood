@@ -190,6 +190,12 @@ priv fn remove_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
     std.sys.Fs.remove(path) catch { e => if !(e.kind is .NotFound || e.kind is .NotDir) { fail file_fault("rm", path, e) } }
 }
 
+/// `unlinkSync(path)`: removes a file or a link, and fails when nothing stands at `path`. A directory stays.
+priv fn unlink_file(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    if entry_at(path)? is .Some(s) && s.kind is .Dir { fail plain_fault("${system_words(.IsDir)}, unlink '$path'") }
+    std.sys.Fs.remove(path) catch { e => fail file_fault("unlink", path, e) }
+}
+
 /// `rmdirSync(path)`: removes a directory that holds nothing. A link to one stays.
 priv fn remove_empty_directory(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let directory = entry_at(path)? is .Some(s) && s.kind is .Dir

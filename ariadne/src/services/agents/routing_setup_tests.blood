@@ -1,0 +1,165 @@
+namespace ariadne
+
+priv const RECORDED_ROUTING_EDITS: u64 = 120
+priv const LIVE_ROUTING_EDITS: u64 = 20_000
+priv const ROUTING_AGENTS: [str; 7] = ["claude", "codex", "gemini", "opencode", "mine", "Aider", ""]
+/// Without a model and with one.
+priv const PRESET_MODELS: [Option<str>; 2] = [Option.None, .Some("opus")]
+/// What lets an agent work without asking, as far as the tests of TypeScript know it.
+priv const BYPASS_FLAGS: [str; 6] = ["skip-permissions", "bypass", "yolo", "danger", "--full-auto", "--auto"]
+priv const ROUTING_MODELS: [str; 4] = ["opus", "gpt-5.5", "anthropic/claude-sonnet-4-5#high", "two words"]
+/// Values at random places of a configuration, and names of members.
+priv const ROUTING_POOL: [str; 17] = [
+    "null", "\"claude\"", "\"codex:gpt-5.5\"", "{\"agent\":\"claude\"}", "{\"agent\":\"codex\",\"model\":\"gpt-5.5\"}", "{\"model\":null,\"agent\":\"claude\"}", "[]", "[\"task\"]", "[\"review\",\"task\"]", "[\"review\",1]", "\"opus\"", "{}", "1", "\"\"",
+    "{\"command\":[\"mine\",\"{prompt}\"]}", "{\"command\":[\"mine\",\"{prompt}\"],\"roles\":[\"review\"]}", "true",
+]
+priv const ROUTING_NAMES: [str; 14] = ["agents", "routing", "review", "default", "agent", "model", "roles", "claude", "codex", "gemini", "opencode", "mine", "stages", "command"]
+
+/// Asks for the edit of `text` with who does the tasks and who reviews.
+priv fn asked_edit(text: str, choice: RoutingChoice) -> std.json.Value {
+    js_list([clikit.str_json(text), agent_ref_json(.Some(choice.task.clone())), agent_ref_json(.Some(choice.review.clone()))])
+}
+
+priv fn routing_choice(task: str, task_model: Option<str>, review: str, review_model: Option<str>) -> RoutingChoice {
+    RoutingChoice { task: AgentRef { agent: task.clone(), model: task_model.clone() }, review: AgentRef { agent: review.clone(), model: review_model.clone() } }
+}
+
+/// Configurations with an entry of each preset for each role, with and without a model, and with settings of
+/// the routing and of the review in every form.
+priv fn routing_configs() -> Vec<str> fails { clikit.Fault } {
+    let out: Vec<str> = [default_config_text()?, "{}", "{\n\t// ours\n\t\"agents\": {}\n}\n", "[]", "{", "{\"agents\":null,\"routing\":null,\"review\":null}", "{\"routing\":{\"stages\":{\"plan\":\"claude\"}},\"agents\":{\"claude\":{\"command\":[\"mine\",\"{prompt}\"]}}}"]
+    for preset in agent_presets() {
+        for role in preset_roles(preset) {
+            for model in PRESET_MODELS {
+                let entry = agent_config_json(preset_entry(preset, role, model)?)
+                let agents = js_object([(preset.name.clone(), copied(entry))])
+                out.push("${laid_out(js_object([("agents", copied(agents))]), JSON_INDENT, "\n")}\n")
+                let reviewer: Vec<(str, std.json.Value)> = [("model", clikit.str_json("opus")), ("agent", clikit.str_json(preset.name)), ("timeoutSeconds", count_json(9))]
+                let default = agent_ref_json(.Some(AgentRef { agent: preset.name.clone(), model: model.clone() }))
+                out.push(compact_json(js_object([("review", js_object(reviewer)), ("agents", agents), ("routing", js_object([("stages", js_object([])), ("default", default)]))])))
+            }
+        }
+    }
+    for roles in ["", ",\"roles\":[\"task\"]", ",\"roles\":[\"review\"]", ",\"roles\":[\"review\",\"task\"]"] {
+        out.push("{ \"agents\": { \"mine\": { \"command\": [\"mine\", \"{prompt}\"]$roles }, \"codex\": { \"command\": [\"my-codex\", \"{prompt}\"]$roles } } }")
+    }
+    out
+}
+
+/// The edits that the tests of TypeScript check, and every choice of two agents in every configuration.
+priv fn routing_cases() -> Vec<(str, RoutingChoice)> fails { clikit.Fault } {
+    let out: Vec<(str, RoutingChoice)> = []
+    let choices: Vec<RoutingChoice> = [
+        routing_choice("claude", .None, "codex", .Some("gpt-5.5")), routing_choice("claude", .None, "claude", .Some("opus")), routing_choice("codex", .Some("gpt-5.5"), "codex", .None), routing_choice("opencode", .Some("opus"), "gemini", .None),
+        routing_choice("claude", .None, "opencode", .None), routing_choice("opencode", .None, "opencode", .None), routing_choice("mine", .None, "mine", .Some("deep")), routing_choice("aider", .None, "codex", .None), routing_choice("gemini", .Some("two words"), "aider", .None),
+    ]
+    for text in routing_configs()? { for choice in choices { out.push((text.clone(), choice.clone())) } }
+    out
+}
+
+/// `count` edits at random of configurations with changes at random places.
+priv fn thrown_routing(seed: u64, count: u64) -> Vec<(str, RoutingChoice)> fails { clikit.Fault, std.json.Bad } {
+    let bases = routing_configs()?.filter({ text => text != "{" && !text.contains("//") })
+    let texts = mangled_texts(seed, count, bases, ROUTING_POOL, ROUTING_NAMES)?
+    let g = std.rand.seeded(seed)
+    let out: Vec<(str, RoutingChoice)> = []
+    for text in texts {
+        let models: Vec<Option<str>> = []
+        for _ in 0..2 { models.push(if g.below(2) == 0 { .None } else { .Some(ROUTING_MODELS[g.below(ROUTING_MODELS.len)].clone()) }) }
+        let most: u64 = if g.below(4) == 0 { ROUTING_AGENTS.len } else { 5 }
+        out.push((text.clone(), routing_choice(ROUTING_AGENTS[g.below(most)], models[0], ROUTING_AGENTS[g.below(most)], models[1])))
+    }
+    out
+}
+
+priv fn routing_line(text: str, choice: RoutingChoice) -> str {
+    match (try routing_edit(text, choice)) {
+        .Ok(edit) => "ok ${compact_json(routing_edit_json(edit))}",
+        .Err(f) => without_reasons(guard_line(.Err(f.clone()))),
+    }
+}
+
+test "agents: the choice of who works and who reviews edits a configuration as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("routing-edits")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-routing")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for (title, cases) in [("choices", routing_cases()?), ("thrown", thrown_routing(5, RECORDED_ROUTING_EDITS)?), (LIVE_TITLE, thrown_routing(6, if is_live(r) { live_rounds(LIVE_ROUTING_EDITS) } else { 0 })?)] {
+            let asked: Vec<std.json.Value> = []
+            let own: Vec<str> = []
+            for (text, choice) in cases {
+                asked.push(asked_edit(text, choice))
+                own.push(routing_line(text, choice))
+            }
+            compare_lines(mut r, t.path(), title, "routing-edits", asked, own)?
+        }
+        close_recording(r)?
+    }
+}
+
+test "agents: a second edit with the same choice changes no byte" {
+    for (text, choice) in routing_cases()? {
+        let .Ok(first) = try routing_edit(text, choice) else { continue }
+        let second = routing_edit(first.next, choice)?
+        assert second.next == first.next && second.changes.all({ change => change.action == .Unchanged })
+    }
+}
+
+/// What `scripts/reference-agents.ts` tells of the presets, and of `names` and `refs`.
+priv fn preset_lines(names: [Option<str>], refs: [AgentRef]) -> str {
+    let roles: Vec<str> = []
+    for (name, _) in PRESET_ROLES { roles.push(name.clone()) }
+    let lines: Vec<str> = [compact_json(texts_json(roles))]
+    for preset in agent_presets() {
+        let review: std.json.Value = if preset.review_command is .Some(command) { texts_json(command) } else { .Null }
+        lines.push(compact_json(js_object([("binary", clikit.str_json(preset.binary)), ("command", texts_json(preset.command)), ("label", clikit.str_json(preset.label)), ("modelFlag", clikit.str_json(PRESET_MODEL_FLAG)), ("name", clikit.str_json(preset.name)), ("reviewCommand", review)])))
+        let offered: Vec<str> = []
+        for role in preset_roles(preset) { offered.push(name_of(PRESET_ROLES, role)) }
+        lines.push(compact_json(js_list([texts_json(offered), .Bool(is_task_only_preset(preset.name))])))
+        for (_, role) in PRESET_ROLES {
+            for model in PRESET_MODELS { lines.push(preset_line((try preset_entry(preset, role, model)).map({ move entry => agent_config_json(entry) }))) }
+        }
+    }
+    for name in names {
+        let text = name ?? ""
+        lines.push(preset_line((try require_preset(text)).map({ move preset => clikit.str_json(preset.name) })))
+        lines.push(preset_line((try require_preset_role(name)).map({ move role => clikit.str_json(name_of(PRESET_ROLES, role)) })))
+        lines.push("${is_task_only_preset(text)}")
+        lines.push(preset_line(.Err(task_only_preset_fault(text, "--reviewer"))))
+    }
+    for one in refs { lines.push(compact_json(texts_json([describe_ref(.Some(one.clone())), describe_model(one)]))) }
+    lines.push(describe_ref(.None))
+    std.text.join(lines, "\n")
+}
+
+priv fn preset_line(given: Result<std.json.Value, clikit.Fault>) -> str {
+    match given {
+        .Ok(value) => "ok ${compact_json(value)}",
+        .Err(f) => guard_line(.Err(f.clone())),
+    }
+}
+
+test "agents: the presets, their roles and their refusals are those of TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("agent-presets")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-presets")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let names: Vec<Option<str>> = [.None, .Some("claude"), .Some("codex"), .Some("gemini"), .Some("opencode"), .Some("aider"), .Some("Claude"), .Some(""), .Some("task"), .Some("review"), .Some("both"), .Some("constructor")]
+        let refs: Vec<AgentRef> = [AgentRef { agent: "claude" }, AgentRef { agent: "codex", model: .Some("gpt-5.5") }]
+        let shown: Vec<std.json.Value> = []
+        for name in names { shown.push(clikit.opt_json(name)) }
+        let asked: Vec<std.json.Value> = []
+        for one in refs { asked.push(agent_ref_json(.Some(one.clone()))) }
+        let given = given_json(t.path(), js_object([("names", js_list(shown)), ("refs", js_list(asked))]))?
+        assert_same("presets", answer(mut r, "presets", t.path(), "agent-presets", [given])?, preset_lines(names, refs))
+        close_recording(r)?
+    }
+}
+
+test "agents: no command of a preset lets an agent work without permission" {
+    for preset in agent_presets() {
+        let words = preset.command.clone()
+        if preset.review_command is .Some(more) { words.append_move(more.clone()) }
+        for flag in BYPASS_FLAGS { assert !words.any({ word => word.contains(flag) }) }
+    }
+}

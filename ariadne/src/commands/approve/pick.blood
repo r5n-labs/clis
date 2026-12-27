@@ -1,0 +1,72 @@
+namespace ariadne
+
+priv const PICK_MESSAGE: str = "Which decisions do you want to record?"
+priv const PICK_NEEDED: str = "Pick at least one decision, or press Esc to record nothing"
+priv const TYPED_NEEDED: str = "Type a text, or press Esc to record nothing"
+priv const PICK_HINT_UNITS: u64 = 100
+
+/// `pickCandidates`: the decisions of `open` that the person ticks, in the order of `open`. A single one is not
+/// asked about.
+priv fn pick_candidates(open: [Candidate]) -> Vec<Candidate> needs { clikit.Console } fails { clikit.Fault } {
+    if open.len == 1 { return open.to_vec() }
+    let order = picking_order(open)
+    let choices: Vec<clikit.Choice> = []
+    for at in order {
+        let item = item_of(open[at])
+        choices.push(clikit.Choice { label: on_visible_line(pick_label(item)), hint: pick_hint(item) })
+    }
+    let picked: Vec<u64> = []
+    for place in clikit.ask_many(clikit.SelectMany { message: PICK_MESSAGE, choices, needed: PICK_NEEDED })? { picked.push(order[place]) }
+    let out: Vec<Candidate> = []
+    for i in 0..open.len { if picked.contains(i) { out.push(open[i].clone()) } }
+    out
+}
+
+/// `missingText`: what the person types for `candidate`, when nobody has proposed a text.
+priv fn missing_text(candidate: Candidate) -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
+    let item = item_of(candidate)
+    let .Some(need) = item.needs else { return .None }
+    let task = item.task.clone() ?? ""
+    let rows: Vec<str> = [match need {
+        .Answer => "Your answer to $task",
+        .Reason => "Why do you accept the changed contract of $task?",
+    }]
+    for line in item.lines { rows.push(escape_hidden(line).replace("\t", "  ")) }
+    let message = std.text.join(rows, "\n")
+    loop {
+        let typed = js_trimmed(clikit.ask_text(clikit.Text { message: message.clone(), multiline: true, needed: TYPED_NEEDED })?)
+        if !typed.is_empty() { return .Some(typed) }
+    }
+}
+
+/// The places of `open` as the person sees them: what can be recorded as it is comes before what needs a typed text.
+priv fn picking_order(open: [Candidate]) -> Vec<u64> {
+    let ready: Vec<u64> = []
+    let typed: Vec<u64> = []
+    for i in 0..open.len { if item_of(open[i]).needs.is_none() { ready.push(i) } else { typed.push(i) } }
+    ready.append_move(typed)
+    ready
+}
+
+priv fn pick_label(item: InboxItem) -> str {
+    let task = item.task.clone() ?? ""
+    match item.kind {
+        .Answer => "Answer $task",
+        .Config => "Trust the commands of ${item.worktree}",
+        .Contract => "Accept the changed contract of $task",
+        .Stage => "Approve the ${item.stage.clone() ?? ""} stage of $task",
+    }
+}
+
+priv fn pick_hint(item: InboxItem) -> str {
+    let parts: Vec<str> = []
+    if item.needs is .Some(need) { parts.push(if need is .Answer { "needs a typed answer" } else { "needs a typed reason" }) }
+    for line in item.lines { parts.push(line.clone()) }
+    let shown = on_visible_line(std.text.join(parts, "; "))
+    if utf16_len(shown) <= PICK_HINT_UNITS { shown } else { "${utf16_prefix(shown, PICK_HINT_UNITS - 1)}…" }
+}
+
+/// `oneLine`.
+priv fn on_visible_line(text: str) -> str {
+    escape_hidden(js_collapsed(text))
+}

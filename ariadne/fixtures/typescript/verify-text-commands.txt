@@ -1,0 +1,801 @@
+=== stray commit
+verify --base=main
+exit 1
+ok one (implement)
+uncovered e0183b728d84 docs/readme.md: no task's scope and window covers it (requireTask is true at main)
+uncovered 4dd87d565380 src/later.txt: no task's scope and window covers it (requireTask is true at main)
+uncovered 0c796bd5e093 other/e4563371a627d674e8e3b2d1ae1dfbde557bbb93.txt: no task's scope and window covers it (requireTask is true at main)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=main --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "main",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": true,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": [
+    {
+      "commit": "e0183b728d84e1452d27009c945ffa64720754b8",
+      "path": "docs/readme.md"
+    },
+    {
+      "commit": "4dd87d56538058a07f51f227b18d429f9415b81c",
+      "path": "src/later.txt"
+    },
+    {
+      "commit": "0c796bd5e0933f402318ee82a643c89f0986861b",
+      "path": "other/e4563371a627d674e8e3b2d1ae1dfbde557bbb93.txt"
+    }
+  ]
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=59d6430ec62d51fc9cfda44e58338ec696d4eb1f
+exit 1
+ok one (implement)
+uncovered e0183b728d84 docs/readme.md: no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+uncovered 4dd87d565380 src/later.txt: no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+uncovered 0c796bd5e093 other/e4563371a627d674e8e3b2d1ae1dfbde557bbb93.txt: no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --all
+exit 0
+ok one (implement)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify 
+exit 1
+ok one (implement)
+  attested: checks (implement): not re-run before the push; ari verify --base <ref> re-runs it
+uncovered e0183b728d84 docs/readme.md: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+uncovered 4dd87d565380 src/later.txt: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+uncovered 0c796bd5e093 other/e4563371a627d674e8e3b2d1ae1dfbde557bbb93.txt: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+--- stderr
+
+=== names like those of a log
+verify --base=main
+exit 1
+ok one (implement)
+uncovered dad954980741 \u0001: no task's scope and window covers it (requireTask is true at main)
+uncovered dad954980741 \u0001e4563371a627d674e8e3b2d1ae1dfbde557bbb93: no task's scope and window covers it (requireTask is true at main)
+uncovered dad954980741  : no task's scope and window covers it (requireTask is true at main)
+uncovered dad954980741 :100644 100644 a b M: no task's scope and window covers it (requireTask is true at main)
+uncovered dad954980741 :sneaky: no task's scope and window covers it (requireTask is true at main)
+uncovered dad954980741 docs/readme.md: no task's scope and window covers it (requireTask is true at main)
+uncovered dad954980741 e4563371a627d674e8e3b2d1ae1dfbde557bbb93 : no task's scope and window covers it (requireTask is true at main)
+uncovered dad954980741 é/ü.txt: no task's scope and window covers it (requireTask is true at main)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=main --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "main",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": true,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": [
+    {
+      "commit": "dad9549807410ab51464226a4c610293f5aacdf0",
+      "path": "\u0001"
+    },
+    {
+      "commit": "dad9549807410ab51464226a4c610293f5aacdf0",
+      "path": "\u0001e4563371a627d674e8e3b2d1ae1dfbde557bbb93"
+    },
+    {
+      "commit": "dad9549807410ab51464226a4c610293f5aacdf0",
+      "path": " "
+    },
+    {
+      "commit": "dad9549807410ab51464226a4c610293f5aacdf0",
+      "path": ":100644 100644 a b M"
+    },
+    {
+      "commit": "dad9549807410ab51464226a4c610293f5aacdf0",
+      "path": ":sneaky"
+    },
+    {
+      "commit": "dad9549807410ab51464226a4c610293f5aacdf0",
+      "path": "docs/readme.md"
+    },
+    {
+      "commit": "dad9549807410ab51464226a4c610293f5aacdf0",
+      "path": "e4563371a627d674e8e3b2d1ae1dfbde557bbb93 "
+    },
+    {
+      "commit": "dad9549807410ab51464226a4c610293f5aacdf0",
+      "path": "é/ü.txt"
+    }
+  ]
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=59d6430ec62d51fc9cfda44e58338ec696d4eb1f
+exit 1
+ok one (implement)
+uncovered dad954980741 \u0001: no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+uncovered dad954980741 \u0001e4563371a627d674e8e3b2d1ae1dfbde557bbb93: no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+uncovered dad954980741  : no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+uncovered dad954980741 :100644 100644 a b M: no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+uncovered dad954980741 :sneaky: no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+uncovered dad954980741 docs/readme.md: no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+uncovered dad954980741 e4563371a627d674e8e3b2d1ae1dfbde557bbb93 : no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+uncovered dad954980741 é/ü.txt: no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --all
+exit 0
+ok one (implement)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify 
+exit 1
+ok one (implement)
+  attested: checks (implement): not re-run before the push; ari verify --base <ref> re-runs it
+uncovered dad954980741 \u0001: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+uncovered dad954980741 \u0001e4563371a627d674e8e3b2d1ae1dfbde557bbb93: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+uncovered dad954980741  : no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+uncovered dad954980741 :100644 100644 a b M: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+uncovered dad954980741 :sneaky: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+uncovered dad954980741 docs/readme.md: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+uncovered dad954980741 e4563371a627d674e8e3b2d1ae1dfbde557bbb93 : no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+uncovered dad954980741 é/ü.txt: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+--- stderr
+
+=== stray and pushed
+verify --base=main
+exit 1
+ok one (implement)
+uncovered e0183b728d84 docs/readme.md: no task's scope and window covers it (requireTask is true at main)
+uncovered 4dd87d565380 src/later.txt: no task's scope and window covers it (requireTask is true at main)
+uncovered 0c796bd5e093 other/e4563371a627d674e8e3b2d1ae1dfbde557bbb93.txt: no task's scope and window covers it (requireTask is true at main)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=main --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "main",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": true,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": [
+    {
+      "commit": "e0183b728d84e1452d27009c945ffa64720754b8",
+      "path": "docs/readme.md"
+    },
+    {
+      "commit": "4dd87d56538058a07f51f227b18d429f9415b81c",
+      "path": "src/later.txt"
+    },
+    {
+      "commit": "0c796bd5e0933f402318ee82a643c89f0986861b",
+      "path": "other/e4563371a627d674e8e3b2d1ae1dfbde557bbb93.txt"
+    }
+  ]
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --base=59d6430ec62d51fc9cfda44e58338ec696d4eb1f
+exit 1
+ok one (implement)
+uncovered e0183b728d84 docs/readme.md: no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+uncovered 4dd87d565380 src/later.txt: no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+uncovered 0c796bd5e093 other/e4563371a627d674e8e3b2d1ae1dfbde557bbb93.txt: no task's scope and window covers it (requireTask is true at 59d6430ec62d51fc9cfda44e58338ec696d4eb1f)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify --all
+exit 0
+ok one (implement)
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+
+verify 
+exit 1
+uncovered 0c796bd5e093 other/e4563371a627d674e8e3b2d1ae1dfbde557bbb93.txt: no task's scope and window covers it (requireTask is true at the pushed commits that the unpushed ones build on)
+--- stderr
+
+=== rules in the unpushed commits
+verify --base=main
+exit 0
+configuration changed: .ari/config.json
+--- stderr
+
+verify --base=main --json
+exit 0
+{
+  "configChanges": [
+    {
+      "details": [],
+      "path": ".ari/config.json"
+    }
+  ],
+  "failed": [],
+  "mode": "base",
+  "ref": "main",
+  "tasks": [],
+  "uncovered": []
+}
+--- stderr
+
+verify --base=356406708d5a9f97bc1d6e2676e0ea0193833211
+exit 0
+configuration changed: .ari/config.json
+--- stderr
+
+verify --all
+exit 0
+No task to verify
+--- stderr
+
+verify 
+exit 0
+configuration changed: .ari/config.json
+--- stderr
+
+=== check with output
+verify --base=main~1
+exit 1
+FAILED one (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 3
+    works (echo out; echo err >&2; exit 3) output:
+      | out
+      | err
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo out; echo err >&2; exit 3
+ari verify: one checks: works should pass but exited with 3 after <time>
+
+verify --base=main~1 --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "main~1",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": false,
+          "details": [
+            "works should pass but exited with 3"
+          ],
+          "gate": "checks",
+          "ok": false,
+          "recorded": true,
+          "failing": [
+            {
+              "command": "echo out; echo err >&2; exit 3",
+              "exitCode": 3,
+              "expect": "pass",
+              "name": "works",
+              "ok": false,
+              "outputTail": "out\nerr",
+              "timedOut": false
+            }
+          ]
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo out; echo err >&2; exit 3
+ari verify: one checks: works should pass but exited with 3 after <time>
+
+=== check that runs out of time
+verify --base=main~1
+exit 1
+FAILED one (implement)
+  checks: recorded passed, now failed
+    works should pass but timed out after <time>
+    works (echo begun; sleep 20) output:
+      | begun
+--- stderr
+ari verify: one checks: works started (timeout 1 s): echo begun; sleep 20
+ari verify: one checks: works should pass but timed out after <time>
+
+verify --base=main~1 --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "main~1",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": false,
+          "details": [
+            "works should pass but timed out after <time>"
+          ],
+          "gate": "checks",
+          "ok": false,
+          "recorded": true,
+          "failing": [
+            {
+              "command": "echo begun; sleep 20",
+              "exitCode": null,
+              "expect": "pass",
+              "name": "works",
+              "ok": false,
+              "outputTail": "begun",
+              "timedOut": true
+            }
+          ]
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 1 s): echo begun; sleep 20
+ari verify: one checks: works should pass but timed out after <time>
+
+=== check that adds a file
+verify --base=main~1
+exit 1
+FAILED one (implement)
+  checks: recorded passed, now passed
+    works changed the checkout (src/new.txt); verify ran no command after it
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo new >src/new.txt
+
+verify --base=main~1 --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "base",
+  "ref": "main~1",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": true,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo new >src/new.txt
+
+=== command gate that fails
+verify --base=main~1
+exit 1
+FAILED one (implement)
+  command: recorded passed, now failed
+    command should pass but exited with 4
+    command (echo no >&2; exit 4) output:
+      | no
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one command: command started (timeout 300 s): echo no >&2; exit 4
+ari verify: one command: command should pass but exited with 4 after <time>
+ari verify: one command: command started (timeout 300 s): true
+
+verify --base=main~1 --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one"
+  ],
+  "mode": "base",
+  "ref": "main~1",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "checks",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": false,
+          "details": [
+            "command should pass but exited with 4"
+          ],
+          "gate": "command",
+          "ok": false,
+          "recorded": true,
+          "failing": [
+            {
+              "command": "echo no >&2; exit 4",
+              "exitCode": 4,
+              "expect": "pass",
+              "name": "command",
+              "ok": false,
+              "outputTail": "no",
+              "timedOut": false
+            }
+          ]
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "command",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): test -f src/done.txt
+ari verify: one command: command started (timeout 300 s): echo no >&2; exit 4
+ari verify: one command: command should pass but exited with 4 after <time>
+ari verify: one command: command started (timeout 300 s): true
+
+=== command gate before the push
+verify 
+exit 0
+ok one (implement)
+  attested: checks (implement): not re-run before the push; ari verify --base <ref> re-runs it
+  attested: command (implement): not re-run before the push; ari verify --base <ref> re-runs it
+--- stderr
+
+verify --json
+exit 0
+{
+  "configChanges": [],
+  "failed": [],
+  "mode": "local",
+  "ref": null,
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [
+        {
+          "gate": "checks",
+          "reason": "not re-run before the push; ari verify --base <ref> re-runs it",
+          "stage": "implement"
+        },
+        {
+          "gate": "command",
+          "reason": "not re-run before the push; ari verify --base <ref> re-runs it",
+          "stage": "implement"
+        }
+      ],
+      "gates": [
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": true,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+
+=== one failing check of two tasks
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c
+exit 1
+FAILED one (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 1
+    works (echo no; exit 1) output:
+      | no
+FAILED two (implement)
+  checks: recorded passed, now failed
+    works should pass but exited with 1
+    works (echo no; exit 1) output: shown above under one checks
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo no; exit 1
+ari verify: one checks: works should pass but exited with 1 after <time>
+
+verify --base=8c92984ae2fa5c7aae2b7b62a942f24b55c8387c --json
+exit 1
+{
+  "configChanges": [],
+  "failed": [
+    "one",
+    "two"
+  ],
+  "mode": "base",
+  "ref": "8c92984ae2fa5c7aae2b7b62a942f24b55c8387c",
+  "tasks": [
+    {
+      "status": "done",
+      "task": "one",
+      "attested": [],
+      "gates": [
+        {
+          "current": false,
+          "details": [
+            "works should pass but exited with 1"
+          ],
+          "gate": "checks",
+          "ok": false,
+          "recorded": true,
+          "failing": [
+            {
+              "command": "echo no; exit 1",
+              "exitCode": 1,
+              "expect": "pass",
+              "name": "works",
+              "ok": false,
+              "outputTail": "no",
+              "timedOut": false
+            }
+          ]
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    },
+    {
+      "status": "done",
+      "task": "two",
+      "attested": [],
+      "gates": [
+        {
+          "current": false,
+          "details": [
+            "works should pass but exited with 1"
+          ],
+          "gate": "checks",
+          "ok": false,
+          "recorded": true,
+          "failing": [
+            {
+              "command": "echo no; exit 1",
+              "exitCode": 1,
+              "expect": "pass",
+              "name": "works",
+              "ok": false,
+              "outputTail": "no",
+              "timedOut": false
+            }
+          ]
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "scope",
+          "ok": true,
+          "recorded": true
+        },
+        {
+          "current": true,
+          "details": [],
+          "gate": "locked",
+          "ok": true,
+          "recorded": true
+        }
+      ],
+      "ok": false,
+      "problems": [],
+      "stage": "implement"
+    }
+  ],
+  "uncovered": []
+}
+--- stderr
+ari verify: one checks: works started (timeout 300 s): echo no; exit 1
+ari verify: one checks: works should pass but exited with 1 after <time>
+

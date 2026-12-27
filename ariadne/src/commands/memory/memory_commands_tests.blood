@@ -134,7 +134,7 @@ priv fn noted_steps() -> Vec<std.json.Value> {
         own.notes = [Note { at: "2026-01-04T10:01:30.000Z", text: "Wiped \rover \u{202e}reversed", promoted: false }, Note { at: "2026-01-04T10:02:00.000Z", text: "Yes,\nand more", promoted: true }]
         own
     }]))
-    out.append_move(task_steps("drafted", "draft", "[]"))
+    for one in task_steps("drafted", "draft", "[]") { out.push(parse_js(compact_json(one).replace("Task drafted", "Task \\\\u001b[2Kdrafted")) ?? .Null) }
     out.push(told(["put", ".ari/tasks/broken-task.md", "not a contract\n"]))
     out.append_move(planned_task("sdlc"))
     out.append_move([design_step(PLAN_PATH, "v1"), save_step(), design_step(PLAN_PATH, "v2"), save_step()])
@@ -189,6 +189,9 @@ priv fn undone_lines() -> Vec<std.json.Value> {
     promotions.append_move(items_of(promotion_member("a-first", [1], "fact", [], "The first task taught something else.").1))
     out.push(told(["put", "p.json", compact_json(proposal_of([("promotions", js_list(promotions))]))]))
     out.append_move(line_steps(["memory --sleep --apply p.json --dry-run", "memory --sleep --apply p.json", "memory --sleep --undo --dry-run", "memory --sleep --undo"], []))
+    out.append_move([plain_entry("rule", .Constraint, "Never publish by hand."), told(["put", "q.json", compact_json(proposal_of([archive_member(["rule"])]))])])
+    out.append_move(line_steps(["memory --sleep --apply q.json --dry-run", "memory --sleep --apply q.json --dry-run --force"], []))
+    out.append_move([full_ledger(), ran(["memory", "--sleep", "--apply", "p.json"]), told(["remove", ".git/ari/sleep"])])
     out
 }
 
@@ -232,6 +235,11 @@ priv fn import_lines_story() -> Vec<std.json.Value> {
     let story = fresh_home()
     story.append_move(line_steps(["memory --import"], []))
     story.append_move([told(["put", "../.claude/settings.json", "{\"autoMemoryDirectory\":\"relative/path\"}"]), ran(["memory", "--import"]), told(["remove", "../.claude/settings.json"]), ran_with([("CLAUDE_CONFIG_DIR", "<home>/hidden\u{1b}[2K-config")], ["memory", "--import"])])
+    story.append_move([told(["put", "../exported/MEMORY.md", INDEX]), told(["put", "../exported/feedback_testing.md", FEEDBACK]), told(["put", "../exported/project_db.md", STAGING]), told(["put", PROPOSAL_PLACE, whole_import()])])
+    story.append_move(line_steps(["memory --import --from ../exported", "memory --import --apply $PROPOSAL_PLACE --dry-run", "memory --import --from ../exported --apply $PROPOSAL_PLACE --dry-run"], []))
+    story.append_move([told(["put", "docs/guide.md", "g"]), step("ari", [texts_object([("in", "docs")]), clikit.str_json("memory"), clikit.str_json("--import"), clikit.str_json("--from"), clikit.str_json("../../exported")])])
+    story.append_move([ran(["memory", "--import", "--apply", PROPOSAL_PLACE]), ran(["memory", "--import", "--from", "../exported", "--apply", PROPOSAL_PLACE]), ran(["memory", "--import", "--undo"])])
+    story.append_move(fresh_home())
     story.append_move(memory_steps())
     story.append_move([told(["put", ".claude/settings.json", NO_AUTO_MEMORY]), told(["put", PROPOSAL_PLACE, whole_import()])])
     story.append_move(line_steps(IMPORT_LINES, []))
@@ -279,7 +287,9 @@ priv fn described(doc: clikit.CommandDoc) -> str {
     let options: Vec<std.json.Value> = []
     for option in doc.options {
         let kind = if option.value.is_empty() { "boolean" } else if option.value == "number" { "number" } else { "string" }
-        options.push(texts_object([("description", option.description.clone()), ("flag", option.flag.clone()), ("name", option_member(option.flag)), ("type", kind)]))
+        let members: Vec<(str, str)> = if option.short.is_empty() { [] } else { [("alias", option.short.clone())] }
+        members.append_move([("description", option.description.clone()), ("flag", option.flag.clone()), ("name", option_member(option.flag)), ("type", kind)])
+        options.push(texts_object(members))
     }
     let positionals: Vec<std.json.Value> = []
     for one in doc.positionals { positionals.push(js_object([("description", clikit.str_json(one.description)), ("name", clikit.str_json(one.name)), ("required", .Bool(one.required)), ("variadic", .Bool(one.variadic))])) }

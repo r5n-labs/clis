@@ -264,6 +264,18 @@ for log in .git/ari/run/logs/*/*; do told "$log" sort "$log"; done
 ari run --report
 ari run --all
 state
+"#),
+("logs-worktree", r#"project
+agent 'if [ ! -e "$HOME/asked" ]; then : >"$HOME/asked"; ari task "$id" --block "Which name?" >/dev/null 2>&1; exit 0; fi; '"$WORK"
+ready a
+commit tasks
+ari run --all --json
+for n in $(seq 10 34); do mkdir -p ".git/ari/run/logs/201001${n}T000000000Z"; echo "old $n" >".git/ari/run/logs/201001${n}T000000000Z/a-1.log"; done
+(cd .ari-worktrees/a && person answer a 'The new one')
+(cd .ari-worktrees/a && ari run --json)
+told logs ls .git/ari/run/logs
+ari run --all --json
+told logs ls .git/ari/run/logs
 "#)])?
     }
 }

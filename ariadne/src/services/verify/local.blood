@@ -38,16 +38,16 @@ priv fn fork_of(root: str, boundary: [str]) -> Option<str> needs { Programs } fa
 }
 
 /// `isPushedSquash`: whether a pushed commit holds the one in which the task both started and finished.
-priv fn is_pushed_squash(root: str, window: VerifyWindow, commits: Option<TaskCommits>) -> bool needs { Programs } fails { clikit.Fault } {
+priv fn is_pushed_squash(root: str, window: VerifyWindow, commits: Option<TaskCommits>) -> bool needs { Reading } fails { clikit.Fault } {
     let .Some(own) = commits else { return false }
     if window.mode != .Local || own.started != own.finished { return false }
-    for pushed in window.policy { if is_ancestor(root, own.finished, pushed)? { return true } }
+    for pushed in window.policy { if is_known_ancestor(root, own.finished, pushed)? { return true } }
     false
 }
 
 /// `localIds`: the active task, the done ones that the working tree changes, and those of the unpushed
 /// commits that no merge brought in as they are.
-priv fn local_task_ids(root: str, window: VerifyWindow, readable: Map<str, Task>) -> Vec<str> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+priv fn local_task_ids(root: str, window: VerifyWindow, readable: Map<str, Task>) -> Vec<str> needs { Reading, std.sys.Random } fails { clikit.Fault } {
     let head = window.head.clone()
     let active: Option<str> = if read_active(state_directory(root)?)? is .Some(pointer) { .Some(pointer.task.clone()) } else { .None }
     let out: Vec<str> = []
@@ -68,15 +68,15 @@ priv fn local_task_ids(root: str, window: VerifyWindow, readable: Map<str, Task>
 
 /// `broughtInUnchanged`: whether a merge of a pushed commit brought the task `id` in as it is there, while
 /// the commits of this branch left it alone. `own` is the pushed commit that this branch grew from.
-priv fn brought_in_unchanged(root: str, window: VerifyWindow, own: Option<str>, id: str) -> bool needs { Programs } fails { clikit.Fault } {
-    let .Some(record) = record_at(root, window.head, id)? else { return false }
+priv fn brought_in_unchanged(root: str, window: VerifyWindow, own: Option<str>, id: str) -> bool needs { Reading } fails { clikit.Fault } {
+    let .Some(record) = known_record_at(root, window.head, id)? else { return false }
     let done = record.status is .Done
     if !done && !is_unfinished(record.status) { return false }
     let held = task_files_of(root, window.head, id)?
     if held.record.is_none() || held.contract.is_none() { return false }
     let merged = false
     for pushed in window.policy {
-        if !done && record_at(root, pushed, id)? is .Some(theirs) && theirs.status is .Done { return false }
+        if !done && known_record_at(root, pushed, id)? is .Some(theirs) && theirs.status is .Done { return false }
         if own != .Some(pushed.clone()) && task_files_of(root, pushed, id)? == held { merged = true }
     }
     if !merged { return false }
@@ -87,13 +87,13 @@ priv fn brought_in_unchanged(root: str, window: VerifyWindow, own: Option<str>, 
 }
 
 /// `ownPushed`: the pushed commit that the first unpushed one of this branch grew from.
-priv fn own_pushed(root: str, head: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+priv fn own_pushed(root: str, head: str) -> Option<str> needs { Reading } fails { clikit.Fault } {
     let listed = listed_commits(root, ["rev-list", "--first-parent", head.clone(), "--not", "--remotes"])?
-    if listed.is_empty() { .None } else { parent_of(root, listed[listed.len() - 1])? }
+    if listed.is_empty() { .None } else { known_parent_of(root, listed[listed.len() - 1])? }
 }
 
 /// `taskFilesOf`.
-priv fn task_files_of(root: str, commit: str, id: str) -> TaskFiles needs { Programs } fails { clikit.Fault } {
-    let record = file_at(root, commit, record_file(id)?)?
-    TaskFiles { record, contract: file_at(root, commit, contract_file(id)?)? }
+priv fn task_files_of(root: str, commit: str, id: str) -> TaskFiles needs { Reading } fails { clikit.Fault } {
+    let record = known_file_at(root, commit, record_file(id)?)?
+    TaskFiles { record, contract: known_file_at(root, commit, contract_file(id)?)? }
 }

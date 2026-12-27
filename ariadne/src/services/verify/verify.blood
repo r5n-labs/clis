@@ -25,13 +25,15 @@ priv struct PlacedPlan {
 
 /// `verify`: whether the tasks that `mode` selects still hold what their records claim, by the commits, the
 /// working tree and the commands of their contracts. `Local` starts no command.
-priv fn verify(root: str, mode: VerifyMode) -> VerifyReport needs { Workflow } fails { clikit.Fault } {
+priv fn verify(root: str, mode: VerifyMode) -> VerifyReport needs { Judging } fails { clikit.Fault } {
     let (kind, reference) = mode_parts(mode)
     let empty = VerifyReport { mode: kind, reference }
     let initialised = exists_at(join_path(root, ARI_DIRECTORY))
     if !initialised && !has_commit(root, "HEAD")? { return empty }
     let config = if initialised { read_ari_config(root)? } else { AriConfig {} }
-    let window = window_of(root, mode, head_commit(root)?)?
+    let head = head_commit(root)?
+    begin_reading(root)
+    let window = window_of(root, mode, head)?
     if !initialised && !window.ranged { return empty }
     let listing = if initialised { task_listing(root, config)? } else { TasksRead {} }
     let packs: Vec<Pack> = if initialised { available_packs(list_project_packs(root)?) } else { [] }
@@ -58,6 +60,7 @@ priv fn verify(root: str, mode: VerifyMode) -> VerifyReport needs { Workflow } f
         }
     }
     let changes = config_changes(root, window)?
+    CommitAnswers.end()
     if kind is .Local { plans = plans.map({ plan => without_commands(plan) }) }
     let tasks = settle_in_order(mut context, plans)?
     let failed: Vec<str> = []
@@ -74,7 +77,7 @@ priv fn mode_parts(mode: VerifyMode) -> (VerifyModeKind, Option<str>) {
 }
 
 /// `windowOf`.
-priv fn window_of(root: str, mode: VerifyMode, head: str) -> VerifyWindow needs { Programs } fails { clikit.Fault } {
+priv fn window_of(root: str, mode: VerifyMode, head: str) -> VerifyWindow needs { Reading } fails { clikit.Fault } {
     match mode {
         .All => all_window(head),
         .Base(reference) => base_window(root, reference, head)?,
@@ -83,7 +86,7 @@ priv fn window_of(root: str, mode: VerifyMode, head: str) -> VerifyWindow needs 
 }
 
 /// `selectedIds`.
-priv fn selected_ids(root: str, window: VerifyWindow, readable: Map<str, Task>) -> Vec<str> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+priv fn selected_ids(root: str, window: VerifyWindow, readable: Map<str, Task>) -> Vec<str> needs { Reading, std.sys.Random } fails { clikit.Fault } {
     match window.mode {
         .All => done_ids(root, window.head, readable)?,
         .Base => changed_task_ids(root, window, readable)?,
@@ -107,7 +110,7 @@ priv fn task_listing(root: str, config: AriConfig) -> TasksRead needs { std.sys.
 }
 
 /// The plans of the tasks `ids`, in their order. One that is gone altogether has none.
-priv fn task_plans(mut context: VerifyContext, listing: TasksRead, ids: [str], histories: Map<str, TaskHistory>) -> Vec<TaskPlan> needs { Workflow } fails { clikit.Fault } {
+priv fn task_plans(mut context: VerifyContext, listing: TasksRead, ids: [str], histories: Map<str, TaskHistory>) -> Vec<TaskPlan> needs { Judging } fails { clikit.Fault } {
     let out: Vec<TaskPlan> = []
     for id in ids {
         if listing.tasks.get_view_str(id) is .Some(stored) && histories.get_view_str(id) is .Some(history) {

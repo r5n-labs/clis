@@ -11,6 +11,7 @@ import {
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
+import { answersKeepTheirQuestion } from "./reference-answers";
 import { checkout, input, inputFile, inputLines, inputs, loadSource, plain, type Query } from "./reference-kit";
 import { watchActs } from "./reference-watch";
 
@@ -93,8 +94,11 @@ async function fileActs(): Promise<Record<string, Run>> {
 async function leaseActs(): Promise<Record<string, Run>> {
   const leases = await queue("lease");
   const locks = await queue("lock");
+  const { claimLease } = await queue("hooks");
   const { runPaths } = await queue("paths");
   return {
+    claimLease: async (root: string, id: string, me: Fields, run: string | null) =>
+      claimLease(await runPaths(root), id, me, run, () => "now"),
     leaseIds: async (root: string) => leases.leaseIds(await runPaths(root)),
     listLeases: async (root: string) => leases.listLeases(await runPaths(root)),
     ownedHere: (_root: string, lock: Fields, here: Fields) => locks.ownedHere(lock, here),
@@ -381,6 +385,7 @@ export const queueQueries: Record<string, Query> = {
   "story-person": async () => {
     requireOwnHome(process.env.HOME ?? "");
     requireInside(process.env.HOME ?? "", home());
+    await answersKeepTheirQuestion();
     const { trustConfig } = await agentActs();
     const { amendTask, approveStage, resolveTask } = await loadSource("services/workflow.ts");
     const [act = "", id = "", text = ""] = inputs;

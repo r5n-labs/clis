@@ -1,111 +1,38 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { MINIMUM_BUN_VERSION } from "../builder";
 import { runProcess } from "./test-support";
+import {
+  BASE_REPOSITORY,
+  EXECUTABLE_MODE,
+  EXPRESSION_OPENING,
+  expression,
+  findStep,
+  PULL_REQUEST_OR_DISPATCH_CONDITION,
+  REPOSITORY_ROOT,
+  readYaml,
+  SETUP_ACTION,
+  type Workflow,
+  type WorkflowStep,
+} from "./workflow-steps";
 
-type WorkflowStep = {
-  env?: Record<string, string>;
-  id?: string;
-  if?: string;
-  name?: string;
-  run?: string;
-  shell?: string;
-  uses?: string;
-  with?: Record<string, string>;
-  "working-directory"?: string;
-};
-type WorkflowJob = {
-  environment?: string;
-  if?: string;
-  name?: string;
-  needs?: string | string[];
-  outputs?: Record<string, string>;
-  permissions?: Record<string, string>;
-  "runs-on"?: string;
-  steps: WorkflowStep[];
-  strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown> };
-  "timeout-minutes"?: number;
-};
-type Workflow = {
-  concurrency: { group: string; "cancel-in-progress"?: boolean };
-  env: { BUN_VERSION: string };
-  jobs: Record<string, WorkflowJob>;
-  on: Record<string, unknown>;
-  permissions?: Record<string, string>;
-};
 type SetupAction = { runs: { steps: WorkflowStep[] } };
-type StepContext = { cwd: string; env: Record<string, string>; expressions: Record<string, string> };
-type PreparedPullRequest = { base: string; checkout: string; context: StepContext; verifierDirectory: string };
-type PullRequestOptions = { baseFiles?: Record<string, string>; steps?: string[] };
-type BaseOptions = { branch?: string; event: string; pullRequestBase?: string };
 
-const EXECUTABLE_MODE = 0o755;
-const REPOSITORY_ROOT = join(import.meta.dir, "../..");
 const TEST_SETUP = join(REPOSITORY_ROOT, "test-setup.ts");
 const SMOKE_TESTED_CLIS = ["ariadne"];
 const FILE_SIZE_COMMAND = "bun run lint:size";
 const readText = (path: string) => readFileSync(path, "utf8");
-const readYaml = (path: string) => Bun.YAML.parse(readFileSync(join(REPOSITORY_ROOT, path), "utf8"));
 const releaseWorkflow = readYaml(".github/workflows/release.yml") as Workflow;
 const releasePrWorkflow = readYaml(".github/workflows/release-pr.yml") as Workflow;
 const ciWorkflow = readYaml(".github/workflows/ci.yml") as Workflow;
 const releaseSteps = releaseWorkflow.jobs.release?.steps ?? [];
-const findStep = (steps: WorkflowStep[], name: string) => steps.find((step) => step.name === name);
 const setupAction = Bun.YAML.parse(
   readFileSync(join(REPOSITORY_ROOT, "tools/github/setup/action.yml"), "utf8"),
 ) as SetupAction;
-const ARI_VERIFY_JOB = "ari-verify";
-const ariVerify = ciWorkflow.jobs[ARI_VERIFY_JOB];
-const ariVerifySteps = ariVerify?.steps ?? [];
-const pinnedCheckout =
-  ciWorkflow.jobs.lint?.steps.find((step) => step.uses?.startsWith("actions/checkout@"))?.uses ?? "";
-const RESOLVE_STEP = "Resolve the base commit";
-const FETCH_STEP = "Fetch the base commit";
-const EXTRACT_STEP = "Extract the base commit's source";
-const INSTALL_STEP = "Install the base commit's dependencies";
-const VERIFY_STEP = "Verify the pull request's ari tasks";
-const PULL_REQUEST_BASE_EXPRESSION = "github.event.pull_request.base.sha";
-const BASE_SHA_EXPRESSION = "steps.base.outputs.sha";
-const PULL_REQUEST_OR_DISPATCH_CONDITION =
-  "github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'";
 const REQUIRED_CHECKS = ["Build", "Lint", "Type Check", "Test", "Integration Tests", "Release Check", "Ariadne Verify"];
-const DEFAULT_BRANCH = "develop";
 const CI_TRIGGERS = { pull_request: null, push: { branches: ["main", "develop"] }, workflow_dispatch: null };
-const TWO_LINE_BASE = `${"a".repeat(40)}\n${"b".repeat(40)}`;
-const BASE_ERROR = "::error title=Ariadne Verify::no base commit";
-const SETUP_ACTION = "./tools/github/setup";
-const BASE_REPOSITORY = "owner/project";
-const VERIFIER_DIRECTORY = "ari-base";
-const VERIFIER_SOURCE = "packages/ariadne/src/cli.ts";
-const VERIFIER_START = `"$RUNNER_TEMP/${VERIFIER_DIRECTORY}/${VERIFIER_SOURCE}" verify --base "$BASE_SHA"`;
-const VERIFIER_REPORT = "verifier report ";
-const RELATIVE_PRELOAD = 'preload = ["./preload.ts"]\n';
-const BASE_INSTALL_ATTEMPTS = 3;
-const DEFAULT_STEP_SHELL = ["bash", "-e", "-c"];
-const STEP_SHELLS: Record<string, string[]> = { bash: ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c"] };
-const WORKFLOW_EXPRESSION = /\$\{\{\s*(.+?)\s*\}\}/g;
-const EXPRESSION_OPENING = "$" + "{{";
-const GIT_IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"];
-const BLOOD_ACTION = "./tools/github/blood";
-const BLOOD_FETCH_STEP = "Fetch the Blood dependencies";
-const CI_ACTIONS = [
-  BLOOD_ACTION,
-  SETUP_ACTION,
-  "actions/checkout",
-  "actions/download-artifact",
-  "actions/upload-artifact",
-];
 const RELEASE_PR_STEP = "Create or update the release PR";
 const DISPATCH_STEP = "Run CI on the release PR's head commit";
 const DISPATCH_CONDITION =
@@ -116,7 +43,6 @@ const SISYPHUS_RELEASE_BRANCH =
   )?.[1] ?? "";
 const RELEASE_SOURCE_JOB = "release-source";
 const RELEASE_CONDITION = "startsWith(github.event.head_commit.message, 'chore(release):')";
-const NPM_STEP = "Install npm 11";
 const RELEASE_SOURCE_STEP = "Check the release source";
 const RELEASE_SOURCE_COMMAND = "bun sis roll --publish-only --dry-run --tags --no-npm --json";
 const RELEASE_SOURCE_ERROR = "::error title=Release source::";
@@ -135,8 +61,6 @@ const RELEASE_PR_REPORT = {
 };
 const releaseSourceJob = releaseWorkflow.jobs[RELEASE_SOURCE_JOB];
 const releaseSourceSteps = releaseSourceJob?.steps ?? [];
-const expression = (body: string) => `\${{ ${body} }}`;
-const stepIndex = (name: string) => ariVerifySteps.findIndex((step) => step.name === name);
 let fixture: string;
 let bin: string;
 
@@ -193,163 +117,6 @@ function stepScript(steps: WorkflowStep[], name: string): string {
   const run = findStep(steps, name)?.run;
   if (run === undefined) throw new Error(`Missing step '${name}'`);
   return run;
-}
-
-function resolveExpressions(text: string, values: Record<string, string>): string {
-  return text.replace(WORKFLOW_EXPRESSION, (_match, body: string) => {
-    const value = values[body];
-    if (value === undefined) throw new Error(`No fixture value for the workflow expression '${body}' in '${text}'`);
-    return value;
-  });
-}
-
-function scalarLeaves(value: unknown, path: string[] = []): [string, string][] {
-  if (value === null || typeof value !== "object") return [[path.join("."), String(value)]];
-  return Object.entries(value).flatMap(([key, child]) => scalarLeaves(child, [...path, key]));
-}
-
-async function runStep(name: string, context: StepContext) {
-  const step = findStep(ariVerifySteps, name);
-  if (!step?.run) throw new Error(`Missing step '${name}' in the ${ARI_VERIFY_JOB} job`);
-  const shell = step.shell === undefined ? DEFAULT_STEP_SHELL : STEP_SHELLS[step.shell];
-  if (shell === undefined) throw new Error(`Step '${name}' uses the shell '${step.shell}', which no test runs`);
-  const resolve = (text: string) => resolveExpressions(text, context.expressions);
-  const stepEnv = Object.fromEntries(Object.entries(step.env ?? {}).map(([key, value]) => [key, resolve(value)]));
-  const workingDirectory = step["working-directory"];
-  return await runProcess([...shell, resolve(step.run)], {
-    cwd: workingDirectory === undefined ? context.cwd : resolve(workingDirectory),
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ...context.env, ...stepEnv },
-  });
-}
-
-async function git(cwd: string, ...args: string[]): Promise<string> {
-  const result = await runProcess(["git", ...GIT_IDENTITY, ...args], { cwd });
-  if (result.exitCode !== 0) throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${result.stderr}`);
-  return result.stdout.trim();
-}
-
-async function newRepository(path: string): Promise<string> {
-  mkdirSync(path, { recursive: true });
-  await git(path, "init", "-q", "-b", "main");
-  return path;
-}
-
-async function commitFiles(repository: string, files: Record<string, string>, message: string): Promise<string> {
-  for (const [path, content] of Object.entries(files)) {
-    mkdirSync(dirname(join(repository, path)), { recursive: true });
-    writeFileSync(join(repository, path), content);
-  }
-  await git(repository, "add", "--force", "--", ...Object.keys(files));
-  await git(repository, "commit", "-q", "-m", message);
-  return await git(repository, "rev-parse", "HEAD");
-}
-
-function localGitHub(): Record<string, string> {
-  const globalConfig = join(fixture, "gitconfig");
-  writeFileSync(globalConfig, "");
-  const inherited = Number(process.env.GIT_CONFIG_COUNT ?? 0);
-  return {
-    GIT_CONFIG_COUNT: String(inherited + 1),
-    GIT_CONFIG_GLOBAL: globalConfig,
-    [`GIT_CONFIG_KEY_${inherited}`]: `url.${join(fixture, "github")}/.insteadOf`,
-    GIT_CONFIG_NOSYSTEM: "1",
-    [`GIT_CONFIG_VALUE_${inherited}`]: "https://github.com/",
-  };
-}
-
-async function resolveBase(options: BaseOptions) {
-  const upstream = await newRepository(join(fixture, "github", `${BASE_REPOSITORY}.git`));
-  const first = await commitFiles(upstream, { "README.md": "first\n" }, "first");
-  await git(upstream, "branch", "-q", `decoy/refs/heads/${DEFAULT_BRANCH}`);
-  await git(upstream, "switch", "-q", "-c", DEFAULT_BRANCH);
-  const defaultBranchTip = await commitFiles(upstream, { "README.md": "tip\n" }, "tip");
-  const pullRequestBase = options.pullRequestBase ?? first;
-  const output = join(fixture, "resolved-base");
-  writeFileSync(output, "");
-  const result = await runStep(RESOLVE_STEP, {
-    cwd: fixture,
-    env: { ...localGitHub(), GITHUB_OUTPUT: output },
-    expressions: {
-      [PULL_REQUEST_BASE_EXPRESSION]: pullRequestBase,
-      "github.event.repository.default_branch": options.branch ?? DEFAULT_BRANCH,
-      "github.event_name": options.event,
-      "github.repository": BASE_REPOSITORY,
-    },
-  });
-  return { defaultBranchTip, output: readFileSync(output, "utf8"), pullRequestBase, result };
-}
-
-async function hasCommit(repository: string, commit: string): Promise<boolean> {
-  return (await runProcess(["git", "cat-file", "-e", `${commit}^{commit}`], { cwd: repository })).exitCode === 0;
-}
-
-function standInVerifier(source: string): string {
-  return [
-    "const report = {",
-    "  argv: process.argv.slice(2),",
-    "  cwd: process.cwd(),",
-    "  dotenv: process.env.PULL_REQUEST_DOTENV ?? null,",
-    '  preload: Reflect.get(globalThis, "PULL_REQUEST_PRELOAD") ?? null,',
-    `  source: ${JSON.stringify(source)},`,
-    "  trust: process.env.ARI_TRUST_CONFIG ?? null,",
-    "};",
-    `console.log(${JSON.stringify(VERIFIER_REPORT)} + JSON.stringify(report));`,
-    "process.exit(Number(process.env.VERIFIER_EXIT_CODE ?? 0));",
-    "",
-  ].join("\n");
-}
-
-function verifierReport(output: string): Record<string, unknown> {
-  const line = output.split("\n").find((entry) => entry.startsWith(VERIFIER_REPORT));
-  if (line === undefined) throw new Error(`No verifier report in the step's output: ${output}`);
-  return JSON.parse(line.slice(VERIFIER_REPORT.length));
-}
-
-async function preparedPullRequest(options: PullRequestOptions = {}): Promise<PreparedPullRequest> {
-  const checkout = await newRepository(join(fixture, "checkout"));
-  const runnerTemp = join(fixture, "runner-temp");
-  mkdirSync(runnerTemp);
-  const baseFiles = options.baseFiles ?? { "bunfig.toml": RELATIVE_PRELOAD };
-  const base = await commitFiles(checkout, { ...baseFiles, [VERIFIER_SOURCE]: standInVerifier("base") }, "base");
-  await commitFiles(
-    checkout,
-    {
-      ".env": "PULL_REQUEST_DOTENV=loaded\n",
-      "bunfig.toml": RELATIVE_PRELOAD,
-      "preload.ts": 'Reflect.set(globalThis, "PULL_REQUEST_PRELOAD", "ran");\n',
-      [VERIFIER_SOURCE]: standInVerifier("head"),
-    },
-    "head",
-  );
-  writeFileSync(
-    join(bin, "bun"),
-    [
-      "#!/bin/sh",
-      'if [ "$1" = "install" ]; then',
-      '  printf "%s %s\\n" "$(pwd -P)" "$*" >> "$BUN_INSTALLS"',
-      '  test "$(grep -c . "$BUN_INSTALLS")" -gt "$BUN_INSTALL_FAILURES"',
-      "  exit",
-      "fi",
-      'exec "$REAL_BUN" "$@"',
-      "",
-    ].join("\n"),
-  );
-  chmodSync(join(bin, "bun"), EXECUTABLE_MODE);
-  const context: StepContext = {
-    cwd: checkout,
-    env: {
-      BUN_INSTALL_FAILURES: "0",
-      BUN_INSTALLS: join(fixture, "installs"),
-      REAL_BUN: process.execPath,
-      RUNNER_TEMP: runnerTemp,
-    },
-    expressions: { [BASE_SHA_EXPRESSION]: base, "runner.temp": runnerTemp },
-  };
-  for (const step of options.steps ?? [EXTRACT_STEP, INSTALL_STEP]) {
-    const result = await runStep(step, context);
-    expect(result.exitCode, `${step}: ${result.stderr}`).toBe(0);
-  }
-  return { base, checkout, context, verifierDirectory: join(runnerTemp, VERIFIER_DIRECTORY) };
 }
 
 describe("repository release workflow", () => {
@@ -677,226 +444,6 @@ describe("repository CI workflow", () => {
     const jobs = Object.values(ciWorkflow.jobs).filter((job) => job.name === check);
     expect(jobs).toHaveLength(1);
     expect([undefined, PULL_REQUEST_OR_DISPATCH_CONDITION]).toContain(jobs[0]?.if);
-  });
-
-  describe("Ariadne Verify", () => {
-    test("runs on pull requests and dispatched runs, under the release check's condition", () => {
-      expect(ariVerify?.name).toBe("Ariadne Verify");
-      expect(ariVerify?.if).toBe(PULL_REQUEST_OR_DISPATCH_CONDITION);
-      expect(ciWorkflow.jobs["release-check"]?.if).toBe(PULL_REQUEST_OR_DISPATCH_CONDITION);
-      expect(ciWorkflow.permissions).toEqual({ contents: "read" });
-    });
-
-    test("resolves the base in the step just before it fetches the base commit", () => {
-      const resolve = findStep(ariVerifySteps, RESOLVE_STEP);
-      expect(resolve?.id).toBe("base");
-      expect(stepIndex(RESOLVE_STEP)).toBe(stepIndex(FETCH_STEP) - 1);
-      expect(resolve?.env).toEqual({
-        BASE_REPOSITORY: expression("github.repository"),
-        DEFAULT_BRANCH: expression("github.event.repository.default_branch"),
-        EVENT_NAME: expression("github.event_name"),
-        PULL_REQUEST_BASE_SHA: expression(PULL_REQUEST_BASE_EXPRESSION),
-      });
-      expect(JSON.stringify(resolve ?? null)).not.toMatch(/token|secret|credential|inputs\./i);
-    });
-
-    test.each([
-      { base: "pull request", event: "pull_request" },
-      { base: "default branch", event: "workflow_dispatch" },
-    ])("takes the $base's commit as the base on $event", async ({ event }) => {
-      const resolved = await resolveBase({ event });
-      expect(resolved.result.exitCode, resolved.result.stderr).toBe(0);
-      const expected = event === "pull_request" ? resolved.pullRequestBase : resolved.defaultBranchTip;
-      expect(resolved.output).toBe(`sha=${expected}\n`);
-    });
-
-    test.each([
-      { case: "a push", options: { event: "push" } },
-      { case: "a missing default branch", options: { branch: "trunk", event: "workflow_dispatch" } },
-      { case: "a pull request base that is no commit id", options: { event: "pull_request", pullRequestBase: "" } },
-      { case: "a two-line pull request base", options: { event: "pull_request", pullRequestBase: TWO_LINE_BASE } },
-    ])("fails with an annotation and no output on $case", async ({ options }) => {
-      const resolved = await resolveBase(options);
-      expect(resolved.result.exitCode).toBe(1);
-      expect(resolved.result.stdout).toContain(BASE_ERROR);
-      expect(resolved.output).toBe("");
-    });
-
-    test("runs on ubuntu-latest within a time limit, builds nothing and installs npm 11 as Linux Tests does", () => {
-      expect(ariVerify?.["runs-on"]).toBe("ubuntu-latest");
-      const timeout = ariVerify?.["timeout-minutes"];
-      expect(Number.isInteger(timeout) && Number(timeout) > 0).toBe(true);
-      const scripts = ariVerifySteps.map((step) => step.run ?? "").join("\n");
-      expect(ariVerifySteps.length).toBeGreaterThan(0);
-      expect(scripts).not.toMatch(/\bbuild\b|tools\/builder/);
-      const npm = findStep(ariVerifySteps, NPM_STEP);
-      expect(npm).toEqual(findStep(ciWorkflow.jobs["linux-test"]?.steps ?? [], NPM_STEP));
-      expect(stepIndex(NPM_STEP)).toBeGreaterThan(stepIndex("Setup workspace"));
-      expect(stepIndex(NPM_STEP)).toBeLessThan(stepIndex(VERIFY_STEP));
-      const others = ariVerifySteps.filter((step) => step !== npm).map((step) => step.run ?? "");
-      expect(others.join("\n")).not.toMatch(/\bnpm\b/);
-    });
-
-    test("checks out the head with full history and no stored credentials, at the commit the other jobs pin", () => {
-      const checkouts = ariVerifySteps.filter((step) => step.uses?.startsWith("actions/checkout@"));
-      expect(checkouts.map((step) => step.uses)).toEqual([pinnedCheckout]);
-      expect(String(checkouts[0]?.with?.["fetch-depth"])).toBe("0");
-      expect(String(checkouts[0]?.with?.["persist-credentials"])).toBe("false");
-      const setup = findStep(ariVerifySteps, "Setup workspace");
-      expect(setup?.uses).toBe(SETUP_ACTION);
-      expect(setup?.with?.["bun-version"]).toBe(expression("env.BUN_VERSION"));
-    });
-
-    test("uses only the checkout, the repository's own setup actions and the actions CI already used", () => {
-      const jobUses = new Set(ariVerifySteps.flatMap((step) => (step.uses ? [step.uses] : [])));
-      expect([...jobUses].sort()).toEqual([BLOOD_ACTION, SETUP_ACTION, pinnedCheckout].sort());
-      const workflowUses = Object.values(ciWorkflow.jobs)
-        .flatMap((job) => job.steps)
-        .flatMap((step) => (step.uses ? [step.uses.split("@")[0]] : []));
-      expect([...new Set(workflowUses)].sort()).toEqual(CI_ACTIONS);
-    });
-
-    test("installs one Blood, the workspace's, and fetches its dependencies before the base commit", () => {
-      const order = ["Setup workspace", "Install Blood", BLOOD_FETCH_STEP, FETCH_STEP];
-      expect(ariVerifySteps.map((step) => step.name ?? "").filter((name) => order.includes(name))).toEqual(order);
-      expect(ariVerifySteps.filter((step) => step.uses === BLOOD_ACTION)).toEqual([
-        { name: "Install Blood", uses: BLOOD_ACTION },
-      ]);
-      const fetch = findStep(ariVerifySteps, BLOOD_FETCH_STEP)?.run ?? "";
-      expect(fetch).toContain("for member in sisyphus ariadne; do");
-      expect(fetch).toContain('(cd "$member" && ~/.blood/bin/blood pkg fetch)');
-    });
-
-    test("hands the base commit to its scripts only through env, as the verifier's source and as --base", () => {
-      expect(ariVerifySteps.length).toBeGreaterThan(0);
-      for (const step of ariVerifySteps) expect(step.run ?? "", step.name).not.toContain(EXPRESSION_OPENING);
-      const places = scalarLeaves(ariVerify).filter(([, value]) => value.includes(BASE_SHA_EXPRESSION));
-      const expected = [FETCH_STEP, EXTRACT_STEP, VERIFY_STEP].map((name): [string, string] => [
-        `steps.${stepIndex(name)}.env.BASE_SHA`,
-        expression(BASE_SHA_EXPRESSION),
-      ]);
-      expect(places).toEqual(expected);
-      const prBase = scalarLeaves(ciWorkflow).filter(([, text]) => text.includes(PULL_REQUEST_BASE_EXPRESSION));
-      const resolvePath = `jobs.${ARI_VERIFY_JOB}.steps.${stepIndex(RESOLVE_STEP)}.env.PULL_REQUEST_BASE_SHA`;
-      expect(prBase.map(([path]) => path)).toEqual([resolvePath]);
-      expect(findStep(ariVerifySteps, EXTRACT_STEP)?.run).toContain('"$BASE_SHA"');
-      expect(findStep(ariVerifySteps, VERIFY_STEP)?.run?.trim()).toEndWith('verify --base "$BASE_SHA"');
-    });
-
-    test("fetches the base commit before it extracts and installs it, and verifies last", () => {
-      const order = [FETCH_STEP, EXTRACT_STEP, INSTALL_STEP, VERIFY_STEP];
-      const names = ariVerifySteps.map((step) => step.name ?? "");
-      expect(names.filter((name) => order.includes(name))).toEqual(order);
-      expect(names.at(-1)).toBe(VERIFY_STEP);
-      expect(stepIndex(FETCH_STEP)).toBeGreaterThan(stepIndex("Setup workspace"));
-    });
-
-    test("starts the verifier from the base commit's source, never from the checkout", () => {
-      const verify = findStep(ariVerifySteps, VERIFY_STEP);
-      expect(verify?.run).toContain(VERIFIER_START);
-      expect(verify?.["working-directory"]).toBeUndefined();
-      expect(findStep(ariVerifySteps, INSTALL_STEP)?.["working-directory"]).toBe(
-        `${expression("runner.temp")}/${VERIFIER_DIRECTORY}`,
-      );
-      for (const step of ariVerifySteps) {
-        const run = (step.run ?? "").replaceAll(`$RUNNER_TEMP/${VERIFIER_DIRECTORY}/packages/ariadne/`, "<base>/");
-        expect(run, step.name).not.toMatch(/packages\/ariadne\/(src|dist)\//);
-        expect(run, step.name).not.toMatch(/(^|[\s;&|(])(bun\s+(--bun\s+)?)?ari(\s|$)/m);
-        if (step.name !== NPM_STEP) expect(run, step.name).not.toContain("node_modules/.bin");
-      }
-    });
-
-    test("trusts the configuration on the verify step only, with no permissions, secrets or token", () => {
-      const places = scalarLeaves(ciWorkflow).filter(
-        ([path, value]) => path.split(".").includes("ARI_TRUST_CONFIG") || value.includes("ARI_TRUST_CONFIG"),
-      );
-      expect(places).toEqual([[`jobs.${ARI_VERIFY_JOB}.steps.${stepIndex(VERIFY_STEP)}.env.ARI_TRUST_CONFIG`, "1"]]);
-      expect(ariVerify?.permissions).toBeUndefined();
-      expect(JSON.stringify(ariVerify ?? null)).not.toMatch(/\bsecrets\.|github\.token/);
-    });
-
-    test("fetches the base commit anonymously from the base repository when origin is a fork that lacks it", async () => {
-      const fetch = findStep(ariVerifySteps, FETCH_STEP);
-      expect(fetch?.env?.BASE_REPOSITORY).toBe(expression("github.repository"));
-      expect(fetch?.run).toContain('"https://github.com/$BASE_REPOSITORY.git" "$BASE_SHA"');
-      expect(JSON.stringify(fetch ?? null)).not.toMatch(/origin|token|secret|credential/i);
-      const upstream = await newRepository(join(fixture, "github", `${BASE_REPOSITORY}.git`));
-      await commitFiles(upstream, { "README.md": "first\n" }, "first");
-      const fork = join(fixture, "fork");
-      await git(fixture, "clone", "-q", upstream, fork);
-      await commitFiles(fork, { "change.txt": "head\n" }, "head");
-      const base = await commitFiles(upstream, { "README.md": "base\n" }, "base");
-      const checkout = join(fixture, "checkout");
-      await git(fixture, "clone", "-q", fork, checkout);
-      expect(await hasCommit(checkout, base)).toBe(false);
-      const result = await runStep(FETCH_STEP, {
-        cwd: checkout,
-        env: localGitHub(),
-        expressions: { [BASE_SHA_EXPRESSION]: base, "github.repository": BASE_REPOSITORY },
-      });
-      expect(result.exitCode, result.stderr).toBe(0);
-      expect(await hasCommit(checkout, base)).toBe(true);
-      expect(await git(checkout, "remote", "get-url", "origin")).toBe(fork);
-    });
-
-    test("runs the base commit's verifier, installed frozen outside the clean checkout, free of either tree's bunfig", async () => {
-      const { base, checkout, context, verifierDirectory } = await preparedPullRequest();
-      expect(readFileSync(join(fixture, "installs"), "utf8")).toBe(
-        `${realpathSync(verifierDirectory)} install --frozen-lockfile\n`,
-      );
-      expect(await git(checkout, "status", "--porcelain", "--untracked-files=all")).toBe("");
-      const unguarded = await runProcess([process.execPath, join(verifierDirectory, VERIFIER_SOURCE)], {
-        cwd: checkout,
-      });
-      expect(verifierReport(unguarded.stdout)).toMatchObject({ dotenv: "loaded", preload: "ran", source: "base" });
-      const verify = await runStep(VERIFY_STEP, context);
-      expect(verify.exitCode, verify.stderr).toBe(0);
-      expect(verifierReport(verify.stdout)).toEqual({
-        argv: ["verify", "--base", base],
-        cwd: realpathSync(checkout),
-        dotenv: null,
-        preload: null,
-        source: "base",
-        trust: "1",
-      });
-      expect(await git(checkout, "status", "--porcelain", "--untracked-files=all")).toBe("");
-    });
-
-    test("runs the base commit's verifier when the base commit has no bunfig.toml", async () => {
-      const { base, context } = await preparedPullRequest({ baseFiles: {} });
-      const verify = await runStep(VERIFY_STEP, context);
-      expect(verify.exitCode, verify.stderr).toBe(0);
-      expect(verifierReport(verify.stdout)).toMatchObject({ argv: ["verify", "--base", base], source: "base" });
-    });
-
-    test.each([
-      { exitCode: 0, failures: 1 },
-      { exitCode: 1, failures: BASE_INSTALL_ATTEMPTS },
-    ])(
-      "retries a failed install of the base commit's dependencies ($failures failed attempts)",
-      async ({ exitCode, failures }) => {
-        const { context, verifierDirectory } = await preparedPullRequest({ steps: [EXTRACT_STEP] });
-        const install = await runStep(INSTALL_STEP, {
-          ...context,
-          env: { ...context.env, BUN_INSTALL_FAILURES: String(failures) },
-        });
-        expect(install.exitCode, install.stderr).toBe(exitCode);
-        const attempts = Math.min(failures + 1, BASE_INSTALL_ATTEMPTS);
-        expect(readFileSync(join(fixture, "installs"), "utf8")).toBe(
-          `${realpathSync(verifierDirectory)} install --frozen-lockfile\n`.repeat(attempts),
-        );
-      },
-    );
-
-    test.each([0, 1])("exits with the verifier's status %p and leaves its report in the log", async (exitCode) => {
-      const { context } = await preparedPullRequest();
-      const result = await runStep(VERIFY_STEP, {
-        ...context,
-        env: { ...context.env, VERIFIER_EXIT_CODE: String(exitCode) },
-      });
-      expect(result.exitCode).toBe(exitCode);
-      expect(verifierReport(result.stdout)).toMatchObject({ source: "base" });
-    });
   });
 });
 

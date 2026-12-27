@@ -38,13 +38,13 @@ priv struct RunStep {
 
 /// `reproducedTask`: `task` with the values that its history froze. When the contract is not the frozen one,
 /// the checks are those of the contract at the authority.
-priv fn reproduced_task(context: VerifyContext, history: TaskHistory, task: Task, contract_text: str) -> Task needs { Programs } fails { clikit.Fault } {
+priv fn reproduced_task(context: VerifyContext, history: TaskHistory, task: Task, contract_text: str) -> Task needs { Reading } fails { clikit.Fault } {
     let record = task.record.clone()
     record.base = history.frozen.base.clone()
     record.lock_hashes = history.frozen.lock_hashes.clone()
     let unchanged = history.frozen.contract_hash == .Some(hash_contract(contract_text))
     if !unchanged && history.authority is .Some(authority) {
-        if contract_at(context.root, authority.commit, task.contract.id, context.config)? is .Some(stored) && stored.contract is .Some(own) { return Task { contract: own.clone(), record } }
+        if known_contract_at(context.root, authority.commit, task.contract.id, context.config)? is .Some(stored) && stored.contract is .Some(own) { return Task { contract: own.clone(), record } }
         let bare = task.contract.clone()
         bare.checks = []
         bare.invariants = []
@@ -56,7 +56,7 @@ priv fn reproduced_task(context: VerifyContext, history: TaskHistory, task: Task
 }
 
 /// `plannedGate`: how to judge `recorded` again, or `.None` for a gate that `recompute_task` judges.
-priv fn planned_gate(mut context: VerifyContext, history: TaskHistory, task: Task, recorded: GateResult, basis: ScopeBasis, stage: str) -> Option<PlannedGate> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+priv fn planned_gate(mut context: VerifyContext, history: TaskHistory, task: Task, recorded: GateResult, basis: ScopeBasis, stage: str) -> Option<PlannedGate> needs { Reading, std.sys.Random } fails { clikit.Fault } {
     match recorded.gate {
         .Checks | .Invariants => {
             if recorded.checks.is_empty() { return .None }

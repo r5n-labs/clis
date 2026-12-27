@@ -1,0 +1,189 @@
+namespace ariadne
+
+/// The columns of a terminal whose size nobody knows.
+priv const USUAL_COLUMNS: u64 = 80
+
+priv fn asked_approve_flags(flags: std.json.Value) -> ApproveFlags {
+    ApproveFlags {
+        accept: flag_text(flags, "accept"),
+        answer: flag_text(flags, "answer"),
+        config: is_on(flags, "config"),
+        contract: is_on(flags, "contract"),
+        onto: flag_text(flags, "onto"),
+        reason: flag_text(flags, "reason"),
+        revoke: is_on(flags, "revoke"),
+        yes: is_on(flags, "yes"),
+    }
+}
+
+priv fn asked_propose_flags(flags: std.json.Value) -> ProposeFlags {
+    ProposeFlags { answer: flag_text(flags, "answer"), contract: is_on(flags, "contract"), onto: flag_text(flags, "onto"), reason: flag_text(flags, "reason"), withdraw: is_on(flags, "withdraw") }
+}
+
+/// Runs the command line `words`, without the name of the program.
+priv fn run_deciding_words(words: [str], json: bool) -> clikit.Outcome needs { Deciding } fails { clikit.Fault } {
+    let rest = words[1..].to_vec()
+    match words[0] {
+        "approve" => {
+            let (flags, operands) = command_words(approve_command(), rest)?
+            run_approve(asked_approve_flags(flags), operand_at(operands, 0), json)?
+        },
+        "propose" => {
+            let (flags, operands) = command_words(propose_command(), rest)?
+            run_propose(asked_propose_flags(flags), operand_at(operands, 0))?
+        },
+        _ => fail plain_fault("No command ${words[0]}"),
+    }
+}
+
+/// The codes that the inbox of `root` has now, each with the kind and the subject that it stands for.
+priv fn code_names(root: str) -> Vec<(str, str)> needs { Store, clikit.Sys } {
+    let out: Vec<(str, str)> = []
+    let .Ok(inbox) = (try collect_inbox(root)) else { return out }
+    for candidate in inbox.candidates {
+        let item = item_of(candidate)
+        if item.code is .Some(code) { out.push((code.clone(), "<${name_of(ITEM_KINDS, item.kind)} ${item.task.clone() ?? item.worktree}>")) }
+    }
+    out
+}
+
+/// The main working tree of the story that runs in `root`.
+priv fn story_root(root: str) -> str {
+    root.split("$OTHER_WORKTREES/")[0].clone()
+}
+
+/// `words` with the present codes in place of their names. `<root>` stands for the main working tree, `<long 12>` for
+/// a word of twelve letters, and a middle dot for nothing: it keeps a made secret from standing here in one piece.
+priv fn with_codes(words: [std.json.Value], names: [(str, str)], root: str) -> Vec<str> {
+    let main = story_root(root)
+    let out: Vec<str> = []
+    for word in words {
+        let text = (word.as_str() ?? "").replace("<root>", main).replace("\u{b7}", "")
+        if text.starts_with("<long ") { text = "a".repeat(std.num.parse_u64(text.replace("<long ", "").replace(">", "")) ?? 0) }
+        for (code, name) in names { text = text.replace(name, code) }
+        out.push(text)
+    }
+    out
+}
+
+/// What is left of `err` when it holds a path below the home of the story: a screen breaks a long path, and all lines
+/// beside it, where its length asks for it, so only the characters are compared.
+priv fn without_breaks(err: str, root: str) -> str {
+    let bare = ""
+    for c in err.chars() { if !is_js_space(c) { bare.push_scalar(c) } }
+    if bare.contains(std.path.parent(story_root(root)) ?? root) { bare } else { err.clone() }
+}
+
+/// `text` without its colours, which TypeScript does not use when it was loaded away from a terminal.
+priv fn unpainted(text: str) -> str {
+    let out = ""
+    for (_, part) in painted(text) { out.push(part) }
+    out
+}
+
+/// The reasons that the dialog of the stand-in has shown since the last step.
+priv fn reasons_said() -> Vec<std.json.Value> needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let out: Vec<std.json.Value> = []
+    let .Some(path) = std.sys.Env.var(STAND_IN_REASONS) else { return out }
+    if !exists_at(path) { return out }
+    for line in js_trimmed_end(read_file(path)?).split("\n") { out.push(parse_js(line) ?? .Null) }
+    std.sys.Fs.remove(path) ?? ()
+    out
+}
+
+/// What a caller sees of the command line `args[1..]` in `root`: the exit code, what stands on the standard streams or
+/// the failure that JSON mode writes, the reasons of the dialog and what a person at a terminal saw. A person answers
+/// when `args[0]` says so.
+priv fn decided_answer(root: str, args: [std.json.Value]) -> std.json.Value needs { Workflow } fails { clikit.Fault } {
+    let names = code_names(root)
+    let words = with_codes(args[1..], names, root)
+    let json = words.contains(JSON_FLAG)
+    let is_terminal = args[0].get_view("tty") is .Some(.Bool(true))
+    let columns: u64 = if args[0].get_view("columns") is .Some(own) { own.as_u64() ?? SEAT_COLUMNS } else if is_terminal { SEAT_COLUMNS } else { USUAL_COLUMNS }
+    let script: Vec<str> = []
+    for answer in members_of(args[0], "answers") { script.push(compact_json(answer)) }
+    let owners: Map<str, u32> = Map.new()
+    let members: Vec<(str, std.json.Value)> = []
+    provide { std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.set_tty(is_terminal)
+        provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), Progress.Quiet, Presence.StandIn, ScriptedSeat(script, root, columns) } {
+            let ran = if json || !is_terminal { provide { JsonConsole } { try run_deciding_words(words, json) } } else { try run_deciding_words(words, json) }
+            let seen = clikit.captured(0)
+            let err = ("err", clikit.str_json(without_breaks(unpainted(seen.err), root)))
+            match ran {
+                .Ok(outcome) => {
+                    let out = if json { clikit.pretty(outcome.doc) } else { "${unpainted(outcome.text)}\n" }
+                    members.append_move([("code", count_json(outcome.code.to_u64())), err, ("out", clikit.str_json("${seen.out}$out"))])
+                },
+                .Err(f) => {
+                    if is_interruption(f) || (f.tag == ERROR_TAG && f.message.starts_with("No ")) { fail f.clone() }
+                    members.push(("code", count_json(f.code.to_u64())))
+                    if json {
+                        members.append_move([err, ("failure", js_object([
+                            ("_tag", clikit.str_json(f.tag)), ("message", clikit.str_json(f.message)), ("hint", clikit.str_json(f.hint)), ("exitCode", count_json(f.code.to_u64())), ("causes", texts_json(f.causes)),
+                        ]))])
+                    } else {
+                        if f.code == 0 { members.push(err) }
+                        members.push(("out", clikit.str_json(seen.out)))
+                    }
+                },
+            }
+            if args[0].get_view("answers").is_some() {
+                let shown: Vec<std.json.Value> = []
+                for line in SeatControl.lines() { shown.push(parse_js(line) ?? .Null) }
+                if ran is .Err(f) && f.code != 0 && !json {
+                    shown.push(js_object([("say", clikit.str_json("warning: ${f.message}"))]))
+                    if !f.hint.is_empty() { shown.push(js_object([("say", clikit.str_json("hint: ${f.hint}"))])) }
+                }
+                members.push(("seen", js_list(shown)))
+            }
+        }
+    }
+    let said = reasons_said()?
+    if !said.is_empty() { members.push(("reasons", js_list(said))) }
+    let told = compact_json(js_object(members))
+    for (code, name) in names { told = told.replace(code, name) }
+    for (code, name) in code_names(root) { told = told.replace(code, name) }
+    parse_js(told) ?? .Null
+}
+
+/// The texts whose digest a security key would sign for the command line `words`.
+priv fn pictured_texts(root: str, words: [str]) -> Vec<str> needs { Deciding } fails { clikit.Fault } {
+    let (flags, operands) = command_words(approve_command(), words[1..].to_vec())?
+    let mode = approve_mode(asked_approve_flags(flags), operand_at(operands, 0))?
+    let choices: Vec<Choice> = match mode {
+        .Accept { codes } => {
+            let picked: Vec<Choice> = []
+            for candidate in candidates_with(collect_inbox(root)?.candidates, codes)? { picked.push(chosen(candidate, .None)) }
+            in_recording_order(picked)
+        },
+        .Revoke => return [revoke_text(trust_key(root))],
+        .Stage { task } => [.Task(choice_of(root, PendingDecision { id: task.clone(), verdict: .Stage { by: named_approver(root)? } })?)],
+        .Answer { task, text } => [.Task(choice_of(root, PendingDecision { id: task.clone(), verdict: .Answer { text: text.clone() } })?)],
+        .Contract { task, reason, onto } => [.Task(choice_of(root, PendingDecision { id: task.clone(), verdict: .Contract { reason: reason.clone(), onto: onto.clone() } })?)],
+        _ => return [],
+    }
+    [decisions_text(choices)]
+}
+
+/// The exit code of the command line `words` in JSON mode, and its failure.
+priv fn usage_answer(words: [str]) -> std.json.Value needs { Deciding } {
+    match (try run_deciding_words(words, true)) {
+        .Ok(outcome) => js_list([count_json(outcome.code.to_u64())]),
+        .Err(f) => js_list([count_json(f.code.to_u64()), clikit.str_json(f.tag), clikit.str_json(f.message), clikit.str_json(f.hint)]),
+    }
+}
+
+/// What Blood gives for the step `name` of the query `tasks` that runs one of the two commands in `root`.
+priv fn deciding_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Workflow } fails { clikit.Fault } {
+    if name == "ari" { return .Some(decided_answer(root, args)?) }
+    let owners: Map<str, u32> = Map.new()
+    provide { std.sys.Stdio.Capture } {
+        provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), Progress.Quiet, Presence.StandIn, JsonConsole } {
+            if name == "pictured" { return .Some(texts_json(pictured_texts(root, with_codes(args, code_names(root), root))?)) }
+            let out: Vec<std.json.Value> = []
+            for line in args { out.push(usage_answer(texts_of(line))) }
+            .Some(js_list(out))
+        }
+    }
+}
