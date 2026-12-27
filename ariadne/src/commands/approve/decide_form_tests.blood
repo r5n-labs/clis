@@ -24,6 +24,7 @@ priv const PICKED_STORY: str = r#"
 ["ari",{"tty":true,"answers":[2," ","",null]},"approve"]
 ["ari",{"tty":true,"answers":[3,"  ","Wider "," This \u202eone and more "]},"approve"]
 ["ari",{"tty":true,"answers":[]},"approve"]
+["ari",{"tty":true,"answers":[2," This \u202eone and more "]},"approve"]
 "#
 
 /// A stage goes only with the changed contract that it waits for, and what cannot be decided is told first.
@@ -41,6 +42,10 @@ priv const FORM_ORDER_STORY: str = r#"
 ["ari",{"tty":true,"answers":[3]},"approve","--json"]
 ["sh","sed -i.bak 's/\"historyLength\": /\"historyLength\": 9/' .git/ari/proposals/plan-it.contract.json; rm .git/ari/proposals/plan-it.contract.json.bak"]
 ["ari",{"tty":true,"answers":[]},"approve"]
+["begun","Open it","open-it",{}]
+["contract","open-it",{"scope":["src/**","docs/**"]}]
+["ari",{"tty":true,"answers":[null]},"approve"]
+["ari",{"tty":true,"answers":["Wider"]},"approve"]
 ["at","2026-01-05T10:20:00.000Z"]
 ["begun","Answer it","answer-it",{}]
 ["blockTask","answer-it","Which format?",false]
@@ -48,7 +53,28 @@ priv const FORM_ORDER_STORY: str = r#"
 ["ari",{"tty":true,"answers":[]},"approve"]
 ["ari",{"tty":true,"answers":[]},"approve"]
 ["ari",{},"propose","plan-it","--withdraw"]
-["ari",{"tty":true,"answers":[3,"For the docs"]},"approve"]
+["blockTask","answer-it","Should the report of the tool be written as Markdown or plain text?!",false]
+["ari",{"tty":true,"answers":[3]},"approve"]
+["ari",{"tty":true,"answers":[5,"For the docs"]},"approve"]
+"#
+
+/// A file among the proposals that is none, with a name that hides something, is told with the list and with a
+/// decision by its code.
+priv const WARNED_STORY: str = r#"
+["put",".git/ari/proposals/odd\u202e.answer.json","{}"]
+["ari",{},"approve"]
+["ari",{"tty":true,"answers":[]},"approve"]
+["ari",{},"approve","--accept","<answer first-part>"]
+"#
+
+/// A task is done on the default branch while it still waits for an answer here.
+priv const SETTLED_STORY: str = r#"
+["begun","Ask first","ask-first",{}]
+["blockTask","ask-first","Which format?",false]
+["ari",{},"propose","ask-first","--answer","Plain"]
+["sh","cp .ari/tasks/ask-first.json .git/kept.json; sed 's/\"status\": \"blocked\"/\"status\": \"done\"/' .git/kept.json >.ari/tasks/ask-first.json; git add .ari; git commit -qm closed; git update-ref refs/remotes/origin/main HEAD; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main; mv .git/kept.json .ari/tasks/ask-first.json"]
+["ari",{},"approve"]
+["ari",{},"approve","--accept","<answer ask-first>"]
 "#
 
 /// A task of another working tree is decided there, and the screen names that tree.
@@ -115,10 +141,28 @@ priv fn compare_stories(name: str, prefix: str, stories: [(str, Vec<str>)]) need
 
 @timeout(ms: 1200000)
 test "decide: a person who picks from the list sees, types and records what they do in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, Progress.Quiet, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_stories("decide-form", "ariadne-form", [("picked", [TWO_ANSWERS, PICKED_STORY]), ("ordered", [FORM_ORDER_STORY])])? } } }
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, Progress.Quiet, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_stories("decide-form", "ariadne-form", [("picked", [TWO_ANSWERS, PICKED_STORY]), ("ordered", [FORM_ORDER_STORY]), ("warned", [TWO_ANSWERS, WARNED_STORY])])? } } }
 }
 
 @timeout(ms: 1200000)
 test "decide: what another working tree holds is decided there, as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, Progress.Quiet, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_stories("decide-elsewhere", "ariadne-elsewhere", [("holder", [DECIDED_ELSEWHERE_STORY]), ("trees", [TWO_TRUSTS_STORY])])? } } }
+}
+
+test "decide: a question that the default branch has settled is not listed, but its code still answers it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, Progress.Quiet, clikit.Console.Live, std.os.Libc } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-settled")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            let lines = task_lines(root, batch_steps([], [SETTLED_STORY])?)?
+            assert !lines.any({ line => line.starts_with("refused") })
+            assert lines.any({ line => line.contains("Nothing waits for a person.") })
+            assert lines.any({ line => line.contains("Answer recorded") })
+            assert read_task_record(root, "ask-first")?.status is .Active
+        }
+    }
 }
