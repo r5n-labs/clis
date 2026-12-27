@@ -3,7 +3,7 @@ namespace ariadne
 priv const RECORDED_LOCAL_STEPS: u64 = 80
 priv const LIVE_LOCAL_STEPS: u64 = 4000
 priv const ENTRY_HEAD: str = "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n"
-priv const LOCAL_NAMES: [str; 14] = ["0123456789ab.md", "0123456789ab-2.md", "0123456789ab-10.md", "0123456789AB.md", "0123456789a.md", "0123456789abc.md", "0123456789ab-.md", "0123456789ab-2a.md", "0123456789ab.md.md", "0123456789ab.txt", "x.md", ".md", "local:0123456789ab.md", "ffffffffffff.md"]
+priv const LOCAL_NAMES: [str; 14] = ["0123456789ab.md", "0123456789ab-2.md", "0123456789ab-10.md", "ABCDEFABCDEF.md", "0123456789a.md", "0123456789abc.md", "0123456789ab-.md", "0123456789ab-2a.md", "0123456789ab.md.md", "0123456789ab.txt", "x.md", ".md", "local:0123456789ab.md", "ffffffffffff.md"]
 priv const LOCAL_TEXTS: [str; 10] = [
     "The VPN gateway for staging answers on gate.example.corp.", "  Text with space around \n", "Ünïcode ✨ 🎉", "", "a\r\nb", "Again.", "---", "Two\n\nparagraphs.", "\u{feff}Marked", "The build cache answers on cache9.corp.internal.",
 ]

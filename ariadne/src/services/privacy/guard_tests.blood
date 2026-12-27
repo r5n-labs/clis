@@ -100,7 +100,7 @@ priv fn changes_story() -> Vec<std.json.Value> {
     let story: Vec<std.json.Value> = [
         changed_since("base", everything, []),
         told(["put", "AGENTS.md", "# Rules\n\n- $SUITE_RULE\n"]), knowledge_file("changelog", "Write the changelog entry before you tag a release of any package."), told(["put", ".ari/knowledge/deep/x.md", "$VAULT_NOTE\n"]), told(["put", "src/app.txt", "$KEYS_NOTE\n"]),
-        told(["sh", "$COMMIT_ALL; git tag -f base"]), told(["committedTexts", "HEAD"]), told(["committedTexts", "nowhere"]), told(["committedTexts", "--help"]),
+        told(["sh", "$COMMIT_ALL; git tag -f base"]), told(["committedTexts", "HEAD"]), told(["committedTexts", "nowhere"]),
         local_file("0123456789b3", SUITE_NOTE, "active"), local_file("0123456789b4", "Remember to write the changelog entry before you tag a release of any package, as agreed.", "active"), local_file("0123456789ab", STAGING_NOTE, "active"),
         local_file("0123456789ad", VAULT_NOTE, "active"), local_file("0123456789ae", KEYS_NOTE, "active"),
         refusal_of(SUITE_RULE, "The entry"), refusal_of("Always write the changelog entry before you tag a release of any package.", "The entry"), refusal_of(VAULT_NOTE, "The entry"), refusal_of(KEYS_NOTE, "The entry"),

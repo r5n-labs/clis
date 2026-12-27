@@ -56,6 +56,7 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | When ari may not look into the directory of the local entries, or into that of the active task and its record, there are none | a failure: `EACCES: permission denied, stat '<path>'` | the guard would take every text for clean, or excuse a copy that was committed during the task |
 | A changed design, contract or knowledge entry whose name is not UTF-8 is not searched | refused: `<path> cannot be searched for private data, because its name is not UTF-8` | ari cannot open it by the name that git gives, and would commit it unread |
 | A symbolic link whose target is not UTF-8 is searched with U+FFFD in its place | a failure that names the link | what is committed is not what was searched |
+| A `base` in the record of a task that starts with `-` is an option of `git ls-tree`: with `--help` the guard fails or finds nothing, depending on the version of git | git never gets it. It counts as a commit that does not exist, so nothing is excused | the record is a committed file, and nothing in it may choose what a git command does |
 | A search never gives up, so there is no such refusal | the refusal starts with the place of the text: `The note: The search for secrets and private data gave up on line 2, ..` | the author has to find it |
 
 ## Knowledge and context

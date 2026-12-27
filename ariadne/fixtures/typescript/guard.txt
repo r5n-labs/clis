@@ -472,9 +472,6 @@ git <cat-file> <--batch> |
 ["committedTexts","nowhere"]
 ok {"paths":[],"texts":[]}
 git <ls-tree> <-r> <-z> <nowhere> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
-["committedTexts","--help"]
-refused Error "git ls-tree -r -z --help -- .ari/knowledge/ AGENTS.md CLAUDE.md failed in <root> with exit code 129: usage: git ls-tree [<options>] <tree-ish> [<path>...]\n\n    -d                    only show trees\n    -r                    recurse into subtrees\n    -t                    show trees when recursing\n    -z                    terminate entries with NUL byte\n    -l, --long            include object size\n    --name-only           list only filenames\n    --name-status         list only filenames\n    --object-only         list only objects\n    --[no-]full-name      use full path names\n    --[no-]full-tree      list entire tree; not just current directory (implies --full-name)\n    --format <format>     format to use for the output\n    --[no-]abbrev[=<n>]   use <n> digits to display object names" | ""
-git <ls-tree> <-r> <-z> <--help> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
 ["put",".git/ari/local/knowledge/0123456789b3.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nRemember to run the whole test suite before you push any change to the main branch, as agreed.\n"]
 ok nothing
 ["put",".git/ari/local/knowledge/0123456789b4.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nRemember to write the changelog entry before you tag a release of any package, as agreed.\n"]
