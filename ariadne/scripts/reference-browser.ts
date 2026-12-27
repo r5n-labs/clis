@@ -44,9 +44,10 @@ class Seat {
     this.lines.push({ say: line });
   }
 
+  /** A warning of one line leaves its advice to the line after it. */
   warn(line: string): void {
     this.say(`warning: ${line}`);
-    this.#warned = true;
+    this.#warned = !line.includes("\n");
   }
 
   inform(line: string): void {
@@ -97,13 +98,23 @@ const wanted = (label: string, index: number, answer: number | string): boolean 
   typeof answer === "number" ? ((answer >> index) & 1) === 1 : answer.split(",").includes(label);
 
 type Said = (...words: string[]) => unknown;
-type Prompts = Record<string, unknown> & { intro: Said; log: Record<string, Said>; note: Said; outro: Said };
+type Prompts = Record<string, unknown> & {
+  cancel: Said;
+  intro: Said;
+  log: Record<string, Said>;
+  note: Said;
+  outro: Said;
+};
+
+/** Whether cli-core says something about a command that has failed, for which it names the stream. */
+const isFailure = ([, options]: readonly unknown[]): boolean =>
+  typeof options === "object" && options !== null && "output" in options;
 
 /** `said` while a person sits at the terminal, and otherwise what the function of clack `usual` does. */
 const spoken =
   (usual: Said | undefined, said: (person: Seat, ...words: string[]) => void): Said =>
   (...words) =>
-    seat === null ? usual?.(...words) : said(seat, ...words);
+    seat === null || isFailure(words) ? usual?.(...words) : said(seat, ...words);
 
 function seated(): Seat {
   if (seat === null) throw new Error("Nobody sits at the terminal of this step");
@@ -123,9 +134,11 @@ function scripted(original: Prompts): Record<string, unknown> {
       const at = pickedAt(asked.choices, seated().ask(asked));
       return at === null ? cancelled : at === 0;
     },
+    cancel: spoken(original.cancel, (person, line) => person.say(line ?? "")),
     intro: spoken(original.intro, (person, title) => person.say(title ?? "")),
     log: {
       ...original.log,
+      error: spoken(original.log.error, (person, line) => person.say(`error: ${line}`)),
       info: spoken(original.log.info, (person, line) => person.inform(line ?? "")),
       success: spoken(original.log.success, (person, line) => person.say(line ?? "")),
       warn: spoken(original.log.warn, (person, line) => person.warn(line ?? "")),
@@ -158,6 +171,19 @@ export async function takeQuestions(): Promise<void> {
   const prompts = Bun.resolveSync("@clack/prompts", join(checkout, "packages/core"));
   const original = { ...(await import(prompts)) };
   mock.module(prompts, () => scripted(original));
+}
+
+/** Shows a person only how each step of the spinner of cli-core ended, because a recording has no moving signs. */
+export function takeSpinner(): void {
+  mock.module(join(checkout, "packages/core/src/spinner.ts"), () => ({
+    createSpinner: () => ({
+      clear: () => undefined,
+      error: (line: string) => seated().say(line),
+      start: () => undefined,
+      stop: (line: string) => seated().say(line),
+    }),
+    failRunningSpinners: () => undefined,
+  }));
 }
 
 /** Runs `run` for a person at a terminal who gives the answers `script`, and returns what they saw. */

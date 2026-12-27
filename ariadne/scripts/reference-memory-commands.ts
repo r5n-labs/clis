@@ -51,6 +51,16 @@ export async function told(run: () => Promise<number>): Promise<Told> {
   }
 }
 
+/** What the help tells of `command`. */
+export async function described(command: { name: string }): Promise<string> {
+  const { describeCommand } = await import(join(checkout, "packages/core/src/cli/describe.ts"));
+  const { stableStringify } = await loadSource("domain/json.ts");
+  const { commands, options, passthrough, path, ...shown }: Described = describeCommand(command, command.name);
+  const isPlain = options.every((option) => option.default === undefined || option.default === false);
+  if (passthrough || commands.length > 0 || !isPlain) throw new Error(`${path} has parts that the query leaves out`);
+  return JSON.stringify(JSON.parse(stableStringify({ ...shown, options })));
+}
+
 export async function memoryCommandActs(root: string): Promise<Record<string, Act>> {
   const { defineCli } = await import(join(checkout, "packages/core/index.ts"));
   const { context, memory, note } = (await loadSource("commands/memory/index.ts")).memoryCommands;
@@ -94,17 +104,8 @@ export const memoryCommandQueries: Record<string, Query> = {
     return stepsQuery({ acts: memoryCommandActs, named: importNames, places: PLACES, sorted: true })();
   },
   "memory-documents": async () => {
-    const { describeCommand } = await import(join(checkout, "packages/core/src/cli/describe.ts"));
-    const { stableStringify } = await loadSource("domain/json.ts");
     const { context, memory, note } = (await loadSource("commands/memory/index.ts")).memoryCommands;
-    const described = ({ commands, options, passthrough, path, ...shown }: Described): string => {
-      const isPlain = options.every((option) => option.default === undefined || option.default === false);
-      if (passthrough || commands.length > 0 || !isPlain)
-        throw new Error(`${path} has parts that the query leaves out`);
-      const flags = options.map(({ default: _, ...option }) => option);
-      return JSON.stringify(JSON.parse(stableStringify({ ...shown, options: flags })));
-    };
-    return [note, context, memory].map((command) => described(describeCommand(command, command.name))).join("\n");
+    return (await Promise.all([note, context, memory].map(described))).join("\n");
   },
   "memory-requests": async () => {
     const { memoryRequest } = await loadSource("commands/memory/memory-modes.ts");

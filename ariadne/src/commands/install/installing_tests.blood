@@ -1,0 +1,647 @@
+namespace ariadne
+
+/// What a story of an installation needs, on a terminal that only a scripted person uses.
+priv bundle StoryPlaces = { TrustStore, Store, UserPlaces, clikit.Console, std.sys.Stdio }
+
+/// The programs of most stories: two agents that ari starts, one that it only has hooks for, and ari itself.
+priv const INSTALLED_AGENTS: [(str, u64); 4] = [("claude", 0), ("codex", 1), ("gemini", 0), ("ari", 0)]
+
+/// A project from nothing to everything, with the plan before each step.
+priv const WHOLE_STORY: str = r##"
+["shell","git init -q"]
+["ari","--dry-run"]
+["ari","--check"]
+["ari"]
+["ari","--json"]
+["ari","--agent","claude","--hooks","--dry-run","--json"]
+["ari","--agent","claude","--hooks"]
+["ari","--git-hooks"]
+["ari","--yes","--check"]
+["ari","--yes","--json"]
+["ari","--yes"]
+["ari","--yes","--check"]
+["ari","--agent","claude,codex","--hooks","--task-agent","claude","--review-agent","codex","--review-model","gpt-5.5"]
+["ari","--task-agent","claude","--task-model","opus","--review-agent","claude","--json","--agent","claude","--hooks"]
+["ari","--run-setup","bun install --frozen-lockfile","--yes"]
+["ari","--run-setup","sh -c 'make a && make b'"]
+["ari","--pack","tdd"]
+["ari","--pack","bdd","--check"]
+"##
+
+/// Command lines that ari refuses, and those that find something in their way.
+priv const REFUSED_STORY: str = r##"
+["shell","git init -q"]
+["ari","--hooks"]
+["ari","--agent","claude"]
+["ari","--agent","claude","--git-hooks","--dry-run"]
+["ari","--agent","none","--hooks","--json"]
+["ari","--agent",",","--hooks"]
+["ari","--pack",""]
+["ari","--pack","none"]
+["ari","--task-agent","claude"]
+["ari","--review-agent","claude","--json"]
+["ari","--task-model","opus"]
+["ari","--review-model","opus"]
+["ari","--task-agent"," ","--review-agent","codex"]
+["ari","--task-agent","claude","--review-agent","codex","--task-model","-x"]
+["ari","--task-agent","nobody","--review-agent","codex","--hooks","--agent","claude"]
+["ari","--run-setup","a | b"]
+["ari","--run-setup",""]
+["ari","--scope","nowhere"]
+["ari","--signing","--yes"]
+["ari","--signing"]
+["ari","--signing","--json"]
+["put","files/project/.ari/config.json","{\"pack\":7}"]
+["ari"]
+["ari","--yes"]
+["ari","--agent","claude","--hooks","--task-agent","claude","--review-agent","codex","--json"]
+["put","files/project/.ari/config.json","{}"]
+["put","files/project/.claude/settings.json","{"]
+["ari","--yes"]
+["ari","--yes","--check"]
+["ari","--agent","claude","--hooks"]
+["remove","files/project/.claude/settings.json"]
+["put","files/project/.claude/settings.json","{\"autoMemoryEnabled\":true,\"hooks\":{\"Stop\":[]}}"]
+["put","files/project/lefthook.yml","pre-commit: {}\n"]
+["ari","--yes"]
+["ari","--git-hooks","--json"]
+["shell","rm -rf .git"]
+["ari"]
+["ari","--signing","--dry-run","--json"]
+"##
+
+/// A project whose files people wrote: agents of their own, a file behind a link, rights and a damaged block.
+priv const HANDMADE_STORY: str = r##"
+["shell","git init -q"]
+["put","files/project/docs/rules.md","# Rules"]
+["link","files/project/AGENTS.md","docs/rules.md"]
+["put","files/project/.ari/config.json","{ \"pack\": \"tdd\",\n   \"context\": {\"budget\": 2000}\n}"]
+["chmod","files/project/.ari/config.json","600"]
+["chmod","files/project/docs/rules.md","600"]
+["ari","--pack","bdd"]
+["ari","--agent","claude","--hooks","--task-agent","opencode","--review-agent","claude","--dry-run","--json"]
+["ari","--agent","claude","--hooks","--task-agent","opencode","--review-agent","claude"]
+["ari","--agent","claude","--hooks","--task-agent","claude","--review-agent","opencode"]
+["ari","--agent","claude","--hooks","--task-agent","claude","--review-agent","opencode","--dry-run","--json"]
+["put","files/project/.ari/config.json","{\"agents\":{\"opencode\":{\"command\":[\"opencode\",\"run\"],\"reviewCommand\":[\"opencode\",\"look\"],\"roles\":[\"task\",\"review\"]}}}"]
+["ari","--agent","claude","--hooks","--task-agent","claude","--review-agent","opencode","--json"]
+["ari","--task-agent","claude","--review-agent","opencode","--review-model","big","--yes"]
+["put","files/project/docs/rules.md","<!-- ari:end -->\nrules\n<!-- ari:begin -->\n"]
+["ari"]
+["ari","--yes","--check"]
+["remove","files/project/AGENTS.md"]
+["put","files/project/AGENTS.md","```bun test``` runs.\n\n<!-- ari:begin -->\nstale\n<!-- ari:end -->\n\nThe end"]
+["ari"]
+["put","files/project/.claude/settings.json","{\"permissions\": {\"allow\": []},\n\t\"hooks\": {\"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"echo\"}]}]}}"]
+["ari","--agent","claude","--hooks","--json"]
+"##
+
+/// A configuration that ari changes, with the trust of a person and without it, and an unattended run that asks for it.
+priv const TRUSTED_STORY: str = r##"
+["shell","git init -q"]
+["put","files/project/.ari/config.json","{\"run\":{\"setup\":[[\"make\",\"all\"]]}}"]
+["ari","--agent","claude,codex","--hooks","--task-agent","claude","--review-agent","codex"]
+["trust"]
+["trust"]
+["ari","--task-model","opus","--task-agent","claude","--review-agent","codex","--yes","--json"]
+["trust"]
+["ari","--run-setup","make all"]
+["trust"]
+["ari","--run-setup","make 'every thing'","--check"]
+["ari","--run-setup","make 'every thing'"]
+["trust"]
+["run-ari","--run-setup","make all"]
+["run-ari","--run-setup","make all","--dry-run"]
+["run-ari","--run-setup","make all","--check","--json"]
+["run-ari","--run-setup","make all","--agent","nobody","--hooks"]
+["run-person",[],"--run-setup","make all"]
+["run-ari","--agent","claude","--hooks","--json"]
+["run-ari","--yes"]
+["run-ari","--signing"]
+["person",[1,3,"No","Yes"],"--run-setup","make some"]
+["trust"]
+["put","files/project/.ari/config.json","{\"run\":{\"setup\":[[\"make\",\"all\"]]}"]
+["ari","--run-setup","make all"]
+["put","files/project/.ari/config.json","{\"run\":{\"setup\":[[\"make\",\"all\"]]},\"checkTimeoutSeconds\":-1}"]
+["ari","--run-setup","make all","--yes"]
+"##
+
+/// A person who lets ari ask for signatures, after the reasons for which it cannot.
+priv const SIGNING_STORY: str = r##"
+["shell","git init -q"]
+["ari","--signing","--dry-run"]
+["shell","mkdir ../keys; echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person' >../keys/person.pub; echo 'the private half' >../keys/person; git config gpg.format ssh; git config user.signingkey \"$(cd ../keys; pwd)/person\""]
+["ari","--signing","--dry-run","--json"]
+["person",["tdd",1,1,"No","No"]]
+["put","files/bin/ssh-keygen","#!/bin/sh\nexit 1\n"]
+["chmod","files/bin/ssh-keygen","755"]
+["ari","--signing"]
+["ari","--signing","--json"]
+["ari","--signing","--yes"]
+["ari","--signing","--dry-run"]
+["ari","--signing","--check"]
+["ari","--signing","--agent","claude","--hooks","--check","--json"]
+["ari","--yes","--dry-run"]
+["run-ari","--signing","--dry-run"]
+["run-ari","--signing","--agent","nobody"]
+["run-person",[],"--signing"]
+["person",[null],"--signing"]
+["person",["No"],"--signing"]
+["person",["tdd",1,1,"No",null]]
+["person",["tdd",1,1,"No","No","No"]]
+["person",["tdd",1,1,"No","Yes","No"]]
+["person",["tdd",1,1,"No","No"],"--no-signing"]
+["run-person",["tdd",1,1,"No","No"]]
+["person",[],"--signing","--yes"]
+["person",[],"--signing","--dry-run"]
+["person",["tdd",1,1,"No","Yes","Yes"]]
+["person",[],"--signing"]
+["person",[]]
+["ari","--signing","--check"]
+["ari","--signing","--check","--json"]
+["put","files/project/.ari/allowed_signers","ari@example.test namespaces=\"git\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n# the end"]
+["person",["No"],"--signing"]
+["person",["Yes"],"--signing"]
+["put","files/project/.ari/allowed_signers","ari@example.test valid-before=\"20200101\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+["person",["Yes"],"--signing"]
+["put","files/project/.ari/config.json","{\"decisions\": {\"signing\": \"off\"}, \"pack\": \"tdd\"}"]
+["shell","chmod 444 .ari/allowed_signers; rm .ari/allowed_signers; chmod 555 .ari"]
+["person",["Yes"],"--signing"]
+["shell","chmod 755 .ari; git config user.email '*@example.test'"]
+["person",["Yes"],"--signing"]
+["person",["No","Yes"],"--pack","bdd"]
+["shell","git config user.email ari@example.test; git config user.signingkey 'key::no key'"]
+["person",["No"],"--signing","--agent","claude","--hooks"]
+["shell","git config gpg.ssh.program /bin/cat; git config user.signingkey 'key::ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL'"]
+["person",["Yes"],"--signing"]
+["shell","git config --unset gpg.ssh.program"]
+["person",["Yes"],"--signing","--agent","claude","--hooks"]
+"##
+
+/// Runs that stop half way: at the first step, in the middle, at the last one and within one that has several files.
+priv const HALF_WAY_STORY: str = r##"
+["shell","git init -q; chmod 555 ."]
+["ari"]
+["shell","chmod 755 .; mkdir .ari; chmod 555 .ari"]
+["ari","--json"]
+["shell","chmod 755 .ari; mkdir .codex; chmod 555 .codex"]
+["ari","--yes","--task-agent","claude","--review-agent","codex"]
+["ari","--yes","--task-agent","claude","--review-agent","codex","--json"]
+["shell","chmod 755 .codex; chmod 555 .git/hooks"]
+["ari","--yes","--json"]
+["shell","chmod 755 .git/hooks; rm .git/hooks/pre-*; mkdir -p .git/hooks/pre-push/x"]
+["ari","--yes"]
+["shell","rm -r .git/hooks/pre-push"]
+["ari","--yes"]
+"##
+
+/// A person who takes everything that ari offers, and one who changes their mind.
+priv const ANSWERED_STORY: str = r##"
+["shell","git init -q"]
+["person",[null]]
+["person",["tdd",null]]
+["person",["tdd",7,null]]
+["person",["tdd",7,7,null]]
+["person",["tdd",3,15,"Yes","claude","opus","codex","","No"]]
+["person",["tdd",3,15,"No","No"]]
+["person",["tdd",3,15,"Yes","claude","opus","codex","","Yes"]]
+["person",[]]
+["person",[7,31,"No","Yes"],"--dry-run"]
+["person",[7,31,"No","Yes"],"--check"]
+["person",[7,31,"No","Yes"]]
+["person",[]]
+["person",["Yes"],"--agent","copilot","--hooks"]
+["person",["No"],"--git-hooks","--pack","bdd"]
+["person",["No","No"],"--agent","cursor,claude"]
+["person",[],"--yes"]
+["put","files/project/.husky/pre-commit","echo\n"]
+["person",["No"],"--agent","claude"]
+["person",["Yes",0,"No"],"--agent","claude"]
+["put","files/project/.claude/settings.json","[]"]
+["person",["Yes",3,"No","Yes"],"--agent","claude,codex"]
+["person",[],"--yes"]
+"##
+
+/// Options for made-up command lines.
+priv const THROWN_INSTALL_WORDS: str = r##"
+["--yes"]
+["--yes"]
+["--yes"]
+["--hooks"]
+["--hooks"]
+["--git-hooks"]
+["--agent","claude"]
+["--agent","claude, codex"]
+["--agent","gemini,cursor"]
+["--agent","copilot,nobody"]
+["--agent","codex"]
+["--pack","tdd"]
+["--pack","sdlc"]
+["--pack","none"]
+["--run-setup","bun install"]
+["--run-setup","make 'it'\"'\"'s' done"]
+["--run-setup","make $it"]
+["--task-agent","claude","--review-agent","codex"]
+["--task-agent","codex","--review-agent","claude","--review-model","opus"]
+["--task-agent","gemini","--task-model","big","--review-agent","gemini"]
+["--task-agent","claude"]
+["--review-model","opus"]
+["--signing"]
+["--signing"]
+["--no-signing"]
+["--dry-run"]
+["--dry-run"]
+["--check"]
+["--check"]
+"##
+
+/// What people and other tools do to a project between two command lines.
+priv const THROWN_INSTALL_CHANGES: str = r##"
+["put","files/project/.ari/config.json","{}"]
+["put","files/project/.ari/config.json","{\"pack\":7}"]
+["put","files/project/.ari/config.json","{\"pack\":\"bdd\",\"run\":{\"setup\":[[\"make\"]]},\"decisions\":{\"signing\":\"required\"}}"]
+["put","files/project/.ari/config.json","{\"review\":{\"command\":\"make review\"},\"agents\":{\"judge\":{\"command\":[\"judge\"],\"reviewCommand\":[\"judge\",\"-r\"],\"roles\":[\"review\"]}}}"]
+["put","files/project/.ari/config.json","{\"routing\":{\"default\":\"codex\"},\"agents\":{\"codex\":{\"command\":[\"codex\",\"exec\"],\"modelFlag\":\"-m\",\"model\":\"small\"}},\"review\":{\"agent\":\"claude\",\"model\":\"opus\"}}"]
+["remove","files/project/.ari/config.json"]
+["put","files/project/AGENTS.md","# Rules\n"]
+["put","files/project/AGENTS.md","<!-- ari:end -->\n<!-- ari:begin -->\n"]
+["remove","files/project/AGENTS.md"]
+["put","files/project/.claude/settings.json","[]"]
+["put","files/project/.claude/settings.json","{\"autoMemoryEnabled\":true}"]
+["remove","files/project/.claude"]
+["put","files/project/.cursor/hooks.json","{\"version\":1,\"hooks\":{}}"]
+["put","files/project/.gemini/settings.json","{\"hooks\":{}}"]
+["put","files/project/lefthook.yml","pre-commit: {}\n"]
+["put","files/project/lefthook.yml","pre-commit: ari scope --staged\npre-push: ari verify\n"]
+["remove","files/project/lefthook.yml"]
+["remove","files/project/.git/hooks/pre-push"]
+["put","files/project/.git/hooks/pre-commit","#!/bin/sh\necho mine\n"]
+["put","files/project/.ari/allowed_signers","ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+["remove","files/project/.ari/allowed_signers"]
+["shell","git config --unset user.signingkey || true"]
+["shell","git config user.signingkey \"$(cd ../keys; pwd)/person\""]
+["trust"]
+"##
+/// Answers by number. As typed words they are all names of models, or nothing.
+priv const THROWN_INSTALL_ANSWERS: [u64; 16] = [0, 2, 3, 11, 12, 14, 15, 23, 24, 26, 27, 35, 36, 38, 39, 47]
+priv const LIVE_INSTALLATIONS: u64 = 6
+priv const INSTALLATIONS_SEED: u64 = 5_117
+priv const INSTALLATION_STEPS: u64 = 12
+/// The first steps of `SIGNING_STORY` that make a project in which git can sign.
+priv const SIGNING_START_STEPS: u64 = 4
+
+/// Command lines, answers and changes by chance, in a project where git can sign.
+priv fn thrown_installation(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let options = written_steps(THROWN_INSTALL_WORDS)?
+    let changes = written_steps(THROWN_INSTALL_CHANGES)?
+    let out: Vec<std.json.Value> = []
+    for step in written_steps(SIGNING_STORY)? { if out.len() < SIGNING_START_STEPS && text_at(items_of(step), 0) != "ari" && text_at(items_of(step), 0) != "person" { out.push(copied(step)) } }
+    for _ in 0..count {
+        if g.below(3) == 0 { out.push(changes[g.below(changes.len())].clone()) }
+        let is_person = g.below(2) == 0
+        let step: Vec<std.json.Value> = [clikit.str_json("${if g.below(12) == 0 { "run-" } else { "" }}${if is_person { "person" } else { "ari" }}")]
+        if is_person {
+            let answers: Vec<std.json.Value> = []
+            for _ in 0..g.below(12) { answers.push(if g.below(12) == 0 { std.json.Value.Null } else { count_json(THROWN_INSTALL_ANSWERS[g.below(THROWN_INSTALL_ANSWERS.len)]) }) }
+            step.push(js_list(answers))
+        } else if g.below(4) == 0 { step.push(clikit.str_json("--json")) }
+        for _ in 0..g.below(4) { for word in items_of(options[g.below(options.len())]) { step.push(copied(word)) } }
+        out.push(js_list(step))
+    }
+    out
+}
+
+/// Hooks of Cursor that those of Claude Code run already, and hooks of git that another manager runs with ari in them.
+priv const DOUBLED_STORY: str = r##"
+["shell","git init -q"]
+["person",["basic",9,3,null]]
+["person",["basic",9,3,"Yes","No","No"]]
+["person",["basic",9,3,"No","No","No"]]
+["person",["basic",9,3,"Yes","No","Yes"]]
+["person",[9,3,"No","No","Yes"]]
+["person",[9,3,"Yes","No","Yes"]]
+["put","files/project/lefthook.yml","pre-commit: ari scope --staged\npre-push: ari verify\n"]
+["person",[1,1,"No","Yes"]]
+["person",[8,7,"No","Yes"]]
+["person",["No","Yes"],"--agent","cursor,claude","--hooks","--git-hooks"]
+"##
+
+/// What a caller sees of `ran`: the exit code, and both streams with what a failure writes there.
+priv fn install_answer(ran: Result<clikit.Outcome, clikit.Fault>, json: bool) -> Vec<(str, std.json.Value)> needs { std.sys.Stdio.CaptureControl } {
+    match ran {
+        .Ok(outcome) => {
+            let out = if json { clikit.pretty(outcome.doc) } else if outcome.text.is_empty() { "" } else { "${outcome.text}\n" }
+            [("code", count_json(outcome.code.to_u64())), ("err", clikit.str_json(clikit.captured(0).err)), ("out", clikit.str_json(out))]
+        },
+        .Err(f) => {
+            let err = if f.quiet { "" } else { "error: ${f.message}\n${if f.hint.is_empty() { "" } else { "hint: ${f.hint}\n" }}" }
+            let out = if json { clikit.pretty(clikit.fault_json(f)).replace(NO_HINT, "") } else { "" }
+            [("code", count_json(f.code.to_u64())), ("err", clikit.str_json(err)), ("out", clikit.str_json(out))]
+        },
+    }
+}
+
+/// Runs `ari install` with the words `args`.
+priv fn run_install_words(args: [std.json.Value], json: bool, visual: bool) -> clikit.Outcome needs { StoryPlaces } fails { clikit.Fault } {
+    let words: Vec<str> = []
+    for arg in args { words.push(arg.as_str() ?? "") }
+    let call = command_call(install_command_doc(), words, json)?
+    run_install(asked_install(call.options), "0", visual, false)?
+}
+
+/// A project with tasks and knowledge, and the way back to them after each change.
+priv fn resumed_story() -> Vec<std.json.Value> fails { std.json.Bad } {
+    let story = written_steps("[\"shell\",\"git init -q\"]\n[\"ari\"]")?
+    let again = told(["ari", "--yes", "--json"])
+    let work = "{\"archived\":[],\"at\":\"$FIRST_TIME\",\"created\":[],\"forced\":false,\"id\":\"20250105T100000000Z\",\"kind\":\"KIND\",\"promoted\":[],\"proposal\":PROPOSAL,\"pruned\":[],\"reason\":null,\"version\":1}"
+    let ledger = "files/project/.git/ari/sleep/20250105T100000000Z.json"
+    story.append_move([
+        told(["put", "files/project/.ari/tasks/greeting.md", contract_of(contract_members("Task greeting", ["src/**"], "Works"), "Goal.\n")]), told(["put", "files/project/.ari/tasks/greeting.json", task_record("greeting", "active", "[]")]), again.clone(),
+        told(["put", "files/project/.git/ari/active.json", "{\"since\":\"$FIRST_TIME\",\"task\":\"greeting\"}"]), again.clone(), told(["ari", "--yes"]), told(["ari", "--yes", "--dry-run", "--json"]), told(["ari", "--agent", "claude", "--hooks", "--pack", "none", "--json"]),
+        told(["put", "files/project/.ari/tasks/greeting.json", task_record("greeting", "done", "[]")]), again.clone(), told(["put", "files/project/.ari/tasks/greeting.json", "{"]), again.clone(), told(["remove", "files/project/.ari/tasks/greeting.json"]), again.clone(),
+        told(["remove", "files/project/.ari/tasks/greeting.md"]), told(["remove", "files/project/.git/ari/active.json"]),
+        told(["put", "files/project/.ari/config.json", "{\"knowledge\":{\"maxBytes\":30,\"maxEntryBytes\":30}}"]), told(["put", "files/project/.ari/knowledge/a.md", "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nBun installs are fast.\n"]), told(["put", "files/project/.ari/knowledge/b.md", "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nBun installs are quick.\n"]), again.clone(),
+        told(["put", ledger.clone(), work.replace("KIND", "pass").replace("PROPOSAL", "{\"sha256\":\"${repeated("9", DIGEST_DIGITS)}\"}")]), again.clone(), told(["ari", "--yes"]), told(["put", ledger.clone(), work.replace("KIND", "supersede").replace("PROPOSAL", "null")]), again.clone(), told(["put", ledger.clone(), "{"]), again.clone(),
+        told(["put", "files/project/.ari/knowledge/b.md", "no entry"]), again.clone(),
+    ])
+    story
+}
+
+/// The variable that an unattended run gives to what it starts.
+priv const INSIDE_RUN: (str, str) = ("ARI_RUN", "run-1")
+
+/// The steps `ari` and `person` of a story: a command line by itself, and one that a person at a terminal answers with
+/// the script `args[0]`. Those that start with `run-` run inside an unattended run.
+priv fn installing_step(root: str, name: str, args: [std.json.Value]) -> std.json.Value needs { StoryPlaces } fails { clikit.Fault } {
+    if name.starts_with("run-") {
+        let vars = std.sys.Env.vars()
+        vars.push(INSIDE_RUN.clone())
+        let Ok(env) = try std.sys.EnvMap.from(vars) else { fail plain_fault("The run has no environment") }
+        return provide { std.sys.Env.Fixed(env) } { installing_step(root, name["run-".len..], args)? }
+    }
+    require_story_inside(root)?
+    let owners: Map<str, u32> = Map.new()
+    let is_person = name == "person"
+    let words = if is_person { args[1..].to_vec() } else { args.to_vec() }
+    let json = words.any({ word => word.as_str() == .Some(JSON_FLAG) })
+    provide { clikit.Sys.Fixed(join_path(root, TEST_PROJECT), clikit.Sys.euid(), owners), std.sys.Stdio.Capture } {
+        if !is_person { return provide { JsonConsole } { js_object(install_answer(try run_install_words(words, json, false), json)) } }
+        let script: Vec<str> = []
+        for answer in items_of(args[0]) { script.push(compact_json(answer)) }
+        provide { ScriptedSeat(script, root, SEAT_COLUMNS) } {
+            let told = install_answer(try run_install_words(words, json, true), json)
+            let seen: Vec<std.json.Value> = []
+            for line in SeatControl.lines() { seen.push(parse_js(line) ?? .Null) }
+            told.push(("seen", js_list(seen)))
+            js_object(told)
+        }
+    }
+}
+
+/// What people pass to `--run-setup`, parted by empty lines: the cases of the TypeScript tests.
+priv const SETUP_COMMANDS: str = r##"bun install --frozen-lockfile --ignore-scripts
+
+  bun	install   
+
+"bun" install --filter="a b" '--flag=c d'
+
+bun install --cwd=path\ with\ spaces
+
+bun install --label="say \"hi\""
+
+echo "cost \$5" "a\\b" "keep \x"
+
+echo "tick \` here"
+
+echo "one\
+two"
+
+echo 'single \ and " and $HOME and `x`'
+
+sh -c 'line one
+line two'
+
+echo "first
+second"
+
+bun \
+install
+
+bun\ install
+
+\$HOME \* \~ \#
+
+echo a b
+
+sh -c 'bun install && bun run build > build.log'
+
+bun add pkg@~1.2 --filter=a#b 'build*'
+
+bun install FOO=1
+
+"FOO=1" bun install
+
+FOO\=1 bun
+
+""~ ""#
+
+bun install && bun run build
+
+bun install || true
+
+bun install | tee setup.log
+
+bun install &
+
+bun install; bun test
+
+bun install < input
+
+bun install > setup.log
+
+bun install 2>&1
+
+(cd sub && bun install)
+
+bun install)
+
+rm -f *.tmp
+
+ls file?.txt
+
+ls [ab].txt
+
+bun run build:{a,b}
+
+bun run }
+
+echo $HOME
+
+bun run $(echo build)
+
+echo ${HOME}
+
+echo "${HOME}"
+
+echo "$HOME"
+
+echo `id`
+
+echo "`id`"
+
+cat ~/setup.txt
+
+bun install # comment
+
+bun install
+bun test
+
+FOO=1 bun install
+
+FOO="a b" bun install
+
+_x1= bun
+
+ 	 
+
+bun "" install
+
+bun ' ' install
+
+""
+
+bun "install
+
+bun 'install
+
+bun install\"##
+
+/// Parts of made-up commands.
+priv const SETUP_PARTS: [str; 34] = [
+    "bun", " ", "\t", "\n", "'", "\"", "\\", "$$", "$$(", "$${", "`", "a=1", "A_1=", "=", "~", "#", "*", "?", "[", "]", "{", "}", "(", ")", "|", "&", ";", "<", ">", "é", "\u{a0}", "\u{feff}", "x y", "''",
+]
+priv const THROWN_SETUPS: u64 = 400
+priv const SETUPS_SEED: u64 = 7_301
+
+priv fn thrown_setups(seed: u64, count: u64) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for _ in 0..count {
+        let text = ""
+        for _ in 0..1 + g.below(9) { text.push(SETUP_PARTS[g.below(SETUP_PARTS.len)]) }
+        out.push(text)
+    }
+    out
+}
+
+/// The words of each of `commands`, or why it is refused.
+priv fn setup_lines(commands: [str]) -> str {
+    let out: Vec<str> = []
+    for command in commands {
+        let parsed: Result<Option<std.json.Value>, clikit.Fault> = match (try parse_setup_command(command)) {
+            .Ok(argv) => .Ok(.Some(texts_json(argv))),
+            .Err(f) => .Err(f.clone()),
+        }
+        out.push(tagged_line(parsed))
+    }
+    std.text.join(out, "\n")
+}
+
+test "installing: the command of --run-setup is split and refused as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("installation-setup-commands")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-setups")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for (title, commands) in [("named", SETUP_COMMANDS.split("\n\n")), ("thrown", thrown_setups(SETUPS_SEED, THROWN_SETUPS))] {
+            let given = given_json(t.path(), texts_json(commands))?
+            assert_same(title, answer(mut r, title, t.path(), "installation-setup-commands", [given])?, setup_lines(commands))
+        }
+        if is_live(r) {
+            let more = thrown_setups(SETUPS_SEED + 1, live_rounds(20 * THROWN_SETUPS))
+            assert_same("more", reference_text(r, t.path(), "installation-setup-commands", [given_json(t.path(), texts_json(more))?])?, setup_lines(more))
+        }
+        close_recording(r)?
+    }
+}
+
+test "installing words: the help tells of ari install what it tells in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("installation-document")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-install-help")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        assert_same("document", answer(mut r, "document", t.path(), "installation-document", [])?, described(install_command_doc()))
+        close_recording(r)?
+    }
+}
+
+test "installing: a name that no model can have is asked for again" {
+    provide { std.sys.Host } { provide { CalmTty } { provide { clikit.Console.Live } {
+        provide { ScriptedSeat(["\"-x\"", "\"two words\"", "\" opus \""], "/", SEAT_COLUMNS) } {
+            assert ask_model("Model for claude on tasks", .None, false)? == .Some("opus")
+            assert SeatControl.lines().filter({ line => line.contains("warning: ") }).len() == 2
+        }
+        provide { ScriptedSeat(["\"  \"", "null"], "/", SEAT_COLUMNS) } {
+            assert ask_model("Model for claude on tasks", .Some("opus"), false)?.is_none()
+            assert clikit.is_cancel(refused(try ask_model("Model for claude on tasks", .None, false)))
+        }
+    } } }
+}
+
+test "installing: an interruption ends a run that writes, and is no target that failed" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-interrupted")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let (_, root) = install_trees(real_path(t.path())?, "interrupted", [])?
+        let project = join_path(root, TEST_PROJECT)
+        let env = install_env(root)?
+        provide { std.sys.Env.Fixed(env) } {
+            let plan = provide { Interrupts.Unheard } {
+                run_story_shell(project, "git init -q")?
+                require_story_inside(root)?
+                plan_install(detect_install_state(project)?, InstallAnswers { init: true, targets: [GIT_TARGET] })?
+            }
+            let heard: u64 = 0
+            let ended = provide { Interrupts.OnceThere(join_path(project, AGENTS_FILE)) } { refused(try execute_plan(project, plan, .Apply) { _ => heard += 1 }) }
+            assert is_interruption(ended)
+            assert heard == 2
+        }
+        assert exists_at(join_path(project, CONFIG_PATH)) && !exists_at(join_path(project, ".git/hooks/pre-commit"))
+    }
+}
+
+test "installing: a project gets what TypeScript would give it, and a refusal writes nothing" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { provide { CalmTty } { provide { clikit.Console.Live } { try {
+        let r = recording("installation-commands")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-installing")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_install(mut r, "whole", dir, agent_programs(INSTALLED_AGENTS), written_steps(WHOLE_STORY)?)?
+        assert_same_install(mut r, "refused", dir, agent_programs(INSTALLED_AGENTS), written_steps(REFUSED_STORY)?)?
+        assert_same_install(mut r, "half way", dir, agent_programs(INSTALLED_AGENTS), written_steps(HALF_WAY_STORY)?)?
+        assert_same_install(mut r, "nobody", dir, [], written_steps(WHOLE_STORY)?)?
+        assert_same_install(mut r, "people", dir, agent_programs(INSTALLED_AGENTS), written_steps(HANDMADE_STORY)?)?
+        assert_same_install(mut r, "resumed", dir, agent_programs(INSTALLED_AGENTS), resumed_story()?)?
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } } } }
+}
+
+test "installing: a person is asked what TypeScript asks, and nothing is written before they agree" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { provide { CalmTty } { provide { clikit.Console.Live } { try {
+        let r = recording("installation-answers")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-answering")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_install(mut r, "answered", dir, agent_programs(INSTALLED_AGENTS), written_steps(ANSWERED_STORY)?)?
+        assert_same_install(mut r, "doubled", dir, agent_programs(INSTALLED_AGENTS), written_steps(DOUBLED_STORY)?)?
+        assert_same_install(mut r, "trusted", dir, agent_programs(INSTALLED_AGENTS), written_steps(TRUSTED_STORY)?)?
+        assert_same_install(mut r, "signing", dir, agent_programs(INSTALLED_AGENTS), written_steps(SIGNING_STORY)?)?
+        if is_live(r) {
+            let g = std.rand.seeded(INSTALLATIONS_SEED)
+            for round in 0..live_rounds(LIVE_INSTALLATIONS) {
+                let steps = thrown_installation(mut g, INSTALLATION_STEPS)?
+                assert_same_made_up_install(r, "thrown-$round", dir, thrown_agent_programs(mut g), steps)?
+            }
+        }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } } } }
+}
