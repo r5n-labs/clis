@@ -53,12 +53,12 @@ priv struct ShellWrites {
 }
 
 /// `shellSteps`: what `commands`, which start in `cwd`, write.
-priv fn shell_steps(commands: [ShellCommand], cwd: str) -> ShellSteps needs { std.sys.Fs, Interrupts } fails { clikit.Fault } {
+priv fn shell_steps(mut known: KnownPlaces, commands: [ShellCommand], cwd: str) -> ShellSteps needs { std.sys.Fs, Interrupts } fails { clikit.Fault } {
     let (bases, directory) = shell_bases(commands, cwd)?
     let steps: Vec<ShellStep> = []
     for i in 0..commands.len {
         stop_if_interrupted()?
-        steps.push(shell_step(commands[i], bases[i]))
+        steps.push(shell_step(mut known, commands[i], bases[i]))
     }
     ShellSteps { directory, bases, steps }
 }
@@ -88,7 +88,7 @@ priv fn shell_bases(commands: [ShellCommand], cwd: str) -> (Vec<Option<str>>, st
 }
 
 /// `shellStep`: what `command`, which runs in `base`, writes.
-priv fn shell_step(command: ShellCommand, base: Option<str>) -> ShellStep needs { std.sys.Fs } {
+priv fn shell_step(mut known: KnownPlaces, command: ShellCommand, base: Option<str>) -> ShellStep needs { std.sys.Fs } {
     if !command.literal { return ShellStep { hidden_output: !command.outputs.is_empty() } }
     let words = shell_simple_words(command)
     let name: str = words.get_cloned(0) ?? ""
@@ -97,7 +97,7 @@ priv fn shell_step(command: ShellCommand, base: Option<str>) -> ShellStep needs 
     out.hidden_output = !out.add_targets(base, .File, command.outputs)
     let from = base.clone()
     let call: Option<ShellGitCall> = if name == "git" { shell_git_call(args) } else { .None }
-    if call is .Some(own) { from = git_base(command, own, base) }
+    if call is .Some(own) { from = git_base(mut known, command, own, base) }
     let found = if call is .Some(own) { git_writes(own.subcommand, own.args, from) } else { command_writes(name, args, base) }
     let .Some(writes) = found else { return out }
     let written = out.add_targets(from, .File, writes.written)
@@ -108,19 +108,19 @@ priv fn shell_step(command: ShellCommand, base: Option<str>) -> ShellStep needs 
 }
 
 /// The directory for the paths of `call`, which `command` makes in `base`.
-priv fn git_base(command: ShellCommand, call: ShellGitCall, base: Option<str>) -> Option<str> needs { std.sys.Fs } {
+priv fn git_base(mut known: KnownPlaces, command: ShellCommand, call: ShellGitCall, base: Option<str>) -> Option<str> needs { std.sys.Fs } {
     let .Some(start) = base else { return .None }
     let moved = start.clone()
     for directory in call.directories { moved = resolve_path(moved, directory) }
-    if shell_git_tree(command, call).work_tree is .Some(work_tree) { return .Some(pathspec_base(moved, work_tree)) }
+    if shell_git_tree(command, call).work_tree is .Some(work_tree) { return .Some(pathspec_base(mut known, moved, work_tree)) }
     .Some(moved)
 }
 
 /// `pathspecBase`: where git, which runs in `directory`, looks for the paths of its arguments when
 /// `work_tree` is its working tree: at the top of that, unless it runs below it.
-priv fn pathspec_base(directory: str, work_tree: str) -> str needs { std.sys.Fs } {
+priv fn pathspec_base(mut known: KnownPlaces, directory: str, work_tree: str) -> str needs { std.sys.Fs } {
     let top = resolve_path(directory, work_tree)
-    if inside(canonical_path(top), canonical_path(directory)).is_none() { top } else { directory.clone() }
+    if inside(known_place(mut known, top), known_place(mut known, directory)).is_none() { top } else { directory.clone() }
 }
 
 /// Adds what `paths` name in `base`. A stream of the command itself is no target. False when ari cannot

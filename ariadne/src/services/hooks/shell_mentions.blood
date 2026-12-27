@@ -105,10 +105,10 @@ priv fn locked_files(root: str, task: Task) -> LockedFiles {
 priv fn MentionSearch.state_in(mut s: MentionSearch, mut finder: ProjectFinder, placed: [ShellPlaced], flows: ShellFlows, depth: u64) -> Option<Mention> needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     for at in 0..placed.len {
         stop_if_interrupted()?
-        let (counted, shells) = counted_command(placed, flows, at, depth)
+        let (counted, shells) = counted_command(mut finder.known, placed, flows, at, depth)
         if s.token_state(mut finder, counted)? is .Some(mention) { return .Some(mention) }
         if s.place_state(mut finder, counted)? is .Some(mention) { return .Some(mention) }
-        if s.locked.is_none() { s.locked = s.locked_mention(counted) }
+        if s.locked.is_none() { s.locked = s.locked_mention(mut finder.known, counted) }
         for (text, start) in shells {
             let inner = place_shell_commands(mut s.placer, shell_commands(text), start)?
             if s.state_in(mut finder, inner, shell_flows(inner), depth + 1)? is .Some(mention) { return .Some(mention) }
@@ -118,13 +118,13 @@ priv fn MentionSearch.state_in(mut s: MentionSearch, mut finder: ProjectFinder, 
 }
 
 /// `countAt`: what the command at `at` names, and the code that it gives to shells.
-priv fn counted_command(placed: [ShellPlaced], flows: ShellFlows, at: u64, depth: u64) -> (Counted, Vec<(str, ShellStart)>) needs { std.sys.Fs } {
+priv fn counted_command(mut known: KnownPlaces, placed: [ShellPlaced], flows: ShellFlows, at: u64, depth: u64) -> (Counted, Vec<(str, ShellStart)>) needs { std.sys.Fs } {
     let entry = placed[at]
     let command = entry.command.clone()
     let simple = shell_simple_words(command)
     let name: str = simple.get_cloned(0) ?? ""
     let args: Vec<str> = if simple.is_empty() { [] } else { simple[1..].to_vec() }
-    let place = if name == "git" { git_place(entry, args) } else { entry.place.clone() }
+    let place = if name == "git" { git_place(mut known, entry, args) } else { entry.place.clone() }
     let texts = mention_texts(command, command.outputs, false)
     texts.append_move(mention_texts(command, command.inputs, false))
     texts.append_move(mention_texts(command, command.expanded, true))
@@ -259,14 +259,14 @@ priv fn launched_start(shell: ShellPlaced, runner: ShellRunner, nested: bool, sa
 }
 
 /// `gitPlace`: where git, which `entry` starts with `args`, looks for paths.
-priv fn git_place(entry: ShellPlaced, args: [str]) -> ShellPlace needs { std.sys.Fs } {
+priv fn git_place(mut known: KnownPlaces, entry: ShellPlaced, args: [str]) -> ShellPlace needs { std.sys.Fs } {
     let .Some(call) = shell_git_call(args) else { return entry.place.clone() }
     let place = entry.place.clone()
     for directory in call.directories { place = shell_place_within(place, shell_expanded_names(directory, entry)) }
     let tree = shell_git_tree(entry.command, call)
     let work_tree = tree.work_tree.clone()
     if work_tree.is_none() && entry.exported.contains(GIT_WORK_TREE_NAME) { work_tree = .Some(entry.names.get_cloned(GIT_WORK_TREE_NAME) ?? "$$$GIT_WORK_TREE_NAME") }
-    if work_tree is .Some(path) { return shell_work_tree_place(place, shell_expanded_names(path, entry)) }
+    if work_tree is .Some(path) { return shell_work_tree_place(mut known, place, shell_expanded_names(path, entry)) }
     if tree.git_directory || entry.exported.contains(GIT_DIR_NAME) { place.unknown = true }
     place
 }
@@ -281,7 +281,7 @@ priv fn MentionSearch.token_state(s: MentionSearch, mut finder: ProjectFinder, e
         let path = "${name.prefix}${name.suffix}"
         let paths = shell_readings(path, entry.place)
         let unknown = entry.place.unknown && !path.starts_with("/")
-        if name.loose || token.glued || unknown || !is_plain_prefix(name.prefix) || (relative && s.runs_in_guarded(finder, entry.place)) {
+        if name.loose || token.glued || unknown || !is_plain_prefix(name.prefix) || (relative && s.runs_in_guarded(mut finder, entry.place)) {
             for at in s.query.guarded { paths.push(join_path(finder.projects[at].root, name.suffix)) }
         }
         if relative { for root in bases ?? [] { paths.push(join_path(root, name.suffix)) } }
@@ -297,15 +297,16 @@ priv fn code_bases(mut finder: ProjectFinder, tokens: [ShellPart]) -> Vec<str> n
     for token in tokens { if token.code && token.value.starts_with("/") && !is_unexpanded(token.value) { absolute.push(token.value.clone()) } }
     let out: Vec<str> = []
     for path in unique_texts(absolute) {
-        for at in governing_projects(mut finder, canonical_path(path))? { if is_guarded(finder.projects[at]) && !out.contains(finder.projects[at].root) { out.push(finder.projects[at].root.clone()) } }
+        let place = known_place(mut finder.known, path)
+        for at in governing_projects(mut finder, place)? { if is_guarded(finder.projects[at]) && !out.contains(finder.projects[at].root) { out.push(finder.projects[at].root.clone()) } }
     }
     out
 }
 
 /// Whether one of the directories of `place` lies in a guarded project.
-priv fn MentionSearch.runs_in_guarded(s: MentionSearch, finder: ProjectFinder, place: ShellPlace) -> bool needs { std.sys.Fs } {
+priv fn MentionSearch.runs_in_guarded(s: MentionSearch, mut finder: ProjectFinder, place: ShellPlace) -> bool needs { std.sys.Fs } {
     for directory in place.directories {
-        let target = canonical_path(directory)
+        let target = known_place(mut finder.known, directory)
         if s.query.guarded.any({ at => inside(finder.projects[at].root, target).is_some() }) { return true }
     }
     false
@@ -313,7 +314,7 @@ priv fn MentionSearch.runs_in_guarded(s: MentionSearch, finder: ProjectFinder, p
 
 /// `stateAt`: the mention of the file at `path` when it is one of ari's state in a guarded project.
 priv fn MentionSearch.state_at(s: MentionSearch, mut finder: ProjectFinder, path: str) -> Option<Mention> needs { UserPlaces } fails { clikit.Fault } {
-    let target = canonical_path(path)
+    let target = known_place(mut finder.known, path)
     for at in governing_projects(mut finder, target)? {
         if !is_guarded(finder.projects[at]) { continue }
         if inside(finder.projects[at].root, target) is .Some(file) && names_state(file) { return .Some(s.state_mention(finder, at, file)) }
@@ -325,7 +326,7 @@ priv fn MentionSearch.state_at(s: MentionSearch, mut finder: ProjectFinder, path
 priv fn MentionSearch.place_state(s: MentionSearch, mut finder: ProjectFinder, entry: Counted) -> Option<Mention> needs { UserPlaces } fails { clikit.Fault } {
     if !entry.checked { return .None }
     for directory in entry.place.directories {
-        let target = canonical_path(directory)
+        let target = known_place(mut finder.known, directory)
         for at in governing_projects(mut finder, target)? {
             let root: str = finder.projects[at].root.clone()
             if !is_guarded(finder.projects[at]) { continue }
@@ -334,7 +335,7 @@ priv fn MentionSearch.place_state(s: MentionSearch, mut finder: ProjectFinder, e
             if !is_ari_path(file) && !is_ari_path(js_lower(file)) { continue }
             for token in entry.tokens {
                 if token.value.starts_with("/") || is_unexpanded(token.value) { continue }
-                if inside(root, canonical_path(resolve_path(target, token.value))) is .Some(named) && names_state(named) { return .Some(s.state_mention(finder, at, named)) }
+                if inside(root, known_place(mut finder.known, resolve_path(target, token.value))) is .Some(named) && names_state(named) { return .Some(s.state_mention(finder, at, named)) }
             }
         }
     }
@@ -342,7 +343,7 @@ priv fn MentionSearch.place_state(s: MentionSearch, mut finder: ProjectFinder, e
 }
 
 /// `lockedMention`: the first part of a command that names a file which the task of a guarded project locks.
-priv fn MentionSearch.locked_mention(s: MentionSearch, entry: Counted) -> Option<Mention> needs { std.sys.Fs } {
+priv fn MentionSearch.locked_mention(s: MentionSearch, mut known: KnownPlaces, entry: Counted) -> Option<Mention> needs { std.sys.Fs } {
     for own in s.locks {
         let bases: Vec<str> = [own.root.clone()]
         bases.append_cloned(entry.place.directories)
@@ -351,7 +352,7 @@ priv fn MentionSearch.locked_mention(s: MentionSearch, entry: Counted) -> Option
         for token in entry.tokens {
             if !own.names.contains(shell_base_name(token.value)) { continue }
             for base in bases {
-                if inside(own.root, canonical_path(resolve_path(base, token.value))) is .Some(file) && own.files.contains(file) { return .Some(Mention { path: file, task: .Some(own.task.clone()) }) }
+                if inside(own.root, known_place(mut known, resolve_path(base, token.value))) is .Some(file) && own.files.contains(file) { return .Some(Mention { path: file, task: .Some(own.task.clone()) }) }
             }
         }
     }

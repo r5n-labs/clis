@@ -50,14 +50,14 @@ priv fn HomeGuard.code_problem(mut g: HomeGuard, mut finder: ProjectFinder, text
     let plain = shell_commands(text)
     let fixed = assigned || plain.any({ command => assigns_home(command) })
     let commands = if fixed { plain.clone() } else { shell_commands(with_home_stand_in(text)) }
-    let known = shell_steps(commands, cwd)?
+    let known = shell_steps(mut finder.known, commands, cwd)?
     for i in 0..commands.len() {
         stop_if_interrupted()?
         let targets: Vec<HomeTarget> = []
         for target in known.steps[i].targets { targets.push(HomeTarget { kind: target.kind, path: target.path.clone() }) }
         push_position_targets(mut targets, commands[i], known.bases[i])
         for target in mut targets {
-            target.path = g.real_name(target.path)?
+            target.path = g.real_name(mut finder.known, target.path)?
             if g.target_problem(mut finder, target)? is .Some(reason) { return .Some(reason) }
         }
     }
@@ -70,23 +70,24 @@ priv fn HomeGuard.code_problem(mut g: HomeGuard, mut finder: ProjectFinder, text
 /// The reason against writing `target`, or none when it is no file of ari in the home directory or one that
 /// an agent may write.
 priv fn HomeGuard.target_problem(mut g: HomeGuard, mut finder: ProjectFinder, target: HomeTarget) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
-    let places = g.home_places()?
-    if !touches_home(places, target) { return .None }
-    for at in governing_projects(mut finder, canonical_path(target.path))? { if is_agent_writable(places, finder.projects[at].root, target) { return .None } }
+    let places = g.home_places(mut finder.known)?
+    if !touches_home(mut finder.known, places, target) { return .None }
+    let place = known_place(mut finder.known, target.path)
+    for at in governing_projects(mut finder, place)? { if is_agent_writable(mut finder.known, places, finder.projects[at].root, target) { return .None } }
     .Some("${target.path} is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not")
 }
 
 /// `unmarked`: `path` with the home directory for `HOME_STAND_IN`.
-priv fn HomeGuard.real_name(mut g: HomeGuard, path: str) -> str needs { UserPlaces } fails { clikit.Fault } {
+priv fn HomeGuard.real_name(mut g: HomeGuard, mut known: KnownPlaces, path: str) -> str needs { UserPlaces } fails { clikit.Fault } {
     if path != HOME_STAND_IN && !path.starts_with("$HOME_STAND_IN/") { return path.clone() }
     let below: str = path[HOME_STAND_IN.len()..].clone()
-    join_path(g.home_places()?.home, below)
+    join_path(g.home_places(mut known)?.home, below)
 }
 
-priv fn HomeGuard.home_places(mut g: HomeGuard) -> HomePlaces needs { UserPlaces } fails { clikit.Fault } {
-    if g.places is .Some(known) { return known.clone() }
+priv fn HomeGuard.home_places(mut g: HomeGuard, mut known: KnownPlaces) -> HomePlaces needs { UserPlaces } fails { clikit.Fault } {
+    if g.places is .Some(found) { return found.clone() }
     let home = user_home()?
-    let states = unique_texts([join_path(home, ARI_DIRECTORY), join_path(canonical_path(home), ARI_DIRECTORY), canonical_path(user_state()?)])
+    let states = unique_texts([join_path(home, ARI_DIRECTORY), join_path(known_place(mut known, home), ARI_DIRECTORY), known_place(mut known, user_state()?)])
     let found = HomePlaces { home, states }
     g.places = .Some(found.clone())
     found
@@ -94,14 +95,14 @@ priv fn HomeGuard.home_places(mut g: HomeGuard) -> HomePlaces needs { UserPlaces
 
 /// `formsOf`: the names of the file at `path`: as it is given, with the links above it followed, and with
 /// all links followed. Each stands there once, so the second one is the last when no link lies above.
-priv fn path_forms(path: str) -> Vec<str> needs { std.sys.Fs } {
-    unique_texts([path.clone(), join_path(canonical_path(dir_name(path)), base_name(path, "")), canonical_path(path)])
+priv fn path_forms(mut known: KnownPlaces, path: str) -> Vec<str> needs { std.sys.Fs } {
+    unique_texts([path.clone(), join_path(known_place(mut known, dir_name(path)), base_name(path, "")), known_place(mut known, path)])
 }
 
 /// `touchesHome`: whether `target` is ari's directory in the home directory, lies in it, or may take it
 /// along.
-priv fn touches_home(places: HomePlaces, target: HomeTarget) -> bool needs { std.sys.Fs } {
-    let forms = path_forms(target.path)
+priv fn touches_home(mut known: KnownPlaces, places: HomePlaces, target: HomeTarget) -> bool needs { std.sys.Fs } {
+    let forms = path_forms(mut known, target.path)
     if forms.any({ form => places.states.any({ state => inside(state, form).is_some() }) }) { return true }
     for form in forms[..std.num.min(2, forms.len())] {
         for state in places.states {
@@ -117,10 +118,10 @@ priv fn touches_home(places: HomePlaces, target: HomeTarget) -> bool needs { std
 
 /// `agentWritable`: whether `target` is a file of the project at `root` that an agent writes itself, when
 /// the home directory is that project.
-priv fn is_agent_writable(places: HomePlaces, root: str, target: HomeTarget) -> bool needs { std.sys.Fs } {
+priv fn is_agent_writable(mut known: KnownPlaces, places: HomePlaces, root: str, target: HomeTarget) -> bool needs { std.sys.Fs } {
     let state = join_path(root, ARI_DIRECTORY)
-    if !places.states.contains(state) && !places.states.contains(canonical_path(state)) { return false }
-    for form in path_forms(target.path) {
+    if !places.states.contains(state) && !places.states.contains(known_place(mut known, state)) { return false }
+    for form in path_forms(mut known, target.path) {
         let file: str = inside(root, form) ?? ""
         if file.is_empty() { continue }
         let parts: Vec<str> = [file]

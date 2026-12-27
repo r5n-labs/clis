@@ -365,7 +365,7 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 
 - **Never write or remove with `std.sys.Fs` directly.** Its `write` gives a new file to the user alone, where Node leaves that to the umask, and its `remove` deletes an empty directory, where Node refuses. `scripts/waits.test.ts` holds this rule too.
 - Take the functions of `domain/files/paths.blood` and never `std.path`, whose `join` lets an absolute second path win.
-- Compare two paths, or look one up, only after `real_path` or `canonical_path`. They give the spelling of the file system (`platform/spelling.blood`): macOS finds a file by a name in another case, too, and a guard that compares the text would let it pass. They list every directory on the way, about 1 ms for a path of 18 names, so keep the answer instead of asking again. Their tests probe the file system and have a recording for each kind.
+- Compare two paths, or look one up, only after `real_path` or `canonical_path`. They give the spelling of the file system (`platform/spelling.blood`): macOS finds a file by a name in another case, too, and a guard that compares the text would let it pass. They list every directory on the way, about 1 ms for a path of 18 names. A question about more than one path makes one `KnownPlaces` (`platform/known_places.blood`) and asks `known_place(mut known, path)` or `known_real_path(mut known, path)`, which give the same answers and list no directory twice. It lasts for that question only, because files change between two of them; a `ProjectFinder` has its own in `finder.known`. `path: known places` counts the listings. Their tests probe the file system and have a recording for each kind.
 - A failure of a file reads as Node writes it (`ENOENT: no such file or directory, open '<path>'`), because some of these texts end up in records and messages.
 - `GitOptions.allowed` without an entry means only exit code 0. The working directory of git is always given.
 - The tests of git ask both versions the same questions about small repositories that shell scripts build, and a `git` in front of the search path writes down each command, so both must also run the same ones. Add a repository to `git_scenarios()` for a new question.
@@ -526,7 +526,7 @@ priv struct FinishedStage {
 | `tokensOf(text, code)`, `runnerScript(runner)` | `shell_parts(text, code)`, `shell_runner_script(runner)` |
 | `flowOf(placed, i)`, `isQuiet(placed, i)` | `let flows = shell_flows(placed)` once for a list, then `shell_flow(placed, flows, i)`, `is_shell_quiet(placed, flows, i, flow)` |
 | `feedsLater(placed, i, flow.outputs)`, `fedRunner(placed)` | `shell_feeds_later(flows, i)`, `shell_fed_runner(placed, flows)` |
-| `shellSteps(commands, cwd)` | `shell_steps(commands, cwd)?` gives `ShellSteps { directory, bases, steps }` |
+| `shellSteps(commands, cwd)` | `shell_steps(mut known, commands, cwd)?` gives `ShellSteps { directory, bases, steps }` |
 | `placeCommands(commands, startAt(cwd, roots))`, `childNames(from, assigned, inherits)` | `place_shell_commands(mut placer, commands, shell_start(cwd))?` with one `ShellPlacer { roots }` for everything on a command line, `shell_child_names(..)` |
 | `ariName(path, globs)` | `shell_ari_name(path, globs)` gives `ShellAriName { prefix, suffix, loose }` |
 | `commandLines(text)` of home-guard.ts | `shell_command_lines_in(text)?` |
@@ -643,7 +643,7 @@ priv struct FinishedStage {
 | `openActiveWorkspace(root, located)`, `contractDrift(task, text)` | `open_active_workspace(root)`, or `open_active_workspace_at(root, place)`, which runs no git; `contract_drift(task, text)` |
 | `checkScope(root, { staged })`, `artifactsOf(root, contract)` | `check_scope(root, staged)` gives `ScopeReport`, with `scope_report_json` for the document; `artifacts_of(root, contract)` |
 | `projectFinder()`, `finder.governing(path)`, `finder.at(path)`, `finder.opened()` | `ProjectFinder {}`, `governing_projects(mut finder, path)`, `project_at(mut finder, path)`, `finder.projects`; the first two give places in the last |
-| `holdsProject`, `inside`, `isDirectory`, `faultOf` of `projects.ts`; `relative(from, to)` | `holds_project`, `inside`, `is_directory_at`, `fault_text`; `relative_path(from, to)` |
+| `holdsProject`, `inside`, `isDirectory`, `faultOf` of `projects.ts`; `relative(from, to)` | `holds_project(mut known, directory)`, `inside`, `is_directory_at`, `fault_text`; `relative_path(from, to)` |
 
 - `hook_input` and `governing_projects` fail when they cannot tell what an agent is about to do. A hook that asks for permission denies then; never turn such a failure into "nothing found".
 - Add a repository to `scope_scenarios()` or `project_scenarios()` for a new question. Both versions also have to run the same git commands. A question whose answer depends on the letter case of file names goes into `live`.

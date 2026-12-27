@@ -137,7 +137,10 @@ priv fn hook_answer(root: str, name: str, args: [std.json.Value]) -> std.json.Va
     let text = match name {
         "checkScope" => compact_json(scope_report_json(check_scope(root, args[0].as_bool() ?? false)?)),
         "governing" => governing_text(root, args)?,
-        "holdsProject" => return .Bool(holds_project(join_path(root, text_at(args, 0)))?),
+        "holdsProject" => {
+            let known = KnownPlaces {}
+            return .Bool(holds_project(mut known, join_path(root, text_at(args, 0)))?)
+        },
         "openActiveWorkspace" => compact_json(shown_workspace(open_active_workspace(root)?)),
         _ => fail plain_fault("No question $name"),
     }

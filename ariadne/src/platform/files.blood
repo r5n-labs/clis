@@ -9,8 +9,6 @@ priv const DEFAULT_TEMPORARY_DIRECTORY: str = "/tmp"
 /// The errors of a command line that is too long, and of a file that is no program.
 priv const E2BIG: i32 = 7
 priv const ENOEXEC: i32 = 8
-/// How many links to something missing `canonical_path` follows.
-priv const LINK_LIMIT: u64 = 40
 
 /// The failure of the system call `call` for `path`, in the words of Node, which leave an empty path out.
 priv fn file_fault(call: str, path: str, e: std.sys.IoError) -> clikit.Fault {
@@ -90,25 +88,15 @@ priv fn through_link(root: str, path: str, mut known: Map<str, bool>) -> bool ne
 /// `realpathSync`: `path` without links, in the spelling of the file system; fails when nothing stands
 /// there. Like Node it takes `..` out of the text before it follows a link.
 priv fn real_path(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
-    let flat = std.path.normalize(path)
-    let _ = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(flat)) catch { e => fail file_fault("lstat", path, e) }
-    stored_path(std.sys.Fs.resolve(flat) catch { e => fail file_fault("lstat", path, e) })
+    let known = KnownPlaces {}
+    known_real_path(mut known, path)?
 }
 
 /// `canonicalPath`: the place that the absolute `path` leads to, also when nothing stands there yet: the
 /// links on the way are followed as far as something stands.
 priv fn canonical_path(path: str) -> str needs { std.sys.Fs } {
-    canonical_within(path, LINK_LIMIT)
-}
-
-priv fn canonical_within(path: str, links: u64) -> str needs { std.sys.Fs } {
-    let real = try real_path(path)
-    if real is .Ok(found) { return found.clone() }
-    let parent = dir_name(path)
-    if parent == path { return path.clone() }
-    let located = join_path(canonical_within(parent, links), base_name(path, ""))
-    let link: Option<str> = if links > 0 { link_at(located) } else { .None }
-    if link is .Some(target) { canonical_within(resolve_path(dir_name(located), target), links - 1) } else { located }
+    let known = KnownPlaces {}
+    known_place(mut known, path)
 }
 
 /// `linkAt`: what the link at `path` names, or `.None` when there is no link.
