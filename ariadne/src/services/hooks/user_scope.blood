@@ -20,6 +20,7 @@ priv const SCOPE_VARIABLE: str = "ARI_HOOK_SCOPE"
 /// How long the time stands that ari notes for an agent.
 priv const SEEN_INTERVAL_NS: i64 = 3_600_000_000_000
 priv const CODEX_CONFIG: str = "config.toml"
+priv const CODEX_TRUSTED: str = "trusted"
 priv const GEMINI_SETTINGS: str = "settings.json"
 priv const GEMINI_FOLDERS: str = "trustedFolders.json"
 priv const GEMINI_FOLDERS_VARIABLE: str = "GEMINI_CLI_TRUSTED_FOLDERS_PATH"
@@ -44,7 +45,7 @@ priv fn user_answer(host: HookAgent, cwd: str) -> UserAnswer needs { UserPlaces 
     if !readers.any({ reader => agent_hooks_installed(root, adapter_of(reader)) ?? false }) { return .Answer }
     let load: HooksLoad = match host {
         .Claude | .Cursor | .Copilot => .Yes,
-        .Codex => codex_loads()?,
+        .Codex => codex_loads([directory, cwd.clone(), root])?,
         .Gemini => gemini_loads(directory)?,
     }
     match load {
@@ -78,10 +79,34 @@ priv fn note_seen(host: HookAgent, cwd: str) needs { Store, clikit.Sys } fails {
     write_through_links(path, noted_times_text(times), .None)?
 }
 
-/// `codexLoads`: whether Codex trusts the project, whose hooks it then runs. Its settings are TOML, which ari
-/// cannot read yet, so it cannot tell where there are any.
-priv fn codex_loads() -> HooksLoad needs { UserPlaces } fails { clikit.Fault } {
-    if exists_at(join_path(codex_home()?, CODEX_CONFIG)) { .Unknown } else { .No }
+/// `codexLoads`: whether Codex trusts the project, whose hooks it then runs. The first of `directories` that its
+/// settings name decides. ari cannot tell when it cannot read them.
+priv fn codex_loads(directories: [str]) -> HooksLoad needs { UserPlaces } fails { clikit.Fault } {
+    let path = join_path(codex_home()?, CODEX_CONFIG)
+    if !exists_at(path) { return .No }
+    let read = try read_file(path)
+    let .Ok(text) = read else { return .Unknown }
+    let parsed = try toml.parse(text.strip_prefix(BYTE_ORDER_MARK) ?? text)
+    let .Ok(config) = parsed else { return .Unknown }
+    if holds_large_integer(config) { return .Unknown }
+    let .Some(projects) = config.get("projects") else { return .No }
+    for directory in directories {
+        for key in [canonical_path(directory), directory.clone()] {
+            let .Some(entry) = projects.get(key) else { continue }
+            return if entry.get_str("trust_level") == .Some(CODEX_TRUSTED) { .Yes } else { .No }
+        }
+    }
+    .No
+}
+
+/// Whether `v` holds an integer beyond those that JavaScript holds exactly. TypeScript cannot read such settings.
+priv fn holds_large_integer(v: toml.Value) -> bool {
+    match v {
+        .Int { v: number } => number.unsigned_abs() > MAX_SAFE_INTEGER,
+        .Array { items } => items.any({ item => holds_large_integer(item) }),
+        .Table { entries } => entries.any({ entry => holds_large_integer(entry.value) }),
+        _ => false,
+    }
 }
 
 /// `geminiLoads`: whether Gemini CLI trusts `directory`, whose hooks it then runs. The rule for the longest path

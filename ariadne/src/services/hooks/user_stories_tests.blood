@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// `user-scope.test.ts` without the configuration of Codex: where the hook of the user answers, where it stands back,
-/// and what it notes about it.
+/// `user-scope.test.ts`: where the hook of the user answers, where it stands back, and what it notes about it. The
+/// settings of Codex are compared one by one in `codex_trust_tests.blood`.
 priv const USER_STEPS: str = r#"
 ["vars",{"ARI_HOOK_SCOPE":"user"}]
 ["hook","claude","session-start",{"cwd":"<root>.home","source":"startup"}]
@@ -39,6 +39,18 @@ priv const USER_STEPS: str = r#"
 ["hook","copilot","session-start",{"cwd":"<root>"}]
 ["register","codex"]
 ["hook","codex","session-start",{"cwd":"<root>/src"}]
+["own",".codex/config.toml","model = \"x\"\n\n[projects.\"<root>\"]\ntrust_level = \"trusted\"\n"]
+["hook","codex","session-start",{"cwd":"<root>/src"}]
+["hook","codex","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["own",".codex/config.toml","[[[ not toml\n"]
+["hook","codex","session-start",{"cwd":"<root>/src"}]
+["hook","codex","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["vars",{"CODEX_HOME":"<root>.home/other"}]
+["hook","codex","session-start",{"cwd":"<root>/src"}]
+["own","other/config.toml","[projects.\"<root>/src\"]\ntrust_level = \"trusted\"\n"]
+["hook","codex","session-start",{"cwd":"<root>/src"}]
+["vars",{"CODEX_HOME":""}]
+["own",".codex/config.toml",null]
 ["at","2026-01-05T10:30:00.000Z"]
 ["hook","codex","session-start",{"cwd":"<root>"}]
 ["owned"]
