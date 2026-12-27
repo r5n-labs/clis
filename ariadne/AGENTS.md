@@ -32,9 +32,11 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/yaml/` | YAML as `Bun.YAML` reads it (`value.blood`), repeated and unreadable keys (`keys.blood`, `flow.blood`), front matter (`front_matter.blood`) |
 | `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal and knowledge entries |
 | `domain/privacy/` | what may not get into a commit: secrets and private data (`scan.blood`, `rules.blood`, `values.blood`, `keys.blood`) and copies of local entries (`echo.blood`, `echo_index.blood`, `echo_tokens.blood`, `echo_words.blood`) |
+| `domain/run/` | what `ari run` keeps: the lines of a turns file (`turns.blood`), what an agent used (`usage.blood`), the totals of a task (`totals.blood`) |
 | `domain/ids.blood`, `domain/ledger_ids.blood`, `domain/faults.blood` | ids made of titles; ids made of times; the two kinds of failure |
 | `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`) |
-| `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`) |
+| `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`), the programs that the repository names (`trusted_process.blood`), agents (`agent_process.blood`) and their variables (`environment.blood`) |
+| `services/run/` | the files of the runs: their paths (`paths.blood`), the ledger (`ledger.blood`, `turns_file.blood`), the logs (`log.blood`), the totals (`totals.blood`) |
 | `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
 | `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`), what the journal holds (`journal_reader.blood`), the entries of a ledger (`ledger_files.blood`) |
 | `services/privacy/` | the guard of every commit: the local entries that a text is compared with (`local_tier.blood`), how a copy is named (`copies.blood`), refusals, withheld texts and changed files (`guard.blood`) |
@@ -291,6 +293,32 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 - `write_through_links` follows a link to the file that it names, also when nothing stands there yet; `write_atomically` of the store replaces the link.
 - The tests of `edit_json` write values as a person might (`untidy`), change them at random places and compare the edits. Add a file that went wrong to `PINNED_EDITS`.
 
+## Agent processes and the ledger
+
+Everything that ari starts because the repository names it, agents, review tools and the notify command, goes through `run_trusted_process`. It needs the bundle `AgentStarts`.
+
+| TypeScript | Here |
+|------------|------|
+| `selectAgent(config, request)`, `agentArgv(agent, prompt)` | `select_agent(config, AgentRequest { agent, model, route, role })`, `agent_argv(agent, prompt)` |
+| `minimalEnvironment(names)`, `agentEnvironment(agent)`, `withAbsolutePath(environment)` | the same names in snake case; an environment is a list of pairs, and `with_variable(vars, name, value)` sets one |
+| `runAgentProcess(agent, prompt, options)` | `run_agent_process(agent, prompt, AgentProcess { root, config, cwd, vars, stdout, seconds }, mut recorder)`; with `onSpawn` it is `run_held_agent(.., spawned)` |
+| `runTrustedProcess(argv, options)` | `run_trusted_process(TrustedProcess { .. }, mut recorder) { action => .. }`, and `run_held_process(.., trust, spawned)` |
+| `runLedger`, `ledgerFromEnvironment(root, task?)` | `run_ledger(paths, run, task)`, `ledger_from_environment(root, task)` |
+| `taskRecorder`, `reviewRecorder`, `notifyRecorder`, no recorder | `task_recorder(ledger, fields, usage)`, `review_recorder(ledger, fields)`, `notify_recorder(paths, run, heading)`, `no_recorder()` |
+| `closeOpenReviews`, `recordSettled`, `readLines`, `openTaskTurn` | `close_open_reviews(ledger, turn)`, `record_settled(ledger, fields)`, `read_turns(paths, run)`, `open_task_turn(lines, task)` |
+| `taskTotals`, `interruptedLog`, `totalsLines` | `task_totals(paths, run, task, unavailable)`, `interrupted_log(paths, run, task)`, `totals_lines(totals)`, and `totals_json(totals)` for the report |
+| `usageParser(name)`: `feed`, `finish` | `UsageReader { parser }` with `feed_usage(mut r, bytes)`, `finish_usage(mut r, exit_code)` |
+| `runPaths(root)`, `pathsUnder(common, main)` | `run_paths(root)`, `run_paths_under(common, main)`; the paths below them have the names of TypeScript, `reportPath` and `logDirectory` with `run_` in front |
+
+- **No program of the repository starts before a person trusts its commands.** `trust` runs first, in front of the ledger and the start, and its failure is the failure of the call. Never pass a closure that does nothing.
+- **A child gets the variables of `vars` and no other one.** Neither the environment of ari nor the place of its repository or the mark of its run reaches it in another way; the test compares every name and value that arrives with TypeScript, for made-up environments. Never print or record a value of the real one.
+- A recorder is data. When the process has ended, also when that failed, call `note_recorded(mut ledger, recorder)`: only then does the ledger know the turn that the next review belongs to.
+- A held program stands behind `/bin/sh`, which waits for a line on its standard input and replaces itself. So the lease names its group before it runs, and it never runs when ari dies in between. It takes no input of its own.
+- A program is over when its first process, its group and its outputs are. The group gets five seconds after SIGTERM, ten with `gentle`; an output that a process outside the group holds open is given up after five.
+- A line of the turns file that this ari does not know is passed over, in both versions. A new member would make every line unknown to the older one, so a change to a line needs a new `v`.
+- The totals count in doubles, and `two_digits_after_point` is `toFixed(2)`: Blood's own formatting rounds a tie to the even digit.
+- Agents in tests are shell scripts in the directory of the test. **Never start a real agent**, and give each fixture a home of its own. A stand-in that is killed says nothing (`exec 2>/dev/null`), because shells report that in their own words.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -302,7 +330,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `agent:` for agents and the other programs of a repository, `ledger:` for turns files, logs and totals, `usage:` for what an agent used.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.

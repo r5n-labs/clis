@@ -30,6 +30,17 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | `Cannot edit JSON`: a text that is not JSON gives the words of the parser alone, and one with something behind its value is changed | `Cannot edit JSON: <words of the parser>` for both | ari reads the text before it changes it, so neither happens in a command; a file that is no JSON must not be written |
 | A line of the journal, a record in an earlier commit or a state file such as the receipts of an installation may hold half a surrogate pair | it is read with U+FFFD in its place | such a file is no JSON for a strict reader, and ari would count or undo less without a word |
 
+## Agents and runs
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A signal while ari writes down the group of an agent that is held back is heard afterwards, and the agent starts | the agent never starts, and the run ends | the write is a wait like any other |
+| A file that is neither a program nor a text (it holds a NUL byte) fails as `AgentStartFailed` when it is started directly, and ends with 126 behind the gate | it ends with 126 in both ways | Blood hands such a file to a shell when the system refuses it, as the gate does |
+| An agent named like a property of every JavaScript object (`--agent constructor`) is found, and fails with a `TypeError`, or as a review agent with `is not configured as a review agent` | `No agent "constructor" is configured` | there is no such agent |
+| The result of Claude with a `subtype` named like such a property gives a line without `status`, which no later ari can read | the status is `error`, as for every other unknown `subtype` | the turn would be missing from the totals |
+| A number from 2^64 on, or an exit code beyond 2^53 - 1, may stand in a line of a turns file | the line is passed over, like every line that ari does not know | counts are 64-bit integers; ari writes no such number |
+| A ledger entry with a number from 2^53 - 1 on makes ari count for ever when it names the next one | refused: `The ledger entry <name> has a number that nothing can follow` | a double cannot count any further there, so no name is ever free |
+
 ## Patterns
 
 | TypeScript | Blood | Reason |
