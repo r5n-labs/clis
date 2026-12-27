@@ -1,0 +1,78 @@
+namespace ariadne
+
+priv const RECORDED_GUARD_STEPS: u64 = 120
+priv const LIVE_GUARD_STEPS: u64 = 1500
+priv const GUARD_IDS: [str; 6] = ["0123456789ab", "0123456789ac", "0123456789ad", "0123456789ab-2", "fedcba987654", "0123456789"]
+priv const GUARD_FILES: [str; 10] = ["AGENTS.md", "CLAUDE.md", ".ari/knowledge/a.md", ".ari/knowledge/b.md", ".ari/knowledge/deep/a.md", ".ari/knowledge/a.txt", ".ari/designs/a.md", ".ari/designs/a/b.svg", ".ari/tasks/a.md", "src/a.md"]
+priv const GUARD_PIECES: [str; 40] = [
+    "The staging database answers on db7.corp.internal port 6432", "The VPN gateway for staging answers on gate.example.corp.", "Ask the platform team before you rotate the deploy keys on a Friday afternoon",
+    "Run the whole test suite before you push any change to the main branch.", "https://acme-corp.com/internal-runbooks", "acme-corp.com/internal-runbooks/x", "db7.corp.internal", "gate.example.corp", "10.20.30.40", "10.20.30.41",
+    "someone@acme-corp.io", "Someone@ACME-corp.io", "local:0123456789ab", "LOCAL:0123456789AC", "0123456789ad", "local:fedcba987654", "local:0123456789ab-2", "/Users/alice/x", "+44 20 7946 0958", "API_KEY=AbCdEf12·34567890GhIjKl",
+    "token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "AbCdEf12·34567890GhIjKl", "before you rotate the deploy keys", "the whole test suite before you push any change", "answers on", "Short phrase here.", "\n", "\n", "\n", " ", " ", " ", ", ", ". ", "# Rules", "- ", "e\u{301}", "\u{ad}", "ｄｂ７.corp.internal", "\r\n",
+]
+priv const GUARD_ASKED: [str; 5] = ["requireCommittable", "localCopyMessages", "committableMessages", "privateDataProblems", "withCommittable"]
+
+priv fn thrown_committables(mut g: std.rand.Rng, most: u64) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for _ in 0..g.below(most + 1) { out.push((thrown(mut g, GUARD_PIECES, 7), ["The entry", "The scope"][g.below(2)].clone())) }
+    out
+}
+
+priv fn some_of(mut g: std.rand.Rng, items: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for item in items { if g.below(2) == 0 { out.push(item.clone()) } }
+    out
+}
+
+/// `count` steps that write, commit and ask about few files and entries, so that they meet each other.
+priv fn thrown_guard_steps(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for _ in 0..count {
+        let text = thrown(mut g, GUARD_PIECES, 7)
+        let id = GUARD_IDS[g.below(GUARD_IDS.len)].clone()
+        let file = GUARD_FILES[g.below(GUARD_FILES.len)].clone()
+        let revision: std.json.Value = match g.below(5) { 0 => clikit.str_json("HEAD"), 1 => clikit.str_json("base"), 2 => clikit.str_json("nowhere"), _ => .Null }
+        out.push(match g.below(24) {
+            0 | 1 | 2 => local_file(id, text, ["active", "archived"][g.below(2)]),
+            3 => told(["put", "$LOCAL_PLACE/knowledge/$id.md", text]),
+            4 => told(["remove", "$LOCAL_PLACE${["", "/knowledge", "/knowledge/$id.md"][g.below(3)]}"]),
+            5 | 6 | 7 | 8 => told(["put", file, text]),
+            9 => told(["remove", file]),
+            10 | 11 => told(["sh", COMMIT_ALL]),
+            12 => told(["sh", "git tag -f base"]),
+            13 => told(["put", ".git/ari/active.json", "{\"since\":\"x\",\"task\":\"guarded\"}"]),
+            14 => if g.below(2) == 0 { guarded_at_base() } else { told(["remove", [".ari/tasks/guarded.json", ".git/ari/active.json"][g.below(2)].clone()]) },
+            15 | 16 | 17 => changed_since(["base", "HEAD"][g.below(2)], some_of(mut g, GUARD_FILES), some_of(mut g, GUARD_FILES[..3])),
+            18 => told(["withheldText", text]),
+            19 => told([["fileCopyMessages", "committableFileMessages"][g.below(2)].clone(), file, text]),
+            20 => js_list([clikit.str_json("committedRedaction"), revision, texts_json([text, thrown(mut g, GUARD_PIECES, 4)])]),
+            21 => {
+                let pairs = thrown_committables(mut g, 2)
+                asked("keptCopyMessages", pairs, [js_list([texts_json([id, text])])])
+            },
+            _ => {
+                let name = GUARD_ASKED[g.below(GUARD_ASKED.len)].clone()
+                let pairs = thrown_committables(mut g, 3)
+                asked(name, pairs, [revision, clikit.str_json("src/written.txt")])
+            },
+        })
+    }
+    out
+}
+
+test "guard: made-up projects are guarded as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("guard-made")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let g = std.rand.seeded(11)
+        assert_same_guard(mut r, "made", dir, thrown_guard_steps(mut g, RECORDED_GUARD_STEPS), true)?
+        if is_live(r) {
+            let rounds = live_rounds(LIVE_GUARD_STEPS)
+            let more = std.rand.seeded(rounds + 1)
+            assert_same_guard(mut r, "more", dir, thrown_guard_steps(mut more, rounds), false)?
+        }
+        close_recording(r)?
+    }
+}

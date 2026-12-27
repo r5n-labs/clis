@@ -1,0 +1,204 @@
+namespace ariadne
+
+/// How much a scope says: the kind of its best glob, 0 for a path and 3 for no scope, and how many segments
+/// stand in front of the first pattern.
+@derive(Copy, std.Eq, std.Show)
+priv struct ScopeRank {
+    tier: u64
+    prefix: u64
+}
+
+/// A glob, read once to be compared with several others.
+priv struct ScopeGlob {
+    glob: str
+    matcher: Glob
+    /// What is left of it without braces, or none when ari cannot tell where it matches.
+    alternatives: Option<Vec<ScopeAlternative>>
+}
+
+priv struct ScopeAlternative {
+    text: str
+    segments: Vec<ScopeSegment>
+}
+
+priv enum ScopeSegment {
+    /// Any number of segments.
+    Globstar,
+    /// One segment with a group, which may match anything.
+    Opaque,
+    Literal(str),
+    /// One segment that starts with `prefix` and ends with `suffix`. `matcher` is the segment below a
+    /// directory `SEGMENT_PARENT`, since a glob of its own reads a leading dot or `!` in another way.
+    Pattern { prefix: str, suffix: str, matcher: Glob },
+}
+
+priv const LITERAL_PATH: u64 = 0
+priv const NARROW_GLOB: u64 = 1
+priv const BROAD_GLOB: u64 = 2
+priv const UNSCOPED: ScopeRank = ScopeRank { tier: 3, prefix: 0 }
+priv const NARROW_PREFIX: u64 = 2
+priv const SEGMENT_PARENT: str = "parent/"
+priv const OPAQUE_CHARS: str = "()|"
+priv const WILDCARDS: str = "*?[()|"
+priv const LITERAL_STOPS: str = "*?[()|!@+"
+priv const PLAIN_STOPS: str = "*?[()|!@+]{}\\"
+
+/// `globsMayOverlap`: whether `left` and `right` may match the same file. Take `scope_glob` and
+/// `scope_globs_meet` for many globs.
+priv fn globs_may_overlap(left: str, right: str) -> bool {
+    scope_globs_meet(scope_glob(left), scope_glob(right))
+}
+
+priv fn scope_glob(glob: str) -> ScopeGlob {
+    ScopeGlob { glob: glob.clone(), matcher: glob_of(glob), alternatives: scope_alternatives(glob) }
+}
+
+priv fn scope_globs(globs: [str]) -> Vec<ScopeGlob> {
+    let out: Vec<ScopeGlob> = []
+    for glob in globs { out.push(scope_glob(glob)) }
+    out
+}
+
+priv fn scope_globs_meet(left: ScopeGlob, right: ScopeGlob) -> bool {
+    if left.glob == right.glob || glob_matches(right.matcher, left.glob) || glob_matches(left.matcher, right.glob) { return true }
+    let .Some(lefts) = left.alternatives else { return true }
+    let .Some(rights) = right.alternatives else { return true }
+    lefts.any { a => rights.any { b => segments_meet(a.segments, b.segments) } }
+}
+
+/// `scopeSpecificity`: how much `scope` says about a task with the scope `task`.
+priv fn scope_specificity(scope: [str], task: [ScopeGlob]) -> ScopeRank {
+    let best_near: Option<ScopeRank> = .None
+    let best = UNSCOPED
+    for glob in scope {
+        for (text, rank) in ranked_alternatives(glob) {
+            best = better_rank(best, rank)
+            let one = scope_glob(text)
+            if task.any({ other => scope_globs_meet(one, other) }) { best_near = .Some(better_rank(best_near ?? UNSCOPED, rank)) }
+        }
+    }
+    best_near ?? best
+}
+
+priv fn better_rank(best: ScopeRank, rank: ScopeRank) -> ScopeRank {
+    if rank.tier < best.tier || rank.tier == best.tier && rank.prefix > best.prefix { rank } else { best }
+}
+
+priv fn ranked_alternatives(glob: str) -> Vec<(str, ScopeRank)> {
+    let .Some(alternatives) = scope_alternatives(glob) else { return [(glob.clone(), ScopeRank { tier: BROAD_GLOB, prefix: plain_leading_segments(glob) })] }
+    let out: Vec<(str, ScopeRank)> = []
+    for one in alternatives { out.push((one.text.clone(), rank_of_segments(one.segments))) }
+    out
+}
+
+priv fn rank_of_segments(segments: [ScopeSegment]) -> ScopeRank {
+    let first: u64 = 0
+    while first < segments.len && segments[first] is .Literal(_) { first += 1 }
+    if first == segments.len { return ScopeRank { tier: LITERAL_PATH, prefix: first } }
+    let crosses = segments.any { segment => segment is .Globstar }
+    let narrow = first > 0 && !crosses || first >= NARROW_PREFIX
+    ScopeRank { tier: if narrow { NARROW_GLOB } else { BROAD_GLOB }, prefix: first }
+}
+
+priv fn plain_leading_segments(glob: str) -> u64 {
+    let segments = glob.split("/")
+    for i in 0..segments.len() { for c in segments[i].chars() { if holds_scalar(PLAIN_STOPS, c) { return i } } }
+    segments.len()
+}
+
+/// `parseAlternatives`.
+priv fn scope_alternatives(glob: str) -> Option<Vec<ScopeAlternative>> {
+    let .Some(expanded) = expanded_braces(scope_tokens(glob)) else { return .None }
+    let out: Vec<ScopeAlternative> = []
+    for tokens in expanded {
+        let .Some(parts) = split_segments(tokens) else { return .None }
+        let segments: Vec<ScopeSegment> = []
+        let partial = false
+        for part in parts {
+            let segment = scope_segment(part)
+            if segment is .Globstar { if partial { return .None } } else if has_star_pair(part) { partial = true }
+            segments.push(segment)
+        }
+        out.push(ScopeAlternative { text: written_tokens(tokens), segments })
+    }
+    .Some(out)
+}
+
+/// The segments of `tokens`, or none when a separator stands where it separates nothing: behind a
+/// backslash, in a class or in a group.
+priv fn split_segments(tokens: [ScopeToken]) -> Option<Vec<Vec<ScopeToken>>> {
+    let out: Vec<Vec<ScopeToken>> = []
+    let segment: Vec<ScopeToken> = []
+    let groups: u64 = 0
+    for token in tokens {
+        match token {
+            .Class { slash, .. } => if slash is .Holds { return .None },
+            .Char { c, escaped } => if escaped && c == PATH_SLASH { return .None },
+        }
+        let c = plain_char(token) ?? 0
+        if c == PATH_SLASH {
+            if groups > 0 { return .None }
+            out.push(std.mem.take(mut segment))
+            continue
+        }
+        if c == '(' { groups += 1 }
+        if c == ')' && groups > 0 { groups -= 1 }
+        segment.push(token.clone())
+    }
+    out.push(segment)
+    .Some(out)
+}
+
+priv fn scope_segment(tokens: [ScopeToken]) -> ScopeSegment {
+    let raw = written_tokens(tokens)
+    let opaque = tokens.any { token => holds_scalar(OPAQUE_CHARS, plain_char(token) ?? 0) }
+    if raw == "**" || crosses_segments(tokens, opaque) { return .Globstar }
+    if opaque { return .Opaque }
+    let first = tokens.find_index { token => is_class_or_in(token, LITERAL_STOPS) }
+    if !tokens.any({ token => is_class_or_in(token, WILDCARDS) }) { return .Literal(meant_tokens(tokens)) }
+    let start = tokens.len
+    while start > 0 && !is_class_or_in(tokens[start - 1], LITERAL_STOPS) { start -= 1 }
+    .Pattern { prefix: meant_tokens(tokens[..first ?? tokens.len]), suffix: meant_tokens(tokens[start..]), matcher: glob_of("$SEGMENT_PARENT$raw") }
+}
+
+priv fn crosses_segments(tokens: [ScopeToken], opaque: bool) -> bool {
+    if tokens.any({ token => token is .Class { slash, .. } && slash is .Matches }) { return true }
+    opaque && has_star_pair(tokens)
+}
+
+priv fn has_star_pair(tokens: [ScopeToken]) -> bool {
+    for i in 1..std.num.max(tokens.len, 1) { if plain_char(tokens[i - 1]) == .Some('*') && plain_char(tokens[i]) == .Some('*') { return true } }
+    false
+}
+
+/// `segmentsMeet`: whether a path can go through both. `meets` holds, for each place in `right`, whether what
+/// is left of both from there on meets, for the segment of `left` behind the one that is looked at.
+priv fn segments_meet(left: [ScopeSegment], right: [ScopeSegment]) -> bool {
+    let after: Vec<bool> = []
+    for i in 0..left.len + 1 {
+        let at = left.len - i
+        let here: Vec<bool> = []
+        for _ in 0..right.len + 1 { here.push(false) }
+        for j in 0..right.len + 1 {
+            let other = right.len - j
+            here[other] = if at == left.len && other == right.len { true }
+                else if at < left.len && left[at] is .Globstar { after[other] || other < right.len && here[other + 1] }
+                else if other < right.len && right[other] is .Globstar { here[other + 1] || at < left.len && after[other] }
+                else { at < left.len && other < right.len && segment_meets(left[at], right[other]) && after[other + 1] }
+        }
+        after = here
+    }
+    after[0]
+}
+
+priv fn segment_meets(a: ScopeSegment, b: ScopeSegment) -> bool {
+    match (a, b) {
+        (.Literal(x), .Literal(y)) => x == y,
+        (.Literal(x), .Pattern { matcher, .. }) => glob_matches(matcher, "$SEGMENT_PARENT$x"),
+        (.Pattern { matcher, .. }, .Literal(y)) => glob_matches(matcher, "$SEGMENT_PARENT$y"),
+        (.Pattern { prefix, suffix, .. }, .Pattern { prefix: other_prefix, suffix: other_suffix, .. }) => {
+            (prefix.starts_with(other_prefix) || other_prefix.starts_with(prefix)) && (suffix.ends_with(other_suffix) || other_suffix.ends_with(suffix))
+        },
+        _ => true,
+    }
+}

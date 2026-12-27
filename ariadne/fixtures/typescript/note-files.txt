@@ -1,0 +1,12 @@
+=== files
+ok "Fine."
+ok "Fine."
+refused NoteFileUnreadable "ari note cannot read <dir>/notes/missing.md: ENOENT: no such file or directory, open '<dir>/notes/missing.md'" | "Check the path: --file reads a regular text file" | ["ENOENT: no such file or directory, open '<dir>/notes/missing.md'"]
+refused NoteFileUnreadable "ari note cannot read <dir>/notes: it is not a regular file" | "Check the path: --file reads a regular text file" | []
+refused NoteFileUnreadable "ari note cannot read <dir>/notes/here: it is not a regular file" | "Check the path: --file reads a regular text file" | []
+refused NoteFileUnreadable "ari note cannot read <dir>/notes/pipe: it is not a regular file" | "Check the path: --file reads a regular text file" | []
+refused NoteFileUnreadable "ari note cannot read /dev/null: it is not a regular file" | "Check the path: --file reads a regular text file" | []
+refused NoteFileUnreadable "ari note cannot read <dir>/notes/lost: ENOENT: no such file or directory, open '<dir>/notes/lost'" | "Check the path: --file reads a regular text file" | ["ENOENT: no such file or directory, open '<dir>/notes/lost'"]
+refused NoteFileUnreadable "ari note cannot read <dir>/notes/loop: ELOOP: too many symbolic links encountered, open '<dir>/notes/loop'" | "Check the path: --file reads a regular text file" | ["ELOOP: too many symbolic links encountered, open '<dir>/notes/loop'"]
+refused NoteFileUnreadable "ari note cannot read <dir>/notes/a.md/b: ENOTDIR: not a directory, open '<dir>/notes/a.md/b'" | "Check the path: --file reads a regular text file" | ["ENOTDIR: not a directory, open '<dir>/notes/a.md/b'"]
+refused NoteFileUnreadable "ari note cannot read : ENOENT: no such file or directory, open" | "Check the path: --file reads a regular text file" | ["ENOENT: no such file or directory, open"]

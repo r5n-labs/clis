@@ -1,0 +1,96 @@
+namespace ariadne
+
+/// What the context writes for a list without items.
+priv const NOTHING_LISTED: str = "none"
+/// Between two sections, and between the fields and the body of a contract.
+priv const SECTION_SEPARATOR: str = "\n\n"
+priv const LONGEST_FENCE_INDENT: u64 = 3
+
+/// The contract of a task: what always stands in the context, and the body that can be shortened.
+@derive(std.Eq, std.Show)
+priv struct ContractText {
+    fields: str
+    body: str
+}
+
+/// `headerSection`: where the task stands.
+priv fn header_section(root: str, task: Task) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let pack = resolve_pack(task.contract.pack, list_project_packs(root)?)?
+    let stage = current_stage(task, pack)?
+    let lines: Vec<str> = [
+        "# ${task.contract.id}: ${one_line(task.contract.title)}",
+        "",
+        "- Status: ${name_of(TASK_STATUSES, task.record.status)}",
+        "- Pack: ${pack.name}",
+        "- Stage: ${stage.name} (${task.record.stage + 1} of ${pack.stages.len()})",
+        "- Instruction: ${indented(stage_instruction(stage, task.contract.id), ITEM_MARGIN)}",
+    ]
+    if task.record.question is .Some(question) { lines.push("- Question:${quoted(question, ITEM_MARGIN)}") }
+    std.text.join(lines, "\n")
+}
+
+/// `contractSection`.
+priv fn contract_section(contract: Contract) -> ContractText {
+    let criteria: Vec<str> = []
+    for criterion in contract.criteria {
+        let checks = if criterion.checks.is_empty() { NOTHING_LISTED } else { std.text.join(criterion.checks, ", ") }
+        criteria.push("- ${criterion.id}: ${indented(criterion.text, ITEM_MARGIN)} (checks: $checks)")
+    }
+    let checks: Vec<str> = []
+    for check in contract.checks { checks.push("- ${check.name} (expect ${name_of(CHECK_EXPECTATIONS, check.expect)}, timeout ${js_number(check.timeout_seconds)}s): ${code_span(check.run)}") }
+    let invariants: Vec<str> = []
+    for invariant in contract.invariants { invariants.push("- ${code_span(invariant)}") }
+    let lines: Vec<str> = [section_heading(.Contract), "", "Scope: ${glob_list(contract.scope)}", "Lock: ${glob_list(contract.lock)}"]
+    for (title, items) in [("Criteria:", criteria), ("Checks:", checks), ("Invariants:", invariants)] {
+        lines.push(if items.is_empty() { "$title $NOTHING_LISTED" } else { title.clone() })
+        for item in items { lines.push(item.clone()) }
+    }
+    ContractText { fields: std.text.join(lines, "\n"), body: js_trimmed(contract.body) }
+}
+
+priv fn section_heading(name: ContextSectionName) -> str {
+    "## ${section_labels(name).0}"
+}
+
+/// `joinBody`.
+priv fn whole_contract(contract: ContractText) -> str {
+    with_body(contract.fields, contract.body)
+}
+
+priv fn with_body(fields: str, body: str) -> str {
+    if body.is_empty() { fields.clone() } else { "$fields$SECTION_SEPARATOR$body" }
+}
+
+/// `shortenedContract`: `contract` with as many whole lines of its body as `limit` bytes hold together with
+/// `header`, and without a fence that does not end. The contract is the file `file`.
+priv fn shortened_contract(file: str, header: str, contract: ContractText, limit: i64) -> str {
+    let whole = whole_contract(contract)
+    if below_header(header, whole) <= limit { return whole }
+    let note = "_The contract body is shortened to fit the budget; read $file._"
+    let least = with_body(contract.fields, note)
+    if whole.len() <= least.len() { return whole }
+    let room = limit - below_header(header, least) - SECTION_SEPARATOR.len().to_i64()
+    let kept: Vec<str> = []
+    let fences: Vec<u64> = []
+    for line in contract.body.split("\n") {
+        room -= line.len().to_i64() + 1
+        if room < 0 { break }
+        if is_fence_line(line) { fences.push(kept.len()) }
+        kept.push(line.clone())
+    }
+    if fences.len() % 2 == 1 { kept.truncate(fences[fences.len() - 1]) }
+    let shown = js_trimmed(std.text.join(kept, "\n"))
+    with_body(contract.fields, if shown.is_empty() { note } else { "$shown$SECTION_SEPARATOR$note" })
+}
+
+/// How many bytes `header` and `text` take as sections.
+priv fn below_header(header: str, text: str) -> i64 {
+    (header.len() + SECTION_SEPARATOR.len() + text.len()).to_i64()
+}
+
+/// Whether `line` starts or ends a fenced block: a fence with at most three spaces in front of it.
+priv fn is_fence_line(line: str) -> bool {
+    let at: u64 = 0
+    while at < line.len() && line.byte(at) == ' ' { at += 1 }
+    at <= LONGEST_FENCE_INDENT && (line[at..].starts_with("```") || line[at..].starts_with("~~~"))
+}

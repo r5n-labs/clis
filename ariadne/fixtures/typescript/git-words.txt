@@ -2,6 +2,9 @@
 project checkoutHash ["a","b"]
 refused "git cat-file --filters --path=a b failed in <dir>/project with exit code 4: no output"
 
+project changedLines [["path"],null]
+ok [["exitCode",0],["stderr",""],["stdout","relative:\n"]]
+
 project changedLines [["say","out","err","0"],null]
 ok [["exitCode",0],["stderr","err"],["stdout","out"]]
 

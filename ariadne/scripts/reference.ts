@@ -1,43 +1,63 @@
 import { cliQueries } from "./reference-cli";
 import { commandQueries } from "./reference-commands";
 import { decisionQueries } from "./reference-decisions";
+import { echoQueries } from "./reference-echo";
 import { formatQueries } from "./reference-formats";
+import { gateQueries } from "./reference-gates";
 import { gitQueries } from "./reference-git";
+import { guardQueries } from "./reference-guard";
+import { hookQueries } from "./reference-hooks";
 import { journalQueries } from "./reference-journal";
 import { type Query, query } from "./reference-kit";
 import { lockQueries } from "./reference-locks";
 import { markdownQueries } from "./reference-markdown";
+import { memoryQueries } from "./reference-memory";
+import { noteQueries } from "./reference-note";
 import { patternQueries } from "./reference-patterns";
+import { privacyQueries } from "./reference-privacy";
 import { processQueries } from "./reference-processes";
 import { recordQueries } from "./reference-records";
+import { searchQueries } from "./reference-search";
 import { settingsQueries } from "./reference-settings";
 import { shellQueries } from "./reference-shell";
 import { signingQueries } from "./reference-signing";
+import { spellingQueries } from "./reference-spelling";
 import { storeQueries } from "./reference-store";
 import { textQueries } from "./reference-text";
 import { trustQueries } from "./reference-trust";
 import { valueQueries } from "./reference-values";
+import { workflowQueries } from "./reference-workflow";
 import { yamlQueries } from "./reference-yaml";
 
 const queries: Record<string, Query> = {
   ...cliQueries,
   ...commandQueries,
   ...decisionQueries,
+  ...echoQueries,
   ...formatQueries,
+  ...gateQueries,
   ...gitQueries,
+  ...guardQueries,
+  ...hookQueries,
   ...journalQueries,
   ...lockQueries,
   ...markdownQueries,
+  ...memoryQueries,
+  ...noteQueries,
   ...patternQueries,
+  ...privacyQueries,
   ...processQueries,
   ...recordQueries,
+  ...searchQueries,
   ...settingsQueries,
   ...shellQueries,
   ...signingQueries,
+  ...spellingQueries,
   ...storeQueries,
   ...textQueries,
   ...trustQueries,
   ...valueQueries,
+  ...workflowQueries,
   ...yamlQueries,
 };
 const answer = queries[query];

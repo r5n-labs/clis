@@ -1,0 +1,564 @@
+=== made
+["put",".ari/tasks/guarded.md","---\ntitle: \"Task guarded\"\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"echo missing done file; exit 1\"}}\ncriteria: [{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"works\"]}]\n---\nGoal.\n"]
+ok nothing
+["put",".ari/tasks/guarded.json","{\"approvals\":[],\"attempts\":0,\"base\":\"826fa0a6d29535306976b9dc458a2300be5e39af\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}"]
+ok nothing
+["put",".gitignore","ignored/\n"]
+ok nothing
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":60,\"maxEntryBytes\":40}}"]
+ok nothing
+["searchKnowledge","same \t---\nBuilds ",{"all":false,"filter":{"kinds":[],"paths":["src/**"],"task":null,"tier":null}}]
+ok []
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["addLocalNote",{"kind":"fact","scope":[],"text":""}]
+refused Exit "Invalid note: note.text must not be empty" | "Shorten the text or fix the --kind and --scope values"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+["protectedBytes","missing"]
+ok [0,0]
+["put",".ari/config.json","{}"]
+ok nothing
+["put",".ari/knowledge/builds-use-npm.md","---\nkind: \"constraint\"\nscope: [\"src/{a,b}/**\"]\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds éZażółć -\n"]
+ok nothing
+.ari/knowledge/builds-use-npm.md open "---\nkind: \"constraint\"\nscope: [\"src/{a,b}/**\"]\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds éZażółć -\n"
+["addLocalNote",{"kind":"constraint","scope":["**"],"text":"releases Builds ŁÓDŹ. "}]
+ok {"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+.git/ari/local/knowledge/57fc345499e0.md private "---\nkind: \"constraint\"\nscope: [\"**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nreleases Builds ŁÓDŹ.\n"
+["supersedeEntry","builds-use-npm",{"text":"ŁÓDŹ# the workflowuse ","scope":["**"]},false]
+refused KnowledgeArchived "Knowledge entry \"builds-use-npm\" is already archived" | "Run 'ari memory builds-use-npm --unarchive' first, or write a plain 'ari note --global' entry"
+git <rev-parse> <--git-path> <ari> |
+["requireChangeableEntry","local:0123456789ab"]
+refused Exit "Knowledge entry \"local:0123456789ab\" does not exist" | "Run 'ari memory --all' to see every entry"
+["put",".ari/knowledge/0123456789ab.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"claude\"\ncreated: \"2026-01-01\"\n---\nReleases \nBuilds \t same Builds\n"]
+ok nothing
+.ari/knowledge/0123456789ab.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"claude\"\ncreated: \"2026-01-01\"\n---\nReleases \nBuilds \t same Builds\n"
+["searchKnowledge","---\nReleasesBun\\\nnpm",{"all":true,"filter":{"kinds":["fact","constraint","gotcha"],"paths":[],"task":null,"tier":null}}]
+ok []
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: \"constraint\"\nscope: [\"src/{a,b}/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"releases\"\ncreated: \"2026-01-01\"\n---\nBuilds 😀\n"]
+ok nothing
+.git/ari/local/knowledge/0123456789ab.md open "---\nkind: \"constraint\"\nscope: [\"src/{a,b}/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"releases\"\ncreated: \"2026-01-01\"\n---\nBuilds 😀\n"
+["keptBytes","local:0123456789ab"]
+ok 0
+["searchKnowledge","Builds use ",{"all":false,"filter":{"kinds":[],"paths":[],"task":null,"tier":null}}]
+ok [{"entry":{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."},"score":0.2877}]
+["put",".ari/knowledge/missing.md","---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds db7.corp.internaluse db7.corp.internalsame\n"]
+ok nothing
+.ari/knowledge/missing.md open "---\nkind: \"constraint\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds db7.corp.internaluse db7.corp.internalsame\n"
+["showKnowledge","claude"]
+refused Exit "Knowledge entry \"claude\" does not exist" | "Run 'ari memory --all' to see every entry"
+["supersedeEntry","builds-use-bun",{"text":". Zażółć use same ","kind":"decision"},false]
+refused Exit "Knowledge entry \"builds-use-bun\" does not exist" | "Run 'ari memory --all' to see every entry"
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: \"fact\"\nscope: [\"src/{a,b}/**\", \"docs/*.md\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"same\"\ncreated: \"2026-01-01\"\n---\nReleases - 😀take ten minutes# claude\n"]
+ok nothing
+.git/ari/local/knowledge/0123456789ab.md open "---\nkind: \"fact\"\nscope: [\"src/{a,b}/**\", \"docs/*.md\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"same\"\ncreated: \"2026-01-01\"\n---\nReleases - 😀take ten minutes# claude\n"
+["archiveKnowledge","builds-use-npm",{"force":true,"supersededBy":"same-2"}]
+refused KnowledgeArchived "Knowledge entry \"builds-use-npm\" is already archived" | "Run 'ari memory builds-use-npm --unarchive' first, then archive it with --superseded-by"
+git <rev-parse> <--git-path> <ari> |
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["supersedeEntry","same-2",{"text":"claude","scope":["**"]},true]
+refused Exit "Knowledge entry \"same-2\" does not exist" | "Run 'ari memory --all' to see every entry"
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/same-2.md","---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds . é, builds\n"]
+ok nothing
+.ari/knowledge/same-2.md open "---\nkind: \"decision\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds . é, builds\n"
+["listEntries",{"all":false,"filter":{"kinds":[],"paths":[],"task":null,"tier":"local"}}]
+ok [{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."}]
+["at","2026-09-15T08:00:00.123Z"]
+ok nothing
+["supersedeEntry","missing",{"text":"","scope":[]},false]
+refused KnowledgeProtected "Knowledge entry \"missing\" is a constraint; constraint entries are superseded only on purpose" | "Add --force to the same 'ari note --global --supersedes missing' command if the new entry replaces it on purpose"
+git <rev-parse> <--git-path> <ari> |
+["archiveKnowledge","same-2",{"force":false,"supersededBy":"local:0123456789ab"}]
+refused KnowledgeArchived "Knowledge entry \"same-2\" is already archived" | "Run 'ari memory same-2 --unarchive' first, then archive it with --superseded-by"
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":60,\"maxEntryBytes\":40}}"]
+ok nothing
+["put",".ari/knowledge/claude.md","---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds\n"
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["archiveKnowledge","releases",{"force":true}]
+refused Exit "Knowledge entry \"releases\" does not exist" | "Run 'ari memory --all' to see every entry"
+git <rev-parse> <--git-path> <ari> |
+["showKnowledge","builds-use-bun"]
+refused Exit "Knowledge entry \"builds-use-bun\" does not exist" | "Run 'ari memory --all' to see every entry"
+["addGlobalNote",{"kind":"constraint","scope":["src/{a,b}/**"],"text":"the workflow"}]
+refused KnowledgeOverBudget "Constraints and decisions would hold 61 bytes of active text, over knowledge.maxBytes (60)" | "No task is active, so ask a person to archive a constraint or decision or to raise knowledge.maxBytes in .ari/config.json; inside a task, keep the rule as a task note with 'ari note \"<text>\"' so a later sleep proposal can promote it"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["archiveKnowledge","builds-use-npm",{"force":false,"supersededBy":"fact"}]
+refused KnowledgeArchived "Knowledge entry \"builds-use-npm\" is already archived" | "Run 'ari memory builds-use-npm --unarchive' first, then archive it with --superseded-by"
+git <rev-parse> <--git-path> <ari> |
+["supersedeEntry","releases",{"text":"---\nreleases  # builds "},false]
+refused Exit "Knowledge entry \"releases\" does not exist" | "Run 'ari memory --all' to see every entry"
+git <rev-parse> <--git-path> <ari> |
+["put","README.md","x"]
+ok nothing
+["put",".git/ari/active.json","{\"since\":\"x\",\"task\":\"guarded\"}"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-npm\"\ncreated: \"2026-01-01\"\n---\nReleases Builds\n"]
+ok nothing
+.git/ari/local/knowledge/0123456789ab.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-npm\"\ncreated: \"2026-01-01\"\n---\nReleases Builds\n"
+["addGlobalNote",{"kind":"gotcha","scope":[],"text":"\n"}]
+refused Exit "Invalid note: note.text must not be empty" | "Shorten the text or fix the --kind and --scope values"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["supersedeEntry","missing",{"text":"SameSame claude\t\t"},false]
+refused KnowledgeProtected "Knowledge entry \"missing\" is a constraint; constraint entries are superseded only on purpose" | "Add --force to the same 'ari note --global --supersedes missing' command if the new entry replaces it on purpose"
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/builds-use-bun.md","---\nkind: \"pattern\"\nscope: [\"src/**\", \"docs/*.md\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"claude\"\ncreated: \"2026-01-01\"\n---\nBuilds the workflow same take ten minutes\n"]
+ok nothing
+.ari/knowledge/builds-use-bun.md open "---\nkind: \"pattern\"\nscope: [\"src/**\", \"docs/*.md\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"claude\"\ncreated: \"2026-01-01\"\n---\nBuilds the workflow same take ten minutes\n"
+["put",".ari/knowledge/claude.md","---\nkind: \"pattern\"\nscope: [\"a\\tb\"]\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2026-01-01\"\n---\nReleases . ŁÓDŹ Builds straße\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"pattern\"\nscope: [\"a\\tb\"]\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2026-01-01\"\n---\nReleases . ŁÓDŹ Builds straße\n"
+["put",".ari/knowledge/same-2.md","---\nkind: \"gotcha\"\nscope: [\"src/**\", \"docs/*.md\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases releases . \tReleases\n10.20.30.40\n"]
+ok nothing
+.ari/knowledge/same-2.md open "---\nkind: \"gotcha\"\nscope: [\"src/**\", \"docs/*.md\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases releases . \tReleases\n10.20.30.40\n"
+["addGlobalNote",{"kind":"fact","scope":["src/a/x.ts"],"text":"- ŁÓDŹ\\Same"}]
+ok {"created":"2026-09-15","id":"lodz-same","kind":"fact","scope":["src/a/x.ts"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"- ŁÓDŹ\\Same"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/lodz-same.md open "---\nkind: \"fact\"\nscope: [\"src/a/x.ts\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\n- ŁÓDŹ\\Same\n"
+["listEntries",{"all":false,"filter":{"kinds":[],"paths":[],"task":null,"tier":null}}]
+ok [{"created":"2026-09-15","id":"lodz-same","kind":"fact","scope":["src/a/x.ts"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"- ŁÓDŹ\\Same"},{"created":"2026-01-01","id":"missing","kind":"constraint","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds db7.corp.internaluse db7.corp.internalsame"},{"created":"2026-01-01","id":"same-2","kind":"gotcha","scope":["src/**","docs/*.md"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases releases . \tReleases\n10.20.30.40"},{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."}]
+["put",".ari/knowledge/missing.md","---\nkind: \"decision\"\nscope: [\"db7.corp.internal/**\", \"src/a/x.ts\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases same db7.corp.internalgo through\n"]
+ok nothing
+.ari/knowledge/missing.md open "---\nkind: \"decision\"\nscope: [\"db7.corp.internal/**\", \"src/a/x.ts\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases same db7.corp.internalgo through\n"
+["listEntries",{"all":false,"filter":{"kinds":[],"paths":[],"task":"guarded","tier":null}}]
+ok [{"created":"2026-09-15","id":"lodz-same","kind":"fact","scope":["src/a/x.ts"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"- ŁÓDŹ\\Same"},{"created":"2026-01-01","id":"missing","kind":"decision","scope":["db7.corp.internal/**","src/a/x.ts"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases same db7.corp.internalgo through"}]
+["supersedeEntry","fact",{"text":". npm\\, "},false]
+refused Exit "Knowledge entry \"fact\" does not exist" | "Run 'ari memory --all' to see every entry"
+git <rev-parse> <--git-path> <ari> |
+["addGlobalNote",{"kind":"pattern","scope":["src/a/x.ts"],"text":"builds \ndb7.corp.internal"}]
+refused PrivateDataRefused "The entry holds an internal host name (line 2); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["archiveKnowledge","builds-use-npm",{"force":false}]
+refused Exit "Knowledge entry \"builds-use-npm\" is already archived" | "Run 'ari memory' to see the active entries"
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/active.json","{\"since\":\"x\",\"task\":\"guarded\"}"]
+ok nothing
+["listEntries",{"all":false,"filter":{"kinds":[],"paths":[],"task":"guarded","tier":null}}]
+ok [{"created":"2026-09-15","id":"lodz-same","kind":"fact","scope":["src/a/x.ts"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"- ŁÓDŹ\\Same"},{"created":"2026-01-01","id":"missing","kind":"decision","scope":["db7.corp.internal/**","src/a/x.ts"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases same db7.corp.internalgo through"}]
+["put",".ari/knowledge/releases.md","---\nkind: \"constraint\"\nscope: [\"src/{a,b}/**\", \"src/**\"]\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"fact\"\ncreated: \"2026-01-01\"\n---\nSame ---\nsame straße local:0123456789ab---\n-\n"]
+ok nothing
+.ari/knowledge/releases.md open "---\nkind: \"constraint\"\nscope: [\"src/{a,b}/**\", \"src/**\"]\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"fact\"\ncreated: \"2026-01-01\"\n---\nSame ---\nsame straße local:0123456789ab---\n-\n"
+["supersedeEntry","fact",{"text":"Bun\\","kind":"decision"},true]
+refused Exit "Knowledge entry \"fact\" does not exist" | "Run 'ari memory --all' to see every entry"
+git <rev-parse> <--git-path> <ari> |
+["addGlobalNote",{"kind":"decision","scope":["docs/*.md"],"text":"builds ŁÓDŹ"}]
+ok {"created":"2026-09-15","id":"builds-lodz","kind":"decision","scope":["docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"builds ŁÓDŹ"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/builds-lodz.md open "---\nkind: \"decision\"\nscope: [\"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\nbuilds ŁÓDŹ\n"
+["put",".git/ari/active.json","{\"since\":\"x\",\"task\":\"guarded\"}"]
+ok nothing
+["listEntries",{"all":true,"filter":{"kinds":[],"paths":["src/a/x.ts"],"task":null,"tier":"local"}}]
+ok [{"created":"2026-01-01","id":"local:0123456789ab","kind":"pattern","scope":[],"sources":[],"status":"archived","supersededBy":"builds-use-npm","supersedes":[],"text":"Releases Builds"},{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["put",".ari/knowledge/same.md","---\nkind: \"decision\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame , 😀builds\n"]
+ok nothing
+.ari/knowledge/same.md open "---\nkind: \"decision\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame , 😀builds\n"
+["archiveKnowledge","claude",{"force":false}]
+refused Exit "Knowledge entry \"claude\" is already archived" | "Run 'ari memory' to see the active entries"
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: \"gotcha\"\nscope: [\"docs/*.md\", \"**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame SameZażółć 😀\\same\n"]
+ok nothing
+.git/ari/local/knowledge/0123456789ab.md open "---\nkind: \"gotcha\"\nscope: [\"docs/*.md\", \"**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame SameZażółć 😀\\same\n"
+["addLocalNote",{"kind":"constraint","scope":[],"text":"releases  \nclaude. "}]
+refused Exit "The local knowledge would hold 72 bytes of active text, over knowledge.maxBytes (60)" | "Archive local entries with 'ari memory <id> --archive'"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+["searchKnowledge","Builds ",{"all":true,"filter":{"kinds":["decision","constraint","pattern"],"paths":["src/{a,b}/**"],"task":null,"tier":"local"}}]
+ok [{"entry":{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."},"score":0.2877}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["put",".ari/knowledge/missing.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds , builds Same???\n"]
+ok nothing
+.ari/knowledge/missing.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds , builds Same???\n"
+["addLocalNote",{"kind":"decision","scope":["docs/*.md",""],"text":"\r\n "}]
+refused Exit "Invalid note: note.text must not be empty" | "Shorten the text or fix the --kind and --scope values"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+["supersedeEntry","local:0123456789ab",{"text":"ŁÓDŹgo through Builds ","kind":"decision","scope":[]},false]
+refused Exit "Knowledge entry \"local:0123456789ab\" does not exist" | "Run 'ari memory --all' to see every entry"
+git <rev-parse> <--git-path> <ari> |
+["listEntries",{"all":false,"filter":{"kinds":["pattern"],"paths":["**"],"task":null,"tier":null}}]
+ok [{"created":"2026-01-01","id":"missing","kind":"pattern","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds , builds Same???"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["put",".ari/knowledge/claude.md","---\nkind: \"constraint\"\nscope: [\"src/**\", \"docs/*.md\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"local:0123456789ab\"\ncreated: \"2026-01-01\"\n---\nSame\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"constraint\"\nscope: [\"src/**\", \"docs/*.md\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"local:0123456789ab\"\ncreated: \"2026-01-01\"\n---\nSame\n"
+["remove",".ari/config.json"]
+ok nothing
+["supersedeEntry","builds-use-bun",{"text":"\tZażółć - Releases😀???"},true]
+refused KnowledgeArchived "Knowledge entry \"builds-use-bun\" is already archived" | "Run 'ari memory builds-use-bun --unarchive' first, or write a plain 'ari note --global' entry"
+git <rev-parse> <--git-path> <ari> |
+["addGlobalNote",{"kind":"pattern","scope":[],"text":"\r\nBuilds ŁÓDŹbuilds "}]
+ok {"created":"2026-09-15","id":"builds-lodzbuilds","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds ŁÓDŹbuilds"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/builds-lodzbuilds.md open "---\nkind: \"pattern\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\nBuilds ŁÓDŹbuilds\n"
+["put",".ari/knowledge/claude.md","---\nkind: \"gotcha\"\nscope: [\"**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"gotcha\"\nscope: [\"**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds\n"
+["supersedeEntry","missing",{"text":"go through  ---\ntake ten minutes","scope":[]},false]
+ok {"entry":{"created":"2026-09-15","id":"go-through-take-ten-minutes","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["missing"],"text":"go through  ---\ntake ten minutes"},"ledger":"20260915T080000123Z","superseded":[{"id":"missing","supersededBy":"go-through-take-ten-minutes"}]}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/go-through-take-ten-minutes.md open "---\nkind: \"pattern\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: [\"missing\"]\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\ngo through  ---\ntake ten minutes\n"
+.ari/knowledge/missing.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"go-through-take-ten-minutes\"\ncreated: \"2026-01-01\"\n---\nBuilds , builds Same???\n"
+.git/ari/sleep/20260915T080000123Z.json private "{\n  \"archived\": [\n    {\n      \"id\": \"missing\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"pattern\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nBuilds , builds Same???\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"55c250ee6e9e8e619eb7c8f0cafdbeef8607099ab6fcdf02e68454fe1b3a4cfe\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"572580ba8598f094e9250889178f29bf84a6efa2b55ec7a19bda3426f0d68dd2\",\n      \"supersededBy\": \"go-through-take-ten-minutes\"\n    }\n  ],\n  \"at\": \"2026-09-15T08:00:00.123Z\",\n  \"created\": [\n    {\n      \"id\": \"go-through-take-ten-minutes\",\n      \"kind\": \"pattern\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"missing\"\n      ],\n      \"sha256\": \"71447ed8eafd73592bf1abd1387eb7dd3df1f00f646a9da028324ede92b7bf29\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260915T080000123Z\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes missing\",\n  \"version\": 1\n}\n"
+["put",".ari/knowledge/builds-use-bun.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame  # ŁÓDŹ\r\nSame\n"]
+ok nothing
+.ari/knowledge/builds-use-bun.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame  # ŁÓDŹ\r\nSame\n"
+["addGlobalNote",{"kind":"gotcha","scope":["src/**"],"text":"db7.corp.internal . the workflowuse same "}]
+refused PrivateDataRefused "The entry holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["put",".ari/knowledge/same.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame Same\t, - \r\n,\n"]
+ok nothing
+.ari/knowledge/same.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame Same\t, - \r\n,\n"
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["addGlobalNote",{"kind":"constraint","scope":[],"text":", "}]
+ok {"created":"2026-09-15","id":"constraint","kind":"constraint","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":","}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/constraint.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\n,\n"
+["supersedeEntry","missing",{"text":"","kind":"pattern"},true]
+refused KnowledgeArchived "Knowledge entry \"missing\" is already archived" | "It is superseded by \"go-through-take-ten-minutes\"; pass --supersedes go-through-take-ten-minutes to correct the entry that holds now"
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds  Releases#\n"]
+ok nothing
+.git/ari/local/knowledge/0123456789ab.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds  Releases#\n"
+["addGlobalNote",{"kind":"decision","scope":["docs/*.md"],"text":" the workflow"}]
+ok {"created":"2026-09-15","id":"the-workflow","kind":"decision","scope":["docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"the workflow"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/the-workflow.md open "---\nkind: \"decision\"\nscope: [\"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\nthe workflow\n"
+["addGlobalNote",{"kind":"constraint","scope":["src/{a,b}/**"],"text":"Same😀straße  10.20.30.40take ten minutes"}]
+refused PrivateDataRefused "The entry holds an IP address (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireChangeableEntry","builds-use-npm"]
+ok {"created":"2026-01-01","id":"builds-use-npm","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"archived","supersededBy":null,"supersedes":[],"text":"Builds éZażółć -"}
+["addGlobalNote",{"kind":"gotcha","scope":["db7.corp.internal/**"],"text":"ReleasesBuilds local:0123456789ab"}]
+refused LocalCopyRefused "The entry cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["archiveKnowledge","local:0123456789ab",{"force":true,"supersededBy":"builds-use-bun"}]
+refused Exit "Knowledge entry \"local:0123456789ab\" is already archived" | "Run 'ari memory' to see the active entries"
+["addLocalNote",{"kind":"constraint","scope":["src/{a,b}/**"],"text":"local:0123456789abgo through Releases, \\"}]
+ok {"created":"2026-09-15","id":"local:c85fe746c938","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"local:0123456789abgo through Releases, \\"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+.git/ari/local/knowledge/c85fe746c938.md private "---\nkind: \"constraint\"\nscope: [\"src/{a,b}/**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\nlocal:0123456789abgo through Releases, \\\n"
+["supersedeEntry","same",{"text":"the workflowuse   # local:0123456789ab","scope":[]},false]
+refused LocalCopyRefused "The entry cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["supersedeEntry","local:0123456789ab",{"text":"Bundb7.corp.internal. Builds  ","kind":"constraint"},false]
+refused Exit "Knowledge entry \"local:0123456789ab\" does not exist" | "Run 'ari memory --all' to see every entry"
+git <rev-parse> <--git-path> <ari> |
+["listEntries",{"all":true,"filter":{"kinds":[],"paths":["src/a/x.ts"],"task":"guarded","tier":null}}]
+ok [{"created":"2026-09-15","id":"builds-lodzbuilds","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds ŁÓDŹbuilds"},{"created":"2026-01-01","id":"builds-use-npm","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"archived","supersededBy":null,"supersedes":[],"text":"Builds éZażółć -"},{"created":"2026-09-15","id":"constraint","kind":"constraint","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":","},{"created":"2026-09-15","id":"go-through-take-ten-minutes","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["missing"],"text":"go through  ---\ntake ten minutes"},{"created":"2026-09-15","id":"lodz-same","kind":"fact","scope":["src/a/x.ts"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"- ŁÓDŹ\\Same"},{"created":"2026-01-01","id":"releases","kind":"constraint","scope":["src/{a,b}/**","src/**"],"sources":["guarded"],"status":"archived","supersededBy":"fact","supersedes":[],"text":"Same ---\nsame straße local:0123456789ab---\n-"},{"created":"2026-09-15","id":"local:c85fe746c938","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"local:0123456789abgo through Releases, \\"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["addGlobalNote",{"kind":"gotcha","scope":["src/{a,b}/**"],"text":"builds "}]
+ok {"created":"2026-09-15","id":"builds","kind":"gotcha","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"builds"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/builds.md open "---\nkind: \"gotcha\"\nscope: [\"src/{a,b}/**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\nbuilds\n"
+["addLocalNote",{"kind":"gotcha","scope":["**","**"],"text":"Builds - # \\Zażółć "}]
+ok {"created":"2026-09-15","id":"local:d3c66024a757","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds - # \\Zażółć"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+.git/ari/local/knowledge/d3c66024a757.md private "---\nkind: \"gotcha\"\nscope: [\"**\", \"**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\nBuilds - # \\Zażółć\n"
+["addGlobalNote",{"kind":"gotcha","scope":["**","**"],"text":"😀db7.corp.internal---\nBuilds same Zażółć "}]
+ok {"created":"2026-09-15","id":"db7-corp-internal-builds-same-zazolc","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"😀db7.corp.internal---\nBuilds same Zażółć"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/db7-corp-internal-builds-same-zazolc.md open "---\nkind: \"gotcha\"\nscope: [\"**\", \"**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-09-15\"\n---\n😀db7.corp.internal---\nBuilds same Zażółć\n"
+["supersedeEntry","fact",{"text":""},true]
+refused Exit "Knowledge entry \"fact\" does not exist" | "Run 'ari memory --all' to see every entry"
+git <rev-parse> <--git-path> <ari> |
+["at","2026-01-19T09:00:00.191Z"]
+ok nothing
+["supersedeEntry","builds-use-bun",{"text":"straße Same # go through straße ","kind":"decision","scope":["src/**","**"]},false]
+ok {"entry":{"created":"2026-01-19","id":"strasse-same-go-through-strasse","kind":"decision","scope":["src/**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["builds-use-bun"],"text":"straße Same # go through straße"},"ledger":"20260915T080000123Z-2","superseded":[{"id":"builds-use-bun","supersededBy":"strasse-same-go-through-strasse"}]}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/builds-use-bun.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"strasse-same-go-through-strasse\"\ncreated: \"2026-01-01\"\n---\nSame  # ŁÓDŹ\nSame\n"
+.ari/knowledge/strasse-same-go-through-strasse.md open "---\nkind: \"decision\"\nscope: [\"src/**\", \"**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: [\"builds-use-bun\"]\nsupersededBy: null\ncreated: \"2026-01-19\"\n---\nstraße Same # go through straße\n"
+.git/ari/sleep/20260915T080000123Z-2.json private "{\n  \"archived\": [\n    {\n      \"id\": \"builds-use-bun\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"pattern\\\"\\nscope: []\\nsources: []\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nSame  # ŁÓDŹ\\r\\nSame\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"ddc77a57e1dc94252aae18f76508d79b1c3ab5e6001fc268baea863534946872\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"75e892c9674f064e0c405353f24b75793dc44eedd831fbc6076df555663d854e\",\n      \"supersededBy\": \"strasse-same-go-through-strasse\"\n    }\n  ],\n  \"at\": \"2026-01-19T09:00:00.191Z\",\n  \"created\": [\n    {\n      \"id\": \"strasse-same-go-through-strasse\",\n      \"kind\": \"decision\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"builds-use-bun\"\n      ],\n      \"sha256\": \"7cfc82dc3260c4a404e77131c3cc0afcbcc27a6ee9182796a6e3c04f96d80e48\",\n      \"task\": null\n    }\n  ],\n  \"forced\": false,\n  \"id\": \"20260915T080000123Z-2\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes builds-use-bun\",\n  \"version\": 1\n}\n"
+["supersedeEntry","same",{"text":"Bunédb7.corp.internalBuilds local:0123456789ab\n","scope":["docs/*.md","docs/*.md"]},false]
+refused LocalCopyRefused "The entry cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["addGlobalNote",{"kind":"decision","scope":["docs/*.md","docs/*.md"],"text":" 😀"}]
+ok {"created":"2026-01-19","id":"decision","kind":"decision","scope":["docs/*.md","docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"😀"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/decision.md open "---\nkind: \"decision\"\nscope: [\"docs/*.md\", \"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-19\"\n---\n😀\n"
+["addGlobalNote",{"kind":"fact","scope":[],"text":"the workflow😀10.20.30.4010.20.30.40same "}]
+ok {"created":"2026-01-19","id":"the-workflow-10-20-30-4010","kind":"fact","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"the workflow😀10.20.30.4010.20.30.40same"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/the-workflow-10-20-30-4010.md open "---\nkind: \"fact\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-19\"\n---\nthe workflow😀10.20.30.4010.20.30.40same\n"
+["addGlobalNote",{"kind":"gotcha","scope":[],"text":"claudenpm "}]
+ok {"created":"2026-01-19","id":"claudenpm","kind":"gotcha","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"claudenpm"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/claudenpm.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-19\"\n---\nclaudenpm\n"
+["put",".ari/knowledge/0123456789ab.md","---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases db7.corp.internal---\nreleases #\n"]
+ok nothing
+.ari/knowledge/0123456789ab.md open "---\nkind: \"pattern\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases db7.corp.internal---\nreleases #\n"
+["supersedeEntry","builds-use-npm",{"text":"","kind":"pattern"},false]
+refused KnowledgeArchived "Knowledge entry \"builds-use-npm\" is already archived" | "Run 'ari memory builds-use-npm --unarchive' first, or write a plain 'ari note --global' entry"
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/knowledge/same.md","---\nkind: \"decision\"\nscope: [\"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases ???builds releases \ndb7.corp.internal\n"]
+ok nothing
+.ari/knowledge/same.md open "---\nkind: \"decision\"\nscope: [\"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases ???builds releases \ndb7.corp.internal\n"
+["supersedeEntry","builds-use-npm",{"text":"local:0123456789ab","kind":"gotcha"},false]
+refused KnowledgeArchived "Knowledge entry \"builds-use-npm\" is already archived" | "Run 'ari memory builds-use-npm --unarchive' first, or write a plain 'ari note --global' entry"
+git <rev-parse> <--git-path> <ari> |
+["listEntries",{"all":false,"filter":{"kinds":[],"paths":["src/a/x.ts"],"task":null,"tier":null}}]
+ok [{"created":"2026-01-01","id":"0123456789ab","kind":"pattern","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases db7.corp.internal---\nreleases #"},{"created":"2026-09-15","id":"builds","kind":"gotcha","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"builds"},{"created":"2026-09-15","id":"builds-lodzbuilds","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds ŁÓDŹbuilds"},{"created":"2026-01-01","id":"claude","kind":"gotcha","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds"},{"created":"2026-01-19","id":"claudenpm","kind":"gotcha","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"claudenpm"},{"created":"2026-09-15","id":"constraint","kind":"constraint","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":","},{"created":"2026-09-15","id":"db7-corp-internal-builds-same-zazolc","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"😀db7.corp.internal---\nBuilds same Zażółć"},{"created":"2026-09-15","id":"go-through-take-ten-minutes","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["missing"],"text":"go through  ---\ntake ten minutes"},{"created":"2026-09-15","id":"lodz-same","kind":"fact","scope":["src/a/x.ts"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"- ŁÓDŹ\\Same"},{"created":"2026-01-01","id":"same-2","kind":"gotcha","scope":["src/**","docs/*.md"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases releases . \tReleases\n10.20.30.40"},{"created":"2026-01-19","id":"strasse-same-go-through-strasse","kind":"decision","scope":["src/**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["builds-use-bun"],"text":"straße Same # go through straße"},{"created":"2026-01-19","id":"the-workflow-10-20-30-4010","kind":"fact","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"the workflow😀10.20.30.4010.20.30.40same"},{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."},{"created":"2026-09-15","id":"local:c85fe746c938","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"local:0123456789abgo through Releases, \\"},{"created":"2026-09-15","id":"local:d3c66024a757","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds - # \\Zażółć"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["put",".ari/knowledge/missing.md","---\nkind: \"gotcha\"\nscope: [\"src/{a,b}/**\"]\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds 10.20.30.40Builds \tReleases\\go through\n"]
+ok nothing
+.ari/knowledge/missing.md open "---\nkind: \"gotcha\"\nscope: [\"src/{a,b}/**\"]\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds 10.20.30.40Builds \tReleases\\go through\n"
+["addGlobalNote",{"kind":"constraint","scope":["db7.corp.internal/**","src/{a,b}/**"],"text":"straße Bun"}]
+refused PrivateDataRefused "The scope holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["keptBytes","missing"]
+ok 117
+["searchKnowledge","builds",{"all":true,"filter":{"kinds":["fact","constraint","pattern","gotcha"],"paths":["src/{a,b}/**"],"task":null,"tier":null}}]
+ok [{"entry":{"created":"2026-09-15","id":"builds","kind":"gotcha","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"builds"},"score":1.0556},{"entry":{"created":"2026-01-01","id":"claude","kind":"gotcha","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds"},"score":1.0556},{"entry":{"created":"2026-09-15","id":"builds-lodzbuilds","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds ŁÓDŹbuilds"},"score":0.9084},{"entry":{"created":"2026-01-01","id":"builds-use-npm","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"archived","supersededBy":null,"supersedes":[],"text":"Builds éZażółć -"},"score":0.9084},{"entry":{"created":"2026-01-01","id":"local:0123456789ab","kind":"fact","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Builds  Releases#"},"score":0.9084},{"entry":{"created":"2026-09-15","id":"local:d3c66024a757","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds - # \\Zażółć"},"score":0.9084},{"entry":{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."},"score":0.7972},{"entry":{"created":"2026-09-15","id":"db7-corp-internal-builds-same-zazolc","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"😀db7.corp.internal---\nBuilds same Zażółć"},"score":0.5831},{"entry":{"created":"2026-01-01","id":"missing","kind":"gotcha","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"archived","supersededBy":null,"supersedes":[],"text":"Builds 10.20.30.40Builds \tReleases\\go through"},"score":0.4945}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["put","docs/a.md","x"]
+ok nothing
+["archiveKnowledge","same",{"force":true,"supersededBy":"claude"}]
+refused KnowledgeInstructionName "Knowledge entry \"claude\" lives in .ari/knowledge/claude.md, a name that agent CLIs load as instructions, so ari leaves the file as it is" | "Rename it to change it: 'git mv .ari/knowledge/claude.md .ari/knowledge/<new-id>.md', outside a task or in one whose scope lists .ari/knowledge/claude.md"
+git <rev-parse> <--git-path> <ari> |
+["remove",".ari/config.json"]
+ok nothing
+["searchKnowledge","Bun",{"all":false,"filter":{"kinds":["decision"],"paths":["src/**"],"task":null,"tier":"local"}}]
+ok []
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["put",".ari/knowledge/fact.md","---\nkind: \"gotcha\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds  Buntake ten minutesŁÓDŹ- use\n"]
+ok nothing
+.ari/knowledge/fact.md open "---\nkind: \"gotcha\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds  Buntake ten minutesŁÓDŹ- use\n"
+["supersedeEntry","releases",{"text":"","kind":"pattern"},false]
+refused KnowledgeArchived "Knowledge entry \"releases\" is already archived" | "It is superseded by \"fact\"; pass --supersedes fact to correct the entry that holds now"
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds . local:0123456789ablocal:0123456789abuse  Zażółć\n"]
+ok nothing
+.git/ari/local/knowledge/0123456789ab.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds . local:0123456789ablocal:0123456789abuse  Zażółć\n"
+["supersedeEntry","same",{"text":"claudeBun\r\n take ten minutes😀","kind":"gotcha"},true]
+ok {"entry":{"created":"2026-01-19","id":"claudebun-take-ten-minutes","kind":"gotcha","scope":["docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["same"],"text":"claudeBun\r\n take ten minutes😀"},"ledger":"20260915T080000123Z-3","superseded":[{"id":"same","supersededBy":"claudebun-take-ten-minutes"}]}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/claudebun-take-ten-minutes.md open "---\nkind: \"gotcha\"\nscope: [\"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: [\"same\"]\nsupersededBy: null\ncreated: \"2026-01-19\"\n---\nclaudeBun\r\n take ten minutes😀\n"
+.ari/knowledge/same.md open "---\nkind: \"decision\"\nscope: [\"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"claudebun-take-ten-minutes\"\ncreated: \"2026-01-01\"\n---\nReleases ???builds releases \ndb7.corp.internal\n"
+.git/ari/sleep/20260915T080000123Z-3.json private "{\n  \"archived\": [\n    {\n      \"id\": \"same\",\n      \"original\": {\n        \"content\": \"---\\nkind: \\\"decision\\\"\\nscope: [\\\"docs/*.md\\\"]\\nsources: [\\\"guarded\\\"]\\nstatus: \\\"active\\\"\\nsupersedes: []\\nsupersededBy: null\\ncreated: \\\"2026-01-01\\\"\\n---\\nReleases ???builds releases \\ndb7.corp.internal\\n\",\n        \"encoding\": \"utf8\",\n        \"sha256\": \"9561aacc1d0d5c7e610dec5d3dda14a8da189c7d7dfe0e719fe4eec31e35fb99\"\n      },\n      \"reason\": \"merge\",\n      \"sha256\": \"d1624d73699ddba71df637935248bc0828668d49825ea72ffd31cfb76999d1ed\",\n      \"supersededBy\": \"claudebun-take-ten-minutes\"\n    }\n  ],\n  \"at\": \"2026-01-19T09:00:00.191Z\",\n  \"created\": [\n    {\n      \"id\": \"claudebun-take-ten-minutes\",\n      \"kind\": \"gotcha\",\n      \"notes\": [],\n      \"origin\": \"merge\",\n      \"replaces\": [\n        \"same\"\n      ],\n      \"sha256\": \"7d7604b2d4ffa311be48ee2ed8b0c7b171f5ae3dbcff02fd7c5f1bcafe0c06b5\",\n      \"task\": null\n    }\n  ],\n  \"forced\": true,\n  \"id\": \"20260915T080000123Z-3\",\n  \"kind\": \"apply\",\n  \"promoted\": [],\n  \"proposal\": null,\n  \"pruned\": [],\n  \"reason\": \"ari note --supersedes same\",\n  \"version\": 1\n}\n"
+["supersedeEntry","builds-use-bun",{"text":"???releases local:0123456789ab, \n---\n"},true]
+refused KnowledgeArchived "Knowledge entry \"builds-use-bun\" is already archived" | "It is superseded by \"strasse-same-go-through-strasse\"; pass --supersedes strasse-same-go-through-strasse to correct the entry that holds now"
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds\n"]
+ok nothing
+.git/ari/local/knowledge/0123456789ab.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds\n"
+["addGlobalNote",{"kind":"pattern","scope":[],"text":""}]
+refused Exit "Invalid note: note.text must not be empty" | "Shorten the text or fix the --kind and --scope values"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["remove",".git/ari/active.json"]
+ok nothing
+["at","2026-08-12T00:00:00.218Z"]
+ok nothing
+["put",".ari/knowledge/builds-use-bun.md","---\nkind: \"constraint\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame . Bun. Releases\n"]
+ok nothing
+.ari/knowledge/builds-use-bun.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame . Bun. Releases\n"
+["put",".ari/knowledge/fact.md","---\nkind: \"gotcha\"\nscope: [\"docs/*.md\", \"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds builds .   take ten minutes\n"]
+ok nothing
+.ari/knowledge/fact.md open "---\nkind: \"gotcha\"\nscope: [\"docs/*.md\", \"src/**\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds builds .   take ten minutes\n"
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":60,\"maxEntryBytes\":40}}"]
+ok nothing
+["put",".ari/knowledge/missing.md","---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases\n"]
+ok nothing
+.ari/knowledge/missing.md open "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases\n"
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: \"pattern\"\nscope: [\"src/{a,b}/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds go through npm  ŁÓDŹ😀\n"]
+ok nothing
+.git/ari/local/knowledge/0123456789ab.md open "---\nkind: \"pattern\"\nscope: [\"src/{a,b}/**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds go through npm  ŁÓDŹ😀\n"
+["put",".git/ari/active.json","{\"since\":\"x\",\"task\":\"guarded\"}"]
+ok nothing
+["archiveKnowledge","local:0123456789ab",{"force":true,"supersededBy":"missing"}]
+refused Exit "Knowledge entry \"local:0123456789ab\" is already archived" | "Run 'ari memory' to see the active entries"
+["showKnowledge","same-2"]
+ok {"entry":{"created":"2026-01-01","id":"same-2","kind":"gotcha","scope":["src/**","docs/*.md"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases releases . \tReleases\n10.20.30.40"},"uses":0}
+["listEntries",{"all":true,"filter":{"kinds":["fact","decision","constraint","pattern"],"paths":[],"task":null,"tier":null}}]
+ok [{"created":"2026-01-01","id":"0123456789ab","kind":"pattern","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases db7.corp.internal---\nreleases #"},{"created":"2026-09-15","id":"builds-lodz","kind":"decision","scope":["docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"builds ŁÓDŹ"},{"created":"2026-09-15","id":"builds-lodzbuilds","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds ŁÓDŹbuilds"},{"created":"2026-01-01","id":"builds-use-bun","kind":"constraint","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Same . Bun. Releases"},{"created":"2026-01-01","id":"builds-use-npm","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"archived","supersededBy":null,"supersedes":[],"text":"Builds éZażółć -"},{"created":"2026-09-15","id":"constraint","kind":"constraint","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":","},{"created":"2026-01-19","id":"decision","kind":"decision","scope":["docs/*.md","docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"😀"},{"created":"2026-09-15","id":"go-through-take-ten-minutes","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["missing"],"text":"go through  ---\ntake ten minutes"},{"created":"2026-09-15","id":"lodz-same","kind":"fact","scope":["src/a/x.ts"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"- ŁÓDŹ\\Same"},{"created":"2026-01-01","id":"missing","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases"},{"created":"2026-01-01","id":"releases","kind":"constraint","scope":["src/{a,b}/**","src/**"],"sources":["guarded"],"status":"archived","supersededBy":"fact","supersedes":[],"text":"Same ---\nsame straße local:0123456789ab---\n-"},{"created":"2026-01-01","id":"same","kind":"decision","scope":["docs/*.md"],"sources":["guarded"],"status":"archived","supersededBy":"claudebun-take-ten-minutes","supersedes":[],"text":"Releases ???builds releases \ndb7.corp.internal"},{"created":"2026-01-19","id":"strasse-same-go-through-strasse","kind":"decision","scope":["src/**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["builds-use-bun"],"text":"straße Same # go through straße"},{"created":"2026-09-15","id":"the-workflow","kind":"decision","scope":["docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"the workflow"},{"created":"2026-01-19","id":"the-workflow-10-20-30-4010","kind":"fact","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"the workflow😀10.20.30.4010.20.30.40same"},{"created":"2026-01-01","id":"local:0123456789ab","kind":"pattern","scope":["src/{a,b}/**"],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Builds go through npm  ŁÓDŹ😀"},{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."},{"created":"2026-09-15","id":"local:c85fe746c938","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"local:0123456789abgo through Releases, \\"}]
+["addGlobalNote",{"kind":"constraint","scope":[],"text":"# "}]
+refused KnowledgeOverBudget "Constraints and decisions would hold 86 bytes of active text, over knowledge.maxBytes (60)" | "Keep the rule as a task note with 'ari note \"<text>\"' so a later sleep proposal can promote it, and ask a person to archive a constraint or decision or to raise knowledge.maxBytes in .ari/config.json"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["keptBytes","builds-use-npm"]
+ok 91
+["put",".ari/knowledge/claude.md","---\nkind: \"pattern\"\nscope: [\"**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2026-01-01\"\n---\nSame\n"]
+ok nothing
+.ari/knowledge/claude.md open "---\nkind: \"pattern\"\nscope: [\"**\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: \"builds-use-bun\"\ncreated: \"2026-01-01\"\n---\nSame\n"
+["archiveKnowledge","builds-use-npm",{"force":false,"supersededBy":"releases"}]
+refused KnowledgeArchived "Knowledge entry \"builds-use-npm\" is already archived" | "Run 'ari memory builds-use-npm --unarchive' first, then archive it with --superseded-by"
+git <rev-parse> <--git-path> <ari> |
+["at","2026-07-12T06:00:00.232Z"]
+ok nothing
+["put",".ari/config.json","{\"knowledge\":{\"maxBytes\":60,\"maxEntryBytes\":40}}"]
+ok nothing
+["archiveKnowledge","builds-use-bun",{"force":true}]
+ok {"created":"2026-01-01","id":"builds-use-bun","kind":"constraint","scope":[],"sources":["guarded"],"status":"archived","supersededBy":null,"supersedes":[],"text":"Same . Bun. Releases"}
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/builds-use-bun.md open "---\nkind: \"constraint\"\nscope: []\nsources: [\"guarded\"]\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame . Bun. Releases\n"
+["supersedeEntry","builds-use-bun",{"text":", the workflowstraße Zażółć go through "},true]
+refused KnowledgeArchived "Knowledge entry \"builds-use-bun\" is already archived" | "Run 'ari memory builds-use-bun --unarchive' first, or write a plain 'ari note --global' entry"
+git <rev-parse> <--git-path> <ari> |
+["archiveKnowledge","same-2",{"force":false}]
+ok {"created":"2026-01-01","id":"same-2","kind":"gotcha","scope":["src/**","docs/*.md"],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Releases releases . \tReleases\n10.20.30.40"}
+git <rev-parse> <--git-path> <ari> |
+.ari/knowledge/same-2.md open "---\nkind: \"gotcha\"\nscope: [\"src/**\", \"docs/*.md\"]\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nReleases releases . \tReleases\n10.20.30.40\n"
+["searchKnowledge","releases Builds - \tZażółć ",{"all":false,"filter":{"kinds":[],"paths":[],"task":null,"tier":null}}]
+ok [{"entry":{"created":"2026-09-15","id":"local:d3c66024a757","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds - # \\Zażółć"},"score":3.5818},{"entry":{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."},"score":2.5073},{"entry":{"created":"2026-09-15","id":"db7-corp-internal-builds-same-zazolc","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"😀db7.corp.internal---\nBuilds same Zażółć"},"score":2.2154},{"entry":{"created":"2026-01-01","id":"missing","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases"},"score":2.0641},{"entry":{"created":"2026-01-01","id":"0123456789ab","kind":"pattern","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases db7.corp.internal---\nreleases #"},"score":1.7506},{"entry":{"created":"2026-09-15","id":"builds","kind":"gotcha","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"builds"},"score":1.3573},{"entry":{"created":"2026-09-15","id":"local:c85fe746c938","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"local:0123456789abgo through Releases, \\"},"score":1.3344},{"entry":{"created":"2026-01-01","id":"fact","kind":"gotcha","scope":["docs/*.md","src/**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds builds .   take ten minutes"},"score":1.1511},{"entry":{"created":"2026-09-15","id":"builds-lodz","kind":"decision","scope":["docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"builds ŁÓDŹ"},"score":1.148},{"entry":{"created":"2026-09-15","id":"builds-lodzbuilds","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds ŁÓDŹbuilds"},"score":1.148}]
+["supersedeEntry","builds-use-npm",{"text":"","scope":[]},true]
+refused KnowledgeArchived "Knowledge entry \"builds-use-npm\" is already archived" | "Run 'ari memory builds-use-npm --unarchive' first, or write a plain 'ari note --global' entry"
+git <rev-parse> <--git-path> <ari> |
+["addGlobalNote",{"kind":"pattern","scope":["**","docs/*.md"],"text":"  \tReleasesbuilds "}]
+ok {"created":"2026-07-12","id":"releasesbuilds","kind":"pattern","scope":["**","docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Releasesbuilds"}
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.ari/knowledge/releasesbuilds.md open "---\nkind: \"pattern\"\nscope: [\"**\", \"docs/*.md\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-07-12\"\n---\nReleasesbuilds\n"
+["requireChangeableEntry","missing"]
+ok {"created":"2026-01-01","id":"missing","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases"}
+["listEntries",{"all":false,"filter":{"kinds":[],"paths":["src/a/x.ts"],"task":null,"tier":null}}]
+ok [{"created":"2026-01-01","id":"0123456789ab","kind":"pattern","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases db7.corp.internal---\nreleases #"},{"created":"2026-09-15","id":"builds","kind":"gotcha","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"builds"},{"created":"2026-09-15","id":"builds-lodzbuilds","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds ŁÓDŹbuilds"},{"created":"2026-01-19","id":"claudenpm","kind":"gotcha","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"claudenpm"},{"created":"2026-09-15","id":"constraint","kind":"constraint","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":","},{"created":"2026-09-15","id":"db7-corp-internal-builds-same-zazolc","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"😀db7.corp.internal---\nBuilds same Zażółć"},{"created":"2026-01-01","id":"fact","kind":"gotcha","scope":["docs/*.md","src/**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds builds .   take ten minutes"},{"created":"2026-09-15","id":"go-through-take-ten-minutes","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["missing"],"text":"go through  ---\ntake ten minutes"},{"created":"2026-09-15","id":"lodz-same","kind":"fact","scope":["src/a/x.ts"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"- ŁÓDŹ\\Same"},{"created":"2026-01-01","id":"missing","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases"},{"created":"2026-07-12","id":"releasesbuilds","kind":"pattern","scope":["**","docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Releasesbuilds"},{"created":"2026-01-19","id":"strasse-same-go-through-strasse","kind":"decision","scope":["src/**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["builds-use-bun"],"text":"straße Same # go through straße"},{"created":"2026-01-19","id":"the-workflow-10-20-30-4010","kind":"fact","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"the workflow😀10.20.30.4010.20.30.40same"},{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."},{"created":"2026-09-15","id":"local:c85fe746c938","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"local:0123456789abgo through Releases, \\"},{"created":"2026-09-15","id":"local:d3c66024a757","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds - # \\Zażółć"}]
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+["addGlobalNote",{"kind":"gotcha","scope":["src/{a,b}/**"],"text":"10.20.30.40 - \n"}]
+refused PrivateDataRefused "The entry holds an IP address (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["addGlobalNote",{"kind":"pattern","scope":["docs/*.md"],"text":" local:0123456789ab"}]
+refused LocalCopyRefused "The entry cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["searchKnowledge","Bunreleases \r\n - ",{"all":true,"filter":{"kinds":["fact","constraint","pattern","gotcha"],"paths":[],"task":"guarded","tier":null}}]
+ok []
+["put",".ari/knowledge/builds-use-npm.md","---\nkind: \"constraint\"\nscope: [\"**\", \"**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame use\n"]
+ok nothing
+.ari/knowledge/builds-use-npm.md open "---\nkind: \"constraint\"\nscope: [\"**\", \"**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame use\n"
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: \"fact\"\nscope: [\"docs/*.md\", \"docs/*.md\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame ReleasesŁÓDŹ\n"]
+ok nothing
+.git/ari/local/knowledge/0123456789ab.md open "---\nkind: \"fact\"\nscope: [\"docs/*.md\", \"docs/*.md\"]\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nSame ReleasesŁÓDŹ\n"
+["addGlobalNote",{"kind":"gotcha","scope":["**","src/a/x.ts"],"text":"use claude\\10.20.30.40Same"}]
+refused PrivateDataRefused "The entry holds an IP address (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds straße the workflow\n"]
+ok nothing
+.git/ari/local/knowledge/0123456789ab.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"guarded\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-01\"\n---\nBuilds straße the workflow\n"
+["listEntries",{"all":true,"filter":{"kinds":["constraint","gotcha"],"paths":[],"task":null,"tier":null}}]
+ok [{"created":"2026-09-15","id":"builds","kind":"gotcha","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"builds"},{"created":"2026-01-01","id":"builds-use-bun","kind":"constraint","scope":[],"sources":["guarded"],"status":"archived","supersededBy":null,"supersedes":[],"text":"Same . Bun. Releases"},{"created":"2026-01-01","id":"builds-use-npm","kind":"constraint","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Same use"},{"created":"2026-01-19","id":"claudebun-take-ten-minutes","kind":"gotcha","scope":["docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["same"],"text":"claudeBun\n take ten minutes😀"},{"created":"2026-01-19","id":"claudenpm","kind":"gotcha","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"claudenpm"},{"created":"2026-09-15","id":"constraint","kind":"constraint","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":","},{"created":"2026-09-15","id":"db7-corp-internal-builds-same-zazolc","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"😀db7.corp.internal---\nBuilds same Zażółć"},{"created":"2026-01-01","id":"fact","kind":"gotcha","scope":["docs/*.md","src/**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds builds .   take ten minutes"},{"created":"2026-01-01","id":"releases","kind":"constraint","scope":["src/{a,b}/**","src/**"],"sources":["guarded"],"status":"archived","supersededBy":"fact","supersedes":[],"text":"Same ---\nsame straße local:0123456789ab---\n-"},{"created":"2026-01-01","id":"same-2","kind":"gotcha","scope":["src/**","docs/*.md"],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Releases releases . \tReleases\n10.20.30.40"},{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."},{"created":"2026-09-15","id":"local:c85fe746c938","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"local:0123456789abgo through Releases, \\"},{"created":"2026-09-15","id":"local:d3c66024a757","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds - # \\Zażółć"}]
+["listEntries",{"all":true,"filter":{"kinds":[],"paths":[],"task":null,"tier":null}}]
+ok [{"created":"2026-01-01","id":"0123456789ab","kind":"pattern","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases db7.corp.internal---\nreleases #"},{"created":"2026-09-15","id":"builds","kind":"gotcha","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"builds"},{"created":"2026-09-15","id":"builds-lodz","kind":"decision","scope":["docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"builds ŁÓDŹ"},{"created":"2026-09-15","id":"builds-lodzbuilds","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds ŁÓDŹbuilds"},{"created":"2026-01-01","id":"builds-use-bun","kind":"constraint","scope":[],"sources":["guarded"],"status":"archived","supersededBy":null,"supersedes":[],"text":"Same . Bun. Releases"},{"created":"2026-01-01","id":"builds-use-npm","kind":"constraint","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Same use"},{"created":"2026-01-01","id":"claude","kind":"pattern","scope":["**"],"sources":[],"status":"archived","supersededBy":"builds-use-bun","supersedes":[],"text":"Same"},{"created":"2026-01-19","id":"claudebun-take-ten-minutes","kind":"gotcha","scope":["docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["same"],"text":"claudeBun\n take ten minutes😀"},{"created":"2026-01-19","id":"claudenpm","kind":"gotcha","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"claudenpm"},{"created":"2026-09-15","id":"constraint","kind":"constraint","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":","},{"created":"2026-09-15","id":"db7-corp-internal-builds-same-zazolc","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"😀db7.corp.internal---\nBuilds same Zażółć"},{"created":"2026-01-19","id":"decision","kind":"decision","scope":["docs/*.md","docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"😀"},{"created":"2026-01-01","id":"fact","kind":"gotcha","scope":["docs/*.md","src/**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds builds .   take ten minutes"},{"created":"2026-09-15","id":"go-through-take-ten-minutes","kind":"pattern","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["missing"],"text":"go through  ---\ntake ten minutes"},{"created":"2026-09-15","id":"lodz-same","kind":"fact","scope":["src/a/x.ts"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"- ŁÓDŹ\\Same"},{"created":"2026-01-01","id":"missing","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Releases"},{"created":"2026-01-01","id":"releases","kind":"constraint","scope":["src/{a,b}/**","src/**"],"sources":["guarded"],"status":"archived","supersededBy":"fact","supersedes":[],"text":"Same ---\nsame straße local:0123456789ab---\n-"},{"created":"2026-07-12","id":"releasesbuilds","kind":"pattern","scope":["**","docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Releasesbuilds"},{"created":"2026-01-01","id":"same","kind":"decision","scope":["docs/*.md"],"sources":["guarded"],"status":"archived","supersededBy":"claudebun-take-ten-minutes","supersedes":[],"text":"Releases ???builds releases \ndb7.corp.internal"},{"created":"2026-01-01","id":"same-2","kind":"gotcha","scope":["src/**","docs/*.md"],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Releases releases . \tReleases\n10.20.30.40"},{"created":"2026-01-19","id":"strasse-same-go-through-strasse","kind":"decision","scope":["src/**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":["builds-use-bun"],"text":"straße Same # go through straße"},{"created":"2026-09-15","id":"the-workflow","kind":"decision","scope":["docs/*.md"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"the workflow"},{"created":"2026-01-19","id":"the-workflow-10-20-30-4010","kind":"fact","scope":[],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"the workflow😀10.20.30.4010.20.30.40same"},{"created":"2026-01-01","id":"local:0123456789ab","kind":"decision","scope":["src/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds straße the workflow"},{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."},{"created":"2026-09-15","id":"local:c85fe746c938","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"local:0123456789abgo through Releases, \\"},{"created":"2026-09-15","id":"local:d3c66024a757","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds - # \\Zażółć"}]
+["archiveKnowledge","same",{"force":true,"supersededBy":"local:0123456789ab"}]
+refused KnowledgeArchived "Knowledge entry \"same\" is already archived" | "Run 'ari memory same --unarchive' first, then archive it with --superseded-by"
+git <rev-parse> <--git-path> <ari> |
+["listEntries",{"all":false,"filter":{"kinds":[],"paths":[],"task":null,"tier":"local"}}]
+ok [{"created":"2026-01-01","id":"local:0123456789ab","kind":"decision","scope":["src/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds straße the workflow"},{"created":"2026-01-05","id":"local:57fc345499e0","kind":"constraint","scope":["**"],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"releases Builds ŁÓDŹ."},{"created":"2026-09-15","id":"local:c85fe746c938","kind":"constraint","scope":["src/{a,b}/**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"local:0123456789abgo through Releases, \\"},{"created":"2026-09-15","id":"local:d3c66024a757","kind":"gotcha","scope":["**","**"],"sources":["guarded"],"status":"active","supersededBy":null,"supersedes":[],"text":"Builds - # \\Zażółć"}]
+["supersedeEntry","same-2",{"text":"same 😀the workflow😀"},false]
+refused KnowledgeArchived "Knowledge entry \"same-2\" is already archived" | "Run 'ari memory same-2 --unarchive' first, or write a plain 'ari note --global' entry"
+git <rev-parse> <--git-path> <ari> |
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["addGlobalNote",{"kind":"constraint","scope":["","a\tb"],"text":"local:0123456789abthe workflow"}]
+refused Exit "Invalid note: note.scope[0] is empty" | "Shorten the text or fix the --kind and --scope values"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["addGlobalNote",{"kind":"pattern","scope":[],"text":"local:0123456789abuse \nSame😀"}]
+refused LocalCopyRefused "The entry cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <826fa0a6d29535306976b9dc458a2300be5e39af> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["supersedeEntry","same",{"text":""},true]
+refused KnowledgeArchived "Knowledge entry \"same\" is already archived" | "It is superseded by \"claudebun-take-ten-minutes\"; pass --supersedes claudebun-take-ten-minutes to correct the entry that holds now"
+git <rev-parse> <--git-path> <ari> |
+["supersedeEntry","builds-use-bun",{"text":"builds 😀# "},true]
+refused KnowledgeArchived "Knowledge entry \"builds-use-bun\" is already archived" | "Run 'ari memory builds-use-bun --unarchive' first, or write a plain 'ari note --global' entry"
+git <rev-parse> <--git-path> <ari> |
+["addLocalNote",{"kind":"gotcha","scope":["src/{a,b}/**","**"],"text":"- Releases go through straße Same"}]
+refused Exit "The local knowledge would hold 147 bytes of active text, over knowledge.maxBytes (60)" | "Archive local entries with 'ari memory <id> --archive'"
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--git-common-dir> |

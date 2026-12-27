@@ -1,0 +1,84 @@
+namespace ariadne
+
+/// An artifact of the tests: the gate as JSON, the criteria of the contract and the text of the file.
+priv struct ArtifactCase {
+    gate: ArtifactGate
+    criteria: Vec<str>
+    text: Option<str>
+}
+
+priv const ARTIFACT_PATH: str = ".ari/designs/task.md"
+priv const ARTIFACT_LINES: [str; 13] = [
+    "## Decision", "## Problem", "## Acceptance criteria", "Text.", "Text.", "- AC-1: first", "- AC-2: second", "- AC-3: third", "", "TODO(ari): write this section", "See local:0123456789ab-1.", "<!--", "żółć 🦊",
+]
+
+priv fn artifact_cases() -> Vec<ArtifactCase> {
+    let g = std.rand.seeded(121)
+    let out: Vec<ArtifactCase> = []
+    for _ in 0..220 {
+        let lines: Vec<str> = []
+        for _ in 0..g.below(9) { lines.push(ARTIFACT_LINES[g.below(ARTIFACT_LINES.len)].clone()) }
+        let gate = ArtifactGate { path: ".ari/designs/{id}.md", min_bytes: [0u64, 1, 20, 60][g.below(4)], traceable: g.below(2) == 0 }
+        if g.below(4) > 0 { gate.sections = .Some(([["Decision"].to_vec(), ["Problem", "Decision"].to_vec(), ["Acceptance criteria"].to_vec(), []][g.below(4)]).clone()) }
+        let one = ArtifactCase { gate, criteria: ["AC-1", "AC-2"][..g.below(3)].to_vec(), text: if g.below(10) == 0 { .None } else { .Some(std.text.join(lines, "\n")) } }
+        out.push(one)
+    }
+    out
+}
+
+priv fn artifact_case_json(one: ArtifactCase) -> std.json.Value {
+    let gate: Gate = .Artifact { path: one.gate.path.clone(), min_bytes: one.gate.min_bytes, sections: one.gate.sections.clone(), traceable: one.gate.traceable }
+    members_json([("criteria", texts_json(one.criteria)), ("gate", gate_json(gate)), ("path", clikit.str_json(ARTIFACT_PATH)), ("text", clikit.opt_json(one.text))])
+}
+
+priv fn artifact_input(one: ArtifactCase) -> ArtifactInput {
+    let criteria: Vec<Criterion> = []
+    for id in one.criteria { criteria.push(Criterion { id: id.clone(), text: id.clone(), checks: [] }) }
+    let contract = Contract { id: "task", title: "T", pack: "basic", scope: [], criteria }
+    ArtifactInput { gate: one.gate.clone(), contract, path: ARTIFACT_PATH.clone(), file: if one.text is .Some(text) { .Some(text_artifact(text)) } else { .None } }
+}
+
+test "gate: a design is judged as in TypeScript, with what must not be committed" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-artifact")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("artifact-results")?
+        let cases = artifact_cases()
+        let asked: Vec<std.json.Value> = []
+        for one in cases { asked.push(artifact_case_json(one)) }
+        let messages = answer(mut r, "messages", t.path(), "artifact-messages", [given_json(t.path(), js_list(asked.clone()))?])?.split("\n")
+        assert messages.len() == cases.len()
+        let own: Vec<str> = []
+        for i in 0..cases.len() {
+            let input = artifact_input(cases[i])
+            let plain = artifact_result(input) { _ => [] }?
+            let guarded = artifact_result(input) { text => if text == (cases[i].text ?? "") { texts_of(parse_js(messages[i])?) } else { ["another text"] } }?
+            let shown: Vec<GateResult> = [plain, guarded]
+            own.push("[${is_structured(input.gate)},${compact_json(gate_results_json(shown))[1..]}")
+        }
+        compare_lines(mut r, t.path(), "results", "artifact-results", asked, own)?
+        close_recording(r)?
+    }
+}
+
+test "gate: an artifact on the disk is read only when the gate asks for its text" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-working")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        put(std.path.join(root, "design.md"), "## Decision\nżółć\n")?
+        std.sys.Fs.write(std.path.join(root, "bytes.md"), [0xFFu8, 0xFE])?
+        std.sys.Fs.make_dir_all(std.path.join(root, "directory.md"))?
+        std.sys.Fs.symlink("design.md", std.path.join(root, "link.md"))?
+        std.sys.Fs.symlink("nowhere.md", std.path.join(root, "dangling.md"))?
+        assert working_artifact(root, "directory.md")?.is_none() && working_artifact(root, "dangling.md")?.is_none() && working_artifact(root, "missing.md")?.is_none()
+        let one = ArtifactCase { gate: ArtifactGate { path: "x", min_bytes: 1 }, criteria: [], text: .None }
+        for (path, bytes) in [("link.md", 21u64), ("design.md", 21), ("bytes.md", 2)] {
+            let input = artifact_input(one)
+            input.file = working_artifact(root, path)?
+            assert artifact_result(input) { _ => fail plain_fault("asked") }?.summary == "$ARTIFACT_PATH has $bytes bytes"
+            input.gate.sections = .Some(["Decision"])
+            assert artifact_result(input) { _ => [] }?.ok == (path != "bytes.md")
+        }
+    }
+}

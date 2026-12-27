@@ -1,0 +1,335 @@
+=== pinned
+{"action":"continue","commands":["ari check","ari done"],"instruction":"Write the design to .ari/designs/login.md, then ask a human to approve it.","stage":"design","task":"login"} aaa
+{"action":"wait","commands":[],"instruction":"Stage design of login waits for a person: ask a person to run 'ari approve login'.","stage":"design","task":"login"} 
+{"action":"resolve","commands":["ari approve login --answer \"<answer>\""],"instruction":"A person must answer: Which API?","stage":"green","task":"login"} 
+{"action":"resolve","commands":["ari approve login --answer \"<answer>\""],"instruction":"A person must answer: the task was blocked without a recorded question","stage":"green","task":"login"} 
+{"action":"start","commands":["ari task ccc --start"],"instruction":"Start \"Title of ccc\".","stage":"implement","task":"ccc"} ccc
+{"action":"start","commands":["ari task login --start"],"instruction":"Task \"Title of login\" is blocked, but no worktree holds it; adopt it here.","stage":"green","task":"login"} aaa
+{"action":"start","commands":["ari task beta --start"],"instruction":"Start \"Title of beta\".","stage":"implement","task":"beta"} beta
+{"action":"new","commands":["ari task --new \"<title>\""],"instruction":"Create a task and write its contract: scope, criteria and checks.","stage":null,"task":null} 
+{"action":"fix","commands":["ari next"],"instruction":"Invalid contract. Fix the front matter of .ari/tasks/broken.md","stage":null,"task":"broken"} 
+{"action":"fix","commands":["ari next"],"instruction":"depends forms a cycle: xray -> yankee -> xray. Remove one of these dependencies","stage":null,"task":"xray"} 
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"gone\". Fix the depends of .ari/tasks/zulu.md","stage":null,"task":"zulu"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: criteria must list at least one criterion for pack \"basic\". Fix .ari/tasks/alpha.md","stage":null,"task":"alpha"} alpha beta
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Start \"Title of zulu\".","stage":"implement","task":"zulu"} alpha beta zulu
+{"action":"start","commands":["ari task tidy --start"],"instruction":"Task \"Title of tidy\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"tidy"} 
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Start \"Title of zulu\".","stage":"implement","task":"zulu"} zulu
+{"action":"fix","commands":["ari next"],"instruction":"Unknown pack \"gone\" in task \"lost\". Fix the contract's pack","stage":null,"task":"lost"} 
+{"action":"fix","commands":["ari next"],"instruction":"Task \"past\" is at stage 4, but pack \"basic\" has 1. Restore the stages of pack \"basic\" in .ari/packs/basic.yaml","stage":null,"task":"past"} 
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Start \"Title of zulu\".","stage":"implement","task":"zulu"} zulu alpha
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Start \"Title of alpha\".","stage":"implement","task":"alpha"} alpha
+{"action":"ready","commands":["ari task beta --start"],"instruction":"Complete the contract of \"Title of beta\", then start it; starting marks it ready first.","stage":null,"task":"beta"} 
+{"action":"new","commands":["ari task --new \"<title>\""],"instruction":"Create a task and write its contract: scope, criteria and checks.","stage":null,"task":null} 
+{"action":"start","commands":["ari task next --start"],"instruction":"Start \"Title of next\".","stage":"implement","task":"next"} next
+{"action":"start","commands":["ari task next --start"],"instruction":"Start \"Title of next\".","stage":"implement","task":"next"} next
+{"action":"start","commands":["ari task b --start"],"instruction":"Start \"Title of b\".","stage":"implement","task":"b"} b c
+{"action":"fix","commands":["ari next"],"instruction":"Unknown pack \"gone\" in task \"login\". Fix the contract's pack","stage":null,"task":"login"} 
+{"action":"fix","commands":["ari next"],"instruction":"Task \"login\" is at stage 1, but pack \"basic\" has 1. Restore the stages of pack \"basic\" in .ari/packs/basic.yaml","stage":null,"task":"login"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: lock glob \"docs/\\\"x\\\"/**\" matches no file that git tracks or would track. Fix .ari/tasks/a.md","stage":null,"task":"a"} a
+{"action":"start","commands":["ari task z-critical --start"],"instruction":"Start \"Title of z-critical\".","stage":"implement","task":"z-critical"} z-critical d-high c-high-deep a-normal b-low
+{"action":"start","commands":["ari task z-prerequisite --start"],"instruction":"Start \"Title of z-prerequisite\".","stage":"implement","task":"z-prerequisite"} z-prerequisite m-high a-normal
+{"action":"start","commands":["ari task aaa --start"],"instruction":"Task \"Title of aaa\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"aaa"} ready
+{"action":"ready","commands":["ari task c-draft --start"],"instruction":"Complete the contract of \"Title of c-draft\", then start it; starting marks it ready first.","stage":null,"task":"c-draft"} 
+{"action":"ready","commands":["ari task b-draft --start"],"instruction":"Complete the contract of \"Title of b-draft\", then start it; starting marks it ready first.","stage":null,"task":"b-draft"} 
+{"action":"start","commands":["ari task b-shallow --start"],"instruction":"Start \"Title of b-shallow\".","stage":"implement","task":"b-shallow"} b-shallow a-deep
+=== thrown
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Task \"Title of gamma\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"gamma"} 
+{"action":"start","commands":["ari task delta --start"],"instruction":"Task \"Title of delta\" is blocked, but no worktree holds it; adopt it here.","stage":"red","task":"delta"} 
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is blocked, but no worktree holds it; adopt it here.","stage":"review","task":"zulu"} gamma
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Task \"Title of a1\" is blocked, but no worktree holds it; adopt it here.","stage":"review","task":"a1"} beta
+{"action":"start","commands":["ari task delta --start"],"instruction":"Task \"Title of delta\" is active, but no worktree holds it; adopt it here.","stage":"design","task":"delta"} gamma
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Start \"Title of a-b\".","stage":"implement","task":"a-b"} a-b
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is blocked, but no worktree holds it; adopt it here.","stage":"review","task":"zulu"} beta
+{"action":"fix","commands":["ari next"],"instruction":"Task \"9\" is at stage 1, but pack \"basic\" has 1. Restore the stages of pack \"basic\" in .ari/packs/basic.yaml","stage":null,"task":"9"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Task \"Title of gamma\" is active, but no worktree holds it; adopt it here.","stage":"reproduce","task":"gamma"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 9. Fix it","stage":null,"task":"9"} 
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"10"} beta
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Start \"Title of a-b\".","stage":"implement","task":"a-b"} a-b beta
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is blocked, but no worktree holds it; adopt it here.","stage":"green","task":"beta"} 
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Start \"Title of alpha\".","stage":"explore","task":"alpha"} alpha
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read a1. Fix it","stage":null,"task":"a1"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: depends must not name the task itself (\"9\"). Fix .ari/tasks/9.md","stage":null,"task":"9"} 
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is blocked, but no worktree holds it; adopt it here.","stage":"review","task":"a-b"} a1
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: lock glob \"10/**\" matches no file that git tracks or would track. Fix .ari/tasks/10.md","stage":null,"task":"10"} 10
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 10. Fix it","stage":null,"task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read a-b. Fix it","stage":null,"task":"a-b"} 
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"a-b\". Fix the depends of .ari/tasks/9.md","stage":null,"task":"9"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"bugfix\" needs at least one check with expect: regression. Fix .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"9"} beta
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Start \"Title of gamma\".","stage":"design","task":"gamma"} alpha gamma
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"a1\". Fix the depends of .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"beta"} zulu a1
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is active, but no worktree holds it; adopt it here.","stage":"fix","task":"beta"} zulu
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read alpha. Fix it","stage":null,"task":"alpha"} 
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Start \"Title of zulu\".","stage":"explore","task":"zulu"} zulu
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: criteria must list at least one criterion for pack \"feature\". Fix .ari/tasks/a1.md","stage":null,"task":"a1"} a1
+{"action":"start","commands":["ari task delta --start"],"instruction":"Task \"Title of delta\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"delta"} a1 beta
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Start \"Title of a-b\".","stage":"red","task":"a-b"} a-b 9
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Start \"Title of 9\".","stage":"explore","task":"9"} 9
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Start \"Title of 9\".","stage":"explore","task":"9"} 9
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Task \"Title of gamma\" is blocked, but no worktree holds it; adopt it here.","stage":"review","task":"gamma"} alpha zulu
+{"action":"fix","commands":["ari next"],"instruction":"Task \"alpha\" is at stage 1, but pack \"spike\" has 1. Restore the stages of pack \"spike\" in .ari/packs/spike.yaml","stage":null,"task":"alpha"} 
+{"action":"fix","commands":["ari next"],"instruction":"Unknown pack \"gone\" in task \"alpha\". Fix the contract's pack","stage":null,"task":"alpha"} 
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"beta"} 
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is active, but no worktree holds it; adopt it here.","stage":"review","task":"9"} delta
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is active, but no worktree holds it; adopt it here.","stage":"design","task":"a-b"} 
+{"action":"start","commands":["ari task delta --start"],"instruction":"Task \"Title of delta\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"delta"} 9
+{"action":"continue","commands":["ari check","ari done"],"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":"beta"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Task \"Title of gamma\" is active, but no worktree holds it; adopt it here.","stage":"red","task":"gamma"} delta
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Start \"Title of zulu\".","stage":"implement","task":"zulu"} zulu
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Task \"Title of a1\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"a1"} 
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"a1\". Fix the depends of .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"bugfix\" needs at least one check with expect: regression. Fix .ari/tasks/9.md","stage":null,"task":"9"} 9
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"beta"} gamma
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Start \"Title of a-b\".","stage":"implement","task":"a-b"} a-b
+{"action":"fix","commands":["ari next"],"instruction":"Task \"alpha\" is at stage 2, but pack \"basic\" has 1. Restore the stages of pack \"basic\" in .ari/packs/basic.yaml","stage":null,"task":"alpha"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"bugfix\" needs at least one check with expect: regression. Fix .ari/tasks/a1.md","stage":null,"task":"a1"} a1
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Start \"Title of gamma\".","stage":"implement","task":"gamma"} gamma
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is active, but no worktree holds it; adopt it here.","stage":"review","task":"zulu"} delta
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Task \"Title of a1\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"a1"} 
+{"action":"fix","commands":["ari next"],"instruction":"depends forms a cycle: 9 -> a1 -> 9. Remove one of these dependencies","stage":null,"task":"9"} 
+{"action":"new","commands":["ari task --new \"<title>\""],"instruction":"Create a task and write its contract: scope, criteria and checks.","stage":null,"task":null} 
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Start \"Title of a1\".","stage":"implement","task":"a1"} a1
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is active, but no worktree holds it; adopt it here.","stage":"design","task":"a-b"} gamma
+{"action":"fix","commands":["ari next"],"instruction":"Task \"alpha\" is at stage 1, but pack \"basic\" has 1. Restore the stages of pack \"basic\" in .ari/packs/basic.yaml","stage":null,"task":"alpha"} 9
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Start \"Title of a1\".","stage":"explore","task":"a1"} a1
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Start \"Title of 10\".","stage":"implement","task":"10"} 10
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 10. Fix it","stage":null,"task":"10"} 
+{"action":"ready","commands":["ari task 10 --start"],"instruction":"Complete the contract of \"Title of 10\", then start it; starting marks it ready first.","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Start \"Title of a-b\".","stage":"design","task":"a-b"} a-b 9
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"gamma\". Fix the depends of .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: criteria must list at least one criterion for pack \"basic\". Fix .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is active, but no worktree holds it; adopt it here.","stage":"reproduce","task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"a1\". Fix the depends of .ari/tasks/9.md","stage":null,"task":"9"} beta
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"gone\" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature). Fix .ari/tasks/10.md","stage":null,"task":"10"} 10
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Start \"Title of 10\".","stage":"implement","task":"10"} 10
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read beta. Fix it","stage":null,"task":"beta"} 
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Start \"Title of 9\".","stage":"explore","task":"9"} 10 9
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is blocked, but no worktree holds it; adopt it here.","stage":"green","task":"10"} beta a-b
+{"action":"fix","commands":["ari next"],"instruction":"Task \"a-b\" is at stage 1, but pack \"spike\" has 1. Restore the stages of pack \"spike\" in .ari/packs/spike.yaml","stage":null,"task":"a-b"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Task \"Title of gamma\" is blocked, but no worktree holds it; adopt it here.","stage":"review","task":"gamma"} 9 10
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Task \"Title of a1\" is active, but no worktree holds it; adopt it here.","stage":"design","task":"a1"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"gone\" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature). Fix .ari/tasks/9.md","stage":null,"task":"9"} 9
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"a1\". Fix the depends of .ari/tasks/beta.md","stage":null,"task":"beta"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Task \"Title of gamma\" is blocked, but no worktree holds it; adopt it here.","stage":"red","task":"gamma"} 
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Start \"Title of a-b\".","stage":"design","task":"a-b"} a-b
+{"action":"fix","commands":["ari next"],"instruction":"Unknown pack \"gone\" in task \"a-b\". Fix the contract's pack","stage":null,"task":"a-b"} 
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Start \"Title of a-b\".","stage":"implement","task":"a-b"} a-b
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read gamma. Fix it","stage":null,"task":"gamma"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Task \"Title of gamma\" is active, but no worktree holds it; adopt it here.","stage":"explore","task":"gamma"} beta
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is active, but no worktree holds it; adopt it here.","stage":"refactor","task":"a-b"} gamma
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"gone\" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature); criteria must list at least one criterion for pack \"gone\". Fix .ari/tasks/a-b.md","stage":null,"task":"a-b"} a-b
+{"action":"fix","commands":["ari next"],"instruction":"Unknown pack \"gone\" in task \"a1\". Fix the contract's pack","stage":null,"task":"a1"} 
+{"action":"start","commands":["ari task beta --start"],"instruction":"Start \"Title of beta\".","stage":"implement","task":"beta"} beta zulu
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"zulu"} delta a-b gamma
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Task \"Title of a1\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"a1"} a-b
+{"action":"fix","commands":["ari next"],"instruction":"Task \"10\" is at stage 1, but pack \"basic\" has 1. Restore the stages of pack \"basic\" in .ari/packs/basic.yaml","stage":null,"task":"10"} delta a-b
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Start \"Title of 10\".","stage":"design","task":"10"} 10
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 10. Fix it","stage":null,"task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 10. Fix it","stage":null,"task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read delta. Fix it","stage":null,"task":"delta"} 
+{"action":"resolve","commands":["ari approve alpha --answer \"<answer>\""],"instruction":"A person must answer: the task was blocked without a recorded question","stage":"implement","task":"alpha"} 9
+{"action":"start","commands":["ari task beta --start"],"instruction":"Start \"Title of beta\".","stage":"explore","task":"beta"} beta
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Task \"Title of gamma\" is active, but no worktree holds it; adopt it here.","stage":"review","task":"gamma"} 
+{"action":"fix","commands":["ari next"],"instruction":"Task \"delta\" is at stage 1, but pack \"basic\" has 1. Restore the stages of pack \"basic\" in .ari/packs/basic.yaml","stage":null,"task":"delta"} 
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is active, but no worktree holds it; adopt it here.","stage":"review","task":"10"} alpha
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Task \"Title of a1\" is blocked, but no worktree holds it; adopt it here.","stage":"refactor","task":"a1"} 
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is blocked, but no worktree holds it; adopt it here.","stage":"review","task":"9"} 
+{"action":"fix","commands":["ari next"],"instruction":"Unknown pack \"gone\" in task \"alpha\". Fix the contract's pack","stage":null,"task":"alpha"} 
+{"action":"fix","commands":["ari next"],"instruction":"Unknown pack \"gone\" in task \"beta\". Fix the contract's pack","stage":null,"task":"beta"} 
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Task \"Title of a1\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"a1"} 
+{"action":"start","commands":["ari task beta --start"],"instruction":"Start \"Title of beta\".","stage":"design","task":"beta"} beta zulu
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is active, but no worktree holds it; adopt it here.","stage":"design","task":"10"} beta gamma
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Task \"Title of alpha\" is active, but no worktree holds it; adopt it here.","stage":"explore","task":"alpha"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: criteria must list at least one criterion for pack \"basic\". Fix .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is active, but no worktree holds it; adopt it here.","stage":"design","task":"beta"} a1
+{"action":"start","commands":["ari task delta --start"],"instruction":"Task \"Title of delta\" is blocked, but no worktree holds it; adopt it here.","stage":"review","task":"delta"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read a-b. Fix it","stage":null,"task":"a-b"} 
+{"action":"start","commands":["ari task delta --start"],"instruction":"Task \"Title of delta\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"delta"} a-b
+{"action":"ready","commands":["ari task 10 --start"],"instruction":"Complete the contract of \"Title of 10\", then start it; starting marks it ready first.","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Task \"Title of gamma\" is blocked, but no worktree holds it; adopt it here.","stage":"red","task":"gamma"} zulu
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"a-b"} 10
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"gone\" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature). Fix .ari/tasks/10.md","stage":null,"task":"10"} 10
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: lock glob \"alpha/**\" matches no file that git tracks or would track. Fix .ari/tasks/alpha.md","stage":null,"task":"alpha"} alpha
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read a-b. Fix it","stage":null,"task":"a-b"} 
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Start \"Title of a1\".","stage":"red","task":"a1"} a1 beta alpha
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 10. Fix it","stage":null,"task":"10"} beta
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read a1. Fix it","stage":null,"task":"a1"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: depends must not name the task itself (\"a1\"). Fix .ari/tasks/a1.md","stage":null,"task":"a1"} 
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"9"} 
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Task \"Title of a1\" is active, but no worktree holds it; adopt it here.","stage":"fix","task":"a1"} 10 gamma
+{"action":"start","commands":["ari task beta --start"],"instruction":"Start \"Title of beta\".","stage":"red","task":"beta"} beta a-b alpha
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"gone\" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature); lock glob \"a1/**\" matches no file that git tracks or would track. Fix .ari/tasks/a1.md","stage":null,"task":"a1"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read a-b. Fix it","stage":null,"task":"a-b"} zulu
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Task \"Title of gamma\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"gamma"} 9 alpha
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: depends must not name the task itself (\"10\"). Fix .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is active, but no worktree holds it; adopt it here.","stage":"green","task":"10"} gamma
+{"action":"resolve","commands":["ari approve gamma --answer \"<answer>\""],"instruction":"A person must answer: the task was blocked without a recorded question","stage":"implement","task":"gamma"} a1
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is active, but no worktree holds it; adopt it here.","stage":"reproduce","task":"a-b"} alpha
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: lock glob \"zulu/**\" matches no file that git tracks or would track. Fix .ari/tasks/zulu.md","stage":null,"task":"zulu"} 
+{"action":"resolve","commands":["ari approve a1 --answer \"<answer>\""],"instruction":"A person must answer: the task was blocked without a recorded question","stage":"fix","task":"a1"} alpha
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"beta"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 10. Fix it","stage":null,"task":"10"} alpha
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"gone\" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature). Fix .ari/tasks/10.md","stage":null,"task":"10"} 10
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is blocked, but no worktree holds it; adopt it here.","stage":"review","task":"9"} delta
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is active, but no worktree holds it; adopt it here.","stage":"red","task":"beta"} 
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Start \"Title of alpha\".","stage":"red","task":"alpha"} alpha
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Start \"Title of a1\".","stage":"design","task":"a1"} a1
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read a1. Fix it","stage":null,"task":"a1"} 
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is active, but no worktree holds it; adopt it here.","stage":"design","task":"9"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 10. Fix it","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Start \"Title of 10\".","stage":"design","task":"10"} 10
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Start \"Title of 9\".","stage":"implement","task":"9"} alpha 9
+{"action":"fix","commands":["ari next"],"instruction":"Unknown pack \"gone\" in task \"10\". Fix the contract's pack","stage":null,"task":"10"} zulu
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is active, but no worktree holds it; adopt it here.","stage":"review","task":"zulu"} 
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Start \"Title of a1\".","stage":"design","task":"a1"} a1 10
+{"action":"start","commands":["ari task delta --start"],"instruction":"Start \"Title of delta\".","stage":"implement","task":"delta"} delta
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"delta\". Fix the depends of .ari/tasks/alpha.md","stage":null,"task":"alpha"} 
+{"action":"start","commands":["ari task delta --start"],"instruction":"Task \"Title of delta\" is active, but no worktree holds it; adopt it here.","stage":"green","task":"delta"} gamma
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is active, but no worktree holds it; adopt it here.","stage":"green","task":"10"} beta 9 a1
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"bugfix\" needs at least one check with expect: regression. Fix .ari/tasks/gamma.md","stage":null,"task":"gamma"} gamma
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Task \"Title of alpha\" is active, but no worktree holds it; adopt it here.","stage":"review","task":"alpha"} a1
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Start \"Title of 10\".","stage":"implement","task":"10"} 10 a-b delta gamma
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 9. Fix it","stage":null,"task":"9"} 
+{"action":"fix","commands":["ari next"],"instruction":"Task \"zulu\" is at stage 1, but pack \"basic\" has 1. Restore the stages of pack \"basic\" in .ari/packs/basic.yaml","stage":null,"task":"zulu"} 
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is blocked, but no worktree holds it; adopt it here.","stage":"green","task":"a-b"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Start \"Title of gamma\".","stage":"explore","task":"gamma"} gamma
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is blocked, but no worktree holds it; adopt it here.","stage":"green","task":"a-b"} 
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"zulu\". Fix the depends of .ari/tasks/9.md","stage":null,"task":"9"} 
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is blocked, but no worktree holds it; adopt it here.","stage":"green","task":"a-b"} alpha
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Start \"Title of a1\".","stage":"explore","task":"a1"} 10 a1
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read beta. Fix it","stage":null,"task":"beta"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 9. Fix it","stage":null,"task":"9"} gamma
+{"action":"new","commands":["ari task --new \"<title>\""],"instruction":"Create a task and write its contract: scope, criteria and checks.","stage":null,"task":null} 
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is active, but no worktree holds it; adopt it here.","stage":"design","task":"zulu"} 9 alpha
+{"action":"start","commands":["ari task beta --start"],"instruction":"Start \"Title of beta\".","stage":"red","task":"beta"} beta
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Start \"Title of gamma\".","stage":"design","task":"gamma"} gamma
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"beta"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read beta. Fix it","stage":null,"task":"beta"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read alpha. Fix it","stage":null,"task":"alpha"} 
+{"action":"ready","commands":["ari task alpha --start"],"instruction":"Complete the contract of \"Title of alpha\", then start it; starting marks it ready first.","stage":null,"task":"alpha"} 
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is blocked, but no worktree holds it; adopt it here.","stage":"red","task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"Task \"a-b\" is at stage 1, but pack \"basic\" has 1. Restore the stages of pack \"basic\" in .ari/packs/basic.yaml","stage":null,"task":"a-b"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Start \"Title of gamma\".","stage":"design","task":"gamma"} gamma
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Start \"Title of 9\".","stage":"implement","task":"9"} 9 delta gamma
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: criteria must list at least one criterion for pack \"sdlc\". Fix .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"bugfix\" needs at least one check with expect: regression; criteria must list at least one criterion for pack \"bugfix\". Fix .ari/tasks/a-b.md","stage":null,"task":"a-b"} a-b
+{"action":"ready","commands":["ari task a1 --start"],"instruction":"Complete the contract of \"Title of a1\", then start it; starting marks it ready first.","stage":null,"task":"a1"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"gone\" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature). Fix .ari/tasks/10.md","stage":null,"task":"10"} gamma
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Task \"Title of alpha\" is active, but no worktree holds it; adopt it here.","stage":"design","task":"alpha"} 
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is blocked, but no worktree holds it; adopt it here.","stage":"reproduce","task":"9"} gamma
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read a-b. Fix it","stage":null,"task":"a-b"} 
+{"action":"start","commands":["ari task beta --start"],"instruction":"Start \"Title of beta\".","stage":"implement","task":"beta"} beta
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: lock glob \"10/**\" matches no file that git tracks or would track. Fix .ari/tasks/10.md","stage":null,"task":"10"} beta a-b
+{"action":"resolve","commands":["ari approve beta --answer \"<answer>\""],"instruction":"A person must answer: the task was blocked without a recorded question","stage":"review","task":"beta"} 
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is active, but no worktree holds it; adopt it here.","stage":"explore","task":"beta"} 
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Start \"Title of zulu\".","stage":"design","task":"zulu"} zulu
+{"action":"ready","commands":["ari task alpha --start"],"instruction":"Complete the contract of \"Title of alpha\", then start it; starting marks it ready first.","stage":null,"task":"alpha"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Start \"Title of gamma\".","stage":"red","task":"gamma"} gamma
+{"action":"fix","commands":["ari next"],"instruction":"Task \"a-b\" is at stage 2, but pack \"bugfix\" has 2. Restore the stages of pack \"bugfix\" in .ari/packs/bugfix.yaml","stage":null,"task":"a-b"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 9. Fix it","stage":null,"task":"9"} 
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"zulu\". Fix the depends of .ari/tasks/alpha.md","stage":null,"task":"alpha"} gamma
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Start \"Title of gamma\".","stage":"implement","task":"gamma"} gamma
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"zulu"} 
+{"action":"ready","commands":["ari task 10 --start"],"instruction":"Complete the contract of \"Title of 10\", then start it; starting marks it ready first.","stage":null,"task":"10"} 
+{"action":"resolve","commands":["ari approve alpha --answer \"<answer>\""],"instruction":"A person must answer: the task was blocked without a recorded question","stage":"red","task":"alpha"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: criteria must list at least one criterion for pack \"feature\"; lock glob \"a1/**\" matches no file that git tracks or would track. Fix .ari/tasks/a1.md","stage":null,"task":"a1"} a1
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Start \"Title of gamma\".","stage":"explore","task":"gamma"} gamma
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is active, but no worktree holds it; adopt it here.","stage":"green","task":"9"} 
+{"action":"fix","commands":["ari next"],"instruction":"Unknown pack \"gone\" in task \"a1\". Fix the contract's pack","stage":null,"task":"a1"} 
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is blocked, but no worktree holds it; adopt it here.","stage":"reproduce","task":"beta"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: depends must not name the task itself (\"alpha\"). Fix .ari/tasks/alpha.md","stage":null,"task":"alpha"} beta
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Start \"Title of 10\".","stage":"explore","task":"10"} 10 a-b delta
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is active, but no worktree holds it; adopt it here.","stage":"review","task":"zulu"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: criteria must list at least one criterion for pack \"tdd\". Fix .ari/tasks/a1.md","stage":null,"task":"a1"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: lock glob \"10/**\" matches no file that git tracks or would track. Fix .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is active, but no worktree holds it; adopt it here.","stage":"reproduce","task":"zulu"} 9
+{"action":"fix","commands":["ari next"],"instruction":"Task \"10\" is at stage 1, but pack \"basic\" has 1. Restore the stages of pack \"basic\" in .ari/packs/basic.yaml","stage":null,"task":"10"} 9
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"a-b\". Fix the depends of .ari/tasks/gamma.md","stage":null,"task":"gamma"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read beta. Fix it","stage":null,"task":"beta"} 
+{"action":"start","commands":["ari task delta --start"],"instruction":"Task \"Title of delta\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"delta"} 
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Task \"Title of a1\" is active, but no worktree holds it; adopt it here.","stage":"reproduce","task":"a1"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"bugfix\" needs at least one check with expect: regression. Fix .ari/tasks/9.md","stage":null,"task":"9"} 9
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"a-b\". Fix the depends of .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Task \"Title of alpha\" is blocked, but no worktree holds it; adopt it here.","stage":"reproduce","task":"alpha"} a-b
+{"action":"ready","commands":["ari task a1 --start"],"instruction":"Complete the contract of \"Title of a1\", then start it; starting marks it ready first.","stage":null,"task":"a1"} 
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"zulu"} 
+{"action":"start","commands":["ari task delta --start"],"instruction":"Task \"Title of delta\" is active, but no worktree holds it; adopt it here.","stage":"refactor","task":"delta"} zulu
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 10. Fix it","stage":null,"task":"10"} a-b
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Start \"Title of alpha\".","stage":"design","task":"alpha"} alpha
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"bugfix\" needs at least one check with expect: regression; lock glob \"delta/**\" matches no file that git tracks or would track. Fix .ari/tasks/delta.md","stage":null,"task":"delta"} delta
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is blocked, but no worktree holds it; adopt it here.","stage":"reproduce","task":"beta"} alpha a1
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is active, but no worktree holds it; adopt it here.","stage":"explore","task":"9"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Start \"Title of gamma\".","stage":"design","task":"gamma"} gamma
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: depends must not name the task itself (\"10\"). Fix .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task delta --start"],"instruction":"Task \"Title of delta\" is blocked, but no worktree holds it; adopt it here.","stage":"design","task":"delta"} 9 gamma
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Start \"Title of 9\".","stage":"design","task":"9"} 9
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is active, but no worktree holds it; adopt it here.","stage":"green","task":"zulu"} 10
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read alpha. Fix it","stage":null,"task":"alpha"} gamma
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is blocked, but no worktree holds it; adopt it here.","stage":"green","task":"a-b"} zulu
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is blocked, but no worktree holds it; adopt it here.","stage":"refactor","task":"10"} 
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is blocked, but no worktree holds it; adopt it here.","stage":"reproduce","task":"a-b"} 10
+{"action":"fix","commands":["ari next"],"instruction":"depends forms a cycle: 10 -> gamma -> a1 -> 10. Remove one of these dependencies","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Task \"Title of gamma\" is blocked, but no worktree holds it; adopt it here.","stage":"green","task":"gamma"} 10
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is blocked, but no worktree holds it; adopt it here.","stage":"green","task":"9"} 10
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 10. Fix it","stage":null,"task":"10"} 
+{"action":"resolve","commands":["ari approve delta --answer \"<answer>\""],"instruction":"A person must answer: the task was blocked without a recorded question","stage":"reproduce","task":"delta"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 10. Fix it","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"zulu"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: depends must not name the task itself (\"9\"); criteria must list at least one criterion for pack \"tdd\". Fix .ari/tasks/9.md","stage":null,"task":"9"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 9. Fix it","stage":null,"task":"9"} 
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is active, but no worktree holds it; adopt it here.","stage":"reproduce","task":"a-b"} 
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"a-b"} 
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"10"} delta
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read a-b. Fix it","stage":null,"task":"a-b"} 
+{"action":"start","commands":["ari task beta --start"],"instruction":"Task \"Title of beta\" is blocked, but no worktree holds it; adopt it here.","stage":"explore","task":"beta"} a1
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is blocked, but no worktree holds it; adopt it here.","stage":"fix","task":"9"} 
+{"action":"new","commands":["ari task --new \"<title>\""],"instruction":"Create a task and write its contract: scope, criteria and checks.","stage":null,"task":null} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read a-b. Fix it","stage":null,"task":"a-b"} 
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Start \"Title of alpha\".","stage":"design","task":"alpha"} alpha
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: depends must not name the task itself (\"10\"). Fix .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is blocked, but no worktree holds it; adopt it here.","stage":"red","task":"9"} 
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Start \"Title of alpha\".","stage":"design","task":"alpha"} 10 alpha
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 10. Fix it","stage":null,"task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"Task \"a-b\" is at stage 1, but pack \"basic\" has 1. Restore the stages of pack \"basic\" in .ari/packs/basic.yaml","stage":null,"task":"a-b"} 
+{"action":"continue","commands":["ari check","ari done"],"instruction":"Write the design to .ari/designs/gamma.md, then ask a human to approve it.","stage":"design","task":"gamma"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: lock glob \"9/**\" matches no file that git tracks or would track. Fix .ari/tasks/9.md","stage":null,"task":"9"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Start \"Title of gamma\".","stage":"implement","task":"gamma"} 10 gamma a1
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 9. Fix it","stage":null,"task":"9"} 
+{"action":"start","commands":["ari task delta --start"],"instruction":"Task \"Title of delta\" is active, but no worktree holds it; adopt it here.","stage":"green","task":"delta"} a1
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Task \"Title of a1\" is blocked, but no worktree holds it; adopt it here.","stage":"design","task":"a1"} 
+{"action":"ready","commands":["ari task zulu --start"],"instruction":"Complete the contract of \"Title of zulu\", then start it; starting marks it ready first.","stage":null,"task":"zulu"} 
+{"action":"start","commands":["ari task a1 --start"],"instruction":"Task \"Title of a1\" is active, but no worktree holds it; adopt it here.","stage":"red","task":"a1"} 
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"zulu\". Fix the depends of .ari/tasks/a-b.md","stage":null,"task":"a-b"} 
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Start \"Title of 10\".","stage":"red","task":"10"} 10
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Start \"Title of alpha\".","stage":"design","task":"alpha"} alpha
+{"action":"start","commands":["ari task beta --start"],"instruction":"Start \"Title of beta\".","stage":"implement","task":"beta"} beta zulu
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is blocked, but no worktree holds it; adopt it here.","stage":"design","task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: pack \"gone\" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature). Fix .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Task \"Title of alpha\" is active, but no worktree holds it; adopt it here.","stage":"refactor","task":"alpha"} 
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is blocked, but no worktree holds it; adopt it here.","stage":"explore","task":"10"} 
+{"action":"start","commands":["ari task a-b --start"],"instruction":"Task \"Title of a-b\" is active, but no worktree holds it; adopt it here.","stage":"review","task":"a-b"} a1 9
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Start \"Title of gamma\".","stage":"design","task":"gamma"} gamma
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"zulu\". Fix the depends of .ari/tasks/9.md","stage":null,"task":"9"} 
+{"action":"fix","commands":["ari next"],"instruction":"Task \"9\" is at stage 1, but pack \"basic\" has 1. Restore the stages of pack \"basic\" in .ari/packs/basic.yaml","stage":null,"task":"9"} 
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is active, but no worktree holds it; adopt it here.","stage":"reproduce","task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read a-b. Fix it","stage":null,"task":"a-b"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: criteria must list at least one criterion for pack \"basic\". Fix .ari/tasks/a-b.md","stage":null,"task":"a-b"} a-b
+{"action":"start","commands":["ari task beta --start"],"instruction":"Start \"Title of beta\".","stage":"explore","task":"beta"} beta
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is blocked, but no worktree holds it; adopt it here.","stage":"reproduce","task":"9"} 
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Task \"Title of alpha\" is active, but no worktree holds it; adopt it here.","stage":"implement","task":"alpha"} a-b
+{"action":"start","commands":["ari task 10 --start"],"instruction":"Task \"Title of 10\" is blocked, but no worktree holds it; adopt it here.","stage":"design","task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: criteria must list at least one criterion for pack \"basic\". Fix .ari/tasks/10.md","stage":null,"task":"10"} 
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Start \"Title of gamma\".","stage":"design","task":"gamma"} gamma
+{"action":"start","commands":["ari task delta --start"],"instruction":"Task \"Title of delta\" is active, but no worktree holds it; adopt it here.","stage":"reproduce","task":"delta"} a1
+{"action":"start","commands":["ari task 9 --start"],"instruction":"Task \"Title of 9\" is blocked, but no worktree holds it; adopt it here.","stage":"fix","task":"9"} 
+{"action":"start","commands":["ari task alpha --start"],"instruction":"Task \"Title of alpha\" is active, but no worktree holds it; adopt it here.","stage":"red","task":"alpha"} zulu
+{"action":"start","commands":["ari task zulu --start"],"instruction":"Task \"Title of zulu\" is active, but no worktree holds it; adopt it here.","stage":"reproduce","task":"zulu"} alpha
+{"action":"fix","commands":["ari next"],"instruction":"The contract can no longer start: depends must not name the task itself (\"a1\"). Fix .ari/tasks/a1.md","stage":null,"task":"a1"} alpha
+{"action":"resolve","commands":["ari approve 10 --answer \"<answer>\""],"instruction":"A person must answer: the task was blocked without a recorded question","stage":"reproduce","task":"10"} 
+{"action":"fix","commands":["ari next"],"instruction":"Cannot read 10. Fix it","stage":null,"task":"10"} alpha 9
+{"action":"start","commands":["ari task gamma --start"],"instruction":"Task \"Title of gamma\" is blocked, but no worktree holds it; adopt it here.","stage":"implement","task":"gamma"} 
+{"action":"start","commands":["ari task delta --start"],"instruction":"Start \"Title of delta\".","stage":"implement","task":"delta"} delta
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"9\". Fix the depends of .ari/tasks/delta.md","stage":null,"task":"delta"} 
+{"action":"fix","commands":["ari next"],"instruction":"depends names the unknown task \"a1\". Fix the depends of .ari/tasks/10.md","stage":null,"task":"10"} alpha

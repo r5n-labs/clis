@@ -1,0 +1,356 @@
+=== made
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["remove","CLAUDE.md"]
+ok nothing
+["sh","mkdir -p .ari/tasks; printf '{\"approvals\":[],\"attempts\":0,\"base\":\"%s\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}' \"$(git rev-parse base)\" >.ari/tasks/guarded.json"]
+ok nothing
+["sh","mkdir -p .ari/tasks; printf '{\"approvals\":[],\"attempts\":0,\"base\":\"%s\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}' \"$(git rev-parse base)\" >.ari/tasks/guarded.json"]
+ok nothing
+["changedAriFileProblems","base",[".ari/knowledge/a.md",".ari/knowledge/b.md",".ari/knowledge/deep/a.md",".ari/knowledge/a.txt",".ari/designs/a/b.svg",".ari/tasks/a.md"],["AGENTS.md","CLAUDE.md",".ari/knowledge/a.md"]]
+ok {"local":0,"private":0,"problems":[]}
+["put","src/a.md","Short phrase here.The staging database answers on db7.corp.internal port 6432gate.example.corp someone@acme-corp.io"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\n  +44 20 7946 0958 \n"]
+ok nothing
+["remove",".git/ari/active.json"]
+ok nothing
+["withheldText","Run the whole test suite before you push any change to the main branch.\n\n https://acme-corp.com/internal-runbookslocal:fedcba987654"]
+ok {"text":"Run the whole test suite before you push any change to the main branch.\n\n https://acme-corp.com/internal-runbooks<local id>","withheld":["the local id local:fedcba987654"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["changedAriFileProblems","HEAD",["AGENTS.md",".ari/knowledge/b.md",".ari/knowledge/deep/a.md",".ari/knowledge/a.txt",".ari/designs/a.md",".ari/tasks/a.md"],["AGENTS.md","CLAUDE.md"]]
+ok {"local":0,"private":0,"problems":[]}
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["changedAriFileProblems","base",["AGENTS.md",".ari/knowledge/b.md",".ari/knowledge/a.txt"],[]]
+ok {"local":0,"private":0,"problems":[]}
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["remove",".ari/knowledge/a.txt"]
+ok nothing
+["changedAriFileProblems","HEAD",[".ari/knowledge/a.md",".ari/knowledge/a.txt",".ari/designs/a.md",".ari/designs/a/b.svg"],["CLAUDE.md",".ari/knowledge/a.md"]]
+ok {"local":0,"private":0,"problems":[]}
+["withheldText","/Users/alice/xRun the whole test suite before you push any change to the main branch."]
+ok {"text":"~/xRun the whole test suite before you push any change to the main branch.","withheld":["a home directory path"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["remove",".ari/knowledge/a.txt"]
+ok nothing
+["committedRedaction",null,["db7.corp.internal­The VPN gateway for staging answers on gate.example.corp. the whole test suite before you push any change",""]]
+ok ["db7.corp.internalThe VPN gateway for staging answers on <redacted internal-host>. the whole test suite before you push any change",""]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["sh","git tag -f base"]
+ok nothing
+["put",".ari/designs/a.md","10.20.30.40db7.corp.internalThe VPN gateway for staging answers on gate.example.corp. someone@acme-corp.io/Users/alice/xdb7.corp.internal"]
+ok nothing
+["sh","git tag -f base"]
+ok nothing
+["put",".ari/knowledge/a.txt","ｄｂ７.corp.internaldb7.corp.internalacme-corp.com/internal-runbooks/xbefore you rotate the deploy keys"]
+ok nothing
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["put",".ari/knowledge/a.txt","The VPN gateway for staging answers on gate.example.corp.+44 20 7946 0958Someone@ACME-corp.ioｄｂ７.corp.internalLOCAL:0123456789AC. "]
+ok nothing
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["withheldText","10.20.30.41The VPN gateway for staging answers on gate.example.corp.the whole test suite before you push any change/Users/alice/x"]
+ok {"text":"<redacted ip-address>The VPN gateway for staging answers on gate.example.corp.the whole test suite before you push any change/Users/alice/x","withheld":["an IP address"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["changedAriFileProblems","base",["AGENTS.md","CLAUDE.md",".ari/knowledge/a.md",".ari/knowledge/deep/a.md",".ari/knowledge/a.txt","src/a.md"],["AGENTS.md","CLAUDE.md",".ari/knowledge/a.md"]]
+ok {"local":1,"private":0,"problems":[".ari/knowledge/a.txt cites the local id local:0123456789ac; local ids stay in this clone"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/a.txt> |
+["put",".git/ari/local/knowledge/0123456789ad.md","---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\n\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ab.md","The staging database answers on db7.corp.internal port 6432someone@acme-corp.io# Rules"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789.md","---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\n\n"]
+ok nothing
+["remove",".git/ari/local/knowledge"]
+ok nothing
+["changedAriFileProblems","base",[".ari/knowledge/a.md",".ari/knowledge/a.txt",".ari/tasks/a.md","src/a.md"],["AGENTS.md","CLAUDE.md",".ari/knowledge/a.md"]]
+ok {"local":1,"private":0,"problems":[".ari/knowledge/a.txt cites the local id local:0123456789ac; local ids stay in this clone"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/a.txt> |
+["committedRedaction","base",["Short phrase here.\n","10.20.30.40/Users/alice/xThe staging database answers on db7.corp.internal port 6432"]]
+ok ["Short phrase here.\n","<redacted ip-address>~/xThe staging database answers on <redacted internal-host> port 6432"]
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["fileCopyMessages",".ari/knowledge/b.md","someone@acme-corp.io"]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["changedAriFileProblems","HEAD",["AGENTS.md",".ari/knowledge/a.md",".ari/knowledge/b.md",".ari/knowledge/deep/a.md",".ari/designs/a/b.svg"],["AGENTS.md",".ari/knowledge/a.md"]]
+ok {"local":0,"private":0,"problems":[]}
+["changedAriFileProblems","HEAD",["AGENTS.md",".ari/designs/a/b.svg",".ari/tasks/a.md","src/a.md"],["AGENTS.md","CLAUDE.md",".ari/knowledge/a.md"]]
+ok {"local":0,"private":0,"problems":[]}
+["put",".git/ari/local/knowledge/0123456789.md","Short phrase here.é\nLOCAL:0123456789ACRun the whole test suite before you push any change to the main branch./Users/alice/x"]
+ok nothing
+["withheldText","0123456789adｄｂ７.corp.internal\r\nThe staging database answers on db7.corp.internal port 6432"]
+ok {"text":"<redacted internal-host>\r\nThe staging database answers on <redacted internal-host> port 6432","withheld":["an internal host name"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["put","src/a.md"," LOCAL:0123456789ACAsk the platform team before you rotate the deploy keys on a Friday afternoonlocal:0123456789ab-2"]
+ok nothing
+["remove",".ari/knowledge/a.txt"]
+ok nothing
+["put",".git/ari/local/knowledge/fedcba987654.md","\nhttps://acme-corp.com/internal-runbooks\ntoken=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]
+ok nothing
+["changedAriFileProblems","HEAD",[".ari/knowledge/a.md",".ari/knowledge/deep/a.md",".ari/designs/a.md",".ari/designs/a/b.svg",".ari/tasks/a.md"],["AGENTS.md",".ari/knowledge/a.md"]]
+stderr "warning: Invalid knowledge entry \"local:fedcba987654\": the file must start with a \"---\" line that opens the front matter; ari still keeps its text out of committed files. Fix or delete <root>/.git/ari/local/knowledge/fedcba987654.md; local entries are not in git\n"
+ok {"local":0,"private":0,"problems":[]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/designs/a.md> |
+git <cat-file> <--batch> |
+["changedAriFileProblems","HEAD",["CLAUDE.md",".ari/knowledge/b.md",".ari/knowledge/deep/a.md",".ari/knowledge/a.txt",".ari/designs/a/b.svg",".ari/tasks/a.md","src/a.md"],["AGENTS.md"]]
+ok {"local":0,"private":0,"problems":[]}
+["put",".ari/tasks/a.md","/Users/alice/xSomeone@ACME-corp.io"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789.md","---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\n10.20.30.40AbCdEf12·34567890GhIjKl\n"]
+ok nothing
+["sh","git tag -f base"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\n/Users/alice/xlocal:0123456789ab-2\n\n"]
+ok nothing
+["committedRedaction","HEAD",[" /Users/alice/x- https://acme-corp.com/internal-runbooksthe whole test suite before you push any change# Rules",""]]
+ok [" ~/x- https://acme-corp.com/internal-runbooksthe whole test suite before you push any change# Rules",""]
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["put",".git/ari/local/knowledge/0123456789.md",". \nlocal:0123456789ab-2db7.corp.internal"]
+ok nothing
+["changedAriFileProblems","HEAD",["AGENTS.md","CLAUDE.md",".ari/knowledge/a.md",".ari/knowledge/b.md",".ari/knowledge/a.txt"],["AGENTS.md"]]
+ok {"local":0,"private":0,"problems":[]}
+["put",".git/ari/local/knowledge/0123456789ab-2.md","---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\n10.20.30.4010.20.30.4110.20.30.41\n\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ac.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\n\n"]
+ok nothing
+["committableMessages",[["Someone@ACME-corp.io","The entry"],["","The entry"],["ｄｂ７.corp.internalThe VPN gateway for staging answers on gate.example.corp.0123456789adanswers on- ","The scope"]],null,"src/written.txt"]
+stderr "warning: Invalid knowledge entry \"local:0123456789ac\": the entry text is empty; ari still keeps its text out of committed files. Fix or delete <root>/.git/ari/local/knowledge/0123456789ac.md; local entries are not in git\n"
+ok ["The entry holds an e-mail address (line 1); it would be committed"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["fileCopyMessages",".ari/knowledge/a.txt","é"]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["withheldText","\n/Users/alice/x# Rules. +44 20 7946 0958# Rules"]
+ok {"text":"\n~/x# Rules. <redacted phone># Rules","withheld":["a home directory path","a phone number"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["keptCopyMessages",[["","The entry"],["The VPN gateway for staging answers on gate.example.corp.token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdb7.corp.internalRun the whole test suite before you push any change to the main branch.local:fedcba987654. ","The scope"]],[["fedcba987654","\n\n\nLOCAL:0123456789AC"]]]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["put",".git/ari/local/knowledge/fedcba987654.md","---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\n. someone@acme-corp.io\n"]
+ok nothing
+["changedAriFileProblems","base",[".ari/knowledge/b.md",".ari/knowledge/deep/a.md",".ari/designs/a.md",".ari/designs/a/b.svg",".ari/tasks/a.md"],["AGENTS.md","CLAUDE.md",".ari/knowledge/a.md"]]
+ok {"local":0,"private":1,"problems":[".ari/tasks/a.md holds an e-mail address and a home directory path (line 1); it would be committed"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/designs/a.md> <.ari/tasks/a.md> |
+git <cat-file> <--batch> |
+["put",".git/ari/local/knowledge/0123456789ac.md","---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\n10.20.30.40token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA­ /Users/alice/x\n\n"]
+ok nothing
+["put",".git/ari/local/knowledge/fedcba987654.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\n10.20.30.40\n"]
+ok nothing
+["put",".ari/knowledge/deep/a.md","db7.corp.internalLOCAL:0123456789AC10.20.30.41"]
+ok nothing
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["withCommittable",[["­\n- The VPN gateway for staging answers on gate.example.corp.db7.corp.internalThe VPN gateway for staging answers on gate.example.corp., ","The entry"],["","The scope"]],null,"src/written.txt"]
+refused PrivateDataRefused "The entry holds an internal host name (line 2); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["changedAriFileProblems","HEAD",[".ari/knowledge/b.md","src/a.md"],["AGENTS.md","CLAUDE.md"]]
+ok {"local":0,"private":0,"problems":[]}
+["put","src/a.md"," "]
+ok nothing
+["put",".git/ari/local/knowledge/fedcba987654.md","answers onｄｂ７.corp.internallocal:0123456789ab-210.20.30.40acme-corp.com/internal-runbooks/xhttps://acme-corp.com/internal-runbooks­"]
+ok nothing
+["remove",".git/ari/local"]
+ok nothing
+["remove",".ari/tasks/guarded.json"]
+ok nothing
+["put",".ari/designs/a/b.svg",""]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ac.md","acme-corp.com/internal-runbooks/x- The VPN gateway for staging answers on gate.example.corp.local:0123456789ab-2Someone@ACME-corp.io"]
+ok nothing
+["changedAriFileProblems","base",["CLAUDE.md",".ari/knowledge/b.md",".ari/designs/a/b.svg"],[]]
+ok {"local":0,"private":0,"problems":[]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/designs/a/b.svg> |
+git <cat-file> <--batch> |
+["committableMessages",[],"base","src/written.txt"]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["remove","AGENTS.md"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ab-2.md","---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\n \n"]
+ok nothing
+["put",".ari/designs/a.md","someone@acme-corp.iolocal:0123456789abThe staging database answers on db7.corp.internal port 6432# Rulesbefore you rotate the deploy keysThe VPN gateway for staging answers on gate.example.corp.Run the whole test suite before you push any change to the main branch."]
+ok nothing
+["remove",".git/ari/local/knowledge"]
+ok nothing
+["keptCopyMessages",[["\nSomeone@ACME-corp.io10.20.30.41Someone@ACME-corp.iolocal:fedcba987654","The scope"]],[["0123456789ab-2"," The staging database answers on db7.corp.internal port 6432/Users/alice/x someone@acme-corp.io\nthe whole test suite before you push any change"]]]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["put",".git/ari/local/knowledge/0123456789ab-2.md","\n Someone@ACME-corp.io+44 20 7946 0958­someone@acme-corp.io"]
+ok nothing
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ab-2.md"," local:0123456789abAbCdEf12·34567890GhIjKlRun the whole test suite before you push any change to the main branch.LOCAL:0123456789AC"]
+ok nothing
+["sh","mkdir -p .ari/tasks; printf '{\"approvals\":[],\"attempts\":0,\"base\":\"%s\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}' \"$(git rev-parse base)\" >.ari/tasks/guarded.json"]
+ok nothing
+["remove",".git/ari/local/knowledge"]
+ok nothing
+["put","CLAUDE.md","answers onAsk the platform team before you rotate the deploy keys on a Friday afternoon 10.20.30.41\nｄｂ７.corp.internalThe VPN gateway for staging answers on gate.example.corp."]
+ok nothing
+["put","src/a.md"," local:fedcba987654 The staging database answers on db7.corp.internal port 6432"]
+ok nothing
+["committableFileMessages",".ari/knowledge/deep/a.md","API_KEY=AbCdEf12·34567890GhIjKlbefore you rotate the deploy keys"]
+ok [".ari/knowledge/deep/a.md holds a token or secret (line 1); it would be committed"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["committableFileMessages",".ari/tasks/a.md","db7.corp.internal0123456789ad"]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["keptCopyMessages",[["local:fedcba987654LOCAL:0123456789AC\r\nLOCAL:0123456789AC","The entry"]],[["0123456789ad","The VPN gateway for staging answers on gate.example.corp.\nanswers on "]]]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["fileCopyMessages","src/a.md","The staging database answers on db7.corp.internal port 6432\n"]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["put",".ari/knowledge/a.md","local:0123456789ab-2Short phrase here.- "]
+ok nothing
+["keptCopyMessages",[["The VPN gateway for staging answers on gate.example.corp. token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA10.20.30.40Ask the platform team before you rotate the deploy keys on a Friday afternooné","The scope"],[" before you rotate the deploy keys\nhttps://acme-corp.com/internal-runbooks\nShort phrase here.local:0123456789ab","The entry"]],[["0123456789ab-2","\n# Ruleshttps://acme-corp.com/internal-runbooksgate.example.corpAsk the platform team before you rotate the deploy keys on a Friday afternoonlocal:0123456789ab-210.20.30.40"]]]
+ok ["The scope repeats 0123456789ab-2, which this proposal keeps local; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["put","src/a.md","\né ­­API_KEY=AbCdEf12·34567890GhIjKlanswers on"]
+ok nothing
+["requireCommittable",[["","The entry"],["10.20.30.41Ask the platform team before you rotate the deploy keys on a Friday afternoon, \r\n# Rules","The entry"],["Short phrase here.https://acme-corp.com/internal-runbooks","The scope"]],"HEAD","src/written.txt"]
+refused PrivateDataRefused "The entry holds an IP address (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["changedAriFileProblems","base",[".ari/designs/a/b.svg",".ari/tasks/a.md","src/a.md"],[]]
+ok {"local":0,"private":1,"problems":[".ari/tasks/a.md holds an e-mail address and a home directory path (line 1); it would be committed"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/designs/a/b.svg> <.ari/tasks/a.md> |
+git <cat-file> <--batch> |
+["remove",".ari/designs/a/b.svg"]
+ok nothing
+["remove",".git/ari/local/knowledge"]
+ok nothing
+["put",".ari/knowledge/a.md","Short phrase here. The staging database answers on db7.corp.internal port 6432- . "]
+ok nothing
+["remove",".ari/knowledge/a.txt"]
+ok nothing
+["changedAriFileProblems","HEAD",["AGENTS.md","CLAUDE.md",".ari/knowledge/a.md",".ari/knowledge/deep/a.md",".ari/knowledge/a.txt","src/a.md"],[".ari/knowledge/a.md"]]
+ok {"local":0,"private":1,"problems":["CLAUDE.md holds an IP address (line 1); it would be committed","CLAUDE.md holds an internal host name (line 2); it would be committed"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/deep/a.md> |
+git <cat-file> <--batch> |
+["withheldText","\n"]
+ok {"text":"\n","withheld":[]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["changedAriFileProblems","base",["AGENTS.md","CLAUDE.md",".ari/knowledge/deep/a.md",".ari/designs/a.md",".ari/designs/a/b.svg",".ari/tasks/a.md"],["AGENTS.md",".ari/knowledge/a.md"]]
+ok {"local":2,"private":2,"problems":["CLAUDE.md holds an IP address (line 1); it would be committed","CLAUDE.md holds an internal host name (line 2); it would be committed",".ari/knowledge/deep/a.md cites the local id local:0123456789ac; local ids stay in this clone",".ari/designs/a.md cites the local id local:0123456789ab; local ids stay in this clone",".ari/tasks/a.md holds an e-mail address and a home directory path (line 1); it would be committed"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/deep/a.md> <.ari/designs/a.md> <.ari/tasks/a.md> |
+git <cat-file> <--batch> |
+["put",".ari/tasks/a.md","\n\ntoken=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAthe whole test suite before you push any change\n"]
+ok nothing
+["put",".ari/knowledge/a.md","The VPN gateway for staging answers on gate.example.corp.0123456789adSomeone@ACME-corp.iobefore you rotate the deploy keysdb7.corp.internal"]
+ok nothing
+["fileCopyMessages",".ari/knowledge/a.md",""]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\n, 10.20.30.410123456789adShort phrase here.Someone@ACME-corp.io-  \n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ad.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nSomeone@ACME-corp.iotoken=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdb7.corp.internalacme-corp.com/internal-runbooks/xAsk the platform team before you rotate the deploy keys on a Friday afternoon\n"]
+ok nothing
+["remove",".ari/knowledge/b.md"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789.md","the whole test suite before you push any change"]
+ok nothing
+["changedAriFileProblems","HEAD",["AGENTS.md",".ari/knowledge/deep/a.md",".ari/knowledge/a.txt",".ari/designs/a/b.svg",".ari/tasks/a.md"],["AGENTS.md",".ari/knowledge/a.md"]]
+ok {"local":0,"private":1,"problems":[".ari/tasks/a.md holds a token or secret (line 3); it would be committed"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/deep/a.md> <.ari/tasks/a.md> |
+git <cat-file> <--batch> |
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["put",".git/ari/active.json","{\"since\":\"x\",\"task\":\"guarded\"}"]
+ok nothing
+["remove",".git/ari/local"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\ntoken=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASomeone@ACME-corp.ioThe VPN gateway for staging answers on gate.example.corp.Run the whole test suite before you push any change to the main branch.\nhttps://acme-corp.com/internal-runbooks\n"]
+ok nothing
+["remove","src/a.md"]
+ok nothing
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["remove",".git/ari/local/knowledge"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\nAbCdEf12·34567890GhIjKlSomeone@ACME-corp.ioLOCAL:0123456789AC\n10.20.30.41\n"]
+ok nothing
+["put",".git/ari/active.json","{\"since\":\"x\",\"task\":\"guarded\"}"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\né\n\n"]
+ok nothing
+["put",".ari/designs/a.md","db7.corp.internallocal:0123456789ab\n , "]
+ok nothing
+.git/ari/local/knowledge open directory
+.git/ari/local/knowledge/0123456789.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\né\n\n"
+.git/ari/local/knowledge/0123456789ab.md open "---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\nAbCdEf1234567890GhIjKlSomeone@ACME-corp.ioLOCAL:0123456789AC\n10.20.30.41\n"

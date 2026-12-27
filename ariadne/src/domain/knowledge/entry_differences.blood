@@ -1,0 +1,93 @@
+namespace ariadne
+
+/// What may make two entries with similar texts say different things.
+@derive(Copy, std.Eq, std.Show)
+priv enum EntryDifference {
+    Negation,
+    Numbers,
+    Scope,
+}
+
+/// In the order in which a message names them.
+priv const ENTRY_DIFFERENCES: [(str, EntryDifference); 3] = [("negation", .Negation), ("numbers", .Numbers), ("scope", .Scope)]
+
+priv const NOT_WORD: str = "not"
+priv const NEGATION_WORDS: [str; 7] = ["not", "no", "never", "nor", "none", "without", "avoid"]
+priv const APOSTROPHE: u32 = '\''
+
+/// `entryDifferences`: in what `entries` do not agree.
+priv fn entry_differences(entries: [KnowledgeEntry]) -> Vec<EntryDifference> {
+    let out: Vec<EntryDifference> = []
+    for (_, difference) in ENTRY_DIFFERENCES {
+        let keys: Set<str> = Set.new()
+        for entry in entries { keys.insert(difference_key(entry, difference)) }
+        if keys.len() > 1 { out.push(difference) }
+    }
+    out
+}
+
+/// `sameScope`: whether two scopes hold the same globs, in any order.
+priv fn same_scope(left: [str], right: [str]) -> bool {
+    scope_key(left) == scope_key(right)
+}
+
+priv fn difference_key(entry: KnowledgeEntry, difference: EntryDifference) -> str {
+    match difference {
+        .Negation => std.text.join(negation_words(folded_entry_text(entry.text)), "\0"),
+        .Numbers => std.text.join(written_numbers(folded_entry_text(entry.text)), "\0"),
+        .Scope => scope_key(entry.scope),
+    }
+}
+
+priv fn scope_key(scope: [str]) -> str {
+    std.text.join(unique_sorted(scope), "\0")
+}
+
+/// `text` in small letters, with one kind of apostrophe.
+priv fn folded_entry_text(text: str) -> str {
+    let out = ""
+    for c in js_lower(normalised(text, .Nfkc)).chars() { out.push_scalar(if c == 0x2018 || c == 0x2019 || c == 0x02BC { APOSTROPHE } else { c }) }
+    out
+}
+
+/// The words of `text` that deny something, in order.
+priv fn negation_words(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let word = ""
+    for c in "$text ".chars() {
+        if c == APOSTROPHE || is_word_character(c) {
+            word.push_scalar(c)
+            continue
+        }
+        if negation_of(std.text.trim_matches(word, "'")) is .Some(found) { out.push(found) }
+        word = ""
+    }
+    out.sort_by { a, b => utf16_cmp(a, b) }
+    out
+}
+
+priv fn negation_of(word: str) -> Option<str> {
+    if word == "cannot" || word.ends_with("n't") { return .Some(NOT_WORD.clone()) }
+    if NEGATION_WORDS.any({ known => known == word }) { .Some(word.clone()) } else { .None }
+}
+
+/// `/\d+(?:[.,:]\d+)*/g`: the numbers, versions and times in `text`.
+priv fn written_numbers(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let at: u64 = 0
+    while at < text.len() {
+        if !is_digit(text.byte(at)) {
+            at += 1
+            continue
+        }
+        let end = digits_end(text, at)
+        while end + 1 < text.len() && joins_digits(text.byte(end)) && is_digit(text.byte(end + 1)) { end = digits_end(text, end + 1) }
+        out.push(text[at..end].clone())
+        at = end
+    }
+    out
+}
+
+priv fn joins_digits(b: u8) -> bool {
+    b == '.' || b == ',' || b == ':'
+}

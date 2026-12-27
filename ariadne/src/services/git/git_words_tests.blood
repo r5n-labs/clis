@@ -1,8 +1,9 @@
 namespace ariadne
 
 /// A `git` that writes its third last argument to its output and the second last one to its errors, and
-/// ends with the last one. Every other command of it fails without an error.
-priv const STAND_IN_GIT: str = "#!/bin/sh\ncase \" $$* \" in *\" say \"*) ;; *) echo unexplained; exit 4 ;; esac\nwhile [ $$# -gt 3 ]; do shift; done\nprintf '%s' \"$$1\"\nprintf '%s' \"$$2\" >&2\nexit \"$$3\"\n"
+/// ends with the last one. With `path` it writes the entries of its search path that are not absolute, and
+/// every other command of it fails without an error.
+priv const STAND_IN_GIT: str = "#!/bin/sh\ncase \" $$* \" in *\" say \"*) ;; *\" path \"*) echo \"relative:$$(printf '%s' \"$$PATH\" | tr : '\\n' | sed -n '/^\\//!s/.*/ <&>/p')\"; exit 0 ;; *) echo unexplained; exit 4 ;; esac\nwhile [ $$# -gt 3 ]; do shift; done\nprintf '%s' \"$$1\"\nprintf '%s' \"$$2\" >&2\nexit \"$$3\"\n"
 /// Output, errors, exit code and the codes that are answers.
 priv const GIT_SAYINGS: [(str, str, u64, str); 10] = [
     ("out", "err", 0, "null"),
@@ -28,6 +29,7 @@ test "git: a failure gives the words of git, and a program of the project never 
             change_mode(std.path.join(dir, place), 0o755)?
         }
         let questions: Vec<std.json.Value> = [texts_json(["checkoutHash", "a", "b"])]
+        questions.push(js_list([clikit.str_json("changedLines"), texts_json(["path"]), .Null]))
         for (out, err, code, allowed) in GIT_SAYINGS {
             questions.push(js_list([clikit.str_json("changedLines"), texts_json(["say", out.clone(), err.clone(), "$code"]), parse_js(allowed)?]))
         }

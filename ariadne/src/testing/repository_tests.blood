@@ -4,11 +4,12 @@ priv const FIXTURE_DATE: str = "2026-01-05T10:00:00Z"
 priv const FIXTURE_CONFIG: str = "[user]\n\tname = Ari Tester\n\temail = ari@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[advice]\n\taddEmbeddedRepo = false\n"
 
 /// Makes `dir` the home of a user whose `git` on the search path writes every command to `git.log`
-/// before it runs it, and returns the environment of that user.
+/// before it runs it, and returns the environment of that user. Each command is one write, because
+/// TypeScript runs some of them at the same time.
 priv fn logged_git(dir: str) -> std.sys.EnvMap needs { std.sys.Fs, std.sys.Env, FileMode } fails { std.sys.IoError, std.Malformed, clikit.Fault } {
     let .Some(git) = absolute_program("git") else { fail plain_fault("There is no git") }
     let log = std.path.join(dir, "git.log")
-    let script = "#!/bin/sh\n{ printf '%s' \"$$(pwd -P) git\"; printf ' <%s>' \"$$@\"; echo \" $${GIT_INDEX_FILE:+own index}|$${GIT_WORK_TREE-}\"; } >>'$log'\nexec '$git' \"$$@\"\n"
+    let script = "#!/bin/sh\nline=$$(printf '%s' \"$$(pwd -P) git\"; printf ' <%s>' \"$$@\"; echo \" $${GIT_INDEX_FILE:+own index}|$${GIT_WORK_TREE-}\")\nprintf '%s\\n' \"$$line\" >>'$log'\nexec '$git' \"$$@\"\n"
     put(std.path.join(dir, "bin/git"), script)?
     change_mode(std.path.join(dir, "bin/git"), 0o755)?
     put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?

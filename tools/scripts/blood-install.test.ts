@@ -53,7 +53,7 @@ const ariVerifySteps = ciJobs["ari-verify"]?.steps ?? [];
 const linuxTestSteps = ciJobs["linux-test"]?.steps ?? [];
 const BLOOD_ACTION = "./tools/github/blood";
 const SETUP_ACTION = "./tools/github/setup";
-const FETCH_STEP = "Fetch the Blood dependencies of sisyphus";
+const FETCH_STEP = "Fetch the Blood dependencies";
 const NPM_STEP = "Install npm 11";
 const BLOOD_RUNNERS = ["macos-15", "ubuntu-24.04", "ubuntu-24.04-arm"];
 const BLOOD_COMMANDS = [
@@ -62,6 +62,7 @@ const BLOOD_COMMANDS = [
   "sh hydra/scripts/test.sh",
   "sh sisyphus/scripts/test.sh",
   "sh argus/scripts/test.sh",
+  "sh ariadne/scripts/test.sh",
   "sh atlas/scripts/launcher-test.sh",
   "sh sisyphus/scripts/launcher-test.sh",
   "sh hydra/scripts/launcher-test.sh",

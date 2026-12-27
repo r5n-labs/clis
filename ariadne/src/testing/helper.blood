@@ -9,11 +9,14 @@ priv const HELPER_LOOKS: u64 = 12_000
 /// - `lock-race <lock> <counter> <rounds>` adds one to the number in the file `<counter>` under the lock.
 /// - `record-race <root> <state> <task> <rounds>` adds one to the attempts of a task under its lock.
 /// - `read <most> [<mark>]` makes the file `<mark>` and tells how many bytes its standard input gave.
+/// - `note` writes the note that its standard input gives, or why there is none.
+/// - `global-notes <root> <text> <rounds>` adds the same note to the knowledge of a project again and again.
 /// - `pipe` tells how a program ends that gets SIGPIPE.
 /// - `terminal` does what only a person at a terminal may do.
 /// - `clean <directory>` holds everything that ari cleans up, and waits.
 /// - `sign <program> <key> [<file>]` signs a text and writes the signature to the file. It and `trust`
 ///   refuse to start unless the home lies in the working directory, a fixture.
+/// - `regression <root> <base> <command>` evaluates the regression gate of one check and prints its summary.
 /// - `trust <act> <root>` asks a person whether they trust the commands of a checkout; `help_with_trust`
 ///   has the acts.
 pub fn run_helper(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } {
@@ -29,6 +32,12 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } fails { cliki
             if args.len > 2 { write_text(args[2], "")? }
             std.sys.Stdio.eprintln("${read_input(std.num.parse_u64(args[1]) ?? 0)?.len()}")
         },
+        "note" => std.sys.Stdio.eprintln(note_line(try read_note_stdin())),
+        "global-notes" => {
+            for _ in 0..std.num.parse_u64(args[3]) ?? 0 {
+                provide { LocalWarnings.Once } { let _ = add_global_note(args[1], EntryDraft { kind: .Fact, text: args[2].clone() })? }
+            }
+        },
         "pipe" => std.sys.Stdio.eprintln("${exit_number(run_program(Program { argv: ["sh", "-c", "kill -PIPE $$$$; exit 1"] })?.exit)}"),
         "terminal" => {
             require_terminal("ari example", "remove", "removing")?
@@ -43,9 +52,18 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.os.Libc } fails { cliki
             require_own_home(clikit.Sys.cwd() ?? "")?
             return help_with_trust(args[1..])?
         },
+        "regression" => judge_regression(args[1], args[2], args[3])?,
         _ => fail plain_fault("No helper ${args[0]}"),
     }
     0
+}
+
+/// A note or its refusal in a line.
+priv fn note_line(read: Result<str, clikit.Fault>) -> str {
+    match read {
+        .Ok(text) => "ok ${js_string(text)}",
+        .Err(f) => "refused ${f.tag} ${js_string(f.message)} | ${js_string(f.hint)} | ${compact_json(texts_json(f.causes))}",
+    }
 }
 
 /// Where a process that breaks a lock stops: the file `<control>/<name>.<point>` tells that it is there,
@@ -132,6 +150,13 @@ priv fn race_for_record(root: str, state: str, id: str, rounds: u64) needs { Sto
 
 priv fn write_text(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
     std.sys.Fs.write(path, std.bytes.of_str(text)) catch { e => fail file_fault("open", path, e) }
+}
+
+priv fn judge_regression(root: str, base: str, command: str) needs { Store, std.sys.Stdio } fails { clikit.Fault } {
+    let check = CheckSpec { name: "works", run: command.clone(), expect: .Regression, timeout_seconds: 60.0 }
+    let contract = Contract { id: "task", title: "T", pack: "basic", scope: [], checks: [check] }
+    let input = RegressionInput { root: root.clone(), contract, config: AriConfig {}, base: base.clone(), changed_files: [] }
+    provide { Progress.Quiet } { std.sys.Stdio.eprintln(evaluate_regression(input) { _ => {} }?.summary) }
 }
 
 /// Holds a lock, a temporary directory and a child, and tells so with the file `ready` in `directory`.

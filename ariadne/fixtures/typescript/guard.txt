@@ -1,0 +1,928 @@
+=== writes
+["localDirectory"]
+ok "<root>/.git/ari/local"
+git <rev-parse> <--git-common-dir> |
+["exemptionRevision"]
+ok "HEAD"
+git <rev-parse> <--git-path> <ari> |
+["readLocalTier"]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[]}
+git <rev-parse> <--git-common-dir> |
+["committedRedaction",null,["ﬁrst see local:0123456789ab, ½"]]
+ok ["ﬁrst see <local id>, ½"]
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Remember: The staging database answers on db7.corp.internal port 6432","The entry"]]]
+refused PrivateDataRefused "The entry holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["The staging database answers on db7.corp.internal port 6432.","The entry"]]]
+refused PrivateDataRefused "The entry holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["The VPN gateway for staging answers on gate.example.corp","The entry"]]]
+refused PrivateDataRefused "The entry holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["We know that The VPN gateway for staging answers on gate.example.corp.","The entry"]]]
+refused PrivateDataRefused "The entry holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Note: The backup vault rotates its keys every second Tuesday of the month.","The entry"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Followed local:0123456789ab for the database","The note"]]]
+refused LocalCopyRefused "The note cites the local id local:0123456789ab; local ids stay in this clone" | "Leave the local id out, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Followed LOCAL:0123456789AB for the database","The note"]]]
+refused LocalCopyRefused "The note cites the local id local:0123456789ab; local ids stay in this clone" | "Leave the local id out, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Hash 0123456789ab again","The note"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Was local:fedcba987654 right?","The note"]]]
+refused LocalCopyRefused "The note cites the local id local:fedcba987654; local ids stay in this clone" | "Leave the local id out, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Use the one where the staging database answers on db7.corp.internal port 6432","The answer"]]]
+refused PrivateDataRefused "The answer holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["The checks now reach db7.corp.internal","The reason"]]]
+refused PrivateDataRefused "The reason holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Move the tests to db7.corp.internal","The title"]]]
+refused PrivateDataRefused "The title holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["hosts/db7.corp.internal/**","The scope"]]]
+refused PrivateDataRefused "The scope holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["See acme-corp.com/internal-runbooks for the runbook","The note"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["The runbook is at http://acme-corp.com/internal-runbooks","The entry"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Point the client at config.corp.internal for flags","The entry"]]]
+refused PrivateDataRefused "The entry holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Read config.corp.internal/admin/users first","The note"]]]
+refused PrivateDataRefused "The note holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Team rule: ask the platform team before you rotate the deploy keys.","merges[0].entry"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Short phrase here. Nothing private.","The note"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["A neutral fact about the build.","The entry"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["db7.corp.internal uses token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","The entry"]]]
+refused PrivateDataRefused "The entry holds an internal host name (line 1) and a token or secret (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Should CI use API_KEY=AbCdEf12·34567890GhIjKl?","The note"]]]
+refused PrivateDataRefused "The note holds a token or secret (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["CI uses token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","The entry"]]]
+refused PrivateDataRefused "The entry holds a token or secret (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Call the on-call phone +44 20 7946 0958 first","The note"]]]
+refused PrivateDataRefused "The note holds a phone number (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["hosts/cache9.corp.internal/**","The scope"]]]
+refused PrivateDataRefused "The scope holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["Use https://deploy:Sup3r·SecretValue@registry.example.com/ for CI","The answer"]]]
+refused PrivateDataRefused "The answer holds a token or secret (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["one\ntwo 10.20.30.40\nsomeone@acme-corp.io at /Users/alice/x","the contract"]]]
+refused PrivateDataRefused "the contract holds an IP address (line 2) and an e-mail address (line 3) and a home directory path (line 3); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+["requireCommittable",[["API_TOKEN=test-token-123 true","the contract"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nThe staging database answers on db7.corp.internal port 6432\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ac.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nThe VPN gateway for staging answers on gate.example.corp.\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ad.md","---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\nThe backup vault rotates its keys every second Tuesday of the month.\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ae.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nAsk the platform team before you rotate the deploy keys on a Friday afternoon\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789af.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nOur private docs live at https://acme-corp.com/internal-runbooks\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789b0.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nThe settings service for staging is config.corp.internal\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789b1.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nStaging uses API_KEY=AbCdEf12·34567890GhIjKl for the vendor\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789b2.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nShort phrase here.\n"]
+ok nothing
+["readLocalTier"]
+ok {"committed":{"paths":[],"texts":[]},"entries":[{"created":"2026-01-05","id":"local:0123456789ab","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"The staging database answers on db7.corp.internal port 6432"},{"created":"2026-01-05","id":"local:0123456789ac","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"The VPN gateway for staging answers on gate.example.corp."},{"created":"2026-01-05","id":"local:0123456789ad","kind":"fact","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"The backup vault rotates its keys every second Tuesday of the month."},{"created":"2026-01-05","id":"local:0123456789ae","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Ask the platform team before you rotate the deploy keys on a Friday afternoon"},{"created":"2026-01-05","id":"local:0123456789af","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Our private docs live at https://acme-corp.com/internal-runbooks"},{"created":"2026-01-05","id":"local:0123456789b0","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"The settings service for staging is config.corp.internal"},{"created":"2026-01-05","id":"local:0123456789b1","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Staging uses API_KEY=AbCdEf1234567890GhIjKl for the vendor"},{"created":"2026-01-05","id":"local:0123456789b2","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Short phrase here."}],"sources":[{"id":"local:0123456789ab","text":"The staging database answers on db7.corp.internal port 6432"},{"id":"local:0123456789ac","text":"The VPN gateway for staging answers on gate.example.corp."},{"id":"local:0123456789ad","text":"The backup vault rotates its keys every second Tuesday of the month."},{"id":"local:0123456789ae","text":"Ask the platform team before you rotate the deploy keys on a Friday afternoon"},{"id":"local:0123456789af","text":"Our private docs live at https://acme-corp.com/internal-runbooks"},{"id":"local:0123456789b0","text":"The settings service for staging is config.corp.internal"},{"id":"local:0123456789b1","text":"Staging uses API_KEY=AbCdEf1234567890GhIjKl for the vendor"},{"id":"local:0123456789b2","text":"Short phrase here."}]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Remember: The staging database answers on db7.corp.internal port 6432","The entry"]]]
+refused LocalCopyRefused "The entry repeats the local entry local:0123456789ab; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["The staging database answers on db7.corp.internal port 6432.","The entry"]]]
+refused LocalCopyRefused "The entry repeats the local entry local:0123456789ab; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["The VPN gateway for staging answers on gate.example.corp","The entry"]]]
+refused LocalCopyRefused "The entry repeats the local entry local:0123456789ac; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ac' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["We know that The VPN gateway for staging answers on gate.example.corp.","The entry"]]]
+refused LocalCopyRefused "The entry repeats the local entry local:0123456789ac; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ac' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Note: The backup vault rotates its keys every second Tuesday of the month.","The entry"]]]
+refused LocalCopyRefused "The entry repeats the local entry local:0123456789ad; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ad' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Followed local:0123456789ab for the database","The note"]]]
+refused LocalCopyRefused "The note cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Followed LOCAL:0123456789AB for the database","The note"]]]
+refused LocalCopyRefused "The note cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Hash 0123456789ab again","The note"]]]
+refused LocalCopyRefused "The note cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Was local:fedcba987654 right?","The note"]]]
+refused LocalCopyRefused "The note cites the local id local:fedcba987654; local ids stay in this clone" | "Leave the local id out, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Use the one where the staging database answers on db7.corp.internal port 6432","The answer"]]]
+refused LocalCopyRefused "The answer repeats the local entry local:0123456789ab; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["The checks now reach db7.corp.internal","The reason"]]]
+refused LocalCopyRefused "The reason repeats a host name from the local entry local:0123456789ab; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Move the tests to db7.corp.internal","The title"]]]
+refused LocalCopyRefused "The title repeats a host name from the local entry local:0123456789ab; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["hosts/db7.corp.internal/**","The scope"]]]
+refused LocalCopyRefused "The scope repeats a host name from the local entry local:0123456789ab; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["See acme-corp.com/internal-runbooks for the runbook","The note"]]]
+refused LocalCopyRefused "The note repeats a URL from the local entry local:0123456789af; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789af' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["The runbook is at http://acme-corp.com/internal-runbooks","The entry"]]]
+refused LocalCopyRefused "The entry repeats a URL from the local entry local:0123456789af; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789af' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Point the client at config.corp.internal for flags","The entry"]]]
+refused LocalCopyRefused "The entry repeats a host name from the local entry local:0123456789b0; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789b0' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Read config.corp.internal/admin/users first","The note"]]]
+refused LocalCopyRefused "The note repeats a host name from the local entry local:0123456789b0; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789b0' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Team rule: ask the platform team before you rotate the deploy keys.","merges[0].entry"]]]
+refused LocalCopyRefused "merges[0].entry repeats words of the local entry local:0123456789ae; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ae' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Short phrase here. Nothing private.","The note"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["A neutral fact about the build.","The entry"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["db7.corp.internal uses token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","The entry"]]]
+refused LocalCopyRefused "The entry repeats a host name from the local entry local:0123456789ab; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Should CI use API_KEY=AbCdEf12·34567890GhIjKl?","The note"]]]
+refused LocalCopyRefused "The note repeats a long key-like string from the local entry local:0123456789b1; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789b1' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["CI uses token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","The entry"]]]
+refused PrivateDataRefused "The entry holds a token or secret (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Call the on-call phone +44 20 7946 0958 first","The note"]]]
+refused PrivateDataRefused "The note holds a phone number (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["hosts/cache9.corp.internal/**","The scope"]]]
+refused PrivateDataRefused "The scope holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Use https://deploy:Sup3r·SecretValue@registry.example.com/ for CI","The answer"]]]
+refused PrivateDataRefused "The answer holds a token or secret (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["one\ntwo 10.20.30.40\nsomeone@acme-corp.io at /Users/alice/x","the contract"]]]
+refused PrivateDataRefused "the contract holds an IP address (line 2) and an e-mail address (line 3) and a home directory path (line 3); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["API_TOKEN=test-token-123 true","the contract"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localCopyMessages",[["Remember: The staging database answers on db7.corp.internal port 6432","The entry"],["The staging database answers on db7.corp.internal port 6432.","The entry"],["The VPN gateway for staging answers on gate.example.corp","The entry"],["We know that The VPN gateway for staging answers on gate.example.corp.","The entry"],["Note: The backup vault rotates its keys every second Tuesday of the month.","The entry"],["Followed local:0123456789ab for the database","The note"],["Followed LOCAL:0123456789AB for the database","The note"],["Hash 0123456789ab again","The note"],["Was local:fedcba987654 right?","The note"],["Use the one where the staging database answers on db7.corp.internal port 6432","The answer"],["The checks now reach db7.corp.internal","The reason"],["Move the tests to db7.corp.internal","The title"],["hosts/db7.corp.internal/**","The scope"],["See acme-corp.com/internal-runbooks for the runbook","The note"],["The runbook is at http://acme-corp.com/internal-runbooks","The entry"],["Point the client at config.corp.internal for flags","The entry"],["Read config.corp.internal/admin/users first","The note"],["Team rule: ask the platform team before you rotate the deploy keys.","merges[0].entry"],["Short phrase here. Nothing private.","The note"],["A neutral fact about the build.","The entry"],["db7.corp.internal uses token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","The entry"],["Should CI use API_KEY=AbCdEf12·34567890GhIjKl?","The note"],["CI uses token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","The entry"],["Call the on-call phone +44 20 7946 0958 first","The note"],["hosts/cache9.corp.internal/**","The scope"],["Use https://deploy:Sup3r·SecretValue@registry.example.com/ for CI","The answer"],["one\ntwo 10.20.30.40\nsomeone@acme-corp.io at /Users/alice/x","the contract"],["API_TOKEN=test-token-123 true","the contract"]]]
+ok ["The entry repeats the local entry local:0123456789ab; local entries stay in this clone","The entry repeats the local entry local:0123456789ac; local entries stay in this clone","The entry repeats the local entry local:0123456789ad; local entries stay in this clone","The note cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only","The note cites the local id local:fedcba987654; local ids stay in this clone","The answer repeats the local entry local:0123456789ab; local entries stay in this clone","The reason repeats a host name from the local entry local:0123456789ab; local entries stay in this clone","The title repeats a host name from the local entry local:0123456789ab; local entries stay in this clone","The scope repeats a host name from the local entry local:0123456789ab; local entries stay in this clone","The note repeats a URL from the local entry local:0123456789af; local entries stay in this clone","The entry repeats a URL from the local entry local:0123456789af; local entries stay in this clone","The entry repeats a host name from the local entry local:0123456789b0; local entries stay in this clone","The note repeats a host name from the local entry local:0123456789b0; local entries stay in this clone","merges[0].entry repeats words of the local entry local:0123456789ae; local entries stay in this clone","The entry repeats a host name from the local entry local:0123456789ab; local entries stay in this clone","The note repeats a long key-like string from the local entry local:0123456789b1; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localCopyMessages",[]]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localCopyMessages",[["db7.corp.internal and gate.example.corp\nlocal:0123456789ab","A"],["db7.corp.internal","A"],["10.20.30.40","B"],["10.20.30.40","B"]]]
+ok ["A cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only","A repeats a host name from the local entry local:0123456789ab; local entries stay in this clone","A repeats a host name from the local entry local:0123456789ac; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["committableMessages",[["Remember: The staging database answers on db7.corp.internal port 6432","The entry"],["The staging database answers on db7.corp.internal port 6432.","The entry"],["The VPN gateway for staging answers on gate.example.corp","The entry"],["We know that The VPN gateway for staging answers on gate.example.corp.","The entry"],["Note: The backup vault rotates its keys every second Tuesday of the month.","The entry"],["Followed local:0123456789ab for the database","The note"],["Followed LOCAL:0123456789AB for the database","The note"],["Hash 0123456789ab again","The note"],["Was local:fedcba987654 right?","The note"],["Use the one where the staging database answers on db7.corp.internal port 6432","The answer"],["The checks now reach db7.corp.internal","The reason"],["Move the tests to db7.corp.internal","The title"],["hosts/db7.corp.internal/**","The scope"],["See acme-corp.com/internal-runbooks for the runbook","The note"],["The runbook is at http://acme-corp.com/internal-runbooks","The entry"],["Point the client at config.corp.internal for flags","The entry"],["Read config.corp.internal/admin/users first","The note"],["Team rule: ask the platform team before you rotate the deploy keys.","merges[0].entry"],["Short phrase here. Nothing private.","The note"],["A neutral fact about the build.","The entry"],["db7.corp.internal uses token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","The entry"],["Should CI use API_KEY=AbCdEf12·34567890GhIjKl?","The note"],["CI uses token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","The entry"],["Call the on-call phone +44 20 7946 0958 first","The note"],["hosts/cache9.corp.internal/**","The scope"],["Use https://deploy:Sup3r·SecretValue@registry.example.com/ for CI","The answer"],["one\ntwo 10.20.30.40\nsomeone@acme-corp.io at /Users/alice/x","the contract"],["API_TOKEN=test-token-123 true","the contract"]]]
+ok ["The entry repeats the local entry local:0123456789ab; local entries stay in this clone","The entry repeats the local entry local:0123456789ac; local entries stay in this clone","The entry repeats the local entry local:0123456789ad; local entries stay in this clone","The note cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only","The note cites the local id local:fedcba987654; local ids stay in this clone","The answer repeats the local entry local:0123456789ab; local entries stay in this clone","The reason repeats a host name from the local entry local:0123456789ab; local entries stay in this clone","The title repeats a host name from the local entry local:0123456789ab; local entries stay in this clone","The scope repeats a host name from the local entry local:0123456789ab; local entries stay in this clone","The note repeats a URL from the local entry local:0123456789af; local entries stay in this clone","The entry repeats a URL from the local entry local:0123456789af; local entries stay in this clone","The entry repeats a host name from the local entry local:0123456789b0; local entries stay in this clone","The note repeats a host name from the local entry local:0123456789b0; local entries stay in this clone","merges[0].entry repeats words of the local entry local:0123456789ae; local entries stay in this clone","The entry repeats a host name from the local entry local:0123456789ab; local entries stay in this clone","The note repeats a long key-like string from the local entry local:0123456789b1; local entries stay in this clone","The entry holds a token or secret (line 1); it would be committed","The note holds a phone number (line 1); it would be committed","The scope holds an internal host name (line 1); it would be committed","The answer holds a token or secret (line 1); it would be committed","the contract holds an IP address (line 2) and an e-mail address (line 3) and a home directory path (line 3); it would be committed"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["committableMessages",[]]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["committableMessages",[["db7.corp.internal and gate.example.corp\nlocal:0123456789ab","A"],["db7.corp.internal","A"],["10.20.30.40","B"],["10.20.30.40","B"]]]
+ok ["A cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only","A repeats a host name from the local entry local:0123456789ab; local entries stay in this clone","A repeats a host name from the local entry local:0123456789ac; local entries stay in this clone","B holds an IP address (line 1); it would be committed"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["privateDataProblems",[["Remember: The staging database answers on db7.corp.internal port 6432","The entry"],["The staging database answers on db7.corp.internal port 6432.","The entry"],["The VPN gateway for staging answers on gate.example.corp","The entry"],["We know that The VPN gateway for staging answers on gate.example.corp.","The entry"],["Note: The backup vault rotates its keys every second Tuesday of the month.","The entry"],["Followed local:0123456789ab for the database","The note"],["Followed LOCAL:0123456789AB for the database","The note"],["Hash 0123456789ab again","The note"],["Was local:fedcba987654 right?","The note"],["Use the one where the staging database answers on db7.corp.internal port 6432","The answer"],["The checks now reach db7.corp.internal","The reason"],["Move the tests to db7.corp.internal","The title"],["hosts/db7.corp.internal/**","The scope"],["See acme-corp.com/internal-runbooks for the runbook","The note"],["The runbook is at http://acme-corp.com/internal-runbooks","The entry"],["Point the client at config.corp.internal for flags","The entry"],["Read config.corp.internal/admin/users first","The note"],["Team rule: ask the platform team before you rotate the deploy keys.","merges[0].entry"],["Short phrase here. Nothing private.","The note"],["A neutral fact about the build.","The entry"],["db7.corp.internal uses token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","The entry"],["Should CI use API_KEY=AbCdEf12·34567890GhIjKl?","The note"],["CI uses token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","The entry"],["Call the on-call phone +44 20 7946 0958 first","The note"],["hosts/cache9.corp.internal/**","The scope"],["Use https://deploy:Sup3r·SecretValue@registry.example.com/ for CI","The answer"],["one\ntwo 10.20.30.40\nsomeone@acme-corp.io at /Users/alice/x","the contract"],["API_TOKEN=test-token-123 true","the contract"]]]
+ok ["The entry holds an internal host name (line 1); it would be committed","The answer holds an internal host name (line 1); it would be committed","The reason holds an internal host name (line 1); it would be committed","The title holds an internal host name (line 1); it would be committed","The scope holds an internal host name (line 1); it would be committed","The note holds an internal host name (line 1); it would be committed","The entry holds an internal host name (line 1) and a token or secret (line 1); it would be committed","The note holds a token or secret (line 1); it would be committed","The entry holds a token or secret (line 1); it would be committed","The note holds a phone number (line 1); it would be committed","The answer holds a token or secret (line 1); it would be committed","the contract holds an IP address (line 2) and an e-mail address (line 3) and a home directory path (line 3); it would be committed"]
+["privateDataProblems",[]]
+ok []
+["privateDataProblems",[["db7.corp.internal and gate.example.corp\nlocal:0123456789ab","A"],["db7.corp.internal","A"],["10.20.30.40","B"],["10.20.30.40","B"]]]
+ok ["A holds an internal host name (line 1); it would be committed","B holds an IP address (line 1); it would be committed"]
+["fileCopyMessages",".ari/designs/a.md","# Design\n\nIt moved to db7.corp.internal.\n"]
+ok [".ari/designs/a.md repeats a host name from the local entry local:0123456789ab; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["committableFileMessages",".ari/designs/a.md","# Design\n\nIt moved to db7.corp.internal.\n"]
+ok [".ari/designs/a.md repeats a host name from the local entry local:0123456789ab; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["fileCopyMessages",".ari/designs/a.md","# Design\n\nThe VPN gateway for staging answers on gate.example.corp.\n"]
+ok [".ari/designs/a.md repeats the text of the local entry local:0123456789ac; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["committableFileMessages",".ari/designs/a.md","# Design\n\nThe VPN gateway for staging answers on gate.example.corp.\n"]
+ok [".ari/designs/a.md repeats the text of the local entry local:0123456789ac; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["fileCopyMessages",".ari/designs/a.md","a 10.20.30.40 at /Users/alice/x\nb\n+44 20 7946 0958\n"]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["committableFileMessages",".ari/designs/a.md","a 10.20.30.40 at /Users/alice/x\nb\n+44 20 7946 0958\n"]
+ok [".ari/designs/a.md holds an IP address and a home directory path (line 1); it would be committed",".ari/designs/a.md holds a phone number (line 3); it would be committed"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["fileCopyMessages",".ari/designs/a.md","Nothing.\n"]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["committableFileMessages",".ari/designs/a.md","Nothing.\n"]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["fileCopyMessages",".ari/designs/a.md","local:0123456789ab and 10.20.30.40"]
+ok [".ari/designs/a.md cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["committableFileMessages",".ari/designs/a.md","local:0123456789ab and 10.20.30.40"]
+ok [".ari/designs/a.md cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","The staging database answers on db7.corp.internal port 6432"]
+ok {"text":"<local text>","withheld":["the text of the local entry local:0123456789ab"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Is local:0123456789ab still right, or should the tests use db7.corp.internal?"]
+ok {"text":"Is <local id> still right, or should the tests use <local text>?","withheld":["the local id local:0123456789ab","a host name from the local entry local:0123456789ab"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Should CI use API_KEY=AbCdEf12·34567890GhIjKl?"]
+ok {"text":"Should CI use API_KEY=<local text>?","withheld":["a long key-like string from the local entry local:0123456789b1"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Is config.corp.internal down?"]
+ok {"text":"Is <local text> down?","withheld":["a host name from the local entry local:0123456789b0"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Is token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA under /Users/alice/repo still valid?"]
+ok {"text":"Is token=<redacted token> under ~/repo still valid?","withheld":["a token or secret","a home directory path"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Is this deploy key still valid?\n-----BEGIN OPEN·SSH PRIVATE KEY-----\nZmFrZS1rZXktbWF0ZXJpYWwtbGluZS0wLWZha2Uta2V5LW1hdGVyaWFsLWxpbmUt\nZmFrZS1rZXktbWF0ZXJpYWwtbGluZS0xLWZha2Uta2V5LW1hdGVyaWFsLWxpbmUt\n-----END OPEN·SSH PRIVATE KEY-----"]
+ok {"text":"Is this deploy key still valid?\n<redacted token>","withheld":["a token or secret"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Task \"x\" ended unavailable in 3 runs in a row (cannot start /Users/alice/bin/claude). Answer once the cause is fixed."]
+ok {"text":"Task \"x\" ended unavailable in 3 runs in a row (cannot start ~/bin/claude). Answer once the cause is fixed.","withheld":["a home directory path"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Nothing."]
+ok {"text":"Nothing.","withheld":[]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText",""]
+ok {"text":"","withheld":[]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","db7.corp.internal, gate.example.corp, 10.20.30.40 and local:fedcba987654"]
+ok {"text":"<local text>, <local text>, <redacted ip-address> and <local id>","withheld":["the local id local:fedcba987654","a host name from the local entry local:0123456789ab","a host name from the local entry local:0123456789ac","an IP address"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["committedRedaction",null,["The staging database answers on db7.corp.internal port 6432","see local:0123456789ab at db7.corp.internal","token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA at /Users/alice/repo","Nothing."]]
+ok ["<local text>","see <local id> at <local text>","token=<redacted token> at ~/repo","Nothing."]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["put",".git/ari/local/knowledge/0123456789ab-2.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nAnother service on db7.corp.internal\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789aa.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\ndb7 corp internal\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789aa-2.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nvpn.corp.internal\n"]
+ok nothing
+["localCopyMessages",[["db7.corp.internal","A"],["SHORT phrase, here","A"],["vpn.corp.internal","A"]]]
+ok ["A repeats the local entry local:0123456789aa; local entries stay in this clone","A repeats a host name from the local entry local:0123456789ab; local entries stay in this clone","A repeats a host name from the local entry local:0123456789ab-2; local entries stay in this clone","A repeats the local entry local:0123456789b2; local entries stay in this clone","A repeats a host name from the local entry local:0123456789aa-2; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withCommittable",[["Fine.","The entry"],["Harmless.","The scope"]],null,"a.txt"]
+ok "a.txt"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["sh","test -e a.txt && git add a.txt || :"]
+ok nothing
+["withCommittable",[["Fine.","The entry"],["Followed db7.corp.internal","The scope"]],null,"b.txt"]
+refused LocalCopyRefused "The scope repeats a host name from the local entry local:0123456789ab; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["sh","test -e b.txt && git add b.txt || :"]
+ok nothing
+["withCommittable",[["Fine.","The entry"],["at 10.20.30.40","The scope"]],null,"c.txt"]
+refused PrivateDataRefused "The scope holds an IP address (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["sh","test -e c.txt && git add c.txt || :"]
+ok nothing
+["entryTexts","text",["a/**","b"],"The entry","The scope"]
+ok [["text","The entry"],["a/**","The scope"],["b","The scope"]]
+["keptCopyMessages",[["Point the build cache at cache9.corp.internal.","entries[1]"],["Point the build cache at cache9.corp.internal.","entries[1]"]],[["entries[0]","The build cache answers on cache9.corp.internal."],["entries[3]","Remember to run the whole test suite before you push any change to the main branch, as agreed."]]]
+ok ["entries[1] repeats entries[0], which this proposal keeps local; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["keptCopyMessages",[["entries[0] only","entries[1]"],["entries[0] only","entries[1]"]],[["entries[0]","The build cache answers on cache9.corp.internal."],["entries[3]","Remember to run the whole test suite before you push any change to the main branch, as agreed."]]]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["keptCopyMessages",[["Run the whole test suite before you push any change to the main branch.","entries[1]"],["Run the whole test suite before you push any change to the main branch.","entries[1]"]],[["entries[0]","The build cache answers on cache9.corp.internal."],["entries[3]","Remember to run the whole test suite before you push any change to the main branch, as agreed."]]]
+ok ["entries[1] repeats entries[3], which this proposal keeps local; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["keptCopyMessages",[["Nothing.","entries[1]"],["Nothing.","entries[1]"]],[["entries[0]","The build cache answers on cache9.corp.internal."],["entries[3]","Remember to run the whole test suite before you push any change to the main branch, as agreed."]]]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["keptCopyMessages",[["cache9.corp.internal","entries[1]"]],[["entries[2]","One cache9.corp.internal"],["entries[10]","Two cache9.corp.internal"]]]
+ok ["entries[1] repeats entries[10], which this proposal keeps local; local entries stay in this clone","entries[1] repeats entries[2], which this proposal keeps local; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["keptCopyMessages",[["cache9.corp.internal","entries[1]"]],[["entries[3]","cache9 corp internal"],["entries[2]","One cache9.corp.internal"]]]
+ok ["entries[1] repeats entries[2], which this proposal keeps local; local entries stay in this clone","entries[1] repeats entries[3], which this proposal keeps local; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["keptCopyMessages",[["x","y"]],[]]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.git/ari/local/knowledge open directory
+.git/ari/local/knowledge/0123456789aa-2.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nvpn.corp.internal\n"
+.git/ari/local/knowledge/0123456789aa.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\ndb7 corp internal\n"
+.git/ari/local/knowledge/0123456789ab-2.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nAnother service on db7.corp.internal\n"
+.git/ari/local/knowledge/0123456789ab.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nThe staging database answers on db7.corp.internal port 6432\n"
+.git/ari/local/knowledge/0123456789ac.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nThe VPN gateway for staging answers on gate.example.corp.\n"
+.git/ari/local/knowledge/0123456789ad.md open "---\nkind: fact\nstatus: archived\ncreated: \"2026-01-05\"\n---\nThe backup vault rotates its keys every second Tuesday of the month.\n"
+.git/ari/local/knowledge/0123456789ae.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nAsk the platform team before you rotate the deploy keys on a Friday afternoon\n"
+.git/ari/local/knowledge/0123456789af.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nOur private docs live at https://acme-corp.com/internal-runbooks\n"
+.git/ari/local/knowledge/0123456789b0.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nThe settings service for staging is config.corp.internal\n"
+.git/ari/local/knowledge/0123456789b1.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nStaging uses API_KEY=AbCdEf1234567890GhIjKl for the vendor\n"
+.git/ari/local/knowledge/0123456789b2.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nShort phrase here.\n"
+.git/ari/local/locks private directory
+=== changes
+["changedAriFileProblems","base",["AGENTS.md","CLAUDE.md",".ari/tasks/other.md",".ari/tasks/other.json",".ari/designs/a.md",".ari/designs/a/appendix.md",".ari/designs/a/notes.txt",".ari/designs/a/deep/plan.MD",".ari/designs/a-link",".ari/knowledge/rule.md",".ari/knowledge/deep/x.md",".ari/config.json","src/app.txt",".ari/designs/gone.md",".ari/designs"],[]]
+ok {"local":0,"private":0,"problems":[]}
+["put","AGENTS.md","# Rules\n\n- Run the whole test suite before you push any change to the main branch.\n"]
+ok nothing
+["put",".ari/knowledge/changelog.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nWrite the changelog entry before you tag a release of any package.\n"]
+ok nothing
+["put",".ari/knowledge/deep/x.md","The backup vault rotates its keys every second Tuesday of the month.\n"]
+ok nothing
+["put","src/app.txt","Ask the platform team before you rotate the deploy keys on a Friday afternoon\n"]
+ok nothing
+["sh","git add -A; git commit -q --allow-empty -m more; git tag -f base"]
+ok nothing
+["committedTexts","HEAD"]
+ok {"paths":[".ari/knowledge/changelog.md","AGENTS.md"],"texts":["---\nkind: fact\ncreated: \"2026-01-05\"\n---\nWrite the changelog entry before you tag a release of any package.\n","# Rules\n\n- Run the whole test suite before you push any change to the main branch.\n"]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["keptCopyMessages",[["Run the whole test suite before you push any change to the main branch.","entries[1]"]],[["entries[0]","Remember to run the whole test suite before you push any change to the main branch, as agreed."]]]
+ok ["entries[1] repeats entries[0], which this proposal keeps local; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+["put",".ari/knowledge/plain.txt","The VPN gateway for staging answers on gate.example.corp.\n"]
+ok nothing
+["sh","git add -A; git commit -q --allow-empty -m more; git update-index --add --cacheinfo 160000,$(git rev-parse HEAD),.ari/knowledge/linked.md; git commit -qm linked"]
+ok nothing
+["committedTexts","HEAD"]
+ok {"paths":[".ari/knowledge/changelog.md","AGENTS.md"],"texts":["---\nkind: fact\ncreated: \"2026-01-05\"\n---\nWrite the changelog entry before you tag a release of any package.\n","# Rules\n\n- Run the whole test suite before you push any change to the main branch.\n"]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["sh","rm .ari/knowledge/plain.txt; git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["committedTexts","nowhere"]
+ok {"paths":[],"texts":[]}
+git <ls-tree> <-r> <-z> <nowhere> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["put",".git/ari/local/knowledge/0123456789b3.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nRemember to run the whole test suite before you push any change to the main branch, as agreed.\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789b4.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nRemember to write the changelog entry before you tag a release of any package, as agreed.\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nThe staging database answers on db7.corp.internal port 6432\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ad.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nThe backup vault rotates its keys every second Tuesday of the month.\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ae.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nAsk the platform team before you rotate the deploy keys on a Friday afternoon\n"]
+ok nothing
+["keptCopyMessages",[["Run the whole test suite before you push any change to the main branch.","entries[1]"]],[["entries[0]","Remember to run the whole test suite before you push any change to the main branch, as agreed."]]]
+ok []
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["requireCommittable",[["Run the whole test suite before you push any change to the main branch.","The entry"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["requireCommittable",[["Always write the changelog entry before you tag a release of any package.","The entry"]]]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["requireCommittable",[["The backup vault rotates its keys every second Tuesday of the month.","The entry"]]]
+refused LocalCopyRefused "The entry repeats the local entry local:0123456789ad; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ad' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["requireCommittable",[["Ask the platform team before you rotate the deploy keys on a Friday afternoon","The entry"]]]
+refused LocalCopyRefused "The entry repeats the local entry local:0123456789ae; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ae' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["requireCommittable",[["Run the whole test suite before you push any change to the main branch.","The entry"]],"nowhere"]
+refused LocalCopyRefused "The entry repeats words of the local entry local:0123456789b3; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789b3' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <nowhere> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Run the whole test suite before you push any change to the main branch.","The entry"]],"base"]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"guarded\"}"]
+ok nothing
+["exemptionRevision"]
+ok "HEAD"
+git <rev-parse> <--git-path> <ari> |
+["sh","mkdir -p .ari/tasks; printf '{\"approvals\":[],\"attempts\":0,\"base\":\"%s\",\"contractHash\":null,\"evidence\":[],\"gatesHash\":null,\"history\":[],\"id\":\"guarded\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"active\"}' \"$(git rev-parse base)\" >.ari/tasks/guarded.json"]
+ok nothing
+["exemptionRevision"]
+ok "8277efaa76ff245f0d7ee6b0e3fa1fd3b467d76a"
+git <rev-parse> <--git-path> <ari> |
+["put","AGENTS.md","# Agents\n\n- Ask the platform team before you rotate the deploy keys on a Friday afternoon.\n"]
+ok nothing
+["put",".ari/knowledge/deploy-keys.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nAsk the platform team before you rotate the deploy keys on a Friday afternoon.\n"]
+ok nothing
+["sh","git add -A; git commit -q --allow-empty -m more"]
+ok nothing
+["requireCommittable",[["Remember: Ask the platform team before you rotate the deploy keys on a Friday afternoon","The note"]]]
+refused LocalCopyRefused "The note repeats the local entry local:0123456789ae; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ae' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <8277efaa76ff245f0d7ee6b0e3fa1fd3b467d76a> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["requireCommittable",[["Remember: Ask the platform team before you rotate the deploy keys on a Friday afternoon","The note"]],"HEAD"]
+ok nothing
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["changedAriFileProblems","base",["AGENTS.md",".ari/knowledge/deploy-keys.md"],[]]
+ok {"local":2,"private":0,"problems":["AGENTS.md repeats the text of the local entry local:0123456789ae; local entries stay in this clone",".ari/knowledge/deploy-keys.md repeats the text of the local entry local:0123456789ae; local entries stay in this clone"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/deploy-keys.md> |
+git <cat-file> <--batch> |
+["changedAriFileProblems","HEAD",["AGENTS.md",".ari/knowledge/deploy-keys.md"],[]]
+ok {"local":0,"private":0,"problems":[]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/deploy-keys.md> |
+git <cat-file> <--batch> |
+["put",".ari/tasks/guarded.json","{"]
+ok nothing
+["exemptionRevision"]
+ok "HEAD"
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/active.json","["]
+ok nothing
+["exemptionRevision"]
+ok "HEAD"
+git <rev-parse> <--git-path> <ari> |
+["put",".git/ari/active.json","{\"since\":\"x\",\"task\":\"No Id\"}"]
+ok nothing
+["exemptionRevision"]
+ok "HEAD"
+git <rev-parse> <--git-path> <ari> |
+["remove",".git/ari/active.json"]
+ok nothing
+["put",".ari/designs/a.md","# Design\n\nThe tests read from db7.corp.internal now.\n"]
+ok nothing
+["put",".ari/designs/a/appendix.md","# Appendix\n\nThe staging database answers on db7.corp.internal port 6432.\n"]
+ok nothing
+["put",".ari/designs/a/notes.txt","Ask someone@acme-corp.io first.\n"]
+ok nothing
+["put",".ari/designs/a/deep/plan.MD","The box answers on 10.20.30.40.\n"]
+ok nothing
+["link","/Users/alice/notes/plan.md",".ari/designs/a-link"]
+ok nothing
+["put",".ari/knowledge/rule.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nCI uses token=gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA at /Users/alice/x.\n"]
+ok nothing
+["put",".ari/tasks/other.md","Reach 10.20.30.40.\n"]
+ok nothing
+["put",".ari/tasks/other.json","Reach 10.20.30.40.\n"]
+ok nothing
+["put","CLAUDE.md","See local:0123456789ab.\n"]
+ok nothing
+["changedAriFileProblems","base",["AGENTS.md","CLAUDE.md",".ari/tasks/other.md",".ari/tasks/other.json",".ari/designs/a.md",".ari/designs/a/appendix.md",".ari/designs/a/notes.txt",".ari/designs/a/deep/plan.MD",".ari/designs/a-link",".ari/knowledge/rule.md",".ari/knowledge/deep/x.md",".ari/config.json","src/app.txt",".ari/designs/gone.md",".ari/designs"],[]]
+ok {"local":4,"private":5,"problems":["AGENTS.md repeats the text of the local entry local:0123456789ae; local entries stay in this clone","CLAUDE.md cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only",".ari/tasks/other.md holds an IP address (line 1); it would be committed",".ari/designs/a.md repeats a host name from the local entry local:0123456789ab; local entries stay in this clone",".ari/designs/a/appendix.md repeats the text of the local entry local:0123456789ab; local entries stay in this clone",".ari/designs/a/notes.txt holds an e-mail address (line 1); it would be committed",".ari/designs/a/deep/plan.MD holds an IP address (line 1); it would be committed",".ari/designs/a-link holds a home directory path (line 1); it would be committed",".ari/knowledge/rule.md holds a token or secret and a home directory path (line 5); it would be committed"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/tasks/other.md> <.ari/designs/a.md> <.ari/designs/a/appendix.md> <.ari/designs/a/notes.txt> <.ari/designs/a/deep/plan.MD> <.ari/designs/a-link> <.ari/knowledge/rule.md> <.ari/knowledge/deep/x.md> |
+git <cat-file> <--batch> |
+["changedAriFileProblems","HEAD",["AGENTS.md","CLAUDE.md",".ari/tasks/other.md",".ari/tasks/other.json",".ari/designs/a.md",".ari/designs/a/appendix.md",".ari/designs/a/notes.txt",".ari/designs/a/deep/plan.MD",".ari/designs/a-link",".ari/knowledge/rule.md",".ari/knowledge/deep/x.md",".ari/config.json","src/app.txt",".ari/designs/gone.md",".ari/designs"],[".ari/designs/a.md",".ari/designs/a-link",".ari/designs/a/notes.txt"]]
+ok {"local":2,"private":4,"problems":["CLAUDE.md cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only",".ari/tasks/other.md holds an IP address (line 1); it would be committed",".ari/designs/a/appendix.md repeats the text of the local entry local:0123456789ab; local entries stay in this clone",".ari/designs/a/deep/plan.MD holds an IP address (line 1); it would be committed",".ari/designs/a-link holds a home directory path (line 1); it would be committed",".ari/knowledge/rule.md holds a token or secret and a home directory path (line 5); it would be committed"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/tasks/other.md> <.ari/designs/a/appendix.md> <.ari/designs/a/deep/plan.MD> <.ari/designs/a-link> <.ari/knowledge/rule.md> <.ari/knowledge/deep/x.md> |
+git <cat-file> <--batch> |
+["changedAriFileProblems","nowhere",["AGENTS.md","CLAUDE.md",".ari/tasks/other.md",".ari/tasks/other.json",".ari/designs/a.md",".ari/designs/a/appendix.md",".ari/designs/a/notes.txt",".ari/designs/a/deep/plan.MD",".ari/designs/a-link",".ari/knowledge/rule.md",".ari/knowledge/deep/x.md",".ari/config.json","src/app.txt",".ari/designs/gone.md",".ari/designs"],[]]
+ok {"local":5,"private":5,"problems":["AGENTS.md repeats the text of the local entry local:0123456789ae; local entries stay in this clone","CLAUDE.md cites the local entry local:0123456789ab; local entries stay in this clone, so cite committed entries only",".ari/tasks/other.md holds an IP address (line 1); it would be committed",".ari/designs/a.md repeats a host name from the local entry local:0123456789ab; local entries stay in this clone",".ari/designs/a/appendix.md repeats the text of the local entry local:0123456789ab; local entries stay in this clone",".ari/designs/a/notes.txt holds an e-mail address (line 1); it would be committed",".ari/designs/a/deep/plan.MD holds an IP address (line 1); it would be committed",".ari/designs/a-link holds a home directory path (line 1); it would be committed",".ari/knowledge/rule.md holds a token or secret and a home directory path (line 5); it would be committed",".ari/knowledge/deep/x.md repeats the text of the local entry local:0123456789ad; local entries stay in this clone"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <nowhere> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/tasks/other.md> <.ari/designs/a.md> <.ari/designs/a/appendix.md> <.ari/designs/a/notes.txt> <.ari/designs/a/deep/plan.MD> <.ari/designs/a-link> <.ari/knowledge/rule.md> <.ari/knowledge/deep/x.md> |
+["changedAriFileProblems","base",[],[]]
+ok {"local":0,"private":0,"problems":[]}
+["put","AGENTS.md","# Agents\n\n- Integration tests run against ci-runner.acme.internal.\n"]
+ok nothing
+["put",".ari/knowledge/ci-runner.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nIntegration tests run against ci-runner.acme.internal.\n"]
+ok nothing
+["sh","git add -A; git commit -q --allow-empty -m more; git tag -f base"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789b5.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nci-runner.acme.internal is flaky on Mondays; retry on build7.acme.internal\n"]
+ok nothing
+["put","AGENTS.md","# Agents\n\n- Integration tests run against ci-runner.acme.internal.\n- Use two spaces for indentation.\n"]
+ok nothing
+["changedAriFileProblems","base",["AGENTS.md",".ari/knowledge/ci-runner.md"],[]]
+ok {"local":0,"private":0,"problems":[]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/ci-runner.md> |
+git <cat-file> <--batch> |
+["put","AGENTS.md","# Agents\n\n- Integration tests run against ci-runner.acme.internal.\n- Retry a failed run on build7.acme.internal.\n"]
+ok nothing
+["changedAriFileProblems","base",["AGENTS.md"],[]]
+ok {"local":1,"private":0,"problems":["AGENTS.md repeats a host name from the local entry local:0123456789b5; local entries stay in this clone"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <cat-file> <--batch> |
+["put",".ari/knowledge/old-box.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nThe old box answered on 10.20.30.40.\n"]
+ok nothing
+["sh","git add -A; git commit -q --allow-empty -m more; git tag -f base"]
+ok nothing
+["sh","echo 'It was retired.' >>.ari/knowledge/old-box.md"]
+ok nothing
+["changedAriFileProblems","base",[".ari/knowledge/old-box.md"],[]]
+ok {"local":0,"private":0,"problems":[]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/old-box.md> |
+git <cat-file> <--batch> |
+["sh","echo 'Its successor answers on 10.20.30.41, not 10.20.30.42, says a@acme-corp.io.' >>.ari/knowledge/old-box.md"]
+ok nothing
+["changedAriFileProblems","base",[".ari/knowledge/old-box.md"],[]]
+ok {"local":0,"private":1,"problems":[".ari/knowledge/old-box.md holds an e-mail address and an IP address (line 7); it would be committed"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/old-box.md> |
+git <cat-file> <--batch> |
+["sh","printf 'a \\377 b@acme-corp.io\\r\\n' >.ari/designs/bytes.txt; ln -s \"$(printf 'db7.corp.internal')\" .ari/designs/host-link"]
+ok nothing
+["changedAriFileProblems","base",[".ari/designs/bytes.txt",".ari/designs/host-link"],[".ari/designs/bytes.txt",".ari/designs/host-link"]]
+ok {"local":1,"private":0,"problems":[".ari/designs/host-link repeats a host name from the local entry local:0123456789ab; local entries stay in this clone"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/designs/host-link> |
+git <cat-file> <--batch> |
+["changedAriFileProblems","base",[".ari/designs/bytes.txt"],[]]
+ok {"local":0,"private":1,"problems":[".ari/designs/bytes.txt holds an e-mail address (line 1); it would be committed"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/designs/bytes.txt> |
+git <cat-file> <--batch> |
+["remove",".git/ari/local"]
+ok nothing
+["changedAriFileProblems","base",["AGENTS.md","CLAUDE.md",".ari/tasks/other.md",".ari/tasks/other.json",".ari/designs/a.md",".ari/designs/a/appendix.md",".ari/designs/a/notes.txt",".ari/designs/a/deep/plan.MD",".ari/designs/a-link",".ari/knowledge/rule.md",".ari/knowledge/deep/x.md",".ari/config.json","src/app.txt",".ari/designs/gone.md",".ari/designs"],[]]
+ok {"local":0,"private":0,"problems":[]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <AGENTS.md> <CLAUDE.md> <.ari/tasks/other.md> <.ari/designs/a.md> <.ari/designs/a/appendix.md> <.ari/designs/a/notes.txt> <.ari/designs/a/deep/plan.MD> <.ari/designs/a-link> <.ari/knowledge/rule.md> <.ari/knowledge/deep/x.md> |
+git <cat-file> <--batch> |
+["changedAriFileProblems","base",[".ari/designs/bytes.txt"],[]]
+ok {"local":0,"private":1,"problems":[".ari/designs/bytes.txt holds an e-mail address (line 1); it would be committed"]}
+git <rev-parse> <--git-common-dir> |
+git <ls-tree> <-r> <-z> <base> <--> <.ari/designs/bytes.txt> |
+["readLocalTier"]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[]}
+git <rev-parse> <--git-common-dir> |
+=== unreadable
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: fact\n---\nThe build cache answers on cache9.corp.internal.\n"]
+ok nothing
+["readLocalKnowledgeLeniently"]
+ok {"entries":[],"unreadable":[{"id":"local:0123456789ab","path":"<root>/.git/ari/local/knowledge/0123456789ab.md","problem":"Invalid knowledge entry \"local:0123456789ab\": created is required","text":"The build cache answers on cache9.corp.internal.\n"}]}
+["readLocalTier"]
+stderr "warning: Invalid knowledge entry \"local:0123456789ab\": created is required; ari still keeps its text out of committed files. Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git\n"
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":"The build cache answers on cache9.corp.internal.\n"}]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Point the build at cache9.corp.internal","The note"]]]
+refused LocalCopyRefused "The note repeats a host name from the local entry local:0123456789ab; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Should the tests use cache9.corp.internal?"]
+ok {"text":"Should the tests use <local text>?","withheld":["a host name from the local entry local:0123456789ab"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",false]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":"The build cache answers on cache9.corp.internal.\n"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",true]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": created is required" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["listLocalKnowledge"]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": created is required" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+["put",".git/ari/local/knowledge/0123456789ab.md","The build cache answers on cache9.corp.internal.\n"]
+ok nothing
+["readLocalKnowledgeLeniently"]
+ok {"entries":[],"unreadable":[{"id":"local:0123456789ab","path":"<root>/.git/ari/local/knowledge/0123456789ab.md","problem":"Invalid knowledge entry \"local:0123456789ab\": the file must start with a \"---\" line that opens the front matter","text":"The build cache answers on cache9.corp.internal.\n"}]}
+["readLocalTier"]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":"The build cache answers on cache9.corp.internal.\n"}]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Point the build at cache9.corp.internal","The note"]]]
+refused LocalCopyRefused "The note repeats a host name from the local entry local:0123456789ab; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Should the tests use cache9.corp.internal?"]
+ok {"text":"Should the tests use <local text>?","withheld":["a host name from the local entry local:0123456789ab"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",false]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":"The build cache answers on cache9.corp.internal.\n"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",true]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": the file must start with a \"---\" line that opens the front matter" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["listLocalKnowledge"]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": the file must start with a \"---\" line that opens the front matter" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nThe build cache answers on cache9.corp.internal.\n"]
+ok nothing
+["readLocalKnowledgeLeniently"]
+ok {"entries":[],"unreadable":[{"id":"local:0123456789ab","path":"<root>/.git/ari/local/knowledge/0123456789ab.md","problem":"Invalid knowledge entry \"local:0123456789ab\": the front matter has no closing \"---\" line","text":"---\nThe build cache answers on cache9.corp.internal.\n"}]}
+["readLocalTier"]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":"---\nThe build cache answers on cache9.corp.internal.\n"}]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Point the build at cache9.corp.internal","The note"]]]
+refused LocalCopyRefused "The note repeats a host name from the local entry local:0123456789ab; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Should the tests use cache9.corp.internal?"]
+ok {"text":"Should the tests use <local text>?","withheld":["a host name from the local entry local:0123456789ab"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",false]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":"---\nThe build cache answers on cache9.corp.internal.\n"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",true]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": the front matter has no closing \"---\" line" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["listLocalKnowledge"]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": the front matter has no closing \"---\" line" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+["put",".git/ari/local/knowledge/0123456789ab.md","---  \r\nkind: 5\r\n--- \r\nThe build cache answers on cache9.corp.internal.\r\n"]
+ok nothing
+["readLocalKnowledgeLeniently"]
+ok {"entries":[],"unreadable":[{"id":"local:0123456789ab","path":"<root>/.git/ari/local/knowledge/0123456789ab.md","problem":"Invalid knowledge entry \"local:0123456789ab\": created is required","text":"The build cache answers on cache9.corp.internal.\n"}]}
+["readLocalTier"]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":"The build cache answers on cache9.corp.internal.\n"}]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Point the build at cache9.corp.internal","The note"]]]
+refused LocalCopyRefused "The note repeats a host name from the local entry local:0123456789ab; local entries stay in this clone" | "Read the local entry with 'ari memory local:0123456789ab' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Should the tests use cache9.corp.internal?"]
+ok {"text":"Should the tests use <local text>?","withheld":["a host name from the local entry local:0123456789ab"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",false]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":"The build cache answers on cache9.corp.internal.\n"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",true]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": created is required" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["listLocalKnowledge"]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": created is required" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+["put",".git/ari/local/knowledge/0123456789ab.md","---\nkind: fact\ncreated: \"2026-01-05\"\nextra: cache9.corp.internal\n---\nText.\n"]
+ok nothing
+["readLocalKnowledgeLeniently"]
+ok {"entries":[],"unreadable":[{"id":"local:0123456789ab","path":"<root>/.git/ari/local/knowledge/0123456789ab.md","problem":"Invalid knowledge entry \"local:0123456789ab\": front matter has unknown key \"extra\"; expected kind, scope, sources, status, supersedes, supersededBy, created","text":"Text.\n"}]}
+["readLocalTier"]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":"Text.\n"}]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Point the build at cache9.corp.internal","The note"]]]
+refused PrivateDataRefused "The note holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Should the tests use cache9.corp.internal?"]
+ok {"text":"Should the tests use <redacted internal-host>?","withheld":["an internal host name"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",false]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":"Text.\n"}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",true]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": front matter has unknown key \"extra\"; expected kind, scope, sources, status, supersedes, supersededBy, created" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["listLocalKnowledge"]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": front matter has unknown key \"extra\"; expected kind, scope, sources, status, supersedes, supersededBy, created" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+["put",".git/ari/local/knowledge/0123456789ab.md",""]
+ok nothing
+["readLocalKnowledgeLeniently"]
+ok {"entries":[],"unreadable":[{"id":"local:0123456789ab","path":"<root>/.git/ari/local/knowledge/0123456789ab.md","problem":"Invalid knowledge entry \"local:0123456789ab\": the file must start with a \"---\" line that opens the front matter","text":""}]}
+["readLocalTier"]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":""}]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Point the build at cache9.corp.internal","The note"]]]
+refused PrivateDataRefused "The note holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Should the tests use cache9.corp.internal?"]
+ok {"text":"Should the tests use <redacted internal-host>?","withheld":["an internal host name"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",false]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":""}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",true]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": the file must start with a \"---\" line that opens the front matter" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["listLocalKnowledge"]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": the file must start with a \"---\" line that opens the front matter" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+["put",".git/ari/local/knowledge/0123456789ab.md","---\n---\n"]
+ok nothing
+["readLocalKnowledgeLeniently"]
+ok {"entries":[],"unreadable":[{"id":"local:0123456789ab","path":"<root>/.git/ari/local/knowledge/0123456789ab.md","problem":"Invalid knowledge entry \"local:0123456789ab\": front matter must be an object","text":""}]}
+["readLocalTier"]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":""}]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["requireCommittable",[["Point the build at cache9.corp.internal","The note"]]]
+refused PrivateDataRefused "The note holds an internal host name (line 1); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["withheldText","Should the tests use cache9.corp.internal?"]
+ok {"text":"Should the tests use <redacted internal-host>?","withheld":["an internal host name"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",false]
+ok {"committed":{"paths":[],"texts":[]},"entries":[],"sources":[{"id":"local:0123456789ab","text":""}]}
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localTierWith",true]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": front matter must be an object" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["listLocalKnowledge"]
+refused Exit "Invalid knowledge entry \"local:0123456789ab\": front matter must be an object" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ab.md; local entries are not in git"
+["put",".git/ari/local/knowledge/0123456789ac.md","---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nThe staging database answers on db7.corp.internal port 6432\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ad.md","broken gate.example.corp"]
+ok nothing
+["readLocalTier"]
+stderr "warning: Invalid knowledge entry \"local:0123456789ad\": the file must start with a \"---\" line that opens the front matter; ari still keeps its text out of committed files. Fix or delete <root>/.git/ari/local/knowledge/0123456789ad.md; local entries are not in git\n"
+ok {"committed":{"paths":[],"texts":[]},"entries":[{"created":"2026-01-05","id":"local:0123456789ac","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"The staging database answers on db7.corp.internal port 6432"}],"sources":[{"id":"local:0123456789ac","text":"The staging database answers on db7.corp.internal port 6432"},{"id":"local:0123456789ab","text":""},{"id":"local:0123456789ad","text":"broken gate.example.corp"}]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+["localCopyMessages",[["db7.corp.internal gate.example.corp","A"]]]
+ok ["A repeats a host name from the local entry local:0123456789ac; local entries stay in this clone","A repeats a host name from the local entry local:0123456789ad; local entries stay in this clone"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <ls-tree> <-r> <-z> <HEAD> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+.git/ari/local/knowledge open directory
+.git/ari/local/knowledge/0123456789ab.md open "---\n---\n"
+.git/ari/local/knowledge/0123456789ac.md open "---\nkind: fact\nstatus: active\ncreated: \"2026-01-05\"\n---\nThe staging database answers on db7.corp.internal port 6432\n"
+.git/ari/local/knowledge/0123456789ad.md open "broken gate.example.corp"
+.git/ari/local/locks private directory

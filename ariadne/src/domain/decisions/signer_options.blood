@@ -5,7 +5,6 @@ priv const NAMESPACES_OPTION: str = "namespaces="
 priv const VALID_AFTER_OPTION: str = "valid-after="
 priv const VALID_BEFORE_OPTION: str = "valid-before="
 priv const ZONE_SUFFIXES: [str; 2] = ["z", "utc"]
-priv const MS_PER_SECOND: u64 = 1000
 priv const SECONDS_PER_DAY: u64 = 86_400
 /// How many digits a time has as a date, with hours and minutes, and with seconds.
 priv const DATE_DIGITS: u64 = 8

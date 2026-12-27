@@ -19,7 +19,7 @@ priv struct AskedDecision {
 
 /// The entry for the newest event of `record`, a decision that changed `prior`: mostly a true one, else
 /// one whose payload was changed.
-priv fn thrown_entry(mut g: std.rand.Rng, record: TaskRecord, prior: TaskRecord, kind: DecisionKind) -> SignatureEntry fails { clikit.Fault, std.json.Bad } {
+priv fn thrown_signature_entry(mut g: std.rand.Rng, record: TaskRecord, prior: TaskRecord, kind: DecisionKind) -> SignatureEntry fails { clikit.Fault, std.json.Bad } {
     let payload = decision_payload(record, kind, DECISION_SIGNER_NAME, prior)?
     let changed: str = match g.below(12) {
         0 => js_trimmed(payload),
@@ -89,7 +89,7 @@ priv fn thrown_decisions(seed: u64, count: u64) -> Vec<AskedDecision> fails { cl
             record = next.clone()
             if !grown || g.below(5) == 0 { continue }
             let .Some(kind) = decision_kind_of(record.history[record.history.len() - 1].type_) else { continue }
-            for _ in 0..1 + g.below(5) / 4 { record = with_signature(record, thrown_entry(mut g, record, prior, kind)?) }
+            for _ in 0..1 + g.below(5) / 4 { record = with_signature(record, thrown_signature_entry(mut g, record, prior, kind)?) }
         }
         if g.below(2) == 0 { for _ in 0..1 + g.below(3) { damage_record(mut g, mut record) } }
         out.push(AskedDecision { prior, record, signer: if g.below(4) == 0 { step_text(mut g) } else { DECISION_SIGNER_NAME } })
