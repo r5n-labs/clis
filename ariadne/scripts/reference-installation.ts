@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { requireInside, requireOwnHome } from "./own-home";
 import { inputFile, loadSource, plain, type Query } from "./reference-kit";
 
@@ -134,6 +134,12 @@ export async function installationActs(root: string, home: string): Promise<Reco
         return { ...plan, command: user.userInstallCommand(plan), targets };
       }),
     previewUser: (choice: Choice) => execute("preview", choice),
+    putBytes: (path: string, latin: string) => {
+      const file = join(root, path);
+      requireInside(root, file);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, Buffer.from(latin, "latin1"));
+    },
   };
 }
 

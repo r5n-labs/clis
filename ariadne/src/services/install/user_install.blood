@@ -1,0 +1,363 @@
+namespace ariadne
+
+/// What one file of an installation for a user is for: the hook of an agent, or the skill in one of its places.
+@derive(Copy, std.Eq, std.Show)
+priv enum UserSubject {
+    Hooks(HookAgent),
+    Skill(UserSkill),
+}
+
+/// The file with what ari writes into it.
+priv enum UserManaged {
+    Hooks(UserHooksFile),
+    Skill(UserSkillFile),
+}
+
+/// `UserTarget`: a file of an installation, or why it is left out.
+priv struct UserTarget {
+    subject: UserSubject
+    /// The absolute path, beyond the links on the way to its directory.
+    file: str
+    managed: UserManaged
+    skip: Option<str> = .None
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum UserWarningCode { HooksTwice, HomeRepository }
+
+priv const USER_WARNING_CODES: [(str, UserWarningCode); 2] = [("hooks-twice", .HooksTwice), ("home-repository", .HomeRepository)]
+
+/// `UserWarning`: what a person should know before ari writes.
+@derive(std.Eq, std.Show)
+priv struct UserWarning {
+    code: UserWarningCode
+    message: str
+    fix: str
+}
+
+/// `UserPlan`: the files of an installation in the order in which ari writes them.
+priv struct UserPlan {
+    agents: Vec<HookAgent>
+    hooks_only: bool
+    targets: Vec<UserTarget>
+    warnings: Vec<UserWarning>
+}
+
+/// `UserRow`: what became of a target.
+@derive(std.Eq, std.Show)
+priv struct UserRow {
+    subject: UserSubject
+    file: str
+    /// Where the file really stands when a link leads there.
+    link: Option<str> = .None
+    action: TargetAction
+    reason: Option<str> = .None
+    hint: Option<str> = .None
+    /// The command that takes it back.
+    undo: Option<str> = .None
+}
+
+/// `UserFile`: a file as an installation would leave it.
+@derive(std.Eq, std.Show)
+priv struct UserFile {
+    file: str
+    text: str
+    diff: Vec<str>
+}
+
+/// `UserExecution`.
+priv struct UserExecution {
+    rows: Vec<UserRow> = []
+    /// The files that a preview would change.
+    files: Vec<UserFile> = []
+    failed: bool = false
+}
+
+/// `UserInstallation`: what is installed for a user now.
+priv struct UserInstallation {
+    agents: Vec<HookAgent> = []
+    skills: Vec<UserSkill> = []
+}
+
+priv const USER_UNINSTALL_COMMAND: str = "ari uninstall --scope user"
+/// The lock that an installation and its removal hold, beside the receipts.
+priv const USER_INSTALL_LOCK: str = "install"
+priv const USER_PLAN_CHECK: str = "user install plan"
+priv const USER_RETRY_HINT: str = "Fix the cause, then run 'ari install --scope user' again; it keeps what is already done"
+
+/// `planUserInstall`: what to write for `agents`, or for those that are on the search path or set up already. Cursor
+/// runs the hooks of Claude Code too, so it is left out beside Claude Code unless a person names it.
+priv fn plan_user_install(agents: Option<Vec<HookAgent>>, hooks_only: bool) -> UserPlan needs { UserPlaces } fails { clikit.Fault } {
+    let chosen: Vec<HookAgent> = []
+    for (_, agent) in HOOK_AGENTS {
+        if if agents is .Some(named) { named.contains(agent) } else { is_on_path(agent)? || is_installed_for_user(agent)? } { chosen.push(agent) }
+    }
+    let explicit = agents.is_some()
+    let twice = chosen.contains(.Cursor) && (chosen.contains(.Claude) || is_installed_for_user(.Claude)?)
+    if twice && !explicit { chosen = chosen.filter({ agent => agent != .Cursor }) }
+    if chosen.is_empty() { fail clikit.usage_error("No agent was found on PATH for a user install", "Name the agents with --agent, for example '$USER_INSTALL_COMMAND --agent claude --dry-run'") }
+    let targets: Vec<UserTarget> = []
+    for agent in chosen {
+        let managed = user_hooks_file(agent)?
+        targets.push(UserTarget { subject: .Hooks(agent), file: managed.file.clone(), managed: .Hooks(managed) })
+    }
+    if !hooks_only { add_skill_targets(mut targets, chosen)? }
+    let warnings: Vec<UserWarning> = []
+    if twice { warnings.push(hooks_twice_for_user(explicit)?) }
+    if home_repository_warning()? is .Some(warning) { warnings.push(warning.clone()) }
+    UserPlan { agents: chosen, hooks_only, targets, warnings }
+}
+
+/// `executeUserInstall(plan, "preview")`: what `apply_user_install` would do, as far as that can be told without
+/// writing. A target that fails stops the ones after it.
+priv fn preview_user_install(plan: UserPlan) -> UserExecution needs { Store } fails { clikit.Fault } {
+    let view = overlay_view()
+    let out = UserExecution {}
+    for target in plan.targets {
+        let row = started_row(target, out.failed)
+        if row.action == .Unchanged {
+            let written = try preview_target(target, mut view, mut out.files)
+            finish_row(mut row, plan.agents, written)?
+            out.failed = row.action == .Failed
+        }
+        out.rows.push(with_place(row))
+    }
+    out
+}
+
+/// `executeUserInstall(plan, "apply")`: writes the files of `plan`, and first which directories ari makes for them, so
+/// that a removal can take those away again. The lock keeps two installations from writing at once.
+priv fn apply_user_install(plan: UserPlan) -> UserExecution needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let receipts = user_receipts()?
+    let written: Vec<str> = []
+    for target in plan.targets { if target.skip.is_none() { written.push(target.file.clone()) } }
+    let created = missing_directories(written)?
+    make_dirs(receipts, DIRECTORY_MODE)?
+    with_file_lock(join_path(receipts, USER_INSTALL_LOCK)) { =>
+        record_created_directories(created)?
+        write_targets(plan)?
+    }?
+}
+
+/// `userSelfCheck`: whether what `rows` say is in place really stands there.
+priv fn user_self_check(rows: [UserRow]) -> Vec<InstallCheck> needs { UserPlaces } fails { clikit.Fault } {
+    let out: Vec<InstallCheck> = []
+    if rows.any({ row => row.subject is .Hooks(_) && is_installed_action(row.action) }) { out.push(check_ari_on_path(own_program(ARI_PROGRAM)?)) }
+    for row in rows { if is_installed_action(row.action) { out.push(check_user_row(row)?) } }
+    out
+}
+
+/// `userPlanDrift`: the check that fails when `rows` or `others` would change a file.
+priv fn user_plan_drift(plan: UserPlan, rows: [UserRow], others: [str]) -> Option<InstallCheck> {
+    let changing: Vec<str> = []
+    for row in rows { if is_changed_action(row.action) { changing.push(row.file.clone()) } }
+    for file in others { changing.push(file.clone()) }
+    if changing.is_empty() { return .None }
+    .Some(InstallCheck { name: USER_PLAN_CHECK, ok: false, detail: "${changing.len()} file(s) would change: ${std.text.join(changing, ", ")}", hint: .Some(user_install_command(plan)) })
+}
+
+/// `userInstallCommand`: the command that carries `plan` out.
+priv fn user_install_command(plan: UserPlan) -> str {
+    let hooks = if plan.hooks_only { " --hooks" } else { "" }
+    "$USER_INSTALL_COMMAND --agent ${agent_names(plan.agents)}$hooks --yes"
+}
+
+/// `userInstallation`.
+priv fn user_installation() -> UserInstallation needs { UserPlaces } fails { clikit.Fault } {
+    let out = UserInstallation {}
+    for (_, agent) in HOOK_AGENTS { if is_installed_for_user(agent)? { out.agents.push(agent) } }
+    for (_, skill) in USER_SKILLS { if loose_text(user_skill_path(skill)?) == .Some(USER_SKILL_TEXT.clone()) { out.skills.push(skill) } }
+    out
+}
+
+/// `rowName`.
+priv fn user_row_name(subject: UserSubject) -> str {
+    match subject {
+        .Hooks(agent) => "${adapter_of(agent).label} hooks",
+        .Skill(skill) => "skill for ${user_skill_label(skill)}",
+    }
+}
+
+/// The `id` of a target or row.
+priv fn user_subject_id(subject: UserSubject) -> str {
+    match subject {
+        .Hooks(agent) => "hooks:${name_of(HOOK_AGENTS, agent)}",
+        .Skill(skill) => "skill:${name_of(USER_SKILLS, skill)}",
+    }
+}
+
+/// `skillTargets`: two places of the skill can be one file through a link, which only the first of them writes.
+priv fn add_skill_targets(mut targets: Vec<UserTarget>, agents: [HookAgent]) needs { UserPlaces } fails { clikit.Fault } {
+    let first: Option<(str, UserSkill, Option<str>)> = .None
+    for (_, skill) in USER_SKILLS {
+        if readers_among(skill, agents).is_empty() { continue }
+        let managed = user_skill_file(skill)?
+        let file = managed.file.clone()
+        let skip = foreign_skill(file)
+        if first is .Some((other, name, why)) && canonical_path(other) == canonical_path(file) {
+            skip = if why is .Some(reason) { .Some(reason.clone()) } else { .Some("$file is the same file as $other through a symbolic link, and the row of the ${user_row_name(.Skill(name))} writes it") }
+        }
+        if first.is_none() { first = .Some((file.clone(), skill, skip.clone())) }
+        targets.push(UserTarget { subject: .Skill(skill), file, managed: .Skill(managed), skip })
+    }
+}
+
+/// `foreignSkill`: why ari leaves the skill `file` alone when somebody else wrote it.
+priv fn foreign_skill(file: str) -> Option<str> needs { std.sys.Fs } {
+    let .Some(text) = loose_text(file) else { return .None }
+    if is_user_skill(.Some(text)) { return .None }
+    .Some("$file was not written by ari, so ari leaves it as it is; move it away to install ari's own")
+}
+
+/// Writes the targets of `plan`. One that fails stops the ones after it.
+priv fn write_targets(plan: UserPlan) -> UserExecution needs { Store } fails { clikit.Fault } {
+    let out = UserExecution {}
+    for target in plan.targets {
+        let row = started_row(target, out.failed)
+        if row.action == .Unchanged {
+            let written = match target.managed {
+                .Hooks(file) => try install_managed_file(file),
+                .Skill(file) => try install_managed_file(file),
+            }
+            finish_row(mut row, plan.agents, written)?
+            out.failed = row.action == .Failed
+        }
+        out.rows.push(with_place(row))
+    }
+    out
+}
+
+/// Writes `target` into `view`, and adds the file to `files` when it changes.
+priv fn preview_target(target: UserTarget, mut view: FileView, mut files: Vec<UserFile>) -> InstallAction needs { Store } fails { clikit.Fault } {
+    let before = view_text(view, SEPARATOR, target.file)?
+    let next = managed_text(target.managed, before)?
+    write_view(mut view, SEPARATOR, target.file, next)?
+    let action = planned_action(before, next)
+    if action != .Unchanged { files.push(UserFile { file: target.file.clone(), text: next, diff: diff_lines(before ?? "", next) }) }
+    action
+}
+
+/// The row of `target` before it is written: `unchanged` when it is to be written, and otherwise what it stays.
+priv fn started_row(target: UserTarget, stopped: bool) -> UserRow {
+    let row = UserRow { subject: target.subject, file: target.file.clone(), action: if stopped { .Pending } else { .Unchanged } }
+    if !stopped && target.skip is .Some(why) {
+        row.action = .Skipped
+        row.reason = .Some(why.clone())
+    }
+    row
+}
+
+/// Puts into `row` what writing its file gave.
+priv fn finish_row(mut row: UserRow, agents: [HookAgent], written: Result<InstallAction, clikit.Fault>) fails { clikit.Fault } {
+    match written {
+        .Ok(action) => {
+            row.action = target_action(action)
+            row.undo = .Some(user_undo_command(agents, row.subject))
+        },
+        .Err(f) => {
+            if is_interruption(f) { fail f.clone() }
+            row.action = .Failed
+            row.reason = .Some(f.message.clone())
+            row.hint = .Some(hint_of(f, USER_RETRY_HINT))
+        },
+    }
+}
+
+/// `linkOf`: `row` with the place that its file leads to now.
+priv fn with_place(move row: UserRow) -> UserRow needs { std.sys.Fs } {
+    let real = canonical_path(row.file)
+    if real != row.file { row.link = .Some(real) }
+    row
+}
+
+/// `managed.install`: `before` with what is ari's.
+priv fn managed_text(managed: UserManaged, before: Option<str>) -> str fails { clikit.Fault } {
+    match managed {
+        .Hooks(file) => file.with_ari(before)?,
+        .Skill(file) => file.with_ari(before)?,
+    }
+}
+
+/// `undoCommand`: the skill goes with the agents that read it.
+priv fn user_undo_command(agents: [HookAgent], subject: UserSubject) -> str {
+    match subject {
+        .Hooks(agent) => "$USER_UNINSTALL_COMMAND --agent ${name_of(HOOK_AGENTS, agent)} --hooks",
+        .Skill(skill) => "$USER_UNINSTALL_COMMAND --agent ${agent_names(readers_among(skill, agents))} --skills",
+    }
+}
+
+/// Those of `agents` that read `skill`, in the order of `user_skill_readers`.
+priv fn readers_among(skill: UserSkill, agents: [HookAgent]) -> Vec<HookAgent> {
+    user_skill_readers(skill).filter({ reader => agents.any({ agent => agent == reader }) })
+}
+
+priv fn agent_names(agents: [HookAgent]) -> str {
+    let names: Vec<str> = []
+    for agent in agents { names.push(name_of(HOOK_AGENTS, agent)) }
+    std.text.join(names, ",")
+}
+
+/// `checkRow`.
+priv fn check_user_row(row: UserRow) -> InstallCheck needs { UserPlaces } fails { clikit.Fault } {
+    let name = if row.subject is .Hooks(agent) { "${name_of(HOOK_AGENTS, agent)} user hooks" } else { "user ${user_row_name(row.subject)}" }
+    let holds = holds_what_ari_wrote(row) catch {
+        f => {
+            if is_interruption(f) { fail f }
+            return InstallCheck { name, ok: false, detail: f.message.clone(), hint: .Some(hint_of(f, USER_RETRY_HINT)) }
+        },
+    }
+    if holds { return InstallCheck { name, ok: true, detail: row.file.clone() } }
+    InstallCheck { name, ok: false, detail: "${row.file} does not hold what ari wrote", hint: .Some("Run '$USER_INSTALL_COMMAND' again") }
+}
+
+priv fn holds_what_ari_wrote(row: UserRow) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    let text = settings_text(SEPARATOR, row.file)?
+    match row.subject {
+        .Hooks(agent) => user_hooks_in_text(agent, text)?,
+        .Skill(_) => text == .Some(USER_SKILL_TEXT.clone()),
+    }
+}
+
+/// `hooksTwice`.
+priv fn hooks_twice_for_user(explicit: bool) -> UserWarning needs { UserPlaces } fails { clikit.Fault } {
+    let settings = join_path(claude_home()?, "settings.json")
+    UserWarning {
+        code: .HooksTwice,
+        message: "Cursor also runs Claude Code's hooks from $settings, so ari's session start would run twice there",
+        fix: if explicit { "Leave cursor out of --agent; it runs Claude Code's user hook" } else { "Cursor was left out; Claude Code's user hook covers it" },
+    }
+}
+
+/// `homeRepository`: the warning about a home that ari governs like a project.
+priv fn home_repository_warning() -> Option<UserWarning> needs { UserPlaces } fails { clikit.Fault } {
+    let home = user_home()?
+    if !exists_at(join_path(home, ".git")) || !exists_at(join_path(home, CONFIG_PATH)) { return .None }
+    .Some(UserWarning {
+        code: .HomeRepository,
+        message: "$home is a git repository that ari governs (it holds $CONFIG_PATH), so ari's session start speaks in every folder of your home directory that no other repository holds",
+        fix: "Keep repositories that ari should not govern outside your home directory's repository, or set ari up per repository with 'ari install' instead",
+    })
+}
+
+/// `onPath`.
+priv fn is_on_path(agent: HookAgent) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    for binary in agent_binaries(agent) { if own_program(binary)?.is_some() { return true } }
+    false
+}
+
+/// `installedFor`: whether the settings of `agent` hold the hook of a user. Settings that ari cannot read hold none.
+priv fn is_installed_for_user(agent: HookAgent) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    let .Some(text) = loose_text(user_hook_path(agent)?) else { return false }
+    let read = try user_hooks_in_text(agent, .Some(text))
+    if read is .Ok(holds) { holds } else { false }
+}
+
+/// `readable`: the text of `file` for a question about it. Bytes that are not UTF-8 become U+FFFD as in TypeScript,
+/// since nothing writes this text back.
+priv fn loose_text(file: str) -> Option<str> needs { std.sys.Fs } {
+    let read = try target_at(file)
+    let regular = read is .Ok(found) && found is .Some(target) && target.kind is .File
+    if !regular { return .None }
+    let text = try read_file(file)
+    if text is .Ok(own) { .Some(own.clone()) } else { .None }
+}

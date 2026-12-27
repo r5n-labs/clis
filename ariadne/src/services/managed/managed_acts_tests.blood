@@ -11,6 +11,13 @@ priv fn managed_step(root: str, name: str, args: [std.json.Value]) -> Option<std
     let (first, second) = (text_at(args, 0), text_at(args, 1))
     let path = join_path(root, first)
     match name {
+        "applyUser" | "installationOfUser" | "planUser" | "previewUser" => .Some(user_install_step(root, name, args[0])?),
+        "putBytes" => {
+            require_inside(root, path)?
+            make_dirs(dir_name(path), DIRECTORY_MODE) ?? ()
+            write_latin(path, second) ?? ()
+            .None
+        },
         "agentsBlock" => .Some(action_json(upsert_agents_block(project)?)),
         "configure" => .Some(action_json(initialise_config(project, given_text(args, 0), given_words(args, 1))?)),
         "edit" => {
