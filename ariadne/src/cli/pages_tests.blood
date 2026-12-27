@@ -132,7 +132,11 @@ test "cli: the program refuses what was removed and shows its help as the TypeSc
         let r = recording("cli-whole")?
         let (theirs, mine) = (std.path.join(t.path(), "typescript"), std.path.join(t.path(), "blood"))
         for root in [theirs.clone(), mine.clone()] { build_fixture(root, "git init -q")? }
-        for line in WHOLE_LINES { assert_same(line, answer(mut r, line, theirs, "cli", line.split(" "))?, transcript_at_home(mine, line.split(" "))?.replace(NO_HINT, "")) }
+        for line in WHOLE_LINES {
+            let words = line.split(" ")
+            let program = if opens_menu(words) { released_menu([])?.program.clone() } else { released_program(words)? }
+            assert_same(line, answer(mut r, line, theirs, "cli", words)?, program_at_home(program, mine, words)?.replace(NO_HINT, ""))
+        }
         let whole = answer(mut r, "--help --json", theirs, "cli", ["--help", "--json"])?
         let (told, own) = (printed_document(whole)?, printed_document(transcript_at_home(mine, ["--help", "--json"])?)?)
         for part in ["name", "bin", "description", "suggestions", "exitCodes", "options", "retired"] {

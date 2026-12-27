@@ -80,7 +80,12 @@ test "cli: a command below another is found, refused and described as in TypeScr
 /// What the program prints for `words` in the repository `root`, which is its home too, as the query `cli` writes
 /// it.
 priv fn transcript_at_home(root: str, words: [str]) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
-    let cmd = std.sys.command(released_program(words)?)
+    program_at_home(released_program(words)?, root, words)?
+}
+
+/// `transcript_at_home` for `program`, which the caller has asked for.
+priv fn program_at_home(program: str, root: str, words: [str]) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let cmd = std.sys.command(program)
     for word in words { cmd.args.push(word.clone()) }
     cmd.cwd = root.clone()
     cmd.env = .Some(["HOME=$root", "PATH=${std.sys.Env.var("PATH") ?? ""}", "TMPDIR=$root", "GIT_CONFIG_NOSYSTEM=1", "GIT_CEILING_DIRECTORIES=$root"])

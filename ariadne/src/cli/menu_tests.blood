@@ -85,9 +85,11 @@ test "cli: the menu asks, runs, tells failures and comes back as in TypeScript" 
     provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_all_menus()? } } }
 }
 
-/// The keys that pick `label` in `level` of the menu of ari while the pointer stands on the first line.
-priv fn menu_keys(level: MenuLevel, label: str) -> str fails { clikit.Fault } {
-    let .Some(at) = menu_entries(ari_commands(), level).find_index({ entry => entry.0.label == label }) else { fail plain_fault("The menu has no line $label") }
+/// The keys that pick `label` in `level` of the menu of a program with `commands` while the pointer stands on the
+/// first line. Only the lines that the test has named for `menu` have some.
+priv fn menu_keys(menu: ReleasedMenu, commands: [clikit.CommandDoc], level: MenuLevel, label: str) -> str fails { clikit.Fault } {
+    if !menu.lines.any({ line => line == label }) { fail plain_fault("The test did not name $label for released_menu") }
+    let .Some(at) = menu_entries(commands, level).find_index({ entry => entry.0.label == label }) else { fail plain_fault("The menu has no line $label") }
     "${clikit.DOWN.repeat(at)}${clikit.ENTER}"
 }
 
@@ -100,20 +102,24 @@ test "cli: a person walks through the menu on a terminal, and a signal ends it w
         defer std.r#test.TempDir.close_quiet(move t)
         let root = std.path.join(real_path(t.path())?, "work")
         build_fixture(root, "git init -q")?
-        let argv: [str; 2] = [released_program(["-i"])?, "-i"]
+        let (menu, commands) = (released_menu([MORE_LABEL, "note", "update"])?, ari_commands())
+        let argv: [str; 2] = [menu.program.clone(), "-i"]
         put_program("$root/bin/curl", SILENT_CURL)?
         let env: Vec<str> = ["HOME=$root", "PATH=$root/bin:/usr/bin:/bin", "TERM=xterm", "TMPDIR=$root"]
         let (first, more) = (MenuLevel { message: MENU_QUESTION }, MenuLevel { message: "", is_advanced: true })
         let moves = [
-            clikit.typed(MENU_QUESTION, menu_keys(first, MORE_LABEL)?), clikit.typed("$MORE_LABEL:", menu_keys(more, "note")?), clikit.typed("ari note needs text", ""), clikit.typed("$MORE_LABEL:", clikit.ESCAPE),
-            clikit.typed(MENU_QUESTION, "${clikit.DOWN}${clikit.ENTER}"),
+            clikit.typed(MENU_QUESTION, menu_keys(menu, commands, first, MORE_LABEL)?), clikit.typed("$MORE_LABEL:", menu_keys(menu, commands, more, "note")?),
+            clikit.typed("ari note needs text", ""), clikit.typed("$MORE_LABEL:", clikit.ESCAPE), clikit.typed(MENU_QUESTION, clikit.ESCAPE),
         ]
         let seen = clikit.run_on_terminal(clikit.Seat {}, root, .Some(env.clone()), argv, moves)?
         assert seen.code == 0 && seen.restored
         for part in ["$NAME v$VERSION", "Suggested:", "ari install  set up ari here: .ari/ is missing", GOODBYE] { assert seen.screen.contains(part) }
         let ended = clikit.run_on_terminal(clikit.Seat {}, root, .Some(env.clone()), argv, [clikit.Move { wait: MENU_QUESTION, signal: "TERM" }])?
         assert ended.code == 143 && ended.restored && !ended.screen.contains(GOODBYE)
-        let updating = [clikit.typed(MENU_QUESTION, menu_keys(first, MORE_LABEL)?), clikit.typed("$MORE_LABEL:", menu_keys(more, "update")?), clikit.Move { wait: "curl waits", signal: "TERM" }]
+        let updating = [
+            clikit.typed(MENU_QUESTION, menu_keys(menu, commands, first, MORE_LABEL)?), clikit.typed("$MORE_LABEL:", menu_keys(menu, commands, more, "update")?),
+            clikit.Move { wait: "curl waits", signal: "TERM" },
+        ]
         let stopped = clikit.run_on_terminal(clikit.Seat {}, root, .Some(env.clone()), argv, updating)?
         assert stopped.code == 143 && stopped.restored && !stopped.screen.contains(GOODBYE)
     }
