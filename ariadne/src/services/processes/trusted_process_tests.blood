@@ -1,7 +1,7 @@
 namespace ariadne
 
 /// Stand-ins for agents. `@` is the directory of the fixture's programs.
-priv const STAND_INS: [str; 51] = [
+priv const STAND_INS: [str; 54] = [
     r#"{"argv":["/bin/sh","-c","echo out; exit 3"],"stdout":"capture"}"#,
     r#"{"argv":["/bin/sh","-c","cat; echo \"<$1><$2>\"","sh","a b","é\n"],"stdout":"capture"}"#,
     r#"{"argv":["/bin/sh","-c","cat; echo after"],"stdout":"capture","stdin":"given\n"}"#,
@@ -11,7 +11,7 @@ priv const STAND_INS: [str; 51] = [
     r#"{"argv":["/bin/sh","-c","echo out; sleep 0.2; echo err >&2; sleep 0.2; printf half"],"stdout":"log","recorder":"task"}"#,
     r#"{"argv":["/bin/sh","-c","kill -KILL $$"],"stdout":"log","recorder":"task"}"#,
     r#"{"argv":["/bin/sh","-c","kill -HUP $$"],"stdout":"log","recorder":"review"}"#,
-    r#"{"argv":["/bin/sh","-c","kill -USR1 $$"],"stdout":"log","recorder":"review"}"#,
+    r#"{"argv":["/bin/sh","-c","kill -ALRM $$"],"stdout":"log","recorder":"review"}"#,
     r#"{"argv":["/bin/sh","-c","exit 143"],"stdout":"log","recorder":"task"}"#,
     r#"{"argv":["/bin/sh","-c","echo '{\"type\":\"thread.started\",\"thread_id\":\"t-1\"}'; echo '{\"type\":\"turn.failed\"}' >&2; exit 1"],"stdout":"log","recorder":"task","usage":"codex-jsonl"}"#,
     r#"{"argv":["/bin/sh","-c","echo '{\"response\":\"x\"}'; exit 53"],"stdout":"log","recorder":"task","usage":"gemini-json"}"#,
@@ -53,6 +53,9 @@ priv const STAND_INS: [str; 51] = [
     r#"{"argv":["tool","@HUGE@"],"stdout":"capture","held":true,"tooLong":true,"vars":{"PATH":"@"}}"#,
     r#"{"argv":["/bin/sh","-c",": >ran"],"stdout":"log","recorder":"task","taken":true}"#,
     r#"{"argv":["/bin/sh","-c",": >ran"],"stdout":"capture","recorder":"review","taken":true}"#,
+    r#"{"argv":["programs/named","x y"],"stdout":"capture","cwd":"@/.."}"#,
+    r#"{"argv":["./named"],"stdout":"log","recorder":"task","cwd":"@"}"#,
+    r#"{"argv":["programs/lost"],"stdout":"log","recorder":"task","cwd":"@/.."}"#,
 ]
 /// Stand-ins whose outputs may also reach those of ari.
 priv const ROUTED_STAND_INS: [str; 9] = [
@@ -101,7 +104,7 @@ priv fn signal_number(name: str) -> i32 {
 
 /// Makes the programs that the stand-ins name, in `directory`.
 priv fn put_programs(directory: str) needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
-    for program in [("tool", "#!/bin/sh\necho tool \"$$@\"\n"), ("-dash", "#!/bin/sh\necho dash \"$$@\"\n"), ("text", "echo text\n"), ("plain.txt", "#!/bin/sh\n")] {
+    for program in [("tool", "#!/bin/sh\necho tool \"$$@\"\n"), ("-dash", "#!/bin/sh\necho dash \"$$@\"\n"), ("text", "echo text\n"), ("named", "#!/bin/sh\necho \"$$0 $$*\"\n"), ("lost", "#!/no/such/reader\n"), ("plain.txt", "#!/bin/sh\n")] {
         put(std.path.join(directory, program.0), program.1)?
         if program.0 != "plain.txt" { change_mode(std.path.join(directory, program.0), 0o755)? }
     }
@@ -130,6 +133,14 @@ test "agent: a program that ari starts for the repository ends, says and leaves 
         defer std.r#test.TempDir.close_quiet(move t)
         compare_cases(mut r, "processes", real_path(t.path())?, STAND_INS)?
         close_recording(r)?
+    }
+}
+
+test "agent: the name of the signal that ended a program is the one that this system has for its number" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        for name in ["HUP", "KILL", "USR1", "USR2", "ALRM"] {
+            assert signal_name(run_program(Program { argv: ["/bin/sh", "-c", "kill -$name $$$$; sleep 5"] })?.exit) == .Some("SIG$name")
+        }
     }
 }
 

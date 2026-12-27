@@ -14,8 +14,6 @@ priv const DRAIN_NOTE: str = "[ari] stopped reading output 5000 ms after the age
 priv const GATE_SCRIPT: str = "IFS= read -r _ || exit 125; exec \"$$@\" </dev/null"
 priv const GATE_SHELL: str = "/bin/sh"
 priv const GATE_NAME: str = "ari-agent"
-priv const HEAD_BYTES: u64 = 512
-priv const SHEBANG: str = "#!"
 priv const DARWIN_SIGNALS: [str; 31] = [
     "SIGHUP", "SIGINT", "SIGQUIT", "SIGILL", "SIGTRAP", "SIGABRT", "SIGEMT", "SIGFPE", "SIGKILL", "SIGBUS", "SIGSEGV", "SIGSYS", "SIGPIPE", "SIGALRM", "SIGTERM", "SIGURG",
     "SIGSTOP", "SIGTSTP", "SIGCONT", "SIGCHLD", "SIGTTIN", "SIGTTOU", "SIGIO", "SIGXCPU", "SIGXFSZ", "SIGVTALRM", "SIGPROF", "SIGWINCH", "SIGINFO", "SIGUSR1", "SIGUSR2",
@@ -361,21 +359,6 @@ priv fn with_cause(f: clikit.Fault, cause: str) -> clikit.Fault {
     let out = f.clone()
     out.causes = [cause.clone()]
     out
-}
-
-/// Whether the file `path` is a text that does not say which program reads it. The system refuses to run
-/// it, and a shell would take it for a script.
-priv fn is_text_without_shebang(path: str) -> bool needs { std.sys.Fs } {
-    let head = std.bytes.Bytes.new()
-    let read = try {
-        let fd = std.sys.Fs.open(path, .Read)?
-        let taken = try std.sys.Fs.read_at(fd, 0, HEAD_BYTES, mut head)
-        std.sys.Fs.close_quiet(move fd)
-        taken?
-    }
-    if read is .Err(_) { return false }
-    let bytes = head.view_of()
-    !bytes.starts_with(std.bytes.of_str(SHEBANG)) && !bytes.any({ b => b == 0 })
 }
 
 /// `child.signalCode`: the name of the signal that ended a program.
