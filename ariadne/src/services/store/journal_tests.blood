@@ -1,0 +1,208 @@
+namespace ariadne
+
+priv const LIVE_JOURNALS: u64 = 240
+priv const JOURNAL_ID: str = "parser"
+priv const TAIL_COUNTS: [u64; 7] = [0, 1, 2, 7, 999, 1000, 100_000]
+priv const JOURNAL_LINES: [str; 17] = [
+    "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[\"b\",\"a\"],\"10\":1,\"9\":\"x\"},\"task\":\"parser\",\"type\":\"context\"}",
+    "{\"at\":\"2026-01-05T10:00:01.000Z\",\"detail\":{},\"task\":\"parser\",\"type\":\"context\"}\r",
+    "{\"at\":\"2026-01-05T10:00:02.000Z\",\"detail\":{\"x\":\"é\u{2028}\"},\"task\":\"parser\",\"type\":\"context\"}",
+    " {\"type\":\"context\",\"task\":\"parser\",\"at\":\"3\",\"detail\":{\"x\":1.50}} ",
+    "{\"at\":\"2026-01-05T10:00:04.000Z\",\"detail\":{\"half\":\"\\ud800\"},\"task\":\"parser\",\"type\":\"context\"}",
+    "{\"at\":\"2026-01-05T10:00:05.000Z\",\"detail\":{},\"task\":\"other\",\"type\":\"context\"}",
+    "{\"at\":\"2026-01-05T10:00:06.000Z\",\"detail\":{},\"task\":\"parser\",\"type\":\"unknown\"}",
+    "{\"at\":1,\"detail\":{},\"task\":\"parser\",\"type\":\"context\"}",
+    "{\"at\":\"2026-01-05T10:00:07.000Z\",\"detail\":[],\"task\":\"parser\",\"type\":\"context\"}",
+    "{\"at\":\"2026-01-05T10:00:08.000Z\",\"task\":\"parser\",\"type\":\"context\"}",
+    "{\"at\":\"2026-01-05T10:00:09.000Z\",\"detail\":{},\"more\":1,\"task\":\"parser\",\"type\":\"context\"}",
+    "{\"at\":\"2026-01-05T10:00:10.000Z\",\"detail\":{},\"task\":\"parser\",\"type\":\"con",
+    "{}{}",
+    "null",
+    "",
+    "\u{feff}{\"at\":\"2026-01-05T10:00:11.000Z\",\"detail\":{},\"task\":\"parser\",\"type\":\"context\"}",
+    "[]",
+]
+
+/// A journal of the task `id` with up to `most` lines. Now and then a line is as long as several pieces of the file that are
+/// read at once, or holds a byte that is no UTF-8.
+priv fn thrown_journal(mut g: std.rand.Rng, id: str, most: u64) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    let good = g.below(2) == 0
+    let count = g.below(most + 1)
+    for i in 0..count {
+        if g.below(40) == 0 {
+            let long = "x".repeat(g.below(3 * CHUNK_BYTES))
+            out.push_str("{\"at\":\"$i\",\"detail\":{\"long\":\"$long\"},\"task\":\"$id\",\"type\":\"context\"}")
+        } else if g.below(40) == 0 {
+            out.push_str("{\"at\":\"$i\",\"detail\":{\"x\":\"")
+            for b in [0xF0u8, 0x9F, 0x98, 0x22] { out.push_byte(b) }
+            out.push_str("},\"task\":\"$id\",\"type\":\"context\"}")
+        } else {
+            out.push_str(line_of(JOURNAL_LINES[g.below(if good { 3 } else { JOURNAL_LINES.len })], id))
+        }
+        if i + 1 < count || g.below(2) == 0 { out.push_byte('\n') }
+    }
+    out
+}
+
+/// Lines that end `ahead` bytes before, at or behind the places where the file is cut to be read.
+priv fn cut_journal(ahead: u64) -> str {
+    let out = ""
+    for i in 0..3u64 {
+        let line = "{\"at\":\"$i\",\"detail\":{\"x\":\"\"},\"task\":\"parser\",\"type\":\"context\"}\n"
+        let filled = (i + 1) * CHUNK_BYTES - ahead - out.len() - line.len()
+        out.push(line.replace("\"x\":\"\"", "\"x\":\"${"y".repeat(filled)}\""))
+    }
+    out.push(JOURNAL_LINES[0])
+    out
+}
+
+/// `text`, which holds events of the task `parser`, with the events of the task `id`.
+priv fn line_of(text: str, id: str) -> str {
+    text.replace("\"task\":\"parser\"", "\"task\":\"$id\"")
+}
+
+priv fn journal_of(text: str) -> std.bytes.Bytes {
+    std.bytes.Bytes.from_vec(std.bytes.of_str(text))
+}
+
+priv fn journal_digest(events: [JournalEvent]) -> str {
+    let items: Vec<std.json.Value> = []
+    for event in events { items.push(journal_event_json(event)) }
+    let hash = sha256_hex(std.bytes.of_str(stable_stringify(js_list(items))))
+    let (first, last): (str, str) = if events.len == 0 { ("", "") } else { (events[0].at.clone(), events[events.len - 1].at.clone()) }
+    "${events.len} $first $last ${hash[..16]}"
+}
+
+priv fn read_batches(state: str, id: str) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
+    let batches: Vec<str> = []
+    each_journal_batch(state, id) { events => batches.push(journal_digest(events)) }?
+    texts_json(batches)
+}
+
+priv fn journal_reading(state: str, id: str, count: u64) -> Vec<str> needs { std.sys.Fs } {
+    let tail = try journal_tail(state, id, count)
+    let shown: Result<std.json.Value, clikit.Fault> = match tail {
+        .Ok(events) => .Ok(clikit.str_json(journal_digest(events))),
+        .Err(f) => .Err(f.clone()),
+    }
+    ["$id $count", thrown_line(shown), if count == 0 { thrown_line(try read_batches(state, id)) } else { "" }]
+}
+
+test "journal: the last events and all of them are read as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("journal-lines")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-journal")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let state = std.path.join(dir, "state")
+        let journals: Vec<(str, std.bytes.Bytes)> = [(JOURNAL_ID.clone(), journal_of(std.text.join(JOURNAL_LINES.to_vec(), "\n"))), ("empty", std.bytes.Bytes.new()), ("line-end", journal_of("\n"))]
+        for ahead in 0..3u64 { journals.push(("cut-$ahead", journal_of(line_of(cut_journal(ahead), "cut-$ahead")))) }
+        for lines in [999u64, 1000, 2001] { journals.push(("lines-$lines", journal_of(line_of("${JOURNAL_LINES[0]}\n".repeat(lines), "lines-$lines")))) }
+        let g = std.rand.seeded(21)
+        for i in 0..6u64 { journals.push(("thrown-$i", thrown_journal(mut g, "thrown-$i", [20u64, 3000][i % 2]))) }
+        assert_same_journals(mut r, "kept", dir, journals)?
+        make_dirs(journal_path(state, "folder")?, DIRECTORY_MODE)?
+        let odd: Vec<std.json.Value> = []
+        let given: Vec<str> = []
+        for (id, count) in [("none", 0u64), ("folder", 0), ("No Id", 0), ("none", 5), ("folder", 5), ("No Id", 5)] {
+            odd.push(js_list([clikit.str_json(id), count_json(count)]))
+            for line in journal_reading(state, id, count) { given.push(line.clone()) }
+        }
+        assert_same("odd", answer(mut r, "odd", dir, "journal-lines", [compact_json(js_list(odd))])?, std.text.join(given, "\n").replace(dir, "<dir>"))
+        if is_live(r) {
+            let rounds = live_rounds(LIVE_JOURNALS) / 40
+            for round in 0..rounds {
+                let more: Vec<(str, std.bytes.Bytes)> = []
+                for i in 0..40u64 { more.push(("more-$round-$i", thrown_journal(mut g, "more-$round-$i", [5u64, 60, 2500][i % 3]))) }
+                assert_same_journals(mut r, "", dir, more)?
+            }
+        }
+        close_recording(r)?
+    }
+}
+
+/// Reads each of `journals` with every number of events, and compares; only `title` is kept.
+priv fn assert_same_journals(mut r: Recording, title: str, dir: str, journals: [(str, std.bytes.Bytes)]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let state = std.path.join(dir, "state")
+    let asked: Vec<std.json.Value> = []
+    let given: Vec<str> = []
+    for (id, bytes) in journals {
+        std.sys.Fs.make_dir_all(std.path.join(state, "journal"))?
+        std.sys.Fs.write(journal_path(state, id)?, bytes.view_of().to_vec())?
+        for count in TAIL_COUNTS {
+            asked.push(js_list([clikit.str_json(id), count_json(count)]))
+            for line in journal_reading(state, id, count) { given.push(line.clone()) }
+        }
+    }
+    let words = [compact_json(js_list(asked))]
+    let expected = if title.is_empty() { reference_text(r, dir, "journal-lines", words)? } else { answer(mut r, title, dir, "journal-lines", words)? }
+    assert_same("journals", expected, std.text.join(given, "\n"))
+}
+
+priv const LEDGER_TIMES: [str; 5] = ["2026-01-05T10:00:00.000Z", "2026-01-05T10:00:00.001Z", "2026-02-05T10:00:00.000Z", "2025-12-31T23:59:59.999Z", "+010000-01-01T00:00:00.000Z"]
+priv const LEDGER_IDS: [str; 14] = [
+    "20260105T100000000Z", "20260105T100000000Z-2", "20260105T100000000Z-3", "20260105T100000000Z-10", "20260105T100000001Z", "20260205T100000000Z-2", "20251231T235959999Z", "20260105T100000000Z-0", "20260105T100000000Z-02",
+    "20260105T100000000Z-", "20260105T10000000Z", "20260105T100000000Z-2x", "x", "20260105t100000000z",
+]
+/// How many of `LEDGER_IDS` are names of entries.
+priv const VALID_LEDGER_IDS: u64 = 9
+
+test "journal: entries of a ledger are named and ordered as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("ledger-names")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-ledger")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        for (title, count) in [("thrown", 120u64), ("more", 20_000)] {
+            if title == "more" && !is_live(r) { continue }
+            let g = std.rand.seeded(count)
+            let asked: Vec<std.json.Value> = []
+            let inputs: Vec<str> = []
+            let given: Vec<str> = []
+            for _ in 0..count {
+                let at = LEDGER_TIMES[g.below(LEDGER_TIMES.len)].clone()
+                let newest: Option<str> = if g.below(4) == 0 { .None } else { .Some(LEDGER_IDS[g.below(VALID_LEDGER_IDS)].clone()) }
+                let taken: Vec<str> = []
+                for _ in 0..g.below(6) { taken.push(LEDGER_IDS[g.below(LEDGER_IDS.len)].clone()) }
+                let question = js_list([clikit.str_json(at), clikit.opt_json(newest), texts_json(taken)])
+                inputs.push(compact_json(question))
+                asked.push(question)
+                given.push(ledger_line(at, newest, taken)?)
+            }
+            let file = given_json(t.path(), js_list(asked))?
+            let expected = if title == "more" { reference_text(r, t.path(), "ledger-names", [file])? } else { answer(mut r, title, t.path(), "ledger-names", [file])? }
+            assert_same_lines(title, inputs, expected, given)
+        }
+        close_recording(r)?
+    }
+}
+
+priv fn ledger_line(at: str, newest: Option<str>, taken: [str]) -> str fails { clikit.Fault } {
+    let ids: Vec<str> = [at.clone()]
+    if newest is .Some(id) { ids.push(id.clone()) }
+    for id in taken { ids.push(id.clone()) }
+    let valid: Vec<std.json.Value> = []
+    let order: Vec<std.json.Value> = []
+    for left in ids {
+        valid.push(.Bool(is_timestamp_id(left)))
+        let row: Vec<std.json.Value> = []
+        for right in ids {
+            row.push(match compare_timestamp_ids(left, right) {
+                .Less => number_json(-1.0),
+                .Equal => count_json(0),
+                .Greater => count_json(1),
+            })
+        }
+        order.push(js_list(row))
+    }
+    let next = next_timestamp_id(at) { id => taken.any({ x => x == id }) }
+    let after = next_timestamp_id_after(at, newest) { id => taken.any({ x => x == id }) }?
+    compact_json(js_list([clikit.str_json(next), clikit.str_json(after), js_list(valid), js_list(order)]))
+}
+
+test "journal: a ledger's number that nothing can follow is refused" {
+    let endless = "20260105T100000000Z-9007199254740991"
+    let f = refused(try next_timestamp_id_after("2026-01-05T10:00:00.000Z", .Some(endless.clone())) { _ => false })
+    assert f.message == "The ledger entry $endless has a number that nothing can follow"
+    assert refused(try next_timestamp_id_after("2026-01-05T10:00:00.000Z", .Some("x")) { _ => false }).message == "x is no name of a ledger entry"
+}

@@ -111,3 +111,10 @@ priv fn texts_json(items: [str]) -> std.json.Value {
     for item in items { out.push(clikit.str_json(item)) }
     js_list(move out)
 }
+
+/// `JSON.parse(text)` where TypeScript takes a text that is no JSON for the absence of a value: `.None`
+/// then. Half of a surrogate pair is read as U+FFFD, so that it does not count as such an absence.
+priv fn parse_js_loosely(text: str) -> Option<std.json.Value> {
+    let doc = try std.json.Doc.parse_with(text, std.json.ParseOptions { surrogates: .Replace })
+    if doc is .Ok(read) { .Some(js_value(read.to_value())) } else { .None }
+}

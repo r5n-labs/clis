@@ -1,0 +1,236 @@
+namespace ariadne
+
+/// Waits for the start of a second, so that what follows happens within it.
+priv const NEXT_SECOND: str = "s=$$(date +%s); while [ \"$$(date +%s)\" = \"$$s\" ]; do :; done\n"
+
+/// The repositories of the TypeScript tests of repo.ts and git-locations.ts, and more.
+priv fn git_scenarios() -> Vec<GitScenario> {
+    [
+        GitScenario {
+            name: "changes",
+            script: "git init -q; echo ignored.txt >.gitignore; for f in unstaged staged deleted same; do echo one >$$f.txt; done; git add -A; git commit -qm base; git tag base\necho two >unstaged.txt; echo two >staged.txt; git add staged.txt; rm deleted.txt; mkdir untracked; echo new >untracked/new.txt; echo i >ignored.txt; touch -d 2026-01-01T00:00:00 same.txt",
+            questions: "[[\"repositoryRoot\"],[\"changedFilesSince\",\"base\"],[\"changedFilesBetween\",\"base\",\"HEAD\"],[\"treeHash\",[]],[\"treeHash\",[\"*.txt\"]],[\"treeHash\",[\"**/*.txt\",\"nothing/**\"]],[\"fileHashes\",[\"**\"]],[\"fileHashes\",[]],[\"fileHashes\",[\"untracked/**\",\"!x\"]],[\"isIgnored\",\"ignored.txt\"],[\"isIgnored\",\"same.txt\"],[\"ignoredByRules\",\"ignored.txt\"],[\"ignoredByRules\",\"same.txt\"],[\"gitUserName\"],[\"headCommit\"],[\"gitPath\",\"index\"],[\"gitPath\",\"ari\"],[\"commonGitPath\",\"ari/locks/tasks.claim.lock\"],[\"commonDirectory\"],[\"hiddenFiles\"],[\"unpushedBoundary\"],[\"listedRoots\"],[\"gitLocations\"],[\"repositoryDirectory\"],[\"linkedRoots\"],[\"changedLines\",[\"rev-parse\",\"--abbrev-ref\",\"HEAD\"],[0]],[\"changedLines\",[\"diff\",\"--quiet\"],[0,1]],[\"changedLines\",[\"hash-object\",\"--stdin\"],[0],\"text é\\n\"]]",
+            live: "[[\"changedFilesSince\",\"nope\"],[\"changedFilesBetween\",\"base\",\"nope\"],[\"changedLines\",[\"diff\",\"--quiet\"],[0]],[\"changedLines\",[\"no-such-command\"],[0]],[\"changedLines\",[\"rev-parse\",\"nope\"],[0,1]],[\"treeEntries\",\"nope\"],[\"checkoutHash\",\"same.txt\",\"nope\"],[\"unpushedBoundary\",\"nope\"]]",
+        },
+        GitScenario {
+            name: "renames",
+            script: "git init -q; mkdir docs src; echo spec >docs/spec.md; echo plan >docs/plan.md; echo index >src/index.md; git add -A; git commit -qm base; git tag base; git mv docs/spec.md src/spec.md; git commit -qm move; git mv docs/plan.md src/plan.md",
+            questions: "[[\"changedFilesSince\",\"base\"],[\"changedFilesBetween\",\"base\",\"HEAD\"],[\"treeHash\",[\"docs/**\"]]]",
+        },
+        GitScenario {
+            name: "skipped",
+            script: "git init -q; mkdir docs; echo plan >docs/plan.md; echo rules >docs/rules.md; echo x >docs/x.md; git add -A; git commit -qm base; git tag base; git update-index --skip-worktree docs/plan.md docs/rules.md; echo another plan >docs/plan.md; rm docs/rules.md",
+            questions: "[[\"hiddenFiles\"],[\"changedFilesSince\",\"base\"],[\"treeHash\",[]],[\"treeHash\",[\"docs/plan.md\"]]]",
+        },
+        GitScenario {
+            name: "assumed",
+            script: "git init -q; mkdir docs; echo plan >docs/plan.md; echo rules >docs/rules.md; echo x >docs/x.md; git add -A; git commit -qm base; git tag base; git update-index --assume-unchanged docs/plan.md docs/rules.md; git update-index --skip-worktree docs/plan.md; echo another plan >docs/plan.md; rm docs/rules.md",
+            questions: "[[\"hiddenFiles\"],[\"changedFilesSince\",\"base\"],[\"treeHash\",[]]]",
+        },
+        GitScenario {
+            name: "sparse",
+            script: "git init -q; mkdir kept left-out; echo a >kept/a.txt; echo b >left-out/b.txt; echo c >left-out/c.txt; git add -A; git commit -qm base; git tag base; git sparse-checkout set kept 2>/dev/null",
+            questions: "[[\"hiddenFiles\"],[\"changedFilesSince\",\"base\"],[\"treeHash\",[]]]",
+        },
+        GitScenario {
+            name: "sparse-changed",
+            script: "git init -q; mkdir kept left-out; echo a >kept/a.txt; echo b >left-out/b.txt; echo c >left-out/c.txt; git add -A; git commit -qm base; git tag base; git sparse-checkout set kept 2>/dev/null; git update-index --assume-unchanged kept/a.txt; echo more >>kept/a.txt; mkdir left-out; echo new >left-out/new.txt; echo changed >left-out/b.txt",
+            questions: "[[\"hiddenFiles\"],[\"changedFilesSince\",\"base\"],[\"treeHash\",[]],[\"fileHashes\",[\"left-out/**\"]]]",
+        },
+        GitScenario {
+            name: "taken-back",
+            script: "git init -q; echo one >staged.txt; echo one >kept.txt; git add -A; git commit -qm base; git tag base; echo two >staged.txt; git add staged.txt; echo one >staged.txt",
+            questions: "[[\"changedFilesSince\",\"base\"],[\"treeHash\",[]]]",
+        },
+        GitScenario {
+            name: "sparse-expected",
+            script: "git init -q; mkdir kept left-out; echo a >kept/a.txt; echo b >left-out/b.txt; echo c >left-out/c.txt; git add -A; git commit -qm base; git tag base; git sparse-checkout set kept 2>/dev/null; git config sparse.expectFilesOutsideOfPatterns true; mkdir left-out; echo changed >left-out/b.txt",
+            questions: "[[\"hiddenFiles\"],[\"changedFilesSince\",\"base\"],[\"treeHash\",[]]]",
+        },
+        GitScenario {
+            name: "same-second",
+            script: "git init -q\n${NEXT_SECOND}echo one >a.txt; git add -A; git commit -qm base; git tag base; echo two >a.txt\n$NEXT_SECOND",
+            questions: "[[\"changedFilesSince\",\"base\"],[\"treeHash\",[]]]",
+        },
+        GitScenario {
+            name: "monitored",
+            script: "git init -q; echo one >a.txt; git add -A; git commit -qm base; git tag base; printf '#!/bin/sh\\nprintf \"token\\\\0\"\\n' >../monitor.sh; chmod +x ../monitor.sh; git config core.fsmonitor \"$$PWD/../monitor.sh\"; git config core.fsmonitorHookVersion 2; git status >/dev/null; git update-index --fsmonitor-valid a.txt; echo another >a.txt; test -z \"$$(git status --porcelain)\"",
+            questions: "[[\"changedFilesSince\",\"base\"],[\"treeHash\",[]]]",
+        },
+        GitScenario {
+            name: "replaced",
+            script: "git init -q; echo one >a.txt; git add -A; git commit -qm base; git tag base; echo two >a.txt; git commit -qam later; git replace base HEAD; test -z \"$$(git diff --name-only base HEAD)\"",
+            questions: "[[\"changedFilesSince\",\"base\"],[\"changedFilesBetween\",\"base\",\"HEAD\"],[\"treeEntries\",\"base\"]]",
+        },
+        GitScenario {
+            name: "submodule",
+            script: "git init -q library; (cd library; echo one >lib.txt; git add -A; git commit -qm one); git init -q main; cd main; git submodule --quiet add ../library lib; git config --file .gitmodules submodule.lib.ignore all; git add -A; git commit -qm base; git tag base; cd lib; echo two >lib.txt; git commit -qam two",
+            questions: "[]",
+        },
+        GitScenario {
+            name: "submodule/main",
+            script: ":",
+            questions: "[[\"changedFilesSince\",\"base\"],[\"treeHash\",[]],[\"treeEntries\",\"base\"],[\"fileHashes\",[\"**\"]],[\"listedRoots\"]]",
+        },
+        GitScenario {
+            name: "submodule/main/lib",
+            script: "cd ..; git update-index --cacheinfo \"160000,$$(git -C lib rev-parse HEAD),lib\"; git commit -qm moved",
+            questions: "[[\"repositoryRoot\"],[\"gitLocations\"],[\"repositoryDirectory\"],[\"commonDirectory\"],[\"gitPath\",\"ari\"],[\"changedFilesBetween\",\"HEAD~1\",\"HEAD\"]]",
+        },
+        GitScenario {
+            name: "submodule/main/../main",
+            script: ":",
+            questions: "[[\"changedFilesBetween\",\"base\",\"HEAD\"],[\"treeBlobs\",\"HEAD\",[\"**\"]]]",
+        },
+        GitScenario {
+            name: "links",
+            script: "git init -q; mkdir tests old; echo 'expect(1)' >tests/app.test.ts; echo y >old/y.ts; echo one >real.snap; ln -s real.snap app.snap; ln -s missing dangling.snap; ln -s tests linked; git add -A; git commit -qm base; git tag base; mv tests ../links-outside; ln -s ../links-outside tests; rm -r old; echo file >old",
+            questions: "[[\"fileHashes\",[\"tests/**\"]],[\"fileHashes\",[\"old/**\",\"old\"]],[\"fileHashes\",[\"*.snap\"]],[\"fileHashes\",[\"**\"]],[\"treeBlobs\",\"base\",[\"*.snap\",\"linked\"]],[\"treeHash\",[]],[\"changedFilesSince\",\"base\"]]",
+        },
+        GitScenario {
+            name: "deep-links",
+            script: "git init -q; mkdir -p a/b/c; echo 1 >a/b/c/d.txt; echo 2 >a/b/e.txt; echo 3 >a/f.txt; git add -A; git commit -qm base; mv a/b ../deep-links-outside; ln -s ../../deep-links-outside a/b",
+            questions: "[[\"fileHashes\",[\"**\"]]]",
+        },
+        GitScenario {
+            name: "blobs",
+            script: "git init -q; mkdir config src; echo '{}' >config/app.json; echo x >config/other.txt; echo code >src/app.ts; ln -s app.json config/link.json; printf 'no end' >src/open.txt; : >src/empty.txt; printf 'a\\0b\\377\\n\\357\\273\\277c' >src/bytes.bin; printf '\\357\\273\\277marked\\n' >src/marked.txt; git add -A; git commit -qm base; git tag base; chmod +x config/app.json; git commit -qam mode",
+            questions: "[[\"treeBlobs\",\"base\",[\"config/*.json\"]],[\"treeBlobs\",\"HEAD\",[\"config/*.json\"]],[\"treeBlobs\",\"HEAD\",[]],[\"treeEntries\",\"HEAD\"],[\"resolvedBlobs\",[\"HEAD:src/open.txt\",\"HEAD:src/empty.txt\",\"HEAD:src/bytes.bin\",\"HEAD:src/marked.txt\",\"HEAD:config/link.json\",\"HEAD:src/open.txt\"]],[\"readBlobs\",[]],[\"readBlobs\",[\"0123456789012345678901234567890123456789\"]],[\"checkoutHash\",\"src/bytes.bin\",\"HEAD:src/bytes.bin\"],[\"checkoutHash\",\"config/link.json\",\"symlink HEAD:config/link.json\"]]",
+        },
+        GitScenario {
+            name: "filters",
+            script: "git init -q; printf '*.txt eol=crlf\\n*.id ident\\n*.up filter=up\\n' >.gitattributes; git config filter.up.clean 'tr A-Z a-z'; git config filter.up.smudge 'tr a-z A-Z'; printf 'one\\ntwo\\n' >a.txt; printf '$$Id$$\\n' >b.id; echo LOUD >c.up; echo plain >d.md; git add -A; git commit -qm base; rm a.txt b.id c.up; git checkout -q -- .",
+            questions: "[[\"checkoutHash\",\"a.txt\",\"HEAD:a.txt\"],[\"checkoutHash\",\"b.id\",\"HEAD:b.id\"],[\"checkoutHash\",\"c.up\",\"HEAD:c.up\"],[\"checkoutHash\",\"d.md\",\"HEAD:d.md\"],[\"fileHashes\",[\"*.txt\",\"*.id\",\"*.up\",\"*.md\"]],[\"treeHash\",[]],[\"copyHash\",[[\"core.hooksPath\",\"/dev/null\"],[\"filter.up.clean\",\"\"],[\"filter.up.smudge\",\"\"]],[]],[\"copyHash\",[],[\"*.md\"]]]",
+        },
+        GitScenario {
+            name: "vendored",
+            script: "git init -q; git init -q ../vendored-inner; git -C ../vendored-inner commit -q --allow-empty -m inner; git update-index --add --cacheinfo \"160000,$$(git -C ../vendored-inner rev-parse HEAD),vendor/inner\"; mkdir vendor; echo v >vendor/readme.md; git add vendor/readme.md; git commit -qm vendor",
+            questions: "[[\"treeBlobs\",\"HEAD\",[\"vendor/**\"]],[\"changedFilesSince\",\"HEAD\"]]",
+        },
+        GitScenario {
+            name: "embedded",
+            script: "git init -q; echo a >a.txt; git add -A; git commit -qm base; git init -q inner; echo x >inner/x.txt",
+            questions: "[]",
+            live: "[[\"treeHash\",[]],[\"changedFilesSince\",\"HEAD\"]]",
+        },
+        GitScenario {
+            name: "unpushed",
+            script: "git init -q; echo a >a.txt; git add -A; git commit -qm base; git tag pushed; git init -q --bare ../unpushed-origin.git; git remote add origin ../unpushed-origin.git; git push -q origin HEAD:refs/heads/main",
+            questions: "[[\"unpushedBoundary\"],[\"unpushedBoundary\",\"pushed\"]]",
+        },
+        GitScenario {
+            name: "unpushed-more",
+            script: "git clone -q ../unpushed-origin.git .; git tag -f pushed 2>/dev/null; echo b >b.txt; git add -A; git commit -qm b; git checkout -q -b side pushed; echo c >c.txt; git add -A; git commit -qm c; git checkout -q -; git merge -q --no-edit side; git checkout -q --orphan unrelated; git commit -qm unrelated; git tag unrelated; git checkout -q main",
+            questions: "[[\"unpushedBoundary\"],[\"unpushedBoundary\",\"unrelated\"],[\"unpushedBoundary\",\"side\"],[\"unpushedBoundary\",\"pushed\"],[\"mergeBase\",\"main\",\"side\"],[\"mergeBase\",\"main\",\"unrelated\"],[\"resolveCommit\",\"side\"],[\"resolveCommit\",\"HEAD~1\"],[\"resolveCommit\",\"nope\"],[\"resolveCommit\",\"--help\"],[\"resolveCommit\",\"\"],[\"resolveCommit\",\"HEAD:a.txt\"],[\"repositoryDirectory\"]]",
+        },
+        GitScenario {
+            name: "hooked",
+            script: "git init -q; mkdir docs .githooks; echo plan >docs/plan.md; printf '#!/bin/sh\\necho hook >>../hooks.txt\\n' >.githooks/post-index-change; chmod +x .githooks/post-index-change; git add -A; git commit -qm base; git tag base; git config core.hooksPath .githooks; git update-index --skip-worktree docs/plan.md; echo new >untracked.txt; test -f ../hooks.txt; rm ../hooks.txt",
+            questions: "[[\"treeHash\",[]],[\"changedFilesSince\",\"base\"]]",
+        },
+        GitScenario {
+            name: "names",
+            script: "git init -q; mkdir 'a b' 'ü'; echo 1 >'a b/c d.txt'; echo 2 >'ü/é.txt'; echo 3 >'quote\"d'; echo 4 >\"new\nline\"; echo 5 >\"tab\there\"; echo 6 >'[x]'; echo 7 >'*'; echo 8 >':(top)y'; echo 9 >'𝄞'; printf 10 >\"$$(printf '\\356\\200\\200')\"; echo 11 >10; echo 12 >9; git add -A; git commit -qm base; git tag base; for f in 'a b/c d.txt' 'ü/é.txt' 'quote\"d' \"new\nline\" \"tab\there\" '[x]' '*' ':(top)y' '𝄞' 10 9; do echo more >>\"$$f\"; done; git update-index --assume-unchanged '𝄞' \"new\nline\"",
+            questions: "[[\"changedFilesSince\",\"base\"],[\"changedFilesBetween\",\"base\",\"HEAD\"],[\"treeEntries\",\"base\"],[\"fileHashes\",[\"**\"]],[\"fileHashes\",[\"\\\\[x\\\\]\",\"ü/*\"]],[\"treeHash\",[]],[\"treeHash\",[\"\\\\[x\\\\]\",\"ü/*\",\"a b/**\"]],[\"hiddenFiles\"],[\"isIgnored\",\":(top)y\"]]",
+        },
+        GitScenario {
+            name: "settings",
+            script: "git init -q; git config user.name '  Ada  '; git config ari.empty ''; git config ari.tab \"$$(printf 'a\\tb')\"; git config ari.lines \"$$(printf 'a\\nb\\n\\nx')\"; git config ari.end \"$$(printf 'a\\r')\"; git config --add ari.many one; git config --add ari.many two",
+            questions: "[[\"gitUserName\"],[\"gitConfigEntry\",\"user.name\"],[\"gitConfigEntry\",\"user.email\"],[\"gitConfigEntry\",\"ari.empty\"],[\"gitConfigEntry\",\"ari.tab\"],[\"gitConfigEntry\",\"ari.lines\"],[\"gitConfigEntry\",\"ari.end\"],[\"gitConfigEntry\",\"ari.many\"],[\"gitConfigEntry\",\"ari.none\"],[\"headCommit\"],[\"treeHash\",[]],[\"fileHashes\",[\"**\"]],[\"unpushedBoundary\"],[\"changedLines\",[\"config\",\"--get\",\"ari.many\"],[0,1]]]",
+            live: "[[\"gitConfigEntry\",\"no-dot\"],[\"changedFilesSince\",\"HEAD\"],[\"mergeBase\",\"HEAD\",\"HEAD\"]]",
+        },
+        GitScenario {
+            name: "nameless",
+            script: "git init -q; git config user.name ' '; git config ari.x \"$$(printf '\\302\\240')\"",
+            questions: "[[\"gitUserName\"],[\"gitConfigEntry\",\"ari.x\"]]",
+        },
+        GitScenario {
+            name: "worktrees",
+            script: "git init -q main; cd main; echo a >a.txt; git add -A; git commit -qm base; for w in linked missing detached; do git worktree add -q ../$$w 2>/dev/null; done; git -C ../detached checkout -q --detach; rm -r ../missing; mkdir ../linked/deep; echo b >../linked/b.txt; echo odd >.git/worktrees/odd-file; mkdir .git/worktrees/no-link; mkdir -p .git/worktrees/large; head -c 5000 /dev/zero | tr '\\0' x >.git/worktrees/large/gitdir",
+            questions: "[[\"repositoryRoot\"],[\"gitLocations\"],[\"repositoryDirectory\"]]",
+        },
+        GitScenario { name: "worktrees/main", script: ":", questions: "[[\"listedRoots\"],[\"linkedRoots\"],[\"gitLocations\"],[\"repositoryDirectory\"]]" },
+        GitScenario { name: "worktrees/linked", script: ":", questions: "[[\"listedRoots\"],[\"linkedRoots\"],[\"gitLocations\"],[\"repositoryDirectory\"],[\"gitPath\",\"ari\"],[\"commonGitPath\",\"ari\"],[\"commonDirectory\"],[\"changedFilesSince\",\"HEAD\"],[\"treeHash\",[]]]" },
+        GitScenario { name: "worktrees/linked/deep", script: ":", questions: "[[\"repositoryRoot\"],[\"gitPath\",\"index\"],[\"commonDirectory\"],[\"changedFilesSince\",\"HEAD\"],[\"gitLocations\"]]" },
+        GitScenario { name: "worktrees/intruder", script: "cp ../linked/.git .git", questions: "[[\"gitLocations\"],[\"repositoryDirectory\"]]" },
+        GitScenario { name: "worktrees/claimed", script: "echo 'gitdir: ../main/.git' >.git", questions: "[[\"gitLocations\"],[\"repositoryDirectory\"]]" },
+        GitScenario { name: "worktrees/spaced", script: "printf 'gitdir:   ../main/.git/worktrees/linked/ \\n\\n' >.git", questions: "[[\"gitLocations\"],[\"repositoryDirectory\"]]" },
+        GitScenario { name: "worktrees/pointer", script: "echo 'not a pointer' >.git", questions: "[[\"gitLocations\"],[\"repositoryDirectory\"]]" },
+        GitScenario { name: "worktrees/lost", script: "echo 'gitdir: ../nowhere' >.git", questions: "[[\"gitLocations\"],[\"repositoryDirectory\"]]" },
+        GitScenario { name: "worktrees/long", script: "{ printf 'gitdir: '; head -c 4096 /dev/zero | tr '\\0' x; } >.git", questions: "[[\"gitLocations\"],[\"repositoryDirectory\"]]" },
+        GitScenario { name: "worktrees/exact", script: "{ printf 'gitdir: '; head -c 4088 /dev/zero | tr '\\0' /; } >.git", questions: "[[\"gitLocations\"],[\"repositoryDirectory\"]]" },
+        GitScenario { name: "worktrees/written", script: "mkdir -p ../store/worktrees/side; echo '../..' >../store/worktrees/side/commondir; echo \"$$(pwd -P)/.git\" >../store/worktrees/side/gitdir; echo 'gitdir: ../store/worktrees/side' >.git", questions: "[[\"gitLocations\"],[\"repositoryDirectory\"],[\"linkedRoots\"]]" },
+        GitScenario { name: "worktrees/linked-entry", script: "ln -s ../main/.git .git", questions: "[[\"gitLocations\"],[\"repositoryDirectory\"],[\"commonDirectory\"],[\"repositoryRoot\"]]" },
+        GitScenario {
+            name: "bare.git",
+            script: "git init -q --bare; cd ..; git clone -q unpushed-origin.git bare-source; cd bare-source; git push -q ../bare.git main; git -C ../bare.git worktree add -q ../bare-tree main",
+            questions: "[[\"listedRoots\"],[\"linkedRoots\"]]",
+        },
+        GitScenario { name: "bare-tree", script: ":", questions: "[[\"listedRoots\"],[\"gitLocations\"],[\"repositoryDirectory\"],[\"linkedRoots\"],[\"commonDirectory\"]]" },
+        GitScenario {
+            name: "outside",
+            script: "echo x >x.txt",
+            questions: "[[\"repositoryRoot\"],[\"repositoryDirectory\"],[\"gitLocations\"],[\"gitErrors\",\"\"],[\"gitErrors\",\"warning: a\\n error: b\\n\\nfatal: error: c\\nhint: d\"],[\"gitErrors\",\" one \\n\\n two\"],[\"gitErrors\",\"error:x\"],[\"indexDirectoryPrefix\",\"/\"],[\"indexDirectoryPrefix\",\"/no/such/place\"]]",
+            live: "[[\"treeHash\",[]],[\"changedFilesSince\",\"HEAD\"],[\"headCommit\"],[\"listedRoots\"],[\"gitUserName\"],[\"fileHashes\",[\"**\"]],[\"indexDirectoryPrefix\",\"\"],[\"readBlobs\",[\"x\"]],[\"checkoutHash\",\"a\",\"b\"]]",
+        },
+        GitScenario {
+            name: "missing-directory",
+            script: "rmdir ../missing-directory",
+            questions: "[]",
+            live: "[[\"repositoryDirectory\"],[\"gitLocations\"]]",
+        },
+    ]
+}
+
+/// Builds `scenarios` under `dir`, asks TypeScript and Blood the same questions in them, and compares the
+/// answers and the git commands that each ran.
+priv fn assert_same_git_answers(mut r: Recording, dir: str, scenarios: [GitScenario]) needs { Store, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+        put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+        for s in scenarios { build_fixture(std.path.join(dir, s.name), s.script)? }
+    }
+    provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+        let expected = answer(mut r, "answers", dir, "git-answers", [given_json(dir, asked_git(scenarios, false)?)?])?
+        assert expected.contains(" git <--no-optional-locks> <--no-replace-objects> ")
+        assert_same_git(dir, "answers", expected, git_answer_lines(dir, scenarios, false)?)
+        if is_live(r) {
+            let more = reference_text(r, dir, "git-answers", [given_json(dir, asked_git(scenarios, true)?)?])?
+            assert_same_git(dir, "answers of git", more, git_answer_lines(dir, scenarios, true)?)
+        }
+    }
+}
+
+test "git: every helper answers as in TypeScript and runs the same commands" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("git-answers")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-git")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_git_answers(mut r, dir, git_scenarios())?
+        assert !std.sys.Fs.exists(std.path.join(dir, "hooks.txt"))?
+        assert !names_in(dir)?.any({ name => name.starts_with(INDEX_DIRECTORY_PREFIX) })
+        close_recording(r)?
+    }
+}
+
+priv fn assert_same_git(dir: str, title: str, expected: str, lines: [str]) needs { std.sys.Stdio } {
+    assert_same(title, expected, std.text.join(lines.to_vec(), "\n").replace(dir, "<dir>"))
+}
+
+test "git: the copy of an index is older than every file, and gone afterwards" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-index")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let root = std.path.join(dir, "work")
+            build_fixture(root, "git init -q; echo a >a.txt; git add -A")?
+            let copy = with_temporary_index(without_hooks(), root) { index =>
+                let .Some(found) = entry_at(index)? else { fail plain_fault("There is no copy") }
+                assert found.modified.ns == OLDEST_INDEX_NS && std.sys.Fs.read(index)? == std.sys.Fs.read(std.path.join(root, ".git/index"))?
+                index.clone()
+            }?
+            assert dir_name(dir_name(copy)) == dir && !exists_at(dir_name(copy))
+        }
+    }
+}

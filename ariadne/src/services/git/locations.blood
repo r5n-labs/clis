@@ -1,0 +1,96 @@
+namespace ariadne
+
+/// The longest `.git`, `commondir` or `gitdir` file that ari reads.
+pub const GIT_POINTER_MAX_BYTES: u64 = 4096
+priv const GIT_FILE_PREFIX: str = "gitdir:"
+priv const COMMON_DIRECTORY_FILE: str = "commondir"
+priv const BACK_LINK_FILE: str = "gitdir"
+priv const WORKTREES_DIRECTORY: str = "worktrees"
+
+/// Where the files of git and of ari are for one working tree.
+@derive(Eq)
+pub struct GitLocations {
+    /// Ari's state directory of this working tree.
+    state: str
+    main_checkout: str
+    /// The git directory that all worktrees share.
+    common: str
+}
+
+/// `gitLocations`: the places for the working tree `root`, found without running git.
+priv fn git_locations(root: str) -> GitLocations needs { std.sys.Fs } fails { clikit.Fault } {
+    git_locations_by(root) { path => read_pointer(path)? }?
+}
+
+/// `git_locations` with the pointer files read by `read`, which gives `.None` for a missing one.
+priv fn git_locations_by(root: str, read: str -> Option<str> fails E) -> GitLocations needs { std.sys.Fs } fails { clikit.Fault, E } {
+    let entry = join_path(root, GIT_ENTRY)
+    if is_directory(entry)? { return GitLocations { state: join_path(entry, STATE_DIRECTORY), main_checkout: root.clone(), common: entry } }
+    let directory = pointed_directory(root, read(entry)?)?
+    let common: str = if read(join_path(directory, COMMON_DIRECTORY_FILE))? is .Some(text) { resolve_path(directory, js_trimmed(text)) } else { directory.clone() }
+    GitLocations { state: join_path(directory, STATE_DIRECTORY), main_checkout: main_checkout(common, root), common }
+}
+
+/// `repositoryDirectory`: the real path of the git directory that all worktrees of the working tree
+/// `root` share, or `.None` when `root` is none or its `.git` file is not its own.
+priv fn repository_directory(root: str) -> Option<str> needs { std.sys.Fs } {
+    verified_common_directory(root) ?? .None
+}
+
+/// `mainCheckoutOf(repository)` of git-locations.ts: the working tree that holds the git directory
+/// `repository`, or `.None` for a bare one.
+priv fn main_checkout_of(repository: str) -> Option<str> {
+    if base_name(repository, "") == GIT_ENTRY { .Some(dir_name(repository)) } else { .None }
+}
+
+/// `worktreeRoots` of git-locations.ts: the working trees of `repository` as its files name them.
+priv fn worktree_roots(repository: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    if main_checkout_of(repository) is .Some(main) { out.push(main.clone()) }
+    let directory = join_path(repository, WORKTREES_DIRECTORY)
+    if !exists_at(directory) { return out }
+    for name in names_in(directory)? {
+        let place = join_path(directory, name)
+        let link: Option<str> = read_pointer(join_path(place, BACK_LINK_FILE)) ?? .None
+        if link is .Some(text) { out.push(dir_name(resolve_path(place, js_trimmed(text)))) }
+    }
+    out
+}
+
+/// `readPointer`: the text of the pointer file `path`, or `.None` when there is none.
+priv fn read_pointer(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(found) = target_at(path)? else { return .None }
+    if !(found.kind is .File) { fail plain_fault("$path is not a regular file") }
+    if found.len > GIT_POINTER_MAX_BYTES { fail plain_fault("$path is larger than $GIT_POINTER_MAX_BYTES bytes") }
+    .Some(read_file(path)?)
+}
+
+priv fn verified_common_directory(root: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let entry = join_path(root, GIT_ENTRY)
+    if is_directory(entry)? { return .Some(real_path(entry)?) }
+    let directory = pointed_directory(root, read_pointer(entry)?)?
+    if read_pointer(join_path(directory, COMMON_DIRECTORY_FILE))? is .Some(common) {
+        return if links_back(directory, entry)? { .Some(real_path(resolve_path(directory, js_trimmed(common)))?) } else { .None }
+    }
+    let foreign = base_name(directory, "") == GIT_ENTRY && real_path(dir_name(directory))? != real_path(root)?
+    if foreign { .None } else { .Some(real_path(directory)?) }
+}
+
+/// Whether the git directory `directory` of a worktree names `entry` as its `.git` file.
+priv fn links_back(directory: str, entry: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(link) = read_pointer(join_path(directory, BACK_LINK_FILE))? else { return false }
+    real_path(resolve_path(directory, js_trimmed(link)))? == real_path(entry)?
+}
+
+/// The directory that `pointer`, the text of the `.git` file of `root`, names.
+priv fn pointed_directory(root: str, pointer: Option<str>) -> str fails { clikit.Fault } {
+    let text = js_trimmed(pointer ?? "")
+    if !text.starts_with(GIT_FILE_PREFIX) { fail plain_fault("${join_path(root, GIT_ENTRY)} does not name a git directory") }
+    resolve_path(root, js_trimmed(text[GIT_FILE_PREFIX.len()..]))
+}
+
+/// `statSync(path).isDirectory()`.
+priv fn is_directory(path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let found = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { e => fail file_fault("stat", path, e) }
+    found.kind is .Dir
+}

@@ -1,0 +1,34 @@
+=== words
+project checkoutHash ["a","b"]
+refused "git cat-file --filters --path=a b failed in <dir>/project with exit code 4: no output"
+
+project changedLines [["say","out","err","0"],null]
+ok [["exitCode",0],["stderr","err"],["stdout","out"]]
+
+project changedLines [["say","out","err","0"],[1]]
+refused "git say out err 0 failed in <dir>/project with exit code 0: err"
+
+project changedLines [["say","out","err","1"],[0,1]]
+ok [["exitCode",1],["stderr","err"],["stdout","out"]]
+
+project changedLines [["say","out","err","1"],null]
+refused "git say out err 1 failed in <dir>/project with exit code 1: err"
+
+project changedLines [["say"," out \n","","1"],null]
+refused "git say  out \n  1 failed in <dir>/project with exit code 1: out"
+
+project changedLines [["say","out"," \n","1"],null]
+refused "git say out  \n 1 failed in <dir>/project with exit code 1: out"
+
+project changedLines [["say","","\n err\nmore \n","129"],[0,128]]
+refused "git say  \n err\nmore \n 129 failed in <dir>/project with exit code 129: err\nmore"
+
+project changedLines [["say","","","1"],null]
+refused "git say   1 failed in <dir>/project with exit code 1: no output"
+
+project changedLines [["say"," \n","\t","1"],null]
+refused "git say  \n \t 1 failed in <dir>/project with exit code 1: no output"
+
+project changedLines [["say","","","0"],null]
+ok [["exitCode",0],["stderr",""],["stdout",""]]
+

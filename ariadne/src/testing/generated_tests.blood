@@ -60,3 +60,17 @@ priv fn assert_same_lines(title: str, inputs: [str], expected: str, given: [str]
     }
     assert_same(title, expected, std.text.join(given.to_vec(), "\n"))
 }
+
+/// `fault_line` for a call that also fails as a plain `Error`, which has no hint.
+priv fn thrown_line(outcome: Result<std.json.Value, clikit.Fault>) -> str {
+    if outcome is .Err(f) && f.tag == ERROR_TAG { "refused ${js_string(f.message)}" } else { fault_line(outcome) }
+}
+
+/// The items of the list `v`.
+priv fn items_of(v: std.json.Value) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    if v is .List { items } {
+        for i in 0..items.len() { out.push(copied(items[i])) }
+    }
+    out
+}

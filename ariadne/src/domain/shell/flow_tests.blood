@@ -13,7 +13,7 @@ priv const NAME_PIECES: [str; 34] = [
     "$$", "$$", "$${", "$${", "}", "}", "x", "y", "PWD", "OLDPWD", "_a", "a1", "1a", "$$x", "$${x}", "$$PWD", "$${PWD}", "$${x:-y}", "$$1", "$$$$", "/", "/", ".", "..", "../", "//", "a", "ż", "🧵", " ", "\\", "\n", "x y", "~",
 ]
 priv const NAME_VALUES: [str; 6] = ["", "v", "$$x", "/abs", "$${y}", "a b"]
-priv const PLACE_DIRECTORIES: [str; 6] = ["/", "/a", "/a/b", "/a b/ż", "/ari-work/repo", "/x/y/z"]
+priv const SHELL_DIRECTORIES: [str; 6] = ["/", "/a", "/a/b", "/a b/ż", "/ari-work/repo", "/x/y/z"]
 priv const PROGRAM_WORDS: [str; 113] = [
     "a=1", "a+=1", "a", "1a=2", "=", "_x=", "ż=1", "sudo", "env", "!", "{", "while", "time", "exec", "then", "bash", "/bin/sh", "zsh", "dash", "ksh", "sh", "bun1", "deno2", "node22", "perl", "php8.3", "ruby3", "ts-node1", "fish", "ash", "node", "python3.12", "python3x", "bun", "deno", "ts-node", "tsx", "tsx4", "perl5", "eval", "timeout", "xargs", "nice", "/usr/bin/flock", "5",
     "-c", "-lc", "-Lc", "-c1", "-", "--", "-x", "run", "test", "build.ts", "a/b", "a/", "/", "", "git", "-C", "dir", "--git-dir", "--git-dir=.g", "--git-dirs", "--work-tree", "--work-tree=w", "--exec-path", "--namespace", "status", "checkout", "log", "push", "tag",
@@ -228,7 +228,7 @@ priv fn thrown_place(mut g: std.rand.Rng) -> ShellPlaced {
     for name in ["x", "y", "PWD", "_a", "a1"] { if g.below(3) == 0 { names.insert(name.clone(), NAME_VALUES[g.below(NAME_VALUES.len)].clone()) } }
     let directories: Vec<str> = []
     let count: u64 = [1u64, 1, 1, 0, 2, 3][g.below(6)]
-    for _ in 0..count { directories.push(PLACE_DIRECTORIES[g.below(PLACE_DIRECTORIES.len)].clone()) }
+    for _ in 0..count { directories.push(SHELL_DIRECTORIES[g.below(SHELL_DIRECTORIES.len)].clone()) }
     ShellPlaced { command: ShellCommand {}, place: ShellPlace { directories, unknown: g.below(4) == 0 }, nested: false, names, exported: [], closer: .None }
 }
 

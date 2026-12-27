@@ -1,0 +1,84 @@
+namespace ariadne
+
+/// Ari's own directory in the home of a user.
+pub const USER_STATE: str = ".ari"
+priv const RECEIPTS_DIRECTORY: str = "receipts"
+priv const HOME_VARIABLE: str = "HOME"
+/// Where the home stands in what `id -P` prints on macOS, and in a line of the password file.
+priv const MACOS_HOME_FIELD: u64 = 8
+priv const PASSWD_HOME_FIELD: u64 = 5
+
+/// What finding a directory of the user takes. The system is asked only when `HOME` is not set.
+pub bundle UserPlaces = { Programs, clikit.Sys }
+
+/// `accountHome`: the home that the account of the user has on this machine, whatever the environment
+/// says.
+priv fn account_home() -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
+    let macos = std.os.target() is .MacOs
+    let argv: Vec<str> = if macos { ["/usr/bin/id", "-P"] } else { ["/usr/bin/getent", "passwd", "${clikit.Sys.euid()}"] }
+    let said = js_trimmed(output_of(Program { argv, bare: true })? ?? "")
+    let home: str = said.split(":").get_cloned(if macos { MACOS_HOME_FIELD } else { PASSWD_HOME_FIELD }) ?? ""
+    if home.is_empty() { .None } else { .Some(home) }
+}
+
+/// `homeDirectory`: `HOME` as it is written, or the home of the account when it is unset or empty.
+priv fn home_directory() -> str needs { UserPlaces } fails { clikit.Fault } {
+    let given: str = std.sys.Env.var(HOME_VARIABLE) ?? ""
+    if !given.is_empty() { return given }
+    let .Some(home) = account_home()? else { fail exit_fault("Ari cannot tell the home directory of this user", "Set HOME, then run the command again") }
+    home
+}
+
+/// `userHome`: the same as an absolute path.
+priv fn user_home() -> str needs { UserPlaces } fails { clikit.Fault } {
+    user_setting(HOME_VARIABLE)? ?? home_directory()?
+}
+
+/// `claudeHome`.
+priv fn claude_home() -> str needs { UserPlaces } fails { clikit.Fault } {
+    agent_home("CLAUDE_CONFIG_DIR", ".claude")?
+}
+
+/// `codexHome`.
+priv fn codex_home() -> str needs { UserPlaces } fails { clikit.Fault } {
+    agent_home("CODEX_HOME", ".codex")?
+}
+
+/// `copilotHome`.
+priv fn copilot_home() -> str needs { UserPlaces } fails { clikit.Fault } {
+    agent_home("COPILOT_HOME", ".copilot")?
+}
+
+/// `cursorHome`.
+priv fn cursor_home() -> str needs { UserPlaces } fails { clikit.Fault } {
+    join_path(user_home()?, ".cursor")
+}
+
+/// `geminiHome`: Gemini puts its directory into the place that its variable names.
+priv fn gemini_home() -> str needs { UserPlaces } fails { clikit.Fault } {
+    let base = user_setting("GEMINI_CLI_HOME")? ?? user_home()?
+    join_path(base, ".gemini")
+}
+
+/// `userState`: where ari keeps what belongs to the user.
+priv fn user_state() -> str needs { UserPlaces } fails { clikit.Fault } {
+    join_path(user_home()?, USER_STATE)
+}
+
+/// `userReceipts`.
+priv fn user_receipts() -> str needs { UserPlaces } fails { clikit.Fault } {
+    join_path(user_state()?, RECEIPTS_DIRECTORY)
+}
+
+priv fn agent_home(variable: str, directory: str) -> str needs { UserPlaces } fails { clikit.Fault } {
+    user_setting(variable)? ?? join_path(user_home()?, directory)
+}
+
+/// The directory that the variable `name` gives, absolute, or `.None` when it is unset or empty.
+priv fn user_setting(name: str) -> Option<str> needs { std.sys.Env, clikit.Sys } fails { clikit.Fault } {
+    let given: str = std.sys.Env.var(name) ?? ""
+    if given.is_empty() { return .None }
+    if given.starts_with(SEPARATOR) { return .Some(resolve_path(SEPARATOR, given)) }
+    let here = clikit.Sys.cwd() catch { e => fail plain_fault("${system_words(e.kind)}, getcwd") }
+    .Some(resolve_path(here, given))
+}

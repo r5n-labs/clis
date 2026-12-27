@@ -1,0 +1,192 @@
+=== answers
+history statusAt ["none","parser"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <none:.ari/tasks/parser.json> |
+
+history statusAt ["draft","parser"]
+ok "draft"
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <draft:.ari/tasks/parser.json> |
+
+history statusAt ["done","parser"]
+ok "done"
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <done:.ari/tasks/parser.json> |
+
+history statusAt ["broken","parser"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <broken:.ari/tasks/parser.json> |
+
+history statusAt ["list","parser"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <list:.ari/tasks/parser.json> |
+
+history statusAt ["text","parser"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <text:.ari/tasks/parser.json> |
+
+history statusAt ["number","parser"]
+ok 1
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <number:.ari/tasks/parser.json> |
+
+history statusAt ["null","parser"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <null:.ari/tasks/parser.json> |
+
+history statusAt ["absent","parser"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <absent:.ari/tasks/parser.json> |
+
+history statusAt ["marked","parser"]
+ok "done"
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <marked:.ari/tasks/parser.json> |
+
+history statusAt ["half","parser"]
+ok "done"
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <half:.ari/tasks/parser.json> |
+
+history statusAt ["removed","parser"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <removed:.ari/tasks/parser.json> |
+
+history statusAt ["nope","parser"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <nope:.ari/tasks/parser.json> |
+
+history statusAt ["done","missing"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <done:.ari/tasks/missing.json> |
+
+history statusAt ["done","No Id"]
+refused "\"No Id\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+
+history fileAt ["draft","x.txt"]
+ok "x\n"
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <draft:x.txt> |
+
+history fileAt ["draft","y.txt"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <draft:y.txt> |
+
+history fileAt ["nope","x.txt"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <nope:x.txt> |
+
+history fileAt ["draft",".ari"]
+ok "tree draft:.ari\n\ntasks/\n"
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <draft:.ari> |
+
+history hasCommit ["HEAD"]
+ok true
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <HEAD^{commit}> |
+
+history hasCommit ["done"]
+ok true
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <done^{commit}> |
+
+history hasCommit ["nope"]
+ok false
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <nope^{commit}> |
+
+history hasCommit ["--all"]
+ok false
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <--all^{commit}> |
+
+history hasCommit ["HEAD:x.txt"]
+ok false
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <HEAD:x.txt^{commit}> |
+
+history hasCommit ["0123456789012345678901234567890123456789"]
+ok false
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <0123456789012345678901234567890123456789^{commit}> |
+
+history parentOf ["draft"]
+ok "d4745340d3e294a0fc66a15aa826c26d9bb30f2a"
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <draft^^{commit}> |
+
+history parentOf ["done"]
+ok "73b30e9e78833d07f54933dbbba81a44c0a5a8d9"
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <done^^{commit}> |
+
+history parentOf ["none"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <none^^{commit}> |
+
+history parentOf ["nope"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <nope^^{commit}> |
+
+history isAncestor ["draft","side"]
+ok true
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <merge-base> <--is-ancestor> <draft> <side> |
+
+history isAncestor ["side","draft"]
+ok false
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <merge-base> <--is-ancestor> <side> <draft> |
+
+history isAncestor ["side","side"]
+ok true
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <merge-base> <--is-ancestor> <side> <side> |
+
+history isAncestor ["alone","side"]
+ok false
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <merge-base> <--is-ancestor> <alone> <side> |
+
+history commonAncestor ["main","side"]
+ok "73b30e9e78833d07f54933dbbba81a44c0a5a8d9"
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <merge-base> <main> <side> |
+
+history commonAncestor ["alone","side"]
+ok null
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <merge-base> <alone> <side> |
+
+history commitsBetween ["draft","main"]
+ok 10
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-list> <--count> <draft..main> |
+
+history commitsBetween ["main","side"]
+ok 1
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-list> <--count> <main..side> |
+
+history commitsBetween ["main","main"]
+ok 0
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-list> <--count> <main..main> |
+
+history isShallow []
+ok false
+<dir>/history git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--is-shallow-repository> |
+
+shallow isShallow []
+ok true
+<dir>/shallow git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--is-shallow-repository> |
+
+shallow parentOf ["HEAD"]
+ok "38f6d006e8a42f9bf193957775de1a06865860e6"
+<dir>/shallow git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <HEAD^^{commit}> |
+
+shallow parentOf ["HEAD~1"]
+ok null
+<dir>/shallow git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <HEAD~1^^{commit}> |
+
+shallow commitsBetween ["HEAD~1","HEAD"]
+ok 1
+<dir>/shallow git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-list> <--count> <HEAD~1..HEAD> |
+
+unborn hasCommit ["HEAD"]
+ok false
+<dir>/unborn git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <HEAD^{commit}> |
+
+unborn parentOf ["HEAD"]
+ok null
+<dir>/unborn git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--verify> <--quiet> <--end-of-options> <HEAD^^{commit}> |
+
+unborn fileAt ["HEAD","x"]
+ok null
+<dir>/unborn git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <HEAD:x> |
+
+unborn statusAt ["HEAD","parser"]
+ok null
+<dir>/unborn git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <show> <HEAD:.ari/tasks/parser.json> |
+
+unborn isShallow []
+ok false
+<dir>/unborn git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--is-shallow-repository> |
+

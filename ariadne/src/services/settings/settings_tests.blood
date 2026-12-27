@@ -1,0 +1,203 @@
+namespace ariadne
+
+priv const LIVE_SETTINGS_STEPS: u64 = 3000
+priv const RECORDED_SETTINGS_STEPS: u64 = 120
+
+/// What happens to the files below `files`, a step of the query `settings` in a line. A mode is decimal.
+priv const SETTINGS_STORY: [str; 71] = [
+    "[\"text\",\"files/none.json\"]",
+    "[\"read\",\"files/none.json\"]",
+    "[\"write\",\"files/deep/er/new.json\",{\"b\":1,\"a\":{\"x\":[]}}]",
+    "[\"write\",\"files/deep/er/new.json\",{\"a\":{\"x\":[]},\"b\":1}]",
+    "[\"write\",\"files/deep/er/new.json\",{\"a\":{\"x\":[2]}}]",
+    "[\"mode\",\"files/deep/er/new.json\"]",
+    "[\"put\",\"files/team.json\",\"{\\n    // ours\\n    \\\"model\\\": \\\"opus\\\"\\n}\\n\",384]",
+    "[\"read\",\"files/team.json\"]",
+    "[\"write\",\"files/team.json\",{\"model\":\"opus\",\"autoMemoryEnabled\":false}]",
+    "[\"mode\",\"files/team.json\"]",
+    "[\"put\",\"files/wide.json\",\"{}\",438]",
+    "[\"write\",\"files/wide.json\",{\"a\":1}]",
+    "[\"mode\",\"files/wide.json\"]",
+    "[\"writeText\",\"files/wide.json\",\"no json\"]",
+    "[\"writeText\",\"files/wide.json\",\"no json\"]",
+    "[\"read\",\"files/wide.json\"]",
+    "[\"write\",\"files/wide.json\",{\"a\":1}]",
+    "[\"writeText\",\"files/wide.json\",\"\"]",
+    "[\"read\",\"files/wide.json\"]",
+    "[\"put\",\"files/list.json\",\"[1]\",420]",
+    "[\"read\",\"files/list.json\"]",
+    "[\"write\",\"files/list.json\",{\"a\":1}]",
+    "[\"put\",\"files/null.json\",\"null\",420]",
+    "[\"read\",\"files/null.json\"]",
+    "[\"put\",\"files/marked.json\",\"\\ufeff{}\",420]",
+    "[\"read\",\"files/marked.json\"]",
+    "[\"makeDirectory\",\"files/folder.json\"]",
+    "[\"text\",\"files/folder.json\"]",
+    "[\"read\",\"files/folder.json\"]",
+    "[\"write\",\"files/folder.json\",{}]",
+    "[\"state\",\"files/folder.json\"]",
+    "[\"state\",\"files/none.json\"]",
+    "[\"state\",\"files/team.json\"]",
+    "[\"state\",\"files/null.json\"]",
+    "[\"state\",\"files/list.json\"]",
+    "[\"state\",\"files/marked.json\"]",
+    "[\"put\",\"files/half.json\",\"{\\\"a\\\":[\\\"\\\\ud800\\\"]}\",420]",
+    "[\"state\",\"files/half.json\"]",
+    "[\"link\",\"files/linked.json\",\"team.json\"]",
+    "[\"write\",\"files/linked.json\",{\"model\":\"haiku\"}]",
+    "[\"mode\",\"files/linked.json\"]",
+    "[\"link\",\"files/dangling.json\",\"later/made.json\"]",
+    "[\"text\",\"files/dangling.json\"]",
+    "[\"canonical\",\"files/dangling.json\"]",
+    "[\"write\",\"files/dangling.json\",{\"made\":true}]",
+    "[\"canonical\",\"files/dangling.json\"]",
+    "[\"link\",\"files/away\",\"<root>/files/elsewhere\"]",
+    "[\"canonical\",\"files/away/x/../y/z\"]",
+    "[\"write\",\"files/away/settings.json\",{}]",
+    "[\"canonical\",\"files/away/settings.json\"]",
+    "[\"canonical\",\"files/not/there/at/all\"]",
+    "[\"canonical\",\"files/folder.json\"]",
+    "[\"canonical\",\"\"]",
+    "[\"canonical\",\"files/team.json/below\"]",
+    "[\"link\",\"files/first\",\"second\"]",
+    "[\"link\",\"files/second\",\"../files/third\"]",
+    "[\"link\",\"files/third\",\"./gone\"]",
+    "[\"canonical\",\"files/first\"]",
+    "[\"canonical\",\"files/first/below\"]",
+    "[\"link\",\"files/turn\",\"turn\"]",
+    "[\"canonical\",\"files/turn\"]",
+    "[\"write\",\"files/turn\",{}]",
+    "[\"link\",\"files/around\",\"about\"]",
+    "[\"link\",\"files/about\",\"around\"]",
+    "[\"canonical\",\"files/around/x\"]",
+    "[\"through\",\"files/deep/er/new.json\",\"text\"]",
+    "[\"mode\",\"files/deep/er/new.json\"]",
+    "[\"link\",\"files/side\",\"deep/er\"]",
+    "[\"link\",\"files/deep/er/up\",\"../gone\"]",
+    "[\"canonical\",\"files/side/up\"]",
+    "[\"through\",\"files/team.json/below\",\"text\"]",
+]
+
+/// What Blood gives for the step `name` of the query `settings` with `file` of `root`.
+priv fn settings_step(root: str, name: str, file: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Store } fails { clikit.Fault } {
+    let path = join_path(root, file)
+    let text = text_at(args, 0)
+    match name {
+        "canonical" => .Some(clikit.str_json(canonical_path(path))),
+        "ledger" => {
+            let names = timestamped_files(path)?
+            names.sort()
+            .Some(texts_json(names))
+        },
+        "link" => {
+            std.sys.Fs.symlink(text.replace("<root>", root), path) ?? ()
+            .None
+        },
+        "makeDirectory" => {
+            make_dirs(path, DIRECTORY_MODE) ?? ()
+            .None
+        },
+        "mode" => .Some(clikit.str_json(octal_mode(path))),
+        "put" => {
+            make_dirs(dir_name(path), DIRECTORY_MODE) ?? ()
+            let written = try write_in_place(path, text)
+            if written.is_ok() { change_mode(path, (args[1].as_u64() ?? 0).to_u32()) ?? () }
+            .None
+        },
+        "read" => .Some(read_json_object(root, file)? ?? .Null),
+        "state" => .Some(if read_state(path) is .Some(value) { js_object([("value", value)]) } else { clikit.str_json("fallback") }),
+        "text" => .Some(clikit.opt_json(settings_text(root, file)?)),
+        "through" => {
+            write_through_links(path, std.bytes.of_str(text), .None)?
+            .None
+        },
+        "write" => .Some(clikit.str_json(name_of(INSTALL_ACTIONS, write_json_object(root, file, args[0])?))),
+        "writeText" => .Some(clikit.str_json(name_of(INSTALL_ACTIONS, write_settings(root, file, text)?))),
+        _ => fail plain_fault("No step $name"),
+    }
+}
+
+/// The permission bits of the file at `path`, as `toString(8)` writes them.
+priv fn octal_mode(path: str) -> str needs { std.sys.Fs } {
+    let found: Option<std.sys.Stat> = target_at(path) ?? .None
+    let mode: u32 = if found is .Some(s) { s.mode.to_u32() } else { 0 }
+    "${(mode >> 6) & 7}${(mode >> 3) & 7}${mode & 7}"
+}
+
+priv fn assert_same_settings(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Store, std.sys.Stdio } fails { clikit.Fault, PatternStopped, std.sys.IoError } {
+    let (theirs, mine) = (std.path.join(dir, "$title/typescript"), std.path.join(dir, "$title/blood"))
+    for root in [theirs.clone(), mine.clone()] { std.sys.Fs.make_dir_all(std.path.join(root, "files"))? }
+    let given = given_json(theirs, js_list(steps.to_vec()))?
+    let expected = if kept { answer(mut r, title, theirs, "settings", [given])? } else { reference_text(r, theirs, "settings", [given])? }
+    let lines: Vec<str> = []
+    for step in steps {
+        let words = items_of(step)
+        let (name, file, args) = (text_at(words, 0), text_at(words, 1), words[2..].to_vec())
+        lines.push("$name $file ${compact_json(js_list(args.clone()))}")
+        let line: str = match (try settings_step(mine, name, file, args)) {
+            .Ok(value) => if value is .Some(v) { "ok ${js_trimmed_end(stable_line(v))}" } else { "ok nothing" },
+            .Err(f) => thrown_line(.Err(f.clone())),
+        }
+        lines.push(if line.starts_with("refused \"Cannot edit JSON: ") { "refused <no JSON>" } else { without_reasons(line) })
+    }
+    for file in files_under(mine, "files")? { lines.push(file.clone()) }
+    let given_text = std.text.join(lines, "\n").replace(mine, "<dir>")
+    assert_same(title, expected, js_replaced(js_pattern(r"/\.[\w-]+(?:\.[\w-]+)?\.tmp", "g"), given_text, "/<temporary>")?)
+}
+
+priv const SETTINGS_FILES: [str; 8] = ["files/a", "files/b", "files/c/a", "files/c/b", "files/c", "files/d/e/f", "files/d", "files/a/b"]
+priv const SETTINGS_TARGETS: [str; 9] = ["a", "b", "c", "../b", "c/a", "../c", "<root>/files/d", "d/e", "<root>/files/missing/x"]
+priv const SETTINGS_TEXTS: [str; 5] = ["{}", "{ \"a\": 1 } // x", "{", "[]", "{\n\t\"b\": {}\n}\n"]
+
+/// `count` steps on few files, so that links, directories and files meet.
+priv fn thrown_settings(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for _ in 0..count {
+        let file = clikit.str_json(SETTINGS_FILES[g.below(SETTINGS_FILES.len)])
+        let text = clikit.str_json(SETTINGS_TEXTS[g.below(SETTINGS_TEXTS.len)])
+        let words: Vec<std.json.Value> = match g.below(12) {
+            0 => [clikit.str_json("put"), file, text, count_json([420u64, 384, 438, 493][g.below(4)])],
+            1 | 2 => [clikit.str_json("link"), file, clikit.str_json(SETTINGS_TARGETS[g.below(SETTINGS_TARGETS.len)])],
+            3 | 4 => [clikit.str_json("write"), file, js_object([("b", count_json(g.below(3)))])],
+            5 => [clikit.str_json("writeText"), file, text],
+            6 | 7 | 8 => [clikit.str_json("canonical"), file],
+            9 => [clikit.str_json("read"), file],
+            10 => [clikit.str_json("state"), file],
+            _ => [clikit.str_json("through"), file, text],
+        }
+        out.push(js_list(words))
+    }
+    out
+}
+
+test "settings: files are read, followed and written as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("settings-files")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-settings")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let story: Vec<std.json.Value> = []
+        for line in SETTINGS_STORY { story.push(parse_js(line)?) }
+        assert_same_settings(mut r, "story", dir, story, true)?
+        let g = std.rand.seeded(5)
+        for i in 0..4u64 { assert_same_settings(mut r, "steps-$i", dir, thrown_settings(mut g, RECORDED_SETTINGS_STEPS / 4), true)? }
+        if is_live(r) {
+            for i in 0..live_rounds(LIVE_SETTINGS_STEPS) / 60 { assert_same_settings(mut r, "more-$i", dir, thrown_settings(mut g, 60), false)? }
+        }
+        close_recording(r)?
+    }
+}
+
+test "settings: a file that already has its text is not written again" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-unchanged")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let path = std.path.join(t.path(), "settings.json")
+        put(path, "{ \"a\": 1 }")?
+        let before = std.sys.Fs.stat(path)?.inode
+        assert write_json_object(t.path(), "settings.json", parse_js("{\"a\":1}")?)? == .Unchanged
+        assert std.sys.Fs.stat(path)?.inode == before
+        assert write_json_object(t.path(), "settings.json", parse_js("{\"a\":2}")?)? == .Updated
+        assert std.sys.Fs.stat(path)?.inode != before
+    }
+}

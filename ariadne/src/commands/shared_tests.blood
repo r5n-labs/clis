@@ -1,0 +1,165 @@
+namespace ariadne
+
+priv const LIVE_SHARED_STEPS: u64 = 20_000
+/// Calls of the functions that the commands share, each a step of the query `shared-texts`.
+priv const SHARED_STEPS: [str; 30] = [
+    "[\"supersedeHint\"]",
+    "[\"commaList\",null]",
+    "[\"commaList\",\"\"]",
+    "[\"commaList\",\" a, b ,,\\u00a0c d\\ufeff,\"]",
+    "[\"optionalText\",null,\"--detail\"]",
+    "[\"optionalText\",\" x \",\"--detail\"]",
+    "[\"optionalText\",\"\",\"--detail\"]",
+    "[\"optionalText\",\"\\u2003\\n\",\"--detail\"]",
+    "[\"modelOption\",null,\"--task-model\"]",
+    "[\"modelOption\",\"gpt-5.5\",\"--task-model\"]",
+    "[\"modelOption\",\" \",\"--task-model\"]",
+    "[\"modelOption\",\"two words\",\"--task-model\"]",
+    "[\"modelOption\",\"-x\",\"--task-model\"]",
+    "[\"requireOutsideRun\",null,\"ari example\",null]",
+    "[\"requireOutsideRun\",\"\",\"ari example\",null]",
+    "[\"requireOutsideRun\",\"task\",\"ari example\",null]",
+    "[\"requireOutsideRun\",\"task\",\"ari example\",\"Do it yourself\"]",
+    "[\"requireTerminal\",\"ari example\",\"remove\",\"removing\"]",
+    "[\"doctorPass\",\"git\",\"2.50 é\"]",
+    "[\"doctorWarn\",\"hooks\",\"old\",\"Renew them\"]",
+    "[\"doctorFail\",\"hooks\",\"none\",\"\"]",
+    "[\"fromInstallCheck\",{\"name\":\"a\",\"ok\":true,\"detail\":\"d\",\"hint\":\"unused\"},\"other\"]",
+    "[\"fromInstallCheck\",{\"name\":\"a\",\"ok\":false,\"detail\":\"d\",\"hint\":\"own\"},\"other\"]",
+    "[\"fromInstallCheck\",{\"name\":\"a\",\"ok\":false,\"detail\":\"d\",\"hint\":null},\"other\"]",
+    "[\"countChecks\",[]]",
+    "[\"countChecks\",[\"ok\",\"warn\",\"ok\",\"fail\",\"ok\",\"warn\"]]",
+    "[\"quote\",\"it's 'a' b\"]",
+    "[\"visibleLine\",\"a\\tb\\nc\\r\\u001b[0m\\u200b é\\u2028\"]",
+    "[\"renderGates\",[]]",
+    "[\"renderGates\",[{\"gate\":\"scope\",\"ok\":true,\"summary\":\"all in scope\",\"details\":[\"unseen\"],\"checks\":[]},{\"gate\":\"checks\",\"ok\":false,\"summary\":\"1 of 3 failed\",\"details\":[\"unit failed\",\"two\\nlines\"],\"checks\":[{\"name\":\"unit\",\"expect\":\"pass\",\"ok\":false,\"command\":\"bun test\",\"exitCode\":1,\"timedOut\":false,\"durationMs\":5,\"outputSha256\":\"x\",\"outputTail\":\"one\\n  two \\n\\n\"},{\"name\":\"silent\",\"expect\":\"pass\",\"ok\":false,\"command\":\"false\",\"exitCode\":1,\"timedOut\":false,\"durationMs\":5,\"outputSha256\":\"x\",\"outputTail\":\"\"},{\"name\":\"blank\",\"expect\":\"pass\",\"ok\":false,\"command\":\"false\",\"exitCode\":1,\"timedOut\":false,\"durationMs\":5,\"outputSha256\":\"x\",\"outputTail\":\"\\n \\n\"},{\"name\":\"fine\",\"expect\":\"pass\",\"ok\":true,\"command\":\"true\",\"exitCode\":0,\"timedOut\":false,\"durationMs\":5,\"outputSha256\":\"x\",\"outputTail\":\"unseen\"}]}]]",
+]
+priv const SHARED_PIECES: [str; 18] = ["a", "b", "-", ".", "/", "opus", " ", ",", ", ", "\t", "\n", "\r\n", "'", "\u{a0}", "\u{feff}", "\u{1b}", "é", "\u{200b}"]
+
+/// What Blood gives for the step `name` of the query `shared-texts`; `.None` when TypeScript returns
+/// nothing.
+priv fn shared_step(name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { std.sys.Stdio } fails { clikit.Fault } {
+    let (a, b, c) = (text_at(args, 0), text_at(args, 1), text_at(args, 2))
+    let first: Option<str> = if args.len > 0 { asked_text(args[0]) } else { .None }
+    .Some(match name {
+        "commaList" => texts_json(comma_list(first)),
+        "countChecks" => {
+            let checks: Vec<DoctorCheck> = []
+            for status in texts_of(args[0]) { checks.push(DoctorCheck { name: "", status: if status == "ok" { .Ok } else if status == "warn" { .Warn } else { .Fail }, detail: "" }) }
+            let counts = doctor_counts(checks)
+            js_object([("fail", count_json(counts.failed)), ("ok", count_json(counts.ok)), ("warn", count_json(counts.warn))])
+        },
+        "doctorFail" => doctor_check_json(doctor_fail(a, b, c)),
+        "doctorPass" => doctor_check_json(doctor_pass(a, b)),
+        "doctorWarn" => doctor_check_json(doctor_warn(a, b, c)),
+        "fromInstallCheck" => {
+            let given = args[0]
+            let hint: Option<str> = if field(given, "hint") is .Some(text) { asked_text(text) } else { .None }
+            let check = InstallCheck { name: clikit.str_at(given, "name"), ok: field(given, "ok") is .Some(.Bool(true)), detail: clikit.str_at(given, "detail"), hint }
+            doctor_check_json(doctor_check_of(check, b))
+        },
+        "modelOption" => clikit.opt_json(model_option(first, b)?),
+        "optionalText" => clikit.opt_json(optional_text(first, b)?),
+        "quote" => clikit.str_json(shell_quoted(a)),
+        "renderGates" => {
+            let gates = with_validation("gates", "", try read_list(.Some(args[0]), "gates", read_gate_result))?
+            clikit.str_json(render_gates(gates))
+        },
+        "requireOutsideRun" => {
+            let vars: Vec<(str, str)> = if first is .Some(marker) { [(RUN_VARIABLE.clone(), marker.clone())] } else { [] }
+            provide { std.sys.Env.Fixed(clikit.env_with("/", vars)) } { require_outside_run(b, asked_text(args[2]))? }
+            return .None
+        },
+        "requireTerminal" => {
+            require_terminal(a, b, c)?
+            return .None
+        },
+        "supersedeHint" => clikit.str_json(SUPERSEDE_IN_RUN_HINT),
+        "visibleLine" => clikit.str_json(visible_line(a)),
+        _ => fail plain_fault("No step $name"),
+    })
+}
+
+priv fn asked_text(v: std.json.Value) -> Option<str> {
+    if v.as_str() is .Some(text) { .Some(text.clone()) } else { .None }
+}
+
+/// `count` calls with texts of odd pieces.
+priv fn thrown_shared(count: u64) -> Vec<std.json.Value> {
+    let g = std.rand.seeded(8)
+    let out: Vec<std.json.Value> = []
+    for _ in 0..count {
+        let text = clikit.str_json(thrown(mut g, SHARED_PIECES, 8))
+        let name = ["commaList", "optionalText", "modelOption", "quote", "visibleLine"][g.below(5)]
+        out.push(js_list([clikit.str_json(name), text, clikit.str_json("--flag")]))
+    }
+    out
+}
+
+test "shared: options, gates and refusals read as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("shared-texts")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-shared")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let steps: Vec<std.json.Value> = []
+        for line in SHARED_STEPS { steps.push(parse_js(line)?) }
+        for (title, asked) in [("steps", steps), ("thrown", thrown_shared(80)), ("more", thrown_shared(LIVE_SHARED_STEPS))] {
+            if title == "more" && !is_live(r) { continue }
+            let inputs: Vec<str> = []
+            let given: Vec<str> = []
+            for step in asked {
+                let words = items_of(step)
+                inputs.push(compact_json(step))
+                given.push(match (try shared_step(words[0].as_str() ?? "", words[1..].to_vec())) {
+                    .Ok(value) => if value is .Some(v) { "ok ${js_trimmed_end(stable_line(v))}" } else { "ok nothing" },
+                    .Err(f) => thrown_line(.Err(f.clone())),
+                })
+            }
+            let file = given_json(t.path(), js_list(asked.clone()))?
+            let expected = if title == "more" { reference_text(r, t.path(), "shared-texts", [file])? } else { answer(mut r, title, t.path(), "shared-texts", [file])? }
+            assert_same_lines(title, inputs, expected, given)
+        }
+        close_recording(r)?
+    }
+}
+
+test "shared: refusals carry the tag and the exit code that a caller of --json reads" {
+    provide { std.sys.Host } {
+        provide { std.sys.Env.Fixed(clikit.env_with("/", [(RUN_VARIABLE, "task")])) } {
+            let f = refused(try require_outside_run("ari example", .None))
+            assert f.tag == "InsideRun" && f.code == 1
+        }
+        assert refused(try optional_text(.Some(""), "--detail")).code == clikit.USAGE_CODE
+        assert refused(try model_option(.Some("a b"), "--model")).code == clikit.USAGE_CODE
+    }
+}
+
+test "shared: only a person at a terminal changes the home directory" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let helper = "${package_root()?}/.build/helper"
+        let ask: [str; 3] = ["exec \"$$0\" terminal", "exec \"$$0\" terminal </dev/null", "\"$$0\" terminal | cat"]
+        for i in 0..ask.len {
+            let seen = clikit.run_on_terminal(clikit.Seat {}, "/", .None, ["sh", "-c", ask[i].clone(), helper.clone()], [])?
+            assert seen.screen.contains("allowed") == (i == 0)
+            assert seen.screen.contains("only from a terminal") == (i > 0)
+        }
+        assert exit_number(run_program(Program { argv: [helper, "terminal"] })?.exit) == 1
+    }
+}
+
+test "shared: warnings go to standard error, a line each, and the project is the repository around" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-project")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            build_fixture(std.path.join(dir, "project"), "git init -q; mkdir -p a/b")?
+            provide { clikit.Sys.Fixed(std.path.join(dir, "project/a/b"), 501, Map.new()) } { assert project_root()? == std.path.join(dir, "project") }
+            provide { clikit.Sys.Fixed(dir, 501, Map.new()) } { assert refused(try project_root()).message.contains("git") }
+        }
+        provide { std.sys.Stdio.Capture } {
+            write_warnings(["one", "two"])
+            assert clikit.captured(0).err == "one\ntwo\n"
+        }
+    }
+}

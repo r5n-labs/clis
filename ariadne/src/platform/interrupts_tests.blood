@@ -1,0 +1,53 @@
+namespace ariadne
+
+/// Sends `sig` to the process of this test, whose watcher holds it back.
+priv fn signal_self(sig: i32) needs { std.sys.Process } {
+    std.sys.Process.kill(std.sys.Process.pid().to_u64(), sig) ?? ()
+}
+
+test "wait: a signal ends the wait it arrives in and every later one" {
+    provide { std.sys.Host } {
+        provide { Interrupts.Live } {
+            pause(1)?
+            signal_self(std.os.SIGTERM)
+            let f = refused(try pause(60_000))
+            assert f.tag == clikit.SIGNAL_TAG && f.code == 143 && f.quiet
+            assert is_interruption(refused(try stop_if_interrupted()))
+            provide { Interrupts.Unheard } { stop_if_interrupted()? }
+        }
+    }
+}
+
+test "wait: a time limit ends every wait like a signal does, and lets a signal through" {
+    provide { std.sys.Host } {
+        provide { std.sys.Clock.Test, Interrupts.Unheard } {
+            let began = std.sys.Clock.now()
+            provide { Interrupts.Until(began + 5000 * NS_PER_MS) } {
+                pause(1000)?
+                stop_if_interrupted()?
+                assert !Interrupts.hears_signals()
+                let f = refused(try pause(60_000))
+                assert f.tag == LATE_TAG && is_interruption(f)
+                assert std.sys.Clock.now() - began == 5000 * NS_PER_MS
+                assert refused(try stop_if_interrupted()).tag == LATE_TAG
+            }
+        }
+        provide { Interrupts.Live } {
+            provide { Interrupts.Until(std.u64.MAX) } {
+                assert Interrupts.hears_signals()
+                signal_self(std.os.SIGHUP)
+                assert refused(try pause(60_000)).code == 129
+            }
+        }
+    }
+}
+
+test "wait: a program that a signal reached exits with it, whatever it made of it" {
+    provide { std.sys.Host } {
+        provide { Interrupts.Live } {
+            assert finished(.Ok(7), false) == 7
+            signal_self(std.os.SIGINT)
+            assert finished(.Ok(0), false) == 130
+        }
+    }
+}

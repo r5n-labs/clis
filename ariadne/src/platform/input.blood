@@ -1,0 +1,17 @@
+namespace ariadne
+
+priv const STDIN: i32 = 0
+
+/// `Bun.stdin.text()` as bytes: what comes in on the standard input until its end. It stops once there is
+/// more than `most`, which the caller then refuses.
+priv fn read_input(most: u64) -> std.bytes.Bytes needs { std.os.Libc, Interrupts } fails { clikit.Fault } {
+    let input = std.bytes.Bytes.new()
+    while input.len() <= most {
+        stop_if_interrupted()?
+        match (try std.sys.read_fd_within(STDIN, "", mut input, LOOK_NS, false)) {
+            .Ok(count) => if count == 0 { break },
+            .Err(e) => if !(e.kind is .TimedOut) { fail plain_fault("${system_words(e.kind)}, read") },
+        }
+    }
+    input
+}

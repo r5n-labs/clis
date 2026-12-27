@@ -1,0 +1,59 @@
+namespace ariadne
+
+priv const LIVE_PLACE_ROUNDS: u64 = 400
+priv const PLACES: [str; 38] = [
+    ".ari", ".ari/", ".arix", "src/.ari/config.json", "./.ari/config.json", ".ari/config.json", ".ari/config.json/x", ".ari/allowed_signers", ".ari/allowed_signers.md", ".ari/packs/a.yaml",
+    ".ari/packs/a/b.yaml", ".ari/packs/a.yml", ".ari/packs/.hidden.yaml", ".ari/tasks/a-b.json", ".ari/tasks/a-b.md", ".ari/tasks/A.json", ".ari/tasks/A.md", ".ari/tasks/agents.md", ".ari/tasks/agents.json", ".ari/tasks/claude.md",
+    ".ari/tasks/x/a.md", ".ari/tasks/x/a.json", ".ari/tasks/.md", ".ari/tasks/.json", ".ari/tasks/a.jsonl", ".ari/tasksa.md", ".ari/designs/a.md", ".ari/designs/a.svg", ".ari/designs/a/b.md", ".ari/designs/gemini.md",
+    ".ari/designs/", ".ari/knowledge/a.md", ".ari/knowledge/a.json", ".ari/knowledge/a--b.md", ".ari/knowledge/é.md", ".ari/other.md", "docs/plan.md", "a.md",
+]
+priv const PLACE_DIRECTORIES: [str; 14] = ["", ".", ".ari", ".ari/", ".ar", ".ari/t", ".ari/tasks", ".ari/tasks/", ".ari/designs", ".ari/designs/a", ".ari/knowledge/a", ".ari/packs", "docs", "doc"]
+priv const PLACE_ARTIFACTS: [str; 4] = [".ari/designs/a.svg", ".ari/designs/a/b.md", ".ari/other.md", "docs/plan.md"]
+priv const PLACE_WORDS: [str; 22] = [
+    "tasks", "tasks", "designs", "designs", "knowledge", "packs", "config.json", "allowed_signers", "a.md", "a-b.md", "agents.md", "claude.json", "a.json", "a.yaml", "A.md", ".md", "a_b.md", "a.b.md", "a.MD", "x", "", "-a.md",
+]
+
+/// The questions about `places`, `directories` and `artifacts`, one operation of the query `store` each.
+priv fn place_questions(places: [str], directories: [str], artifacts: [str]) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for place in places {
+        for name in ["isAriPath", "isAriConfigPath"] { out.push(js_list([clikit.str_json(name), clikit.str_json(place)])) }
+        out.push(js_list([clikit.str_json("isAriStatePath"), clikit.str_json(place), texts_json(artifacts)]))
+    }
+    for directory in directories {
+        for known in [artifacts.to_vec(), []] { out.push(js_list([clikit.str_json("holdsAriState"), clikit.str_json(directory), texts_json(known)])) }
+    }
+    out.push(js_list([clikit.str_json("outsideAri"), texts_json(places)]))
+    for name in ["scopedPaths", "strayAriPaths"] {
+        for known in [artifacts.to_vec(), []] { out.push(js_list([clikit.str_json(name), texts_json(places), texts_json(known)])) }
+    }
+    out
+}
+
+/// `count` paths, most of them under `.ari/`.
+priv fn thrown_places(mut g: std.rand.Rng, count: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    for _ in 0..count {
+        let words: Vec<str> = [if g.below(6) == 0 { "x" } else { ".ari" }]
+        for _ in 0..g.below(4) { words.push(PLACE_WORDS[g.below(PLACE_WORDS.len)].clone()) }
+        out.push(std.text.join(words, "/"))
+    }
+    out
+}
+
+test "store: which paths are ari's own is decided as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let r = recording("ari-places")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-places")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_store(mut r, "places", dir, place_questions(PLACES, PLACE_DIRECTORIES, PLACE_ARTIFACTS), true)?
+        if is_live(r) {
+            let g = std.rand.seeded(8)
+            let asked: Vec<std.json.Value> = []
+            for _ in 0..live_rounds(LIVE_PLACE_ROUNDS) { asked.append_move(place_questions(thrown_places(mut g, 8), thrown_places(mut g, 2), thrown_places(mut g, 3))) }
+            assert_same_store(mut r, "more-places", dir, asked, false)?
+        }
+        close_recording(r)?
+    }
+}
