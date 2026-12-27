@@ -166,6 +166,106 @@ priv const REVIEW_STEPS: str = r#"
 ["owned"]
 "#
 
+/// `setup-check.test.ts`: the line about the setup, and the notice that a person sees once a day.
+priv const SETUP_STEPS: str = r#"
+["register","claude"]
+["sh","sed 's/\"timeout\": 30/\"timeout\": 7/' .claude/settings.json >older; cp older .claude/settings.json"]
+["hook","claude","session-start",{"cwd":"<root>","source":"startup","hook_event_name":"SessionStart","session_id":"s-1","transcript_path":"/tmp/t.jsonl"}]
+["owned"]
+["hook","claude","session-start",{"cwd":"<root>/src","hook_event_name":"SessionStart"}]
+["at","2026-01-06T09:59:59.999Z"]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["own",".ari/notices.json","{\"old\":\"2026-01-04T10:00:00.000Z\",\"recent\":\"2026-01-06T08:00:00.000Z\",\"odd\":\"no time\",\"later\":\"2030-01-01T00:00:00.000Z\"}\n"]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["owned"]
+["own",".ari/notices.json","{\"old\":7}\n"]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["owned"]
+["sh","rm \"$HOME/.ari/notices.json\"; mkdir \"$HOME/.ari/notices.json\""]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["sh","rm -r \"$HOME/.ari\""]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"sessionStart"}]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"PreToolUse"}]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart","cursor_version":"1.0","workspace_roots":["<root>"],"transcript_path":"/tmp/t.jsonl"}]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart","workspace_roots":null}]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart","initialPrompt":""}]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart","sessionId":"s-1"}]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart","timestamp":1}]
+["hook","cursor","session-start",{"cwd":"<root>","hook_event_name":"sessionStart"}]
+["hook","copilot","session-start",{"cwd":"<root>","hook_event_name":"sessionStart"}]
+["run","run-1"]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["run",null]
+["owned"]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart","timestamp":1,"transcript_path":"/tmp/t.jsonl"}]
+["owned"]
+["hook","claude","before-shell",{"cwd":"<root>","hook_event_name":"PreToolUse","tool_input":{"command":"ls"}}]
+["register","codex"]
+["sh","sed 's/\"timeout\": 30/\"timeout\": 7/' .codex/hooks.json >older; cp older .codex/hooks.json"]
+["hook","codex","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["register","gemini"]
+["sh","sed 's/\"timeout\": 30000/\"timeout\": 7/' .gemini/settings.json >older; cp older .gemini/settings.json"]
+["hook","gemini","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["owned"]
+["own",".ari/user-install.json","{\"agents\":[\"claude\"],\"skills\":[\"claude\"],\"ariVersion\":\"0.0.0\",\"schema\":1,\"installedAt\":\"2026-01-01T00:00:00.000Z\"}\n"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}\n"]
+["put","AGENTS.md","<!-- ari:begin -->\nold text\n<!-- ari:end -->\n"]
+["put",".git/hooks/pre-commit","\u0023!/bin/sh\n# ari:managed\nexec ari scope --staged\n"]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["own",".ari/user-install.json",null]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["put",".ari/config.json","{}\n"]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["put",".claude/settings.json","{}\n"]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["put","AGENTS.md","\u0023 Notes\n"]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["remove",".git/hooks/pre-commit"]
+["vars",{"ARI_HOOK_SCOPE":"user"}]
+["hook","claude","session-start",{"cwd":"<root>","hook_event_name":"SessionStart"}]
+["vars",{"ARI_HOOK_SCOPE":""}]
+["own",".ari/user-install.json","{\"agents\":[\"claude\"],\"skills\":[],\"ariVersion\":\"0.0.0\",\"schema\":1,\"installedAt\":\"2026-01-01T00:00:00.000Z\"}\n"]
+["vars",{"CLAUDE_CONFIG_DIR":"<root>.home/.claude"}]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["own",".claude/settings.json","{ not json"]
+["hook","claude","session-start",{"cwd":"<root>"}]
+"#
+
+/// `import-hint.test.ts` at the start of a session.
+priv const IMPORT_STEPS: str = r#"
+["sh","m=\"$HOME/.claude/projects/$(pwd -P | sed 's/[^a-zA-Z0-9]/-/g')/memory\"; mkdir -p \"$m\"; echo 'Builds run on bun.' >\"$m/a.md\"; echo 'Run the suite first.' >\"$m/b.md\""]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["put",".claude/settings.local.json","{\"autoMemoryEnabled\":false}\n"]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["hook","codex","session-start",{"cwd":"<root>/src"}]
+["hook","cursor","session-start",{"cwd":"<root>"}]
+["vars",{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":"0"}]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["vars",{"CLAUDE_CODE_DISABLE_AUTO_MEMORY":""}]
+["run","run-1"]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["run",null]
+["vars",{"ARI_HOOK_SCOPE":"user"}]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["vars",{"ARI_HOOK_SCOPE":""}]
+["sh","m=\"$HOME/.claude/projects/$(pwd -P | sed 's/[^a-zA-Z0-9]/-/g')/memory\"; rm -r \"$m\"; echo 'no directory' >\"$m\""]
+["hook","claude","session-start",{"cwd":"<root>"}]
+["put",".ari/config.json","{"]
+["hook","claude","session-start",{"cwd":"<root>"}]
+"#
+
+test "session: the setup and the memory of an agent give the lines and notices of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("session-setup")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-setup-line")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "setup", dir, task_steps_of("$HOME_STEPS$SETUP_STEPS")?, .Kept)?
+        assert_same_tasks(mut r, "import", dir, task_steps_of("$HOME_STEPS$IMPORT_STEPS")?, .Kept)?
+        close_recording(r)?
+    }
+}
+
 test "session: the hook of the user answers where that of TypeScript does" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let r = recording("session-user")?
