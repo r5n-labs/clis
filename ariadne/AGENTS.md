@@ -31,12 +31,14 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `domain/markdown/` | quoting (`quote.blood`) and the sections of a document (`sections.blood`) |
 | `domain/yaml/` | YAML as `Bun.YAML` reads it (`value.blood`), repeated and unreadable keys (`keys.blood`, `flow.blood`), front matter (`front_matter.blood`) |
 | `domain/formats/` | the types and the files of ari: contracts, configuration, packs, records, the journal and knowledge entries |
+| `domain/workflow/` | what a stage and the next step come to: a design and its sections (`design.blood`), the classes of gate results (`outcomes.blood`), the limit of a review (`review_limit.blood`), the next action (`next.blood`) |
 | `domain/privacy/` | what may not get into a commit: secrets and private data (`scan.blood`, `rules.blood`, `values.blood`, `keys.blood`) and copies of local entries (`echo.blood`, `echo_index.blood`, `echo_tokens.blood`, `echo_words.blood`) |
 | `domain/ids.blood`, `domain/ledger_ids.blood`, `domain/faults.blood` | ids made of titles; ids made of times; the two kinds of failure |
-| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`) |
+| `platform/` | what the system does for ari, and the only place that waits: signals and waits (`interrupts.blood`), programs (`child.blood`), process groups (`groups.blood`), standard input (`input.blood`), files (`files.blood`, `writes.blood`, `private_files.blood`, `file_mode.blood`) and whole directories (`trees.blood`) |
 | `services/processes/` | the commands of a contract (`runner.blood`), the locks of ari (`record_lock.blood`), who a process is (`identity.blood`, `space.blood`) |
 | `services/git/` | running git (`git.blood`), and what ari asks it: the repository (`repository.blood`), the working tree (`working_tree.blood`), the objects of a commit (`objects.blood`), the places it keeps files in without running it (`locations.blood`), what a task was in an earlier commit (`history.blood`) |
 | `services/store/` | the files under `.ari/` and in the state directory: their paths (`places.blood`), configuration, packs and knowledge (`files.blood`), tasks and records (`tasks.blood`), the active task and the journal (`state.blood`), what the journal holds (`journal_reader.blood`), the entries of a ledger (`ledger_files.blood`) |
+| `services/workflow/` | the parts of the gates: commands and their evidence (`evidence.blood`), what the person hears meanwhile (`progress.blood`), a temporary worktree of a commit (`base_worktree.blood`), the regression gate (`regression.blood`), the artifact gate (`artifact_gate.blood`), the templates of designs (`design_scaffold.blood`) |
 | `services/privacy/` | the guard of every commit: the local entries that a text is compared with (`local_tier.blood`), how a copy is named (`copies.blood`), refusals, withheld texts and changed files (`guard.blood`) |
 | `services/knowledge/` | the local entries of a clone (`local_knowledge.blood`), the text of a note from a file or standard input (`note_input.blood`) |
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`) |
@@ -291,6 +293,208 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 - `write_through_links` follows a link to the file that it names, also when nothing stands there yet; `write_atomically` of the store replaces the link.
 - The tests of `edit_json` write values as a person might (`untidy`), change them at random places and compare the edits. Add a file that went wrong to `PINNED_EDITS`.
 
+## Gates
+
+| TypeScript | Here |
+|------------|------|
+| `designTemplate(title, required)`, `designReport(reading)` | `design_template(title, required)`, `design_report(DesignReading { .. })`; `requirements` are the fields `sections` and `traceable` |
+| `classifyStage`, `gateClass`, `escalationOf`, `escalationQuestion`, `unavailableProblems`, `isWaiting`, `holdsWaitingResult`, `approvalsSinceWait`, `notesSinceWait`, `waitingInstruction`, `questionDetail` | the same names in snake case, with the enums `StageClass` and `GateClass` |
+| `reviewSummary(agent, kind)`, `reviewSummaryKind`, `reviewSummaryAgent`, `ariFilesHeld(count, held)` | the same names in snake case, with the enums `ReviewSummaryKind` and `AriFileHeld` |
+| `reviewLimit(config, agent)`, `reviewLimitDetail` | `review_limit(config, agent)`, `review_limit_detail`; the agent is a `ReviewLimitAgent { name, timeout_seconds }` or none |
+| `nextAction(input)`, `startableTasks(tasks, candidates)` | `next_action(NextInput { .. })`, `startable_tasks(tasks, candidates)`, and `next_action_json` for the document |
+| `gateResult(gate, ok, summary, details, checks)` | `GateResult { gate, ok, summary, details, checks }` |
+| `runSpecs(specs, expect, cwd, progress)` | `run_specs(specs, expect, cwd, label)`; `command_specs(checks)` makes the commands of a contract |
+| `runConfigSpecs(trust, action, ..)` | ask for trust, then `run_specs` |
+| `announcedProgress(label, notify)`, `QUIET_PROGRESS`, `Notify` | the label of `run_specs`, `.None` for silence, and the service `Progress`: a command that has somewhere to write provides a layer of it, every other one `Progress.Quiet` |
+| `checkRun`, `describeCheck`, `failingChecks`, `checkEvidence` | the same names in snake case, and `check_run_json` |
+| `withBaseWorktree(root, base, use, settings)` | `with_base_worktree(root, base, settings) { directory => .. }` |
+| `evaluateRegression(input)` | `evaluate_regression(RegressionInput { .. }) { action => .. }`, where the closure fails when nobody trusts the configuration (`requireTrustedConfig`) |
+| `artifactResult({ .., tier })`, `workingArtifact`, `textArtifact`, `isStructured` | `artifact_result(ArtifactInput { .. }) { text => .. }`, where the closure gives what must not be committed (`committableFileMessages`) and `[]` stands for `tier: null`; the others have the same names in snake case, and `artifact_gate(gate)` gives the `ArtifactGate` of a `Gate` |
+| `scaffoldDesigns(root, pack, id, title)` | `scaffold_designs(root, pack, id, title)` |
+
+- **A gate that could not run has not passed.** `CheckEvidence.ok` comes from `check_evidence` alone: a command that was killed, ran out of time or could not start is neither the pass nor the failure that a stage expects. A failure of a wait is no evidence at all and goes on to the caller.
+- **The worktree of a base commit goes on every path.** `with_base_worktree` takes it away after a result, after a failure and after a signal, under `Interrupts.Unheard`. It touches what git keeps for a worktree only when that names the very directory that it made. Never add or remove a worktree in another way.
+- The regression gate copies the changed test files into that worktree. A link on the way there is replaced by a directory first, so that nothing is written outside of it.
+- `needs { Gates }` stands for all that evaluating a gate takes.
+- A course in `regression_courses()` is a repository, a gate and the environment; both versions run it, and the recording holds the result, the messages, every git command and what is left. Its commands print what they find, so the output tells how the worktree looked.
+
+## Workflow
+
+The shapes that the other parts of the port may rely on. **Nothing in this section exists yet**: `services/workflow/` gets it once context, signed decisions and the processes of agents are there. Write no substitute for one of these functions; leave the call out, and say so in the contract of your task.
+
+The gates (`services/gates.ts`):
+
+```blood
+priv struct StageInput {
+    root: str
+    task: Task
+    pack: Pack
+    config: AriConfig
+}
+
+priv fn evaluate_stage(input: StageInput, mut ledger: Option<Ledger>) -> Vec<GateResult> needs { Workflow } fails { clikit.Fault }
+priv fn scoped_test_hashes(root: str, config: AriConfig, contract: Contract) -> Map<str, str> needs { Programs } fails { clikit.Fault }
+priv fn reviewed_state(root: str, stage: Stage, id: str) -> ReviewedState needs { Programs, std.sys.Random } fails { clikit.Fault }
+priv fn hash_differences(expected: Map<str, str>, actual: Map<str, str>) -> Vec<str>
+```
+
+The life of a task (`services/workflow.ts`; `finish_stage` comes from `services/run-loop.ts`):
+
+```blood
+priv struct CreateOptions {
+    pack: Option<str> = .None
+    scope: Vec<str> = []
+    priority: Option<Priority> = .None
+    labels: Option<Vec<str>> = .None
+}
+
+priv struct CreatedTask {
+    task: Task
+    contract_path: str
+    designs: Vec<ScaffoldedDesign>
+}
+
+priv struct StageInstruction {
+    stage: str
+    instruction: str
+}
+
+priv struct StartedTask {
+    task: Task
+    next: StageInstruction
+}
+
+priv struct StageCheck {
+    task: Task
+    stage: str
+    gates: Vec<GateResult>
+    ok: bool
+    contract_changed: bool
+    gates_changed: bool
+}
+
+priv struct CompletionOptions {
+    /// The task that has to be the active one.
+    task: Option<str> = .None
+    /// Records nothing for a stage that did not pass.
+    success_only: bool = false
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum CompletionOutcome {
+    Advanced,
+    Done,
+    Failed,
+    Blocked,
+    Waiting,
+    Unavailable,
+}
+
+priv struct StageCompletion {
+    outcome: CompletionOutcome
+    task: Task
+    stage: str
+    gates: Vec<GateResult>
+    next: Option<StageInstruction>
+    attempts: u64
+    budget: u64
+    recorded: bool
+    warnings: Vec<str>
+}
+
+/// A completion, and the snapshot that ari made because the stage advanced.
+priv struct FinishedStage {
+    completion: StageCompletion
+    snapshot: Option<str>
+}
+
+priv struct AmendOptions {
+    onto: Option<str> = .None
+    signer: Option<DecisionSigner> = .None
+}
+
+priv struct BlockedTask {
+    task: Task
+    /// Why parts of the question were left out of the record.
+    withheld: Vec<str>
+}
+
+priv struct ResolvedTask {
+    task: Task
+    knowledge_id: Option<str>
+}
+
+priv struct TaskFilter {
+    statuses: Option<Vec<TaskStatus>> = .None
+    labels: Option<Vec<str>> = .None
+}
+
+priv struct TaskView {
+    task: Task
+    /// What to do now, for a task that is active or blocked.
+    next: Option<StageInstruction>
+    active: bool
+}
+
+priv fn create_task(root: str, title: str, options: CreateOptions) -> CreatedTask needs { Workflow } fails { clikit.Fault }
+priv fn ready_task(root: str, id: str) -> Task needs { Workflow } fails { clikit.Fault }
+priv fn start_task(root: str, id: str) -> StartedTask needs { Workflow } fails { clikit.Fault }
+priv fn start_draft_task(root: str, id: str) -> StartedTask needs { Workflow } fails { clikit.Fault }
+priv fn check_active(root: str, mut ledger: Option<Ledger>) -> StageCheck needs { Workflow } fails { clikit.Fault }
+priv fn complete_stage(root: str, options: CompletionOptions, mut ledger: Option<Ledger>) -> StageCompletion needs { Workflow } fails { clikit.Fault }
+priv fn finish_stage(root: str, options: CompletionOptions, mut ledger: Option<Ledger>) -> FinishedStage needs { Workflow } fails { clikit.Fault }
+priv fn frozen_inputs_changed(root: str, id: str) -> bool needs { Programs } fails { clikit.Fault }
+priv fn amend_task(root: str, id: str, reason: str, options: AmendOptions) -> Task needs { Workflow } fails { clikit.Fault }
+priv fn block_task(root: str, id: str, reason: str, by_run: bool) -> BlockedTask needs { Workflow } fails { clikit.Fault }
+priv fn resolve_task(root: str, id: str, answer: str, signer: Option<DecisionSigner>) -> ResolvedTask needs { Workflow } fails { clikit.Fault }
+priv fn approve_stage(root: str, id: str, by: str, signer: Option<DecisionSigner>) -> Task needs { Workflow } fails { clikit.Fault }
+priv fn note_on_task(root: str, text: str, by_run: bool) -> Task needs { Workflow } fails { clikit.Fault }
+priv fn next_action_for(root: str) -> NextAction needs { Programs } fails { clikit.Fault }
+priv fn tasks_matching(root: str, filter: TaskFilter) -> TaskListing needs { std.sys.Fs } fails { clikit.Fault }
+priv fn show_task(root: str, id: str) -> TaskView needs { Programs } fails { clikit.Fault }
+```
+
+What the commands print (`services/documents.ts`, `services/task-notes.ts`, `services/done-amendment.ts`):
+
+```blood
+priv struct NoteInput {
+    global: bool = false
+    local: bool = false
+    kind: Option<str> = .None
+    scope: Option<Vec<str>> = .None
+    supersedes: Option<str> = .None
+    force: bool = false
+}
+
+priv enum NoteDocument {
+    Task { task: str, index: u64, note: TaskNoteLine },
+    Knowledge(KnowledgeEntry),
+    Superseded(SupersedeResult),
+    Local(KnowledgeEntry),
+}
+
+/// A note as it got into the record of the task.
+priv struct TaskNoteLine {
+    at: str
+    text: str
+}
+
+priv fn check_document(root: str) -> StageCheck needs { Workflow } fails { clikit.Fault }
+priv fn done_document(root: str) -> FinishedStage needs { Workflow } fails { clikit.Fault }
+priv fn is_completed(outcome: CompletionOutcome) -> bool
+priv fn note_document<E>(root: str, input: NoteInput, read_text: () -> str fails E) -> NoteDocument needs { Workflow } fails { clikit.Fault, E }
+priv fn context_document(root: str, id: Option<str>, budget: Option<f64>) -> ContextPack needs { Programs } fails { clikit.Fault }
+priv fn parse_statuses(values: [str]) -> Vec<TaskStatus> fails { clikit.Fault }
+priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_text: str) needs { Programs } fails { clikit.Fault }
+```
+
+- `Workflow` is the bundle of all that changing a task takes: `Gates`, `Guard` and `TrustPrompt`, and what signed decisions and the processes of agents add to it. A caller writes `needs { Workflow }`, so that a new service in it changes no other part. What only reads asks for `Programs` or `std.sys.Fs`.
+- A result carries the `Task`, and its document comes from a function with the name of the result: `created_task_json`, `started_task_json`, `blocked_task_json`, `stage_check_json`, `finished_stage_json`, `task_view_json`, `task_list_json` and `note_document_json`. So `newTaskDocument`, `readyDocument`, `startDocument`, `blockDocument` and `listDocument` have no counterpart. A stage that did not pass is `!check.ok` or `!is_completed(outcome)`, and the command turns it into its exit code.
+- The ledger is a parameter of its own and `mut`, because the review gate writes down in it which reviews it started, and `run-loop` reads them afterwards. `check_document` and `done_document` take it from the environment; give `.None` where no run is involved.
+- The clock is always `std.sys.Clock`, there is no parameter for it. A test sets it with a layer.
+- Expected failures that a caller tells apart have a tag: `FrozenGatesChanged`, `TaskDoneOnBranch`, `PointerNotRestored`, `TreeChangedDuringGates` and `UnwritableScope`. Compare with the constant, `f.tag == FROZEN_GATES_CHANGED`, never with a text.
+- `CompletionOutcome.Unavailable` and `CompletionOutcome.Waiting` are not failures of the task and cost no attempt. An interrupted wait is neither: it fails, and nothing is recorded.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -302,7 +506,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `privacy:` for secrets, private data and the redaction of records, `echo:` for copies of local entries, `guard:` for what may be committed, `local:` for the files of local entries, `note:` for the text of a note, `design:` for designs and their templates, `next:` for the next action, `outcome:` for the classes of results and the limit of a review, `gate:` for evidence and artifacts, `regression:` for the regression gate and its worktree.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.

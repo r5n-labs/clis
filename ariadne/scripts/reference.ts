@@ -2,6 +2,7 @@ import { cliQueries } from "./reference-cli";
 import { commandQueries } from "./reference-commands";
 import { echoQueries } from "./reference-echo";
 import { formatQueries } from "./reference-formats";
+import { gateQueries } from "./reference-gates";
 import { gitQueries } from "./reference-git";
 import { guardQueries } from "./reference-guard";
 import { journalQueries } from "./reference-journal";
@@ -17,6 +18,7 @@ import { settingsQueries } from "./reference-settings";
 import { storeQueries } from "./reference-store";
 import { textQueries } from "./reference-text";
 import { valueQueries } from "./reference-values";
+import { workflowQueries } from "./reference-workflow";
 import { yamlQueries } from "./reference-yaml";
 
 const queries: Record<string, Query> = {
@@ -24,6 +26,7 @@ const queries: Record<string, Query> = {
   ...commandQueries,
   ...echoQueries,
   ...formatQueries,
+  ...gateQueries,
   ...gitQueries,
   ...guardQueries,
   ...journalQueries,
@@ -38,6 +41,7 @@ const queries: Record<string, Query> = {
   ...storeQueries,
   ...textQueries,
   ...valueQueries,
+  ...workflowQueries,
   ...yamlQueries,
 };
 const answer = queries[query];

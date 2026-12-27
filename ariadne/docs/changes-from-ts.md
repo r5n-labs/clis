@@ -20,6 +20,14 @@ Every deliberate difference between the Blood Ariadne and `packages/ariadne`, wi
 | The start of ari's own process is asked for once | once for each lock | a call takes about 3 ms on macOS and none on Linux |
 | A process group with the number 0 or 1 in a run file would get the signals | nothing is sent | 0 is ari's own group and 1 every process of the user; no group that ari starts has them |
 
+## Gates
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| A pack may ask for a section named `constructor` or another property that every JavaScript object has; writing the template of a design then fails with a `TypeError` | the template says `Fill this section.` there, as for every other section without words of its own | TypeScript finds the property of the object instead of an instruction |
+| A directory without the right to write, which a check left in the worktree of the base commit, makes its removal fail: the gate ends with `ENOTEMPTY`, and the directory stays | ari gives itself the right and removes it | the worktree has to go on every path, and the directory is ari's own |
+| When git is stopped while it makes that worktree, `.git/worktrees` keeps an entry for it | ari looks for the entry that names its directory and removes it | nothing of a gate should stay after a signal |
+
 ## Files
 
 | TypeScript | Blood | Reason |

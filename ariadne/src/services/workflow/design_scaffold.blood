@@ -1,0 +1,38 @@
+namespace ariadne
+
+/// A design that a new task needs, and whether ari wrote its template or found the file.
+@derive(std.Eq, std.Show)
+priv struct ScaffoldedDesign {
+    path: str
+    created: bool
+}
+
+priv const DESIGN_EXISTS_TAG: str = "DesignExists"
+
+/// `scaffoldDesigns`: writes a template for each design that the stages of `pack` ask for with sections.
+/// A file that is there stays as it is.
+priv fn scaffold_designs(root: str, pack: Pack, id: str, title: str) -> Vec<ScaffoldedDesign> needs { std.sys.Fs, std.sys.Random } fails { clikit.Fault } {
+    let out: Vec<ScaffoldedDesign> = []
+    for stage in pack.stages {
+        for gate in stage.gates {
+            let .Some(artifact) = artifact_gate(gate) else { continue }
+            let .Some(sections) = artifact.sections else { continue }
+            let path = artifact_file(artifact.path, id)
+            if out.any({ one => one.path == path }) { continue }
+            let created = write_design(root, path, design_template(title, sections))?
+            out.push(ScaffoldedDesign { path, created })
+        }
+    }
+    out
+}
+
+/// Whether `text` was written to `path`, which it is not when something stands there.
+priv fn write_design(root: str, path: str, text: str) -> bool needs { std.sys.Fs, std.sys.Random } fails { clikit.Fault } {
+    if through_link(root, path, mut Map.new())? {
+        fail exit_fault("Cannot write the design template to $path: a directory on its way is a symbolic link", "Replace the link with a real directory, or write the design by hand")
+    }
+    let written = try write_exclusively(join_path(root, path), std.bytes.of_str(text), clikit.fault(DESIGN_EXISTS_TAG, "the design already exists", ""), .None)
+    let .Err(f) = written else { return true }
+    if f.tag == DESIGN_EXISTS_TAG { return false }
+    fail exit_fault("The task was created, but the design template could not be written to $path (${f.message})", "Write $path by hand with the sections of the pack")
+}
