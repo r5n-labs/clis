@@ -123,9 +123,6 @@ export async function loopActs(root: string, timeless: Timeless): Promise<Record
     },
     runFiles: () => runFiles(root),
     runPrompt: (id, lead) => runPrompt(root, id, lead),
-    vars: (more: Record<string, string>) => {
-      Object.assign(process.env, more);
-    },
   };
 }
 

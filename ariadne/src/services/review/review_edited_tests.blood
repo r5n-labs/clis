@@ -1,0 +1,46 @@
+namespace ariadne
+
+/// Records that somebody changed after a review failed: a reviewer that ran out of time, one that ended with a
+/// failure, one that left no evidence, a failure of another stage, one without a verdict and one of another
+/// command. None of them stands, so the reviewer is asked each time. Only the last failure, which nobody
+/// touched, stands, until a person accepts the contract again.
+priv const EDITED_STORY: str = r#"
+["configured",{}]
+["sh","git add -A; git commit -qm 'judged pack'"]
+["trust"]
+["begun","Edit it","edit-it",{"budget":{"attempts":20},"pack":"judged"}]
+["put","src/done.txt","done\n"]
+["critic","echo asked >>\"$main/asked\"; echo '{\"verdict\":\"fail\",\"findings\":[]}'"]
+["done"]
+["sh","sed 's/\"timedOut\": false/\"timedOut\": true/' .ari/tasks/edit-it.json >.git/next.json; cp .git/next.json .ari/tasks/edit-it.json"]
+["done"]
+["read",".git/asked"]
+["sh","sed 's/\"exitCode\": 0/\"exitCode\": 5/' .ari/tasks/edit-it.json >.git/next.json; cp .git/next.json .ari/tasks/edit-it.json"]
+["done"]
+["read",".git/asked"]
+["sh","tr -d '\\n' <.ari/tasks/edit-it.json | sed 's/\\(\"lastFailure\":.*\"checks\": \\)\\[ *{.*} *\\]\\(, *\"details\": \\[[^]]*\\], *\"gate\": \"review\"\\)/\\1[]\\2/' >.git/next.json; cp .git/next.json .ari/tasks/edit-it.json"]
+["showTask","edit-it"]
+["done"]
+["read",".git/asked"]
+["sh","sed 's/\"stage\": \"build\"/\"stage\": \"close\"/' .ari/tasks/edit-it.json >.git/next.json; cp .git/next.json .ari/tasks/edit-it.json"]
+["done"]
+["read",".git/asked"]
+["sh","sed 's/critic failed the change/critic gave no verdict/' .ari/tasks/edit-it.json >.git/next.json; cp .git/next.json .ari/tasks/edit-it.json"]
+["done"]
+["read",".git/asked"]
+["sh","sed 's/--model judge-1/--model judge-9/' .ari/tasks/edit-it.json >.git/next.json; cp .git/next.json .ari/tasks/edit-it.json"]
+["done"]
+["read",".git/asked"]
+["done"]
+["read",".git/asked"]
+["at","2026-01-05T11:00:00.000Z"]
+["amendTask","edit-it","A person looked at it",null,false]
+["done"]
+["read",".git/asked"]
+"#
+
+test "review: a failure that somebody edited does not stand, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reviews("review-edited", [("edited", EDITED_STORY)])?
+    }
+}

@@ -1,0 +1,213 @@
+namespace ariadne
+
+priv const MOST_ONLY_FILES: u64 = 500
+priv const SKIPPED_PATH_LIMIT: u64 = 300
+/// The characters that mean something in a glob, the one that escapes the others first.
+priv const GLOB_CHARACTERS: [str; 14] = ["\\", "*", "?", "[", "]", "{", "}", "(", ")", "!", "@", "+", ",", "#"]
+priv const SENT_NOTICE: str = "argus (run) was allowed to send the source of the changed files to its model endpoint"
+/// The exit code of an argus whose report has answers that block.
+priv const ARGUS_BLOCKED: u64 = 1
+
+/// What a review wants of argus.
+priv struct ArgusRequest {
+    argus: ReviewArgus
+    /// Whether a person asked for argus, or for sending the answers back: then the review fails without it.
+    explicit: bool = false
+    verdicts_explicit: bool = false
+    /// Whether the person hears what argus may send to a model.
+    tells: bool = false
+}
+
+/// `ArgusEvidenceInput`: the change that argus is asked about.
+priv struct ArgusQuestion {
+    root: str
+    config: AriConfig
+    request: ArgusRequest
+    base: str
+    changed_files: Vec<str>
+}
+
+/// What argus found in the changed files, or why the review goes on without it.
+priv struct ArgusEvidence {
+    mode: ArgusMode
+    used: bool
+    candidates: Vec<ArgusCandidate> = []
+    counts: ArgusCounts = ArgusCounts {}
+    warnings: Vec<str> = []
+    offer: Option<ArgusOffer> = .None
+}
+
+/// What became of the answers of the reviewer to the candidates.
+@derive(std.Eq, std.Show)
+priv struct ArgusVerdictSummary {
+    snapshot_id: str
+    offered: u64
+    answered: u64
+    sent: u64 = 0
+    /// As argus says it, which may be any number.
+    saved: f64 = 0.0
+}
+
+/// What a review says about argus.
+@derive(std.Eq, std.Show)
+priv struct ArgusSummary {
+    mode: ArgusMode
+    used: bool
+    candidates: u64
+    included: u64
+    counts: ArgusCounts
+    requests_allowed: bool
+    warnings: Vec<str>
+    verdicts: Option<ArgusVerdictSummary>
+}
+
+/// `collectArgusEvidence`: asks argus about the changed files, and which of its candidates the reviewer may
+/// answer. Without a report the review goes on with a warning, or fails when a person asked for argus.
+priv fn collect_argus_evidence(input: ArgusQuestion) -> ArgusEvidence needs { TrustPrompt, Progress } fails { clikit.Fault } {
+    let argus = input.request.argus
+    let scoped = argus.mode is .Run || argus.verdicts
+    let only = if scoped { asked_files(input.changed_files) } else { AskedFiles {} }
+    if (if scoped { only.files.is_empty() } else { input.changed_files.is_empty() }) { return ArgusEvidence { mode: argus.mode, used: true } }
+    let located = try locate_argus_config(input.root, argus.config)
+    let .Ok(location) = located else {
+        let .Err(e) = located else { fail plain_fault("argus has no configuration") }
+        return without_argus(input, e.why)?
+    }
+    require_quiet_state(input.root, location)?
+    if argus.mode is .Run && input.request.tells {
+        Progress.tell("argus (mode run) may send the source of the changed files to its model endpoint, in at most ${argus.limit} requests")
+    }
+    let call = ArgusInvocation { config_path: location.config_path.clone(), base: input.base.clone(), only: .Some(std.text.join(only.files.clone().map({ file => escaped_glob(file) }), "\n")) }
+    let report = match read_argus_steps(input, call)? {
+        .Ok(own) => own.clone(),
+        .Err(e) => return without_argus(input, e.why)?,
+    }
+    let warnings = only.warnings.clone()
+    for path in report.skipped { warnings.push("argus could not parse ${single_line(path, SKIPPED_PATH_LIMIT)} and gave no leads for it") }
+    let found = ArgusEvidence { mode: argus.mode, used: true, candidates: report.candidates.clone(), counts: report.counts, warnings }
+    if !argus.verdicts { return found }
+    let .Some(snapshot) = report.snapshot else { return without_argus(input, "argus report create saved no snapshot")? }
+    match (try read_offer(snapshot, report.candidates, location)) {
+        .Ok(offered) => {
+            found.candidates = offered.candidates.clone()
+            found.offer = .Some(offered.offer.clone())
+            found
+        },
+        .Err(e) => without_argus(input, e.why)?,
+    }
+}
+
+/// `summarise`: what the review says about `found`, of which `section` went into the prompt.
+priv fn argus_summary(found: ArgusEvidence, section: Option<ArgusSection>, sending: Option<SentVerdicts>) -> ArgusSummary {
+    let warnings = found.warnings.clone()
+    if sending is .Some(own) { warnings.append_move(own.warnings.clone()) }
+    ArgusSummary {
+        mode: found.mode,
+        used: found.used,
+        candidates: found.candidates.len(),
+        included: if section is .Some(own) { own.included } else { 0 },
+        counts: found.counts,
+        requests_allowed: found.used && found.mode is .Run,
+        warnings,
+        verdicts: if sending is .Some(own) { .Some(own.summary.clone()) } else { .None },
+    }
+}
+
+/// `argusLines`: the summary for a person.
+priv fn argus_lines(summary: ArgusSummary) -> Vec<str> {
+    if !summary.used { return summary.warnings.clone() }
+    let omitted = summary.candidates - summary.included
+    let left_out: str = if omitted == 0 { "" } else { ", $omitted left out" }
+    let counts = summary.counts
+    let out: Vec<str> = [
+        "argus (${name_of(ARGUS_MODES, summary.mode)}): ${summary.candidates} candidates in the changed files, ${summary.included} added to the prompt$left_out; ${counts.checked} checks answered, ${counts.pending} without an answer, ${counts.blocked} blocked",
+    ]
+    if summary.requests_allowed { out.push(SENT_NOTICE.clone()) }
+    if summary.verdicts is .Some(own) {
+        out.push("argus verdicts: ${own.offered} candidates offered to the reviewer, ${own.answered} answered, ${own.sent} sent to argus, ${js_number(own.saved)} saved")
+    }
+    out.append_move(summary.warnings.clone())
+    out
+}
+
+/// The answer of the last call of argus that this review needs before the reviewer starts.
+priv fn read_argus_steps(input: ArgusQuestion, call: ArgusInvocation) -> Result<ArgusReport, ArgusUnusable> needs { TrustPrompt } fails { clikit.Fault } {
+    let reading: Result<ArgusReport, ArgusUnusable> = .Err(ArgusUnusable { why: "argus was not asked anything" })
+    for step in argus_steps(input.request.argus) {
+        if step is .Import { continue }
+        reading = read_argus_step(input, step, call)?
+        if reading is .Err(_) { return reading }
+    }
+    reading
+}
+
+priv fn read_argus_step(input: ArgusQuestion, step: ArgusStep, call: ArgusInvocation) -> Result<ArgusReport, ArgusUnusable> needs { TrustPrompt } fails { clikit.Fault } {
+    let context = ArgusContext { root: input.root.clone(), config: input.config.clone(), argus: input.request.argus.clone() }
+    let seconds = argus_seconds(context)
+    let ran = match start_argus(context, step, argus_argv(context.argus, step, call), seconds)? {
+        .Ok(own) => own.clone(),
+        .Err(e) => return .Err(e.clone()),
+    }
+    if ran.timed_out { return no_argus_report("argus did not finish within ${js_number(seconds)} seconds") }
+    if ran.overflowed { return no_argus_report("argus printed more than $MOST_ARGUS_OUTPUT bytes") }
+    let changed: Set<str> = Set.new()
+    for file in input.changed_files { let _ = changed.insert(file.clone()) }
+    let unread = "argus exited with ${ran.exit_code} and did not print its JSON report"
+    match read_argus_output(ran.stdout, changed) {
+        .Failure(message) => no_argus_report("argus failed: $message"),
+        .Invalid => no_argus_report(unread),
+        .Report(report) => {
+            if ran.exit_code != 0 && ran.exit_code != ARGUS_BLOCKED { return no_argus_report(unread) }
+            if !is_same_directory(report.root, input.root) { return no_argus_report("its project root ${report.root} is not the root of this repository") }
+            .Ok(report.clone())
+        },
+    }
+}
+
+priv fn no_argus_report(why: str) -> Result<ArgusReport, ArgusUnusable> {
+    .Err(ArgusUnusable { why: why.clone() })
+}
+
+/// `unavailable`: the review goes on without argus and says why, unless a person asked for argus.
+priv fn without_argus(input: ArgusQuestion, why: str) -> ArgusEvidence fails { clikit.Fault } {
+    let request = input.request
+    if !request.explicit && !request.verdicts_explicit { return ArgusEvidence { mode: request.argus.mode, used: false, warnings: ["argus gave no evidence: $why"] } }
+    let flag = if request.verdicts_explicit { "--argus-verdicts" } else { "--argus" }
+    fail clikit.fault(
+        "ArgusUnavailable",
+        "argus was requested with $flag, but $why",
+        "Fix review.argus in .ari/config.json, run the argus command yourself to see why it fails, or leave out $flag to review without it",
+    )
+}
+
+/// The files that argus is asked about by name.
+priv struct AskedFiles {
+    files: Vec<str> = []
+    warnings: Vec<str> = []
+}
+
+/// `limitedFiles`: the first of `changed`. A name with a line break cannot stand in the list for argus.
+priv fn asked_files(changed: [str]) -> AskedFiles {
+    let usable = changed.to_vec().filter({ file => !file.contains("\n") })
+    let count = std.num.min(usable.len(), MOST_ONLY_FILES)
+    let out = AskedFiles { files: usable.slice(0, count) }
+    let left = usable.len() - count
+    if left > 0 { out.warnings.push("argus was asked about the first $count changed files; $left more were left out") }
+    out
+}
+
+/// `escapeGlob`: a glob that matches `path` only.
+priv fn escaped_glob(path: str) -> str {
+    let out = path.clone()
+    for own in GLOB_CHARACTERS { out = out.replace(own, "\\$own") }
+    out
+}
+
+/// `sameDirectory`: whether both paths lead to one directory; without an answer of the system, whether
+/// they are the same text.
+priv fn is_same_directory(left: str, right: str) -> bool needs { std.sys.Fs } {
+    match (try real_path(left), try real_path(right)) {
+        (.Ok(a), .Ok(b)) => a == b,
+        _ => left == right,
+    }
+}

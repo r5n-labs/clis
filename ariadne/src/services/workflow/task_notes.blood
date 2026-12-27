@@ -1,0 +1,141 @@
+namespace ariadne
+
+/// A question to a person and what the person answered. Without `asked_at` nobody had asked, and without
+/// `answered_at` the question is open.
+@derive(std.Eq, std.Show)
+priv struct TaskAnswer {
+    question: Option<str> = .None
+    asked_at: Option<str> = .None
+    answer: Option<str> = .None
+    answered_at: Option<str> = .None
+}
+
+/// A task in the list of the notes. The numbers of its notes and of the entries that it used stand in its record.
+priv struct TaskNotesRow {
+    task: Task
+    /// The time of the last event or note, empty when there is none.
+    latest: str
+    answers: u64
+    /// How many entries of the knowledge come from the task.
+    entries: u64
+}
+
+/// The task that something happened to last stands first.
+priv struct TaskNotesListing {
+    tasks: Vec<TaskNotesRow>
+    invalid: Vec<InvalidTask>
+}
+
+/// Everything that the task `task` left behind. Its notes, whose place is their number, and the entries that
+/// it used stand in its record.
+priv struct TaskNotes {
+    task: Task
+    answers: Vec<TaskAnswer>
+    /// The entries that come from the task, archived and local ones too.
+    entries: Vec<KnowledgeEntry>
+    snapshots: Vec<SnapshotEntry>
+}
+
+/// `taskNotesListing`.
+priv fn task_notes_listing(root: str) -> TaskNotesListing needs { Programs } fails { clikit.Fault } {
+    let listing = tasks_matching(root, TaskFilter {})?
+    let entries = every_entry(root)?
+    let rows: Vec<TaskNotesRow> = []
+    for task in listing.tasks {
+        rows.push(TaskNotesRow { task: task.clone(), latest: latest_activity(task.record), answers: task_answers(task.record).len(), entries: entries_from(entries, task.contract.id).len() })
+    }
+    rows.sort_by({ a, b =>
+        let order = utf16_cmp(b.latest, a.latest)
+        if order is .Equal { utf16_cmp(a.task.contract.id, b.task.contract.id) } else { order }
+    })
+    TaskNotesListing { tasks: rows, invalid: listing.invalid.clone() }
+}
+
+/// `taskNotes`: the notes of the task `id`, whatever its status.
+priv fn task_notes(root: str, id: str) -> TaskNotes needs { Programs } fails { clikit.Fault } {
+    let task = read_task(root, id, read_ari_config(root)?)?.task.clone()
+    let entries = entries_from(every_entry(root)?, task.contract.id)
+    let snapshots = list_snapshots(root, .Some(task.contract.id.clone()))?.entries.clone()
+    TaskNotes { answers: task_answers(task.record), task, entries, snapshots }
+}
+
+/// `answersOf`: an answer belongs to the last question that is still open.
+priv fn task_answers(record: TaskRecord) -> Vec<TaskAnswer> {
+    let out: Vec<TaskAnswer> = []
+    for event in record.history {
+        if event.type_ is .Blocked {
+            out.push(TaskAnswer { question: event.detail.clone(), asked_at: .Some(event.at.clone()) })
+            continue
+        }
+        if !(event.type_ is .Resolved) { continue }
+        let open: Option<u64> = .None
+        for i in 0..out.len() { if out[i].asked_at.is_some() && out[i].answered_at.is_none() { open = .Some(i) } }
+        let .Some(at) = open else {
+            out.push(TaskAnswer { answer: event.detail.clone(), answered_at: .Some(event.at.clone()) })
+            continue
+        }
+        out[at].answer = event.detail.clone()
+        out[at].answered_at = .Some(event.at.clone())
+    }
+    out
+}
+
+priv fn latest_activity(record: TaskRecord) -> str {
+    let latest = ""
+    for event in record.history { if utf16_cmp(event.at, latest) is .Greater { latest = event.at.clone() } }
+    for note in record.notes { if utf16_cmp(note.at, latest) is .Greater { latest = note.at.clone() } }
+    latest
+}
+
+priv fn every_entry(root: str) -> Vec<KnowledgeEntry> needs { Programs } fails { clikit.Fault } {
+    list_entries(root, local_directory(root)?, ListOptions { all: true })?
+}
+
+priv fn entries_from(entries: [KnowledgeEntry], task: str) -> Vec<KnowledgeEntry> {
+    entries.to_vec().filter({ entry => entry.sources.contains(task) })
+}
+
+/// The document of `ari memory --notes`.
+priv fn task_notes_listing_json(listing: TaskNotesListing) -> std.json.Value {
+    let (invalid, tasks): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+    for one in listing.invalid { invalid.push(invalid_task_json(one)) }
+    for row in listing.tasks {
+        let contract = row.task.contract
+        let record = row.task.record
+        tasks.push(js_object([
+            ("answers", count_json(row.answers)), ("entries", count_json(row.entries)), ("id", clikit.str_json(contract.id)), ("latest", clikit.str_json(row.latest)),
+            ("notes", count_json(record.notes.len())), ("pack", clikit.str_json(contract.pack)), ("status", clikit.str_json(name_of(TASK_STATUSES, record.status))),
+            ("title", clikit.str_json(contract.title)), ("unpromoted", count_json(unpromoted_notes(record))), ("used", count_json(record.knowledge_used.len())),
+        ]))
+    }
+    js_object([("invalid", js_list(invalid)), ("tasks", js_list(tasks))])
+}
+
+/// How many notes of `record` are no entry of the knowledge yet.
+priv fn unpromoted_notes(record: TaskRecord) -> u64 {
+    record.notes.clone().filter({ note => !note.promoted }).len()
+}
+
+/// The document of `ari memory --notes <task>`.
+priv fn task_notes_json(own: TaskNotes) -> std.json.Value {
+    let contract = own.task.contract
+    let record = own.task.record
+    let (answers, entries): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+    let (notes, snapshots): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+    for one in own.answers {
+        answers.push(js_object([
+            ("answer", clikit.opt_json(one.answer)), ("answeredAt", clikit.opt_json(one.answered_at)), ("askedAt", clikit.opt_json(one.asked_at)), ("question", clikit.opt_json(one.question)),
+        ]))
+    }
+    for entry in own.entries { entries.push(entry_json(entry)) }
+    for i in 0..record.notes.len() {
+        let note = record.notes[i]
+        notes.push(js_object([("at", clikit.str_json(note.at)), ("index", count_json(i)), ("promoted", .Bool(note.promoted)), ("text", clikit.str_json(note.text))]))
+    }
+    for entry in own.snapshots { snapshots.push(snapshot_row_json(entry)) }
+    let task = js_object([
+        ("id", clikit.str_json(contract.id)), ("pack", clikit.str_json(contract.pack)), ("scope", texts_json(contract.scope)), ("status", clikit.str_json(name_of(TASK_STATUSES, record.status))),
+        ("title", clikit.str_json(contract.title)),
+    ])
+    js_object([("answers", js_list(answers)), ("entries", js_list(entries)), ("notes", js_list(notes)), ("snapshots", js_list(snapshots)), ("task", task), ("used", texts_json(record.knowledge_used))])
+}
