@@ -1,0 +1,92 @@
+namespace ariadne
+
+priv const STATE_RULE: str = "- Read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change files with your editor tool: the shell hook stops a command that can write and names ari's own files under .ari/."
+/// What stands in the place of `STATE_RULE` where only the hook of the user runs.
+priv const USER_STATE_RULES: [str; 2] = [
+    "- Read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change ari's files only as the stage asks.",
+    "- No ari project hook guards this session: nothing stops a command or an edit, so keep to these rules yourself.",
+]
+priv const PEOPLE_RULE: str = "- Only people decide: never run 'ari approve' or 'ari memory --restore'."
+/// What stands in the place of `PEOPLE_RULE` where a person lets agents start the approval dialog.
+priv const DIALOG_RULE: str = "- Only people decide, but on this machine you may open their confirmation: show the person the decision in your reply, run exactly 'ari approve --accept <code>' ('ari approve' lists the codes) and wait for their touch. Never run another form of 'ari approve', or 'ari memory --restore'."
+
+priv const SESSION_RULES: [str; 6] = [
+    "Rules:",
+    "- Change only files inside the active task's scope.",
+    STATE_RULE,
+    "- Run 'ari check' before 'ari done', and fix what it reports.",
+    PEOPLE_RULE,
+    "- When you are stuck, run 'ari task <id> --block \"<question>\"'. File the answer that you suggest, or the reason for a changed contract, with 'ari propose', tell the person the one command that it prints, and stop.",
+]
+priv const UNATTENDED_SESSION_RULES: [str; 7] = [
+    "Rules:",
+    "- This run is unattended: no person reads this session or answers questions in it.",
+    "- Work only on the active task, inside its scope. Under .ari/, edit only the task's design, and its contract only when the stage asks for it.",
+    STATE_RULE,
+    "- When the stage's work is complete, stop: ari runs 'ari done' itself and sends you any failures.",
+    "- When you need a person, run 'ari task <id> --block \"<question>\"', file the answer that you suggest, or the reason for a changed contract, with 'ari propose', put the one command that it prints into your final message for the person, and stop.",
+    "- Only people decide: never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.",
+]
+priv const SESSION_MEMORY: [str; 5] = [
+    "Memory:",
+    "- Before you design or decide, run 'ari memory --search <words>'.",
+    "- Record what you learn with 'ari note \"<text>\"'; add '--global --kind <fact|decision|constraint|pattern|gotcha>' for what outlives the task.",
+    "- Run 'ari memory --snapshot --reason \"<why>\"' before a risky change and before you ask a person to approve a design; after a reset, 'ari memory --snapshots' and 'ari memory --snapshots <id>' print the saved plan.",
+    "- Never put tokens or credentials into a note, and put private host names and personal data only into 'ari note --local \"<text>\"', which stays in this clone: .ari/tasks/ and .ari/knowledge/ are committed, and the sleep pass can promote notes into knowledge.",
+]
+
+priv const MISSING_STATE: str = "ari's hooks are installed here but .ari/ is missing; run 'ari doctor'."
+priv const UNTRUSTED_LINE: str = "Setup: this repository's .ari/config.json names commands that no person has trusted on this machine, so ari shows only its fixed rules here; do not run those commands, and leave the decision to trust them to a person who has read the file."
+priv const USER_FAULT_LINE: str = "Setup: ari cannot read this repository's Ariadne state, so it shows only its fixed rules here; ask a person to run 'ari doctor'."
+
+/// What stands between the first part of a session start and the rest: the action, the setup and the import.
+priv struct SessionParts {
+    first: Option<str> = .None
+    action: Option<str> = .None
+    setup: Vec<str> = []
+    imports: Vec<str> = []
+}
+
+/// `sessionRules`: the rules for a session with the hooks of a project or, for `.User`, with those of the user
+/// alone.
+priv fn session_rules(scope: InstallScope) -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
+    let attended = !inside_run()
+    let rules: Vec<str> = if attended { SESSION_RULES.to_vec() } else { UNATTENDED_SESSION_RULES.to_vec() }
+    let may_ask = attended && agents_may_start()?
+    let out: Vec<str> = []
+    for rule in rules {
+        if rule == STATE_RULE && scope is .User { out.append_move(USER_STATE_RULES.to_vec()) } else if rule == PEOPLE_RULE && may_ask { out.push(DIALOG_RULE.clone()) } else { out.push(rule.clone()) }
+    }
+    out
+}
+
+/// `withFixedParts`: `parts` with the rules and the lines about the memory.
+priv fn with_fixed_parts(parts: SessionParts, scope: InstallScope) -> str needs { UserPlaces } fails { clikit.Fault } {
+    let lines: Vec<str> = []
+    if parts.action is .Some(action) { lines.push(action.clone()) }
+    lines.append_move(parts.setup.clone())
+    lines.append_move(session_rules(scope)?)
+    lines.append_move(SESSION_MEMORY.to_vec())
+    lines.append_move(parts.imports.clone())
+    let fixed = std.text.join(lines, "\n")
+    if parts.first is .Some(first) && !is_js_blank(first) { "$first$BLOCK_SEPARATOR$fixed" } else { fixed }
+}
+
+/// `fixedText`: `line` and the rules, for a session of the hook of the user that must not see more.
+priv fn fixed_session_text(line: str) -> str needs { UserPlaces } fails { clikit.Fault } {
+    let lines: Vec<str> = [line.clone()]
+    lines.append_move(session_rules(.User)?)
+    std.text.join(lines, "\n")
+}
+
+/// `faultText`: what an agent reads when ari cannot read the project because of `fault`.
+priv fn session_fault_text(fault: str, scope: InstallScope) -> str needs { UserPlaces } fails { clikit.Fault } {
+    if scope is .User { return fixed_session_text(USER_FAULT_LINE)? }
+    with_fixed_parts(SessionParts { action: .Some("ari cannot read this repository's Ariadne state: $fault. Run 'ari doctor'.") }, scope)?
+}
+
+/// `missingStateText`: what an agent reads when the hooks of ari are there but the project is not.
+priv fn missing_state_text(scope: InstallScope) -> str needs { UserPlaces } fails { clikit.Fault } {
+    if scope is .User { return fixed_session_text(USER_FAULT_LINE)? }
+    with_fixed_parts(SessionParts { action: .Some(MISSING_STATE.clone()) }, scope)?
+}

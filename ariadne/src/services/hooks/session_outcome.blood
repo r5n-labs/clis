@@ -1,0 +1,43 @@
+namespace ariadne
+
+/// `SessionOutcome`: what ari answers when a session starts.
+priv struct SessionOutcome {
+    outcome: HookOutcome
+    /// What the person reads beside it.
+    notice: Option<SetupNotice> = .None
+}
+
+/// `sessionOutcome`: the start of a session of `agent` in the directory of `input`. Where ari cannot read the project
+/// it says so to the agent, but only where ari is installed.
+priv fn session_outcome(input: HookInput, agent: HookAgent, scope: InstallScope) -> SessionOutcome needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let finder = ProjectFinder {}
+    let place = known_place(mut finder.known, input.cwd)
+    let found = try project_at(mut finder, input.cwd)
+    let at: Option<u64> = match found {
+        .Ok(at) => at,
+        .Err(f) => {
+            if is_interruption(f) { fail f }
+            if !is_ari_installed_at(place, agent)? { return SessionOutcome { outcome: HookOutcome { decision: .Allow } } }
+            return session_fault(if is_exit(f) { fault_text(f) } else { f.message }, scope)?
+        },
+    }
+    let .Some(own) = at else {
+        if !has_hooks_at(place, agent) { return SessionOutcome { outcome: HookOutcome { decision: .Allow } } }
+        return SessionOutcome { outcome: HookOutcome { decision: .Context { text: missing_state_text(scope)? } } }
+    }
+    let .Some(workspace) = finder.projects[own].workspace else { return session_fault(finder.projects[own].fault ?? "", scope)? }
+    let warnings: Vec<str> = []
+    let start = session_start(workspace, agent, mut warnings, scope)?
+    SessionOutcome { outcome: HookOutcome { decision: .Context { text: start.text }, warning: joined_warnings(warnings) }, notice: start.notice }
+}
+
+/// `stateFault`.
+priv fn session_fault(fault: str, scope: InstallScope) -> SessionOutcome needs { UserPlaces } fails { clikit.Fault } {
+    let warning = "ari left the context and the next action out of the session start ($fault)"
+    SessionOutcome { outcome: HookOutcome { decision: .Context { text: session_fault_text(fault, scope)? }, warning: .Some(warning) } }
+}
+
+/// `warnings` on one line, or `.None` when there are none.
+priv fn joined_warnings(warnings: [str]) -> Option<str> {
+    if warnings.is_empty() { .None } else { .Some(std.text.join(warnings.to_vec(), "; ")) }
+}

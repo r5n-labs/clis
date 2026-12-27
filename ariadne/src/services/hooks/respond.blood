@@ -1,0 +1,106 @@
+namespace ariadne
+
+/// `HookResponse`: what `ari hook` prints for the agent and for the person who looks for a mistake.
+@derive(std.Eq, std.Show)
+priv struct HookResponse {
+    stdout: str
+    warning: Option<str> = .None
+}
+
+/// How long ari may take to decide before an edit or a command. Agents wait 30 seconds for a hook, and some let the
+/// action pass after that.
+priv const DECISION_LIMIT_NS: u64 = 20_000_000_000
+/// How deep ari reads a payload. What it asks for lies above that, and deeper answers of tools are left out.
+priv const PAYLOAD_LEVELS: u64 = 8
+
+/// `respondToHook`: the answer for the event `name` of the agent `agent`, whose payload is `input`. `cwd` is the
+/// working directory of ari. A failure denies an edit and a command, and lets everything else go on with a warning.
+priv fn respond_to_hook(agent: str, name: str, input: str, cwd: str) -> HookResponse needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    let adapter = hook_adapter(agent)?
+    let event = required_event(adapter, name)?
+    match (try answer_hook(adapter.agent, event, input, cwd)) {
+        .Ok(response) => response,
+        .Err(f) => {
+            if is_interruption(f) { fail f }
+            if !is_permission_event(event) {
+                return HookResponse { stdout: render_decision(adapter.agent, event, .Allow), warning: .Some("ari hook $name could not finish, so it allows: ${f.message}") }
+            }
+            let reason = "ari could not check this $name event: ${f.message}"
+            HookResponse { stdout: render_decision(adapter.agent, event, .Deny { reason: reason.clone() }), warning: .Some(reason) }
+        },
+    }
+}
+
+/// `requireEvent`: the event `name`, which the hooks of `adapter` have to handle.
+priv fn required_event(adapter: HookAdapter, name: str) -> HookEvent fails { clikit.Fault } {
+    let names: Vec<str> = []
+    let Option.Some(event) = hook_event_named(name) else {
+        for (known, _) in HOOK_EVENTS { names.push(known.clone()) }
+        fail clikit.usage_error("Unknown hook event \"$name\"", "Choose one of: ${std.text.join(names, ", ")}")
+    }
+    let handled = implemented_events(adapter)
+    if handled.contains(event) { return event }
+    for own in handled { names.push(name_of(HOOK_EVENTS, own)) }
+    fail clikit.usage_error("${adapter.label} has no ari adapter for \"$name\"", "Its adapter handles: ${std.text.join(names, ", ")}")
+}
+
+priv fn answer_hook(agent: HookAgent, event: HookEvent, input: str, cwd: str) -> HookResponse needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    let payload = hook_payload(input)?
+    if event is .SessionStart && is_user_scope() { return user_session_start(agent, payload, cwd)? }
+    let given = placed_input(hook_input(agent, event, payload, cwd)?)?
+    let told = if event is .SessionStart { session_outcome(given, agent, .Project)? } else { SessionOutcome { outcome: evaluate_hook(given)? } }
+    HookResponse { stdout: render_outcome(agent, event, told, payload)?, warning: told.outcome.warning.clone() }
+}
+
+/// `userSessionStart`: the answer of the hook of the user, which stands back where the agent runs those of the project.
+priv fn user_session_start(agent: HookAgent, payload: std.json.Value, cwd: str) -> HookResponse needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    let host = user_host(agent, payload)
+    let given = placed_input(hook_input(host, .SessionStart, payload, cwd)?)?
+    mark_seen(host, given.cwd)?
+    match user_answer(host, given.cwd)? {
+        .Unsure => HookResponse { stdout: render_aside_notice(host, given.cwd, payload)? },
+        .Aside => HookResponse { stdout: render_decision(host, .SessionStart, .Allow) },
+        .Answer => {
+            let told = session_outcome(given, host, .User)?
+            HookResponse { stdout: render_outcome(host, .SessionStart, told, payload)?, warning: told.outcome.warning.clone() }
+        },
+    }
+}
+
+/// `parsePayload`: the object that the agent wrote to the standard input, or an empty one when it wrote nothing.
+priv fn hook_payload(input: str) -> std.json.Value fails { clikit.Fault } {
+    if is_js_blank(input) { return js_object([]) }
+    let read = try std.json.Doc.parse_with(input, std.json.ParseOptions { max_depth: DEEP_JSON_LEVELS })
+    if read is .Ok(doc) && doc.root().is_object() { return js_value(shallow_value(doc.root(), PAYLOAD_LEVELS)) }
+    fail exit_fault("The hook payload on stdin is not a JSON object", "Agents call 'ari hook' with a JSON object")
+}
+
+/// The value at `node` with `null` for every list and every object below `levels` of them.
+priv fn shallow_value(node: std.json.DocNode, levels: u64) -> std.json.Value {
+    if node.is_array() {
+        if levels == 0 { return .Null }
+        let items: Vec<std.json.Value> = []
+        let at = node.elems()
+        while at.next(node) is .Some(item) { items.push(shallow_value(item, levels - 1)) }
+        return js_list(items)
+    }
+    if !node.is_object() { return node.to_value() }
+    if levels == 0 { return .Null }
+    let out = std.json.object()
+    let at = node.fields()
+    while at.next(node) is .Some(member) { out.push(member.key_str(), shallow_value(member.value, levels - 1)) }
+    out.finish()
+}
+
+/// `input` with an absolute working directory: Node resolves one that an agent gives relative to ari.
+priv fn placed_input(move input: HookInput) -> HookInput needs { clikit.Sys } fails { clikit.Fault } {
+    input.cwd = from_here(input.cwd)?
+    input
+}
+
+/// The absolute path of `path`, which may be relative to the working directory of ari. Its links stand as they are.
+priv fn from_here(path: str) -> str needs { clikit.Sys } fails { clikit.Fault } {
+    if path.starts_with(SEPARATOR) { return path.clone() }
+    let here = clikit.Sys.cwd() catch { e => fail file_fault("getcwd", "", e) }
+    "$here$SEPARATOR$path"
+}

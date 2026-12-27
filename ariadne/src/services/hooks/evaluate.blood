@@ -1,0 +1,153 @@
+namespace ariadne
+
+/// Where ari remembers for which files it has stopped the end of a session, in the state of a working tree.
+priv const STOP_MARKER_FILE: str = "stop.json"
+/// The most of a command that the journal keeps, in UTF-16 units.
+priv const JOURNAL_COMMAND_UNITS: u64 = 500
+priv const NO_PATH_REASON: str = "ari found no file path in the hook payload; retry the edit with your editor tool and a literal file path"
+priv const NO_COMMAND_REASON: str = "ari found no command in the hook payload; retry the command"
+
+/// `evaluateHook`: the answer for `input`, which is no start of a session. What ari cannot read after an action
+/// only gives a warning.
+priv fn evaluate_hook(input: HookInput) -> HookOutcome needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    if is_permission_event(input.event) { return decide_in_time(input, DECISION_LIMIT_NS)? }
+    let finder = ProjectFinder {}
+    let .Some(at) = project_at(mut finder, input.cwd)? else { return HookOutcome { decision: .Allow } }
+    let .Some(workspace) = finder.projects[at].workspace else { return skipped_event(input.event, finder.projects[at].fault ?? "") }
+    let warnings: Vec<str> = []
+    match (try react(input, workspace, mut warnings)) {
+        .Ok(decision) => HookOutcome { decision, warning: joined_warnings(warnings) },
+        .Err(f) => {
+            if !is_exit(f) { fail f }
+            skipped_event(input.event, fault_text(f))
+        },
+    }
+}
+
+/// `skipped`.
+priv fn skipped_event(event: HookEvent, fault: str) -> HookOutcome {
+    HookOutcome { decision: .Allow, warning: .Some("ari hook skipped ${name_of(HOOK_EVENTS, event)}: $fault") }
+}
+
+/// `inTime`: the decision about `input`, or a refusal when it takes longer than `limit_ns`. The commands of git that
+/// run then are ended.
+priv fn decide_in_time(input: HookInput, limit_ns: u64) -> HookOutcome needs { UserPlaces, Interrupts } fails { clikit.Fault } {
+    let deadline = std.sys.Clock.now() + limit_ns
+    let decided = provide { Interrupts.Until(deadline) } { try permission_decision(input) }
+    match decided {
+        .Ok(decision) => HookOutcome { decision },
+        .Err(f) => {
+            if f.tag != LATE_TAG { fail f }
+            let what = if input.event is .BeforeEdit { "edit" } else { "command" }
+            HookOutcome { decision: .Deny { reason: "ari could not check this in time; retry the $what" }, expired: true, warning: .Some("ari hook ran out of time") }
+        },
+    }
+}
+
+/// `permissionDecision`: whether the agent may do what `input` says. A payload without a path or a command is
+/// refused in a project.
+priv fn permission_decision(input: HookInput) -> HookDecision needs { UserPlaces, Interrupts } fails { clikit.Fault } {
+    let finder = ProjectFinder {}
+    let home = project_at(mut finder, input.cwd)?
+    if input.event is .BeforeShell {
+        if input.command is .Some(command) { return shell_decision(mut finder, command, input.cwd)? }
+        return if home.is_none() { .Allow } else { .Deny { reason: NO_COMMAND_REASON.clone() } }
+    }
+    if input.paths.is_empty() { return if home.is_none() { .Allow } else { .Deny { reason: NO_PATH_REASON.clone() } } }
+    let problems: Vec<str> = []
+    for path in input.paths {
+        if edit_problem(mut finder, resolve_path(input.cwd, path))? is .Some(problem) { problems.push(problem.clone()) }
+    }
+    if problems.is_empty() { .Allow } else { .Deny { reason: std.text.join(problems, "; ") } }
+}
+
+/// `decide`: what ari does after a tool ran, at a stop and before a compaction.
+priv fn react(input: HookInput, workspace: ActiveWorkspace, mut warnings: Vec<str>) -> HookDecision needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    match input.event {
+        .BeforeEdit | .BeforeShell | .SessionStart => {},
+        .AfterTool => note_tool(input, workspace)?,
+        .Stop => {
+            let decision = stop_decision(workspace, mut warnings)?
+            if decision is .Allow && workspace.config.knowledge.sleep_on_stop {
+                sleep_from_hook(workspace.root, mut warnings, "at stop", "Run 'ari memory --sleep' to see the failure, or set knowledge.sleepOnStop to false")?
+            }
+            return decision
+        },
+        .PreCompact => {
+            if workspace.task is .Some(task) {
+                let kept = snapshot_automatically(workspace.root, task.contract.id, .PreCompact)?
+                if kept.warning is .Some(warning) { warnings.push(warning.clone()) }
+            }
+            note_event(workspace, .Compact, Map.new())?
+            sleep_from_hook(workspace.root, mut warnings, "before compaction", "Run 'ari memory --sleep' to see the failure")?
+        },
+    }
+    .Allow
+}
+
+/// `toolEvent`: writes into the journal of the active task what the agent changed or ran.
+priv fn note_tool(input: HookInput, workspace: ActiveWorkspace) needs { Store } fails { clikit.Fault } {
+    if workspace.task.is_none() { return }
+    let known = KnownPlaces {}
+    let root = known_place(mut known, workspace.root)
+    let paths: Vec<str> = []
+    for path in input.paths { if inside(root, known_place(mut known, resolve_path(input.cwd, path))) is .Some(own) { paths.push(own.clone()) } }
+    let detail: Map<str, JournalDetail> = Map.new()
+    if !paths.is_empty() {
+        detail.insert("paths", .Texts(paths))
+        return note_event(workspace, .Edit, detail)?
+    }
+    if input.command is .Some(command) {
+        detail.insert("command", .Text(utf16_prefix(command, JOURNAL_COMMAND_UNITS).to_owned()))
+        return note_event(workspace, .Shell, detail)?
+    }
+    if input.tool is .Some(tool) { detail.insert("tool", .Text(tool.clone())) }
+    note_event(workspace, .Tool, detail)?
+}
+
+/// `stopDecision`: stops an agent once for the same files when it leaves changes that no gate has passed.
+priv fn stop_decision(workspace: ActiveWorkspace, mut warnings: Vec<str>) -> HookDecision needs { Store } fails { clikit.Fault } {
+    let .Some(task) = workspace.task else { return .Allow }
+    if !(task.record.status is .Active) || inside_run() { return .Allow }
+    let id = task.contract.id
+    let tree = tree_hash(workspace.root, [RECORD_GLOB])?
+    let evidence = task.record.evidence
+    if !evidence.is_empty() && evidence[evidence.len() - 1].tree_hash == tree { return .Allow }
+    if task.record.last_failure is .Some(failure) && failure.tree_hash == tree && waits_for_person(workspace.root, task)? { return .Allow }
+    let path = join_path(workspace.state, STOP_MARKER_FILE)
+    if read_state(path) is .Some(marker) && string_field(marker, "task") == .Some(id.clone()) && string_field(marker, "tree") == .Some(tree.clone()) { return .Allow }
+    let detail: Map<str, JournalDetail> = Map.new()
+    detail.insert("blocked", .Flag(true))
+    let noted = try note_event(workspace, .Stop, detail)
+    if noted is .Err(f) {
+        if is_interruption(f) { fail f.clone() }
+        warnings.push("ari hook stop could not append to the journal: ${f.message}")
+    }
+    let marker = js_object([("task", clikit.str_json(id)), ("tree", clikit.str_json(tree))])
+    write_through_links(path, std.bytes.of_str("${compact_json(marker)}\n"), .None)?
+    .Block { reason: "Task \"$id\" has changes that no gate has passed yet. Run 'ari check', fix what it reports, then 'ari done'. If you are stuck, run '${block_command(id)}' for a person." }
+}
+
+/// `waits`: whether the stage of `task` waits for a person.
+priv fn waits_for_person(root: str, task: Task) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let stages = resolve_pack(task.contract.pack, list_project_packs(root)?)?.stages
+    task.record.stage < stages.len() && is_waiting(task.record, stages[task.record.stage].name)
+}
+
+/// `sleepFromHook`: runs the sleep pass when it is due. An agent of `ari run` leaves it to the run.
+priv fn sleep_from_hook(root: str, mut warnings: Vec<str>, moment: str, hint: str) needs { Store } fails { clikit.Fault } {
+    if inside_run() { return }
+    match (try sleep_when_pending(root)) {
+        .Ok(report) => if report is .Some(own) { warnings.append_move(own.warnings.clone()) },
+        .Err(f) => {
+            if is_interruption(f) { fail f }
+            fail exit_fault("the sleep pass $moment failed (${f.message})", hint)
+        },
+    }
+}
+
+/// `journal`: writes an event of the active task into its journal.
+priv fn note_event(workspace: ActiveWorkspace, kind: JournalEventType, detail: Map<str, JournalDetail>) needs { std.sys.Fs, FileMode, std.sys.Clock } fails { clikit.Fault } {
+    let .Some(task) = workspace.task else { return }
+    append_journal(workspace.state, JournalEvent { at: iso_now(), type_: kind, task: task.contract.id.clone(), detail: detail.clone() })?
+}
