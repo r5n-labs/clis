@@ -58,6 +58,7 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/hooks/` | the active task of a working tree (`active.blood`), its scope (`scope.blood`), the projects that govern a path (`projects.blood`), the hooks of ari in a settings file (`hook_set.blood`), in those of a project (`install.blood`) and of a user (`user_hooks.blood`), the hooks of git (`git_hooks.blood`), and what an agent may do: which files it may write (`write_policy.blood`), those of ari in its home (`home_guard.blood`), which commands it may run (`shell_policy.blood`, `approve_policy.blood`), and the guarded paths that a command only names (`shell_mentions.blood`); the answer to an event: its frame (`respond.blood`), the decision or what else happens (`evaluate.blood`), what an agent reads when a session starts (`session_start.blood`, `session_outcome.blood`, `session_texts.blood`, `brief.blood`), the notice for the person (`notice.blood`) and the hook of the user (`user_scope.blood`) |
 | `services/settings/` | the settings files of agents, which people write too (`settings_file.blood`), the block of ari in `AGENTS.md` and the first configuration (`agents_md.blood`) |
 | `services/managed/` | files that ari shares with their owner: installing and removing (`managed_file.blood`), the receipts for that (`receipts.blood`), the settings that ari adds beside its hooks (`settings_keys.blood`), dry runs (`file_view.blood`), the base of a project and of a user (`scope_base.blood`) |
+| `services/agents/` | the agents of a repository: what ari knows of each (`presets.blood`), which of them are on the machine (`detect.blood`), adding and removing them (`manage.blood`), and the choice of who works and who reviews (`routing_setup.blood`) |
 | `services/doctor/` | what `ari doctor` finds (`result.blood`), whether Claude Code keeps a memory of its own (`auto_memory.blood`), and the instructions that keep Claude Code from `AGENTS.md` (`instructions.blood`) |
 | `services/install/` | what an installation for a user writes beside the hooks: the skill (`user_skill.blood`), the manifest (`user_manifest.blood`) and the list of directories that ari made (`user_directories.blood`) |
 | `services/legacy/` | what ari 0.7 left behind: its MCP server in the settings of agents (`mcp.blood`, `toml_block.blood`) and in the file that Claude Code keeps for itself (`claude_state.blood`), its skills (`skills.blood`), and what of it is there (`detect.blood`) |
@@ -705,6 +706,21 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 - Ask for the trust of a configuration at both places: when a gate is planned, where a missing trust makes it attested, and once more right before its command starts.
 - `.Local` runs before each push and starts no command. `without_commands` takes those gates out and says so.
 - `tell_history`, `tell_people`, `tell_scope`, `tell_command`, `tell_coverage` and `tell_signed` make the histories whose whole reports `assert_same_reports` compares. Add a story to the list of its group; it starts a few hundred programs, and a test has 300 seconds, so a group has several tests with a recording each (`verify-history-<part>`, `verify-run-<part>`) and about a dozen stories. `assert_same_reports` makes a history once and also compares what both versions read in it, for the stories of `tell_history`. A story of `tell_command` may change its checkout, so each version gets a repository of its own. Nothing in a recording may be text of `git` or of a shell: a command of a story that fails prints its own words.
+
+## The agents of a repository
+
+What a person and an installation write below `agents`, `routing` and `review` of `.ari/config.json`. Which program an agent of the configuration starts is in "Agent processes and the ledger".
+
+| TypeScript | Here |
+|------------|------|
+| `AGENT_PRESETS`, `requirePreset`, `requirePresetRole`, `presetRoles(preset)`, `isTaskOnlyPreset(name)`, `taskOnlyPresetError(name, subject)`, `presetEntry(preset, role, model)` | `agent_presets()` and `preset_named(name)`, `require_preset`, `require_preset_role`, `preset_roles(preset)`, `is_task_only_preset(name)`, `task_only_preset_fault(name, subject)`, `preset_entry(preset, role, model)` |
+| `detectBinary(binaries)`, and several of them with `Promise.all` | `detect_binary(binaries)`, and `detect_binaries(lists)`, which asks all programs at the same time |
+| `addAgent(root, options)`, `removeAgent(root, name)`, `listAgents(root)`, `describeRef(ref)` | `add_agent(root, NewAgent { preset, name, role, model })`, `remove_agent(root, name)`, `list_agents(root)`, `describe_ref(ref)` |
+| `routingEdit(text, choice)`, `describeModel(ref)` | `routing_edit(text, RoutingChoice { task, review })` gives `RoutingEdit { changes, next }` and writes nothing; `describe_model(ref)` |
+
+- **A configuration that ari would refuse is never written.** `add_agent`, `remove_agent` and `routing_edit` check the next configuration first. They know nothing of trust: a caller that writes for a person does it inside `carry_trust`, as `commands/agents.blood` does, so that trust goes on only where it was before.
+- A program that is asked for its version gets the base variables only, no input, and five seconds. Whatever it started ends with it, also when a signal ends ari.
+- Tests name their stand-ins `ari-stand-in-<name>` and put them on a search path of their own. Never look for the program of a real agent in a test.
 
 ## Agents, the active task and its scope
 

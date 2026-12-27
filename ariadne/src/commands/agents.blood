@@ -1,0 +1,84 @@
+namespace ariadne
+
+/// What help says about the group `ari agents`.
+priv const AGENTS_DESCRIPTION: str = "Configure the agents that 'ari run' and 'ari review' start"
+
+/// The options of `ari agents add`, as the command line gives them.
+priv struct AddAgentFlags {
+    model: Option<str> = .None
+    name: Option<str> = .None
+    role: Option<str> = .None
+}
+
+/// `ari agents list`, `ari agents add` and `ari agents remove`, each with its whole path as its name.
+priv fn agents_commands() -> Vec<clikit.CommandDoc> {
+    [
+        clikit.CommandDoc {
+            name: "agents list",
+            description: "List the configured agents, their roles and the routing; environment values are never shown",
+            examples: ["ari agents list --json"],
+        },
+        clikit.CommandDoc {
+            name: "agents add",
+            description: "Add an agent from a preset with least-privilege, non-interactive flags to .ari/config.json",
+            options: [
+                clikit.OptionDoc { flag: "--model", value: "value", description: "Model the agent uses unless the routing or --model says otherwise" },
+                clikit.OptionDoc { flag: "--name", value: "value", description: "Name in config.agents (default: the preset's name)" },
+                clikit.OptionDoc { flag: "--role", value: "value", description: "What the agent does: ${preset_role_names()} (default: task)" },
+            ],
+            positionals: [clikit.PositionalDoc { name: "preset", required: true, description: "Preset: ${preset_names()}" }],
+            examples: ["ari agents add claude", "ari agents add codex --name codex-review --role review --model gpt-5.5", "ari agents add gemini --role both"],
+        },
+        clikit.CommandDoc {
+            name: "agents remove",
+            description: "Remove an agent from .ari/config.json unless the routing or the review gate still names it",
+            positionals: [clikit.PositionalDoc { name: "name", required: true, description: "Agent name in config.agents" }],
+            examples: ["ari agents remove codex-review"],
+        },
+    ]
+}
+
+/// `ari agents list`.
+priv fn run_agents_list() -> clikit.Outcome needs { UserPlaces } fails { clikit.Fault } {
+    let listing = list_agents(project_root()?)?
+    clikit.Outcome { doc: agent_listing_json(listing), text: render_agent_listing(listing) }
+}
+
+/// `ari agents add`: adds the agent of `preset`. The trust of a person stays when it held before.
+priv fn run_agents_add(preset: str, flags: AddAgentFlags) -> clikit.Outcome needs { TrustStore } fails { clikit.Fault } {
+    let root = project_root()?
+    let change: AgentChange = carry_trust(root) { =>
+        let model = model_option(flags.model, "--model")?
+        let name = optional_text(flags.name, "--name")?
+        add_agent(root, NewAgent { preset: preset.clone(), name, model, role: require_preset_role(flags.role)? })?
+    }?
+    agent_change_outcome(change)
+}
+
+/// `ari agents remove`: removes the agent `name`. The trust of a person stays when it held before.
+priv fn run_agents_remove(name: str) -> clikit.Outcome needs { TrustStore } fails { clikit.Fault } {
+    let root = project_root()?
+    let change: AgentChange = carry_trust(root) { => remove_agent(root, name)? }?
+    agent_change_outcome(change)
+}
+
+/// `renderChange` with its document.
+priv fn agent_change_outcome(change: AgentChange) -> clikit.Outcome {
+    clikit.Outcome { doc: agent_change_json(change), text: "Agent \"${change.name}\" ${name_of(INSTALL_ACTIONS, change.action)} in .ari/config.json" }
+}
+
+/// `renderListing`.
+priv fn render_agent_listing(listing: AgentListing) -> str {
+    let lines: Vec<str> = []
+    for (name, agent) in listing.agents {
+        let model = if agent.model is .Some(own) { ", model $own" } else { "" }
+        let environment = if agent.inherit_env == .Some(true) { ", inherits the whole environment" } else { "" }
+        lines.push("$name  ${roles_text(agent_roles(agent), "+")}$model$environment: ${std.text.join(agent.command, " ")}")
+    }
+    if lines.is_empty() { lines.push("No agents are configured; run 'ari agents add <preset>'") }
+    let routing = listing.routing
+    lines.push("routing default: ${describe_ref(routing.default)}")
+    for i in 0..routing.stages.len() { lines.push("  stage ${routing.stages.keys_view()[i]}: ${describe_ref(.Some(routing.stages.values_view()[i].clone()))}") }
+    lines.push("routing review: ${describe_ref(routing.review)}")
+    std.text.join(lines, "\n")
+}

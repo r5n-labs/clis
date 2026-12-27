@@ -1,0 +1,158 @@
+namespace ariadne
+
+priv const RECORDED_AGENT_STEPS: u64 = 60
+priv const LIVE_AGENT_STEPS: u64 = 120
+priv const CONFIG_FILE: str = ".ari/config.json"
+/// Configurations that people write: other layouts, comments, and what ari cannot use.
+priv const PEOPLE_CONFIGS: [str; 9] = [
+    "{\n    \"$$schema\": \"./node_modules/@r5n/ariadne/schema.json\",\n    \"pack\": \"basic\",\n    // ours\n    \"agents\": {},\n    \"requireTask\": false\n}\n",
+    "{\r\n\t\"agents\": { \"mine\": { \"command\": [\"mine\", \"{prompt}\"], \"roles\": [\"task\", \"review\"], \"env\": [\"B\", \"A\"], \"timeoutSeconds\": 1.5 } }, // mine\r\n\t\"routing\": { \"default\": \"mine\", \"stages\": { \"plan\": \"mine:fast\", \"a\": { \"agent\": \"mine\" } }, \"review\": { \"agent\": \"mine\", \"model\": \"deep\" } }\r\n}\r\n",
+    "{\"agents\":{\"z\":{\"command\":[\"z\",\"{prompt}\"],\"inheritEnv\":true,\"model\":\"m\"},\"a-1\":{\"command\":[\"a\",\"{prompt}\"]},\"a1\":{\"command\":[\"a\",\"{prompt}\"]},\"a\":{\"command\":[\"a\",\"{prompt}\"]},\"10\":{\"command\":[\"a\",\"{prompt}\"]},\"9\":{\"command\":[\"a\",\"{prompt}\"]},\"claude\":{\"command\":[\"c\",\"{prompt}\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"claude\"}}",
+    "{ \"agents\": null }",
+    "{\"routing\":{\"default\":\"ghost\"}}",
+    "{ broken",
+    "[]",
+    "{\"run\":{\"setup\":[[\"bun\",\"install\"]]},\"agents\":{\"codex\":{\"roles\":[\"task\"],\"modelFlag\":\"--model\",\"command\":[\"codex\",\"exec\",\"--sandbox\",\"workspace-write\",\"{prompt}\"]}}}\n",
+    "",
+]
+priv const AGENT_NAMES: [str; 11] = ["claude", "codex", "gemini", "opencode", "mine", "z", "a-1", "codex-review", "Codex", "10", " "]
+priv const AGENT_MODELS: [str; 5] = ["opus", "gpt-5.5", "anthropic/claude-sonnet-4-5#high", " ", "two words"]
+/// Command lines about agents, one after the other in a new repository; `~` stands for a blank inside a word.
+priv const AGENT_LINES: [str; 38] = [
+    "agents list", "agents add claude", "agents add claude", "agents add claude --model opus", "agents add claude --name claude-review --role review", "agents add claude --name claude-both --role both --model opus", "agents add codex", "agents add codex --name codex-review --role review --model gpt-5.5",
+    "agents add codex --name codex-both --role both", "agents add gemini --role task", "agents add gemini --name gemini-review --role review", "agents add gemini --name gemini-both --role both", "agents add opencode --model anthropic/claude-sonnet-4-5#high", "agents add opencode --name open-review --role review",
+    "agents add opencode --name open-both --role both", "agents list", "agents add aider", "agents add aider --role admin", "agents add gemini --name x --role admin", "agents add gemini --name x --role ", "agents add gemini --name Gemini", "agents add gemini --name ~", "agents add gemini --name x --model ~", "agents add gemini --name x --model two~words",
+    "agents add gemini --name x --model two~words --role admin", "agents add gemini --name 10", "agents add gemini --name 9", "agents add gemini --name a--b", "agents remove claude", "agents remove claude", "agents remove Not~A~Name", "agents remove 10",
+    "agents remove codex-both", "agents list", "agents add claude --name claude --role both", "agents remove gemini", "agents add gemini --name gemini", "agents list",
+]
+
+/// The part of a command line behind `agents`.
+priv fn run_agents_words(words: [str]) -> clikit.Outcome needs { TrustStore } fails { clikit.Fault } {
+    let name = "agents ${words[0]}"
+    let docs = agents_commands().filter({ doc => doc.name == name })
+    if docs.len() != 1 { fail plain_fault("No command $name") }
+    let (flags, operands) = command_words(docs[0], words[1..])?
+    match words[0] {
+        "list" => run_agents_list()?,
+        "add" => run_agents_add(operands[0], AddAgentFlags { model: flag_text(flags, "model"), name: flag_text(flags, "name"), role: flag_text(flags, "role") })?,
+        _ => run_agents_remove(operands[0])?,
+    }
+}
+
+priv fn config_step(text: str) -> std.json.Value {
+    told(["put", CONFIG_FILE, text.clone()])
+}
+
+/// What the tests of TypeScript check of `ari agents`, and the configurations that people write.
+priv fn agents_story() -> Vec<std.json.Value> fails { clikit.Fault } {
+    let out: Vec<std.json.Value> = [config_step(default_config_text()?)]
+    out.append_move(line_steps(AGENT_LINES, []))
+    for text in PEOPLE_CONFIGS {
+        out.push(config_step(text))
+        out.append_move(line_steps(["agents list", "agents add codex --model gpt-5.5", "agents add codex", "agents add claude --name mine", "agents remove mine", "agents remove claude", "agents remove codex", "agents list"], []))
+    }
+    out.push(told(["remove", CONFIG_FILE]))
+    out.append_move(line_steps(["agents list", "agents remove claude", "agents add claude", "agents list"], []))
+    out.push(told(["remove", ".ari"]))
+    out.append_move(line_steps(["agents list", "agents add claude", "agents remove claude"], []))
+    out
+}
+
+/// Which edits keep the trust of a person: those of ari in a configuration that was trusted, or that ran nothing.
+priv fn trust_in_agents_story() -> Vec<std.json.Value> {
+    let state = step("trustState", [])
+    let grant = step("grantTrust", [])
+    let out: Vec<std.json.Value> = [copied(state), ran(["agents", "add", "claude"]), copied(state), ran(["agents", "add", "claude", "--model", "opus"]), copied(state), ran(["agents", "remove", "claude"]), copied(state)]
+    let by_hand = "{\"agents\":{\"mine\":{\"command\":[\"mine\",\"{prompt}\"]}},\"run\":{\"setup\":[[\"bun\",\"install\"]]}}"
+    out.append_move([config_step(by_hand), copied(state), ran(["agents", "add", "codex"]), copied(state), copied(grant), ran(["agents", "add", "gemini"]), copied(state), ran(["agents", "remove", "mine"]), copied(state)])
+    out.append_move([config_step(by_hand.replace("bun", "npm")), copied(state), ran(["agents", "remove", "mine"]), copied(state), ran(["agents", "list"]), copied(state)])
+    out
+}
+
+/// `count` steps at random about a few agents in the configurations that people write.
+priv fn thrown_agent_steps(seed: u64, count: u64) -> Vec<std.json.Value> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<std.json.Value> = []
+    for _ in 0..count {
+        let name = AGENT_NAMES[g.below(AGENT_NAMES.len)].clone()
+        let words: Vec<str> = match g.below(12) {
+            0 => {
+                out.push(config_step(PEOPLE_CONFIGS[if g.below(4) == 0 { g.below(PEOPLE_CONFIGS.len) } else { g.below(3) }]))
+                continue
+            },
+            1 => ["agents", "list"],
+            2 | 3 | 4 => ["agents", "remove", name],
+            _ => {
+                let line: Vec<str> = ["agents", "add", AGENT_NAMES[g.below(5)].clone()]
+                if g.below(3) > 0 { line.append_move(["--name", name]) }
+                if g.below(2) == 0 { line.append_move(["--role", ["task", "review", "both", "both", "none"][g.below(5)].clone()]) }
+                if g.below(3) == 0 { line.append_move(["--model", AGENT_MODELS[g.below(AGENT_MODELS.len)].clone()]) }
+                line
+            },
+        }
+        if g.below(2) == 0 { words.push(JSON_FLAG.clone()) }
+        out.push(ran(words))
+        if g.below(6) == 0 { out.push(step(["trustState", "trustState", "grantTrust"][g.below(3)], [])) }
+    }
+    out
+}
+
+priv fn compare_agent_stories() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording("agent-commands")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-agents")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    let query = StepQuery { name: "agent-commands", places: [".ari"] }
+    for (title, steps) in [("lines", agents_story()?), ("trust", trust_in_agents_story()), ("thrown", thrown_agent_steps(3, RECORDED_AGENT_STEPS))] { assert_same_command_steps(mut r, title, dir, steps, true, query)? }
+    if is_live(r) {
+        for seed in 10..12 { assert_same_command_steps(mut r, "more-$seed", dir, thrown_agent_steps(seed, live_rounds(LIVE_AGENT_STEPS)), false, query)? }
+    }
+    close_recording(r)?
+}
+
+test "agents: adding, removing and listing answer, write and keep trust as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_agent_stories()? } } }
+}
+
+priv fn compare_agent_homes() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording("agent-homes")?
+    let t = std.r#test.TempDir.with_prefix("ariadne-agents")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let steps: Vec<std.json.Value> = []
+    for (name, place) in [("HOME", "/nowhere"), ("CODEX_HOME", "/nowhere/codex"), ("XDG_CONFIG_HOME", "/nowhere")] { steps.push(ran_with([(name.clone(), place.clone())], ["agents", "add", "claude"])) }
+    assert_same_command_steps(mut r, "homes", real_path(t.path())?, steps, true, StepQuery { name: "agent-commands", places: [".ari"] })?
+    assert r.entries[0].1.split(HOME_REFUSAL).len() == 4
+    close_recording(r)?
+}
+
+test "agents: a home outside the fixture is refused on both sides before a command runs" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_agent_homes()? } } }
+}
+
+test "agents: help tells what it tells in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("agent-documents")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-agents")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let lines: Vec<str> = [AGENTS_DESCRIPTION.clone(), ADVANCED_TIER.clone()]
+        for doc in agents_commands() { lines.push(described(doc)) }
+        assert_same("documents", answer(mut r, "documents", t.path(), "agent-documents", [])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "agents: a name that every object of JavaScript has is no agent until someone defines it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-agents")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = real_path(t.path())?
+        put(std.path.join(root, CONFIG_FILE), "{}\n")?
+        for name in ["constructor", "toString", "__proto__"] {
+            let f = refused(try add_agent(root, NewAgent { preset: "claude", name: .Some(name.clone()) }))
+            assert f.tag == INVALID_CONFIG_TAG && f.message.starts_with("ari cannot add agent \"$name\": ")
+            assert remove_agent(root, name)?.action == .Unchanged
+            assert refused(try routing_edit("{}", routing_choice("claude", .None, name, .None))).message == "No agent named \"$name\" is configured, and ari has no preset of that name"
+        }
+        assert read_file(std.path.join(root, CONFIG_FILE))? == "{}\n"
+    }
+}
