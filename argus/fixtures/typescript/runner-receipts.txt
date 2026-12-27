@@ -1,0 +1,2881 @@
+=== receipts
+null
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+["Exit","Cannot read valid JSON from <dir>/receipts/1/requests/94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e.json",""]
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+["Exit","saved request must be an object",""]
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+["Exit","saved request must be an object",""]
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  },
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+["Exit","saved request must be an object",""]
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+null
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+["Exit","Cannot read valid JSON from <dir>/receipts/6/requests/8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82.json",""]
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+["Exit","Cannot read valid JSON from <dir>/receipts/7/requests/94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e.json",""]
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+null
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+null
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  },
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+null
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+null
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"a","confidence":1,"probabilities":{"a":1,"b":0}},"q1":{"type":"choice","choice":"a","confidence":1,"probabilities":{"a":1,"b":0}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"a","confidence":1,"probabilities":{"a":1,"b":0}},"q1":{"type":"choice","choice":"a","confidence":1,"probabilities":{"a":1,"b":0}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"any text","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"a","confidence":1,"probabilities":{"a":1,"b":0}},"q1":{"type":"choice","choice":"a","confidence":1,"probabilities":{"a":1,"b":0}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"1970-01-01T00:00:00.000Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"a","confidence":1,"probabilities":{"a":1,"b":0}},"q1":{"type":"choice","choice":"a","confidence":1,"probabilities":{"a":1,"b":0}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"1970-01-01T00:00:00.000Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  },
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"a","confidence":1,"probabilities":{"a":1,"b":0}},"q1":{"type":"choice","choice":"a","confidence":1,"probabilities":{"a":1,"b":0}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"1970-01-01T00:00:00.000Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+["Exit","API response must be an object",""]
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+["Exit","Response question IDs do not match the request",""]
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "jev-1.13.0",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+["Exit","Response question IDs do not match the request",""]
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+["Exit","Response question IDs do not match the request",""]
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z"
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{
+  "requestId": "8c782989cc291f1ea46a0b0738b09800abec7676e6b7970102fa5e0ffacd4f82",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  }
+}
+
+{"response":{"model":"żółw","answers":{"q0":{"type":"choice","choice":"a","confidence":1,"probabilities":{"a":1,"b":0}},"q1":{"type":"choice","choice":"a","confidence":1,"probabilities":{"a":1,"b":0}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "pending",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "answered",
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "durationMs": 1234,
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  },
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  }
+}
+
+{"response":{"model":"jev-1.13.0","answers":{"q0":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}},"q1":{"type":"choice","choice":"b","confidence":1,"probabilities":{"a":0,"b":1}}},"usage":{"input_tokens":100,"output_tokens":10}},"startedAt":"2026-01-02T03:04:05.678Z","durationMs":null,"recovered":true}
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": 1234,
+  "recovered": false,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+
+{
+  "requestId": "94e62cf7376558a254dd65766acd6ca8eb2c3307a1f6d1fb3cd11b053003466e",
+  "status": "saved",
+  "model": "jev-1.13.0",
+  "questions": 2,
+  "startedAt": "2026-01-02T03:04:05.678Z",
+  "savedAt": "1970-01-01T00:00:00.000Z",
+  "durationMs": null,
+  "recovered": true,
+  "usage": {
+    "input_tokens": 100,
+    "output_tokens": 10
+  },
+  "payload": {
+    "model": "@cf/cloudflare/clef",
+    "state": {
+      "language": "TypeScript",
+      "path": "0",
+      "source": "żółć\n",
+      "related": []
+    },
+    "questions": {
+      "q0": {
+        "type": "choice",
+        "instructions": "Is it?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "instructions": "And \"this\"?",
+        "criteria": {
+          "a": "A",
+          "b": "B"
+        }
+      }
+    }
+  },
+  "response": {
+    "model": "jev-1.13.0",
+    "answers": {
+      "q0": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      },
+      "q1": {
+        "type": "choice",
+        "choice": "b",
+        "confidence": 1,
+        "probabilities": {
+          "a": 0,
+          "b": 1
+        }
+      }
+    },
+    "usage": {
+      "input_tokens": 100,
+      "output_tokens": 10
+    }
+  }
+}
+

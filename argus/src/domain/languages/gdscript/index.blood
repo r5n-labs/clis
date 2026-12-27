@@ -1,0 +1,139 @@
+namespace argus
+
+/// A method of a class of the index.
+@derive(Copy, Eq, Hash)
+priv struct ScriptMethodPlace {
+    class: u64
+    method: u64
+}
+
+/// A class of a project, `IndexedClass` in gdscript/reference-index.ts: the places of its file, of
+/// its symbols there and of its target.
+///
+/// `same` is the first class with the same owner in the file, itself as a rule. `targets` holds the
+/// targets of the methods by name; `bindings` and `methods` hold the first symbol of each name.
+priv struct IndexedScriptClass {
+    file: u64
+    symbols: u64
+    target: u64
+    same: u64
+    targets: Map<str, Vec<u64>>
+    bindings: Map<str, u64>
+    methods: Map<str, u64>
+}
+
+/// The classes of a project and what its scripts say, `ReferenceIndex` in
+/// gdscript/reference-index.ts. `memo` keeps what selections share.
+priv struct ScriptIndex {
+    runtime: ScriptRuntime
+    symbols: Vec<ScriptSymbols>
+    classes: Vec<IndexedScriptClass>
+    globals: Map<str, Vec<u64>>
+    owners: Map<(u64, str), Vec<u64>>
+    scripts: Map<u64, u64>
+    memo: ScriptMemo
+}
+
+/// The index over the scripts of `files`. `symbols` holds what `parse_script_file` gave beside each
+/// file, by path.
+priv fn script_index(files: SourceFiles, move symbols: Map<str, ScriptSymbols>, move runtime: ScriptRuntime) -> ScriptIndex {
+    let index = ScriptIndex { runtime, symbols: [], classes: [], globals: Map.new(), owners: Map.new(), scripts: Map.new(), memo: script_memo() }
+    for file in 0..files.files.len() {
+        let own = symbols.take_or(files.files[file].path, ScriptSymbols { expressions: [], classes: [] })
+        add_script_classes(mut index, files.files[file], file, own)
+        index.symbols.push(move own)
+    }
+    index
+}
+
+/// Adds the classes that `symbols` holds for the file at the place `file`.
+priv fn add_script_classes(mut index: ScriptIndex, source: SourceFile, file: u64, symbols: ScriptSymbols) {
+    let targets: Map<str, u64> = Map.new()
+    let methods: Map<str, Vec<u64>> = Map.new()
+    for i in 0..source.targets.len() {
+        let owner = source.targets[i].owner.clone()
+        if source.targets[i].group == "classes" && !targets.contains(owner) { targets.insert(owner.clone(), i) }
+        if source.targets[i].group == "methods" { methods.push_entry(move owner, i) }
+    }
+    for i in 0..symbols.classes.len() {
+        let owner = symbols.classes[i].owner.clone()
+        let .Some(target) = targets.lookup(owner) else { continue }
+        let place = index.classes.len()
+        let same = script_class_named(index, file, owner) ?? place
+        let entry = IndexedScriptClass { file, symbols: i, target, same, targets: Map.new(), bindings: Map.new(), methods: Map.new() }
+        for method in methods.get_cloned(owner) ?? [] { entry.targets.push_entry(source.targets[method].name.clone(), method) }
+        for j in 0..symbols.classes[i].bindings.len() { let _ = entry.bindings.ensure(symbols.classes[i].bindings[j].name.clone(), j) }
+        for j in 0..symbols.classes[i].methods.len() { let _ = entry.methods.ensure(symbols.classes[i].methods[j].name.clone(), j) }
+        if symbols.classes[i].global_name is .Some(name) { if !name.is_empty() { index.globals.push_entry(name.clone(), place) } }
+        index.owners.push_entry((file, move owner), place)
+        let _ = index.scripts.ensure(file, place)
+        index.classes.push(move entry)
+    }
+}
+
+/// The symbols of the class at `place`.
+priv fn script_class_at(index: ScriptIndex, place: u64) -> view ScriptClass from { index } {
+    let file = index.classes[place].file
+    let symbols = index.classes[place].symbols
+    index.symbols[file].classes[symbols]
+}
+
+priv fn script_method_at(index: ScriptIndex, place: ScriptMethodPlace) -> view ScriptMethod from { index } {
+    let file = index.classes[place.class].file
+    let symbols = index.classes[place.class].symbols
+    index.symbols[file].classes[symbols].methods[place.method]
+}
+
+/// The expression `number` of the file that holds the class at `class`.
+priv fn script_expression_at(index: ScriptIndex, class: u64, number: u64) -> view ScriptExpression from { index } {
+    index.symbols[index.classes[class].file].expressions[number]
+}
+
+/// The first class that is called `owner` in the file at the place `file`.
+priv fn script_class_named(index: ScriptIndex, file: u64, owner: str) -> Option<u64> {
+    let .Some(places) = index.owners.get_view((file, owner.clone())) else { return .None }
+    .Some(places[0])
+}
+
+/// The class that the script at `path` is.
+priv fn script_class_of(index: ScriptIndex, files: SourceFiles, path: str) -> Option<u64> {
+    let .Some(file) = file_place(files, path) else { return .None }
+    index.scripts.lookup(file)
+}
+
+/// The path of the file that holds the class at `class`.
+priv fn script_path(index: ScriptIndex, files: SourceFiles, class: u64) -> view str from { files } {
+    files.files[index.classes[class].file].path
+}
+
+/// The target of the class at `class`.
+priv fn script_class_target(index: ScriptIndex, files: SourceFiles, class: u64) -> view SourceTarget from { files } {
+    let file = index.classes[class].file
+    let target = index.classes[class].target
+    files.files[file].targets[target]
+}
+
+/// The expression `number` as a person reads it, `describeExpression` in
+/// gdscript/expression-text.ts.
+priv fn script_expression_text(expressions: [ScriptExpression], number: u64) -> str {
+    let ends: Vec<str> = []
+    let at = number
+    let start: str = loop {
+        match expressions[at] {
+            .Name { name, .. } => break name.clone(),
+            .Path { path } => break path.clone(),
+            .Unknown { .. } => break "Unresolved expression or dynamic receiver",
+            .Value { .. } => break "Value with no statically resolved script type",
+            .Member { receiver, name } => {
+                ends.push(".$name")
+                at = receiver
+            },
+            .Call { callee, .. } => {
+                ends.push("()")
+                at = callee
+            },
+        }
+    }
+    ends.reverse()
+    "$start${joined(ends, "")}"
+}

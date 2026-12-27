@@ -1,0 +1,63 @@
+namespace argus
+
+/// The records of the scene `source` that say which nodes it has, what they are attached to and how
+/// they are connected, `sceneWiring` in godot-resource/records.ts.
+priv fn scene_wiring(source: str, sections: [ResourceSection]) -> str {
+    let out = ""
+    for section in sections {
+        if section.kind != "gd_scene" && section.kind != "ext_resource" && section.kind != "node" && section.kind != "connection" { continue }
+        if !out.is_empty() { out.push("\n\n") }
+        out.push(span_text(source, section.header))
+        let body = span_text(source, section.body)
+        if body.is_empty() { continue }
+        out.push("\n")
+        out.push(body)
+    }
+    out
+}
+
+/// The places of the sections that show how a resource uses `literal`, in their order,
+/// `resourceEvidence` in godot-resource/records.ts: those that write it, the subresources that hold
+/// one of them, and all that these rest on.
+priv fn resource_evidence(sections: [ResourceSection], literal: str) -> Vec<u64> {
+    let chosen: Vec<bool> = Vec.filled(sections.len(), false)
+    let queue: Vec<u64> = []
+    let ids: Set<str> = Set.new()
+    for i in 0..sections.len() {
+        if !has_text(sections[i].strings, literal) { continue }
+        choose_section(mut chosen, mut queue, i)
+        if section_attribute(sections[i], "id") is .Some(id) { if !id.is_empty() { ids.insert(id.clone()) } }
+    }
+    for i in 0..sections.len() {
+        if sections[i].kind != "sub_resource" { continue }
+        if sections[i].references.find_index({ r => r.kind == .Sub && ids.contains(r.id) }).is_some() { choose_section(mut chosen, mut queue, i) }
+    }
+    let index = resource_records(sections)
+    let at: u64 = 0
+    while at < queue.len() {
+        for reference in sections[queue[at]].references {
+            let kind: str = if reference.kind == .External { "ext_resource" } else { "sub_resource" }
+            if index.lookup((kind, reference.id.clone())) is .Some(i) { choose_section(mut chosen, mut queue, i) }
+        }
+        at += 1
+    }
+    queue.sort()
+    queue
+}
+
+priv fn choose_section(mut chosen: Vec<bool>, mut queue: Vec<u64>, i: u64) {
+    if chosen[i] { return }
+    chosen[i] = true
+    queue.push(i)
+}
+
+/// The place of the first section with each kind and id.
+priv fn resource_records(sections: [ResourceSection]) -> Map<(str, str), u64> {
+    let index: Map<(str, str), u64> = Map.new()
+    for i in 0..sections.len() {
+        let .Some(id) = section_attribute(sections[i], "id") else { continue }
+        let key = (sections[i].kind.clone(), id)
+        if !index.contains(key) { index.insert(move key, i) }
+    }
+    index
+}

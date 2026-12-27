@@ -1,0 +1,148 @@
+namespace argus
+
+/// Why a catalogue is refused, with the line that gettext-parser names when it names one.
+priv struct PoError {
+    reason: str
+    line: Option<u64> = .None
+}
+
+/// A keyword of a catalogue with the strings after it, joined and decoded. `commented` says that a
+/// comment stands right before it.
+priv struct PoKey {
+    name: str
+    value: str = ""
+    obsolete: bool = false
+    commented: bool = false
+}
+
+@derive(Copy, Eq)
+priv enum PoState {
+    Blank
+    Comment
+    Key
+    Text
+    Obsolete
+}
+
+/// The keywords of `source` in their order, as the lexer of gettext-parser 10.0.4 finds them
+/// (`_lexer`, `_joinStringValues` and `_handleKeys` in lib/poparser.js). Only `validation` refuses a
+/// string that a line or the file ends; an unknown keyword is always refused.
+///
+/// The line end that ends a keyword is counted twice, there as here, so a line in a message can
+/// come later than the mistake.
+priv fn po_keys(source: str, validation: bool) -> Vec<PoKey> fails { PoError } {
+    let keys: Vec<PoKey> = []
+    let state = PoState.Blank
+    let line: u64 = 1
+    let at: u64 = 0
+    let quote: u8 = 0
+    let escaped = false
+    let fresh_comment = false
+    let after_comment = false
+    while at < source.len() {
+        let b = source.byte(at)
+        if b == '\n' { line += 1 }
+        match state {
+            .Blank | .Obsolete => {
+                let (c, width) = char_at(source, at)
+                at += width
+                if b == '"' || b == '\'' {
+                    quote = b
+                    after_comment = false
+                    state = .Text
+                } else if b == '#' || b == '|' && state == .Obsolete {
+                    fresh_comment = b == '#'
+                    after_comment = true
+                    state = .Comment
+                } else if !is_js_space(c) {
+                    if c >= SUPPLEMENTARY { fail unknown_po_key("\u{FFFD}", line) }
+                    keys.push(PoKey { name: std.text.from_scalar(c), obsolete: state == .Obsolete, commented: after_comment })
+                    after_comment = false
+                    state = .Key
+                }
+            },
+            .Comment => {
+                at += 1
+                if b == '\n' {
+                    state = .Blank
+                } else if b == '~' && fresh_comment {
+                    state = .Obsolete
+                } else if b != '\r' {
+                    fresh_comment = false
+                }
+            },
+            .Text => {
+                if escaped {
+                    let (c, width) = char_at(source, at)
+                    at += width
+                    escaped = false
+                    push_po_text(mut keys, po_escape(c))
+                } else if b == quote {
+                    at += 1
+                    state = .Blank
+                } else if b == '\n' && validation {
+                    fail PoError {
+                        reason: "Error parsing PO data: End-of-line within string at line $line. A string spanning multiple lines must be split into separately quoted lines, with \"\\n\" to encode the line breaks.",
+                        line: .Some(line),
+                    }
+                } else if b == '\\' {
+                    at += 1
+                    escaped = true
+                } else {
+                    let end = std.text.skip_bytes(source, at + 1) { x => x != quote && x != '\n' && x != '\\' }
+                    push_po_text(mut keys, source[at..end])
+                    at = end
+                }
+            },
+            .Key => {
+                let last = keys.len() - 1
+                if is_po_key_byte(b) {
+                    keys[last].name.push(source[at..at + 1])
+                    at += 1
+                } else {
+                    if !is_po_key(keys[last].name) { fail unknown_po_key(keys[last].name, line) }
+                    state = .Blank
+                }
+            },
+        }
+    }
+    if validation && state == .Text { fail PoError { reason: "Error parsing PO data: End-of-file within string at line $line", line: .Some(line) } }
+    keys
+}
+
+/// Appends `text` to the value of the last keyword; a string before the first one belongs to none.
+priv fn push_po_text(mut keys: Vec<PoKey>, text: str) {
+    if keys.is_empty() { return }
+    let last = keys.len() - 1
+    keys[last].value.push(text)
+}
+
+/// What a backslash and `c` stand for in a string: a line end only continues it on the next line.
+priv fn po_escape(c: u32) -> str {
+    match c {
+        't' => "\t",
+        'n' => "\n",
+        'r' => "\r",
+        '\n' => "",
+        _ => std.text.from_scalar(c),
+    }
+}
+
+priv fn unknown_po_key(name: str, line: u64) -> PoError {
+    PoError {
+        reason: "Error parsing PO data: Invalid key name \"$name\" at line $line. This can be caused by an unescaped quote character in a msgid or msgstr value.",
+        line: .Some(line),
+    }
+}
+
+priv fn is_po_key_byte(b: u8) -> bool {
+    std.text.is_ascii_alnum(b) || b == '_' || b == '-' || b == '[' || b == ']'
+}
+
+/// Whether `name` is `msgctxt`, `msgid`, `msgid_plural`, `msgstr` or `msgstr[<number>]`.
+priv fn is_po_key(name: str) -> bool {
+    if name == "msgctxt" || name == "msgid" || name == "msgid_plural" || name == "msgstr" { return true }
+    if !name.starts_with("msgstr[") || !name.ends_with("]") { return false }
+    let digits: view str = name[7..name.len() - 1]
+    digits.len() > 0 && std.text.skip_bytes(digits, 0) { b => std.text.is_ascii_digit(b) } == digits.len()
+}

@@ -1,0 +1,104 @@
+=== once
+## once
+step 0
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","f568f93c82eb26fa","a81e284756056565","b35a1973cead4b35",null,null,null,false,null]
+asked [1,0,"6aa1e4ec923e1b802601dd10b2503bf28fb49e5c53484027995c9c7683913937"]
+asked [1,1,"c47788e0c1d9ad5356e2577a273dd18e29e5c64b4011e9fa60fee5fcb92f932f"]
+left 0 
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","11e6078fe0eff4ba","0c6f9cb8b805d6e0","b35a1973cead4b35","matches","insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+step 1
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","11e6078fe0eff4ba","0c6f9cb8b805d6e0","b35a1973cead4b35","matches","insufficient_context",null,true,"Expanded review completed. No further expansion is scheduled."]
+left 0 
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","11e6078fe0eff4ba","0c6f9cb8b805d6e0","b35a1973cead4b35","matches","insufficient_context",null,true,"Expanded review completed. No further expansion is scheduled."]
+step 2
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","dd9cc3716608e78b","7ec9aa6898f7a1e6","b35a1973cead4b35",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+asked [1,1,"c50cdc05e81a476392f6e179eec9df4b7ce869a385191863c9c4453b2f5077f7"]
+left 0 findings
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","dd9cc3716608e78b","7ec9aa6898f7a1e6","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+step 3
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","dd9cc3716608e78b","7ec9aa6898f7a1e6","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"Expanded review completed. No further expansion is scheduled."]
+left 0 findings
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","dd9cc3716608e78b","7ec9aa6898f7a1e6","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"Expanded review completed. No further expansion is scheduled."]
+=== one request at a time
+## one request at a time
+step 0
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","f568f93c82eb26fa","a81e284756056565","b35a1973cead4b35",null,null,null,false,null]
+asked [1,0,"6aa1e4ec923e1b802601dd10b2503bf28fb49e5c53484027995c9c7683913937"]
+left 1 context
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","11e6078fe0eff4ba","0c6f9cb8b805d6e0","b35a1973cead4b35",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+step 1
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","11e6078fe0eff4ba","0c6f9cb8b805d6e0","b35a1973cead4b35",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+asked [1,1,"c47788e0c1d9ad5356e2577a273dd18e29e5c64b4011e9fa60fee5fcb92f932f"]
+left 0 findings
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","11e6078fe0eff4ba","0c6f9cb8b805d6e0","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+step 2
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","11e6078fe0eff4ba","0c6f9cb8b805d6e0","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"Expanded review completed. No further expansion is scheduled."]
+left 0 findings
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","11e6078fe0eff4ba","0c6f9cb8b805d6e0","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"Expanded review completed. No further expansion is scheduled."]
+=== no follow-ups
+## no follow-ups
+step 0
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","f568f93c82eb26fa","a81e284756056565","b35a1973cead4b35",null,null,null,false,null]
+asked [1,0,"6aa1e4ec923e1b802601dd10b2503bf28fb49e5c53484027995c9c7683913937"]
+left 1 context
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","11e6078fe0eff4ba","0c6f9cb8b805d6e0","b35a1973cead4b35",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+step 1
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","11e6078fe0eff4ba","0c6f9cb8b805d6e0","b35a1973cead4b35",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+left 1 context
+["/work/project","jev-1.13.0",null,2,1,[],1]
+["methods:owner.ts:function:owner.ts.answer","naming","727c3f53340e14c5","11e6078fe0eff4ba","0c6f9cb8b805d6e0","b35a1973cead4b35",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+=== a cap on follow-ups
+## a cap on follow-ups
+step 0
+["/work/project","jev-1.13.0",null,2,3,[],3]
+["methods:owner.ts:function:owner.ts.first","naming","51276e6184f67545","10edaaa4d7cbf2a6","f9f79d53ca2313cf","b35a1973cead4b35",null,null,null,false,null]
+["methods:owner.ts:function:owner.ts.second","naming","73aad6d9f14d6a83","b04e4d58df4ea83c","46266b0762d87bb0","b35a1973cead4b35",null,null,null,false,null]
+["methods:owner.ts:function:owner.ts.third","naming","f6e1419c1d6337d2","74584bb2ae77234c","b894722d3239ddfc","b35a1973cead4b35",null,null,null,false,null]
+asked [1,0,"6256ad37252d7504ee4176bb9f37979f4653b63f9518dbe76973795f52837d83"]
+left 3 context
+["/work/project","jev-1.13.0",null,2,3,[],3]
+["methods:owner.ts:function:owner.ts.first","naming","51276e6184f67545","bf0fdf961d1acf2f","72216772e9f11ac7","b35a1973cead4b35",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+["methods:owner.ts:function:owner.ts.second","naming","73aad6d9f14d6a83","b04e4d58df4ea83c","46266b0762d87bb0","b35a1973cead4b35",null,null,null,false,null]
+["methods:owner.ts:function:owner.ts.third","naming","f6e1419c1d6337d2","74584bb2ae77234c","b894722d3239ddfc","b35a1973cead4b35",null,null,null,false,null]
+step 1
+["/work/project","jev-1.13.0",null,2,3,[],3]
+["methods:owner.ts:function:owner.ts.first","naming","51276e6184f67545","bf0fdf961d1acf2f","72216772e9f11ac7","b35a1973cead4b35",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+["methods:owner.ts:function:owner.ts.second","naming","73aad6d9f14d6a83","b04e4d58df4ea83c","46266b0762d87bb0","b35a1973cead4b35",null,null,null,false,null]
+["methods:owner.ts:function:owner.ts.third","naming","f6e1419c1d6337d2","74584bb2ae77234c","b894722d3239ddfc","b35a1973cead4b35",null,null,null,false,null]
+asked [1,1,"2f47932540e39b7b329503b0fba197568bd5ca3b138af8079255cf1901781d1a"]
+asked [1,0,"9aea1dfb54ed60e0f9f8295bedc5830e32f95ef50cd7bcf58c93542d42e5c250"]
+asked [1,0,"b5c0e700ab06a112c6b8ff69c76992babc9e3d10813944753f97230e46d89c44"]
+asked [1,1,"0fb7b32c11b3be3b58e547d39d68671ff56486b3fe72e229b19a4f93426b473d"]
+left 1 findings findings context
+["/work/project","jev-1.13.0",null,2,3,[],3]
+["methods:owner.ts:function:owner.ts.first","naming","51276e6184f67545","bf0fdf961d1acf2f","72216772e9f11ac7","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+["methods:owner.ts:function:owner.ts.second","naming","73aad6d9f14d6a83","5f7a77ee0116829d","b04b944ad22792cb","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+["methods:owner.ts:function:owner.ts.third","naming","f6e1419c1d6337d2","7b620e12c0582249","ff27ed86611a3eb0","b35a1973cead4b35",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+step 2
+["/work/project","jev-1.13.0",null,2,3,[],3]
+["methods:owner.ts:function:owner.ts.first","naming","51276e6184f67545","bf0fdf961d1acf2f","72216772e9f11ac7","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"Expanded review completed. No further expansion is scheduled."]
+["methods:owner.ts:function:owner.ts.second","naming","73aad6d9f14d6a83","5f7a77ee0116829d","b04b944ad22792cb","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"Expanded review completed. No further expansion is scheduled."]
+["methods:owner.ts:function:owner.ts.third","naming","f6e1419c1d6337d2","7b620e12c0582249","ff27ed86611a3eb0","b35a1973cead4b35",null,"insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]
+asked [1,1,"70bad58814a4d0417e6abb6614a1c6e0611c4b98e8b97da7b4a3d677026d6c8a"]
+left 0 findings findings findings
+["/work/project","jev-1.13.0",null,2,3,[],3]
+["methods:owner.ts:function:owner.ts.first","naming","51276e6184f67545","bf0fdf961d1acf2f","72216772e9f11ac7","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"Expanded review completed. No further expansion is scheduled."]
+["methods:owner.ts:function:owner.ts.second","naming","73aad6d9f14d6a83","5f7a77ee0116829d","b04b944ad22792cb","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"Expanded review completed. No further expansion is scheduled."]
+["methods:owner.ts:function:owner.ts.third","naming","f6e1419c1d6337d2","7b620e12c0582249","ff27ed86611a3eb0","b35a1973cead4b35","insufficient_context","insufficient_context",null,true,"The initial answer was insufficient_context and stays a context review candidate. One review with additional evidence is pending, subject to the follow-up and overall request limits."]

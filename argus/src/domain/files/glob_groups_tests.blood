@@ -1,0 +1,168 @@
+namespace argus
+
+priv const GROUP_PAIRS: u64 = 12000
+/// The characters before the bracket of a group. The last one is left out within a repetition.
+priv const GROUP_KINDS: str = "@?+*!"
+
+/// Patterns with extended groups, one after the other for each rule, and paths that tell them apart.
+priv fn group_samples() -> (Vec<str>, Vec<str>) {
+    let patterns: Vec<str> = [
+        "!(*.test).ts", "**/!(*.test).ts", "src/**/!(*.test).ts", "src/**/!(*.test|*.d).{ts,tsx}", "!(src)/**", "!(src|test)/**", "**/!(a|b)/*.ts", "src/!(x)/y.ts", "src/!(x)", "a!(b)c", "!(a)b", "!(a)!(b)", "!()", "!(|a)", "!(!(a))", "!(a/b)", "!(*)", "!(**)",
+        "@(a|b)", "@(a|b).ts", "@()", "@(|a)", "a@(b)c", "@(src|test)/**/*.ts", "@(a/b|c)/x.ts", "src/@(a|**)/x.ts", "@(@(a)|b)", "?(a)b", "?(a|b)", "a?(/x)/b", "+(a|b)", "+(a|b)/x.ts", "*(a|b)", "*(a|b).ts", "*(a)*(b)", "src/*(**)/x.ts", "+(ab|c)", "+(?)", "*(*)", "+(*/)a.ts",
+        "@(**/)a.ts", "a@(/**)", "@(**)/a.ts", "@(src/**|test/**)", "**@(a)", "**(a)", "***(a)", "?(a)?", "??(a)", "**/@(a|b)/**", "*@(.ts)", "*!(.ts)", "*[!a]*", "*[!_]*.ts", "src*[!x]a*",
+        "{@(a|b),x}", "{!(a),a}/b", "@({a,b})", "@({a|b,x})", "{a@(,)b,x}", "{a(,)b,x}", "@([ab]|x)", "@([|]|a)", "@([)]a|b)", "[!a]@(b)", "@(\\*|a)", "@(a\\|b)", "@(a\\)|b)", "\\@(a)", "\\!(a)", "@\\(a)", "a|b", "(a)", "(a|b)",
+        "@(a", "*(!(a))", "+(!(a|b))", "*(!(a)b)", "+(!(*.test).ts|x)/*", "*(@(a|b)|+(c))", "+(+(**))/x.ts", "*[!a]*?()",
+        "*(!())", "+(!())", "*(|!())", "*(*!())", "*+(!())", "b+(*!(+()))", "a{**,b}/x", "a@(**)/x", "a{b/{**},c}/x", "{**}/*", "@(**)/*", "@(a|**)/*", "{@(a,b},c)", "!(a", "!(", "*(a", "?(a|b", "@(a|{b)", "@(a|{b)}", "{@(a,b}", "{a,@(b}", "@({a}|b)", "@(@(a)", "@([a|b)", "@((|))", "@(a(|)b)", "!!(a)", "!!!(a)", "!@(a|b)", "!!@(a|b)", "!*.ts", "!{a,b}", "@(ż|🦊)", "!(ż)", "+(🦊)",
+    ]
+    let paths: Vec<str> = [
+        "", "a", "b", "c", "x", "aa", "ab", "ba", "abc", "adc", "ac", "aab", "a.ts", "b.ts", "x.ts", "ab.ts", ".ts", "a.test.ts", "a.d.ts", "b.tsx", "a/b", "a/a.ts", "a/x.ts", "a/b/x.ts", "a/x/b", "c/x.ts", "a/", "/b", "a//b",
+        "src", "src/", "src/x", "src/a.ts", "src/a.test.ts", "src/a.d.ts", "src/x/y.ts", "src/z/y.ts", "src/x/y.test.ts", "src/x.ts", "src/a/b/x.ts", "test/a.ts", "test/a/b.ts", "x/a", "x/a/y", "_a/b.ts", "_a.ts", "src/xa",
+        "!a", "a!c", "@a", "a|b", "(a)", "()", "(", ")", "@(a", "!(a", "!(a)", "!(", "*(a", "b(a", "x(a|b", "@(b", "{b", "a}", "@(a,b", "a)", ")a", "|", "*", "a(", ")b", "[a", "b)", "bab", "cb", "ab/c/x", "a/c/x", "ab/b/x", "ab/b/c/x", "a/b/c", "@(a,b,c)", "a,b},c,c)", "ż", "🦊", "🦊🦊", "aż",
+    ]
+    (patterns, paths)
+}
+
+/// A pattern of at most `most` pieces. With `negated` false it has no `!(..)`, and none stands within a
+/// repetition unless `anywhere`: which paths match there can depend on the order in which Bun tries
+/// things, see docs/changes-from-ts.md.
+priv fn thrown_pattern(mut d: Dice, most: u64, depth: u64, negated: bool, anywhere: bool) -> str {
+    let pieces: Vec<str> = ["a", "b", "/", "*", "**/", "/**", "?", "ż", "a.ts", "[ab]", "[!a]", ".", ",", "|", "\\*", "\\|", "(", ")", "{"]
+    let out = ""
+    for _ in 0..1 + roll(mut d, most) {
+        if depth < 3 && roll(mut d, 3) == 0 {
+            let braces = roll(mut d, 5) == 0
+            let kind = roll(mut d, if negated { GROUP_KINDS.len() } else { GROUP_KINDS.len() - 1 })
+            let repeats = !braces && (GROUP_KINDS.byte(kind) == '+' || GROUP_KINDS.byte(kind) == '*')
+            let within = negated && (anywhere || !repeats)
+            let branches: Vec<str> = []
+            for _ in 0..1 + roll(mut d, 3) { branches.push(thrown_pattern(mut d, 2, depth + 1, within, anywhere)) }
+            out.push(if braces { "{${joined(branches, ",")}}" } else { "${GROUP_KINDS[kind..kind + 1]}(${joined(branches, "|")})" })
+        } else {
+            out.push(pieces[roll(mut d, pieces.len())])
+        }
+    }
+    out
+}
+
+/// Pairs of a pattern and a path, `anywhere` as `thrown_pattern` takes it.
+priv fn group_pairs(seed: u64, anywhere: bool) -> Vec<(str, str)> {
+    let parts: Vec<str> = ["a", "b", "/", "ż", ".", "ab", "a.ts", "🦊", "/a", "/b", "*", ",", "|", "(", ")"]
+    let d = Dice { state: seed }
+    let out: Vec<(str, str)> = []
+    for _ in 0..GROUP_PAIRS { out.push((thrown_pattern(mut d, 4, 0, true, anywhere), thrown(mut d, parts, 5))) }
+    out
+}
+
+/// Patterns with several stars, and paths where it matters which of them `Bun.Glob` tries again.
+priv fn star_samples() -> (Vec<str>, Vec<str>) {
+    let patterns: Vec<str> = [
+        "*[!a]*{a,b/**}", "*[!a]/{a,b}", "*[!a]/{[ab],c}", "*[!a]/@([ab]*|c)", "****/**/b{a,b/**}", "*[!a]/", "*[!a]", "*b*/a", "*b/a", "**/*b/a", "*b/*{a,b}", "*b*{a,b}", "**/b*{a,b}", "*[!a]*@(a|b)", "*[!a]/@(a|b)", "*[!a]*!(a)", "*[!a]*+(a|b/)", "*b*?(a)", "*b*{*,a}", "*b*{/a,b}", "*b*{[ab],c}", "*[!a]*[!b]/{a,b}/*[!a]/a",
+    ]
+    (patterns, ["b/b/aab/", "b//a", "aaba", "b//", "b/", "bb/", "b/a", "bb/a", "ab/a", "bab/a", "b/b/a", "ba", "bba", "bab", "ab/ba", "ab/bab", "a/b/ba", "b/a/b/a", "bb", "abab", "ab/b/bb/a"])
+}
+
+/// Pairs whose patterns have several stars, mostly before a group, and paths that they nearly match.
+priv fn star_pairs(seed: u64) -> Vec<(str, str)> {
+    let pieces: Vec<str> = ["*", "*", "**", "**/", "/**", "/**/", "****/", "a", "b", "/", "?", "[!a]", "[ab]", "{a,b}", "{a,b/**}", "{,a}", "{/a,b}", "{*a,b}", "{[!a],b}", "@(a|b)", "!(a)", "+(a|b)", "*(a|b/)", "?(b)", "@(ab|*)"]
+    let parts: Vec<str> = ["a", "b", "a", "b", "/", "ab", "/b", "a/"]
+    let d = Dice { state: seed }
+    let out: Vec<(str, str)> = []
+    for _ in 0..GROUP_PAIRS { out.push((thrown(mut d, pieces, 7), thrown(mut d, parts, 7))) }
+    out
+}
+
+/// Compares what this build and `Bun.Glob` say to a table of patterns and paths, and to thrown pairs.
+priv fn assert_groups(mut r: Recording, title: str, dir: str, samples: (Vec<str>, Vec<str>), pairs: [(str, str)]) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    let (patterns, paths) = samples
+    let asked = input_file(dir, object_of([("patterns", texts_json(patterns)), ("paths", texts_json(paths)), ("pairs", pairs_text(pairs))]))?
+    let theirs = answer(mut r, title, dir, "globs", [asked])?.split("\n")
+    assert theirs[patterns.len()].len() == pairs.len()
+    let wrong: u64 = 0
+    for i in 0..patterns.len() {
+        let g = glob_of(patterns[i])
+        for at in 0..paths.len() {
+            if mark(glob_matches(g, paths[at])).byte(0) == theirs[i].byte(at) { continue }
+            wrong += 1
+            std.sys.Stdio.eprintln("${patterns[i]} and '${paths[at]}'")
+        }
+    }
+    for i in 0..pairs.len() {
+        if mark(glob_matches(glob_of(pairs[i].0), pairs[i].1)).byte(0) == theirs[patterns.len()].byte(i) { continue }
+        wrong += 1
+        std.sys.Stdio.eprintln("thrown: ${pairs[i].0} and '${pairs[i].1}'")
+    }
+    assert wrong == 0
+    assert std.text.count(theirs[patterns.len()], "1") > GROUP_PAIRS / 40
+}
+
+test "project: a glob with extended groups or several stars matches the paths that Bun.Glob matches" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-glob")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("project-glob-groups")?
+        assert_groups(mut r, "groups", t.path(), group_samples(), group_pairs(88172645, false))?
+        assert_groups(mut r, "stars", t.path(), star_samples(), star_pairs(521288629))?
+        close_recording(r)?
+    }
+}
+
+/// Checks that a walk over `path`, which `pattern` does not match, stays near one step for each part and place.
+priv fn assert_few_steps(pattern: str, path: str) {
+    let g = glob_of(pattern)
+    assert !glob_matches(g, path)
+    let head = glob_walk(g, path)
+    let _ = go_on(g, path, mut head, g.head ?? g.start, 0)
+    let whole = glob_walk(g, path)
+    whole.within = g.head.is_some()
+    assert !(go_on(g, path, mut whole, g.start, 0) is .Matches)
+    assert head.steps + whole.steps < 4 * g.nodes.len() * path.len()
+}
+
+test "project: a glob looks at each place of a path a few times at most for each part of the pattern" {
+    let long = "${repeated("a", 200)}/${repeated("ab", 100)}b"
+    for pattern in ["*(*(*(a)|a)|a)c", "*(*(*(*(*(*(*(*(a)|b)|c)|d)|e)|f)|g)|h)c", "+(+(+(+(+(+(+(+(|a)|b)|)|d)|e)|)|g)|h)c", "+(!(+(!(+(!(+(!(a|b))|b))|a))|b))c", "!(!(!(!(*a)*)*)*)c", "+(+(a|aa)+(a|b)|a*)/c", "{a,{a,{a,a}*}*}*c", "**/@(*a*|*b*)*(a|b|*)c", "*a*a*a*a*a*a*c", "**/*a/**/*a/**/*c"] { assert_few_steps(pattern, long) }
+    for pattern in ["**/a/**/a/**/a/**/a/**/c", "**/*a/**/*a/**/*a/**/*c", "**/@(a|b)/**/!(b)/**/a/**/c"] { assert_few_steps(pattern, repeated("a/", 100)) }
+}
+
+/// The patterns that may differ are those of docs/changes-from-ts.md.
+@timeout(ms: 600000)
+test "project: while recording, as many more pairs as ARGUS_GLOB_ROUNDS says match as in Bun.Glob" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("argus-glob")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let rounds = std.num.parse_u64(std.sys.Env.var("ARGUS_GLOB_ROUNDS") ?? "0")?
+        let r = Recording { path: "", reference: std.sys.Env.var("ARGUS_REFERENCE") ?? "", entries: [] }
+        if rounds == 0 || !is_live(r) { return }
+        let wrong: u64 = 0
+        for kind in ["plain", "groups", "stars", "!(..) in repetitions"] {
+            let matching: u64 = 0
+            let different: u64 = 0
+            for round in 0..rounds {
+                let seed = 7919 * (round + 1)
+                let pairs = match kind {
+                    "plain" => glob_pairs(seed),
+                    "stars" => star_pairs(seed),
+                    _ => group_pairs(seed, kind != "groups"),
+                }
+                let asked = input_file(t.path(), object_of([("patterns", texts_json([])), ("paths", texts_json([])), ("pairs", pairs_text(pairs))]))?
+                let theirs = answer(mut r, "$kind $round", t.path(), "globs", [asked])?.trim().clone()
+                assert theirs.len() == pairs.len()
+                for i in 0..pairs.len() {
+                    if theirs.byte(i) == '1' { matching += 1 }
+                    if mark(glob_matches(glob_of(pairs[i].0), pairs[i].1)).byte(0) == theirs.byte(i) { continue }
+                    different += 1
+                    let known = match kind {
+                        "stars" => pairs[i].0.contains("{[!"),
+                        "!(..) in repetitions" => pairs[i].0.contains("!("),
+                        _ => false,
+                    }
+                    if known { continue }
+                    wrong += 1
+                    std.sys.Stdio.eprintln("${pairs[i].0} and '${pairs[i].1}'")
+                }
+            }
+            std.sys.Stdio.eprintln("$kind: ${rounds * GROUP_PAIRS} pairs, $matching match, $different differ")
+        }
+        assert wrong == 0
+    }
+}

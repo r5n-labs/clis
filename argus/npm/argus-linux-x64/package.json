@@ -1,0 +1,13 @@
+{
+  "author": "@ice-chillios",
+  "cpu": ["x64"],
+  "description": "The Linux x64 (glibc) binary of Argus, installed by @r5n/argus",
+  "files": ["bin/argus", "THIRD_PARTY_NOTICES.md", "BLOOD_NOTICES.md"],
+  "license": "Apache-2.0",
+  "libc": ["glibc"],
+  "name": "@r5n/argus-linux-x64",
+  "os": ["linux"],
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "repository": { "type": "git", "url": "git+https://github.com/r5n-labs/clis.git" },
+  "version": "0.8.0"
+}

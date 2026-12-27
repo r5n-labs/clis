@@ -1,0 +1,200 @@
+namespace argus
+
+priv const RUNTIME_THROWS: u64 = 40
+
+/// A Godot project as `Given` in scripts/reference-godot.ts takes it: its files, those of them that
+/// give evidence only, and the text of `project.godot`.
+priv struct GodotSources {
+    sources: Vec<(str, str)>
+    context: Vec<str> = []
+    configuration: str = ""
+}
+
+/// A project that was read, with all that the index over its scripts needs.
+priv struct GodotProject {
+    files: SourceFiles
+    resources: ResourceIndex
+    scripts: ScriptIndex
+}
+
+priv fn godot_sources_json(p: GodotSources, more: [(str, std.json.Value)]) -> std.json.Value {
+    let fields: Vec<(str, std.json.Value)> = [("sources", pairs_text(p.sources)), ("context", texts_json(p.context)), ("configuration", clikit.str_json(p.configuration))]
+    for field in more { fields.push(field.clone()) }
+    object_of(fields)
+}
+
+/// The files of `p`. One whose syntax is not understood is plain text, as in the baseline of a
+/// change.
+priv fn godot_project(p: GodotSources) -> GodotProject needs { NativeTrees } fails { clikit.Fault } {
+    let files: Vec<SourceFile> = []
+    let sections: Map<str, Vec<ResourceSection>> = Map.new()
+    let symbols: Map<str, ScriptSymbols> = Map.new()
+    for source in p.sources {
+        if source.0.ends_with(".gd") {
+            if (try parse_script_file(source.0, source.1.clone())) is .Ok(read) {
+                files.push(read.file.clone())
+                symbols.insert(source.0.clone(), read.symbols.clone())
+                continue
+            }
+        }
+        if source.0.ends_with(SCENE_EXTENSION) || source.0.ends_with(RESOURCE_EXTENSION) {
+            if (try parse_resource_file(source.0, source.1.clone())) is .Ok(read) {
+                files.push(read.file.clone())
+                sections.insert(source.0.clone(), read.sections.clone())
+                continue
+            }
+        }
+        if source.0.ends_with(".po") {
+            if (try parse_catalogue_file(source.0, source.1.clone())) is .Ok(read) {
+                files.push(read.clone())
+                continue
+            }
+        }
+        files.push(plain_text_file(source.0, source.1.clone()))
+    }
+    let all = source_files(files)
+    let resources = resource_index(all, move sections) { f => !has_text(p.context, f.path) }
+    let settings = godot_settings(p.configuration)
+    if settings.failure is .Some(f) { fail f.clone() }
+    let runtime = godot_runtime(all, resources, settings)
+    let scripts = script_index(all, move symbols, move runtime)
+    GodotProject { files: all, resources, scripts }
+}
+
+priv const GODOT_BUDGETS: [u64; 3] = [100000, 150, 0]
+priv const GODOT_NAMES: [str; 9] = ["Game", "App", "toString", "constructor", "__proto__", "hasOwnProperty", "Off", "Twice", "missing"]
+priv const GODOT_NODES: [str; 20] = [".", "Child", "Child/Deep", "%Unique", "%Child", "%odd", "%%odd", "%", "Twice", "Label", "Part", "undefined", "undefined/Root", "Root", "Child/Part", "./Child", "%Part", "Child/undefined", "0", ""]
+
+/// Every answer about `p` that `godot-runtimes` in scripts/reference-godot.ts gives.
+priv fn godot_runtime_lines(p: GodotSources, budget: u64) -> Vec<str> needs { NativeTrees } {
+    let project = match try godot_project(p) {
+        .Ok(read) => read,
+        .Err(f) => return [failure_line(f, "<dir>")],
+    }
+    let runtime = project.scripts.runtime
+    let names: Vec<std.json.Value> = []
+    for name in GODOT_NAMES { names.push(optional_text(runtime.singletons.lookup(name))) }
+    let attached: Vec<std.json.Value> = []
+    for source in p.sources { attached.push(optional_text(runtime.attached.lookup(source.0))) }
+    let lines: Vec<str> = [compact_json(list_json(names)), compact_json(list_json(attached))]
+    for source in p.sources {
+        let nodes: Vec<std.json.Value> = []
+        for node in GODOT_NODES {
+            let script = script_on_node(runtime, source.0, node)
+            nodes.push(if script is .Some(path) { clikit.str_json("$RESOURCE_PREFIX$path") } else { .Null })
+        }
+        lines.push(compact_json(list_json(nodes)))
+    }
+    for source in p.sources {
+        let evidence = SupportingEvidence { budget }
+        add_godot_evidence(runtime, project.files, project.resources, source.0, mut evidence)
+        lines.push(compact_json(list_json([pairs_text(evidence.related), texts_json(evidence.notes)])))
+    }
+    lines
+}
+
+/// A scene whose root is `root` and that holds `nodes` below it.
+priv fn scene_source(resources: str, root: str, nodes: str) -> str {
+    "[gd_scene format=3]\n$resources\n[node name=\"Root\" type=\"Node\"$root\n$nodes"
+}
+
+/// Projects that were written to show one rule each, with what TypeScript's tests pin.
+priv fn written_godot_projects() -> Vec<GodotSources> {
+    let script = "[ext_resource type=\"Script\" path=\"res://a.gd\" id=\"1\"]\n"
+    let other = "[ext_resource type=\"Script\" path=\"res://b.gd\" id=\"2\"]\n"
+    let scene = "[ext_resource type=\"PackedScene\" path=\"res://part.tscn\" id=\"3\"]\n"
+    let on = "]\nscript = ExtResource(\"1\")\n"
+    let scripts: Vec<(str, str)> = [("a.gd", "extends Node\n"), ("b.gd", "extends Node\n")]
+    let configurations: Vec<str> = [
+        "[autoload]\nApp=\"*res://app.gd\"\nOff=\"res://off.gd\"\nTwice=\"*res://a.gd\"\nTwice=\"*res://b.gd\"\n",
+        "[autoload]\nTwice=\"*res://a.gd\"\nTwice=\"res://b.gd\"\nApp=5\nGame=ExtResource(\"1\")\n",
+        "config_version=5\n[application]\nconfig/name=\"x\"\nApp=\"*res://wrong.gd\"\n[autoload]\ntoString=\"*res://a.gd\"\n__proto__=\"*res://b.gd\"\nconstructor=\"*res://\"\nGame=\"*user://b.gd\"\n[autoload]\nApp=\"*res://second.gd\"\n",
+        "[autoload\nApp=",
+        "; nothing\n",
+    ]
+    let out: Vec<GodotSources> = []
+    for configuration in configurations { out.push(GodotSources { sources: scripts.clone(), configuration: configuration.clone() }) }
+    let groups: Vec<Vec<(str, str)>> = [
+        [("a.tscn", scene_source("$script$other", on, "[node name=\"Child\" type=\"Node\" parent=\".\"]\nscript = ExtResource(\"2\")\n[node name=\"Deep\" type=\"Node\" parent=\"Child\"]\nscript = ExtResource(\"1\")\n"))],
+        [("a.tscn", scene_source("$script$other", on, "[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n")), ("b.tscn", scene_source("$script$other", on, "[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n"))],
+        [("a.tscn", scene_source("$script$other", on, "[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n")), ("b.tscn", scene_source("$script$other", on, "[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"1\")\n"))],
+        [("a.tscn", scene_source("$script$other", on, "[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n")), ("b.tscn", scene_source(script, on, ""))],
+        [("a.tscn", scene_source("$script$other", on, "[node name=\"Unique\" parent=\"Child\"]\nunique_name_in_owner = true\nscript = ExtResource(\"2\")\n[node name=\"Child\" parent=\".\"]\nunique_name_in_owner = false\nscript = ExtResource(\"2\")\n[node name=\"%odd\" parent=\".\"]\nscript = ExtResource(\"2\")\n[node name=\"Part\" parent=\".\"]\nunique_name_in_owner = \"true\"\nscript = ExtResource(\"2\")\n"))],
+        [("a.tscn", scene_source("$script$other", on, "[node name=\"Unique\" parent=\"Child\"]\nunique_name_in_owner = true\nscript = ExtResource(\"2\")\n[node name=\"Unique\" parent=\".\"]\nunique_name_in_owner = true\nscript = ExtResource(\"2\")\n[node name=\"Twice\" parent=\".\"]\nscript = ExtResource(\"2\")\n[node name=\"Twice\" parent=\".\"]\nscript = ExtResource(\"2\")\n[node name=\".\" parent=\".\"]\nscript = ExtResource(\"2\")\n[node parent=\"Child\"]\nscript = ExtResource(\"2\")\n[node parent=\".\"]\nscript = ExtResource(\"2\")\n[node name=\"0\" parent=\".\"]\nscript = ExtResource(\"2\")\n"))],
+        [("a.tscn", scene_source("$script$scene", on, "[node name=\"Part\" parent=\".\" instance=ExtResource(\"3\")]\n[node name=\"Child\" parent=\".\" instance=ExtResource(\"3\")]\nscript = ExtResource(\"1\")\n[node name=\"Label\" parent=\".\" instance=SubResource(\"3\")]\n")), ("part.tscn", scene_source(other, "]\nscript = ExtResource(\"2\")\n", ""))],
+        [("a.tscn", scene_source(scene, " instance=ExtResource(\"3\")]", "")), ("part.tscn", scene_source(other, "]\nscript = ExtResource(\"2\")\n", "")), ("c.tscn", scene_source("[ext_resource path=\"res://a.tscn\" id=\"3\"]", " instance=ExtResource(\"3\")]", ""))],
+        [("part.tscn", scene_source("[ext_resource path=\"res://c.tscn\" id=\"3\"]", " instance=ExtResource(\"3\")]", "")), ("c.tscn", scene_source(scene, " instance=ExtResource(\"3\")]", "")), ("d.tscn", scene_source(scene, " instance=ExtResource(\"3\")]", ""))],
+        [("a.tscn", scene_source(script, "]\nscript = SubResource(\"1\")\n", "")), ("b.tscn", scene_source("", on, "")), ("c.tscn", "[gd_scene format=3]\n$script[node name=\"Root\"$on[node name=\"Root\"$on"), ("d.tscn", scene_source("[ext_resource path=\"user://a.gd\" id=\"1\"]", on, ""))],
+        [("a.tscn", scene_source("[ext_resource path=\"res://b.gd\" id=\"1\"]\n$script", on, "")), ("b.tscn", scene_source("[ext_resource id=\"1\"]\n$script", on, "")), ("c.tscn", scene_source("[ext_resource path=\"res://a.gd\" id=\"\"]", "]\nscript = ExtResource(\"\")\n", "")), ("d.tscn", scene_source("[ext_resource path=\"res://a.tscn\" id=\"\"]\n$script", " instance=ExtResource(\"1\")]\nscript = ExtResource(\"\")\n", ""))],
+        [("a.tres", "[gd_resource format=3]\n$script[sub_resource type=\"Resource\" id=\"x\"]\n[resource$on"), ("b.tres", "[gd_resource format=3]\n$script[resource$on[resource]\n"), ("c.tres", "[gd_resource format=3]\n[resource]\n"), ("d.tscn", "[gd_scene format=3]\n$script[resource parent=\".\" name=\"Child\"$on")],
+        [("a.tscn", "[gd_scene format=3]\n$script[node name=\"Root\"\n"), ("b.tscn", scene_source("[ext_resource path=\"res://a.tscn\" id=\"3\"]", " instance=ExtResource(\"3\")]", ""))],
+        [("a.tscn", scene_source("$script[ext_resource path=\"res://\" id=\"2\"]", on, "[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"2\")\n"))],
+        [("a.tscn", scene_source("[ext_resource path=\"res://\" id=\"1\"]", on, "[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"1\")\n")), ("b.tscn", scene_source(script, on, "[node name=\"Child\" parent=\".\"]\nscript = ExtResource(\"1\")\n[sub_resource type=\"Theme\" id=\"9\"]\nx = 1\n[connection signal=\"ready\" from=\".\" to=\".\" method=\"go\"]\n"))],
+    ]
+    for more in groups {
+        let sources = scripts.clone()
+        for source in more { sources.push(source.clone()) }
+        out.push(GodotSources { sources })
+    }
+    out
+}
+
+/// A scene or resource whose nodes, names and external resources are thrown.
+priv fn thrown_scene(mut d: Dice, kind: str) -> str {
+    let out = "[gd_$kind format=3]\n"
+    let ids: [str; 4] = ["1", "2", "3", "4"]
+    for id in ids {
+        if roll(mut d, 6) == 0 { continue }
+        out.push("[ext_resource path=\"${thrown_piece(mut d, SCRIPT_REFERENCES)}\" id=\"$id\"]\n")
+    }
+    if kind == "resource" {
+        out.push("[resource]\n")
+        if roll(mut d, 4) != 0 { out.push("script = ExtResource(\"${thrown_piece(mut d, ids)}\")\n") }
+        out.push("name = \"${thrown_piece(mut d, ["ui.title", "ui.other", "żółw 🦊"])}\"\n")
+        return out
+    }
+    for i in 0..1 + roll(mut d, 6) {
+        let name = if i == 0 { "Root" } else { thrown_piece(mut d, ["Child", "Deep", "Unique", "Label", "Part"]) }
+        let parent = if i == 0 { "" } else { " parent=\"${thrown_piece(mut d, [".", ".", "Child", "Child/Deep"])}\"" }
+        let instance = if roll(mut d, 4) == 0 { " instance=ExtResource(\"${thrown_piece(mut d, ids)}\")" } else { "" }
+        out.push("[node name=\"$name\"$parent$instance]\n")
+        if roll(mut d, 3) != 0 { out.push("script = ExtResource(\"${thrown_piece(mut d, ids)}\")\n") }
+        if roll(mut d, 3) == 0 { out.push("unique_name_in_owner = true\n") }
+        if roll(mut d, 3) == 0 { out.push("text = \"${thrown_piece(mut d, ["ui.title", "ui.other"])}\"\n") }
+    }
+    out
+}
+
+/// Thrown scenes and resources around scripts that hold nothing.
+priv fn thrown_godot_projects(mut d: Dice, count: u64) -> Vec<GodotSources> {
+    let out: Vec<GodotSources> = []
+    for _ in 0..count {
+        let sources: Vec<(str, str)> = []
+        for path in ["alpha.gd", "beta.gd", "sub/gamma.gd", "plain.gd"] { sources.push((path.clone(), "extends Node\n")) }
+        for path in ["main.tscn", "part.tscn"] { sources.push((path.clone(), thrown_scene(mut d, "scene"))) }
+        sources.push(("data.tres", thrown_scene(mut d, "resource")))
+        out.push(GodotSources { sources })
+    }
+    out
+}
+
+test "godot: autoloads, scripts on nodes and the scenes of a script are those of TypeScript" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-godot")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("godot-projects")?
+        let d = Dice { state: 521288629521288629 }
+        let thrown = thrown_godot_projects(mut d, RUNTIME_THROWS)
+        for group in [("written", written_godot_projects()), ("thrown", thrown)] {
+            let given: Vec<std.json.Value> = []
+            let lines: Vec<str> = []
+            for i in 0..group.1.len() {
+                let budget = GODOT_BUDGETS[i % GODOT_BUDGETS.len()]
+                given.push(godot_sources_json(group.1[i], [("names", texts_json(GODOT_NAMES)), ("nodes", texts_json(GODOT_NODES)), ("budget", count_json(budget))]))
+                for line in godot_runtime_lines(group.1[i], budget) { lines.push(line.clone()) }
+            }
+            assert_same(group.0, answer(mut r, group.0, t.path(), "godot-runtimes", [input_file(t.path(), list_json(given))?])?, std.text.join(lines, "\n"))
+        }
+        close_recording(r)?
+    }
+}

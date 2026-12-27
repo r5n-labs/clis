@@ -1,0 +1,30 @@
+namespace argus
+
+/// Runs the `pending` requests that `quota` allows, then the follow-up requests that their answers
+/// lead to, and gives the requests that are left, `run` in services/ReviewSession.ts. `refresh` gives
+/// the plan the answers of the cache and the follow-up questions after each of the two phases.
+priv fn run_session(runner: ReviewRunner, mut calls: ModelCalls, mut plan: ReviewPlan, config: Config, quota: BatchQuota, pending: [RequestBatch], tell: RunUpdate -> (), refresh: (mut ReviewPlan) -> Result<(), clikit.Fault>) -> Vec<RequestBatch> needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+    let initial = select_batches(plan, pending, quota)
+    if initial.is_empty() { return pending.to_vec() }
+    let follow_ups = initial.count { b => is_follow_up_batch(plan, b) }
+    run_requests(runner, mut calls, mut plan, initial, tell, refresh)?
+    let done = initial.len()
+    let refreshed = request_batches(plan, config)?
+    if quota.requests > 0 && done >= quota.requests { return refreshed }
+    let left = BatchQuota { requests: if quota.requests > 0 { quota.requests - done } else { 0 }, follow_ups: quota.follow_ups - follow_ups }
+    let asked = refreshed.filter { b => b.items.all { i => plan.items[i].expanded } }
+    let expanded = select_batches(plan, asked, left)
+    if expanded.is_empty() { return refreshed }
+    let total = done + expanded.len()
+    tell(.Saved { completed: done, total })
+    run_requests(runner, mut calls, mut plan, expanded, { u => tell(update_after(u, done, total)) }, refresh)?
+    request_batches(plan, config)?
+}
+
+/// `u` of a second phase as one of the whole session, in whose first phase `done` were saved.
+priv fn update_after(u: RunUpdate, done: u64, total: u64) -> RunUpdate {
+    match u {
+        .Saved { completed, .. } => .Saved { completed: done + completed, total },
+        .Retrying { notice } => .Retrying { notice: notice.clone() },
+    }
+}

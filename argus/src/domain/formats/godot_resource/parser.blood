@@ -1,0 +1,156 @@
+namespace argus
+
+@derive(Copy, Eq, Hash)
+priv enum ResourceReferenceKind {
+    External
+    Sub
+}
+
+/// `ExtResource("id")` or `SubResource("id")`.
+@derive(Eq)
+priv struct ResourceReference {
+    kind: ResourceReferenceKind
+    id: str
+}
+
+/// A piece of the source of a file, from the byte `start` to `end`.
+@derive(Copy, Eq)
+priv struct SourceSpan {
+    start: u64
+    end: u64
+}
+
+/// The value of an attribute or a property: where it stands, and what it is when it is one string or
+/// one reference.
+priv struct ResourceValue {
+    text: SourceSpan
+    string: Option<str> = .None
+    reference: Option<ResourceReference> = .None
+}
+
+/// A section `[kind ..]` with everything before the next one, `ResourceSection` in
+/// godot-resource/parser.ts. `strings` and `references` hold also those inside other values.
+priv struct ResourceSection {
+    kind: str
+    header: SourceSpan
+    body: SourceSpan
+    attributes: Map<str, ResourceValue>
+    properties: Map<str, ResourceValue>
+    strings: Vec<str>
+    references: Vec<ResourceReference>
+}
+
+/// The sections of the Godot resource or project file `source`, `parseResource` in
+/// godot-resource/parser.ts, and the source itself.
+priv fn parse_resource(path: str, move source: str) -> (Vec<ResourceSection>, str) needs { NativeTrees } fails { clikit.Fault } {
+    let t = parse_syntax(.GodotResource, path, move source)?
+    (resource_sections(mut t, path)?, std.mem.take(mut t.source))
+}
+
+/// The sections in a tree, which is searched once however many there are.
+priv fn resource_sections(mut t: SyntaxTree, path: str) -> Vec<ResourceSection> fails { clikit.Fault } {
+    let groups = find_groups(mut t, [("strings", ["string"]), ("constructors", ["constructor"])])
+    let nodes = named_child_nodes(t, tree_root(t))
+    nodes.retain { n => node_kind(t, n) == "section" }
+    let out: Vec<ResourceSection> = []
+    for i in 0..nodes.len() {
+        let end: u64 = if i + 1 < nodes.len() { node_start(t, nodes[i + 1]) } else { t.source.len() }
+        out.push(resource_section(t, groups, path, nodes[i], end)?)
+    }
+    out
+}
+
+/// The section `n`, whose body ends before the byte `end`.
+priv fn resource_section(t: SyntaxTree, groups: NodeGroups, path: str, n: SyntaxNode, end: u64) -> ResourceSection fails { clikit.Fault } {
+    let named = named_child_nodes(t, n)
+    let bracket = child_of_kind(t, child_nodes(t, n), "]")
+    let kind = child_of_kind(t, named, "identifier")
+    if bracket.is_none() || kind.is_none() { fail syntax_not_understood("Incomplete Godot resource section", path, node_position(t, n)) }
+    let header_end = node_end(t, bracket ?? n)
+    let attributes: Vec<SyntaxNode> = []
+    let properties: Vec<SyntaxNode> = []
+    for child in named {
+        let of = node_kind(t, child)
+        if of == "attribute" { attributes.push(child) } else if of == "property" { properties.push(child) }
+    }
+    let section = ResourceSection {
+        kind: node_text(t, kind ?? n).to_owned(),
+        header: SourceSpan { start: node_start(t, n), end: header_end },
+        body: trimmed_span(t.source, header_end, end),
+        attributes: resource_values(t, path, attributes)?,
+        properties: resource_values(t, path, properties)?,
+        strings: [],
+        references: [],
+    }
+    for property in properties {
+        for s in grouped_within(groups, t, "strings", property) { section.strings.push(resource_string(t, path, s)?) }
+    }
+    for c in grouped_within(groups, t, "constructors", n) {
+        if resource_reference(t, path, c)? is .Some(reference) { section.references.push(reference.clone()) }
+    }
+    section
+}
+
+/// The names and values of `nodes`; the last of two values with one name wins.
+priv fn resource_values(t: SyntaxTree, path: str, nodes: [SyntaxNode]) -> Map<str, ResourceValue> fails { clikit.Fault } {
+    let out: Map<str, ResourceValue> = Map.new()
+    for n in nodes {
+        let parts = named_child_nodes(t, n)
+        parts.retain { p => node_kind(t, p) != "comment" }
+        if parts.len() < 2 { fail syntax_not_understood("Incomplete Godot resource property", path, node_position(t, n)) }
+        let value = parts[1]
+        let kind = node_kind(t, value)
+        out.insert(
+            node_text(t, parts[0]).to_owned(),
+            ResourceValue {
+                text: SourceSpan { start: node_start(t, value), end: node_end(t, value) },
+                string: if kind == "string" || kind == "string_name" { .Some(resource_string(t, path, value)?) } else { .None },
+                reference: resource_reference(t, path, value)?,
+            },
+        )
+    }
+    out
+}
+
+/// The reference that `n` is, if it is one whose id is written out.
+priv fn resource_reference(t: SyntaxTree, path: str, n: SyntaxNode) -> Option<ResourceReference> fails { clikit.Fault } {
+    if node_kind(t, n) != "constructor" { return .None }
+    let named = named_child_nodes(t, n)
+    let .Some(name) = child_of_kind(t, named, "identifier") else { return .None }
+    let external = node_text(t, name) == "ExtResource"
+    if !external && node_text(t, name) != "SubResource" { return .None }
+    let .Some(list) = child_of_kind(t, named, "arguments") else { return .None }
+    let arguments = named_child_nodes(t, list)
+    arguments.retain { a => node_kind(t, a) != "comment" }
+    if arguments.is_empty() { return .None }
+    let kind = node_kind(t, arguments[0])
+    if kind != "string" && kind != "integer" { return .None }
+    .Some(ResourceReference {
+        kind: if external { .External } else { .Sub },
+        id: if kind == "string" { resource_string(t, path, arguments[0])? } else { node_text(t, arguments[0]).to_owned() },
+    })
+}
+
+/// The part of `text` from `start` to `end` without the JavaScript white space at its ends.
+priv fn trimmed_span(text: str, start: u64, end: u64) -> SourceSpan {
+    let first = after_js_space(text, start)
+    if first >= end { return SourceSpan { start: end, end } }
+    let last = first
+    let at = first
+    while at < end {
+        let (c, width) = char_at(text, at)
+        at += width
+        if !is_js_space(c) { last = at }
+    }
+    SourceSpan { start: first, end: last }
+}
+
+/// The text of `span` in `source`.
+priv fn span_text(source: str, span: SourceSpan) -> view str {
+    source[span.start..span.end]
+}
+
+/// The string that the attribute `name` of `section` holds.
+priv fn section_attribute(section: ResourceSection, name: str) -> Option<str> {
+    if section.attributes.get_view(name) is .Some(value) { value.string.clone() } else { .None }
+}

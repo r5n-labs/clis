@@ -113,7 +113,7 @@ test "viewer: a long page reaches its file whole and in pieces" {
         let t = std.r#test.TempDir.with_prefix("argus-long")?
         defer std.r#test.TempDir.close_quiet(move t)
         let plan = varied_plan()
-        for i in 0..4 { plan.contexts[i].source = "<$i żółć>\n".repeat(80000) }
+        for i in 0..4 { plan.contexts[i] = identified(ReviewContext { source: "<$i żółć>\n".repeat(80000), ..plan.contexts[i].1.clone() }) }
         let r = report_data(plan, 7, REPORT_TIME)
         let path = std.path.join(t.path(), "long.html")
         let count = provide { std.sys.Random.Fixed } { write_html_report(r, path)? }

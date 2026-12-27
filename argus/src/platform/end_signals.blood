@@ -1,0 +1,48 @@
+namespace argus
+
+/// native/signals.c.
+pub extern service SignalCalls {
+    fn watch(path: [u8], owner: [u8]) -> u32 = "argus_signal_watch";
+    fn unwatch(number: u32) -> () = "argus_signal_unwatch";
+    fn hold() -> () = "argus_signal_hold";
+    fn release() -> () = "argus_signal_release";
+    fn is_waiting() -> u32 = "argus_signal_is_waiting";
+    fn let_in() -> () = "argus_signal_let_in";
+    fn child(group: u32, runs: u32) -> u32 = "argus_signal_child";
+}
+
+/// What SIGINT, SIGTERM, SIGHUP and SIGQUIT do before they end argus: they kill its children and
+/// delete its lock file. Tests substitute it.
+pub service EndSignals default EndSignals.Live {
+    /// Handles these signals until `unwatch`, and deletes the lock file `path` when it still holds
+    /// `owner`. An empty `path` is no file.
+    fn watch(path: str, owner: str) -> u32;
+    fn unwatch(number: u32);
+    /// Makes signals wait until as many calls of `release`. Every stretch that may not be cut in two
+    /// lies between them.
+    fn hold();
+    /// Ends argus when this was the last `hold` and a signal waits.
+    fn release();
+    fn is_waiting() -> bool;
+    /// Ends argus when a signal waits, although it is held.
+    fn let_in();
+    /// Says that the child with the process group `group` runs, or runs no longer.
+    fn child(group: u32, runs: bool);
+}
+
+pub layer EndSignals.Live: EndSignals needs { SignalCalls } {
+    fn watch(path: str, owner: str) -> u32 {
+        let number = SignalCalls.watch(std.bytes.of_str(path), std.bytes.of_str(owner))
+        assert number != 0
+        number
+    }
+    fn unwatch(number: u32) { SignalCalls.unwatch(number) }
+    fn hold() { SignalCalls.hold() }
+    fn release() { SignalCalls.release() }
+    fn is_waiting() -> bool { SignalCalls.is_waiting() != 0 }
+    fn let_in() { SignalCalls.let_in() }
+    fn child(group: u32, runs: bool) {
+        let noted = SignalCalls.child(group, if runs { 1 } else { 0 })
+        assert noted != 0
+    }
+}

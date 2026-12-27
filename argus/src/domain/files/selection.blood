@@ -31,7 +31,7 @@ priv fn is_excluded(exclude: [Glob], path: str) -> bool {
 }
 
 /// Whether the project needs `path`, `ProjectAssembler.accepts`. `needed` says whether a language
-/// asks for the file whatever the configuration includes, as TypeScript does for `tsconfig.json`.
+/// asks for the file whatever the configuration includes, as the Godot integration does for `project.godot`.
 priv fn is_accepted(s: Selection, path: str, needed: bool) -> bool {
     (needed || any_glob_matches(s.wanted, path)) && !is_excluded(s.exclude, path)
 }

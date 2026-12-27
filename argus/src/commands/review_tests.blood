@@ -55,6 +55,7 @@ test "command: at a terminal argus run asks for the base of the change questions
         let steps = review_project()
         for command in ["run", "run --dry-run"] {
             steps.push(visits(with_more(command.split(" "), ["--config", "all.json"]), [[BASE_QUESTION, clikit.ESCAPE]]))
+            steps.push(visits(with_more(command.split(" "), ["--config", "all.json"]), [[BASE_QUESTION, "v1", clikit.ENTER]]))
         }
         steps.append_cloned([
             visits(["run", "--dry-run", "--config", "all.json"], [[BASE_QUESTION, " ", clikit.ENTER], ["~ Enter the revision to compare against", clikit.ESCAPE]]),
@@ -62,26 +63,6 @@ test "command: at a terminal argus run asks for the base of the change questions
         ])
         assert_course("command-run-questions", steps, false)?
     }
-}
-
-test "command: argus run says after its arguments that it is not part of the Blood Argus yet" {
-    provide { std.sys.Host, Child.Live, FileMode.Live } { assert_unfinished("run --config all.json --base HEAD", "run")? }
-}
-
-/// Runs `words` in `review_project()`: it leaves every file as it is and says that `command` is not
-/// ported, in both forms.
-priv fn assert_unfinished(words: str, command: str) needs { std.sys.Host, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
-    let t = std.r#test.TempDir.with_prefix("argus-unfinished")?
-    defer std.r#test.TempDir.close_quiet(move t)
-    let root = std.sys.Fs.resolve(t.path())?
-    let _ = blood_course(root, review_project(), false)?
-    let before = tree_text(root)?
-    let said = "argus $command is not part of the Blood Argus yet\nUse the released Argus for reviews and reports"
-    assert blood_course(root, [runs_line(words)], false)? == "$$ argus ${query_texts(words.split(" "))}\nexit 1\nerr:\n$said"
-    let ran = run_command(child_command(built_argus()?, "$words --json".split(" "), root, .Some(shell_vars(root))))?
-    let error = member(js_members(course_value(ran.stdout)?), "error") ?? .Null
-    assert ran.code == 1 && js_display(member(js_members(error), "message") ?? .Null) == said.split("\n")[0]
-    assert tree_text(root)? == before
 }
 
 test "command: the globs of --only are its lines that are not blank, as in TypeScript" {
@@ -99,5 +80,17 @@ test "command: the globs of --only are its lines that are not blank, as in TypeS
         }
         assert_same("globs", expected, joined(lines, "\n"))
         close_recording(r)?
+    }
+}
+
+@timeout(ms: 600000)
+test "command: the menu of argus -i runs a review and asks for its base as in TypeScript" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let steps = [
+            runs(["init", "--preset", "all"]), puts("a.ts", "export const a = 1;\n"), commits_all(),
+            visits(["-i"], [[FIRST_LEVEL, clikit.ENTER], [BASE_QUESTION, "HEAD", clikit.ENTER], [FIRST_LEVEL, clikit.ESCAPE]]),
+            shows(".argus/cache"),
+        ]
+        assert_course_as("command-run-menu", steps, false) { text => with_masked_times(text) }?
     }
 }

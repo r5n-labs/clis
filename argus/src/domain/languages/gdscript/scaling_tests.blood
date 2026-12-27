@@ -1,0 +1,105 @@
+namespace argus
+
+priv const SCRIPT_MEMBERS_SCALED: u64 = 40
+priv const SCRIPT_METHODS_SCALED: u64 = 12
+priv const SCRIPT_GROWTH: u64 = 4
+priv const SCRIPT_CALLERS: u64 = 4
+priv const DEEP_LOOKUPS: u64 = 100000
+
+/// How often the tree of `source` was searched to read it as a script.
+priv fn script_searches(source: str) -> u64 needs { NativeTrees } fails { clikit.Fault } {
+    let t = parse_syntax(.GDScript, "data.gd", source.clone())?
+    script_file(mut t, "data.gd")?
+    t.searches
+}
+
+/// Methods that each call two others and a member that is not there.
+priv fn interconnected_methods(methods: u64) -> str {
+    let out = ""
+    for i in 0..methods { out.push("func m$i(value):\n\tvar scaled = value * rate\n\treturn m${(i + 1) % methods}(scaled) + self.m${(i + 2) % methods}(value) + missing${i % SCRIPT_MEMBERS_SCALED}.call(value)\n") }
+    out
+}
+
+priv fn scripts_project(sources: [(str, str)]) -> GodotProject needs { NativeTrees } fails { clikit.Fault } {
+    let own: Vec<(str, str)> = []
+    for source in sources { own.push(source.clone()) }
+    godot_project(GodotSources { sources: own })?
+}
+
+/// What the method `name` of the script at `path` selects.
+priv fn selected_script_method(mut p: GodotProject, path: str, name: str, options: ReferenceOptions) -> Option<ReferenceSelection> {
+    let .Some(file) = file_place(p.files, path) else { return .None }
+    let .Some(at) = p.files.files[file].targets.find_index({ t => t.group == "methods" && t.name == name }) else { return .None }
+    let target = p.files.files[file].targets[at].clone()
+    select_script(mut p.scripts, p.files, target, options)
+}
+
+/// The text that `s` has for the file at `path`.
+priv fn related_text(s: Option<ReferenceSelection>, path: str) -> str {
+    let .Some(selection) = s else { return "" }
+    let .Some(at) = selection.related.find_index({ entry => entry.0 == path }) else { return "" }
+    selection.related[at].1.clone()
+}
+
+test "gdscript: a script is searched once however many methods, members and comments it holds" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let members = ""
+        for i in 0..SCRIPT_MEMBERS_SCALED { members.push("var v$i = $i\n") }
+        let searches: Vec<u64> = []
+        for methods in [SCRIPT_METHODS_SCALED, SCRIPT_METHODS_SCALED * SCRIPT_GROWTH] {
+            let bodies = ""
+            for i in 0..methods { bodies.push("func m$i():\n\tv${i % SCRIPT_MEMBERS_SCALED} = 1\n\tself.v${(i + 1) % SCRIPT_MEMBERS_SCALED} = 2\n") }
+            searches.push(script_searches("extends Node\n$members$bodies")?)
+            searches.push(script_searches("extends Node\nvar speed = 1 # pixels\n${repeated("# legacy\n", methods * SCRIPT_MEMBERS_SCALED)}@rpc(\"any_peer\")\nfunc kept():\n\tpass\n")?)
+        }
+        assert searches == [1, 1, 1, 1]
+    }
+}
+
+test "gdscript: every method is followed once for a project, whatever selects it" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let methods = SCRIPT_METHODS_SCALED * SCRIPT_GROWTH
+        let p = scripts_project([("chain.gd", "extends Node\nvar rate = 1\n${interconnected_methods(methods)}")])?
+        for i in 0..methods {
+            let .Some(s) = selected_script_method(mut p, "chain.gd", "m$i", ReferenceOptions { depth: .Some(1) }) else { fail std.NotFound {} }
+            for other in 0..methods { assert s.source.contains("func m$other(value):") }
+        }
+        assert p.scripts.memo.resolved == methods
+    }
+}
+
+test "gdscript: a class and a file are measured once for a project, whatever shows them" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let sources: Vec<(str, str)> = [("service.gd", "class_name Service\nextends Node\nvar rate = 1\n${interconnected_methods(SCRIPT_METHODS_SCALED)}"), ("data.txt", "text")]
+        for i in 0..SCRIPT_CALLERS { sources.push(("caller$i.gd", "extends Node\nfunc run(value):\n\tload(\"res://data.txt\")\n\treturn Service.new().m0(value)\n")) }
+        let p = scripts_project(sources)?
+        let first = related_text(selected_script_method(mut p, "caller0.gd", "run", ReferenceOptions {}), "service.gd")
+        assert first.contains("func m${SCRIPT_METHODS_SCALED - 1}(value):")
+        let .Some(service) = script_class_of(p.scripts, p.files, "service.gd") else { fail std.NotFound {} }
+        let .Some(shown) = p.scripts.memo.shown.lookup(service) else { fail std.NotFound {} }
+        let measured = p.scripts.memo.sources[shown].measured
+        for i in 1..SCRIPT_CALLERS { assert related_text(selected_script_method(mut p, "caller$i.gd", "run", ReferenceOptions {}), "service.gd") == first }
+        assert p.scripts.memo.sources[shown].measured == measured
+        assert p.scripts.memo.measured == 1
+    }
+}
+
+test "gdscript: a source of any depth is read, and a long chain of lookups ends unresolved" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let names = "class_name Deep\nvar v$DEEP_LOOKUPS = Deep.new()\nfunc run():\n\tv0.run()\n"
+        for i in 0..DEEP_LOOKUPS { names.push("var v$i = v${i + 1}\n") }
+        for given in [
+            ("class_name Deep\nfunc me() -> Deep:\n\treturn self\nfunc run():\n\tself${repeated(".me()", DEEP_LOOKUPS)}\n", true),
+            ("class_name Deep\nvar me: Deep\nfunc run():\n\tself${repeated(".me", DEEP_LOOKUPS)}.run()\n", true),
+            ("class_name Deep\nfunc run():\n\tself${repeated(".get_node(\"x\")", DEEP_LOOKUPS)}\n", true),
+            (names, true),
+            ("class_name Deep\nfunc run():\n\treturn ${repeated("(", DEEP_LOOKUPS)}self.run()${repeated(")", DEEP_LOOKUPS)}\n", false),
+            ("class_name Deep\nvar me: Deep\nfunc run():\n\tself${repeated(".me", 300)}.run()\n", false),
+        ] {
+            let p = scripts_project([("deep.gd", given.0.clone())])?
+            let .Some(s) = selected_script_method(mut p, "deep.gd", "run", ReferenceOptions { source_bytes: .Some(1000) }) else { fail std.NotFound {} }
+            let .Some(unresolved) = s.unresolved else { fail std.NotFound {} }
+            assert unresolved.is_empty() != given.1
+        }
+    }
+}

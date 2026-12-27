@@ -1,0 +1,111 @@
+namespace argus
+
+/// What the nodes below one node hold: the comments, the texts of the strings, the names with the
+/// resources that the strings name, and what is called.
+priv struct ScriptFacts {
+    comments: Vec<str> = []
+    strings: Vec<str> = []
+    references: Vec<str> = []
+    calls: Vec<str> = []
+}
+
+/// Whether `n` is an annotation of the member after it; `@tool`, `@icon` and `@static_unload` say
+/// something about the whole script.
+priv fn is_script_member_annotation(t: SyntaxTree, n: SyntaxNode) -> bool {
+    if node_kind(t, n) != "annotation" { return false }
+    let text = node_text(t, n)
+    for name in ["@tool", "@icon", "@static_unload"] {
+        if text.starts_with(name) && (text.len() == name.len() || !is_script_word_byte(text.byte(name.len()))) { return false }
+    }
+    true
+}
+
+/// Whether `b` is one of JavaScript's `\w`.
+priv fn is_script_word_byte(b: u8) -> bool {
+    std.text.is_ascii_alnum(b) || b == '_'
+}
+
+/// The first of the annotations that belong to the member `n`, or `n` itself.
+priv fn first_script_annotation(t: SyntaxTree, n: SyntaxNode) -> SyntaxNode {
+    loop (first: SyntaxNode = n) {
+        let .Some(before) = node_previous_named_sibling(t, first) else { break first }
+        if !is_script_member_annotation(t, before) { break first }
+        continue(before)
+    }
+}
+
+/// Whether the comment `n` stands behind something in the same line, and so says nothing about what
+/// follows it.
+priv fn is_trailing_script_comment(t: SyntaxTree, n: SyntaxNode) -> bool {
+    let .Some(before) = node_previous_named_sibling(t, n) else { return false }
+    node_kind(t, before) != "comment" && node_end_row(t, before) == node_start_row(t, n)
+}
+
+/// The comments right before the member `n` and its annotations.
+priv fn leading_script_comments(t: SyntaxTree, n: SyntaxNode) -> Vec<str> {
+    let out: Vec<str> = []
+    let at = node_previous_named_sibling(t, first_script_annotation(t, n))
+    while at is .Some(comment) {
+        if node_kind(t, comment) != "comment" || is_trailing_script_comment(t, comment) { break }
+        out.push(node_text(t, comment).to_owned())
+        at = node_previous_named_sibling(t, comment)
+    }
+    out.reverse()
+    out
+}
+
+/// The declaration `n` with its annotations and the comments that touch it, `declarationSource` in
+/// source-layout.ts.
+priv fn script_declaration_source(t: SyntaxTree, n: SyntaxNode) -> str {
+    let first = first_script_annotation(t, n)
+    let parts: Vec<str> = []
+    let row = node_start_row(t, first)
+    let at = node_previous_named_sibling(t, first)
+    while at is .Some(comment) {
+        if node_kind(t, comment) != "comment" || node_end_row(t, comment) + 1 != row || is_trailing_script_comment(t, comment) { break }
+        parts.push(node_text(t, comment).to_owned())
+        row = node_start_row(t, comment)
+        at = node_previous_named_sibling(t, comment)
+    }
+    parts.reverse()
+    let annotation = first
+    while annotation != n {
+        parts.push(node_text(t, annotation).to_owned())
+        let .Some(next) = node_next_named_sibling(t, annotation) else { break }
+        annotation = next
+    }
+    parts.push(js_trimmed_end(node_text(t, n)).to_owned())
+    std.text.join(parts, "\n")
+}
+
+/// The groups of nodes that `script_facts` reads.
+priv fn script_groups(mut t: SyntaxTree) -> NodeGroups {
+    find_groups(mut t, [("comments", ["comment"]), ("strings", ["string", "string_name"]), ("names", ["identifier"]), ("calls", ["call"])])
+}
+
+/// The texts of the identifiers inside `n`, repeated ones included.
+priv fn script_names_within(t: SyntaxTree, groups: NodeGroups, n: SyntaxNode) -> Vec<str> {
+    let out: Vec<str> = []
+    for name in grouped_within(groups, t, "names", n) { out.push(node_text(t, name).to_owned()) }
+    out
+}
+
+/// What the nodes inside `n`, itself included, hold, `facts` in source-layout.ts.
+priv fn script_facts(t: SyntaxTree, groups: NodeGroups, path: str, n: SyntaxNode) -> ScriptFacts fails { clikit.Fault } {
+    let comments: Vec<str> = []
+    for comment in grouped_within(groups, t, "comments", n) { comments.push(node_text(t, comment).to_owned()) }
+    let strings: Set<str> = Set.new()
+    for s in grouped_within(groups, t, "strings", n) { strings.insert(script_string(t, path, s)?) }
+    let references: Set<str> = Set.new()
+    for name in grouped_within(groups, t, "names", n) { references.insert_str_view(node_text(t, name)) }
+    for s in strings.items_view() {
+        if s.starts_with(RESOURCE_PREFIX) { references.insert(s.clone()) }
+    }
+    let calls: Set<str> = Set.new()
+    for call in grouped_within(groups, t, "calls", n) {
+        let named = named_child_nodes(t, call)
+        if named.is_empty() || node_text(t, named[0]).is_empty() { continue }
+        calls.insert_str_view(node_text(t, named[0]))
+    }
+    ScriptFacts { comments, strings: strings.items(), references: references.items(), calls: calls.items() }
+}

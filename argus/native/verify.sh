@@ -4,7 +4,7 @@ set -eu
 
 cd "$(dirname -- "$0")"
 listed=$(cut -c 67- SHA256SUMS | sort)
-present=$(find patches tree-sitter tree-sitter-gdscript tree-sitter-godot-resource tree-sitter-typescript -type f | sort)
+present=$(find musl patches tree-sitter tree-sitter-gdscript tree-sitter-godot-resource tree-sitter-typescript -type f | sort)
 if [ "$listed" != "$present" ]; then
     echo "SHA256SUMS and argus/native name different files" >&2
     exit 1

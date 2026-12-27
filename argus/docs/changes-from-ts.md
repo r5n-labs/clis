@@ -18,7 +18,6 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | Presets that a person picks, and answers that they flag anew, are taken in the order of the list. | TypeScript wrote them to the file in the order in which the person ticked them, which no question shows. The same choice now gives the same file. |
 | A cause that the system or the JSON parser gave, after `caused by:` and in `causes`, is in the words of Blood, such as `<path>: No such file or directory`. | The texts of Node and of its parser belong to a runtime that is gone. The messages, hints, tags and exit codes are unchanged. |
 | `argus -- --help` fails with `Unknown command: --help`. | What follows `--` is no option. TypeScript meant the same, but Bun took the first `--` away before Argus saw it. |
-| Not finished yet: `argus run`, `argus report create` and `argus report verify` fail with `argus <command> is not part of the Blood Argus yet` where they need a plan of the review. | The planner comes with a later slice, which removes this row. |
 
 ## Configuration
 
@@ -41,7 +40,7 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | A cached or journalled answer that is not a JSON object is refused with `answer must be an object`. | The validation library of the TypeScript Argus ended in a `TypeError` of its own there. A person sees the same `Invalid evaluation cache` or `Invalid evaluation journal` as before. |
 | When releasing the cache lock after a failure itself fails, that release failure is added to the causes of the first failure. | A `finally` in the TypeScript lock let the release failure replace the failure that mattered. |
 | A run report that cannot be pruned is listed as `<path>: <reason>` with the operating system's description of the failure. | Blood has no Node error message to copy; the path and the reason are both still there. |
-| Not finished yet: the cache lock is not released when SIGINT or SIGTERM ends the process, so `run.lock` stays and the next run on the same host replaces it as stale. | No Blood command holds the lock so far. The slice that adds the first one releases it as the TypeScript Argus does (`argus/AGENTS.md`, State) and removes this row. |
+| SIGHUP and SIGQUIT release `run.lock` and end the running requests as SIGINT and SIGTERM do, unless they are ignored, as under `nohup`. | The TypeScript Argus handled only the other two, so closing the terminal left the lock behind. Requests are processes of their own now, which must not go on without Argus. |
 
 ## Project files and git
 
@@ -53,7 +52,8 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | A verdict that names a pipe as evidence is dropped at once. | The TypeScript Argus opened the pipe and waited until something wrote to it. |
 | A file whose name is not UTF-8 is listed with U+FFFD in the place of the invalid bytes, and fails by that name when the configuration selects it. | Blood strings are always valid UTF-8. The file is not passed over in silence, and one that nothing selects does no harm. |
 | Names that differ in a letter outside the Latin alphabets of Europe, or in a symbol outside ASCII such as an emoji, are sorted by the code of that character, after all others. | `localeCompare` uses the Unicode collation tables, which Blood does not have. ASCII and the accented letters of Europe sort as before, whatever the language of the machine. The order decides where a file stands in a list and in the context of a question, so a question whose context holds two such files can be asked once more instead of being answered from the cache. |
-| A few patterns in which `**` touches a group, such as `{**}**/**/` or `*{**/}`, decide some paths differently from `Bun.Glob`. | `Bun.Glob` treats such patterns in ways that follow from its implementation and from no rule. In 2.4 million random pairs of a pattern and a path 90 differed, and every one was of this kind; ordinary groups such as `{src,test}/**/*.ts` do not. |
+| A pattern with several stars before a group whose branch starts with a class that takes a `/` itself, such as `****/**/{[!a],b}`, rejects a path such as `aa/` that `Bun.Glob` matches. | `Bun.Glob` lets the class take the `/` at the end of a segment there, and only there. In a million random pairs of a pattern and a path with many stars and groups 2 differed, both of this kind; in a million pairs of ordinary patterns none did. |
+| A few patterns with a `!(..)` that has a branch for the empty text, inside `*(..)` or `+(..)`, such as `*(*(a\|!()))`, decide some paths differently from `Bun.Glob`. | What a repetition does when nothing was taken depends there on the order in which `Bun.Glob` tries things. In a million random pairs whose patterns may have this 12 differed. In as many pairs without a `!(..)` in a repetition, nested groups included, none did. |
 | When several git commands of a snapshot fail, the first in a fixed order is reported. | The TypeScript Argus reported whichever ended first. |
 | When the temporary directory of the diffs cannot be made, filled or removed, the failure names it: `Cannot create a temporary directory in <path>`, `Cannot collect changes: <path> could not be copied for its diff`, `Cannot collect changes: <path> could not be removed`. | Raw Node errors escaped. |
 
@@ -71,6 +71,14 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | A SOCKS proxy in `ALL_PROXY` and its like is used. | `fetch` in Bun passed over it without a word and went to the provider directly, which a person who sets a proxy does not expect. curl supports it. |
 | git does not get `TYPESAFE_API_KEY`, `CLEF_API_KEY`, `CLEF_FLASH_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AUTH_TOKEN`. | A filter or a pager that a repository configures has no use for the keys. |
 
+## Review runs
+
+| Change | Reason |
+| --- | --- |
+| A signal that arrives during a run first lets Argus save the answers that have arrived, then ends it. | The TypeScript Argus ended at once, and an answer that it had received but not written was asked for and paid for again. |
+| A receipt that cannot be written fails `Cannot save request receipt: <path>` with a hint. | A raw Node error reached the user as an unexpected crash. |
+| A process that is ended by SIGKILL can leave a request running, for 60 seconds at most. | The request is a `curl` process, and nothing can act on SIGKILL. Its answer is lost, as it was before. |
+
 ## Verification
 
 | Change | Reason |
@@ -85,7 +93,7 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | Change | Reason |
 | --- | --- |
 | A source of more than 2 GiB fails `Cannot parse <path>`, with the cause `The source is longer than tree-sitter can address`. | tree-sitter counts bytes in 32 bits. The TypeScript Argus cannot hold such a file in a string and ends in a raw error of the runtime while it reads the file. |
-| `syntax not understood` can name another place in a file with a syntax error, usually one nearer to it. The same files are refused. | tree-sitter weighs the ways out of an error by the bytes they skip. The TypeScript Argus hands it UTF-16, in which every character of ASCII takes two; the same C sources give either place for either encoding. |
+| `syntax not understood` can name another place in a file with a syntax error, usually one nearer to it. The same files are refused. | tree-sitter weighs the ways out of an error by the bytes they skip. The TypeScript Argus hands it UTF-16, in which every character of ASCII takes two; the same C sources give either place for either encoding. A review of a change notes the place when the file did not parse in the base commit, so the question about such a change can be asked once more. |
 
 ## TypeScript
 
@@ -93,3 +101,21 @@ The Blood Argus in `argus/` replaces `packages/argus` once it ships. It keeps th
 | --- | --- |
 | Half of a surrogate pair that a string writes as an escape without its other half, such as `"\uD83E"`, is U+FFFD in the strings and names of a target. | Blood strings are always valid UTF-8. The source of the target is unchanged, because the escape itself is ASCII; a test with such a title is asked about once more. |
 | A source that nests tens of thousands of levels deep, or a chain of that many names, is reviewed like any other. | The TypeScript Argus ended in `RangeError: Maximum call stack size exceeded` there. |
+
+## Formats
+
+| Change | Reason |
+| --- | --- |
+| A catalogue whose header entry has no `msgstr` gives the reason `The header entry has no msgstr`; a `msgstr` or `msgid_plural` with a comment before it and no `msgid` gives `A msgstr stands before the first msgid`. | gettext-parser ended in a `TypeError` there, and its text, `undefined is not an object`, was shown as the reason. The message and the line are the same. |
+| The reason for an unknown keyword that starts with a character outside the Basic Multilingual Plane, such as an emoji, names U+FFFD. | gettext-parser reads UTF-16 code units one by one and named half of the character, which Blood strings cannot hold. |
+| An escape for half a surrogate pair in a Godot string (`"\ud800"`) is U+FFFD. | JavaScript kept the half. Blood strings are always valid UTF-8, and Godot refuses such an escape itself. Two escapes that make up one character give that character, as before. |
+
+## GDScript
+
+| Change | Reason |
+| --- | --- |
+| An escape for half a surrogate pair in a script string (`"\uD83D"`) is U+FFFD. | JavaScript kept the half. Blood strings are always valid UTF-8, and Godot refuses such an escape itself. Two escapes that make up one character give that character, as before. |
+| An expression that waits for more than 1000 others, such as a chain of 1001 calls, stays unresolved and is listed as such. | The TypeScript Argus followed five thousand calls, and at twenty thousand it ended in `Maximum call stack size exceeded`, which stopped the whole run. |
+| `get_node` on a receiver that cannot be followed looks at that receiver once. | The TypeScript Argus looked twice at each link: a chain of 24 such calls took more than a minute, and every further one doubles that. The result is the same. |
+| In a script with a syntax error the place named by `GDScript syntax not understood` can be another one near it. | tree-sitter weighs the ways to go on after an error by the bytes that it skips. The TypeScript Argus gave it UTF-16, where an ASCII character has two, and Blood gives it UTF-8. That accounts for more than half of the cases; the cause of the others is not known. Of 5,759 damaged scripts 314 named another place; both versions refuse the same scripts. |
+| An expression that Argus does not know and that is longer than 200 bytes is told apart by its place in the file, not by its text. | The TypeScript Argus kept the whole text, so nested expressions added up to more than the file. It can only matter where an expression leads back to an equal one at another place; none of the compared scripts showed a difference. |

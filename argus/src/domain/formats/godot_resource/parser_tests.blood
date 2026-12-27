@@ -1,0 +1,152 @@
+namespace argus
+
+priv const RESOURCE_THROWS: u64 = 60
+
+/// Resources that were written to show one rule each.
+priv fn written_resources() -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = [
+        ("bus.tres", "[gd_resource type=\"AudioBusLayout\" format=3]\n\n[resource]\nbus/1/name = &\"Music\"\nbus/1/send = &\"Master\"\nbus/1/mute = false\nlabels = [&\"ui.\\u0074itle\", {&\"key\": &\"value\"}]\n"),
+        ("catalog.tres", "[resource]\nitems = Array[ExtResource(\"type\")]([ExtResource(\"first\"), ExtResource(\"second\"),])\nlabels = {&\"key\": \"value\",}\n"),
+        ("project.godot", "config_version=5\n\n[rendering]\nrendering_device/driver.windows=\"d3d12\"\n[autoload]\nApp=\"*res://app.gd\"\n; Fake=\"*res://fake.gd\"\n[application]\nconfig/description=\"[autoload]\nOther=not_an_assignment\"\n"),
+        ("and.tres", "[resource]\nvalue = &\n"),
+        ("open-name.tres", "[resource]\nvalue = &\"unterminated\n"),
+        ("comma.tres", "[resource]\nvalue = [,]\n"),
+        ("comma-pairs.tres", "[resource]\nvalue = {,}\n"),
+        ("comma-twice.tres", "[resource]\nvalue = [\"first\",, \"second\"]\n"),
+        ("lines.tscn", "[gd_scene format=3]\n; [node name=\"Fake\"]\n[node\n name=\"Real\\\"Node\"\n type=\"Label\"]\ntext = \"Hello\n[node name=NotASection]\nWorld\"\nvalues = Array[String]([\"one\", \"two\"])\n"),
+        ("spaced.tscn", "[gd_scene format=3]\n[ext_resource id=\"script\" path=\"res://root.gd\" type=\"Script\"]\n[node name=\"Root\" type=\"Node\"]\nscript = ExtResource( ; a dependency\n \"script\" )\ntext = \"ui.title\"\n"),
+        ("broken.tres", "[gd_resource format=3]\n[resource]\nvalue = ["),
+        ("empty.tres", ""),
+        ("blank.tres", " \n\n"),
+        ("comment.tres", "; nothing else\n"),
+        ("twice.tres", "[resource id=\"a\" x=1 id=\"b\"]\nfirst = \"1\"\nsecond = \"2\"\nfirst = &\"3\"\n"),
+        ("ids.tres", "[resource]\na = ExtResource(1)\nb = SubResource(\"x\", \"y\")\nc = ExtResource()\nd = ExtResource(-1)\ne = ExtResource(&\"n\")\nf = Resource(\"x\")\ng = [SubResource(\"deep\"), {\"k\": ExtResource(\"deeper\")}]\n"),
+        ("paths.tscn", "[gd_scene format=3 uid=\"uid://abc\"]\n[ext_resource type=\"Script\" path=\"res://b.gd\" id=\"1\"]\n[ext_resource type=\"Script\" path=\"res://b.gd\" id=\"2\"]\n[node name=\"res://a\" type=\"Node\"]\ntext = \"res://c.gd\"\nagain = \"res://b.gd\"\n"),
+        ("crlf.tres", "[gd_resource format=3]\r\n\r\n[resource]\r\nname = \"a\r\nb\"\r\nother = 1 \r\n\r\n"),
+        ("unicode.tscn", "[gd_scene format=3]\n\n[node name=\"Główny 🦊\" type=\"Node2D\"]\ntext = \"🦊 ż\" ; ślad\u{A0}\u{3000}\n\n\n[node name=\"B\"]\n"),
+        ("comment-value.tres", "[resource]\na = ; note\n 1\nb ; why\n = \"x\"\n[node ; what\n name=\"n\" type= ; which\n \"Node\"]\n"),
+        ("empty-section.tres", "[resource]\n[resource]\n\n\n[sub_resource type=\"A\" id=\"\"]"),
+    ]
+    for literal in ["\"\\$$\\[\\a\\v\\?\"", "\"tab\\there\\nline\\r\\b\\f\"", "\"\\u0041\\U01F600\"", "\"\\U110000\"", "\"\\u12\"", "\"\\U00d83d\\ude00\"", "\"\\ud83d\\uDE00!\"", "\"\\ud83d\"", "\"\\ude00\\ud83d\"", "\"\\ud83dx\\ude00\"", "\"\\ud83d\\ud83d\\ude00\"", "\"\\ud83d\\\n\\ude00\"", "\"\\ż\\🦊\\\\\\\"\"", "\"\\U0041\"", "\"ok \\uzzzz\"", "&\"n\\u0061me\"", "&\"\\u1\"", "\"\"", "[1, \"\\u\"]", "\"\\U10ffff\\uFFFF\\u0000\""] {
+        out.push(("escape $literal", "[resource]\nok = 1\nvalue = $literal\n"))
+        out.push(("header $literal", "[resource ok=1 value=$literal]\n"))
+    }
+    out
+}
+
+/// One value of a property, up to `depth` levels deep.
+priv fn thrown_value(mut d: Dice, depth: u64) -> str {
+    let texts: Vec<str> = ["\"ui.title\"", "\"ui.\\u0074itle\"", "\"żółw 🦊\"", "\"\"", "\"res://a.tscn\"", "\"res://b.tres\"", "\"res://c.gd\"", "&\"ui.title\"", "\"two\nlines\"", "\"\\ud83e\\udd8a\"", "\"a.b\""]
+    match roll(mut d, if depth == 0 { 6 } else { 8 }) {
+        0 | 1 | 2 => texts[roll(mut d, texts.len())].clone(),
+        3 => "ExtResource(\"${roll(mut d, 5)}\")",
+        4 => "SubResource( ; note\n \"${roll(mut d, 5)}\")",
+        5 => if roll(mut d, 2) == 0 { "Vector2(1.5, -2)" } else { "true" },
+        6 => "[${thrown_value(mut d, depth - 1)}, ${thrown_value(mut d, depth - 1)}]",
+        _ => "{\"k\": ${thrown_value(mut d, depth - 1)}, &\"ui.title\": ${thrown_value(mut d, depth - 1)}}",
+    }
+}
+
+/// A scene or resource with up to nine sections that name each other, some twice and some not at all.
+priv fn thrown_resource(mut d: Dice) -> str {
+    let paths: Vec<str> = ["a.tscn", "b.tres", "c.gd", "d.txt", "missing.gd", "e.tscn"]
+    let kinds: Vec<str> = ["Script", "PackedScene", "Resource"]
+    let out = "[gd_scene format=3]\n"
+    for _ in 0..roll(mut d, 9) {
+        let id = roll(mut d, 5)
+        match roll(mut d, 6) {
+            0 | 1 => out.push("\n[ext_resource type=\"${kinds[roll(mut d, kinds.len())]}\" path=\"res://${paths[roll(mut d, paths.len())]}\" id=\"$id\"]\n"),
+            2 | 3 => out.push("[sub_resource type=\"Theme\" id=\"$id\"]\n"),
+            4 => out.push("[node name=\"N$id\" type=\"Label\" parent=\".\" instance=${thrown_value(mut d, 0)}]\n"),
+            _ => out.push("[connection signal=\"ready\" from=\".\" to=\"N$id\" method=\"start\"]\n\n"),
+        }
+        for p in 0..roll(mut d, 4) { out.push("p${roll(mut d, 3)} = ${thrown_value(mut d, 2)}\n") }
+        if roll(mut d, 5) == 0 { out.push("; ExtResource(\"$id\") \"ui.title\"\n") }
+    }
+    out
+}
+
+priv fn thrown_resources(count: u64) -> Vec<(str, str)> {
+    let d = Dice { state: 1181783497276652981 }
+    let out: Vec<(str, str)> = []
+    for i in 0..count { out.push(("$i.tscn", thrown_resource(mut d))) }
+    out
+}
+
+priv fn list_json(items: Vec<std.json.Value>) -> std.json.Value {
+    let out = std.buf.new<std.json.Value>()
+    for item in items { out.push(item.clone()) }
+    .List { items: move out }
+}
+
+priv fn reference_json(r: ResourceReference) -> std.json.Value {
+    texts_json([if r.kind == .External { "ext_resource" } else { "sub_resource" }, r.id.clone()])
+}
+
+priv fn values_json(source: str, values: Map<str, ResourceValue>) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for i in 0..values.len() {
+        let value = values.values_view()[i].clone()
+        let text = span_text(source, value.text).to_owned()
+        let string: std.json.Value = if value.string is .Some(s) { clikit.str_json(s) } else { .Null }
+        let reference: std.json.Value = if value.reference is .Some(r) { reference_json(r) } else { .Null }
+        out.push(list_json([clikit.str_json(values.keys_view()[i]), clikit.str_json(text), string, reference]))
+    }
+    list_json(out)
+}
+
+/// `s` as `sectionFields` in scripts/reference-formats.ts writes it.
+priv fn section_json(source: str, s: ResourceSection) -> std.json.Value {
+    let references: Vec<std.json.Value> = []
+    for r in s.references { references.push(reference_json(r)) }
+    list_json([
+        clikit.str_json(s.kind),
+        clikit.str_json(span_text(source, s.header).to_owned()),
+        clikit.str_json(span_text(source, s.body).to_owned()),
+        values_json(source, s.attributes),
+        values_json(source, s.properties),
+        texts_json(s.strings),
+        list_json(references),
+    ])
+}
+
+/// One line for the outcome of reading each of `sources` as a resource.
+priv fn resources_text(sources: [(str, str)]) -> str needs { NativeTrees } {
+    let lines: Vec<str> = []
+    for source in sources {
+        lines.push(match try parse_resource_file(source.0, source.1.clone()) {
+            .Ok(r) => {
+                let sections: Vec<std.json.Value> = []
+                for s in r.sections { sections.push(section_json(r.file.source, s)) }
+                compact_json(list_json([file_json(r.file), list_json(sections)]))
+            },
+            .Err(f) => failure_line(f, "<dir>"),
+        })
+    }
+    std.text.join(lines, "\n")
+}
+
+test "resource: a resource gives the target and the sections of TypeScript, and a malformed one its message and place" {
+    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-resource")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("resource-files")?
+        for group in [("written", written_resources()), ("thrown", thrown_resources(RESOURCE_THROWS))] {
+            assert_same(group.0, answer(mut r, group.0, t.path(), "resource-files", [sources_file(t.path(), group.1)?])?, resources_text(group.1))
+        }
+        close_recording(r)?
+    }
+}
+
+test "resource: a scene is searched once however many nodes it holds" {
+    provide { NativeTrees.Live, TreeSitter } {
+        for nodes in [10u64, 400] {
+            let scene = "[gd_scene format=3]\n"
+            for i in 0..nodes { scene.push("[node name=\"N$i\" type=\"Label\" parent=\".\"]\ntext = \"label $i\"\nstyle = SubResource(\"s$i\")\n") }
+            let t = parse_syntax(.GodotResource, "scene.tscn", scene)?
+            let sections = resource_sections(mut t, "scene.tscn")?
+            assert t.searches == 1
+            assert sections.len() == nodes + 1 && sections[nodes].strings == ["label ${nodes - 1}", "s${nodes - 1}"] && sections[nodes].references.len() == 1
+        }
+    }
+}

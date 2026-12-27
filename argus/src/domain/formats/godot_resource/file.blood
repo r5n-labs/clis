@@ -1,0 +1,51 @@
+namespace argus
+
+priv const RESOURCE_ADAPTER_ID: str = "godot-resource"
+priv const RESOURCE_PREFIX: str = "res://"
+
+/// A Godot resource or scene and its sections, whose spans are places in `file.source`.
+priv struct ResourceFile {
+    file: SourceFile
+    sections: Vec<ResourceSection>
+}
+
+/// The path in the project that `reference` names, when it starts with `res://`.
+priv fn project_path(reference: str) -> Option<str> {
+    if reference.starts_with(RESOURCE_PREFIX) { .Some(reference[RESOURCE_PREFIX.len()..].clone()) } else { .None }
+}
+
+/// The resource or scene at `path`, `GodotResourceAdapter.ts`: the whole file is its one target.
+priv fn parse_resource_file(path: str, move source: str) -> ResourceFile needs { NativeTrees } fails { clikit.Fault } {
+    let (sections, text) = parse_resource(path, move source)?
+    let references = resource_paths(sections)
+    let target = SourceTarget {
+        id: "resources:$path",
+        group: "resources",
+        path: path.clone(),
+        owner: path.clone(),
+        name: path.clone(),
+        line: 1,
+        end_line: text.count("\n") + 1,
+        source: text.clone(),
+        references: references.clone(),
+    }
+    ResourceFile {
+        file: SourceFile { adapter_id: RESOURCE_ADAPTER_ID, language: "Godot project data", path: path.clone(), source: text, references, targets: [target] },
+        sections,
+    }
+}
+
+/// Every `res://` path that `sections` name, once each: those of a section's properties before those
+/// of its header.
+priv fn resource_paths(sections: [ResourceSection]) -> Vec<str> {
+    let seen: Set<str> = Set.new()
+    for section in sections {
+        for s in section.strings {
+            if s.starts_with(RESOURCE_PREFIX) { seen.insert(s.clone()) }
+        }
+        for value in section.attributes.values_view() {
+            if value.string is .Some(s) { if s.starts_with(RESOURCE_PREFIX) { seen.insert(s.clone()) } }
+        }
+    }
+    seen.items()
+}

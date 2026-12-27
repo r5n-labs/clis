@@ -26,11 +26,11 @@ test "report: a plan gives the report, the index, the candidates and the queues 
     }
 }
 
-test "report: each context and each question is fingerprinted once, however many items share it" {
+test "report: each question is fingerprinted once, however many items share it, and no context is" {
     let plan = varied_plan()
     let ids = plan_ids(plan)
     assert ids.contexts.len() == 4 && ids.questions.len() == 4
-    assert ids.hashed == 5 + 2 * 4
+    assert ids.hashed == 2 * 4
     let shared = plan.items.clone()
     for _ in 0..50 { plan.items.append_cloned(shared) }
     assert plan_ids(plan).hashed == ids.hashed
@@ -39,7 +39,7 @@ test "report: each context and each question is fingerprinted once, however many
 test "report: a report takes the sources of its plan over instead of copying them" {
     let source_bytes: u64 = 200000
     let plan = varied_plan()
-    for i in 0..50 { plan.contexts[0].related.push(RelatedSource { path: "$i.gd", source: repeated("x", source_bytes) }) }
+    for i in 0..50 { plan.contexts[0].1.related.push(RelatedSource { path: "$i.gd", source: repeated("x", source_bytes) }) }
     let start = std.perf.heap_bytes()
     let _ = plan_ids(plan)
     let hashing = std.perf.heap_bytes() - start
