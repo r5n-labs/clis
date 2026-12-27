@@ -143,6 +143,12 @@ gone .git/ari/proposals/folder.answer.json
 gone .git/ari/proposals/linked.answer.json
 gone .git/ari/proposals/other.answer.json
 .git/ari/proposals link ../elsewhere
+["sh","cd .git/ari/proposals; echo 1 >🦊.json; echo 1 >Ａ.json; echo 1 >B.json; echo 1 >a.json"]
+ok nothing
+["proposals"]
+ok {"of":{"fix-it":{"answer":{"answer":"Another one","author":"agent","basis":{"historyLength":7,"lastEventAt":null},"kind":"answer","proposedAt":"2026-01-05T10:04:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"}}},"proposals":[{"answer":"Another one","author":"agent","basis":{"historyLength":7,"lastEventAt":null},"kind":"answer","proposedAt":"2026-01-05T10:04:00.000Z","task":"fix-it","v":1,"worktree":"/work/main"}],"stale":[true],"warnings":["Skipped the proposal file <root>/.git/ari/proposals/.json: JSON Parse error: <words>","Skipped the proposal file <root>/.git/ari/proposals/B.json: proposal must be an object","Skipped the proposal file <root>/.git/ari/proposals/a.json: proposal must be an object","Skipped the proposal file <root>/.git/ari/proposals/fix-a.answer.json: proposal.v must be 1","Skipped the proposal file <root>/.git/ari/proposals/fix-it.contract.json: its name does not match its task \"fix-it\" and kind answer","Skipped the proposal file <root>/.git/ari/proposals/fix.answer.json: JSON Parse error: <words>","Skipped the proposal file <root>/.git/ari/proposals/folder.answer.json: it is not a regular file","Skipped the proposal file <root>/.git/ari/proposals/linked.answer.json: it is not a regular file","Skipped the proposal file <root>/.git/ari/proposals/other.answer.json: its name does not match its task \"fix-it\" and kind answer","Skipped the proposal file <root>/.git/ari/proposals/🦊.json: proposal must be an object","Skipped the proposal file <root>/.git/ari/proposals/Ａ.json: proposal must be an object"]}
+["sh","cd .git/ari/proposals; rm 🦊.json Ａ.json B.json a.json"]
+ok nothing
 ["sh","cd .git/ari/proposals; rm other.answer.json; size=$(wc -c <fix-it.answer.json); { cat fix-it.answer.json; printf '%*s' $((65536 - size)) ''; } >wide; mv wide fix-it.answer.json"]
 ok nothing
 ["proposals"]
