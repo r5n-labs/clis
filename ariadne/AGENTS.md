@@ -42,6 +42,8 @@ Sources live under `src/`, in the folders of [docs/blood-layout.md](../docs/bloo
 | `services/doctor/` | what `ari doctor` finds (`result.blood`) |
 | `commands/` | a file for each command, and what they share (`shared.blood`) |
 | `services/trust/` | which commands of a repository a person has trusted: what they are (`subject.blood`), the records (`record.blood`, `repository.blood`), the answer (`status.blood`), the question (`guard.blood`), and trust that goes on after an edit of ari itself (`carry.blood`) |
+| `services/decisions/` | what a person decides about a task and signs: the signed text (`payload.blood`), whether signatures are required (`policy.blood`), the settings of git (`git_signing.blood`), signing and checking (`sign.blood`, `verify_signature.blood`), what a signature backs (`backing.blood`), and what commands call (`recording.blood`, `local_check.blood`) |
+| `services/verify/` | the records and contracts of earlier commits (`record_history.blood`) |
 | `services/user/` | the homes of the user and of the agents (`homes.blood`), the marks of an agent and of a run, the clock (`marks.blood`) |
 | `testing/` | shared test helpers and the recordings |
 | `docs/changes-from-ts.md` | every difference from the TypeScript Ariadne |
@@ -252,7 +254,7 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 
 - Nothing here proves a signature: only `ssh-keygen` does. Ask `signer_evidence` after it, never instead of it.
 - Anybody can write a signature or a list. Check a length against what is left before you add it to a place, and never take a count from the text as the size of something.
-- `workingSigners` and `signersAt` read the file from the disk and from git, so they come with the state.
+- `working_signers` and `signers_at`, which read the file from the disk and from git, are part of the [decisions](#decisions).
 - The tests make a key with `ssh-keygen` in a temporary directory. Its signature differs in each run, so a recording keeps only what does not depend on the key.
 
 ## Shell commands
@@ -295,6 +297,29 @@ TypeScript registers a clean-up for a signal in 15 places, and some of them run 
 - `clikit.can_ask(false)` in the guard is right for `--json` only because the command line provides `JsonConsole` then. Keep it that way for every command with a document.
 - A test of trust has a home of its own, and `trust_act` stops when the records would lie outside its directory. Never let one reach the records of the person who runs the tests.
 
+## Decisions
+
+| TypeScript | Here |
+|------------|------|
+| `decisionSigner(root, id)` | `decision_signer(root, id)?` gives an `Option<DecisionSigner>`, a plain value: show its `summary` before the question and pass it on |
+| `signedDecision({ apply, config, kind, record, root, signer })` | `signed_decision(SigningInput { root, config, record, kind, signer }) { record => .. }?` |
+| `sealDecision(fresh, signed, { apply, kind })` | `seal_decision(fresh, signed, kind) { record => .. }?`, inside the lock of the record |
+| `countedApprovals(local, approvals)`, `requireSignedDecisions(local)` | `counted_approvals(LocalDecisions { root, config, record }, approvals)?` gives `.None` when every approval counts, `require_signed_decisions(local)?` |
+| `decisionPolicy(root, config, record)`, `requiresSigning(config)` | `decision_policy(root, config, record)?`, `requires_signing(config.signing)` |
+| `signingSetup(root)`, `isTrustedScope(scope)` | `signing_setup(root)?` gives `.Ready(setup)` or `.Unready(why)`, `is_trusted_scope(scope)` |
+| `signMessage(setup, namespace, payload, subject)`, `verifyMessage(query)`, `verifySignature(query)` | `sign_message(..)?`, `verify_message(MessageQuery { .. })?`, `verify_signature(SignatureQuery { .. })?` |
+| `matchProblems(entry, record, options)`, `priorInForce`, `payloadIndex`, `startIndex` | `decision_problems(entry, record, DecisionMatch { .. })`, `prior_in_force`, `payload_index`, `start_index` |
+| `backingOf(record, index, kind, verify, options)`, `judgedDecisions(record, judge)` | `backing_of(record, index, kind, options) { entry => .. }`, `judged_decisions(record) { at, in_force => .. }`; `backing_reason`, `approval_index` and `last_amended_before` beside them |
+| `workingSigners(root)`, `signersAt(root, commit)` | `working_signers(root)?`, `signers_at(root, commit)?` |
+| `recordAt`, `contractAt`, `recordVersions`, `incarnationOf`, `sameIncarnation`, `shortCommit` of `verify/record-history.ts` | the same names in snake case |
+
+- A place that TypeScript gives as -1 is `.None` here. Compare it as an `Option`, and think about what -1 did in the comparison.
+- The payload is signed text: a byte that differs makes every signature of the other version worthless. Change `decision_payload` in both versions or in none.
+- **Never let a failure turn a rule off.** A base commit whose configuration only this version refuses is a failure when it asks for signatures, not a base without a rule. `is_refused_here_alone` knows those refusals by their words, so a new one that `docs/changes-from-ts.md` lists under values or configuration belongs into it too.
+- `ssh-keygen` from the search path checks signatures, and never the `gpg.ssh.program` of the user, which could accept everything. That setting names the program that signs, and it counts from the global and the system settings only.
+- The program that signs talks to the person. `run_aloud` gives it the standard input of ari and passes on what it says while it runs; use `run_program` for everything that asks nobody.
+- `fixtures/stand-ins/ssh-keygen` signs in the clear for the recorded stories. No word of the real program may get into a recording, because its versions differ; `decision-real.txt` holds only whether a signature was good.
+
 ## Recordings
 
 Expected results come from the TypeScript Ariadne, never from a hand or from the Blood binary. A test opens a `recording(name)`, asks it a query of `scripts/reference.ts` for each step with `answer`, compares with `assert_same` and ends with `close_recording`.
@@ -307,7 +332,7 @@ Expected results come from the TypeScript Ariadne, never from a hand or from the
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `trust:` for the trust in the commands of a repository.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:` for what the program answers itself and for the recordings, `text:` for case, white space, order and normal forms, `pattern:` for regular expressions, `json:`, `value:` for readers and ids, `glob:`, `quote:`, `markdown:` for sections and line differences, `yaml:` for front matter, `contract:` for contracts, priorities and dependencies, `config:`, `pack:`, `record:` for records and the journal, `knowledge:`, `corpus:` for the files of this repository, `wait:` for signals, `child:` for programs, commands and process identities, `lock:`, `git:`, `store:`, `path:` for paths, file failures, homes and the search path, `journal:` for reading the journal and naming ledger entries, `history:`, `settings:` for settings files and changes to them, `shared:` for what the commands share, `signer:` for signatures, keys and allowed signers, `shell:` for command lines, `trust:` for the trust in the commands of a repository, `decision:` for signed decisions and the records of earlier commits.
 - Tests of locks and signals use short waits, and end only processes that they started, by the recorded number.
 - Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
 - Pin every bug fix with a test that fails without it.
