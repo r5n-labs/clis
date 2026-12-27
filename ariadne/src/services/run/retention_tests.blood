@@ -32,6 +32,9 @@ test "ledger: the files of old runs go as in TypeScript" {
             ("retention-none", false, "", "[\"work\",\"pruneRunFiles\",\"20260128T000000000Z\"]\n[\"work\",\"files\",\".git/ari\"]"),
             ("retention-few", false, r#"for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do turns $(day $i); done"#, left_acts(["20260128T000000000Z", "20260128T000000000Z"])),
             ("retention-one-more", false, r#"for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do logs $(day $i); done"#, left_acts(["20260120T000000000Z", "20260128T000000000Z"])),
+            ("retention-numbers", false, r#"turns $(day 1); turns $(day 1)-2; turns $(day 1)-10; for i in 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do turns $(day $i); done"#, left_acts(["20260128T000000000Z"])),
+            ("retention-no-runs", false, r#"for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19; do turns $(day $i); done
+logs $(day 19); echo x >$run/logs/$(day 20); mkdir -p kept $run/workers; ln -s ../../../../kept $run/workers/$(day 21)"#, left_acts(["20260128T000000000Z"])),
             ("retention-many", true, "", left_acts(["20260128T000000000Z", "20260128T000000000Z", "20260201T000000000Z"])),
             ("retention-old-run", true, "", left_acts(["20260102T000000000Z"])),
             ("retention-leased", true, r#"lease $(day 5)"#, left_acts(["20260128T000000000Z"])),

@@ -61,6 +61,16 @@ test "child: a program that cannot start says which and why" {
     }
 }
 
+test "child: of two variables with one name the last counts, at the place of the first" {
+    let entries: Vec<std.sys.EnvEntryBytes> = []
+    for (name, value) in [("A", "first"), ("B", "b"), ("A", "second")] {
+        entries.push(std.sys.EnvEntryBytes { key: std.bytes.Bytes.from_vec(std.bytes.of_str(name)), value: std.bytes.Bytes.from_vec(std.bytes.of_str(value)) })
+    }
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.from_entries_in(.Exact, move entries)?) } {
+        assert own_environment() == [("A", "second"), ("B", "b")]
+    }
+}
+
 test "child: a program is looked up in absolute directories only" {
     provide { std.sys.Host, Groups.Live, Interrupts.Unheard, FileMode.Live } {
         let t = std.r#test.TempDir.with_prefix("ariadne-lookup")?
