@@ -1,0 +1,103 @@
+namespace ariadne
+
+priv const GIT_HOOKS_PLACE: str = ".git/hooks"
+priv const ARI_PROGRAM: str = "ari"
+priv const ARI_ON_PATH: str = "ari on PATH"
+priv const SETTINGS_NAME: str = "configuration"
+
+/// `selfCheck`: whether what `rows` say is in place really works in the project `root`.
+priv fn self_check(root: str, rows: [TargetReport]) -> Vec<InstallCheck> needs { UserPlaces } fails { clikit.Fault } {
+    let out: Vec<InstallCheck> = []
+    let seen: Vec<str> = []
+    let runs_ari = false
+    for row in rows {
+        if !is_installed_action(row.action) || row.kind == .Memory { continue }
+        runs_ari = runs_ari || row.kind == .Hooks || row.kind == .Git
+        let place = checked_place(row)
+        if seen.contains(place) { continue }
+        seen.push(place)
+        out.push(check_installed(root, row)?)
+    }
+    if !runs_ari { return out }
+    let all: Vec<InstallCheck> = [check_ari_on_path(own_program(ARI_PROGRAM)?)]
+    all.append_move(out)
+    all
+}
+
+/// `checkAriOnPath`: `found` is where the program ari stands.
+priv fn check_ari_on_path(found: Option<str>) -> InstallCheck {
+    if found is .Some(path) { return InstallCheck { name: ARI_ON_PATH, ok: true, detail: path.clone() } }
+    let hint = "Install ari globally (${global_install_command(.None)}), then run '$INSTALL_COMMAND' again"
+    InstallCheck { name: ARI_ON_PATH, ok: false, detail: "ari is not on PATH, so agents cannot start it", hint: .Some(hint) }
+}
+
+/// What rows have in common that one check covers.
+priv fn checked_place(row: TargetReport) -> str {
+    match row.kind {
+        .Git => "git",
+        .Routing => "config:$CONFIG_PATH",
+        _ => "${name_of(TARGET_KINDS, row.kind)}:${row.file}",
+    }
+}
+
+/// `checkInstalledFile`.
+priv fn check_installed(root: str, row: TargetReport) -> InstallCheck needs { Programs } fails { clikit.Fault } {
+    let name = check_name(row.kind, row.agent, row.file)
+    let file: str = match row.kind {
+        .Routing => CONFIG_PATH,
+        .Git => GIT_HOOKS_PLACE,
+        _ => row.file.clone(),
+    }
+    let problem = installed_problem(root, row) catch {
+        f => {
+            if is_interruption(f) { fail f }
+            return InstallCheck { name, ok: false, detail: f.message.clone(), hint: .Some(hint_or(f, "Fix $file")) }
+        },
+    }
+    if problem is .Some(why) { return InstallCheck { name, ok: false, detail: "$file: $why", hint: .Some(repair_hint(row)) } }
+    InstallCheck { name, ok: true, detail: installed_text(row, file) }
+}
+
+priv fn repair_hint(row: TargetReport) -> str {
+    if install_command(row.kind, row.agent) is .Some(command) { "Run '$command' to repair it" } else { "Run '$INSTALL_COMMAND' again to repair it" }
+}
+
+/// `checkName`: what the check of a target is called.
+priv fn check_name(kind: TargetKind, agent: Option<str>, file: str) -> str {
+    match kind {
+        .Hooks => "${agent ?? "null"} hooks",
+        .Memory => "${agent ?? "null"} auto memory",
+        .Git => "git hooks",
+        .Config => if file == AGENTS_FILE { "AGENTS.md block" } else { SETTINGS_NAME },
+        .Routing => SETTINGS_NAME,
+        .Signing => SIGNING_NAME,
+    }
+}
+
+/// `contains`: what is wrong with the target of `row`, or `.None`.
+priv fn installed_problem(root: str, row: TargetReport) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    match row.kind {
+        .Hooks => if agent_hooks_installed(root, hook_adapter(row.agent ?? "")?)? { .None } else { .Some("has no ari hook entries") },
+        .Memory => .None,
+        .Git => if git_hooks_installed(root)? { .None } else { .Some("pre-commit and pre-push do not both run ari") },
+        .Config | .Routing => {
+            if row.kind == .Config && row.file == AGENTS_FILE {
+                let text = settings_text(root, AGENTS_FILE)? ?? ""
+                return if text.contains(BLOCK_BEGIN) { .None } else { .Some("has no AGENTS.md block") }
+            }
+            let _ = read_ari_config(root)?
+            .None
+        },
+        .Signing => signing_problem(root, row.file, row.key)?,
+    }
+}
+
+/// `describe`: what a check that passed says.
+priv fn installed_text(row: TargetReport, file: str) -> str {
+    match row.kind {
+        .Hooks | .Memory => file.clone(),
+        .Git => "pre-commit and pre-push run ari",
+        .Config | .Routing => if row.file == AGENTS_FILE { "the AGENTS.md block is in place" } else { "$CONFIG_PATH is valid" },
+        .Signing => signing_description(row.file, row.key),
+    }
+}

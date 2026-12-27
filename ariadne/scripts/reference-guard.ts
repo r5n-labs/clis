@@ -16,7 +16,7 @@ const GIT_LOG = "git.log";
 
 const committable = (texts: Text[]) => texts.map(([text, where]) => ({ text, where }));
 
-function refusal(error: unknown): string {
+export function refusal(error: unknown): string {
   if (!(error instanceof Error)) throw error;
   const { _tag, hint, message } = error as Refusal;
   return `refused ${_tag ?? "Error"} ${JSON.stringify(message)} | ${JSON.stringify(hint ?? "")}`;

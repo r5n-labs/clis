@@ -1,0 +1,46 @@
+namespace ariadne
+
+priv const INSTALL_COMMAND: str = "ari install"
+
+/// `installCommand`: the command that sets a target of the kind `kind` up again, when there is one of its own.
+priv fn install_command(kind: TargetKind, agent: Option<str>) -> Option<str> {
+    if kind == .Config { .Some(INSTALL_COMMAND) } else { layer_command("install", kind, agent) }
+}
+
+/// `undoCommand`: the command that takes a target of the kind `kind` away.
+priv fn undo_command(kind: TargetKind, agent: Option<str>) -> Option<str> {
+    layer_command("uninstall", kind, agent)
+}
+
+priv fn layer_command(verb: str, kind: TargetKind, agent: Option<str>) -> Option<str> {
+    match kind {
+        .Hooks => if agent is .Some(name) { .Some("ari $verb --agent $name --hooks") } else { .None },
+        .Git => .Some("ari $verb --git-hooks"),
+        .Signing => if verb == "install" { .Some("$INSTALL_COMMAND --signing") } else { .None },
+        .Memory | .Config | .Routing => .None,
+    }
+}
+
+/// `hintOf`: what a person can do about `f`, or `retry` when it does not say.
+priv fn hint_or(f: clikit.Fault, retry: str) -> str {
+    if is_exit(f) && !f.hint.is_empty() { f.hint.clone() } else { retry.clone() }
+}
+
+/// `parseAgents`: the agents of the option `--agent` of the command `command`, each once.
+priv fn parse_agents(value: str, command: str) -> Vec<HookAgent> fails { clikit.Fault } {
+    let names: Vec<str> = []
+    for part in value.split(",") {
+        let name = js_trimmed(part)
+        if !name.is_empty() && !names.contains(name) { names.push(name) }
+    }
+    let choices: Vec<str> = []
+    for (name, _) in HOOK_AGENTS { choices.push(name.clone()) }
+    let hint = "Choose from: ${std.text.join(choices, ", ")}"
+    if names.is_empty() { fail clikit.usage_error("--agent needs at least one agent", hint) }
+    let out: Vec<HookAgent> = []
+    for name in names {
+        let .Some(agent) = value_named(HOOK_AGENTS, name) else { fail clikit.usage_error("ari $command has no agent \"$name\"", hint) }
+        out.push(agent)
+    }
+    out
+}

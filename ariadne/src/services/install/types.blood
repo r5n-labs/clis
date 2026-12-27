@@ -1,0 +1,233 @@
+namespace ariadne
+
+/// `TargetKind`: what an installation sets up.
+@derive(Copy, std.Eq, std.Show)
+priv enum TargetKind {
+    Hooks,
+    Config,
+    Git,
+    Routing,
+    Memory,
+    Signing,
+}
+
+priv const TARGET_KINDS: [(str, TargetKind); 6] = [("hooks", .Hooks), ("config", .Config), ("git", .Git), ("routing", .Routing), ("memory", .Memory), ("signing", .Signing)]
+
+/// `TargetStatus`: how a file that ari writes stands.
+@derive(Copy, std.Eq, std.Show)
+priv enum TargetStatus {
+    Current,
+    Outdated,
+    Missing,
+}
+
+priv const TARGET_STATUSES: [(str, TargetStatus); 3] = [("current", .Current), ("outdated", .Outdated), ("missing", .Missing)]
+
+/// `TargetAction`: what an installation did with a target, or would do.
+@derive(Copy, std.Eq, std.Show)
+priv enum TargetAction {
+    Created,
+    Updated,
+    Unchanged,
+    Skipped,
+    Failed,
+    Pending,
+}
+
+priv const TARGET_ACTIONS: [(str, TargetAction); 6] = [
+    ("created", .Created), ("updated", .Updated), ("unchanged", .Unchanged), ("skipped", .Skipped), ("failed", .Failed), ("pending", .Pending),
+]
+
+/// `Problem`: why ari cannot work with a file, and what a person can do about it.
+@derive(std.Eq, std.Show)
+priv struct TargetProblem {
+    message: str
+    hint: str = ""
+}
+
+/// `AgentInfo`: an agent that ari has hooks for, and the program of it that was found.
+@derive(std.Eq, std.Show)
+priv struct AgentInfo {
+    agent: HookAgent
+    label: str
+    support: AgentSupport
+    /// The names under which ari looks for it.
+    binaries: Vec<str>
+    binary: Option<str> = .None
+    path: Option<str> = .None
+    version: Option<str> = .None
+    /// Whether ari has a preset that starts it for tasks.
+    preset: bool = false
+}
+
+/// `TargetState`: something that ari writes into a project, as it stands now.
+@derive(std.Eq, std.Show)
+priv struct TargetState {
+    id: str
+    agent: Option<HookAgent> = .None
+    kind: TargetKind
+    file: str
+    status: TargetStatus
+    problem: Option<TargetProblem> = .None
+    /// Whether a setting that ari makes beside the hooks is still missing.
+    settings_pending: bool = false
+    /// Whether git neither tracks nor ignores the file.
+    untracked: bool = false
+}
+
+/// `ConfiguredAgent`: an agent of the settings.
+@derive(std.Eq, std.Show)
+priv struct ConfiguredAgent {
+    name: str
+    roles: Vec<AgentRole>
+    model: Option<str> = .None
+}
+
+/// A pack that a person can choose.
+@derive(std.Eq, std.Show)
+priv struct PackChoice {
+    name: str
+    description: str
+}
+
+/// The routing of the settings, and the command that takes the place of a reviewing agent.
+@derive(std.Eq, std.Show)
+priv struct RoutingState {
+    task: Option<AgentRef> = .None
+    review: Option<AgentRef> = .None
+    review_command: Option<str> = .None
+}
+
+
+/// `LegacyState`: what ari 0.7 left in the project, in the home of the user and in Claude Code's own state.
+@derive(std.Eq, std.Show)
+priv struct LegacyState {
+    project: LegacyFindings
+    user: LegacyFindings
+    claude: Vec<ClaudeStateServer> = []
+}
+
+/// `InstallState`: everything that an installation knows of a project before it plans.
+@derive(std.Eq, std.Show)
+priv struct InstallState {
+    root: str
+    initialised: bool
+    /// Whether the settings are there and cannot be read.
+    config_invalid: bool = false
+    pack: Option<str> = .None
+    packs: Vec<PackChoice> = []
+    /// Every agent of `HOOK_AGENTS`, in that order.
+    agents: Vec<AgentInfo>
+    /// The block of AGENTS.md when ari is set up, the hooks of every agent, and the hooks of git unless a
+    /// manager has them.
+    targets: Vec<TargetState>
+    git_hooks_directory: str
+    hook_manager: Option<GitHookManager> = .None
+    configured: Vec<ConfiguredAgent> = []
+    routing: RoutingState = RoutingState {}
+    instructions: Vec<HiddenInstructions> = []
+    legacy: LegacyState
+    signing_required: bool = false
+    run_setup: Vec<Vec<str>> = []
+}
+
+/// `InstallAnswers`: what a person wants, from the options or from the questions.
+@derive(std.Eq, std.Show)
+priv struct InstallAnswers {
+    /// Whether the settings and the block of AGENTS.md are written.
+    init: bool = false
+    pack: Option<str> = .None
+    agents: Vec<HookAgent> = []
+    targets: Vec<str> = []
+    /// Whether ari chose the targets, so that it may leave out what is of no use.
+    recommended: bool = false
+    routing: Option<RoutingChoice> = .None
+    signing: Option<SigningFound> = .None
+    run_setup: Option<Vec<str>> = .None
+}
+
+/// `PlannedTarget`: a step of an installation, or why it is left out.
+@derive(std.Eq, std.Show)
+priv struct PlannedTarget {
+    id: str
+    agent: Option<HookAgent> = .None
+    kind: TargetKind
+    file: str
+    skip: Option<str> = .None
+}
+
+/// `WarningCode`.
+@derive(Copy, std.Eq, std.Show)
+priv enum WarningCode {
+    AgentNotFound,
+    AgentsMdSkipped,
+    GitHooksManaged,
+    HooksTwice,
+    HooksUntracked,
+    LegacyIntegrations,
+    RunSetupUntrusted,
+    TargetBlocked,
+}
+
+priv const WARNING_CODES: [(str, WarningCode); 8] = [
+    ("agent-not-found", .AgentNotFound), ("agents-md-skipped", .AgentsMdSkipped), ("git-hooks-managed", .GitHooksManaged), ("hooks-twice", .HooksTwice),
+    ("hooks-untracked", .HooksUntracked), ("legacy-integrations", .LegacyIntegrations), ("run-setup-untrusted", .RunSetupUntrusted), ("target-blocked", .TargetBlocked),
+]
+
+/// `InstallWarning`: what a person should know before ari writes.
+@derive(std.Eq, std.Show)
+priv struct InstallWarning {
+    code: WarningCode
+    message: str
+    fix: str
+    /// The targets that ari offers to leave out.
+    drop: Vec<str> = []
+}
+
+/// `InstallPlan`: the steps of an installation in their order.
+@derive(std.Eq, std.Show)
+priv struct InstallPlan {
+    init: bool
+    pack: Option<str> = .None
+    targets: Vec<PlannedTarget>
+    routing: Option<RoutingChoice> = .None
+    warnings: Vec<InstallWarning> = []
+    signing: Option<SigningFound> = .None
+    run_setup: Option<Vec<str>> = .None
+}
+
+/// `TargetReport`: what became of a target. A step may give several rows.
+@derive(std.Eq, std.Show)
+priv struct TargetReport {
+    /// The agent of the hooks, or the one that the routing names.
+    agent: Option<str> = .None
+    kind: TargetKind
+    file: str
+    /// The setting that the row is about.
+    key: Option<str> = .None
+    action: TargetAction
+    detail: Option<str> = .None
+    reason: Option<str> = .None
+    hint: Option<str> = .None
+    /// The command that takes it back.
+    undo: Option<str> = .None
+}
+
+/// `INSTALLED_ACTIONS`: whether what a target needs is in place after `action`.
+priv fn is_installed_action(action: TargetAction) -> bool {
+    action == .Created || action == .Updated || action == .Unchanged
+}
+
+/// `CHANGED_ACTIONS`: whether `action` writes.
+priv fn is_changed_action(action: TargetAction) -> bool {
+    action == .Created || action == .Updated
+}
+
+/// The action of a target whose file was written with `action`.
+priv fn target_action(action: InstallAction) -> TargetAction {
+    match action {
+        .Created => .Created,
+        .Updated | .Removed => .Updated,
+        .Unchanged => .Unchanged,
+    }
+}

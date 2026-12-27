@@ -1,0 +1,254 @@
+namespace ariadne
+
+/// `FILE_ERRORS`: the errors of the file system that say something about one file. Any other one ends the command.
+priv const FILE_ERRORS: [str; 5] = ["EACCES", "EISDIR", "ELOOP", "ENOTDIR", "EPERM"]
+
+/// An entry of the index of git.
+priv struct IndexEntry {
+    mode: str
+    path: str
+}
+
+/// What came of looking at a file of the project, or why ari cannot work with it.
+priv struct Attempt {
+    value: bool = false
+    problem: Option<TargetProblem> = .None
+}
+
+/// `AGENT_BINARIES`: the names under which the program of `agent` is looked for.
+priv fn agent_binaries(agent: HookAgent) -> Vec<str> {
+    match agent {
+        .Claude => ["claude"],
+        .Codex => ["codex"],
+        .Gemini => ["gemini"],
+        .Cursor => ["cursor-agent", "cursor"],
+        .Copilot => ["copilot"],
+    }
+}
+
+/// `detectInstallState(root)`: everything that an installation knows of the project `root`.
+priv fn detect_install_state(root: str) -> InstallState needs { UserPlaces } fails { clikit.Fault } {
+    let config: Option<AriConfig> = if exists_at(join_path(root, CONFIG_PATH)) { readable_config(root)? } else { .None }
+    install_state_with(root, config)?
+}
+
+/// `detectInstallState(root, known)`: the same with settings that were read before, or `.None` when they are
+/// missing or cannot be read.
+priv fn install_state_with(root: str, config: Option<AriConfig>) -> InstallState needs { UserPlaces } fails { clikit.Fault } {
+    let initialised = exists_at(join_path(root, CONFIG_PATH))
+    let project_packs: Vec<Pack> = if exists_at(join_path(root, ARI_DIRECTORY)) { list_project_packs(root)? } else { [] }
+    let packs: Vec<PackChoice> = []
+    for p in available_packs(project_packs) { packs.push(PackChoice { name: p.name.clone(), description: p.description.clone() }) }
+    let agents = detect_agents()?
+    let manager = git_hook_manager(root)?
+    let hooks_directory = git_hooks_directory(root)?
+    let targets: Vec<TargetState> = if initialised { [agents_block_state(root)?] } else { [] }
+    targets.append_move(hooks_states(root)?)
+    if manager.is_none() { targets.push(git_hooks_state(root, hooks_directory)?) }
+    InstallState {
+        root: root.clone(),
+        initialised,
+        config_invalid: initialised && config.is_none(),
+        pack: if config is .Some(c) { .Some(c.pack.clone()) } else { .None },
+        packs,
+        agents,
+        targets,
+        git_hooks_directory: hooks_directory,
+        hook_manager: manager,
+        configured: configured_agents(config),
+        routing: routing_state(config),
+        instructions: hidden_instructions(root)?,
+        legacy: detect_legacy_state(.Some(root.clone()))?,
+        signing_required: config is .Some(c) && requires_signing(c.signing),
+        run_setup: if config is .Some(c) { c.run.setup.clone() } else { [] },
+    }
+}
+
+/// `readableConfig`: `.None` for settings that ari refuses.
+priv fn readable_config(root: str) -> Option<AriConfig> needs { std.sys.Fs } fails { clikit.Fault } {
+    let config = read_ari_config(root) catch { f => if is_exit(f) { return .None } else { fail f } }
+    .Some(config)
+}
+
+/// `detectLegacyState`: what ari 0.7 left in the project `root`, when there is one, and at the user.
+priv fn detect_legacy_state(root: Option<str>) -> LegacyState needs { UserPlaces } fails { clikit.Fault } {
+    LegacyState {
+        project: if root is .Some(place) { detect_legacy(place, .Project) } else { LegacyFindings { scope: .Project } },
+        user: detect_legacy(home_directory()?, .User),
+        claude: claude_state_servers()?,
+    }
+}
+
+/// `detectAgentInfo` for every agent. Their programs answer at the same time.
+priv fn detect_agents() -> Vec<AgentInfo> needs { UserPlaces } fails { clikit.Fault } {
+    let names: Vec<Vec<str>> = []
+    for (_, agent) in HOOK_AGENTS { names.push(agent_binaries(agent)) }
+    let found = detect_binaries(names)?
+    let out: Vec<AgentInfo> = []
+    for i in 0..found.len() {
+        let adapter = adapter_of(HOOK_AGENTS[i].1)
+        let binary: Option<str> = if found[i].path.is_some() { .Some(found[i].binary.clone()) } else { .None }
+        out.push(AgentInfo {
+            agent: adapter.agent,
+            label: adapter.label.clone(),
+            support: adapter.support,
+            binaries: names[i].clone(),
+            binary,
+            path: found[i].path.clone(),
+            version: found[i].version.clone(),
+            preset: agent_presets().any({ p => p.name == adapter.name }),
+        })
+    }
+    out
+}
+
+priv fn configured_agents(config: Option<AriConfig>) -> Vec<ConfiguredAgent> {
+    let .Some(c) = config else { return [] }
+    let out: Vec<ConfiguredAgent> = []
+    for i in 0..c.agents.len() {
+        let agent = c.agents.values_view()[i].clone()
+        out.push(ConfiguredAgent { name: c.agents.keys_view()[i].clone(), roles: agent_roles(agent), model: agent.model.clone() })
+    }
+    out.sort_by { a, b => utf16_cmp(a.name, b.name) }
+    out
+}
+
+priv fn routing_state(config: Option<AriConfig>) -> RoutingState {
+    let .Some(c) = config else { return RoutingState {} }
+    let review: Option<AgentRef> = if c.review.agent is .Some(agent) { .Some(AgentRef { agent: agent.clone(), model: c.review.model.clone() }) } else { .None }
+    RoutingState { task: c.routing.default.clone(), review, review_command: c.review.command.clone() }
+}
+
+/// The hooks of every agent in the project `root`.
+priv fn hooks_states(root: str) -> Vec<TargetState> needs { Programs } fails { clikit.Fault } {
+    let adapters = hook_adapters()
+    let files: Vec<str> = []
+    for a in adapters { files.push(a.file.clone()) }
+    let untracked = untracked_files(root, files)?
+    let out: Vec<TargetState> = []
+    for a in adapters {
+        let installed = attempt(a.file, try agent_hooks_installed(root, a))?
+        let current = attempt(a.file, try hooks_are_current(root, a))?
+        let pending = attempt(a.file, try setting_is_missing(root, a))?
+        let status: TargetStatus = if installed.problem.is_some() { .Outdated } else if current.problem.is_some() { unreadable_status(installed.value) } else { status_of(installed.value, current.value) }
+        let problem = if installed.problem.is_some() { installed.problem.clone() } else { current.problem.clone() }
+        out.push(TargetState { id: hooks_target(a.agent), agent: .Some(a.agent), kind: .Hooks, file: a.file.clone(), status, problem, settings_pending: pending.value, untracked: untracked.contains(a.file) })
+    }
+    out
+}
+
+/// Whether an installation would leave the settings file of `adapter` as it is.
+priv fn hooks_are_current(root: str, adapter: HookAdapter) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let text = settings_text(root, adapter.file)?
+    planned_action(text, agent_hooks_text(adapter, text)?) == .Unchanged
+}
+
+/// Whether the settings file of `adapter` lacks a setting that ari makes there.
+priv fn setting_is_missing(root: str, adapter: HookAdapter) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    settings_pending(adapter, settings_text(root, adapter.file)?)?
+}
+
+/// `agentsMdState`: the block of ari in AGENTS.md.
+priv fn agents_block_state(root: str) -> TargetState needs { std.sys.Fs } fails { clikit.Fault } {
+    let block = TargetState { id: AGENTS_MD_TARGET, kind: .Config, file: AGENTS_FILE, status: .Outdated }
+    let text = settings_text(root, AGENTS_FILE) catch { f => return TargetState { problem: .Some(problem_of(f, AGENTS_FILE)?), ..block } }
+    let next = agents_block_text(text) catch { f => return TargetState { problem: .Some(problem_of(f, AGENTS_FILE)?), ..block } }
+    let present = (text.clone() ?? "").contains(BLOCK_BEGIN)
+    TargetState { status: status_of(present, planned_action(text, next) == .Unchanged), ..block }
+}
+
+/// `gitState`: the hooks of git in `directory`.
+priv fn git_hooks_state(root: str, directory: str) -> TargetState needs { Programs } fails { clikit.Fault } {
+    let hooks = TargetState { id: GIT_TARGET, kind: .Git, file: directory.clone(), status: .Outdated }
+    let installed = attempt(directory, try git_hooks_installed(root))?
+    if installed.problem.is_some() { return TargetState { problem: installed.problem.clone(), ..hooks } }
+    let current = attempt(directory, try git_hooks_are_current(root))?
+    if current.problem.is_some() { return TargetState { problem: current.problem.clone(), status: unreadable_status(installed.value), ..hooks } }
+    TargetState { status: status_of(installed.value, current.value), ..hooks }
+}
+
+/// Whether an installation would leave the hooks of git as they are.
+priv fn git_hooks_are_current(root: str) -> bool needs { Programs } fails { clikit.Fault } {
+    for hook in plan_git_hooks(root)? { if hook.file.action != .Unchanged { return false } }
+    true
+}
+
+/// `statusOf`.
+priv fn status_of(installed: bool, current: bool) -> TargetStatus {
+    if !installed { return .Missing }
+    if current { .Current } else { .Outdated }
+}
+
+priv fn unreadable_status(installed: bool) -> TargetStatus {
+    if installed { .Outdated } else { .Missing }
+}
+
+/// `attempt`: what looking at `file` found, or why it failed. Only a refusal of ari and an error about the file
+/// count as such; any other failure is handed on.
+priv fn attempt(file: str, found: Result<bool, clikit.Fault>) -> Attempt fails { clikit.Fault } {
+    match found {
+        .Ok(value) => Attempt { value },
+        .Err(f) => Attempt { problem: .Some(problem_of(f, file)?) },
+    }
+}
+
+/// `problemOf`.
+priv fn problem_of(f: clikit.Fault, file: str) -> TargetProblem fails { clikit.Fault } {
+    if is_exit(f) { return TargetProblem { message: f.message.clone(), hint: f.hint.clone() } }
+    let .Some(code) = file_error(f) else { fail f.clone() }
+    TargetProblem { message: "$file cannot be read ($code)", hint: "Check that $file is a readable file, then run the command again" }
+}
+
+/// The one of `FILE_ERRORS` that `f` tells, in the words of `system_words`.
+priv fn file_error(f: clikit.Fault) -> Option<str> {
+    if f.tag != ERROR_TAG { return .None }
+    for code in FILE_ERRORS { if f.message.starts_with("$code: ") { return .Some(code.clone()) } }
+    .None
+}
+
+/// `untrackedFiles`: those of `files` that git neither tracks nor ignores. A file beyond a link or in a
+/// submodule belongs to another place, and one that cannot be reached is left out.
+priv fn untracked_files(root: str, files: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let links: Map<str, bool> = Map.new()
+    let reachable: Vec<str> = []
+    for file in files { if is_in_reach(root, file, mut links)? { reachable.push(file.clone()) } }
+    if reachable.is_empty() { return [] }
+    let entries = index_entries(root, reachable)?
+    let candidates: Vec<str> = []
+    for file in reachable { if !is_known_to_git(entries, file) { candidates.push(file.clone()) } }
+    if candidates.is_empty() { return [] }
+    let answer = run_git(root, ["check-ignore", "-z", "--stdin"], GitOptions { allowed: [SUCCESS, GIT_NO], input: .Some(nul_terminated(candidates)) })?
+    let ignored = split_nul(answer.stdout)
+    let out: Vec<str> = []
+    for file in candidates { if !ignored.contains(file) { out.push(file.clone()) } }
+    out
+}
+
+/// `checkable`: whether no link leads to the directory of `file`, and its directories can be looked at.
+priv fn is_in_reach(root: str, file: str, mut links: Map<str, bool>) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let linked = through_link(root, file, mut links) catch { f => if file_error(f).is_some() { return false } else { fail f } }
+    !linked
+}
+
+/// Whether `entries` hold `file` or the submodule that it lies in.
+priv fn is_known_to_git(entries: [IndexEntry], file: str) -> bool {
+    for e in entries { if e.path == file || (e.mode == GITLINK_MODE && file.starts_with("${e.path}/")) { return true } }
+    false
+}
+
+/// `indexEntries`: what git tracks below the first directories of `files`.
+priv fn index_entries(root: str, files: [str]) -> Vec<IndexEntry> needs { Programs } fails { clikit.Fault } {
+    let words: Vec<str> = ["ls-files", "-z", "--stage", "--"]
+    let tops: Vec<str> = []
+    for file in files {
+        let top = file[..file.find("/") ?? file.len()].clone()
+        if !tops.contains(top) { tops.push(top) }
+    }
+    words.append_move(tops)
+    let out: Vec<IndexEntry> = []
+    for record in split_nul(run_git(root, words, GitOptions {})?.stdout) {
+        let .Ok(tab) = try record.find("\t") else { continue }
+        out.push(IndexEntry { mode: record[..record.find(" ") ?? tab].clone(), path: record[tab + 1..].clone() })
+    }
+    out
+}
