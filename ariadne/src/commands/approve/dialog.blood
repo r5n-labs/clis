@@ -1,0 +1,150 @@
+namespace ariadne
+
+/// How many characters of a name and of a text the dialog quotes.
+@derive(Copy)
+priv struct QuoteRoom {
+    name: u64
+    text: u64
+}
+
+priv const QUOTED_NAME_LIMITS: [u64; 4] = [64, 32, 20, 12]
+priv const QUOTED_TEXT_LIMIT: u64 = 120
+priv const SHORTEST_QUOTED_TEXT: u64 = 16
+/// The characters that look like a quotation mark, first and last of each range: a text must not seem to end its
+/// quotation.
+priv const QUOTE_LIKE: [u32; 24] = [
+    0x22, 0x22, 0xAB, 0xAB, 0xBB, 0xBB, 0x2BA, 0x2BA, 0x2DD, 0x2DD, 0x2EE, 0x2EE, 0x201C, 0x201F, 0x2033, 0x2033, 0x2036, 0x2036, 0x275D, 0x275E, 0x301D, 0x301F, 0xFF02, 0xFF02,
+]
+priv const DIALOG_ELLIPSIS: str = "…"
+priv const TRUST_ELSEWHERE: str = "A person reads the commands with 'ari approve --config' and trusts them with 'ari approve --config --yes'"
+
+/// `dialogReason`: what the dialog of Touch ID says about `choices`. With `quoted` it holds every text that the
+/// person decides about, because an agent may have started it; when they do not fit, nobody is asked.
+priv fn dialog_reason(choices: [Choice], quoted: bool) -> str fails { clikit.Fault } {
+    if !quoted { return confirmation_reason(choices) }
+    let .Some(reason) = fitting_reason(choices) else { fail dialog_too_small(choices) }
+    reason
+}
+
+/// `confirmationReason`.
+priv fn confirmation_reason(choices: [Choice]) -> str {
+    if choices.len == 1 { return alone_reason(choices[0]) }
+    let named: Vec<str> = []
+    for choice in choices { named.push(short_reason(choice)) }
+    "record ${choices.len} ari decisions: ${std.text.join(named, ", ")}"
+}
+
+/// `fittingReason`: the reason with the longest names, and then the longest texts, that the dialog shows in full.
+priv fn fitting_reason(choices: [Choice]) -> Option<str> {
+    for name in QUOTED_NAME_LIMITS {
+        let text = QUOTED_TEXT_LIMIT
+        while text >= SHORTEST_QUOTED_TEXT {
+            let reason = reason_within(choices, QuoteRoom { name, text })
+            if utf16_len(reason) <= REASON_MAX_UNITS { return .Some(reason) }
+            text -= 1
+        }
+    }
+    .None
+}
+
+priv fn reason_within(choices: [Choice], room: QuoteRoom) -> str {
+    if choices.len == 1 { return alone_within(choices[0], room) }
+    let named: Vec<str> = []
+    for choice in choices { named.push(item_within(choice, room)) }
+    "record ${choices.len} ari decisions: ${std.text.join(named, "; ")}"
+}
+
+priv fn alone_within(choice: Choice, room: QuoteRoom) -> str {
+    let .Task(own) = choice else { return item_within(choice, room) }
+    let task = dialog_quote(own.decision.id, room.name)
+    match own.decision.verdict {
+        .Stage { .. } => "approve the ${own.stage.clone() ?? ""} stage of ari task $task",
+        .Answer { text } => "answer the question of ari task $task: ${dialog_quote(text, room.text)}",
+        .Contract { reason, onto } => "accept the changed contract of ari task $task${onto_within(onto, room)}: ${dialog_quote(reason, room.text)}",
+    }
+}
+
+priv fn item_within(choice: Choice, room: QuoteRoom) -> str {
+    match choice {
+        .Trust(own) => {
+            let distinct: Vec<str> = []
+            for command in own.status.commands { if !distinct.contains(command.command) { distinct.push(command.command.clone()) } }
+            let quoted: Vec<str> = []
+            for command in distinct { quoted.push(dialog_quote(command, room.text)) }
+            "trust ${counted(quoted.len(), "command")} of ${dialog_quote(base_name(own.status.root, ""), room.name)}: ${std.text.join(quoted, ", ")}"
+        },
+        .Task(own) => {
+            let task = dialog_quote(own.decision.id, room.name)
+            match own.decision.verdict {
+                .Stage { .. } => "${own.stage.clone() ?? "stage"} $task",
+                .Answer { text } => "answer $task: ${dialog_quote(text, room.text)}",
+                .Contract { reason, onto } => "contract $task${onto_within(onto, room)}: ${dialog_quote(reason, room.text)}",
+            }
+        },
+    }
+}
+
+priv fn onto_within(onto: Option<str>, room: QuoteRoom) -> str {
+    if onto is .Some(name) { ", base onto ${dialog_quote(name, room.text)}" } else { "" }
+}
+
+/// `quote`: at most `limit` characters of `text` on one line between quotation marks, with none inside.
+priv fn dialog_quote(text: str, limit: u64) -> str {
+    let line = ""
+    let is_spaced = false
+    for c in js_trimmed(text).chars() {
+        if c != '\n' && is_js_space(c) {
+            if !is_spaced { line.push(" ") }
+            is_spaced = true
+            continue
+        }
+        is_spaced = false
+        if c == '\n' {
+            line.push("\\n")
+        } else if in_ranges(QUOTE_LIKE, c) {
+            line.push("'")
+        } else {
+            line.push_scalar(c)
+        }
+    }
+    let shown = ""
+    let taken: u64 = 0
+    for c in escape_hidden(line).chars() {
+        if taken == limit { return "\"$shown$DIALOG_ELLIPSIS\"" }
+        shown.push_scalar(c)
+        taken += 1
+    }
+    "\"$shown\""
+}
+
+priv fn dialog_too_small(choices: [Choice]) -> clikit.Fault {
+    let too_long: Vec<str> = []
+    for choice in choices {
+        if choice is .Trust(own) && fitting_reason([choice.clone()]).is_none() { too_long.push(own.code.clone() ?? "null") }
+    }
+    let hint: str = if too_long.is_empty() {
+        "Accept fewer codes at once"
+    } else if choices.len > too_long.len() {
+        "Leave the commands to trust out (${std.text.join(too_long, ", ")}). $TRUST_ELSEWHERE"
+    } else {
+        TRUST_ELSEWHERE.clone()
+    }
+    let subject: str = if choices.len == 1 { "every text of this decision" } else { "every text of these ${choices.len} decisions" }
+    clikit.fault("ApproveDialogTooSmall", "The Touch ID dialog has no room to quote $subject, so $NOTHING_RECORDED", hint)
+}
+
+priv fn alone_reason(choice: Choice) -> str {
+    match choice {
+        .Trust(own) => "trust the commands that ari would run in ${own.status.root}",
+        .Task(own) => match own.decision.verdict {
+            .Stage { .. } => "approve the ${own.stage.clone() ?? ""} stage of ari task \"${own.decision.id}\"",
+            .Answer { .. } => "answer the question of ari task \"${own.decision.id}\"",
+            .Contract { .. } => "accept the changed contract of ari task \"${own.decision.id}\"",
+        },
+    }
+}
+
+priv fn short_reason(choice: Choice) -> str {
+    let .Task(own) = choice else { return "trust commands" }
+    "${own.stage.clone() ?? name_of(ITEM_KINDS, choice_kind(choice))} \"${own.decision.id}\""
+}
