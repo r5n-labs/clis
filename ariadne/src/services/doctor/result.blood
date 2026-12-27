@@ -86,3 +86,9 @@ priv fn doctor_check_json(check: DoctorCheck) -> std.json.Value {
 priv fn shell_quoted(text: str) -> str {
     "'${text.replace("'", "'\\''")}'"
 }
+
+/// The way out that a failure names in `hint`, and then another look with ari doctor.
+priv fn then_doctor_again(hint: str) -> str {
+    let step = if hint.is_empty() { "Fix it by hand" } else { hint.strip_suffix(".") ?? hint }
+    "$step, then run 'ari doctor' again"
+}
