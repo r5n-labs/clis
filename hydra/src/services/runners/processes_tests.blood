@@ -37,10 +37,6 @@ priv fn process_cases() -> Vec<ProcessCase> {
     out
 }
 
-priv fn process_case_json(c: ProcessCase) -> std.json.Value {
-    from_members([("ageSeconds", jnum(c.age_s.to_u64())), ("pid", jopt(c.pid)), ("ps", jstr(c.ps)), ("runner", jstr(c.runner))])
-}
-
 /// What Blood makes of the case `c`, in the words of the reference.
 priv fn process_outcome(root: str, c: ProcessCase) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
     let directory = std.path.join(root, c.runner)
@@ -77,12 +73,8 @@ test "runner: the processes and pid file of a runner are judged as the TypeScrip
         put(std.path.join(root, "bin/ps"), "#!/bin/sh\n/bin/cat '$root/ps.txt'\n")?
         chmod("0755", std.path.join(root, "bin/ps"))?
         let cases = process_cases()
-        let asked: Vec<std.json.Value> = []
-        for c in cases {
-            asked.push(process_case_json(c))
-        }
         let r = recording("process-states")?
-        let expected = answer(mut r, "states", root, "process-states", [std.json.encode(jlist(move asked))])?
+        let expected = answer(mut r, "states")?
         let mine: Vec<str> = []
         provide { Child.Fixed(["PATH=$root/bin"]), std.sys.Clock.Test } {
             std.sys.Clock.Test.advance(std.time.millis(NOW_MS))

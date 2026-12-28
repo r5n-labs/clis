@@ -46,11 +46,6 @@ priv struct CleanupCase {
     extra: Vec<str> = []
 }
 
-priv fn cleanup_case_json(c: CleanupCase) -> str {
-    let days = parse_json("${c.days}") ?? .Null
-    std.json.encode(from_members([("days", days), ("dryRun", jbool(c.dry_run)), ("extra", jstrs(c.extra)), ("profiles", jstrs(c.profiles)), ("targets", jstrs(c.targets))]))
-}
-
 priv fn cleaned(root: str, c: CleanupCase) -> str needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault, std.sys.IoError } {
     let runners: Vec<RunnerRecord> = []
     for id in names_in(std.path.join(root, "runners"))? {
@@ -96,11 +91,9 @@ test "runner: a cleanup removes what the TypeScript code removes and nothing els
         for c in cases {
             let t = std.r#test.TempDir.with_prefix("hydra-cleanup")?
             defer std.r#test.TempDir.close_quiet(move t)
-            let theirs = std.path.join(t.path(), "typescript")
             let mine = std.path.join(t.path(), "blood")
-            if is_live(r) { build_fleet(theirs)? }
             build_fleet(mine)?
-            assert_same(c.title, answer(mut r, c.title, theirs, "cleanup", [cleanup_case_json(c)])?, cleaned(mine, c)?)
+            assert_same(c.title, answer(mut r, c.title)?, cleaned(mine, c)?)
         }
         close_recording(r)?
     }
@@ -134,30 +127,21 @@ test "runner: the automatic cleanup is off and weekly by default, and due once i
 
 test "runner: sizes, tails and the output of a failed program are shown as in TypeScript" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("hydra-logs")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let sizes: [u64; 14] = [0, 1, 1023, 1024, 1075, 1076, 1126, 1536, 1048524, 1048575, 1048576, 1342177, 1073741824, 5000000000000]
         let tails: [(str, u64); 9] = [("", 3), ("\n", 3), ("a", 0), ("a\nb\nc\n", 2), ("a\nb\nc", 2), ("a\n\n", 5), ("a\r\nb\r\n", 1), ("a\nb", 9), ("\n\n\n", 2)]
         let outputs: [(str, str); 8] = [("", ""), (" \n", "out\n"), ("err\n", "out\n"), ("1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n", ""), ("a s3cret b s3crets3cret\n", ""), ("\u{1b}[31mred\u{1b}[0m\n", ""), ("\u{1b}[31m\u{1b}[0m", "\u{1b}[1mout"), ("é s3cret ü", "")]
-        let asked_tails: Vec<std.json.Value> = []
-        let asked_outputs: Vec<std.json.Value> = []
-        let asked_sizes: Vec<std.json.Value> = []
         let mine: Vec<str> = []
         for s in sizes {
-            asked_sizes.push(jnum(s))
             mine.push(format_file_size(s))
         }
         for p in tails {
-            asked_tails.push(jlist([jstr(p.0), jnum(p.1)]))
             mine.push(std.json.encode(jstr(tail_lines(p.0, p.1))))
         }
         for p in outputs {
-            asked_outputs.push(jstrs([p.0.clone(), p.1.clone()]))
             mine.push(std.json.encode(jopt(output_tail(Ran { code: 1, stdout: p.1.clone(), stderr: p.0.clone(), timed_out: false }, "s3cret"))))
         }
-        let asked = from_members([("outputs", jlist(move asked_outputs)), ("sizes", jlist(move asked_sizes)), ("tails", jlist(move asked_tails))])
         let r = recording("log-helpers")?
-        assert_same("helpers", answer(mut r, "helpers", t.path(), "log-helpers", [std.json.encode(asked)])?, std.text.join(mine, "\n"))
+        assert_same("helpers", answer(mut r, "helpers")?, std.text.join(mine, "\n"))
         close_recording(r)?
     }
 }

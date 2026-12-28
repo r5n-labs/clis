@@ -1,14 +1,10 @@
 namespace hydra
 
-/// Asserts that a Blood supervisor does in `steps` what the TypeScript one was recorded to do, each
-/// with the same home, built by `build_supervised`.
+/// Asserts that a Blood supervisor does in `steps` what the TypeScript one was recorded to do in
+/// the same home, built by `build_supervised`.
 priv fn assert_same_passes(name: str, records: [str], planted: [str], options: SuperviseOptions, steps: [SiteStep]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Groups } fails { clikit.Fault, std.sys.IoError } {
-    let theirs = std.r#test.TempDir.with_prefix("hydra-passes")?
-    defer std.r#test.TempDir.close_quiet(move theirs)
-    build_supervised(theirs.path(), records, planted)?
     let r = recording(name)?
-    let given = "{\"offlineAfterMs\":${options.offline_after_ms},\"once\":${options.once},\"steps\":${steps_json(steps)}}"
-    let expected = answer(mut r, name, theirs.path(), "passes", [given])?
+    let expected = answer(mut r, name)?
     let mine = std.r#test.TempDir.with_prefix("hydra-passes")?
     defer std.r#test.TempDir.close_quiet(move mine)
     build_supervised(mine.path(), records, planted)?

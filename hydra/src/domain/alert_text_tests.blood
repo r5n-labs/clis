@@ -1,6 +1,6 @@
 namespace hydra
 
-/// An alert or the items of a digest, with the context `scripts/reference-alerts.ts` renders it in.
+/// An alert or the items of a digest, with the context it is rendered in.
 priv const TEXT_CASES: [str; 14] = [
     r#"{"alert":{"reason":"test"},"context":{"at":1700000000123,"count":1}}"#,
     r#"{"alert":{"reason":"runner-down","detail":"it stopped","profile":"main","runner":"r-1"},"context":{"at":1700000000999,"count":3,"host":"box","since":1699999000500}}"#,
@@ -48,8 +48,6 @@ priv fn rendered(v: std.json.Value) -> str {
 
 test "alert: messages have the text of TypeScript, cleaned and cut where it cuts them" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let mine: Vec<str> = []
         let cases: Vec<str> = []
         for c in TEXT_CASES {
@@ -60,7 +58,7 @@ test "alert: messages have the text of TypeScript, cleaned and cut where it cuts
             cases.push(text)
         }
         let r = recording("alert-texts")?
-        assert_same("texts", answer(mut r, "texts", t.path(), "alert-texts", ["[${std.text.join(cases, ",")}]"])?, std.text.join(mine, "\n"))
+        assert_same("texts", answer(mut r, "texts")?, std.text.join(mine, "\n"))
         close_recording(r)?
     }
 }

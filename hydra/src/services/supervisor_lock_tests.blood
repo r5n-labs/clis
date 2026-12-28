@@ -38,16 +38,13 @@ test "supervise: the pid file of a gone, recycled or unreadable supervisor is re
         std.sys.Fs.create_dir(std.path.join(t.path(), ".hydra"))?
         let r = recording("supervisor-locks")?
         for title in ["none", "$NO_PID", "", "text", "1", "-5", "aged"] {
-            for blood in [false, true] {
-                if title != "none" {
-                    put(path, if title == "aged" { "${std.sys.Process.pid()}" } else { title })?
-                    chmod("0700", parent_of(path))?
-                }
-                if title == "aged" { age(path, 864_000)? }
-                if blood { continue }
-                let expected = answer(mut r, "`$title`", t.path(), "take-supervisor-lock", [])?
-                assert expected == "taken true .pid 700 false"
+            let expected = answer(mut r, "`$title`")?
+            assert expected == "taken true .pid 700 false"
+            if title != "none" {
+                put(path, if title == "aged" { "${std.sys.Process.pid()}" } else { title })?
+                chmod("0700", parent_of(path))?
             }
+            if title == "aged" { age(path, 864_000)? }
             assert_same(title, "taken true .pid 700 false", take_supervisor_lock(t.path())?)
             assert names_in(parent_of(path))? == []
         }
@@ -74,18 +71,14 @@ test "supervise: a TypeScript supervisor refuses beside a Blood one, and a Blood
         let r = recording("supervisor-beside")?
 
         let lock = acquire_supervisor_lock(home)?
-        let theirs = try answer(mut r, "TypeScript beside Blood", t.path(), "take-supervisor-lock", [])
+        let theirs = try answer(mut r, "TypeScript beside Blood")
         let kept = text_at(supervisor_pid_path(home)) == "${std.sys.Process.pid()}"
         release_supervisor_lock(move lock)
         let refused = theirs?
         assert kept && refused.starts_with("[\"SupervisorRunning\",")
 
         let held = std.path.join(t.path(), "held")
-        if is_live(r) {
-            spawn_background(t.path(), ["/usr/bin/env", "HOME=${t.path()}", "TMPDIR=${t.path()}", r.reference.clone(), "hold-supervisor-lock"])?
-        } else {
-            spawn_perl(HOLDING_SUPERVISOR, [home.clone(), held.clone()])?
-        }
+        spawn_perl(HOLDING_SUPERVISOR, [home.clone(), held.clone()])?
         assert appears(held)
         let holder = text_at(held)
         let mine = try take_supervisor_lock(t.path())
@@ -108,7 +101,7 @@ test "supervise: a pid file whose guard another process holds fails as contended
         let .Some(seen) = seen_lock(path) else { fail clikit.fault("Error", "no lock", "") }
         put("$path.break-${lock_key(seen)}-0", "${std.sys.Process.pid()}\n$TS_OWNER\n")?
         let r = recording("supervisor-contended")?
-        let expected = answer(mut r, "contended", t.path(), "take-supervisor-lock", [])?
+        let expected = answer(mut r, "contended")?
         let waited = provide { std.sys.Clock.Test } {
             assert_same("contended", expected, take_supervisor_lock(t.path())?)
             std.sys.Clock.Test.reading()

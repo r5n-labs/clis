@@ -52,7 +52,7 @@ priv fn shaped(doc: Option<std.json.Value>, shape: str) -> Option<std.json.Value
     only_id(value)
 }
 
-/// One call of the scenario `s`, as `scripts/reference.ts` writes its result.
+/// One call of the scenario `s`, as a recording writes its result.
 priv fn call_scenario(mut github: GitHub, s: std.json.Value, mut cache: EtagCache<std.json.Value>) -> std.json.Value needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, clikit.Sys, Child } {
     let operation = scenario_text(s, "operation", "")
     let path = scenario_text(s, "path", "")
@@ -77,7 +77,7 @@ priv fn app_with_token() -> GitHub {
     GitHub { credentials: .App { app_id: 12, installation_id: 34, private_key_path: "/nonexistent.pem" }, token: .Some(token) }
 }
 
-/// The requests the stand-in `program` was asked for, as `scripts/reference.ts` notes them: the
+/// The requests the stand-in `program` was asked for, as a recording notes them: the
 /// method, the path beneath the API root and the entity tag sent along.
 priv fn sent_requests(root: str, program: str) -> Vec<str> needs { std.sys.Fs } {
     if program == "curl" { curl_requests(root) } else { gh_requests(root) }
@@ -127,7 +127,7 @@ priv fn leave_answers(root: str, program: str, line: str) needs { std.sys.Fs } f
     }
 }
 
-/// The outcome of the scenario `s` as `scripts/reference.ts` writes it, with `printed` as what the
+/// The outcome of the scenario `s` as a recording writes it, with `printed` as what the
 /// real gh or curl printed for each of its answers.
 priv fn scenario_outcome(root: str, vars: [str], connection: GitHub, s: std.json.Value, printed: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, clikit.Sys } fails { std.sys.IoError } {
     let program = if connection.credentials is .Gh { "gh" } else { "curl" }
@@ -153,9 +153,8 @@ test "github: the client answers, fails, repeats and waits as the TypeScript one
         let t = std.r#test.TempDir.with_prefix("hydra-client")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("github-client")?
-        let asked = "[${std.text.join(SCENARIOS.to_vec(), ",")}]"
-        let printed = answer(mut r, "what gh prints", t.path(), "gh-answers", [asked.clone()])?.replace("<ghs>", "ghs_").split("\n")
-        let expected = answer(mut r, "what the client does", t.path(), "github-client", [asked])?
+        let printed = answer(mut r, "what gh prints")?.replace("<ghs>", "ghs_").split("\n")
+        let expected = answer(mut r, "what the client does")?
         let vars = stand_in_programs(t.path())?
         let mine: Vec<str> = []
         for i in 0..SCENARIOS.len {
@@ -177,9 +176,8 @@ test "github: a GitHub App gets the same answers through curl, follows no redire
         let r = recording("github-app-client")?
         let scenarios = SCENARIOS.to_vec()
         scenarios.push(REDIRECT.clone())
-        let asked = "[${std.text.join(scenarios, ",")}]"
-        let printed = answer(mut r, "what curl prints", t.path(), "curl-answers", [asked.clone()])?.replace("<ghs>", "ghs_").split("\n")
-        let expected = answer(mut r, "what the client does", t.path(), "github-client", [asked])?
+        let printed = answer(mut r, "what curl prints")?.replace("<ghs>", "ghs_").split("\n")
+        let expected = answer(mut r, "what the client does")?
         let vars = stand_in_programs(t.path())?
         let mine: Vec<str> = []
         for i in 0..scenarios.len() {
@@ -293,26 +291,12 @@ test "github: the pages used least recently are forgotten beyond the limit" {
     assert again.etag == "\"a2\"" && cache.pages.len() == 2
 }
 
-/// What GitHub is asked for by the real gh, against a server on the loopback interface.
-priv const LIVE_SCENARIO: str = r#"[{"kind":"list","operation":"List runners","path":"/list","key":"runners","cached":true,"times":2,"answers":[{"status":200,"headers":{"etag":"\"one\""},"body":"{\"runners\":[{\"id\":1}]}"},{"status":304,"headers":{},"body":""}]}]"#
+/// A list that is asked for twice, the second time with its entity tag.
+priv const LISTED_TWICE: str = r#"{"kind":"list","operation":"List runners","path":"/list","key":"runners","cached":true,"times":2,"answers":[{"status":200,"headers":{"etag":"\"one\""},"body":"{\"runners\":[{\"id\":1}]}"},{"status":304,"headers":{},"body":""}]}"#
 
-/// Starts a server on the loopback interface with the answers of `scenarios`, which marks a request
-/// as incomplete unless the user agent is `agent` (`""` for any), and returns the environment in
-/// which the real gh and curl reach it and nothing else.
-priv fn serve_answers(r: Recording, root: str, scenarios: str, agent: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
-    spawn_background(root, [r.reference.clone(), "github-serve", scenarios.clone(), agent.clone()])?
-    let url_file = std.path.join(root, "server.url")
-    assert appears(url_file)
-    ["PATH=${std.sys.Env.var("PATH") ?? ""}", "HOME=$root", "GH_CONFIG_DIR=$root", "GH_TOKEN=$TEST_TOKEN", "HTTPS_PROXY=http://127.0.0.1:1", "$API_ROOT_ENV=${text_at(url_file)}"]
-}
-
-/// Stops the server of `serve_answers` and returns the requests it received.
-priv fn served_requests(root: str) -> Vec<str> needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
-    put(std.path.join(root, "server.stop"), "")?
-    let file = std.path.join(root, "server.requests")
-    assert appears(file)
-    text_at(file).split("\n")
-}
+/// What the real gh and the real curl print for the answers to `LISTED_TWICE`.
+priv const GH_LISTED_TWICE: str = r#"[{"code":0,"stderr":"","stdout":"HTTP/1.1 200 OK\nEtag: \"one\"\r\n\r\n{\"runners\":[{\"id\":1}]}"},{"code":1,"stderr":"gh: HTTP 304\n","stdout":"HTTP/1.1 304 Not Modified\n\r\n"}]"#
+priv const CURL_LISTED_TWICE: str = r#"[{"code":0,"stderr":"","stdout":"HTTP/1.1 200 OK\r\nETag: \"one\"\r\n\r\n{\"runners\":[{\"id\":1}]}"},{"code":0,"stderr":"","stdout":"HTTP/1.1 304 Not Modified\r\n\r\n"}]"#
 
 /// The texts of the list `key` in the recorded outcome `doc`.
 priv fn recorded_texts(doc: std.json.Value, key: str) -> Vec<str> {
@@ -323,29 +307,18 @@ priv fn recorded_texts(doc: std.json.Value, key: str) -> Vec<str> {
     out
 }
 
-test "github: GitHub receives the same requests from gh and from curl as from TypeScript" {
+test "github: a list asked for twice makes the same requests through gh and through curl as TypeScript" {
     provide { std.sys.Host, clikit.Sys.Live } {
         let t = std.r#test.TempDir.with_prefix("hydra-client")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("github-requests")?
-        let expected = answer(mut r, "requests", t.path(), "github-client", [LIVE_SCENARIO.clone()])?
+        let expected = answer(mut r, "requests")?
         close_recording(r)?
-        let doc: std.json.Value = parse_json(expected) ?? .Null
-        let requests = recorded_texts(doc, "requests")
-        assert requests == ["GET /list?per_page=100", "GET /list?per_page=100 \"one\""]
-        if !is_live(r) { return }
-        let s = items_of(parse_json(LIVE_SCENARIO) ?? .Null)[0].clone()
-        let connections: Vec<(GitHub, str)> = [(GitHub { credentials: .Gh }, ""), (app_with_token(), "r5n-hydra")]
-        for c in connections {
-            let root = std.path.join(t.path(), "served${c.1}")
-            std.sys.Fs.make_dir_all(root)?
-            let vars = serve_answers(r, root, LIVE_SCENARIO, c.1)?
-            let github = c.0.clone()
-            let cache: EtagCache<std.json.Value> = new_etag_cache(DEFAULT_ETAG_ENTRIES)
-            let results: Vec<std.json.Value> = provide { Child.Fixed(vars) } { [call_scenario(mut github, s, mut cache), call_scenario(mut github, s, mut cache)] }
-            assert std.json.encode(jlist(move results)) == std.json.encode(member(doc, "results") ?? .Null)
-            assert served_requests(root)? == requests
-        }
+        assert recorded_texts(parse_json(expected) ?? .Null, "requests") == ["GET /list?per_page=100", "GET /list?per_page=100 \"one\""]
+        let vars = stand_in_programs(t.path())?
+        let s: std.json.Value = parse_json(LISTED_TWICE) ?? .Null
+        assert_same("through gh", expected, scenario_outcome(t.path(), vars, GitHub { credentials: .Gh }, s, GH_LISTED_TWICE)?)
+        assert_same("through curl", expected, scenario_outcome(t.path(), vars, app_with_token(), s, CURL_LISTED_TWICE)?)
     }
 }
 

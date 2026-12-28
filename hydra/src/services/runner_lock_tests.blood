@@ -99,11 +99,9 @@ test "lock: a release leaves a runner's lock that another process holds by then"
 
 test "lock: the guard of a runner's abandoned lock carries the name TypeScript gives it" {
     provide { std.sys.Host, Child.Live } {
-        let t = std.r#test.TempDir.with_prefix("hydra-runner-lock")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("runner-lock-guards")?
         for content in ["$NO_PID\n$TS_OWNER\n", "", "12\nä\n"] {
-            let said = answer(mut r, std.json.encode(jstr(content)), t.path(), "runner-lock-guard", [content.clone()])?.split(" ")
+            let said = answer(mut r, std.json.encode(jstr(content)))?.split(" ")
             let seen = SeenLock { content: content.clone(), inode: std.num.parse_u64(said[0])?, modified_ns: std.num.parse_i64(said[1])?, flocked: false }
             assert said[2] == ".hydra.lock.break-${lock_key(seen)}-0"
         }
@@ -184,10 +182,10 @@ test "lock: a TypeScript Hydra waits for the runner's lock Blood holds and takes
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("runner-lock-turns")?
         let lock = acquire_runner_lock("r-1", t.path())?
-        let held = try answer(mut r, "held by Blood", t.path(), "try-runner-lock", [])
+        let held = try answer(mut r, "held by Blood")
         release_runner_lock(move lock)
         assert held? == "held"
-        assert answer(mut r, "released", t.path(), "try-runner-lock", [])? == "taken"
+        assert answer(mut r, "released")? == "taken"
         close_recording(r)?
         assert text_at(runner_lock_path(t.path())) == "<missing>"
     }
