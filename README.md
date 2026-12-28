@@ -16,11 +16,11 @@ Five command-line tools, each one native binary that needs no runtime. All have 
 
 | | Tool | What it does | Start with |
 | --- | --- | --- | --- |
-| <img src="sisyphus/assets/logo.svg" width="48" alt="Sisyphus: a boulder on its way uphill"> | [**Sisyphus**](sisyphus) | Version and release a monorepo from small JSON change records called stones. | `sis init` |
-| <img src="hydra/assets/logo.svg" width="48" alt="Hydra: three serpent heads"> | [**Hydra**](hydra) | Create and manage a fleet of self-hosted GitHub Actions runners. | `hydra init <url>` |
-| <img src="atlas/assets/logo.svg" width="48" alt="Atlas: a globe held aloft"> | [**Atlas**](atlas) | Combine environment profiles and pass them to a command or dotenv file. | `atlas init` |
-| <img src="argus/assets/logo.svg" width="48" alt="Argus: a watchful eye"> | [**Argus**](argus) | Review code incrementally with configurable questions, cached model answers and independent verdicts. | `argus init` |
-| <img src="ariadne/assets/logo.svg" width="48" alt="Ariadne: a thread through a labyrinth"> | [**Ariadne**](ariadne) | Give coding agents task contracts, gates the CLI evaluates, and memory that stays small. Works with any agent that runs shell commands. | `ari install` |
+| <img src="assets/sisyphus.svg" width="48" alt="Sisyphus: a boulder on its way uphill"> | [**Sisyphus**](pkg/sisyphus) | Version and release a monorepo from small JSON change records called stones. | `sis init` |
+| <img src="assets/hydra.svg" width="48" alt="Hydra: three serpent heads"> | [**Hydra**](pkg/hydra) | Create and manage a fleet of self-hosted GitHub Actions runners. | `hydra init <url>` |
+| <img src="assets/atlas.svg" width="48" alt="Atlas: a globe held aloft"> | [**Atlas**](pkg/atlas) | Combine environment profiles and pass them to a command or dotenv file. | `atlas init` |
+| <img src="assets/argus.svg" width="48" alt="Argus: a watchful eye"> | [**Argus**](pkg/argus) | Review code incrementally with configurable questions, cached model answers and independent verdicts. | `argus init` |
+| <img src="assets/ariadne.svg" width="48" alt="Ariadne: a thread through a labyrinth"> | [**Ariadne**](pkg/ariadne) | Give coding agents task contracts, gates the CLI evaluates, and memory that stays small. Works with any agent that runs shell commands. | `ari install` |
 
 ## Install
 
@@ -50,15 +50,15 @@ There is no binary for Windows, Intel Macs or musl-based Linux such as Alpine.
 
 | Tool | Guides |
 | --- | --- |
-| [Sisyphus](sisyphus/README.md) | [commands](sisyphus/docs/commands.md), [configuration](sisyphus/docs/configuration.md), [GitHub Actions](sisyphus/docs/github-actions.md) |
-| [Hydra](hydra/README.md) | [reference](hydra/docs/reference.md), [upgrading](hydra/docs/upgrading.md) |
-| [Atlas](atlas/README.md) | [reference](atlas/docs/reference.md) |
-| [Argus](argus/README.md) | [configuration](argus/docs/configuration.md), [models](argus/docs/models.md), [review](argus/docs/review.md), [upgrading](argus/docs/upgrading.md) |
-| [Ariadne](ariadne/README.md) | [reference](ariadne/docs/reference.md), [design](ariadne/docs/design.md), [upgrading](ariadne/docs/upgrading.md) |
+| [Sisyphus](pkg/sisyphus/README.md) | [commands](docs/sisyphus/commands.md), [configuration](docs/sisyphus/configuration.md), [GitHub Actions](docs/sisyphus/github-actions.md) |
+| [Hydra](pkg/hydra/README.md) | [reference](docs/hydra/reference.md), [upgrading](docs/hydra/upgrading.md) |
+| [Atlas](pkg/atlas/README.md) | [reference](docs/atlas/reference.md) |
+| [Argus](pkg/argus/README.md) | [configuration](docs/argus/configuration.md), [models](docs/argus/models.md), [review](docs/argus/review.md), [upgrading](docs/argus/upgrading.md) |
+| [Ariadne](pkg/ariadne/README.md) | [reference](docs/ariadne/reference.md), [design](docs/ariadne/design.md), [upgrading](docs/ariadne/upgrading.md) |
 
 The [changelog](CHANGELOG.md) lists every release. The [security policy](SECURITY.md) says how to report a vulnerability, whose commands each tool runs and what it sends.
 
-Earlier versions were written in TypeScript and needed Bun. What changed since then is listed for [Sisyphus](sisyphus/docs/changes-from-ts.md), [Hydra](hydra/docs/changes-from-ts.md), [Atlas](atlas/docs/changes-from-ts.md), [Argus](argus/docs/changes-from-ts.md) and [Ariadne](ariadne/docs/changes-from-ts.md); the branch [`old/legacy`](https://github.com/r5n-labs/clis/tree/old/legacy) keeps the old code.
+Earlier versions were written in TypeScript and needed Bun. What changed since then is listed for [Sisyphus](docs/sisyphus/changes-from-ts.md), [Hydra](docs/hydra/changes-from-ts.md), [Atlas](docs/atlas/changes-from-ts.md), [Argus](docs/argus/changes-from-ts.md) and [Ariadne](docs/ariadne/changes-from-ts.md).
 
 ## Development
 
@@ -67,7 +67,7 @@ The CLIs are written in [Blood](https://github.com/anomalyco/blood) and share th
 ```sh
 git clone https://github.com/r5n-labs/clis.git
 cd clis
-sh tools/github/blood/install.sh
+sh scripts/install-blood.sh
 ~/.blood/bin/blood pkg fetch
 npm ci
 ```
@@ -76,17 +76,17 @@ npm ci
 
 | Task | Command |
 | --- | --- |
-| Build a CLI into `<cli>/.build/` and test it | `sh atlas/scripts/test.sh`; add `-k <text>` to run only the tests whose names hold that text |
+| Build a CLI into `pkg/<cli>/.build/` and test it | `sh scripts/test.sh atlas`; add `-k <text>` to run only the tests whose names hold that text |
 | Check types and lint | `~/.blood/bin/blood check`, `~/.blood/bin/blood lint` |
-| Test the tools, the workflows and the documents | `sh tools/scripts/test.sh` |
+| Test the scripts, the workflows and the documents | `sh scripts/test.sh repository` |
 | Run the released tools of this repository | `npx sis`, `npx argus`, `npx ari` |
 
 | Directory | Holds |
 | --- | --- |
-| `atlas/`, `sisyphus/`, `hydra/`, `argus/`, `ariadne/` | one CLI each: `src/`, `docs/`, `npm/` for its packages, `scripts/`, and an `AGENTS.md` for contributors |
-| `clikit/` | what all CLIs share: command line, output, prompts and test helpers |
-| [`tools/`](tools) | packaging, release tools and the tests of the repository |
-| [`docs/blood-layout.md`](docs/blood-layout.md) | how a CLI is laid out, and why |
+| [`pkg/`](pkg) | one directory per package: the five CLIs, each with its `src/`, `npm/` for its npm packages and an `AGENTS.md` for contributors, and `clikit`, the library for command lines, output, prompts and test helpers that they share |
+| [`docs/`](docs) | the guides of each CLI, and [how a CLI is laid out](docs/blood-layout.md) and why |
+| [`scripts/`](scripts) | tests, packaging, release tools and the tests of the repository |
+| [`assets/`](assets) | the logos |
 
 [AGENTS.md](AGENTS.md) holds the conventions, for people and for agents. Every push to `develop` updates the [release pull request](.github/workflows/release-pr.yml), and merging that one runs the [release workflow](.github/workflows/release.yml), which builds the binaries, tags them and publishes to npm with trusted publishing.
 

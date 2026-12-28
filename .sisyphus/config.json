@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/sisyphus/schema.json",
+  "$schema": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/pkg/sisyphus/schema.json",
   "changelog": {
     "append": false,
     "filename": "CHANGELOG.md",
@@ -72,93 +72,93 @@
   "tag": "latest",
   "units": {
     "argus": {
-      "root": "argus",
+      "root": "pkg/argus",
       "members": [
-        "argus/npm/argus-darwin-arm64/package.json",
-        "argus/npm/argus-linux-x64/package.json",
-        "argus/npm/argus-linux-arm64/package.json",
-        "argus/npm/argus/package.json"
+        "pkg/argus/npm/argus-darwin-arm64/package.json",
+        "pkg/argus/npm/argus-linux-x64/package.json",
+        "pkg/argus/npm/argus-linux-arm64/package.json",
+        "pkg/argus/npm/argus/package.json"
       ],
       "versionFiles": [
-        { "path": "argus/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
-        { "path": "argus/src/cli/version.blood", "pattern": "^priv const VERSION: str = \"([^\"]+)\"$" }
+        { "path": "pkg/argus/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
+        { "path": "pkg/argus/src/cli/version.blood", "pattern": "^priv const VERSION: str = \"([^\"]+)\"$" }
       ],
       "prebuilt": {
-        "command": ["sh", "-c", "sh argus/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
-        "tarballs": "argus/.build/npm/tarballs",
-        "outputs": ["argus/.build/**"]
+        "command": ["sh", "-c", "sh scripts/pack.sh argus --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "pkg/argus/.build/npm/tarballs",
+        "outputs": ["pkg/argus/.build/**"]
       }
     },
     "ariadne": {
-      "root": "ariadne",
+      "root": "pkg/ariadne",
       "members": [
-        "ariadne/npm/ariadne-darwin-arm64/package.json",
-        "ariadne/npm/ariadne-linux-x64/package.json",
-        "ariadne/npm/ariadne-linux-arm64/package.json",
-        "ariadne/npm/ariadne/package.json"
+        "pkg/ariadne/npm/ariadne-darwin-arm64/package.json",
+        "pkg/ariadne/npm/ariadne-linux-x64/package.json",
+        "pkg/ariadne/npm/ariadne-linux-arm64/package.json",
+        "pkg/ariadne/npm/ariadne/package.json"
       ],
       "versionFiles": [
-        { "path": "ariadne/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
-        { "path": "ariadne/src/cli/info.blood", "pattern": "^priv const VERSION: str = \"([^\"]+)\"$" }
+        { "path": "pkg/ariadne/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
+        { "path": "pkg/ariadne/src/cli/info.blood", "pattern": "^priv const VERSION: str = \"([^\"]+)\"$" }
       ],
       "prebuilt": {
-        "command": ["sh", "-c", "sh ariadne/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
-        "tarballs": "ariadne/.build/npm/tarballs",
-        "outputs": ["ariadne/.build/**"]
+        "command": ["sh", "-c", "sh scripts/pack.sh ariadne --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "pkg/ariadne/.build/npm/tarballs",
+        "outputs": ["pkg/ariadne/.build/**"]
       }
     },
     "atlas": {
-      "root": "atlas",
+      "root": "pkg/atlas",
       "members": [
-        "atlas/npm/atlas-darwin-arm64/package.json",
-        "atlas/npm/atlas-linux-x64/package.json",
-        "atlas/npm/atlas-linux-arm64/package.json",
-        "atlas/npm/atlas/package.json"
+        "pkg/atlas/npm/atlas-darwin-arm64/package.json",
+        "pkg/atlas/npm/atlas-linux-x64/package.json",
+        "pkg/atlas/npm/atlas-linux-arm64/package.json",
+        "pkg/atlas/npm/atlas/package.json"
       ],
       "versionFiles": [
-        { "path": "atlas/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
-        { "path": "atlas/src/cli/spec.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
+        { "path": "pkg/atlas/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
+        { "path": "pkg/atlas/src/cli/spec.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
       ],
       "prebuilt": {
-        "command": ["sh", "-c", "sh atlas/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
-        "tarballs": "atlas/.build/npm/tarballs",
-        "outputs": ["atlas/.build/**"]
+        "command": ["sh", "-c", "sh scripts/pack.sh atlas --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "pkg/atlas/.build/npm/tarballs",
+        "outputs": ["pkg/atlas/.build/**"]
       }
     },
     "hydra": {
-      "root": "hydra",
+      "root": "pkg/hydra",
       "members": [
-        "hydra/npm/hydra-darwin-arm64/package.json",
-        "hydra/npm/hydra-linux-x64/package.json",
-        "hydra/npm/hydra-linux-arm64/package.json",
-        "hydra/npm/hydra/package.json"
+        "pkg/hydra/npm/hydra-darwin-arm64/package.json",
+        "pkg/hydra/npm/hydra-linux-x64/package.json",
+        "pkg/hydra/npm/hydra-linux-arm64/package.json",
+        "pkg/hydra/npm/hydra/package.json"
       ],
       "versionFiles": [
-        { "path": "hydra/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
-        { "path": "hydra/src/cli/version.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
+        { "path": "pkg/hydra/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
+        { "path": "pkg/hydra/src/cli/version.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
       ],
       "prebuilt": {
-        "command": ["sh", "-c", "sh hydra/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
-        "tarballs": "hydra/.build/npm/tarballs",
-        "outputs": ["hydra/.build/**"]
+        "command": ["sh", "-c", "sh scripts/pack.sh hydra --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "pkg/hydra/.build/npm/tarballs",
+        "outputs": ["pkg/hydra/.build/**"]
       }
     },
     "sisyphus": {
-      "root": "sisyphus",
+      "root": "pkg/sisyphus",
       "members": [
-        "sisyphus/npm/sisyphus-darwin-arm64/package.json",
-        "sisyphus/npm/sisyphus-linux-x64/package.json",
-        "sisyphus/npm/sisyphus-linux-arm64/package.json",
-        "sisyphus/npm/sisyphus/package.json"
+        "pkg/sisyphus/npm/sisyphus-darwin-arm64/package.json",
+        "pkg/sisyphus/npm/sisyphus-linux-x64/package.json",
+        "pkg/sisyphus/npm/sisyphus-linux-arm64/package.json",
+        "pkg/sisyphus/npm/sisyphus/package.json"
       ],
       "versionFiles": [
-        { "path": "sisyphus/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
-        { "path": "sisyphus/src/version.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
+        { "path": "pkg/sisyphus/package.blood", "pattern": "^\\s*version:\\s*\"([^\"]+)\"" },
+        { "path": "pkg/sisyphus/src/version.blood", "pattern": "^pub const VERSION: str = \"([^\"]+)\"$" }
       ],
       "prebuilt": {
-        "command": ["sh", "-c", "sh sisyphus/scripts/pack.sh --binaries \"$SIS_PREBUILT_DIR\""],
-        "tarballs": "sisyphus/.build/npm/tarballs",
-        "outputs": ["sisyphus/.build/**"]
+        "command": ["sh", "-c", "sh scripts/pack.sh sisyphus --binaries \"$SIS_PREBUILT_DIR\""],
+        "tarballs": "pkg/sisyphus/.build/npm/tarballs",
+        "outputs": ["pkg/sisyphus/.build/**"]
       }
     }
   },

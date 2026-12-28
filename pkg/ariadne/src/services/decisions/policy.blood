@@ -1,0 +1,69 @@
+namespace ariadne
+
+priv const POLICY_WORKING_TREE: str = "the working tree"
+
+/// `DecisionPolicy`: whether decisions about a task have to be signed, who may sign them, and the state of
+/// the repository that says so.
+@derive(std.Eq, std.Show)
+priv struct DecisionPolicy {
+    required: bool
+    label: str
+    /// The text of the list of allowed signers, or `.None` without one.
+    signers: Option<str>
+}
+
+/// What the base commit of `record` says when it requires signatures, so that no change after the start
+/// turns them off, and otherwise what the working tree says.
+priv fn decision_policy(root: str, config: AriConfig, record: TaskRecord) -> DecisionPolicy needs { Programs } fails { clikit.Fault } {
+    if record.base is .Some(base) && signing_required_at(root, base)? {
+        return DecisionPolicy { required: true, label: "the base commit ${short_commit(base)}", signers: signers_at(root, base)? }
+    }
+    DecisionPolicy { required: requires_signing(config.signing), label: POLICY_WORKING_TREE, signers: working_signers(root)? }
+}
+
+/// Whether `signing`, the `decisions.signing` of a configuration, requires signatures.
+priv fn requires_signing(signing: Option<SigningPolicy>) -> bool {
+    signing == .Some(.Required)
+}
+
+/// Whether the configuration in `commit` requires signatures. One that is no configuration requires
+/// nothing. One that asks for them and that only this version of ari refuses is a failure, because
+/// nobody may get out of signing by it.
+priv fn signing_required_at(root: str, commit: str) -> bool needs { Programs } fails { clikit.Fault } {
+    let .Some(text) = file_at(root, commit, CONFIG_PATH)? else { return false }
+    let .Some(value) = parse_js_loosely(text) else { return false }
+    match (try parse_config(value)) {
+        .Ok(config) => requires_signing(config.signing),
+        .Err(f) => if is_exit(f) && !(asks_for_signing(value) && is_refused_here_alone(f.message)) { false } else { fail f },
+    }
+}
+
+priv fn asks_for_signing(config: std.json.Value) -> bool {
+    let .Some(decisions) = field(config, "decisions") else { return false }
+    let .Some(signing) = field(decisions, "signing") else { return false }
+    signing.as_str() == .Some("required")
+}
+
+/// Whether the refusal `message` of a configuration is one that TypeScript does not know; docs/ariadne/changes-from-ts.md
+/// lists them.
+priv fn is_refused_here_alone(message: str) -> bool {
+    if message.contains("ari counts up to") || message.contains("which ari cannot match") { return true }
+    message.ends_with("which agents does not define") && RESERVED_NAMES.any({ name => message.contains("names agent \"$name\",") })
+}
+
+/// The text of the list of allowed signers in the working tree.
+priv fn working_signers(root: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = join_path(root, ALLOWED_SIGNERS_PATH)
+    if is_plain_file(path)? { .Some(read_file(path)?) } else { .None }
+}
+
+/// The text of the list of allowed signers in `commit`.
+priv fn signers_at(root: str, commit: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    file_at(root, commit, ALLOWED_SIGNERS_PATH)?
+}
+
+/// Whether `path`, or what a link there leads to, is a file.
+priv fn is_plain_file(path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    if !exists_at(path) { return false }
+    if target_at(path)? is .Some(found) { found.kind is .File } else { false }
+}

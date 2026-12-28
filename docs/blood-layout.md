@@ -1,38 +1,44 @@
 # Blood CLI layout
 
-How every R5N CLI written in Blood is laid out, and why. Each rule below was checked against Blood 0.0.23 with a scratch workspace; where Blood forces a choice, the reason is given.
+How every R5N CLI written in Blood is laid out, and why. Each rule below was checked against Blood 0.0.23 or later with a scratch workspace; where Blood forces a choice, the reason is given.
 
 ## The shape
 
 ```
-workspace.blood            members and the toolchain pin
-package.lock               the packages of every member, pinned (blood pkg)
-clikit/                    shared library: the CLI shell every Blood CLI uses
-  package.blood            Package { name: "clikit", src: "src", ffi: Ffi {} }
-  scripts/test.sh
+workspace.blood              members and the toolchain pin
+package.lock                 the packages of every member, pinned (blood pkg)
+assets/<cli>.svg             the logos
+docs/<cli>/                  the guides for users
+scripts/                     the scripts that build, test, pack and release every member
+pkg/clikit/                  shared library: the CLI shell every Blood CLI uses
+  package.blood              Package { name: "clikit", src: "src", ffi: Ffi {} }
   src/
-    fault.blood            Fault: _tag, message, hint, exit code, causes
-    out.blood              Outcome and the JSON or text document a command writes
-    terminal_text.blood    text made safe for a terminal or for a field of a JSON failure
-    cli/                   the tables that describe a command line, help documents, the raw-argument scan, usage errors over std.cli
-    prompt/                questions at a terminal: confirm, text, select and multiselect, and the Console service they talk through
-    platform/              the Sys service: working directory, euid, file owner, fchmod
-    testing/               harness helpers for in-process, spawned-binary and pseudo-terminal tests, and the check that the tables match the parser
-<cli>/                     one directory per CLI: atlas/, sisyphus/, hydra/, argus/, ariadne/
-  package.blood            Package { name, version, entry: "<cli>.main", src: "src", deps: [clikit with allow_ffi] }
+    fault.blood              Fault: _tag, message, hint, exit code, causes
+    out.blood                Outcome and the JSON or text document a command writes
+    terminal_text.blood      text made safe for a terminal or for a field of a JSON failure
+    cli/                     the tables that describe a command line, help documents, the raw-argument scan, usage errors over std.cli
+    prompt/                  questions at a terminal: confirm, text, select and multiselect, and the Console service they talk through
+    platform/                the Sys service: working directory, euid, file owner, fchmod
+    testing/                 harness helpers for in-process, spawned-binary and pseudo-terminal tests, and the check that the tables match the parser
+pkg/<cli>/                   one directory per CLI: atlas, sisyphus, hydra, argus, ariadne
+  package.blood              Package { name, version, entry: "<cli>.main", src: "src", deps: [clikit with allow_ffi] }
+  release.conf               the name, the size budget and the extra files, for the shared scripts
   AGENTS.md  README.md
-  docs/  npm/  scripts/    guides, npm packages and launcher, build/test/pack scripts
-  fixtures/                files that tests read, such as recorded output
-  native/                  C that is compiled in, with its origins and checksums (argus)
+  npm/                       npm packages and launcher
+  scripts/                   only what no other CLI needs, such as a smoke test of its own release binary
+  fixtures/                  files that tests read, such as recorded output
+  native/                    C that is compiled in, with its origins and checksums (argus)
   src/
-    main.blood             <cli>.main: provides the live services and calls exec
-    cli/                   argument spec, help, routing (exec and dispatch), suggestions
-    commands/              one file per command, or a folder per command that needs several (commands/run/)
-    domain/                parsing, discovery, resolution, planning; reads through Fs, Env and Sys, never writes
-    services/              wrappers over git, gh, npm and the file system
-    platform/              signals, processes, terminals
-    testing/               this CLI's harnesses
+    main.blood               <cli>.main: provides the live services and calls exec
+    cli/                     argument spec, help, routing (exec and dispatch), suggestions
+    commands/                one file per command, or a folder per command that needs several (commands/run/)
+    domain/                  parsing, discovery, resolution, planning; reads through Fs, Env and Sys, never writes
+    services/                wrappers over git, gh, npm and the file system
+    platform/                signals, processes, terminals
+    testing/                 this CLI's harnesses
 ```
+
+What two members share stands beside `pkg/`, once, and a member holds only what is its own.
 
 Every `foo_tests.blood` sits beside `foo.blood`. Two kinds of test file have no source file of their own name: the tests of a whole folder take the folder's name (`cli/cli_tests.blood` drives atlas's command line from end to end), and one area of a large source file gets a file named for the area (`commands/run/signal_tests.blood` and `commands/run/terminal_tests.blood` test `run.blood`).
 
@@ -44,12 +50,12 @@ The folders named above exist from their first file: atlas's `services/` and `pl
 
 ```blood
 Workspace {
-    members: ["clikit", "atlas", "sisyphus", "hydra", "argus", "ariadne"]
-    toolchain: "0.0.25"
+    members: ["pkg/*"]
+    toolchain: "0.0.26"
 }
 ```
 
-- `members` lists each Blood directory explicitly. A glob such as `"*"` would match `packages/`, `tools/` and `node_modules/`.
+- `members` takes in every directory of `pkg/`, so `pkg/` holds Blood packages and nothing else.
 - The `toolchain` pin is root-only: once `workspace.blood` exists, a `toolchain` field in a member's `package.blood` is an error. CI reads the pin from `workspace.blood`.
 - Blood finds `workspace.blood` by walking up from the working directory, so commands run inside a member still see every member and the pin.
 - The root `package.lock` is the one lock file: in a workspace `blood pkg` writes the packages of every member there, whatever directory it runs in, and Blood ignores a lock beside a member's `package.blood`. Run `blood pkg fetch` once per checkout. Until the locked packages are in Blood's cache every `blood` command fails, also for a member that needs none of them, so each CI job that uses Blood fetches them right after it installs Blood.
@@ -80,7 +86,7 @@ Package {
 
 ## Namespaces and visibility
 
-- One namespace per package, named for it: every file under `atlas/src/` starts with `namespace atlas` and every file under `clikit/src/` with `namespace clikit`, whatever folder it is in. Folders organise files; they do not change names.
+- One namespace per package, named for it: every file under `pkg/atlas/src/` starts with `namespace atlas` and every file under `pkg/clikit/src/` with `namespace clikit`, whatever folder it is in. Folders organise files; they do not change names.
 - Sibling files of one package and namespace call each other's `priv` free functions by short name, across folders. A `priv` method stays in its file.
 - A child namespace (`namespace atlas.cli`) cannot see the parent's `priv` items, nor the parent its children's, so it forces `pub` on everything shared. Use none, in a CLI or in `clikit`. The one exception is a second program that only tests start, such as argus's `testing/lock_racer.blood`: Blood builds a program from a `pub fn main` alone, and a namespace holds one `main`. Give that file a namespace of its own with nothing but the `main` in it.
 - Across packages only `pub` is visible, always qualified: `clikit.Fault`, `clikit.report_outcome(o, json)`. Blood has no imports or aliases.
@@ -98,12 +104,12 @@ Package {
 ## Tests
 
 - Name every test with an area prefix (`export:`, `run:signal`) in a CLI and `clikit:` in the library, because scripts and ari checks select tests with `-k`.
-- `*_tests.blood` files form the test batch, which builds skip. A `pub` helper in a library's `*_tests.blood` is visible to the tests of the packages that depend on it, so `clikit/src/testing/` holds shared harness helpers in `*_tests.blood` files and they never reach a release binary. `clikit.run_on_terminal` runs a built binary on a pseudo-terminal, makes the moves of a person when a text appears, and reports the exit code, the screen and whether the terminal has its old mode again.
-- `blood test <member>` picks that member's tests plus the tests one call away in other members; a bare `blood test` covers the whole workspace from any directory. For a library the tests one call away are those of every member that depends on it: `blood test clikit` run in `clikit/` also picks each CLI test that calls clikit, and those fail without the CLI's binary. So each script names its member, and clikit's filters by its prefix:
-  - `sh <cli>/scripts/test.sh [-k area:]` builds `<cli>/.build/<cli>` and runs `blood test <cli>` with the binary's path in `<CLI>_BIN`;
-  - `sh clikit/scripts/test.sh` runs `blood test clikit -k clikit:`, so it runs clikit's own tests and nothing else.
+- `*_tests.blood` files form the test batch, which builds skip. A `pub` helper in a library's `*_tests.blood` is visible to the tests of the packages that depend on it, so `pkg/clikit/src/testing/` holds shared harness helpers in `*_tests.blood` files and they never reach a release binary. `clikit.run_on_terminal` runs a built binary on a pseudo-terminal, makes the moves of a person when a text appears, and reports the exit code, the screen and whether the terminal has its old mode again.
+- `blood test <member>` picks that member's tests plus the tests one call away in other members; a bare `blood test` covers the whole workspace from any directory. For a library the tests one call away are those of every member that depends on it: `blood test clikit` run in `pkg/clikit/` also picks each CLI test that calls clikit, and those fail without the CLI's binary. So each script names its member, and clikit's filters by its prefix:
+  - `sh scripts/test.sh <cli> [-k area:]` builds the program in `pkg/<cli>/.build/` and runs `blood test <cli>` with the binary's path in `<CLI>_BIN`;
+  - `sh scripts/test.sh clikit` runs `blood test clikit -k clikit:`, so it runs clikit's own tests and nothing else.
 - `blood test` exits 2 when `-k` matches nothing.
-- `blood test <member>` refuses to pick more than 500 tests without `--all-reaching`. The script of a CLI with a suite of that size passes the flag; it lifts only the limit, and `-k` narrows the selection as before.
+- `blood test <member>` refuses to pick more than 500 tests without `--all-reaching`. `scripts/test.sh` passes the flag; it lifts only the limit, and `-k` narrows the selection as before.
 
 ## Naming
 
@@ -114,7 +120,7 @@ Package {
 
 ## CI and scripts
 
-- `tools/github/blood` reads `toolchain` from `workspace.blood`, installs that release and checks it against the digests pinned in `install.sh`.
-- The jobs `Type Check` and `Lint` run `blood check` and `blood lint` at the repository root, which covers every member. The `Blood` job runs `sh clikit/scripts/test.sh` and each CLI's `scripts/test.sh`, launcher test and release build on every platform, and packs or updates the npm packages with those binaries. It installs npm 11 first, which the sisyphus tests need, and every job fetches the locked packages.
+- `.github/actions/blood` reads `toolchain` from `workspace.blood`, installs that release and checks it against the digests pinned in `scripts/install-blood.sh`.
+- The jobs `Type Check` and `Lint` run `blood check` and `blood lint` at the repository root, which covers every member. The `Blood` job runs `sh scripts/test.sh` for `clikit` and each CLI, its launcher test and release build on every platform, and packs or updates the npm packages with those binaries. It installs npm 11 first, which the sisyphus tests need, and every job fetches the locked packages.
 - `Ariadne Verify` and the release workflow's binary jobs install the same Blood and fetch the same packages.
-- A new CLI joins by adding its directory to `members`, its steps to the `Blood` job and its commands to the root `AGENTS.md` Quick Reference.
+- A new CLI joins with a directory in `pkg/`, its steps to the `Blood` job and its commands to the root `AGENTS.md` Quick Reference.
