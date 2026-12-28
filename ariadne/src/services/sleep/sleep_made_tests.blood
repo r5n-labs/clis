@@ -1,0 +1,154 @@
+namespace ariadne
+
+priv const RECORDED_SLEEP_STEPS: u64 = 260
+priv const LIVE_SLEEP_STEPS: u64 = 1500
+priv const SLEEP_IDS: [str; 11] = ["bun-a", "bun-b", "bun-c", "tests", "tests-2", "merged", "merged-2", "rule", "choice", "claude", "missing"]
+priv const SLEEP_TEXTS: [str; 14] = [
+    "The build uses Bun 1.4.", "the  build uses BUN 1.4.", "The build uses Bun 1.5.", "The build does not use Bun 1.4.", "Tests need a real git binary on PATH.", "Tests need no git binary on PATH.", "tests need a real git  binary on path.", "Merged", "Merged.", "\u{1F600} Zażółć gęślą jaźń", "x", "Reach db7.corp.internal",
+    "Never publish by hand.", "Never publish by hand!",
+]
+priv const SLEEP_SCOPES: [str; 5] = ["src/**", "docs/**", "src/{a,b}.ts", "**/a.ts", "../x"]
+priv const SLEEP_DAYS: [str; 5] = ["2025-10-01", "2025-11-30", "2025-12-01", "2025-12-02", "2026-01-05"]
+priv const SLEEP_TASKS: [str; 5] = ["one", "two", "three", "four", "nobody"]
+priv const SLEEP_CONFIGS: [str; 7] = [
+    "{}", "{\"knowledge\":{\"decayAfterTasks\":1}}", "{\"knowledge\":{\"decayAfterTasks\":2,\"rehearsalTasks\":1}}", "{\"knowledge\":{\"maxBytes\":60,\"maxEntryBytes\":40}}", "{\"knowledge\":{\"maxBytes\":100,\"maxEntryBytes\":60,\"decayAfterTasks\":2}}", "{\"knowledge\":{\"mergeSimilarity\":0.4,\"rehearsalTasks\":0}}", "{\"knowledge\":7}",
+]
+priv const SLEEP_REMOVALS: [str; 6] = [".ari/config.json", ".git/ari/sleep", ".ari/tasks/one.json", ".ari/tasks", ".ari/knowledge", ".git/ari/journal"]
+
+priv fn one_of(mut g: std.rand.Rng, items: [str]) -> str {
+    items[g.below(items.len)].clone()
+}
+
+/// Up to `most` of `items`, the same one twice at times.
+priv fn few_of(mut g: std.rand.Rng, items: [str], most: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    for _ in 0..g.below(most + 1) { out.push(one_of(mut g, items)) }
+    out
+}
+
+priv fn thrown_instant(mut g: std.rand.Rng) -> str {
+    "${one_of(mut g, SLEEP_DAYS)}T1${g.below(3)}:00:00.000Z"
+}
+
+priv fn thrown_sleep_entry(mut g: std.rand.Rng, id: str) -> std.json.Value {
+    let archived = g.below(6) == 0
+    let entry = KnowledgeEntry {
+        id: id.clone(),
+        kind: if id == "rule" { .Constraint } else if id == "choice" { .Decision } else { kind_named(one_of(mut g, ["fact", "fact", "fact", "gotcha", "pattern", "decision"])) },
+        scope: few_of(mut g, SLEEP_SCOPES[..4], 1),
+        sources: few_of(mut g, SLEEP_TASKS, 1),
+        created: one_of(mut g, SLEEP_DAYS),
+        status: if archived { .Archived } else { .Active },
+        superseded_by: if archived && g.below(2) == 0 { .Some(one_of(mut g, SLEEP_IDS)) } else { .None },
+        supersedes: if g.below(4) == 0 { few_of(mut g, SLEEP_IDS, 2) } else { [] },
+        text: one_of(mut g, SLEEP_TEXTS),
+    }
+    told(["put", ".ari/knowledge/$id.md", serialise_entry(entry)])
+}
+
+priv fn thrown_past_task(mut g: std.rand.Rng, id: str) -> Vec<std.json.Value> {
+    let notes: Vec<Note> = []
+    for _ in 0..g.below(3) { notes.push(Note { at: thrown_instant(mut g), text: one_of(mut g, SLEEP_TEXTS), promoted: g.below(3) == 0 }) }
+    past_steps(PastTask {
+        id: id.clone(),
+        used: few_of(mut g, SLEEP_IDS, 3),
+        contexts: if g.below(2) == 0 { .Some(g.below(2)) } else { .None },
+        notes,
+        started: thrown_instant(mut g),
+        done: thrown_instant(mut g),
+        status: if g.below(5) == 0 { "active" } else { "done" },
+    })
+}
+
+priv fn thrown_past_journal(mut g: std.rand.Rng, id: str) -> std.json.Value {
+    let lines = ""
+    for _ in 0..g.below(4) { lines.push(if g.below(2) == 0 { shell_line(id, FIRST_TIME, one_of(mut g, SLEEP_TEXTS)) } else { context_line(id, few_of(mut g, SLEEP_IDS, 2)) }) }
+    journal_step(id, lines)
+}
+
+priv fn thrown_proposed_entry(mut g: std.rand.Rng) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [("kind", clikit.str_json(one_of(mut g, ["fact", "fact", "gotcha", "constraint", "decision", "rumour"]))), ("text", clikit.str_json(one_of(mut g, SLEEP_TEXTS)))]
+    let known: u64 = if g.below(8) == 0 { 5 } else { 4 }
+    if g.below(2) == 0 { members.push(("scope", texts_json(few_of(mut g, SLEEP_SCOPES[..known], 2)))) }
+    js_object(members)
+}
+
+/// A proposal with one or two wishes, or with many, of which some are mostly wrong.
+priv fn thrown_proposal(mut g: std.rand.Rng) -> std.json.Value {
+    let (first, task) = (one_of(mut g, SLEEP_IDS[..10]), one_of(mut g, SLEEP_TASKS[..4]))
+    let (kind, text) = (one_of(mut g, ["fact", "fact", "gotcha", "decision"]), one_of(mut g, SLEEP_TEXTS))
+    let archived: Vec<str> = [first.clone()]
+    match g.below(6) {
+        0 | 1 => return proposal_of([merge_member(archived, kind, text)]),
+        2 => return proposal_of([merge_member([SLEEP_IDS[0], SLEEP_IDS[1]], kind, text), archive_member([SLEEP_IDS[3]]), promotion_member(task, [0], kind, few_of(mut g, SLEEP_SCOPES[..4], 1), text)]),
+        3 => return proposal_of([archive_member(archived), ("reason", clikit.str_json(" $text\n"))]),
+        4 => return proposal_of([promotion_member(task, [g.below(2)], kind, [], text)]),
+        _ => {},
+    }
+    let (merges, promotions): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+    for _ in 0..g.below(3) { merges.push(js_object([("entry", thrown_proposed_entry(mut g)), ("replace", texts_json(few_of(mut g, SLEEP_IDS, 2)))])) }
+    for _ in 0..g.below(2) {
+        let notes: Vec<u64> = [g.below(2)]
+        if g.below(4) == 0 { notes.push(g.below(3)) }
+        promotions.push(js_object([("entry", thrown_proposed_entry(mut g)), ("notes", numbers_json(notes)), ("task", clikit.str_json(one_of(mut g, SLEEP_TASKS)))]))
+    }
+    let members: Vec<(str, std.json.Value)> = [("merges", js_list(merges)), ("promotions", js_list(promotions))]
+    if g.below(2) == 0 { members.push(("archive", texts_json(few_of(mut g, SLEEP_IDS, 2)))) }
+    if g.below(3) == 0 { members.push(("reason", clikit.str_json(one_of(mut g, [" Because\n", "x", " "])))) }
+    js_object(members)
+}
+
+/// `count` or a few more steps with few entries, tasks and entries of the ledger, so that they meet each other.
+priv fn thrown_sleep_steps(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = [told(["put", "src/a.ts", "x"]), told(["put", "docs/a.ts", "x"])]
+    for id in SLEEP_IDS[..10] { out.push(thrown_sleep_entry(mut g, id)) }
+    for task in SLEEP_TASKS[..4] { out.append_move(thrown_past_task(mut g, task)) }
+    let day: u64 = 5
+    while out.len() < count {
+        let id = one_of(mut g, SLEEP_IDS)
+        let task = one_of(mut g, SLEEP_TASKS[..4])
+        let force = std.json.Value.Bool(g.below(2) == 0)
+        let ledger = if g.below(2) == 0 { std.json.Value.Null } else { clikit.str_json("202601${if day < 10 { "0" } else { "" }}${day}T100000000Z${one_of(mut g, ["", "", "-2", "-3"])}") }
+        match g.below(32) {
+            0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 => out.push(thrown_sleep_entry(mut g, id)),
+            8 | 9 => out.append_move(thrown_past_task(mut g, task)),
+            10 | 11 => out.push(thrown_past_journal(mut g, task)),
+            12 | 13 | 14 => out.push(told(["sleep"])),
+            15 => out.push(told(["previewSleep"])),
+            16 => out.push(facts_step(g.below(2) == 0)),
+            17 => out.push(told(["sleepWhenPending"])),
+            18 | 19 | 20 | 21 | 22 => {
+                for named in SLEEP_IDS[..10] { if g.below(2) == 0 { out.push(thrown_sleep_entry(mut g, named)) } }
+                out.append_move([told(["put", "proposal.json", compact_json(thrown_proposal(mut g))]), step("applyProposal", [clikit.str_json("proposal.json"), force])])
+            },
+            23 => out.push(step("previewProposal", [clikit.str_json("proposal.json"), force])),
+            24 | 25 | 26 => out.push(step("undoSleep", [ledger])),
+            27 => out.push(step("previewUndo", [ledger])),
+            28 => out.push(restore_step(id)),
+            29 => out.push(told(["put", ".ari/config.json", one_of(mut g, SLEEP_CONFIGS)])),
+            30 => out.push(if g.below(4) == 0 { told(["remove", one_of(mut g, SLEEP_REMOVALS)]) } else { supersede_step(id, [], one_of(mut g, SLEEP_TEXTS), g.below(2) == 0) }),
+            _ => {
+                if day < 28 { day += 1 }
+                out.push(told(["at", "2026-01-${if day < 10 { "0" } else { "" }}${day}T10:00:00.000Z"]))
+            },
+        }
+    }
+    out
+}
+
+test "sleep: made-up knowledge, tasks and proposals end as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("sleep-made")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let g = std.rand.seeded(21)
+        assert_same_sleep(mut r, "made", dir, thrown_sleep_steps(mut g, RECORDED_SLEEP_STEPS), true)?
+        if is_live(r) {
+            let rounds = live_rounds(LIVE_SLEEP_STEPS)
+            let more = std.rand.seeded(rounds + 2)
+            assert_same_sleep(mut r, "more", dir, thrown_sleep_steps(mut more, rounds), false)?
+        }
+        close_recording(r)?
+    }
+}

@@ -1,0 +1,90 @@
+namespace ariadne
+
+priv const DEFAULT_PRIORITY: Priority = .Normal
+priv const MAX_LABELS: u64 = 20
+priv const MAX_LABEL_LENGTH: u64 = 100
+
+priv fn is_priority(text: str) -> bool {
+    PRIORITIES.any({ entry => entry.0 == text })
+}
+
+priv fn priority_of(c: Contract) -> Priority {
+    c.priority ?? DEFAULT_PRIORITY
+}
+
+priv fn labels_of(c: Contract) -> Vec<str> {
+    if c.labels is .Some(labels) { labels.clone() } else { [] }
+}
+
+/// 0 for the most urgent.
+priv fn priority_rank(priority: Priority) -> u64 {
+    match priority {
+        .Critical => 0,
+        .High => 1,
+        .Normal => 2,
+        .Low => 3,
+    }
+}
+
+priv fn has_any_label(c: Contract, wanted: [str]) -> bool {
+    labels_of(c).any({ label => wanted.any({ one => one == label }) })
+}
+
+priv fn label_problems(labels: [str]) -> Vec<str> {
+    let repeated: Vec<str> = []
+    let malformed: Vec<str> = []
+    let longer: u64 = 0
+    for i in 0..labels.len {
+        let label = labels[i]
+        if labels[..i].any({ one => one == label }) && !repeated.contains(label) { repeated.push(label.clone()) }
+        if has_js_space(label) || label.contains(",") { malformed.push(label.clone()) }
+        if utf16_len(label) > MAX_LABEL_LENGTH { longer += 1 }
+    }
+    let out: Vec<str> = []
+    if labels.len > MAX_LABELS { out.push("labels must list at most $MAX_LABELS labels, got ${labels.len}") }
+    if labels.any({ label => label.is_empty() }) { out.push("labels must not contain an empty label") }
+    if !repeated.is_empty() { out.push("labels must not repeat a label (${shown_labels(repeated)})") }
+    if !malformed.is_empty() { out.push("labels must not contain whitespace or a comma (${shown_labels(malformed)})") }
+    if longer > 0 { out.push("labels must be at most $MAX_LABEL_LENGTH characters each ($longer longer)") }
+    out
+}
+
+priv fn shown_labels(labels: [str]) -> str {
+    let out: Vec<str> = []
+    for label in labels { out.push(js_string(label)) }
+    std.text.join(out, ", ")
+}
+
+/// `effectivePriorities`: how urgent each of `tasks` is when it counts as urgent as the most urgent task
+/// that is ready or a draft and waits for it, directly or through others. A task that is only named by
+/// others has a priority as well, and every other id has `DEFAULT_PRIORITY`.
+priv fn effective_priorities(tasks: [Task]) -> Map<str, Priority> {
+    let own: Map<str, Priority> = Map.new()
+    let waiting: Map<str, Vec<str>> = Map.new()
+    for task in tasks {
+        own.insert(task.contract.id.clone(), priority_of(task.contract))
+        if !(task.record.status is .Ready) && !(task.record.status is .Draft) { continue }
+        for dependency in task.contract.depends { waiting.push_entry(dependency.clone(), task.contract.id.clone()) }
+    }
+    let ids = own.keys()
+    for id in waiting.keys_view() {
+        if !own.contains(id) { ids.push(id.clone()) }
+    }
+    let out: Map<str, Priority> = Map.new()
+    for id in ids {
+        let best = own.lookup(id) ?? DEFAULT_PRIORITY
+        let seen: Set<str> = Set.new()
+        seen.insert(id.clone())
+        let pending: Vec<str> = [id.clone()]
+        while (try pending.pop()) is .Ok(next) {
+            for name in waiting.lookup(next) ?? [] {
+                if !seen.insert(name.clone()) { continue }
+                let priority = own.lookup(name) ?? DEFAULT_PRIORITY
+                if priority_rank(priority) < priority_rank(best) { best = priority }
+                pending.push(name.clone())
+            }
+        }
+        out.insert(id.clone(), best)
+    }
+    out
+}

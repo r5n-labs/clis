@@ -1,0 +1,54 @@
+=== meanwhile
+["put",".git/someone","if [ $(cat .git/ari/run/turns/*.jsonl | grep -c settled) -gt $(cat .git/ended) ]; then . .git/act; else cp .git/meddled .git/meddle; fi"]
+ok nothing
+["put",".ari/config.json","{\"agents\":{\"fake\":{\"command\":[\"sh\",\"-c\",\"printf '%s\\\\n=== turn ===\\\\n' \\\"$1\\\" >>\\\"$HOME/prompts.log\\\"; printf ' ' >.git/meddle.when; cp .git/someone .git/meddle; exit 2\",\"agent\",\"{prompt}\"]}},\"run\":{\"retries\":1,\"retryDelaySeconds\":2}}"]
+ok nothing
+.ari/config.json open "{\"agents\":{\"fake\":{\"command\":[\"sh\",\"-c\",\"printf '%s\\\\n=== turn ===\\\\n' \\\"$1\\\" >>\\\"$HOME/prompts.log\\\"; printf ' ' >.git/meddle.when; cp .git/someone .git/meddle; exit 2\",\"agent\",\"{prompt}\"]}},\"run\":{\"retries\":1,\"retryDelaySeconds\":2}}"
+["trust"]
+ok nothing
+["createTask","Stop it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"stop-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Stop it"},"contractPath":".ari/tasks/stop-it.md","designs":[],"id":"stop-it","task":["stop-it","draft","f539d2a4baf3"]}
+.ari/tasks open directory
+.ari/tasks/stop-it.json open f539d2a4baf3 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"stop-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/stop-it.md open "---\ntitle: \"Stop it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/stop-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Stop it\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/stop-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Stop it\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","stop-it"]
+ok ["stop-it","ready","f6ad64d70540"]
+.ari/tasks/stop-it.json open f6ad64d70540 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["put",".git/ended","0"]
+ok nothing
+["put",".git/act","turns=$(echo .git/ari/run/turns/*.jsonl); if [ $(($(date +%s) - $(date -r \"$turns\" +%s))) -ge 1 ]; then echo after the wait >.ari/looked; fi; \"$HOME/bin/ari\" 2026-01-05T10:01:00.000Z block stop-it 'Wait for me?'"]
+ok nothing
+["runAgent",{"agent":"fake"}]
+ok {"hooks":["spawn own group 3 null after 0 prompts","settled false"],"prompts":[["a97e4d5cfe08","Current stage: implement. Implement the change inside the scope until every criterion's checks pass."]],"report":"{\"agent\":\"fake\",\"outcome\":\"blocked\",\"reason\":\"Wait for me?\",\"waitsFor\":null,\"settles\":[],\"task\":\"stop-it\",\"turns\":[{\"agent\":\"fake\",\"agentExitCode\":2,\"durationMs\":0,\"ended\":\"exited\",\"model\":null,\"startedAt\":\"2026-01-05T10:00:00.000Z\",\"failing\":[],\"outcome\":\"silent\",\"settled\":false,\"stage\":\"implement\",\"timedOut\":false}]}","said":"","turns":["{\"agent\":\"fake\",\"at\":\"2026-01-05T10:00:00.000Z\",\"attempts\":0,\"command\":[\"sh\",\"-c\",\"printf '%s\\\\n=== turn ===\\\\n' \\\"$1\\\" >>\\\"$HOME/prompts.log\\\"; printf ' ' >.git/meddle.when; cp .git/someone .git/meddle; exit 2\",\"agent\",\"{prompt}\"],\"cwd\":\"<root>\",\"log\":\"<root>/.git/ari/run/logs/20260105T100000000Z/stop-it-1.log\",\"model\":null,\"n\":1,\"role\":\"task\",\"run\":\"20260105T100000000Z\",\"stage\":\"implement\",\"task\":\"stop-it\",\"turn\":null,\"type\":\"launch\",\"v\":1}","{\"at\":\"2026-01-05T10:00:00.000Z\",\"error\":null,\"exitCode\":2,\"interrupted\":false,\"n\":1,\"outputBytes\":0,\"role\":\"task\",\"run\":\"20260105T100000000Z\",\"signal\":null,\"task\":\"stop-it\",\"timedOut\":false,\"truncated\":false,\"type\":\"exit\",\"usage\":null,\"v\":1}","{\"at\":\"2026-01-05T10:00:00.000Z\",\"attempts\":0,\"failing\":[],\"fault\":1,\"outcome\":\"silent\",\"run\":\"20260105T100000000Z\",\"stage\":\"implement\",\"task\":\"stop-it\",\"tree\":null,\"turn\":1,\"type\":\"settled\",\"v\":1}"]}
+.ari/looked open "after the wait\n"
+.ari/tasks/stop-it.json open 31995711e0fb {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"36d3bfcb765a1cd2a1fd783bc4397ceb43bc8d25daae6e00199e4f51915c6be4","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"Wait for me?","stage":null,"type":"blocked"}],"question":"Wait for me?","status":"blocked"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"stop-it\"\n}\n"
+.git/ari/journal private directory
+.git/ari/journal/stop-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"ids\":[],\"tokens\":98},\"task\":\"stop-it\",\"type\":\"context\"}\n"
+.git/ari/run private directory
+.git/ari/run/locks open directory
+["remove",".ari/looked"]
+ok nothing
+gone .ari/looked
+["resolveTask","stop-it","Go on",false]
+ok {"knowledgeId":"wait-for-me-answer-go-on","task":["stop-it","active","d378e6f56086"]}
+.ari/knowledge open directory
+.ari/knowledge/wait-for-me-answer-go-on.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"stop-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nWait for me?\n\nAnswer: Go on\n"
+.ari/tasks/stop-it.json open d378e6f56086 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"Wait for me?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Go on","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T10:00:00.000Z","promoted":true,"text":"Go on"}],"question":null,"status":"active"}
+.git/ari/local private directory
+.git/ari/local/locks private directory
+["put","src/done.txt","done\n"]
+ok nothing
+["put",".git/ended","1"]
+ok nothing
+["put",".git/act","\"$HOME/bin/ari\" 2026-01-05T10:02:00.000Z done"]
+ok nothing
+["runAgent",{"agent":"fake"}]
+ok {"hooks":["spawn own group 5 null after 0 prompts","settled false"],"prompts":[["f883d1870e32","Current stage: implement. Implement the change inside the scope until every criterion's checks pass."]],"report":"{\"agent\":\"fake\",\"outcome\":\"done\",\"reason\":null,\"waitsFor\":null,\"settles\":[],\"task\":\"stop-it\",\"turns\":[{\"agent\":\"fake\",\"agentExitCode\":2,\"durationMs\":0,\"ended\":\"exited\",\"model\":null,\"startedAt\":\"2026-01-05T10:00:00.000Z\",\"failing\":[],\"outcome\":\"silent\",\"settled\":false,\"stage\":\"implement\",\"timedOut\":false}]}","said":"","turns":["{\"agent\":\"fake\",\"at\":\"2026-01-05T10:00:00.000Z\",\"attempts\":0,\"command\":[\"sh\",\"-c\",\"printf '%s\\\\n=== turn ===\\\\n' \\\"$1\\\" >>\\\"$HOME/prompts.log\\\"; printf ' ' >.git/meddle.when; cp .git/someone .git/meddle; exit 2\",\"agent\",\"{prompt}\"],\"cwd\":\"<root>\",\"log\":\"<root>/.git/ari/run/logs/20260105T100000000Z-2/stop-it-1.log\",\"model\":null,\"n\":1,\"role\":\"task\",\"run\":\"20260105T100000000Z-2\",\"stage\":\"implement\",\"task\":\"stop-it\",\"turn\":null,\"type\":\"launch\",\"v\":1}","{\"at\":\"2026-01-05T10:00:00.000Z\",\"error\":null,\"exitCode\":2,\"interrupted\":false,\"n\":1,\"outputBytes\":0,\"role\":\"task\",\"run\":\"20260105T100000000Z-2\",\"signal\":null,\"task\":\"stop-it\",\"timedOut\":false,\"truncated\":false,\"type\":\"exit\",\"usage\":null,\"v\":1}","{\"at\":\"2026-01-05T10:00:00.000Z\",\"attempts\":0,\"failing\":[],\"fault\":1,\"outcome\":\"silent\",\"run\":\"20260105T100000000Z-2\",\"stage\":\"implement\",\"task\":\"stop-it\",\"tree\":null,\"turn\":1,\"type\":\"settled\",\"v\":1}"]}
+gone .git/ari/active.json
+gone .git/ari/journal/stop-it.jsonl
+.ari/tasks/stop-it.json open 683348c18c29 {"evidence":[{"at":"2026-01-05T10:02:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"implement","testHashes":{},"treeHash":"ec0526be69fc756ed49b3e7006200c58d3016d07"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"Wait for me?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Go on","stage":null,"type":"resolved"},{"at":"2026-01-05T10:02:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"}],"journalStats":{"context":2,"done":1,"failedAttempts":0,"foldedDigest":158759174028561},"knowledgeUsed":["wait-for-me-answer-go-on"],"status":"done"}

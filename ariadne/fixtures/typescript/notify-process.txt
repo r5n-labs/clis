@@ -1,0 +1,228 @@
+=== process-given
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 1>",
+      "design": null,
+      "id": "a",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+one that it left is gone
+one that it left is gone
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"a","outcome":"integrated","reason":null,"stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 1>","version":1,"summary":{"outcomes":{"integrated":1,"waiting":0,"blocked":0,"unavailable":0,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":null,"state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "a": {
+      "action": null,
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+-- .git/ari/run/logs/<run 1>/notify.log
+[ari] <time> task a integrated
+in <home>/project
+given NOTIFY_TOKEN=named
+said
+[ari] <time> run finished
+in <home>/project
+given NOTIFY_TOKEN=named
+said
+-- logs
+a-1.log
+notify.log
+exit 0
+=== process-fails
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 1>",
+      "design": null,
+      "id": "a",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [
+    "run.notify exited 3; its output is in <home>/project/.git/ari/run/logs/<run 1>/notify.log"
+  ],
+  "workers": 1
+}
+= 0
+-- .git/ari/run/logs/<run 1>/notify.log
+[ari] <time> task a integrated
+broken
+[ari] <time> run finished
+broken
+exit 0
+=== process-late
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 1>",
+      "design": null,
+      "id": "a",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [
+    "run.notify did not end within 1 s and was stopped; its output is in <home>/project/.git/ari/run/logs/<run 1>/notify.log"
+  ],
+  "workers": 1
+}
+= 0
+exit 0
+=== process-missing
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 1>",
+      "design": null,
+      "id": "a",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [
+    "run.notify could not start: <home>/bin/no-notifier; Fix run.notify.command in .ari/config.json"
+  ],
+  "workers": 1
+}
+= 0
+-- .git/ari/run/logs/<run 1>/notify.log
+[ari] <time> task a integrated
+[ari] <time> run finished
+exit 0

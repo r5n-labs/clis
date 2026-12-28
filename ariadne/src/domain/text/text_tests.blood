@@ -1,0 +1,221 @@
+namespace ariadne
+
+priv const BLOCK: u32 = 0x1000
+priv const CODE_POINTS: u32 = 0x110000
+priv const SURROGATES_START: u32 = 0xD800
+priv const SURROGATES_END: u32 = 0xE000
+priv const DIGEST_LENGTH: u64 = 16
+priv const RECORDED_SEQUENCES: u64 = 250
+/// How many more sequences a recording compares without keeping them; `ARIADNE_ROUNDS` sets another number.
+priv const LIVE_SEQUENCES: u64 = 20_000
+priv const LETTER_CHANGES: [str; 4] = ["lower", "trim", "trimEnd", "upper"]
+priv const NORMAL_FORMS: [str; 4] = ["nfc", "nfd", "nfkc", "nfkd"]
+
+/// What the query of `scripts/reference-text.ts` calls `name`, done to `text`.
+priv fn text_change(name: str, text: str) -> str {
+    match name {
+        "lower" => js_lower(text),
+        "upper" => js_upper(text),
+        "trim" => js_trimmed("${text}x$text"),
+        "trimEnd" => js_trimmed_end("${text}x$text"),
+        "nfc" => normalised(text, .Nfc),
+        "nfd" => normalised(text, .Nfd),
+        "nfkc" => normalised(text, .Nfkc),
+        _ => normalised(text, .Nfkd),
+    }
+}
+
+/// The code points of `text` in hexadecimal digits.
+priv fn shown_codes(text: str) -> str {
+    let out = ""
+    for c in text.chars() {
+        if !out.is_empty() { out.push(" ") }
+        out.push(hex_digits(c.to_u64()))
+    }
+    out
+}
+
+priv fn hex_digits(value: u64) -> str {
+    if value < 16 { return std.text.from_scalar(std.enc.hex_digit_lower(value).to_u32()) }
+    "${hex_digits(value / 16)}${hex_digits(value % 16)}"
+}
+
+/// One line for each block of code points: a digest of what `changes` make of its code points.
+priv fn change_blocks(changes: [str]) -> str {
+    let lines: Vec<str> = []
+    for name in changes {
+        let start: u32 = 0
+        while start < CODE_POINTS {
+            let results: Vec<str> = []
+            for c in start..start + BLOCK {
+                if c < SURROGATES_START || c >= SURROGATES_END { results.push(shown_codes(text_change(name, std.text.from_scalar(c)))) }
+            }
+            let digest = std.crypto.sha256(std.text.join(results, "\n"))
+            lines.push("$name ${hex_digits(start.to_u64())} ${std.text.to_hex(digest.to_vec())[..DIGEST_LENGTH]}")
+            start += BLOCK
+        }
+    }
+    std.text.join(lines, "\n")
+}
+
+test "text: case and white space of every code point are JavaScript's" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-text")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("text-code-points")?
+        assert_same("code points", answer(mut r, "code points", t.path(), "text-code-points", [])?, change_blocks(LETTER_CHANGES))
+        close_recording(r)?
+    }
+}
+
+test "text: the four normal forms of every code point are JavaScript's" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-text")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("text-normal-points")?
+        assert_same("code points", answer(mut r, "code points", t.path(), "text-normal-points", [])?, change_blocks(NORMAL_FORMS))
+        close_recording(r)?
+    }
+}
+
+/// A code point that means something to normalisation, case or white space, or any other.
+priv fn telling_code(mut g: std.rand.Rng) -> u32 {
+    match g.below(16) {
+        0 | 1 | 2 => {
+            let entry = MARK_RANKS[g.below(MARK_RANKS.len)] >> RANK_BITS
+            let (first, last) = (entry & ((1 << CODE_BITS) - 1), entry >> CODE_BITS)
+            (first + g.below(last - first + 1)).to_u32()
+        },
+        3 => (CANONICAL_PARTS[g.below(CANONICAL_PARTS.len)] >> (OFFSET_BITS + LENGTH_BITS)).to_u32(),
+        4 => (COMPATIBLE_PARTS[g.below(COMPATIBLE_PARTS.len)] >> (OFFSET_BITS + LENGTH_BITS)).to_u32(),
+        5 => (COMPOSED[g.below(COMPOSED.len)] >> (2 * CODE_BITS)).to_u32(),
+        6 => (COMPOSED[g.below(COMPOSED.len)] >> CODE_BITS & ((1 << CODE_BITS) - 1)).to_u32(),
+        7 => LEAD_FIRST - 1 + g.below(LEAD_COUNT.to_u64() + 2).to_u32(),
+        8 => VOWEL_FIRST - 1 + g.below(VOWEL_COUNT.to_u64() + 2).to_u32(),
+        9 => TAIL_BASE + g.below(TAIL_COUNT.to_u64() + 1).to_u32(),
+        10 => HANGUL_FIRST + g.below(HANGUL_COUNT.to_u64()).to_u32() / TAIL_COUNT * TAIL_COUNT,
+        11 => HANGUL_FIRST + g.below(HANGUL_COUNT.to_u64()).to_u32(),
+        12 => [CAPITAL_SIGMA, CAPITAL_SIGMA, DOTTED_CAPITAL_I, 'a', 'Z', '\'', '.', 0xAD, 0x345, 0x2B0][g.below(10)],
+        13 => JS_SPACES[g.below(JS_SPACES.len)],
+        14 => LOWER_RUNS[g.below(LOWER_RUNS.len)].0,
+        _ => {
+            let c = g.below(CODE_POINTS.to_u64()).to_u32()
+            if c >= SURROGATES_START && c < SURROGATES_END { 'q' } else { c }
+        },
+    }
+}
+
+/// `count` texts made of `telling_code`s, most of them short, the same for the same seed.
+priv fn telling_texts(seed: u64, count: u64) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for _ in 0..count {
+        let text = ""
+        let length = if g.below(20) == 0 { g.below(60) } else { g.below(9) }
+        for _ in 0..1 + length { text.push_scalar(telling_code(mut g)) }
+        out.push(text)
+    }
+    out
+}
+
+/// Texts that random ones hardly ever hit: a sigma before a letter, before a mark and a letter, and
+/// at the end; a mark that is blocked by one of its own rank; the first code points behind the
+/// Hangul letters that compose.
+priv const CHOSEN_TEXTS: [str; 8] = ["aΣb", "aΣ'b", "ΑΣ'", "Σ", "a\u{305}\u{301}", "a\u{323}\u{301}\u{302}", "\u{AC00}\u{11C3}", "\u{1113}\u{1161}"]
+
+/// Writes `texts` where a query reads them and returns the path.
+priv fn given_texts(dir: str, texts: [str]) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let lines: Vec<str> = []
+    for text in texts { lines.push(shown_codes(text)) }
+    let path = "$dir/texts"
+    put(path, std.text.join(lines, "\n"))?
+    path
+}
+
+/// All changes of each of `texts`, as the query `text-sequences` writes them.
+priv fn changed_texts(texts: [str]) -> str {
+    let lines: Vec<str> = []
+    for text in texts {
+        let results: Vec<str> = []
+        for name in LETTER_CHANGES { results.push(shown_codes(text_change(name, text))) }
+        for name in NORMAL_FORMS { results.push(shown_codes(text_change(name, text))) }
+        lines.push(std.text.join(results, " | "))
+    }
+    std.text.join(lines, "\n")
+}
+
+/// How many cases a recording compares beyond those it keeps.
+priv fn live_rounds(usual: u64) -> u64 needs { std.sys.Env } {
+    let .Some(asked) = std.sys.Env.var("ARIADNE_ROUNDS") else { return usual }
+    try { std.num.parse_u64(asked)? } catch { std.Malformed { .. } => usual, std.Overflow { .. } => usual }
+}
+
+test "text: case, trimming and normal forms of mixed sequences are JavaScript's" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-text")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("text-sequences")?
+        let texts = CHOSEN_TEXTS.to_vec()
+        for text in telling_texts(1, RECORDED_SEQUENCES) { texts.push(text.clone()) }
+        let path = given_texts(t.path(), texts)?
+        assert_same("sequences", answer(mut r, "sequences", t.path(), "text-sequences", [path])?, changed_texts(texts))
+        if is_live(r) {
+            let more = telling_texts(2, live_rounds(LIVE_SEQUENCES))
+            assert_same("more sequences", reference_text(r, t.path(), "text-sequences", [given_texts(t.path(), more)?])?, changed_texts(more))
+        }
+        close_recording(r)?
+    }
+}
+
+/// `texts` in the order of JavaScript's `sort()`.
+priv fn sorted_codes(texts: [str]) -> str {
+    let sorted = texts.to_vec()
+    sorted.sort_by { a, b => utf16_cmp(a, b) }
+    let lines: Vec<str> = []
+    for text in sorted { lines.push(shown_codes(text)) }
+    std.text.join(lines, "\n")
+}
+
+/// Each start and end of `text` by its number of UTF-16 units, as the query `text-cuts` writes them.
+priv fn cut_text(text: str) -> str {
+    let out: Vec<str> = []
+    for units in 0..utf16_len(text) + 1 { out.push("${shown_codes(utf16_prefix(text, units))}/${shown_codes(utf16_suffix(text, units))}") }
+    std.text.join(out, ", ")
+}
+
+/// Texts that tell the order by UTF-16 units from the order by code points or by bytes.
+priv fn order_texts() -> Vec<str> {
+    let g = std.rand.seeded(3)
+    let letters: [str; 10] = ["a", "b", "~", "é", "\u{D7FF}", "\u{E000}", "\u{FFFD}", "\u{10000}", "😀", "\u{10FFFF}"]
+    let out: Vec<str> = ["", "a", "aa", "b"]
+    for _ in 0..300 {
+        let text = ""
+        for _ in 0..1 + g.below(4) { text.push(letters[g.below(letters.len)]) }
+        out.push(text)
+    }
+    out
+}
+
+test "text: texts are ordered, measured and cut by UTF-16 units" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-text")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("text-units")?
+        let texts = order_texts()
+        let path = given_texts(t.path(), texts)?
+        assert_same("order", answer(mut r, "order", t.path(), "text-order", [path])?, sorted_codes(texts))
+        let cuts: Vec<str> = []
+        for text in texts[..60] { cuts.push(cut_text(text)) }
+        let few = given_texts(t.path(), texts[..60])?
+        assert_same("cuts", answer(mut r, "cuts", t.path(), "text-cuts", [few])?, std.text.join(cuts, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "text: a text is blank only when trimming leaves nothing" {
+    for text in ["", " \t\n", "\u{A0}\u{FEFF}\u{3000}"] {
+        assert is_js_blank(text)
+        assert js_trimmed(text) == ""
+    }
+    for text in ["\u{200B}", "\u{85}", " a "] { assert !is_js_blank(text) }
+}

@@ -1,0 +1,49 @@
+namespace ariadne
+
+priv const TRUST_CHECK: str = "trust"
+/// How much of a digest a person sees.
+priv const TRUST_DIGEST_UNITS: u64 = 12
+
+/// What `ari doctor` says about the settings, and the settings when they can be read.
+priv struct ConfigurationResult {
+    check: DoctorCheck
+    config: Option<AriConfig> = .None
+    /// Why the checks that need the settings are left out.
+    skip_reason: Option<str> = .None
+}
+
+/// `checkConfiguration`: whether ari is set up in `root` and can read its settings.
+priv fn check_configuration(root: str) -> ConfigurationResult needs { std.sys.Fs } fails { clikit.Fault } {
+    if !exists_at(join_path(root, ARI_DIRECTORY)) {
+        let check = doctor_fail(SETTINGS_NAME, "ari is not set up in this repository: .ari/ does not exist", INSTALL_COMMAND)
+        return ConfigurationResult { check, skip_reason: .Some("ari is not set up in this repository") }
+    }
+    let config = read_ari_config(root) catch {
+        f => {
+            if !is_exit(f) { fail f }
+            let check = doctor_fail(SETTINGS_NAME, f.message, "Fix $CONFIG_PATH by hand, then run '$DOCTOR_COMMAND' again")
+            return ConfigurationResult { check, skip_reason: .Some("the configuration is not valid") }
+        },
+    }
+    let check = if exists_at(join_path(root, CONFIG_PATH)) {
+        doctor_pass(SETTINGS_NAME, "$CONFIG_PATH is valid (pack ${config.pack})")
+    } else {
+        doctor_warn(SETTINGS_NAME, "$CONFIG_PATH is missing, so the defaults apply", INSTALL_COMMAND)
+    }
+    ConfigurationResult { check, config: .Some(config) }
+}
+
+/// `checkTrust`: whether the user trusts what the settings `config` of `root` run.
+priv fn check_trust(root: str, config: AriConfig) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
+    let status = trust_status(root, config)?
+    let since = status.trusted_at ?? "null"
+    let why = match status.state {
+        .NotRequired => return doctor_pass(TRUST_CHECK, "the configuration starts no commands, so nothing needs trust"),
+        .Trusted => return doctor_pass(TRUST_CHECK, "trusted since $since (configuration ${utf16_prefix(status.sha256, TRUST_DIGEST_UNITS)})"),
+        .Changed => "the commands changed since $since",
+        .Untrusted => "nobody has trusted them on this machine",
+    }
+    if trusted_by_environment() { return doctor_pass(TRUST_CHECK, "$why, but $TRUST_VARIABLE=1 lets ari run them") }
+    let detail = "${status.commands.len()} configured command(s) are not trusted: $why, so ari run, ari review and command gates refuse to start them"
+    doctor_warn(TRUST_CHECK, detail, "ari approve --config")
+}

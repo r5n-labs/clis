@@ -1,0 +1,215 @@
+namespace ariadne
+
+/// `RegistryAnswer`: the releases that the registry names, or why there are none.
+@derive(std.Eq, std.Show)
+priv enum RegistryAnswer { Named { tags: ReleaseTags }, Unknown { reason: str } }
+
+/// How curl ended a question, and what it wrote until then.
+priv enum CurlEnd {
+    Answered { status: u64, body: Vec<u8> },
+    TooLarge,
+    Failed { why: str, untrusted: bool = false },
+}
+
+pub const REGISTRY_VARIABLE: str = "ARI_UPDATE_REGISTRY"
+pub const NPM_REGISTRY_VARIABLE: str = "npm_config_registry"
+priv const REGISTRY_USER_AGENT: str = "ari-update-check"
+priv const REGISTRY_TIMEOUT_MS: u64 = 3_000
+/// How much longer than curl itself ari waits for the end of curl.
+priv const CURL_GRACE_MS: u64 = 500
+priv const MAX_BODY_BYTES: u64 = 65_536
+/// The most that the heads of all answers of one question may hold.
+priv const MAX_HEAD_BYTES: u64 = 262_144
+/// Bun gives up at the 127th.
+priv const MOST_REDIRECTS: u64 = 126
+priv const REDIRECT_STATUSES: [u64; 5] = [301, 302, 303, 307, 308]
+/// The variables of a proxy as curl reads them, each with the name in capitals that counts when it is empty.
+priv const PROXY_VARIABLES: [(str, str); 4] = [("http_proxy", "HTTP_PROXY"), ("https_proxy", "HTTPS_PROXY"), ("all_proxy", "ALL_PROXY"), ("no_proxy", "NO_PROXY")]
+priv const CERTIFICATE_VARIABLES: [str; 2] = ["SSL_CERT_FILE", "SSL_CERT_DIR"]
+/// A file with certificates that count besides those of the system.
+priv const EXTRA_CERTIFICATES_VARIABLE: str = "NODE_EXTRA_CA_CERTS"
+/// The exit codes of curl for another protocol, for no answer in time, and for a certificate that nothing on
+/// this machine vouches for.
+priv const CURL_NO_HTTP: u64 = 1
+priv const CURL_TIMED_OUT: u64 = 28
+priv const CURL_UNTRUSTED: u64 = 60
+/// What the exit codes of curl mean. Its own words change from version to version and may repeat the
+/// address of a proxy with its password, so ari shows these.
+priv const CURL_FAILURES: [(u64, str); 15] = [
+    (CURL_NO_HTTP, "The registry did not answer over HTTP."),
+    (5, "The proxy could not be found."),
+    (6, "The host could not be found."),
+    (7, "Unable to connect. Is the computer able to access the url?"),
+    (18, "The connection ended in the middle of the answer."),
+    (CURL_TIMED_OUT, "The operation timed out."),
+    (35, "The TLS handshake failed."),
+    (47, "The registry redirected too many times."),
+    (52, "The connection ended without an answer."),
+    (55, "The connection broke."),
+    (56, "The connection broke."),
+    (CURL_UNTRUSTED, "The certificate of the registry could not be verified."),
+    (77, "The certificates of this machine could not be read."),
+    (91, "The certificate of the registry is not valid any more."),
+    (97, "The proxy refused the connection."),
+]
+
+/// `registryLocation`: the address of the registry of this ari, or why it has none.
+priv fn own_registry() -> Result<str, str> needs { std.sys.Env } {
+    configured_registry([std.sys.Env.var(REGISTRY_VARIABLE), std.sys.Env.var(NPM_REGISTRY_VARIABLE)])
+}
+
+/// `fetchDistTags`: asks `registry` for the releases of ari, with one request through `curl`: the TLS of
+/// Blood itself has not been audited. curl gets no variable of the user but the proxies and the
+/// certificates, reads no `.curlrc`, and has three seconds.
+priv fn fetch_dist_tags(registry: str) -> RegistryAnswer needs { Programs } fails { clikit.Fault } {
+    let deadline = std.sys.Clock.now() + REGISTRY_TIMEOUT_MS * NS_PER_MS
+    let end = ask_with_curl("$registry$DIST_TAGS_PATH", .None, deadline)?
+    let extra: str = std.sys.Env.var(EXTRA_CERTIFICATES_VARIABLE) ?? ""
+    if end is .Failed { untrusted, .. } && untrusted && !extra.is_empty() { end = ask_with_curl("$registry$DIST_TAGS_PATH", .Some(extra), deadline)? }
+    answer_of(end)
+}
+
+priv fn answer_of(end: CurlEnd) -> RegistryAnswer {
+    match end {
+        .Answered { status, body } => if is_http_success(status) { dist_tags_of(decoded(body)) } else { .Unknown { reason: "the registry answered HTTP $status" } },
+        .TooLarge => .Unknown { reason: "the registry's answer is larger than $MAX_BODY_BYTES bytes" },
+        .Failed { why, .. } => .Unknown { reason: "the registry could not be reached ($why)" },
+    }
+}
+
+/// `parseTags`. TypeScript takes a list of texts for an object without a version, and so does this.
+priv fn dist_tags_of(body: str) -> RegistryAnswer {
+    let unreadable = RegistryAnswer.Unknown { reason: "the registry's answer is not a JSON object of version strings" }
+    let .Some(value) = parse_js_loosely(body) else { return unreadable }
+    let texts = match value {
+        .Object { keys: _, values } => all_texts(values),
+        .List { items } => all_texts(items),
+        _ => false,
+    }
+    if !texts { return unreadable }
+    let latest = version_in(value, "latest")
+    if latest.is_none() { return .Unknown { reason: "the registry's answer names no valid latest version" } }
+    .Named { tags: ReleaseTags { latest, next: version_in(value, "next") } }
+}
+
+priv fn all_texts(values: buf<std.json.Value>) -> bool {
+    for i in 0..values.len() { if !(values[i] is .Str(_)) { return false } }
+    true
+}
+
+/// The version that `tags` has under `name`, or `.None` when it is not there or none.
+priv fn version_in(tags: std.json.Value, name: str) -> Option<str> {
+    let read: Option<str> = if field(tags, name) is .Some(value) { value.as_str() } else { .None }
+    if read is .Some(version) && is_semver(version) { read } else { .None }
+}
+
+/// The words of curl for one request to `url` that has `ms` for its answer. `certificates` is the file
+/// that stands in for the certificates of the system.
+priv fn curl_words(url: str, certificates: Option<str>, ms: u64) -> Vec<str> {
+    let seconds = "${ms / MS_PER_SECOND}.${padded(ms % MS_PER_SECOND, 3)}"
+    let out: Vec<str> = ["curl", "-q", "--silent", "--globoff", "--include", "--suppress-connect-headers", "--no-buffer", "--proto", "=http,https", "--proto-redir", "=http,https", "--location", "--max-redirs", "$MOST_REDIRECTS", "--max-time", seconds, "--user-agent", REGISTRY_USER_AGENT.clone()]
+    if certificates is .Some(file) {
+        out.push("--cacert")
+        out.push(file.clone())
+    }
+    out.push("--")
+    out.push(url.clone())
+    out
+}
+
+/// The variables that curl gets. A password for the proxy stays in them: every user of the machine can read
+/// the words of a program.
+priv fn curl_vars() -> Vec<(str, Option<str>)> needs { std.sys.Env } {
+    let out: Vec<(str, Option<str>)> = []
+    for (name, capitals) in PROXY_VARIABLES {
+        let given: str = std.sys.Env.var(name) ?? ""
+        let value = if given.is_empty() { std.sys.Env.var(capitals) ?? "" } else { given }
+        if !value.is_empty() { out.push((name.clone(), .Some(value))) }
+    }
+    for name in CERTIFICATE_VARIABLES { if std.sys.Env.var(name) is .Some(value) { out.push((name.clone(), .Some(value))) } }
+    out
+}
+
+/// Asks for `url` until `deadline` and reads the answer as far as it counts.
+priv fn ask_with_curl(url: str, certificates: Option<str>, deadline: u64) -> CurlEnd needs { Programs } fails { clikit.Fault } {
+    let now = std.sys.Clock.now()
+    if now >= deadline { return curl_end(CURL_TIMED_OUT) }
+    let p = Program { argv: curl_words(url, certificates, (deadline - now) / NS_PER_MS + 1), vars: curl_vars(), bare: true }
+    if absolute_program(p.argv[0]).is_none() { return .Failed { why: "There is no curl on PATH." } }
+    let started = try start_child(p)
+    let child = match move started {
+        .Ok(running) => running,
+        .Err(f) => if is_interruption(f) { fail f } else { return .Failed { why: "curl cannot start." } },
+    }
+    let pid = child.pid()
+    let end = try read_answer(mut child, deadline + CURL_GRACE_MS * NS_PER_MS)
+    stop_child(move child, pid, false, 0)
+    end?
+}
+
+/// Reads what curl writes until ari knows the answer: its status when that is no success, more bytes than
+/// ari takes, or the end of curl.
+priv fn read_answer(mut child: std.sys.IoChild, deadline: u64) -> CurlEnd needs { std.sys.Clock, Interrupts } fails { clikit.Fault } {
+    let got = std.bytes.Bytes.new()
+    let open = true
+    while open {
+        stop_if_interrupted()?
+        if std.sys.Clock.now() > deadline { return curl_end(CURL_TIMED_OUT) }
+        open = look_at(mut child, .Stdout, mut got)?
+        match last_answer(got.view_of()) {
+            .Some((status, start)) => {
+                if !is_http_success(status) { return .Answered { status, body: [] } }
+                if got.len() - start > MAX_BODY_BYTES { return .TooLarge }
+            },
+            .None => if got.len() > MAX_HEAD_BYTES { return .Failed { why: "The heads of the answer are too large." } },
+        }
+    }
+    let exit = child.wait_within(deadline - std.num.min(deadline, std.sys.Clock.now())) catch { e => fail child_fault(e) }
+    let .Some(ended) = exit else { return curl_end(CURL_TIMED_OUT) }
+    hear_shared_signal(ended)?
+    if exit_number(ended) != SUCCESS { return curl_end(exit_number(ended)) }
+    let .Some((status, start)) = last_answer(got.view_of()) else { return curl_end(CURL_NO_HTTP) }
+    .Answered { status, body: got.view_of()[start..].to_vec() }
+}
+
+/// How a question ended that curl left with the exit code `code`.
+priv fn curl_end(code: u64) -> CurlEnd {
+    let why = "curl ended with the exit code $code."
+    for (known, words) in CURL_FAILURES { if known == code { why = words.clone() } }
+    .Failed { why, untrusted: code == CURL_UNTRUSTED }
+}
+
+priv fn is_http_success(status: u64) -> bool {
+    status >= 200 && status < 300
+}
+
+/// The status of the answer in `bytes` that counts, and where its body starts. `.None` until it is there:
+/// answers that announce another one and redirects that curl follows stand before it.
+priv fn last_answer(bytes: [u8]) -> Option<(u64, u64)> {
+    let at: u64 = 0
+    loop {
+        let end = head_end(bytes, at)?
+        let lines = std.text.from_utf8_lossy(bytes[at..end]).split("\n")
+        let status = http_status(lines[0])
+        let moved = REDIRECT_STATUSES.any({ one => one == status }) && lines.any({ line => std.text.ascii_lower_str(line).starts_with("location:") })
+        if status >= 200 && !moved { return .Some((status, end)) }
+        at = end
+    }
+}
+
+/// Where the head that starts at `from` ends, which is behind its empty line.
+priv fn head_end(bytes: [u8], from: u64) -> Option<u64> {
+    for i in from..bytes.len {
+        if bytes[i] != '\n' { continue }
+        if i + 1 < bytes.len && bytes[i + 1] == '\n' { return .Some(i + 2) }
+        if i + 2 < bytes.len && bytes[i + 1] == '\r' && bytes[i + 2] == '\n' { return .Some(i + 3) }
+    }
+    .None
+}
+
+/// The status in the first line of a head, `HTTP/1.1 200 OK`; 0 when it has none.
+priv fn http_status(line: str) -> u64 {
+    let words = line.split(" ")
+    if words.len() < 2 { return 0 }
+    std.num.parse_u64(js_trimmed(words[1])) ?? 0
+}

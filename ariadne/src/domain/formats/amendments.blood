@@ -1,0 +1,126 @@
+namespace ariadne
+
+/// A change of the contract of a task, or of the commit that it starts from.
+@derive(std.Eq, std.Show)
+priv struct Amendment {
+    frozen: FrozenHashes
+    reason: str
+    /// The stage whose approvals no longer count.
+    stage: Option<str>
+    base: Option<str>
+}
+
+/// The move of a base in the history, from none when the task had no base.
+@derive(std.Eq, std.Show)
+priv struct MovedBase {
+    from: Option<str>
+    to: str
+}
+
+/// What the history says about an amendment.
+@derive(std.Eq, std.Show)
+priv struct AmendedValues {
+    contract_hash: str
+    /// None when the ari that wrote the event did not know the hash of the gates, `.Some(.None)` when the
+    /// record had none.
+    gates_hash: Option<Option<str>>
+    locks_digest: str
+    base: Option<MovedBase>
+}
+
+@derive(std.Eq, std.Show)
+priv struct AmendedText {
+    reason: str
+    tests_digest: str
+}
+
+/// `amend`: the contract of the task changed, or its base moved.
+priv fn amend_record(record: TaskRecord, amendment: Amendment, at: str) -> TaskRecord fails { clikit.Fault } {
+    let why = require_text(amendment.reason, "Amending a task needs a reason", "Pass --reason <text>")?
+    let moved = amendment.base.is_some() && amendment.base != record.base
+    if moved { require_status(record, [.Active, .Blocked], "move the base of")? }
+    let frozen = amendment.frozen.clone()
+    let out = with_frozen(record, frozen)
+    if moved { out.base = amendment.base.clone() }
+    let rebased = if moved { ", base ${record.base.clone() ?? "null"} -> ${out.base.clone() ?? "null"}" } else { "" }
+    let digests = "gates ${frozen.gates_hash.clone() ?? "null"}, locks ${frozen_digest(frozen.lock_hashes)}, tests ${frozen_digest(frozen.stage_test_hashes)}"
+    if amendment.stage is .Some(stage) { out.approvals = out.approvals.filter({ approval => approval.stage != stage }) }
+    out.history.push(HistoryEvent { at: at.clone(), type_: .Amended, detail: .Some("$why (contract ${frozen.contract_hash}, $digests$rebased)") })
+    out
+}
+
+/// `frozenDigest`: one hash for the hashes of several files.
+priv fn frozen_digest(hashes: Map<str, str>) -> str {
+    sha256_hex(std.bytes.of_str(stable_stringify(hashes_json(hashes))))
+}
+
+/// `amendedValues`: what the event of an amendment says about the hashes, none for another event or text.
+priv fn amended_values(event: HistoryEvent) -> Option<AmendedValues> {
+    let .Some(found) = read_amended(event) else { return .None }
+    .Some(found.values)
+}
+
+/// `amendedText`: the reason of an amendment and the digest of its tests.
+priv fn amended_text(event: HistoryEvent) -> Option<AmendedText> {
+    let .Some(found) = read_amended(event) else { return .None }
+    .Some(found.text)
+}
+
+priv struct AmendedDetail {
+    values: AmendedValues
+    text: AmendedText
+}
+
+/// The detail that `amend_record` writes, `AMENDED_DETAIL` of record.ts. It ends the text, so only the last
+/// place where it could start counts.
+priv fn read_amended(event: HistoryEvent) -> Option<AmendedDetail> {
+    if !(event.type_ is .Amended) { return .None }
+    let .Some(detail) = event.detail else { return .None }
+    let .Ok(start) = try std.text.rfind(detail, " (contract ") else { return .None }
+    let r = DetailReader { text: detail[start..].clone() }
+    need_word(mut r, " (contract ")
+    let contract_hash = need_hex(mut r, .Some(DIGEST_DIGITS))
+    let gates_hash: Option<Option<str>> = .None
+    if take_word(mut r, ", gates ") { gates_hash = .Some(if take_word(mut r, "null") { .None } else { .Some(need_hex(mut r, .Some(DIGEST_DIGITS))) }) }
+    need_word(mut r, ", locks ")
+    let locks_digest = need_hex(mut r, .Some(DIGEST_DIGITS))
+    need_word(mut r, ", tests ")
+    let tests_digest = need_hex(mut r, .Some(DIGEST_DIGITS))
+    let base: Option<MovedBase> = .None
+    if take_word(mut r, ", base ") {
+        let from: Option<str> = if take_word(mut r, "null") { .None } else { .Some(need_hex(mut r, .None)) }
+        need_word(mut r, " -> ")
+        base = .Some(MovedBase { from, to: need_hex(mut r, .None) })
+    }
+    need_word(mut r, ")")
+    if r.failed || r.at != r.text.len() { return .None }
+    .Some(AmendedDetail { values: AmendedValues { contract_hash, gates_hash, locks_digest, base }, text: AmendedText { reason: detail[..start].clone(), tests_digest } })
+}
+
+/// A place in a text whose parts have to come one after the other.
+priv struct DetailReader {
+    text: str
+    at: u64 = 0
+    failed: bool = false
+}
+
+/// Goes past `word` when it comes next.
+priv fn take_word(mut r: DetailReader, word: str) -> bool {
+    let found = r.text[r.at..].starts_with(word)
+    if found { r.at += word.len() }
+    found
+}
+
+priv fn need_word(mut r: DetailReader, word: str) {
+    if !take_word(mut r, word) { r.failed = true }
+}
+
+/// The lower-case hexadecimal digits that come next: `count` of them, or at least one.
+priv fn need_hex(mut r: DetailReader, count: Option<u64>) -> str {
+    let end = r.at
+    while end < r.text.len() && (is_digit(r.text.byte(end)) || (r.text.byte(end) >= 'a' && r.text.byte(end) <= 'f')) { end += 1 }
+    let found = r.text[r.at..end].clone()
+    if found.is_empty() || found.len() != (count ?? found.len()) { r.failed = true }
+    r.at = end
+    found
+}

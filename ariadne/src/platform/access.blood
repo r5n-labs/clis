@@ -1,0 +1,7 @@
+namespace ariadne
+
+/// `accessSync(path, constants.W_OK)`: whether ari may write at `path`. The standard library has no call for it,
+/// so the shell asks, which every system that ari runs on has at the same place.
+priv fn may_write(path: str) -> bool needs { Programs } fails { clikit.Fault } {
+    exit_number(run_program(Program { argv: ["/bin/sh", "-c", "test -w \"$$0\"", path.clone()] })?.exit) == SUCCESS
+}

@@ -1,0 +1,71 @@
+namespace ariadne
+
+/// `RefreshOutcome`: what ari did about the age of its cache.
+@derive(Copy, Eq, std.Show)
+priv enum RefreshOutcome { Off, Fresh, Busy, Started }
+
+priv const REFRESH_OUTCOMES: [(str, RefreshOutcome); 4] = [("off", .Off), ("fresh", .Fresh), ("busy", .Busy), ("started", .Started)]
+
+/// The variable that tells the ari that asks whose lock it gives back.
+priv const LOCK_OWNER_VARIABLE: str = "ARI_UPDATE_LOCK"
+priv const REFRESH_LOCK_MS: i64 = 60_000
+priv const REFRESH_ARGS: [str; 2] = ["update", "--json"]
+/// What the ari that asks gets besides the base variables.
+priv const NETWORK_VARIABLES: [str; 11] = [
+    REGISTRY_VARIABLE, NPM_REGISTRY_VARIABLE, "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy", EXTRA_CERTIFICATES_VARIABLE, "SSL_CERT_FILE", "SSL_CERT_DIR",
+]
+
+/// `startUpdateRefresh`: lets another ari ask the registry when the cache is old. It gives the warning
+/// for a check that could not start.
+priv fn start_update_refresh() -> Option<str> needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
+    let started = try refresh_when_stale_as(.None)
+    if started is .Err(f) { .Some(refresh_warning(f)?) } else { .None }
+}
+
+/// What a person reads about `f`, which kept the check from starting.
+priv fn refresh_warning(f: clikit.Fault) -> str fails { clikit.Fault } {
+    if is_interruption(f) { fail f.clone() }
+    "ari could not start the update check (${f.message})"
+}
+
+/// `refreshWhenStale`: starts `child`, or this ari without one, when the cache is old and nobody else asks.
+/// One process at a time gets the lock, and the one that it starts gives it back.
+priv fn refresh_when_stale_as(child: Option<Vec<str>>) -> RefreshOutcome needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
+    if check_off()?.is_some() { return .Off }
+    let .Ok(registry) = own_registry() else { return .Off }
+    if !is_stale_cache(read_update_cache()?, registry, std.sys.Clock.wall()) { return .Fresh }
+    make_dirs(user_state()?, DIRECTORY_MODE)?
+    let owner = random_id()?
+    let lock = update_lock_path()?
+    if !take_aged_lock(lock, owner, REFRESH_LOCK_MS, 0)? { return .Busy }
+    errdefer give_back(lock, owner)
+    let cache = read_update_cache()?
+    let now = std.sys.Clock.wall()
+    if !is_stale_cache(cache, registry, now) {
+        release_lock(lock, owner)?
+        return .Fresh
+    }
+    write_update_cache(attempted_cache(cache, registry, now))?
+    start_refresh(child, owner)?
+    .Started
+}
+
+/// `startRefresh`: starts `child`, or this ari without one, in a session of its own and does not wait for it.
+/// Only here ari asks where it is, so an ari that cannot tell fails no check that is off or fresh.
+priv fn start_refresh(child: Option<Vec<str>>, owner: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let argv = if child is .Some(words) { words.clone() } else { self_argv(REFRESH_ARGS.to_vec())? }
+    let options = std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true }
+    let started = start_apart(argv, "", with_variable(minimal_environment(NETWORK_VARIABLES), LOCK_OWNER_VARIABLE, owner), options) catch { e => fail plain_fault(spawn_words(e, argv[0])) }
+    let left = std.sys.IoChild.detach(move started)
+    if move left is .Err(failed) {
+        let std.sys.IoDetachError { child: running, error: _ } = move failed
+        std.sys.IoChild.abort(move running)
+    }
+}
+
+/// `releaseRefreshLock`: gives back the lock that another ari took for this one.
+priv fn release_refresh_lock() needs { UserPlaces } fails { clikit.Fault } {
+    let owner: str = std.sys.Env.var(LOCK_OWNER_VARIABLE) ?? ""
+    if owner.is_empty() { return }
+    release_lock(update_lock_path()?, owner)?
+}

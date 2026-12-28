@@ -1,0 +1,76 @@
+=== outside
+applyUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+previewUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+planUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+installationOfUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+applyUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"CLAUDE_CONFIG_DIR":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+previewUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"CLAUDE_CONFIG_DIR":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+planUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"CLAUDE_CONFIG_DIR":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+installationOfUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"CLAUDE_CONFIG_DIR":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+applyUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"CODEX_HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+previewUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"CODEX_HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+planUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"CODEX_HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+installationOfUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"CODEX_HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+applyUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"COPILOT_HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+previewUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"COPILOT_HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+planUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"COPILOT_HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+installationOfUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"COPILOT_HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+applyUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"GEMINI_CLI_HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+previewUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"GEMINI_CLI_HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+planUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"GEMINI_CLI_HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+installationOfUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{"GEMINI_CLI_HOME":"<root>-outside"},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+makeDirectory ["files/home/.codex"]
+ok nothing
+link ["files/home/.ari","<root>-outside"]
+ok nothing
+applyUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>/files/home/.ari, which lies outside <dir>"
+remove ["files/home/.ari"]
+ok nothing
+makeDirectory ["files/home/.codex"]
+ok nothing
+link ["files/home/.agents","<root>-outside"]
+ok nothing
+applyUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>-outside/skills/ari/SKILL.md, which lies outside <dir>"
+remove ["files/home/.agents"]
+ok nothing
+makeDirectory ["files/home/.codex"]
+ok nothing
+link ["files/home/.codex/hooks.json","<root>-outside"]
+ok nothing
+applyUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{},"hooksOnly":false,"others":[]}]
+refused "A query must not reach <dir>/files/home/.codex/hooks.json, which lies outside <dir>"
+remove ["files/home/.codex/hooks.json"]
+ok nothing
+put ["files/home/.ari/receipts/user-directories.json","[\"../beside\"]"]
+ok nothing
+applyUser [{"agents":["claude","codex","gemini","cursor","copilot"],"env":{},"hooksOnly":false,"others":[]}]
+refused "A query must not reach ../beside, which lies outside <dir>"
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-directories.json open "[\"../beside\"]"
+files/home/.codex open directory
+files/project open directory
+files/state open directory

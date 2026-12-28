@@ -1,0 +1,197 @@
+namespace ariadne
+
+/// What the gates of a stage say together.
+@derive(Copy, std.Eq, std.Show)
+priv enum StageClass {
+    Passed,
+    Failed,
+    Escalated,
+    Waiting,
+    Unavailable,
+}
+
+/// What a gate that is not passed waits for.
+@derive(Copy, std.Eq, std.Show)
+priv enum GateClass {
+    /// A person has to approve.
+    People,
+    /// The reviewer gave no verdict.
+    Unavailable,
+    /// The reviewer asks a person.
+    Escalate,
+    /// The work itself has to change.
+    Verdict,
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum ReviewSummaryKind {
+    Escalated,
+    Failed,
+    Passed,
+    Unavailable,
+}
+
+/// How the summary of a review ends, after the name of the agent.
+priv const REVIEW_SUMMARY_TAILS: [(str, ReviewSummaryKind); 4] = [
+    ("asks a person to decide", .Escalated), ("failed the change", .Failed), ("passed the change", .Passed), ("gave no verdict", .Unavailable),
+]
+
+/// What a changed file under `.ari/` or a changed instruction file must not hold.
+@derive(Copy, std.Eq, std.Show)
+priv enum AriFileHeld {
+    LocalText,
+    PrivateData,
+}
+
+priv const ARI_FILES_HELD: [(str, AriFileHeld); 2] = [("local text", .LocalText), ("private data", .PrivateData)]
+
+/// A question of a reviewer to a person, and the check that asked it.
+@derive(std.Eq, std.Show)
+priv struct Escalation {
+    question: str
+    by: str
+}
+
+/// The words before the question of a reviewer, where a task is blocked with it.
+priv const REVIEWER_ASKS: str = "The reviewer asks: "
+priv const REVIEW_SUMMARY_HEAD: str = "the review agent "
+priv const QUESTION_PREFIX: str = "question: "
+priv const ARI_FILES_HEAD: str = "changed .ari or instruction"
+priv const ARI_FILE_VERBS: [str; 2] = ["file holds", "files hold"]
+priv const DEFAULT_ESCALATION_AUTHOR: str = "review"
+
+/// `reviewSummary`: the summary of the review by `agent`.
+priv fn review_summary(agent: str, kind: ReviewSummaryKind) -> str {
+    "$REVIEW_SUMMARY_HEAD$agent ${name_of(REVIEW_SUMMARY_TAILS, kind)}"
+}
+
+/// `reviewSummaryKind`: what `summary` says, `.None` when it is not the summary of a review by an agent.
+priv fn review_summary_kind(summary: str) -> Option<ReviewSummaryKind> {
+    if !summary.starts_with(REVIEW_SUMMARY_HEAD) { return .None }
+    for own in REVIEW_SUMMARY_TAILS {
+        if summary.ends_with(" ${own.0}") { return .Some(own.1) }
+    }
+    .None
+}
+
+/// `reviewSummaryAgent`: the agent whose review passed the change.
+priv fn review_summary_agent(summary: str) -> Option<str> {
+    if review_summary_kind(summary) != .Some(.Passed) { return .None }
+    let end = summary.len() - name_of(REVIEW_SUMMARY_TAILS, ReviewSummaryKind.Passed).len() - 1
+    if end <= REVIEW_SUMMARY_HEAD.len() { .None } else { .Some(summary[REVIEW_SUMMARY_HEAD.len()..end].clone()) }
+}
+
+/// `questionDetail`: the detail of a gate that holds a question to a person.
+priv fn question_detail(question: str) -> str {
+    "$QUESTION_PREFIX$question"
+}
+
+/// `escalationQuestion`: what the reviewer asks a person.
+priv fn escalation_question(gate: GateResult) -> Option<str> {
+    if !(gate.gate is .Review) || gate.ok || review_summary_kind(gate.summary) != .Some(.Escalated) || gate.details.is_empty() { return .None }
+    let first = gate.details[0].clone()
+    if !first.starts_with(QUESTION_PREFIX) { return .None }
+    let question = js_trimmed(first[QUESTION_PREFIX.len()..])
+    if question.is_empty() { .None } else { .Some(question) }
+}
+
+/// `ariFilesHeld`: how the summary of a gate ends when `files` files of ari hold what must not be
+/// committed.
+priv fn ari_files_held(files: u64, held: AriFileHeld) -> str {
+    "$files $ARI_FILES_HEAD ${plural(files, ARI_FILE_VERBS[0], ARI_FILE_VERBS[1])} ${name_of(ARI_FILES_HELD, held)}"
+}
+
+/// Whether `summary` ends with `; ` and what `ari_files_held` gives.
+priv fn names_ari_files(summary: str) -> bool {
+    for verb in ARI_FILE_VERBS {
+        for held in ARI_FILES_HELD {
+            let tail = " $ARI_FILES_HEAD $verb ${held.0}"
+            if !summary.ends_with(tail) { continue }
+            let end = summary.len() - tail.len()
+            let start = end
+            while start > 0 && summary.byte(start - 1) >= '0' && summary.byte(start - 1) <= '9' { start -= 1 }
+            if start < end && summary[..start].ends_with("; ") { return true }
+        }
+    }
+    false
+}
+
+/// `gateClass`: what a gate that is not passed waits for.
+priv fn gate_class(gate: GateResult) -> GateClass {
+    if names_ari_files(gate.summary) { return .Verdict }
+    if gate.gate is .Approval { return .People }
+    if !(gate.gate is .Review) { return .Verdict }
+    if gate.checks.is_empty() { return .People }
+    if review_summary_kind(gate.summary) == .Some(.Unavailable) { return .Unavailable }
+    if escalation_question(gate).is_some() { .Escalate } else { .Verdict }
+}
+
+/// The classes of the gates that are not passed.
+priv fn open_classes(gates: [GateResult]) -> Vec<GateClass> {
+    let out: Vec<GateClass> = []
+    for gate in gates {
+        if !gate.ok { out.push(gate_class(gate)) }
+    }
+    out
+}
+
+/// `classifyStage`: only gates that all passed make a stage pass.
+priv fn classify_stage(gates: [GateResult]) -> StageClass {
+    let open = open_classes(gates)
+    if open.is_empty() { return .Passed }
+    if open.contains(.Verdict) { return .Failed }
+    if open.contains(.Escalate) { return .Escalated }
+    if open.contains(.People) { .Waiting } else { .Unavailable }
+}
+
+/// `escalationOf`: the first question to a person in `gates`.
+priv fn escalation_of(gates: [GateResult]) -> Option<Escalation> {
+    for gate in gates {
+        let .Some(question) = escalation_question(gate) else { continue }
+        return .Some(Escalation { question, by: if gate.checks.is_empty() { DEFAULT_ESCALATION_AUTHOR.clone() } else { gate.checks[0].name.clone() } })
+    }
+    .None
+}
+
+/// `unavailableProblems`: why the reviewers gave no verdict.
+priv fn unavailable_problems(gates: [GateResult]) -> Vec<str> {
+    let out: Vec<str> = []
+    for gate in gates {
+        if !gate.ok && gate_class(gate) is .Unavailable { out.append_move(gate.details.clone()) }
+    }
+    out
+}
+
+/// `holdsWaitingResult`: whether the last attempt at `stage` needs a person and nothing else.
+priv fn holds_waiting_result(record: TaskRecord, stage: str) -> bool {
+    let .Some(failure) = record.last_failure else { return false }
+    if failure.stage != stage { return false }
+    let open = open_classes(failure.gates)
+    open.contains(.People) && !open.contains(.Verdict) && !open.contains(.Escalate)
+}
+
+/// `approvalsSinceWait`: the approvals of `stage` after the last failed attempt.
+priv fn approvals_since_wait(record: TaskRecord, stage: str) -> Vec<Approval> {
+    let since = last_failure_time(record)
+    record.approvals.clone().filter({ approval => approval.stage == stage && utf16_cmp(approval.at, since) is .Greater })
+}
+
+/// `notesSinceWait`: the notes after the last failed attempt that `ari run` did not write itself.
+priv fn notes_since_wait(record: TaskRecord) -> Vec<Note> {
+    let since = last_failure_time(record)
+    record.notes.clone().filter({ note => note.by != .Some(.Run) && utf16_cmp(note.at, since) is .Greater })
+}
+
+priv fn last_failure_time(record: TaskRecord) -> str {
+    if record.last_failure is .Some(failure) { failure.at.clone() } else { "" }
+}
+
+/// `isWaiting`: whether the task waits at `stage` for a person who has not acted yet.
+priv fn is_waiting(record: TaskRecord, stage: str) -> bool {
+    record.status is .Active && holds_waiting_result(record, stage) && approvals_since_wait(record, stage).is_empty() && notes_since_wait(record).is_empty()
+}
+
+/// `waitingInstruction`.
+priv fn waiting_instruction(id: str, stage: str) -> str {
+    "Stage $stage of $id waits for a person: ask a person to run 'ari approve $id'."
+}

@@ -1,0 +1,925 @@
+=== start
+["next"]
+ok "{\"action\":\"new\",\"commands\":[\"ari task --new \\\"<title>\\\"\"],\"instruction\":\"Create a task and write its contract: scope, criteria and checks.\",\"stage\":null,\"task\":null}"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["startTask","missing"]
+refused Exit "Task \"missing\" does not exist" | "Run 'ari task' to see the tasks of this repository"
+git <rev-parse> <--git-path> <ari> |
+["createTask","Start it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"start-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Start it"},"contractPath":".ari/tasks/start-it.md","designs":[],"id":"start-it","task":["start-it","draft","e7dce91ab7f4"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+.ari/tasks open directory
+.ari/tasks/start-it.json open e7dce91ab7f4 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"start-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/start-it.md open "---\ntitle: \"Start it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["next"]
+ok "{\"action\":\"ready\",\"commands\":[\"ari task start-it --start\"],\"instruction\":\"Complete the contract of \\\"Start it\\\", then start it; starting marks it ready first.\",\"stage\":null,\"task\":\"start-it\"}"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["startTask","start-it"]
+refused Exit "Cannot start task \"start-it\": it is draft, not ready" | "Complete the contract, then run 'ari task start-it --start'"
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["startDraftDocument","start-it"]
+refused Exit "The contract of \"start-it\" has 3 problem(s):\n  - scope must list at least one glob\n  - criterion AC-1 must have text\n  - criterion AC-1 must name at least one check" | "Fix .ari/tasks/start-it.md, then run 'ari task start-it --ready'"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+["put",".ari/tasks/start-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/start-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\n---\nA task used by the Ariadne service tests.\n"
+["next"]
+ok "{\"action\":\"ready\",\"commands\":[\"ari task start-it --start\"],\"instruction\":\"Complete the contract of \\\"The task start-it\\\", then start it; starting marks it ready first.\",\"stage\":null,\"task\":\"start-it\"}"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["readyTask","start-it"]
+ok ["start-it","ready","724c754a2328"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+.ari/tasks/start-it.json open 724c754a2328 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task start-it --start\"],\"instruction\":\"Start \\\"The task start-it\\\".\",\"stage\":\"implement\",\"task\":\"start-it\"}"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["put","src/app.txt","dirty\n"]
+ok nothing
+["startTask","start-it"]
+refused Exit "Task \"start-it\" cannot start with uncommitted changes outside .ari: src/app.txt" | "Commit, stash or ignore them, then run 'ari task start-it --start'; the scope gate counts every change since the start commit"
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["startDocument","start-it"]
+refused Exit "Task \"start-it\" cannot start with uncommitted changes outside .ari: src/app.txt" | "Commit, stash or ignore them, then run 'ari task start-it --start'; the scope gate counts every change since the start commit"
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task start-it --start\"],\"instruction\":\"Start \\\"The task start-it\\\".\",\"stage\":\"implement\",\"task\":\"start-it\"}"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["put","src/app.txt","v1\n"]
+ok nothing
+["sh","mkdir docs other; echo x >docs/unrelated.md; for i in 1 2 3 4 5 6 7 8 9; do echo x >other/$i.txt; done"]
+ok nothing
+["startTask","start-it"]
+refused Exit "Task \"start-it\" cannot start with uncommitted changes outside .ari: docs/unrelated.md, other/1.txt, other/2.txt, other/3.txt, other/4.txt, other/5.txt, other/6.txt, other/7.txt, other/8.txt, other/9.txt" | "Commit, stash or ignore them, then run 'ari task start-it --start'; the scope gate counts every change since the start commit"
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["sh","echo x >other/10.txt"]
+ok nothing
+["startTask","start-it"]
+refused Exit "Task \"start-it\" cannot start with uncommitted changes outside .ari: docs/unrelated.md, other/1.txt, other/10.txt, other/2.txt, other/3.txt, other/4.txt, other/5.txt, other/6.txt, other/7.txt, other/8.txt and 1 more" | "Commit, stash or ignore them, then run 'ari task start-it --start'; the scope gate counts every change since the start commit"
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["sh","rm -r docs other; git update-index --skip-worktree src/app.txt; echo local >src/app.txt"]
+ok nothing
+["startTask","start-it"]
+refused Exit "Task \"start-it\" cannot start with uncommitted changes outside .ari: src/app.txt" | "Commit, stash or ignore them, then run 'ari task start-it --start'; the scope gate counts every change since the start commit; git hides src/app.txt until you run 'git update-index --no-skip-worktree <path>' or 'git update-index --no-assume-unchanged <path>', so keep local settings in an ignored file instead"
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+git <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+git <config> <--type=bool> <core.sparseCheckout> |
+git <config> <--type=bool> <core.sparseCheckout> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["sh","git update-index --no-skip-worktree src/app.txt; git checkout -q src/app.txt; mkdir many; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo x >many/$i.txt; done; git add many; git commit -qm many; git update-index --assume-unchanged many/*.txt; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo local >many/$i.txt; done"]
+ok nothing
+["startTask","start-it"]
+refused Exit "Task \"start-it\" cannot start with uncommitted changes outside .ari: many/1.txt, many/10.txt, many/11.txt, many/12.txt, many/2.txt, many/3.txt, many/4.txt, many/5.txt, many/6.txt, many/7.txt and 2 more" | "Commit, stash or ignore them, then run 'ari task start-it --start'; the scope gate counts every change since the start commit; git hides many/1.txt, many/10.txt, many/11.txt, many/12.txt, many/2.txt, many/3.txt, many/4.txt, many/5.txt, many/6.txt, many/7.txt until you run 'git update-index --no-skip-worktree <path>' or 'git update-index --no-assume-unchanged <path>', so keep local settings in an ignored file instead"
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <update-index> <--no-assume-unchanged> <-z> <--stdin> own index|
+git <-c> <core.hooksPath=/dev/null> <update-index> <--no-skip-worktree> <-z> <--stdin> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["sh","git update-index --no-assume-unchanged many/*.txt; git checkout -q many"]
+ok nothing
+["sh","mkdir -p .ari/designs; echo x >.ari/stray.txt; echo x >.ari/designs/other-task.md; echo x >.ari/designs/start-it.md"]
+ok nothing
+.ari/designs open directory
+.ari/designs/other-task.md open "x\n"
+.ari/designs/start-it.md open "x\n"
+.ari/stray.txt open "x\n"
+["startTask","start-it"]
+refused TaskStrayAriFiles "Task \"start-it\" cannot start with uncommitted files under .ari that are neither ari's state nor its configuration: .ari/stray.txt" | "Commit, move or delete them, then run 'ari task start-it --start'; the scope gate checks them like any other file"
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["sh","rm .ari/stray.txt .ari/designs/other-task.md .ari/designs/start-it.md"]
+ok nothing
+gone .ari/designs/other-task.md
+gone .ari/designs/start-it.md
+gone .ari/stray.txt
+["put",".ari/tasks/start-it.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\ntitle: \"The task start-it\"\nscope: [\"src/**\"]\nchecks: {}\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/start-it.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\ntitle: \"The task start-it\"\nscope: [\"src/**\"]\nchecks: {}\n---\nA task used by the Ariadne service tests.\n"
+["startTask","start-it"]
+refused Exit "The contract of \"start-it\" has 1 problem(s):\n  - criterion AC-1 names unknown check \"works\"" | "Fix .ari/tasks/start-it.md, then start it again"
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["next"]
+ok "{\"action\":\"fix\",\"commands\":[\"ari next\"],\"instruction\":\"The contract can no longer start: criterion AC-1 names unknown check \\\"works\\\". Fix .ari/tasks/start-it.md\",\"stage\":null,\"task\":\"start-it\"}"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["put",".ari/tasks/start-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\npack: \"nowhere\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/start-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\npack: \"nowhere\"\n---\nA task used by the Ariadne service tests.\n"
+["startTask","start-it"]
+refused Exit "The contract of \"start-it\" has 1 problem(s):\n  - pack \"nowhere\" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature)" | "Fix .ari/tasks/start-it.md, then start it again"
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["next"]
+ok "{\"action\":\"fix\",\"commands\":[\"ari next\"],\"instruction\":\"The contract can no longer start: pack \\\"nowhere\\\" is not a built-in or project pack (available: basic, sdlc, tdd, bugfix, spec-driven, refactor, spike, feature). Fix .ari/tasks/start-it.md\",\"stage\":null,\"task\":\"start-it\"}"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["put",".ari/tasks/start-it.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\nchecks: {\"works\":{\"run\":\"curl -H 'token: gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' localhost\"}}\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/start-it.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\nchecks: {\"works\":{\"run\":\"curl -H 'token: <token>' localhost\"}}\n---\nA task used by the Ariadne service tests.\n"
+["startTask","start-it"]
+refused PrivateDataRefused "The contract of \"start-it\" has 1 problem(s):\n  - the contract holds a token or secret (line 6); it would be committed" | "Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari. Fix .ari/tasks/start-it.md, then start it again"
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["put",".ari/tasks/start-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\nlock: [\"app/[id]/page.tsx\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/start-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\nlock: [\"app/[id]/page.tsx\"]\n---\nA task used by the Ariadne service tests.\n"
+["startTask","start-it"]
+refused Exit "Lock glob \"app/[id]/page.tsx\" of task \"start-it\" matches no file that git tracks or would track" | "Fix the lock list in .ari/tasks/start-it.md: escape [ ] { } * ? with a backslash, and lock only files that are not ignored"
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["next"]
+ok "{\"action\":\"fix\",\"commands\":[\"ari next\"],\"instruction\":\"The contract can no longer start: lock glob \\\"app/[id]/page.tsx\\\" matches no file that git tracks or would track. Fix .ari/tasks/start-it.md\",\"stage\":null,\"task\":\"start-it\"}"
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["sh","mkdir -p 'app/[id]' fixtures; echo x >'app/[id]/page.tsx'; echo fixtures/ >.gitignore; echo golden >fixtures/golden.bin; git add app .gitignore; git commit -qm route"]
+ok nothing
+["startTask","start-it"]
+refused Exit "Lock glob \"app/[id]/page.tsx\" of task \"start-it\" matches no file that git tracks or would track" | "Fix the lock list in .ari/tasks/start-it.md: escape [ ] { } * ? with a backslash, and lock only files that are not ignored"
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["put",".ari/tasks/start-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\nlock: [\"src/**\",\"fixtures/golden.bin\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/start-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\nlock: [\"src/**\",\"fixtures/golden.bin\"]\n---\nA task used by the Ariadne service tests.\n"
+["startTask","start-it"]
+refused Exit "Lock glob \"fixtures/golden.bin\" of task \"start-it\" matches no file that git tracks or would track" | "Fix the lock list in .ari/tasks/start-it.md: escape [ ] { } * ? with a backslash, and lock only files that are not ignored"
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["next"]
+ok "{\"action\":\"fix\",\"commands\":[\"ari next\"],\"instruction\":\"The contract can no longer start: lock glob \\\"fixtures/golden.bin\\\" matches no file that git tracks or would track. Fix .ari/tasks/start-it.md\",\"stage\":null,\"task\":\"start-it\"}"
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["put",".ari/tasks/start-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\nlock: [\"app/\\\\[id\\\\]/page.tsx\"]\ndepends: [\"not-there\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/start-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\nlock: [\"app/\\\\[id\\\\]/page.tsx\"]\ndepends: [\"not-there\"]\n---\nA task used by the Ariadne service tests.\n"
+["startTask","start-it"]
+refused Exit "Task \"start-it\" depends on unfinished tasks: not-there" | "Finish those tasks first; 'ari next' shows the order"
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["put",".ari/tasks/start-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\nlock: [\"app/\\\\[id\\\\]/page.tsx\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/start-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task start-it\"\nlock: [\"app/\\\\[id\\\\]/page.tsx\"]\n---\nA task used by the Ariadne service tests.\n"
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task start-it --start\"],\"instruction\":\"Start \\\"The task start-it\\\".\",\"stage\":\"implement\",\"task\":\"start-it\"}"
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["at","2026-01-05T10:05:00.000Z"]
+ok nothing
+["startTask","start-it"]
+ok {"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["start-it","active","f494b724f976"]}
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <HEAD> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <HEAD> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+git <worktree> <list> <--porcelain> <-z> |
+.ari/tasks/start-it.json open f494b724f976 {"base":"0535cddfa25a33c6071319cf46abaf8d5a67cf0f","contractHash":"920faa44900367a6a88627b00cfaad707354ddf99880ffa8696223422e12a406","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:05:00.000Z","by":null,"detail":"0535cddfa25a33c6071319cf46abaf8d5a67cf0f","stage":null,"type":"started"}],"lockHashes":{"app/[id]/page.tsx":"73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac"},"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:05:00.000Z\",\n  \"task\": \"start-it\"\n}\n"
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Implement the change inside the scope until every criterion's checks pass.\",\"stage\":\"implement\",\"task\":\"start-it\"}"
+git <rev-parse> <--git-path> <ari> |
+["at","2026-01-05T10:06:00.000Z"]
+ok nothing
+["startTask","start-it"]
+ok {"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["start-it","active","f494b724f976"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+git <worktree> <list> <--porcelain> <-z> |
+["blockTask","start-it","Which one?",false]
+ok [["start-it","blocked","aa7da8409bda"],[]]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+.ari/tasks/start-it.json open aa7da8409bda {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:05:00.000Z","by":null,"detail":"0535cddfa25a33c6071319cf46abaf8d5a67cf0f","stage":null,"type":"started"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"}],"question":"Which one?","status":"blocked"}
+["next"]
+ok "{\"action\":\"resolve\",\"commands\":[\"ari approve start-it --answer \\\"<answer>\\\"\"],\"instruction\":\"A person must answer: Which one?\",\"stage\":\"implement\",\"task\":\"start-it\"}"
+git <rev-parse> <--git-path> <ari> |
+["startDocument","start-it"]
+ok "{\"base\":\"0535cddfa25a33c6071319cf46abaf8d5a67cf0f\",\"id\":\"start-it\",\"instruction\":\"Implement the change inside the scope until every criterion's checks pass.\",\"stage\":\"implement\"}"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+git <worktree> <list> <--porcelain> <-z> |
+["resolveTask","start-it","This one",false]
+ok {"knowledgeId":"which-one-answer-this-one","task":["start-it","active","529c21b6584a"]}
+git <ls-tree> <-r> <-z> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <show> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f:.ari/config.json> |
+.ari/knowledge open directory
+.ari/knowledge/which-one-answer-this-one.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"start-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nWhich one?\n\nAnswer: This one\n"
+.ari/tasks/start-it.json open 529c21b6584a {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:05:00.000Z","by":null,"detail":"0535cddfa25a33c6071319cf46abaf8d5a67cf0f","stage":null,"type":"started"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":"This one","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T10:06:00.000Z","promoted":true,"text":"This one"}],"question":null,"status":"active"}
+.git/ari/local private directory
+.git/ari/local/locks private directory
+["put","src/done.txt","done\n"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":0,"budget":3,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"1 locked file unchanged"}],"next":null,"outcome":"done","recorded":true,"stage":"implement","task":["start-it","done","41caecad24a3"],"warnings":[]}
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/*.json> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/*.json> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f> <--> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-tree> <-r> <-z> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> <.ari/knowledge/which-one-answer-this-one.md> <.ari/tasks/start-it.md> |
+git <ls-tree> <-r> <-z> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f> <--> <.ari/knowledge/> <AGENTS.md> <CLAUDE.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <show> <0535cddfa25a33c6071319cf46abaf8d5a67cf0f:.ari/config.json> |
+gone .git/ari/active.json
+.ari/tasks/start-it.json open 41caecad24a3 {"evidence":[{"at":"2026-01-05T10:06:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"1 locked file unchanged"}],"stage":"implement","testHashes":{},"treeHash":"dd793e8c484e9a483177c8e18ace518334791568"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:05:00.000Z","by":null,"detail":"0535cddfa25a33c6071319cf46abaf8d5a67cf0f","stage":null,"type":"started"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":"This one","stage":null,"type":"resolved"},{"at":"2026-01-05T10:06:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"}],"journalStats":{"done":1,"failedAttempts":0,"foldedDigest":112047453499963},"status":"done"}
+.git/ari/journal private directory
+["next"]
+ok "{\"action\":\"new\",\"commands\":[\"ari task --new \\\"<title>\\\"\"],\"instruction\":\"Create a task and write its contract: scope, criteria and checks.\",\"stage\":null,\"task\":null}"
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["startTask","start-it"]
+refused Exit "Cannot start task \"start-it\": it is done, not ready" | "Done tasks are final; create a follow-up with 'ari task --new \"<title>\"'"
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+["startDraftDocument","start-it"]
+refused Exit "Cannot start task \"start-it\": it is done, not ready" | "Done tasks are final; create a follow-up with 'ari task --new \"<title>\"'"
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <rev-parse> <--verify> <--quiet> <--end-of-options> <refs/heads/ari/integration^{commit}> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+git <worktree> <list> <--porcelain> <-z> |
+=== order
+["createTask","Beta",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"beta","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Beta"},"contractPath":".ari/tasks/beta.md","designs":[],"id":"beta","task":["beta","draft","2ee3ad35f914"]}
+.ari/tasks open directory
+.ari/tasks/beta.json open 2ee3ad35f914 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"beta","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/beta.md open "---\ntitle: \"Beta\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/beta.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task beta\"\nchecks: {\"works\":{\"run\":\"test -f src/beta.txt\"}}\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/beta.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task beta\"\nchecks: {\"works\":{\"run\":\"test -f src/beta.txt\"}}\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","beta"]
+ok ["beta","ready","73a6bfe23732"]
+.ari/tasks/beta.json open 73a6bfe23732 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["createTask","Alpha",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"alpha","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Alpha"},"contractPath":".ari/tasks/alpha.md","designs":[],"id":"alpha","task":["alpha","draft","40e0a112fdfc"]}
+.ari/tasks/alpha.json open 40e0a112fdfc {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"alpha","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/alpha.md open "---\ntitle: \"Alpha\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/alpha.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task alpha\"\ndepends: [\"beta\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/alpha.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task alpha\"\ndepends: [\"beta\"]\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","alpha"]
+ok ["alpha","ready","384f2893236b"]
+.ari/tasks/alpha.json open 384f2893236b {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task beta --start\"],\"instruction\":\"Start \\\"The task beta\\\".\",\"stage\":\"implement\",\"task\":\"beta\"}"
+["startTask","alpha"]
+refused Exit "Task \"alpha\" depends on unfinished tasks: beta" | "Finish those tasks first; 'ari next' shows the order"
+["put",".ari/tasks/beta.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task beta\"\nchecks: {\"works\":{\"run\":\"test -f src/beta.txt\"}}\ndepends: [\"alpha\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/beta.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task beta\"\nchecks: {\"works\":{\"run\":\"test -f src/beta.txt\"}}\ndepends: [\"alpha\"]\n---\nA task used by the Ariadne service tests.\n"
+["startTask","alpha"]
+refused Exit "Task \"alpha\" depends on unfinished tasks: beta; depends forms a cycle: alpha -> beta -> alpha" | "Finish those tasks first; 'ari next' shows the order"
+["next"]
+ok "{\"action\":\"fix\",\"commands\":[\"ari next\"],\"instruction\":\"depends forms a cycle: alpha -> beta -> alpha. Remove one of these dependencies\",\"stage\":null,\"task\":\"alpha\"}"
+["put",".ari/tasks/beta.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task beta\"\nchecks: {\"works\":{\"run\":\"test -f src/beta.txt\"}}\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/beta.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task beta\"\nchecks: {\"works\":{\"run\":\"test -f src/beta.txt\"}}\n---\nA task used by the Ariadne service tests.\n"
+["startTask","beta"]
+ok {"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["beta","active","346675477be5"]}
+.ari/tasks/beta.json open 346675477be5 {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"0a35589f3cdffdc4df861ec567a14b7d5c2921f506e4a071ad74ac1d91b5e23a","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"beta\"\n}\n"
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Implement the change inside the scope until every criterion's checks pass.\",\"stage\":\"implement\",\"task\":\"beta\"}"
+["createTask","Half written",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"half-written","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Half written"},"contractPath":".ari/tasks/half-written.md","designs":[],"id":"half-written","task":["half-written","draft","fccd818999a4"]}
+.ari/tasks/half-written.json open fccd818999a4 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"half-written","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/half-written.md open "---\ntitle: \"Half written\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/half-written.md","---\ntitle: Half written\nscopes: [src/**]\n---\n"]
+ok nothing
+.ari/tasks/half-written.md open "---\ntitle: Half written\nscopes: [src/**]\n---\n"
+["put",".ari/tasks/orphan.md","---\ntitle: Orphan\n---\n"]
+ok nothing
+.ari/tasks/orphan.md open "---\ntitle: Orphan\n---\n"
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Implement the change inside the scope until every criterion's checks pass.\",\"stage\":\"implement\",\"task\":\"beta\"}"
+["put","src/beta.txt","done\n"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":0,"budget":3,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/beta.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":null,"outcome":"done","recorded":true,"stage":"implement","task":["beta","done","fa3fd4d0c884"],"warnings":[]}
+gone .git/ari/active.json
+.ari/tasks/beta.json open fa3fd4d0c884 {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/beta.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"implement","testHashes":{},"treeHash":"83bc8070ce6cd8ebf70a164b5c66de62bbdce2f2"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"}],"journalStats":{"done":1,"failedAttempts":0,"foldedDigest":153256793832992},"status":"done"}
+.git/ari/journal private directory
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task alpha --start\"],\"instruction\":\"Start \\\"The task alpha\\\".\",\"stage\":\"implement\",\"task\":\"alpha\"}"
+["startTask","alpha"]
+refused Exit "Task \"alpha\" cannot start with uncommitted changes outside .ari: src/beta.txt" | "Commit, stash or ignore them, then run 'ari task alpha --start'; the scope gate counts every change since the start commit"
+["sh","git add src; git commit -qm beta"]
+ok nothing
+["startTask","half-written"]
+refused Exit "Invalid contract \"half-written\": front matter has unknown key \"scopes\"; expected title, pack, priority, labels, scope, lock, depends, criteria, checks, invariants, budget" | "Fix the front matter of .ari/tasks/half-written.md"
+["startDraftDocument","half-written"]
+refused Exit "Invalid contract \"half-written\": front matter has unknown key \"scopes\"; expected title, pack, priority, labels, scope, lock, depends, criteria, checks, invariants, budget" | "Fix the front matter of .ari/tasks/half-written.md"
+["startTask","orphan"]
+refused Exit "Invalid contract \"orphan\": scope is required" | "Fix the front matter of .ari/tasks/orphan.md"
+["startTask","alpha"]
+ok {"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["alpha","active","8ca8dcd8434f"]}
+.ari/tasks/alpha.json open 8ca8dcd8434f {"base":"fb8291356b329c54afdf00ebb7522af82e51cd9a","contractHash":"26225a09999b7c98a3df340bc27dc1344310dd4f59bb6fd3745024da915c670b","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"fb8291356b329c54afdf00ebb7522af82e51cd9a","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"alpha\"\n}\n"
+["put",".ari/tasks/alpha.md","---\nbroken: true\n---\n"]
+ok nothing
+.ari/tasks/alpha.md open "---\nbroken: true\n---\n"
+["next"]
+ok "{\"action\":\"fix\",\"commands\":[\"ari next\"],\"instruction\":\"Invalid contract \\\"alpha\\\": front matter has unknown key \\\"broken\\\"; expected title, pack, priority, labels, scope, lock, depends, criteria, checks, invariants, budget. Fix the front matter of .ari/tasks/alpha.md\",\"stage\":null,\"task\":\"alpha\"}"
+["startTask","half-written"]
+refused Exit "Invalid contract \"half-written\": front matter has unknown key \"scopes\"; expected title, pack, priority, labels, scope, lock, depends, criteria, checks, invariants, budget" | "Fix the front matter of .ari/tasks/half-written.md"
+["startTask","beta"]
+refused Exit "Invalid contract \"alpha\": front matter has unknown key \"broken\"; expected title, pack, priority, labels, scope, lock, depends, criteria, checks, invariants, budget" | "Fix the front matter of .ari/tasks/alpha.md"
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"gone\"}\n"]
+ok nothing
+.git/ari/active.json open "{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"gone\"}\n"
+["next"]
+ok "{\"action\":\"fix\",\"commands\":[\"ari next\"],\"instruction\":\"Invalid contract \\\"alpha\\\": front matter has unknown key \\\"broken\\\"; expected title, pack, priority, labels, scope, lock, depends, criteria, checks, invariants, budget. Fix the front matter of .ari/tasks/alpha.md\",\"stage\":null,\"task\":\"alpha\"}"
+["put",".git/ari/active.json","{\"since\":7}\n"]
+ok nothing
+.git/ari/active.json open "{\"since\":7}\n"
+["next"]
+refused Exit "Invalid active task pointer: since must be a string" | "Delete <root>/.git/ari/active.json, then run 'ari next', which offers to adopt the task again"
+["startTask","alpha"]
+refused Exit "Invalid contract \"alpha\": front matter has unknown key \"broken\"; expected title, pack, priority, labels, scope, lock, depends, criteria, checks, invariants, budget" | "Fix the front matter of .ari/tasks/alpha.md"
+["remove",".git/ari/active.json"]
+ok nothing
+gone .git/ari/active.json
+["remove",".ari/tasks/half-written.md"]
+ok nothing
+gone .ari/tasks/half-written.md
+["remove",".ari/tasks/half-written.json"]
+ok nothing
+gone .ari/tasks/half-written.json
+["remove",".ari/tasks/orphan.md"]
+ok nothing
+gone .ari/tasks/orphan.md
+["put",".ari/tasks/alpha.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task alpha\"\ndepends: [\"beta\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/alpha.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task alpha\"\ndepends: [\"beta\"]\n---\nA task used by the Ariadne service tests.\n"
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task alpha --start\"],\"instruction\":\"Task \\\"The task alpha\\\" is active, but no worktree holds it; adopt it here.\",\"stage\":\"implement\",\"task\":\"alpha\"}"
+["startTask","alpha"]
+ok {"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["alpha","active","8ca8dcd8434f"]}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"alpha\"\n}\n"
+["put",".ari/config.json","{"]
+ok nothing
+.ari/config.json open "{"
+["next"]
+refused Exit ".ari/config.json is not valid JSON (<reason>)" | "Fix the JSON syntax of .ari/config.json"
+["startTask","alpha"]
+refused Exit ".ari/config.json is not valid JSON (<reason>)" | "Fix the JSON syntax of .ari/config.json"
+=== pointer
+["createTask","First",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"first","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"First"},"contractPath":".ari/tasks/first.md","designs":[],"id":"first","task":["first","draft","eda7e5fef7dc"]}
+.ari/tasks open directory
+.ari/tasks/first.json open eda7e5fef7dc {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"first","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/first.md open "---\ntitle: \"First\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["createTask","Second",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"second","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Second"},"contractPath":".ari/tasks/second.md","designs":[],"id":"second","task":["second","draft","db5759dd950f"]}
+.ari/tasks/second.json open db5759dd950f {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"second","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/second.md open "---\ntitle: \"Second\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["createTask","Third",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"third","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Third"},"contractPath":".ari/tasks/third.md","designs":[],"id":"third","task":["third","draft","64574af5548b"]}
+.ari/tasks/third.json open 64574af5548b {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"third","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/third.md open "---\ntitle: \"Third\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/first.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task first\"\nchecks: {\"works\":{\"run\":\"echo '{\\\"since\\\":\\\"2026-01-05T09:00:00.000Z\\\",\\\"task\\\":\\\"second\\\"}' >.git/ari/active.json\"}}\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/first.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task first\"\nchecks: {\"works\":{\"run\":\"echo '{\\\"since\\\":\\\"2026-01-05T09:00:00.000Z\\\",\\\"task\\\":\\\"second\\\"}' >.git/ari/active.json\"}}\n---\nA task used by the Ariadne service tests.\n"
+["put",".ari/tasks/second.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task second\"\nchecks: {\"works\":{\"run\":\"chmod 555 .git/ari\"}}\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/second.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task second\"\nchecks: {\"works\":{\"run\":\"chmod 555 .git/ari\"}}\n---\nA task used by the Ariadne service tests.\n"
+["put",".ari/tasks/third.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task third\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/third.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task third\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","first"]
+ok ["first","ready","f27a5451b1e9"]
+.ari/tasks/first.json open f27a5451b1e9 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["readyTask","second"]
+ok ["second","ready","301d8b03ca13"]
+.ari/tasks/second.json open 301d8b03ca13 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["readyTask","third"]
+ok ["third","ready","667bf840457e"]
+.ari/tasks/third.json open 667bf840457e {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T08:00:00.000Z\",\"task\":\"third\"}\n"]
+ok nothing
+.git/ari/active.json open "{\"since\":\"2026-01-05T08:00:00.000Z\",\"task\":\"third\"}\n"
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task first --start\"],\"instruction\":\"Start \\\"The task first\\\".\",\"stage\":\"implement\",\"task\":\"first\"}"
+["startTask","first"]
+ok {"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["first","active","0a4c88eeb531"]}
+.ari/tasks/first.json open 0a4c88eeb531 {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"d3b686d69f37d620569cb0d5f8299053a2b7a33c98646194db82f2d86833d4c9","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"first\"\n}\n"
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Implement the change inside the scope until every criterion's checks pass.\",\"stage\":\"implement\",\"task\":\"first\"}"
+["remove",".git/ari/active.json"]
+ok nothing
+gone .git/ari/active.json
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task first --start\"],\"instruction\":\"Task \\\"The task first\\\" is active, but no worktree holds it; adopt it here.\",\"stage\":\"implement\",\"task\":\"first\"}"
+["at","2026-01-05T10:01:00.000Z"]
+ok nothing
+["startTask","first"]
+ok {"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["first","active","0a4c88eeb531"]}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:01:00.000Z\",\n  \"task\": \"first\"\n}\n"
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Implement the change inside the scope until every criterion's checks pass.\",\"stage\":\"implement\",\"task\":\"first\"}"
+["completeStage",null,false]
+ok {"attempts":0,"budget":3,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"echo '{\"since\":\"2026-01-05T09:00:00.000Z\",\"task\":\"second\"}' >.git/ari/active.json","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"0 changed files inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":null,"outcome":"done","recorded":true,"stage":"implement","task":["first","done","16c8f564bc51"],"warnings":[]}
+.ari/tasks/first.json open 16c8f564bc51 {"evidence":[{"at":"2026-01-05T10:01:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"echo '{\"since\":\"2026-01-05T09:00:00.000Z\",\"task\":\"second\"}' >.git/ari/active.json","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"0 changed files inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"implement","testHashes":{},"treeHash":"97d5b64a69230396d49095e98409e5b84043f85b"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"}],"journalStats":{"done":1,"failedAttempts":0,"foldedDigest":177849342613508},"status":"done"}
+.git/ari/active.json open "{\"since\":\"2026-01-05T09:00:00.000Z\",\"task\":\"second\"}\n"
+.git/ari/journal private directory
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task second --start\"],\"instruction\":\"Start \\\"The task second\\\".\",\"stage\":\"implement\",\"task\":\"second\"}"
+["startTask","second"]
+ok {"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["second","active","7e612ffd8663"]}
+.ari/tasks/second.json open 7e612ffd8663 {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"239cba575ae8e58ee2a7380472d5bd1b88e1520ef2045e80f1d34bf70a6f3285","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:01:00.000Z\",\n  \"task\": \"second\"\n}\n"
+["startTask","third"]
+refused Exit "Task \"second\" is already active in this worktree; one task runs per worktree" | "Finish it with 'ari done', or block it with 'ari task second --block <question>'"
+["sh","mkdir -p .git/ari/journal .git/ari/locks"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":0,"budget":3,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"chmod 555 .git/ari","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"0 changed files inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":null,"outcome":"done","recorded":true,"stage":"implement","task":["second","done","85bf80a9e764"],"warnings":["Task \"second\" is done, but ari could not clear the active pointer of this worktree (EACCES: permission denied, rm '<root>/.git/ari/active.json'); a pointer on a done task holds nothing, and the next 'ari task <id> --start' replaces it"]}
+.ari/tasks/second.json open 85bf80a9e764 {"evidence":[{"at":"2026-01-05T10:01:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"chmod 555 .git/ari","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"0 changed files inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"implement","testHashes":{},"treeHash":"97d5b64a69230396d49095e98409e5b84043f85b"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"}],"journalStats":{"done":1,"failedAttempts":0,"foldedDigest":170371652334629},"status":"done"}
+["sh","chmod 755 .git/ari"]
+ok nothing
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task third --start\"],\"instruction\":\"Start \\\"The task third\\\".\",\"stage\":\"implement\",\"task\":\"third\"}"
+["at","2026-01-05T10:02:00.000Z"]
+ok nothing
+["startTask","third"]
+ok {"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["third","active","b4fa2b45ff2f"]}
+.ari/tasks/third.json open b4fa2b45ff2f {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"9456af61d1501da6ca71bc57ccdff9d9cd9b83b254855c4d52c398a72a80167f","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:02:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:02:00.000Z\",\n  \"task\": \"third\"\n}\n"
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Implement the change inside the scope until every criterion's checks pass.\",\"stage\":\"implement\",\"task\":\"third\"}"
+=== held
+["createTask","Alpha",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"alpha","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Alpha"},"contractPath":".ari/tasks/alpha.md","designs":[],"id":"alpha","task":["alpha","draft","40e0a112fdfc"]}
+.ari/tasks open directory
+.ari/tasks/alpha.json open 40e0a112fdfc {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"alpha","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/alpha.md open "---\ntitle: \"Alpha\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["createTask","Beta",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"beta","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Beta"},"contractPath":".ari/tasks/beta.md","designs":[],"id":"beta","task":["beta","draft","2ee3ad35f914"]}
+.ari/tasks/beta.json open 2ee3ad35f914 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"beta","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/beta.md open "---\ntitle: \"Beta\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["createTask","Gamma",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"gamma","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Gamma"},"contractPath":".ari/tasks/gamma.md","designs":[],"id":"gamma","task":["gamma","draft","99e0a4c9bd09"]}
+.ari/tasks/gamma.json open 99e0a4c9bd09 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"gamma","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/gamma.md open "---\ntitle: \"Gamma\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/alpha.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task alpha\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/alpha.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task alpha\"\n---\nA task used by the Ariadne service tests.\n"
+["put",".ari/tasks/beta.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task beta\"\nchecks: {\"works\":{\"run\":\"test -f src/beta.txt\"}}\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/beta.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task beta\"\nchecks: {\"works\":{\"run\":\"test -f src/beta.txt\"}}\n---\nA task used by the Ariadne service tests.\n"
+["put",".ari/tasks/gamma.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task gamma\"\npriority: \"critical\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/gamma.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task gamma\"\npriority: \"critical\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","alpha"]
+ok ["alpha","ready","384f2893236b"]
+.ari/tasks/alpha.json open 384f2893236b {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["readyTask","beta"]
+ok ["beta","ready","73a6bfe23732"]
+.ari/tasks/beta.json open 73a6bfe23732 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["readyTask","gamma"]
+ok ["gamma","ready","38d324e1420f"]
+.ari/tasks/gamma.json open 38d324e1420f {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["sh","git add .ari; git commit -qm tasks; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null"]
+ok nothing
+other/.ari/config.json open "{}\n"
+other/.ari/tasks open directory
+other/.ari/tasks/alpha.json open 384f2893236b {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"id":"alpha","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"ready"}
+other/.ari/tasks/alpha.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task alpha\"\n---\nA task used by the Ariadne service tests.\n"
+other/.ari/tasks/beta.json open 73a6bfe23732 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"id":"beta","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"ready"}
+other/.ari/tasks/beta.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task beta\"\nchecks: {\"works\":{\"run\":\"test -f src/beta.txt\"}}\n---\nA task used by the Ariadne service tests.\n"
+other/.ari/tasks/gamma.json open 38d324e1420f {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"id":"gamma","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"ready"}
+other/.ari/tasks/gamma.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task gamma\"\npriority: \"critical\"\n---\nA task used by the Ariadne service tests.\n"
+["in","other"]
+ok nothing
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task gamma --start\"],\"instruction\":\"Start \\\"The task gamma\\\".\",\"stage\":\"implement\",\"task\":\"gamma\"}"
+["in",null]
+ok nothing
+["startTask","alpha"]
+ok {"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["alpha","active","3db81efc8569"]}
+.ari/tasks/alpha.json open 3db81efc8569 {"base":"d604b04bddf33782debec7750f3607cab2e8d986","contractHash":"771707001143f893ebd7f5dff99019f04e9a9ee7ed7f8c416c28d7df028bed30","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"d604b04bddf33782debec7750f3607cab2e8d986","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"alpha\"\n}\n"
+["in","other"]
+ok nothing
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task gamma --start\"],\"instruction\":\"Start \\\"The task gamma\\\".\",\"stage\":\"implement\",\"task\":\"gamma\"}"
+["startTask","alpha"]
+refused TaskHeldElsewhere "Task \"alpha\" is already held by the worktree at <root>" | "Continue it there, or run 'ari next' here for other work"
+["startDraftDocument","alpha"]
+refused TaskHeldElsewhere "Task \"alpha\" is already held by the worktree at <root>" | "Continue it there, or run 'ari next' here for other work"
+["at","2026-01-05T10:01:00.000Z"]
+ok nothing
+["startTask","beta"]
+ok {"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["beta","active","ab9a6047b01c"]}
+.git/worktrees/other/ari/active.json open "{\n  \"since\": \"2026-01-05T10:01:00.000Z\",\n  \"task\": \"beta\"\n}\n"
+.git/worktrees/other/ari/locks open directory
+other/.ari/tasks/beta.json open ab9a6047b01c {"base":"d604b04bddf33782debec7750f3607cab2e8d986","contractHash":"0a35589f3cdffdc4df861ec567a14b7d5c2921f506e4a071ad74ac1d91b5e23a","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"d604b04bddf33782debec7750f3607cab2e8d986","stage":null,"type":"started"}],"status":"active"}
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Implement the change inside the scope until every criterion's checks pass.\",\"stage\":\"implement\",\"task\":\"beta\"}"
+["showTask","alpha"]
+ok {"active":false,"instruction":null,"stage":null,"task":["alpha","ready","384f2893236b"]}
+["in",null]
+ok nothing
+["startTask","beta"]
+refused Exit "Task \"alpha\" is already active in this worktree; one task runs per worktree" | "Finish it with 'ari done', or block it with 'ari task alpha --block <question>'"
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Implement the change inside the scope until every criterion's checks pass.\",\"stage\":\"implement\",\"task\":\"alpha\"}"
+["showTask","alpha"]
+ok {"active":true,"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["alpha","active","3db81efc8569"]}
+["in","other"]
+ok nothing
+["put","src/beta.txt","done\n"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":0,"budget":3,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/beta.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":null,"outcome":"done","recorded":true,"stage":"implement","task":["beta","done","93be6663bf18"],"warnings":[]}
+gone .git/worktrees/other/ari/active.json
+.git/worktrees/other/ari/journal private directory
+other/.ari/tasks/beta.json open 93be6663bf18 {"evidence":[{"at":"2026-01-05T10:01:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/beta.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"implement","testHashes":{},"treeHash":"0bc1d159fe5047d08d345b70341bceb78934fdbf"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"d604b04bddf33782debec7750f3607cab2e8d986","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"}],"journalStats":{"done":1,"failedAttempts":0,"foldedDigest":106352714828575},"status":"done"}
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task gamma --start\"],\"instruction\":\"Start \\\"The task gamma\\\".\",\"stage\":\"implement\",\"task\":\"gamma\"}"
+["startTask","alpha"]
+refused TaskHeldElsewhere "Task \"alpha\" is already held by the worktree at <root>" | "Continue it there, or run 'ari next' here for other work"
+["in",null]
+ok nothing
+["put","src/done.txt","done\n"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":0,"budget":3,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":null,"outcome":"done","recorded":true,"stage":"implement","task":["alpha","done","bacfc92540f6"],"warnings":[]}
+gone .git/ari/active.json
+.ari/tasks/alpha.json open bacfc92540f6 {"evidence":[{"at":"2026-01-05T10:01:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"implement","testHashes":{},"treeHash":"191c58065306073bdb32ddd19b5415cbc911573d"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"d604b04bddf33782debec7750f3607cab2e8d986","stage":null,"type":"started"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"}],"journalStats":{"done":1,"failedAttempts":0,"foldedDigest":234910323124194},"status":"done"}
+.git/ari/journal private directory
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task gamma --start\"],\"instruction\":\"Start \\\"The task gamma\\\".\",\"stage\":\"implement\",\"task\":\"gamma\"}"
+["sh","git add src .ari; git commit -qm alpha; mkdir -p .git/worktrees/other/ari; echo '{\"since\":\"2026-01-05T09:00:00.000Z\",\"task\":\"gamma\"}' >.git/worktrees/other/ari/active.json"]
+ok nothing
+.git/worktrees/other/ari/active.json open "{\"since\":\"2026-01-05T09:00:00.000Z\",\"task\":\"gamma\"}\n"
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task gamma --start\"],\"instruction\":\"Start \\\"The task gamma\\\".\",\"stage\":\"implement\",\"task\":\"gamma\"}"
+["sh","mv \"$PWD.d/other/.ari/tasks/gamma.json\" ../gamma.json"]
+ok nothing
+gone other/.ari/tasks/gamma.json
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task beta --start\"],\"instruction\":\"Start \\\"The task beta\\\".\",\"stage\":\"implement\",\"task\":\"beta\"}"
+["startTask","gamma"]
+refused TaskHeldElsewhere "Task \"gamma\" is already held by the worktree at <root>.d/other" | "Continue it there, or run 'ari next' here for other work"
+["sh","mv ../gamma.json \"$PWD.d/other/.ari/tasks/gamma.json\"; echo '{' >.git/worktrees/other/ari/active.json"]
+ok nothing
+.git/worktrees/other/ari/active.json open "{\n"
+other/.ari/tasks/gamma.json open 38d324e1420f {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"id":"gamma","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"ready"}
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task gamma --start\"],\"instruction\":\"Start \\\"The task gamma\\\".\",\"stage\":\"implement\",\"task\":\"gamma\"}"
+["sh","rm .git/worktrees/other/ari/active.json; git worktree add -q -b ari/integration \"$PWD.d/run\" 2>/dev/null; cd \"$PWD.d/run\"; sed 's/\"status\": \"ready\"/\"status\": \"done\"/' .ari/tasks/gamma.json >new; mv new .ari/tasks/gamma.json; git commit -qam gamma; cd \"$OLDPWD\"; git worktree remove \"$PWD.d/run\""]
+ok nothing
+gone .git/worktrees/other/ari/active.json
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task beta --start\"],\"instruction\":\"Start \\\"The task beta\\\".\",\"stage\":\"implement\",\"task\":\"beta\"}"
+["startTask","gamma"]
+refused TaskDoneOnBranch "Task \"gamma\" is done on ari/integration, which is not merged here" | "Merge ari/integration into this branch first; 'ari run --report' shows the run"
+["put",".ari/config.json","{\"run\":{\"branch\":\"elsewhere\"}}"]
+ok nothing
+.ari/config.json open "{\"run\":{\"branch\":\"elsewhere\"}}"
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task gamma --start\"],\"instruction\":\"Start \\\"The task gamma\\\".\",\"stage\":\"implement\",\"task\":\"gamma\"}"
+["put",".ari/config.json","{}"]
+ok nothing
+.ari/config.json open "{}"
+["startTask","gamma"]
+refused TaskDoneOnBranch "Task \"gamma\" is done on ari/integration, which is not merged here" | "Merge ari/integration into this branch first; 'ari run --report' shows the run"
+["sh","git merge -q ari/integration 2>/dev/null"]
+ok nothing
+.ari/tasks/gamma.json open ae20247215d1 {"status":"done"}
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task beta --start\"],\"instruction\":\"Start \\\"The task beta\\\".\",\"stage\":\"implement\",\"task\":\"beta\"}"
+["startTask","gamma"]
+refused Exit "Cannot start task \"gamma\": it is done, not ready" | "Done tasks are final; create a follow-up with 'ari task --new \"<title>\"'"
+=== race
+["createTask","Contested",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"contested","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Contested"},"contractPath":".ari/tasks/contested.md","designs":[],"id":"contested","task":["contested","draft","913385dd6d14"]}
+.ari/tasks open directory
+.ari/tasks/contested.json open 913385dd6d14 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"contested","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/contested.md open "---\ntitle: \"Contested\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/contested.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task contested\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/contested.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task contested\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","contested"]
+ok ["contested","ready","0ab0793714f7"]
+.ari/tasks/contested.json open 0ab0793714f7 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["sh","git add .ari; git commit -qm tasks; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari"]
+ok nothing
+other/.ari/config.json open "{}\n"
+other/.ari/tasks open directory
+other/.ari/tasks/contested.json open 0ab0793714f7 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"id":"contested","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"ready"}
+other/.ari/tasks/contested.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task contested\"\n---\nA task used by the Ariadne service tests.\n"
+["put",".git/taken.json","{\"since\":\"2026-01-05T09:00:00.000Z\",\"task\":\"contested\"}"]
+ok nothing
+["sh","sed 's/\"status\": \"ready\"/\"status\": \"active\"/' .ari/tasks/contested.json >.git/active-record.json"]
+ok nothing
+["sh","printf %s '--cached HEAD' >.git/meddle.when; echo 'cp .git/active-record.json \"$PWD.d/other/.ari/tasks/contested.json\"; cp .git/taken.json .git/worktrees/other/ari/active.json' >.git/meddle"]
+ok nothing
+["startTask","contested"]
+refused TaskHeldElsewhere "Task \"contested\" is already held by the worktree at <root>.d/other" | "Continue it there, or run 'ari next' here for other work"
+.git/worktrees/other/ari/active.json open "{\"since\":\"2026-01-05T09:00:00.000Z\",\"task\":\"contested\"}"
+other/.ari/tasks/contested.json open 1113df85d4aa {"status":"active"}
+["next"]
+ok "{\"action\":\"new\",\"commands\":[\"ari task --new \\\"<title>\\\"\"],\"instruction\":\"Create a task and write its contract: scope, criteria and checks.\",\"stage\":null,\"task\":null}"
+["sh","cp .ari/tasks/contested.json \"$PWD.d/other/.ari/tasks/contested.json\""]
+ok nothing
+other/.ari/tasks/contested.json open 0ab0793714f7 {"status":"ready"}
+["sh","printf %s '--cached HEAD' >.git/meddle.when; echo 'cp .git/active-record.json .ari/tasks/contested.json' >.git/meddle"]
+ok nothing
+["startTask","contested"]
+refused Exit "Cannot start task \"contested\": it is active, not ready" | "Run 'ari done' to finish the current stage"
+.ari/tasks/contested.json open 1113df85d4aa {"status":"active"}
+["next"]
+ok "{\"action\":\"start\",\"commands\":[\"ari task contested --start\"],\"instruction\":\"Task \\\"The task contested\\\" is active, but no worktree holds it; adopt it here.\",\"stage\":\"implement\",\"task\":\"contested\"}"
+=== draft
+["createTask","Drafted",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"drafted","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Drafted"},"contractPath":".ari/tasks/drafted.md","designs":[],"id":"drafted","task":["drafted","draft","a8d9ed59d13e"]}
+.ari/tasks open directory
+.ari/tasks/drafted.json open a8d9ed59d13e {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"drafted","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/drafted.md open "---\ntitle: \"Drafted\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/drafted.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task drafted\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/drafted.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task drafted\"\n---\nA task used by the Ariadne service tests.\n"
+["put","src/app.txt","dirty\n"]
+ok nothing
+["startDraftDocument","drafted"]
+refused Exit "Task \"drafted\" cannot start with uncommitted changes outside .ari: src/app.txt (task \"drafted\" was made ready and stays ready)" | "Commit, stash or ignore them, then run 'ari task drafted --start'; the scope gate counts every change since the start commit"
+.ari/tasks/drafted.json open 85f769c02812 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["startDraftDocument","drafted"]
+refused Exit "Task \"drafted\" cannot start with uncommitted changes outside .ari: src/app.txt" | "Commit, stash or ignore them, then run 'ari task drafted --start'; the scope gate counts every change since the start commit"
+["put","src/app.txt","v1\n"]
+ok nothing
+["createTask","Held up",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"held-up","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Held up"},"contractPath":".ari/tasks/held-up.md","designs":[],"id":"held-up","task":["held-up","draft","9bce57a43b80"]}
+.ari/tasks/held-up.json open 9bce57a43b80 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"held-up","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/held-up.md open "---\ntitle: \"Held up\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/held-up.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task held-up\"\ndepends: [\"drafted\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/held-up.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task held-up\"\ndepends: [\"drafted\"]\n---\nA task used by the Ariadne service tests.\n"
+["startDraftDocument","held-up"]
+refused Exit "Task \"held-up\" depends on unfinished tasks: drafted (task \"held-up\" was made ready and stays ready)" | "Finish those tasks first; 'ari next' shows the order"
+.ari/tasks/held-up.json open d03b1bb78f24 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["createTask","Drafted again",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"drafted-again","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Drafted again"},"contractPath":".ari/tasks/drafted-again.md","designs":[],"id":"drafted-again","task":["drafted-again","draft","3ee07622b55d"]}
+.ari/tasks/drafted-again.json open 3ee07622b55d {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"drafted-again","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/drafted-again.md open "---\ntitle: \"Drafted again\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/drafted-again.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task drafted-again\"\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/drafted-again.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task drafted-again\"\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"
+["at","2026-01-05T10:01:00.000Z"]
+ok nothing
+["startDraftDocument","drafted-again"]
+ok "{\"base\":\"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82\",\"id\":\"drafted-again\",\"instruction\":\"Specify the criteria and their checks in the contract, then ask a person to run ari approve drafted-again --contract and to approve it.\",\"stage\":\"specify\"}"
+.ari/tasks/drafted-again.json open 1e906da7d99f {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"1a484d4753f69c5320b7012b0d871529c3eeda46c5bec2c6e77f4c3972cc9f18","gatesHash":"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:01:00.000Z\",\n  \"task\": \"drafted-again\"\n}\n"
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Specify the criteria and their checks in the contract, then ask a person to run ari approve drafted-again --contract and to approve it.\",\"stage\":\"specify\",\"task\":\"drafted-again\"}"
+["startDraftDocument","drafted"]
+refused Exit "Task \"drafted-again\" is already active in this worktree; one task runs per worktree" | "Finish it with 'ari done', or block it with 'ari task drafted-again --block <question>'"
+["createTask","Without a commit",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"without-a-commit","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Without a commit"},"contractPath":".ari/tasks/without-a-commit.md","designs":[],"id":"without-a-commit","task":["without-a-commit","draft","40931bd50948"]}
+.ari/tasks/without-a-commit.json open 40931bd50948 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"without-a-commit","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/without-a-commit.md open "---\ntitle: \"Without a commit\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/without-a-commit.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task without-a-commit\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/without-a-commit.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task without-a-commit\"\n---\nA task used by the Ariadne service tests.\n"
+["remove",".git/ari/active.json"]
+ok nothing
+gone .git/ari/active.json
+["sh","git update-ref -d HEAD"]
+ok nothing
+["startDraftDocument","without-a-commit"]
+refused Exit "The repository has no commits yet (task \"without-a-commit\" was made ready and stays ready)" | "Make a first commit, then run the command again"
+.ari/tasks/without-a-commit.json open 6f8d1d64e88e {"history":[{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:01:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["startTask","without-a-commit"]
+refused Exit "The repository has no commits yet" | "Make a first commit, then run the command again"

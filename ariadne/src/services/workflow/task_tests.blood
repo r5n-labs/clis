@@ -1,0 +1,240 @@
+namespace ariadne
+
+/// The steps of a story, one JSON list on each line. Three of them stand for more than one step or for a
+/// longer one:
+/// - `["contract", id, {..}]` writes a contract like those of the TypeScript tests with other members,
+/// - `["begun", title, id, {..}]` creates that task, makes it ready and starts it,
+/// - `["done"]` completes the stage of the active task.
+priv fn task_steps_of(text: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = []
+    for line in text.split("\n") {
+        if line.is_empty() { continue }
+        let words = items_of(parse_js(line)?)
+        match words[0].as_str() ?? "" {
+            "begun" => {
+                let (title, id) = (words[1].as_str() ?? "", words[2].as_str() ?? "")
+                out.push(step("createTask", [clikit.str_json(title), js_object([])]))
+                out.push(contract_step(id, title, words[3]))
+                out.push(told(["readyTask", id.clone()]))
+                out.push(told(["begin", id.clone()]))
+            },
+            "contract" => {
+                let id = words[1].as_str() ?? ""
+                out.push(contract_step(id, "The task $id", words[2]))
+            },
+            "done" => out.push(step("completeStage", [.Null, .Bool(false)])),
+            _ => out.push(js_list(words)),
+        }
+    }
+    out
+}
+
+/// The step that writes the contract `basicFields` of workflow.test.ts with the title `title` and the members
+/// of `changed` in place of its own.
+priv fn contract_step(id: str, title: str, changed: std.json.Value) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [
+        ("checks", js_object([("works", texts_object([("run", "test -f src/done.txt")]))])),
+        ("criteria", js_list([js_object([("checks", texts_json(["works"])), ("id", clikit.str_json("AC-1")), ("text", clikit.str_json("The change is done"))])])),
+        ("pack", clikit.str_json("basic")), ("scope", texts_json(["src/**"])), ("title", clikit.str_json(title)),
+    ]
+    if changed is .Object { keys, values } {
+        for i in 0..keys.len() {
+            members = members.filter({ own => own.0 != keys[i] })
+            members.push((keys[i].clone(), copied(values[i])))
+        }
+    }
+    told(["put", ".ari/tasks/$id.md", contract_of(members, "A task used by the Ariadne service tests.\n")])
+}
+
+/// `basic pack` of workflow.test.ts, and what is refused on the way.
+priv const BASIC_STORY: str = r#"
+["createTask","Add a greeting",{"scope":["src/**","src/routes/$$.tsx"]}]
+["readyTask","add-a-greeting"]
+["put",".ari/tasks/add-a-greeting.md","---\nchecks: {\"greeting\":{\"run\":\"grep -q hello src/greeting.txt\"}}\ncriteria: [{\"checks\":[\"greeting\"],\"id\":\"AC-1\",\"text\":\"The app greets\"}]\ninvariants: [\"test -f src/app.txt\"]\nscope: [\"src/**\"]\ntitle: \"Add a greeting\"\n---\nGoal.\n"]
+["showTask","add-a-greeting"]
+["checkActive"]
+["done"]
+["addNote","No task is active yet",false]
+["readyTask","add-a-greeting"]
+["readyTask","add-a-greeting"]
+["approveStage","add-a-greeting","Ada",false]
+["blockTask","add-a-greeting","Why?",false]
+["resolveTask","add-a-greeting","Because",false]
+["at","2026-01-05T10:01:00.000Z"]
+["begin","add-a-greeting"]
+["showTask","add-a-greeting"]
+["frozenInputsChanged","add-a-greeting"]
+["checkActive"]
+["readyTask","add-a-greeting"]
+["put","src/greeting.txt","hello\n"]
+["appendJournal",{"at":"2026-01-05T10:01:30.000Z","detail":{"ids":["zeta-fact","alpha-rule"]},"task":"add-a-greeting","type":"context"}]
+["appendJournal",{"at":"2026-01-05T10:01:31.000Z","detail":{"ids":["alpha-rule","mid-fact"]},"task":"add-a-greeting","type":"context"}]
+["sh","echo '{\"at\":\"2026-01-05T10:01:32.000Z\",\"detail\":{\"ids\":[\"odd-fact\",7]},\"task\":\"add-a-greeting\",\"type\":\"context\"}' >>.git/ari/journal/add-a-greeting.jsonl"]
+["completeStage","another-task",false]
+["at","2026-01-05T10:02:00.000Z"]
+["done"]
+["showTask","add-a-greeting"]
+["done"]
+["checkActive"]
+["listTasks",{}]
+["listTasks",{"statuses":["ready","active"]}]
+["frozenInputsChanged","add-a-greeting"]
+["showTask","missing"]
+["createTask","Add a greeting",{}]
+["createTask","???",{}]
+["createTask","Compare e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 with e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",{}]
+"#
+
+/// `a failing check counts attempts` of workflow.test.ts, with the notes and the answers around it.
+priv const BUDGET_STORY: str = r#"
+["begun","Finish the change","finish-the-change",{"budget":{"attempts":2},"checks":{"works":{"run":"echo still broken; exit 1"}}}]
+["addNote","The first try goes to src/a.ts",false]
+["addNote","Another one from the run",true]
+["at","2026-01-05T10:03:00.000Z"]
+["completeStage",null,true]
+["done"]
+["checkActive"]
+["at","2026-01-05T10:04:00.000Z"]
+["completeStage","finish-the-change",false]
+["done"]
+["checkActive"]
+["blockTask","finish-the-change","Once more?",false]
+["approveStage","finish-the-change","Ada",false]
+["showTask","finish-the-change"]
+["resolveTask","finish-the-change","",false]
+["resolveTask","finish-the-change","Use the retry helper from src/retry.ts",false]
+["resolveTask","finish-the-change","Again",false]
+["showTask","finish-the-change"]
+["listEntries",{"all":true}]
+["blockTask","finish-the-change","",false]
+["blockTask","finish-the-change","Which cache?",true]
+["resolveTask","finish-the-change","The shared one, as the run asked",false]
+["listEntries",{"all":true}]
+["put",".ari/config.json","{\"knowledge\":{\"maxEntryBytes\":40}}"]
+["blockTask","finish-the-change","Which cache now?",false]
+["resolveTask","finish-the-change","Use the shared cache and keep every entry small",false]
+["resolveTask","finish-the-change","Use the shared cache",false]
+["listEntries",{"all":true}]
+"#
+
+/// `the judged tree` of workflow.test.ts.
+priv const JUDGED_STORY: str = r#"
+["put","src/f.txt","bad\n"]
+["sh","git add -A; git commit -qm 'bad f'"]
+["begun","Repair f","repair-f",{"checks":{"generate":{"run":"printf 'good\\n' > src/f.txt"},"works":{"run":"grep -q good src/f.txt"}},"criteria":[{"checks":["generate","works"],"id":"AC-1","text":"f is good"}]}]
+["done"]
+["showTask","repair-f"]
+["done"]
+["begun","Note it","note-it",{"checks":{"note":{"run":"mkdir -p .ari/knowledge && printf 'noted\\n' > .ari/knowledge/noted.md"}},"criteria":[{"checks":["note"],"id":"AC-1","text":"The check notes what it learnt"}]}]
+["done"]
+["remove",".ari/knowledge/noted.md"]
+["begun","Design it","design-it",{"checks":{"design":{"run":"mkdir -p .ari/designs && echo x > .ari/designs/other.md"}},"criteria":[{"checks":["design"],"id":"AC-1","text":"The check writes a design"}]}]
+["done"]
+"#
+
+/// `change control` of workflow.test.ts.
+priv const CONTROL_STORY: str = r#"
+["put","src/api.txt","v1\n"]
+["sh","git add -A; git commit -qm api"]
+["begun","Change the scope","change-the-scope",{"budget":{"attempts":20},"lock":["src/api.txt"]}]
+["put","src/done.txt","done\n"]
+["put","docs/notes.md","notes\n"]
+["put",".ari/designs/notes.md","ari files are outside every scope check\n"]
+["done"]
+["remove","docs"]
+["put","src/api.txt","v2\n"]
+["done"]
+["remove","src/api.txt"]
+["done"]
+["put","src/api.txt","v2\n"]
+["amendTask","change-the-scope","",null,false]
+["amendTask","change-the-scope","The API change was agreed",null,false]
+["contract","change-the-scope",{"lock":["src/api.txt"],"checks":{"works":{"run":"true"}}}]
+["checkActive"]
+["frozenInputsChanged","change-the-scope"]
+["done"]
+["approveStage","change-the-scope","Ada",false]
+["showTask","change-the-scope"]
+["amendTask","change-the-scope","The check no longer needs a marker file",null,false]
+["contract","change-the-scope",{"lock":["src/none.txt"]}]
+["amendTask","change-the-scope","Lock nothing",null,false]
+["contract","change-the-scope",{"scope":[],"checks":{}}]
+["amendTask","change-the-scope","Broken",null,false]
+["contract","change-the-scope",{"pack":"nowhere"}]
+["amendTask","change-the-scope","Broken",null,false]
+["contract","change-the-scope",{}]
+["amendTask","change-the-scope","Back again",null,false]
+["done"]
+["amendTask","change-the-scope","After the end",null,false]
+"#
+
+/// `amend --onto` and `amend with another pack` of workflow.test.ts.
+priv const ONTO_STORY: str = r#"
+["sh","git checkout -q -b task"]
+["begun","Move the base","move-the-base",{"pack":"tdd","budget":{"attempts":9}}]
+["done"]
+["sh","git add src; git commit -qm work --allow-empty"]
+["put","src/done.txt","done\n"]
+["sh","git add src; git commit -qm more; git checkout -q -; mkdir -p docs; echo landed >docs/other.md; git add docs; git commit -qm other; git checkout -q task; git merge -q --no-edit -"]
+["done"]
+["amendTask","move-the-base","Integrated with a merge","nowhere",false]
+["amendTask","move-the-base","Integrated with a merge","task",false]
+["amendTask","move-the-base","Integrated with a merge","base",false]
+["sh","git tag upstream $(git rev-parse 'HEAD^2')"]
+["amendTask","move-the-base","Integrated with a merge","upstream",false]
+["done"]
+["contract","move-the-base",{"pack":"spec-driven","budget":{"attempts":9}}]
+["amendTask","move-the-base","Skip the remaining tdd stages",null,false]
+["createTask","Not started",{}]
+["contract","not-started",{}]
+["amendTask","not-started","Rebased","upstream",false]
+["readyTask","not-started"]
+["amendTask","not-started","Rebased","upstream",false]
+["amendTask","not-started","Rebased",null,false]
+"#
+
+/// What refuses a contract before its task is ready, and lists with broken files among them.
+priv const READY_STORY: str = r#"
+["createTask","Half written",{"pack":"tdd","priority":"high","labels":["ui","api"]}]
+["createTask","Task A",{"pack":"feature"}]
+["createTask","Task B",{"pack":"spike"}]
+["createTask","Task C",{"pack":"nowhere"}]
+["createTask","Task D",{"scope":["../outside"]}]
+["createTask","Task E",{"labels":["a b"]}]
+["put",".ari/tasks/half-written.md","---\ntitle: Half written\nscopes: [src/**]\n---\n"]
+["readyTask","half-written"]
+["contract","orphan",{}]
+["readyTask","orphan"]
+["contract","task-a",{"depends":["task-b"]}]
+["contract","task-b",{"depends":["task-a"]}]
+["readyTask","task-a"]
+["contract","task-b",{"depends":["ghost"]}]
+["readyTask","task-b"]
+["contract","task-b",{"criteria":[{"id":"AC-1","text":"The staging database answers on db7.corp.internal","checks":["works"]}]}]
+["addLocalNote",{"kind":"fact","scope":[],"text":"The staging database answers on db7.corp.internal port 6432"}]
+["readyTask","task-b"]
+["contract","task-b",{"checks":{"works":{"run":"curl -H 'token: gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' localhost"}}}]
+["readyTask","task-b"]
+["contract","task-b",{"labels":["ui"],"priority":"low"}]
+["readyTask","task-b"]
+["listTasks",{}]
+["listTasks",{"statuses":["ready"]}]
+["listTasks",{"labels":["ui"]}]
+["listTasks",{"labels":["nothing"]}]
+["put",".ari/tasks/task-b.json","{"]
+["listTasks",{}]
+["showTask","task-b"]
+["readyTask","task-b"]
+"#
+
+test "task: a task from its contract to its end, as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("task-stories")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-tasks")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let stories: [(str, str); 6] = [("basic", BASIC_STORY), ("budget", BUDGET_STORY), ("judged", JUDGED_STORY), ("control", CONTROL_STORY), ("onto", ONTO_STORY), ("ready", READY_STORY)]
+        for (title, story) in stories { assert_same_tasks(mut r, title, dir, task_steps_of(story)?, .Kept)? }
+        close_recording(r)?
+    }
+}

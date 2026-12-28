@@ -1,0 +1,99 @@
+namespace ariadne
+
+/// Stops the test before a signal can reach the test's own group or every process of the user.
+priv layer Groups.Guarded: Groups needs { Groups } {
+    fn signal(target: i32, sig: i32) fails { std.os.Errno } {
+        assert sig == 0 || target > 1 || target < -1
+        Groups.signal(target, sig)?
+    }
+}
+
+/// The groups that `group_state` is asked about: the process and the group, and which start it was
+/// recorded with.
+priv const RECORDED_STARTS: [str; 3] = ["own", "other", "none"]
+
+/// What Blood says about processes, in the lines of the query `identities`.
+priv fn identity_lines(pids: [i64], groups: [(i64, i64)]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let lines = ["space ${process_space()? ?? "null"}"]
+    for pid in pids {
+        let start = start_token(pid)?
+        lines.push("$pid ${start ?? "null"} | ${stable_start_token(pid)? ?? "null"} | ${process_alive(pid)} ${owner_alive(ProcessIdentity { pid, start })?} ${owner_alive(ProcessIdentity { pid, start: .Some("x") })?} ${owner_alive(ProcessIdentity { pid, start: .None })?}")
+    }
+    for (pid, pgid) in groups {
+        for recorded in RECORDED_STARTS {
+            let start: Option<str> = match recorded {
+                "own" => start_token(pid)?,
+                "other" => .Some("x"),
+                _ => .None,
+            }
+            let state: str = match group_state(GroupIdentity { pid, pgid, start })? {
+                .Ours => "ours",
+                .Reused => "reused",
+                .Members => "members",
+                .Empty => "empty",
+            }
+            lines.push("$pid $pgid $recorded $state")
+        }
+    }
+    lines
+}
+
+/// `line` without the numbers and times, which every run has others of.
+priv fn state_of(line: str) -> str {
+    let parts = line.split(" | ")
+    if parts.len() == 3 { return parts[2].clone() }
+    std.text.join(line.split(" ")[2..].to_vec(), " ")
+}
+
+test "child: processes and groups are told apart as in TypeScript" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-identity")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let control = t.path().clone()
+        start_background(control, "led", ["sh", "-c", "exec sleep 20"], [])?
+        let led = background_pid(control, "led")?
+        let own = std.sys.Process.pid().to_i64()
+        let pids: Vec<i64> = [own, led, 1, 99999999, 99999999999, 0]
+        let groups: Vec<(i64, i64)> = [(own, own), (led, led), (led, 99999999), (99999999, 99999999), (99999999, 1), (99999999, 0)]
+        let r = recording("identity-states")?
+        provide { std.sys.Env.Fixed(fixture_env(control, [])?) } {
+            let lines = identity_lines(pids, groups)?
+            assert lines[0].len() == 70 && !lines[1].contains("null") && lines[4] == "99999999 null | null | false false false false"
+            let asked = js_list([js_list(pids.map({ pid => number_json(pid.to_f64()) })), js_list(groups.map({ g => js_list([number_json(g.0.to_f64()), number_json(g.1.to_f64())]) }))])
+            let states: Vec<str> = [compact_json(clikit.str_json(PROCESS_SPACE_PREFIX))]
+            for line in lines[1..] { states.push(state_of(line)) }
+            assert_same("states", answer(mut r, "states", control, "identity-states", [compact_json(asked)])?, std.text.join(states, "\n"))
+            if is_live(r) { assert_same("identities", reference_text(r, control, "identities", [compact_json(asked)])?, std.text.join(lines, "\n")) }
+            provide { std.sys.Env.Fixed(fixture_env(control, [("TZ", "Asia/Tokyo"), ("LC_ALL", "pl_PL.UTF-8")])?) } {
+                assert stable_start_token(led)? == .Some(lines[2].split(" | ")[1].clone())
+            }
+        }
+        signal_background(control, "led", std.sys.SIGKILL)?
+        assert background_exit(control, "led")? == 137
+        close_recording(r)?
+    }
+}
+
+test "child: a recorded group is ended only while its first process is the recorded one" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-proven")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let control = t.path().clone()
+        let script = "trap 'echo told >>\"$$0\"; exit 0' TERM; sleep 30 & echo $$! >\"$$0.inner\"; echo $$$$ >\"$$0.outer\"; wait"
+        let p = Program { argv: ["sh", "-c", "(exec sh -c \"$$1\" \"$$0\") </dev/null >/dev/null 2>&1 &", std.path.join(control, "group"), script], apart: true }
+        let child = start_child(p)?
+        let pgid = child.pid().to_i64()
+        let _ = std.sys.IoChild.wait(move child)?
+        assert appears(std.path.join(control, "group.outer"), LOOKS_FOR_FILE)
+        let pid: i64 = leading_integer(read_file(std.path.join(control, "group.outer"))?) ?? 0
+        let start = start_token(pid)?
+        assert start.is_some()
+        for wrong in [GroupIdentity { pid, pgid, start: .Some("x") }, GroupIdentity { pid, pgid, start: .None }, GroupIdentity { pid, pgid: 1, start: start.clone() }, GroupIdentity { pid, pgid: 0, start: start.clone() }, GroupIdentity { pid: 99999999, pgid, start: start.clone() }] {
+            provide { Groups.Guarded } { assert !stop_proven_group(wrong)? }
+        }
+        assert process_alive(pid) && !exists_at(std.path.join(control, "group"))
+        assert stop_proven_group(GroupIdentity { pid, pgid, start: start.clone() })?
+        assert std.sys.Fs.read_text(std.path.join(control, "group"))? == "told\n"
+        assert !group_alive(pgid) && ends_soon(std.path.join(control, "group.inner"))
+    }
+}

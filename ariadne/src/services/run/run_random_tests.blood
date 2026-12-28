@@ -1,0 +1,119 @@
+namespace ariadne
+
+priv const RECORDED_RUN_STEPS: u64 = 26
+priv const LIVE_RUN_STEPS: u64 = 24
+priv const LIVE_RUN_STORIES: u64 = 4
+priv const SECONDS_BETWEEN_RUNS: u64 = 60
+priv const DEEDS_OF_AN_AGENT: u64 = 7
+priv const RUN_TASKS: [str; 4] = ["one", "one", "one", "two"]
+priv const RUN_PACKS: [str; 4] = ["basic", "parted", "parted", "parted"]
+/// Stages that need a check, a person or both.
+priv const PARTED_PACK: str = r#"name: parted
+stages:
+  - { name: build, instruction: Build it., gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }] }
+  - { name: plan, instruction: Plan it., gates: [{ kind: scope }, { kind: approval }] }
+  - { name: look, instruction: Have it looked at., gates: [{ kind: review }, { kind: checks, select: all, expect: pass }] }
+"#
+/// What an agent may do in one turn. TIME stands for a moment after the start of the run, TASK for a task.
+priv const AGENT_DEEDS: [str; 15] = [
+    "exit 2", "true", "echo x >>src/tries.txt; exit 3", "echo x >>src/tries.txt", "echo done >src/done.txt", "echo done >src/done.txt", "echo done >src/done.txt; exit 1", "rm -f src/done.txt",
+    "echo o >other.txt", "rm -f other.txt", r#""$HOME/bin/ari" TIME done"#, r#""$HOME/bin/ari" TIME done; exit 4"#, r#""$HOME/bin/ari" TIME note 'Seen on the way'; exit 5"#,
+    r#""$HOME/bin/ari" TIME block TASK 'Which one?'; exit 6"#, "printf 'One more line.\\n' >>.ari/tasks/TASK.md",
+]
+/// What happens between two runs that is no act of ari.
+priv const BETWEEN_RUNS: [str; 6] = ["rm -f src/done.txt", "echo done >src/done.txt", "rm -f other.txt", "git add -A -- src; git commit -qm more --allow-empty", "rm -f other.txt; git add -A -- src; git commit -qm more --allow-empty", "echo y >>src/tries.txt"]
+/// What a person does before most runs, so that the next one can go on.
+priv const TIDIED: str = "rm -f other.txt; git add -A -- src; git commit -qm tidied --allow-empty"
+priv const RUN_WAYS: [str; 8] = ["", "", "", "", "interrupted", "settle", "recorded", "gone"]
+
+priv fn run_story_time(second: u64) -> str {
+    "2026-01-05T${signer_padded(11 + second / 3600, 2)}:${signer_padded(second / 60 % 60, 2)}:${signer_padded(second % 60, 2)}.000Z"
+}
+
+/// The settings with an agent that does something else in each turn, by the number in `.git/turns`.
+priv fn thrown_agents_step(mut g: std.rand.Rng, now: u64) -> std.json.Value {
+    let turns: Vec<str> = []
+    for i in 0..DEEDS_OF_AN_AGENT {
+        let first = one_of(mut g, AGENT_DEEDS)
+        let deeds = if g.below(3) == 0 && !first.contains("exit") { "$first; ${one_of(mut g, AGENT_DEEDS)}" } else { first }
+        turns.push("$i) $deeds ;;".replace("TIME", run_story_time(now + 1 + i)).replace("TASK", one_of(mut g, RUN_TASKS)))
+    }
+    let script = "n=$$(cat .git/turns 2>/dev/null || echo 0); echo $$((n+1)) >.git/turns; case $$n in ${std.text.join(turns, " ")} *) exit 2 ;; esac"
+    let run = js_object([("retries", count_json(g.below(3))), ("retryDelaySeconds", count_json(0))])
+    let settings: Vec<(str, std.json.Value)> = [("run", run)]
+    if g.below(3) == 0 { settings.push(("routing", js_object([("default", clikit.str_json("fake"))]))) }
+    if g.below(6) == 0 { settings.push(("review", texts_object([("command", "test -f src/done.txt || { echo no; exit 1; }")]))) }
+    js_list([clikit.str_json("agents"), texts_object([("fake", script)]), js_object(settings)])
+}
+
+priv fn thrown_run_step(mut g: std.rand.Rng) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = []
+    if g.below(8) != 0 { members.push(("agent", clikit.str_json("fake"))) }
+    if g.below(3) == 0 { members.push(("task", clikit.str_json(one_of(mut g, RUN_TASKS)))) }
+    let way = one_of(mut g, RUN_WAYS)
+    if !way.is_empty() { members.push(("resume", clikit.str_json(way))) }
+    if g.below(5) == 0 { members.push(("unattended", .Bool(true))) }
+    if g.below(6) == 0 { members.push(("hooks", .Bool(false))) } else if g.below(10) == 0 { members.push(("failsAt", clikit.str_json(one_of(mut g, ["spawn", "exit", "settled"])))) }
+    step("runAgent", [js_object(members)])
+}
+
+/// An act of a person, or of another program, between two runs.
+priv fn thrown_act_between(mut g: std.rand.Rng) -> std.json.Value {
+    let id = one_of(mut g, RUN_TASKS)
+    match g.below(16) {
+        0 | 1 | 2 | 12 | 13 | 14 | 15 => step("approveStage", [clikit.str_json(id), clikit.str_json("Ada"), .Bool(false)]),
+        3 | 4 => step("resolveTask", [clikit.str_json(id), clikit.str_json("The answer ${g.below(3)}"), .Bool(false)]),
+        5 | 6 => step("amendTask", [clikit.str_json(id), clikit.str_json("Change ${g.below(3)}"), .Null, .Bool(false)]),
+        7 => step("addNote", [clikit.str_json("Note ${g.below(4)}"), .Bool(false)]),
+        8 => told(["doneDocument"]),
+        _ => told(["sh", one_of(mut g, BETWEEN_RUNS)]),
+    }
+}
+
+/// A story of two tasks and one agent, the same for the same seed.
+priv fn thrown_run_story(seed: u64, count: u64) -> str {
+    let g = std.rand.seeded(seed)
+    let out: Vec<std.json.Value> = [told(["put", ".ari/packs/parted.yaml", PARTED_PACK])]
+    for id in ["one", "two"] {
+        let checks = js_object([("works", texts_object([("run", "test -f src/done.txt || { echo not done; exit 1; }")]))])
+        let members = js_object([("pack", clikit.str_json(one_of(mut g, RUN_PACKS))), ("budget", js_object([("attempts", count_json(3 + g.below(6)))])), ("checks", checks)])
+        out.push(js_list([clikit.str_json("readied"), clikit.str_json(id), clikit.str_json(id), members]))
+    }
+    for i in 0..count {
+        let now = i * SECONDS_BETWEEN_RUNS
+        out.push(told(["at", run_story_time(now)]))
+        if i % 4 == 0 {
+            out.push(thrown_agents_step(mut g, now))
+            out.push(told(["trust"]))
+            out.push(told(["sh", "rm -f .git/turns"]))
+        }
+        if i % 2 == 1 {
+            out.push(thrown_act_between(mut g))
+            continue
+        }
+        if g.below(4) != 0 {
+            for id in ["one", "two"] {
+                out.push(step("resolveTask", [clikit.str_json(id), clikit.str_json("Go on"), .Bool(false)]))
+                out.push(step("amendTask", [clikit.str_json(id), clikit.str_json("Go on"), .Null, .Bool(false)]))
+            }
+            out.push(told(["sh", TIDIED]))
+        }
+        out.push(thrown_run_step(mut g))
+    }
+    std.text.join(out.map({ one => compact_json(one) }), "\n")
+}
+
+@timeout(ms: 1200000)
+test "run: thrown agents and what people do between their runs, as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("run-thrown")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-thrown-run")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_runs(mut r, "thrown", dir, thrown_run_story(17, RECORDED_RUN_STEPS), .Kept)?
+        if is_live(r) {
+            for i in 0..live_rounds(LIVE_RUN_STORIES) { assert_same_runs(mut r, "live$i", dir, thrown_run_story(2_000 + i, LIVE_RUN_STEPS), .Live)? }
+        }
+        close_recording(r)?
+    }
+}

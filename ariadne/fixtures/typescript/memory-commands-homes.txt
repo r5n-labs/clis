@@ -1,0 +1,7 @@
+=== homes
+["ari",{"env":{"HOME":"/nowhere"}},"memory","--import"]
+refused Error "The home of this step lies outside the fixture" | ""
+["ari",{"env":{"CLAUDE_CONFIG_DIR":"/nowhere/claude"}},"memory","--import"]
+refused Error "The home of this step lies outside the fixture" | ""
+["ari",{"env":{"XDG_CONFIG_HOME":"<home>/.."}},"memory","--import"]
+refused Error "The home of this step lies outside the fixture" | ""

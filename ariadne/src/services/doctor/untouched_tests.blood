@@ -1,0 +1,45 @@
+namespace ariadne
+
+/// State that gives every check something to find, and an index of git whose times no longer fit its files.
+priv const TOUCHY_STATE: str = r#"cd work; mkdir -p .ari/tasks .ari/knowledge .git/ari/run/tasks .git/ari/snapshots .ari-worktrees/stray node_modules/pkg ../.ari/receipts
+echo broken >.ari/tasks/bad.md; echo broken >.ari/knowledge/bad.md; echo '{' >.git/ari/snapshots/20200101T000000000Z.json
+echo '{' >.git/ari/run/tasks/c.json; echo '{' >.git/ari/run/lock.json; echo x >node_modules/pkg/index.js
+echo '{"decisions":{"signing":"required"}}' >.ari/config.json; echo 'me@example.invalid namespaces="ari-decision" ssh-ed25519 AAAA' >.ari/allowed_signers
+echo '{' >../.ari/update.json; echo '{"claude":"2026-01-01T00:00:00.000Z"}' >../.ari/seen.json; echo '{' >../.ari/user-install.json; echo '{' >../.ari/receipts/project.json
+touch -t 202001010000 .ari/config.json"#
+
+/// Everything below `path`, each with its permissions, the time of its last change and what it holds. A file that was
+/// made and removed again shows in the time of its directory.
+priv fn standing_files(path: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let stats = std.sys.Fs.lstat(path)?
+    let held = if stats.kind is .File { sha256_hex(read_bytes(path)?.view_of()) } else { "" }
+    let out: Vec<str> = ["$path ${stats.mode} ${stats.modified.ns} $held"]
+    if !(stats.kind is .Dir) { return out }
+    for name in names_in(path)? { out.append_move(standing_files(join_path(path, name))?) }
+    out
+}
+
+test "doctor: no check changes, makes or removes a file" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-doctor")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        make_scene(home, "$DOCTOR_PROJECT\ncd ..; $TOUCHY_STATE")?
+        provide { std.sys.Env.Fixed(lone_env(home)?) } {
+            require_own_home(home)?
+            let root = join_path(home, "work")
+            let before = standing_files(home)?
+            assert before.len() > 40
+            let config = read_ari_config(root)?
+            let found: Vec<DoctorCheck> = [check_snapshots(root)?, check_signing(root, config)?, check_receipts([ScopeBase { scope: .User, base: home.clone(), receipts: join_path(home, ".ari/receipts") }])]
+            for checks in [check_memory(root)?, check_tasks(root, config)?, check_update("0.17.1")?, check_user_setup()?, run_state_checks(root, config)?] {
+                for check in checks { found.push(check.clone()) }
+            }
+            assert found.filter({ check => !(check.status is .Ok) }).len() >= 8
+            assert doctor_counts(run_doctor(root, VERSION)?.checks).failed >= 3
+            assert standing_files(home)? == before
+            remove_file(join_path(root, ".ari/tasks/bad.md"))?
+            assert standing_files(home)? != before
+        }
+    }
+}

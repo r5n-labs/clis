@@ -1,0 +1,71 @@
+namespace ariadne
+
+priv const CONTRACT_NOT_OPEN: str = "its changed contract has to be accepted first, and that cannot be decided as it is"
+
+/// `decideFromList`: lists what waits for a person, or has them pick from it when they are at a terminal. An agent
+/// only gets the list.
+priv fn decide_from_list(here: str, json: bool) -> clikit.Outcome needs { Deciding } fails { clikit.Fault } {
+    let inbox = listed_inbox(here)?
+    warn_of_inbox(inbox)
+    let candidates: Vec<Candidate> = []
+    for candidate in inbox.candidates { candidates.push(with_contract_first(candidate, inbox.candidates)) }
+    let open = candidates.clone().filter({ own => item_of(own).acceptable })
+    if open.is_empty() || !clikit.can_ask(json) || agent_variable().is_some() {
+        let items = items_of_candidates(candidates)
+        return clikit.Outcome { doc: inbox_json(items, inbox.command), text: render_inbox(items, inbox.command) }
+    }
+    let refused = candidates.clone().filter({ own => !item_of(own).acceptable })
+    if !refused.is_empty() { clikit.write_stderr(render_refused_items(items_of_candidates(refused))) }
+    let picked = pick_candidates(open)?
+    let choices: Vec<Choice> = []
+    for candidate in picked { choices.push(chosen(candidate, .None)) }
+    require_contracts(choices)?
+    let complete: Vec<Choice> = []
+    for candidate in picked {
+        let typed = missing_text(candidate)?
+        complete.push(chosen(candidate, typed))
+    }
+    decided_outcome(decide_together(here, complete, json)?)
+}
+
+/// `acceptCodes`: records the decisions with the codes `codes` after one confirmation.
+priv fn accept_codes(here: str, codes: [str], json: bool) -> clikit.Outcome needs { Deciding } fails { clikit.Fault } {
+    let inbox = collect_inbox(here)?
+    warn_of_inbox(inbox)
+    let picked = candidates_with(inbox.candidates, codes)?
+    require_complete(picked)?
+    let choices: Vec<Choice> = []
+    for candidate in picked { choices.push(chosen(candidate, .None)) }
+    decided_outcome(decide_together(here, choices, json)?)
+}
+
+/// `withContractFirst`: a stage whose contract changed cannot be decided when that contract cannot be accepted.
+priv fn with_contract_first(candidate: Candidate, all: [Candidate]) -> Candidate {
+    let .Task(own) = candidate else { return candidate.clone() }
+    if !own.after_contract || !own.item.acceptable || all.any({ other => is_open_contract(item_of(other), own.item) }) { return candidate.clone() }
+    let out = own.clone()
+    out.item.acceptable = false
+    out.item.code = .None
+    out.item.reason = .Some(CONTRACT_NOT_OPEN.clone())
+    .Task(out)
+}
+
+priv fn is_open_contract(item: InboxItem, stage: InboxItem) -> bool {
+    item.kind is .Contract && item.acceptable && item.task == stage.task && item.worktree == stage.worktree
+}
+
+priv fn warn_of_inbox(inbox: Inbox) needs { std.sys.Stdio } {
+    for warning in inbox.warnings { clikit.write_stderr(escape_hidden(warning)) }
+}
+
+/// What a caller gets of decisions that were recorded together. One that was not is a failure.
+priv fn decided_outcome(decided: [Decided]) -> clikit.Outcome needs { std.sys.Env, std.sys.Stdio } {
+    let failed = decided.any({ own => !(own.outcome is .Recorded(_)) })
+    clikit.Outcome { doc: decision_report_json(decided), text: render_decided(decided, colour_supported()), code: if failed { 1 } else { 0 } }
+}
+
+priv fn items_of_candidates(candidates: [Candidate]) -> Vec<InboxItem> {
+    let out: Vec<InboxItem> = []
+    for candidate in candidates { out.push(item_of(candidate)) }
+    out
+}

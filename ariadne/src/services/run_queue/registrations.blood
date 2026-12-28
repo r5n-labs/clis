@@ -1,0 +1,143 @@
+namespace ariadne
+
+priv const LOCKED_FIELD: str = "locked"
+priv const LIST_WORKTREES: [str; 4] = ["worktree", "list", "--porcelain", "-z"]
+/// The file in which git keeps the way to a linked worktree.
+priv const GITDIR_FILE: str = "gitdir"
+priv const MODULES_DIRECTORY: str = "modules"
+priv const UNREADABLE_ADMIN_HINT: str = "Make it readable, then run 'ari run --all' again"
+
+/// `Registration`: a worktree that git knows.
+@derive(std.Eq, std.Show)
+priv struct Registration {
+    path: str
+    /// Whether a person told git to keep it.
+    locked: bool = false
+    /// Whether it is a checkout that stands there.
+    listed: bool = true
+}
+
+/// `listedWorktrees`: the paths of those that stand there, whatever ari's own environment says about the place
+/// of the repository.
+priv fn standing_worktrees(root: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for one in parse_registrations(queue_git(root, LIST_WORKTREES, GitOptions {})?.stdout) { if one.listed { out.push(one.path.clone()) } }
+    out
+}
+
+/// `registeredWorktrees`.
+priv fn registered_worktrees(root: str) -> Vec<Registration> needs { Programs } fails { clikit.Fault } {
+    parse_registrations(task_git(root, LIST_WORKTREES, GitOptions {})?.stdout)
+}
+
+/// `registrationOf`.
+priv fn registration_of(root: str, worktree: str) -> Option<Registration> needs { Programs } fails { clikit.Fault } {
+    let wanted = real_path_of(worktree)?
+    for one in registered_worktrees(root)? { if real_path_of(one.path)? == wanted { return .Some(one.clone()) } }
+    .None
+}
+
+/// `registrationLocked`; `false` too when git cannot tell.
+priv fn registration_locked(root: str, worktree: str) -> bool needs { Programs } fails { clikit.Fault } {
+    match (try registration_of(root, worktree)) {
+        .Ok(found) => if found is .Some(one) { one.locked } else { false },
+        .Err(f) => if is_exit(f) { false } else { fail f },
+    }
+}
+
+/// `removeRegistration`: lets git forget `worktree`, whose directory is gone, or gives the reason why not.
+priv fn remove_registration(root: str, worktree: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let .Some(found) = registration_of(root, worktree)? else { return .None }
+    let modules = left_modules(admin_directories(root)?, found.path)?
+    let listed = ListedWorktree { path: found.path.clone(), locked: found.locked, modules: modules.clone() }
+    let location = dir_name(worktree)
+    if !exists_at(location) { return .Some(missing_location_reason(location, listed, root)) }
+    if modules is .Some(own) { return .Some(left_modules_reason(listed, own, root)) }
+    let removed = task_git(root, ["worktree", "remove", found.path.clone()], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?
+    if removed.exit_code == SUCCESS { .None } else { .Some(registration_reason(last_lines(told_by_git(removed), 1), listed, root)) }
+}
+
+/// What git said about its refusal.
+priv fn told_by_git(out: GitOutput) -> str {
+    if out.stderr.is_empty() { out.stdout.clone() } else { out.stderr.clone() }
+}
+
+/// `requireVisibleLocation`: fails when `location` is gone while git still has worktrees in it, since they may
+/// lie on a volume that is not there now.
+priv fn require_visible_location(root: str, location: str) needs { Programs } fails { clikit.Fault } {
+    if exists_at(location) { return }
+    let place = "${linked_path_of(location)?}$SEPARATOR"
+    let inside: Vec<Registration> = []
+    for one in registered_worktrees(root)? { if linked_path_of(one.path)?.starts_with(place) { inside.push(one.clone()) } }
+    if inside.is_empty() { return }
+    let admins = admin_directories(root)?
+    let listed: Vec<ListedWorktree> = []
+    for one in inside { listed.push(ListedWorktree { path: one.path.clone(), locked: one.locked, modules: left_modules(admins, one.path)? }) }
+    fail clikit.fault(RUN_WORKTREES_LOCATION, hidden_location_message(location, listed), hidden_location_hint(listed, root))
+}
+
+/// `adminDirectories`: where git keeps what it knows about each linked worktree.
+priv fn admin_directories(root: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let directory = task_git_path(root, LINKED_WORKTREES)?
+    if !exists_at(directory) { return [] }
+    let names = names_in(directory) catch { f => fail unreadable_admin_fault(directory, f) }
+    names.map({ name => join_path(directory, name) })
+}
+
+/// `leftModules`: where git keeps the submodules of `worktree`, when it has any.
+priv fn left_modules(admins: [str], worktree: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let wanted = real_path_of(worktree)?
+    for admin in admins {
+        if !keeps_for(admin, wanted)? { continue }
+        let modules = join_path(admin, MODULES_DIRECTORY)
+        return if exists_at(modules) { .Some(modules) } else { .None }
+    }
+    .None
+}
+
+priv fn keeps_for(admin: str, worktree: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let file = join_path(admin, GITDIR_FILE)
+    if !exists_at(file) { return false }
+    let pointer = read_file(file) catch { f => fail unreadable_admin_fault(file, f) }
+    real_path_of(dir_name(resolve_path(admin, js_trimmed(pointer))))? == worktree
+}
+
+priv fn unreadable_admin_fault(path: str, f: clikit.Fault) -> clikit.Fault {
+    if file_failure(f).is_none() { return f.clone() }
+    let out = clikit.fault(TASK_UNREADABLE, "$path cannot be read: ${f.message}", UNREADABLE_ADMIN_HINT)
+    out.causes = [f.message.clone()]
+    out
+}
+
+/// The path of `relative` in the git directory of `worktree`, as `task_git` finds it.
+priv fn task_git_path(worktree: str, relative: str) -> str needs { Programs } fails { clikit.Fault } {
+    resolve_path(worktree, js_trimmed(task_git(worktree, ["rev-parse", "--git-path", relative.clone()], GitOptions {})?.stdout))
+}
+
+/// The worktrees in `listed`, the output of `git worktree list`.
+priv fn parse_registrations(listed: str) -> Vec<Registration> {
+    let out: Vec<Registration> = []
+    let current: Option<Registration> = .None
+    let fields = listed.split("\0")
+    fields.push("")
+    for line in fields {
+        if line.starts_with(WORKTREE_FIELD) {
+            current = .Some(Registration { path: line[WORKTREE_FIELD.len()..].clone() })
+            continue
+        }
+        let .Some(one) = current else { continue }
+        if line.is_empty() {
+            out.push(one.clone())
+            current = .None
+            continue
+        }
+        let bare = line == BARE_FIELD || is_list_field(line, PRUNABLE_FIELD)
+        current = .Some(Registration { path: one.path.clone(), locked: one.locked || is_list_field(line, LOCKED_FIELD), listed: one.listed && !bare })
+    }
+    out
+}
+
+/// Whether `line` is the field `name`, with its reason or without.
+priv fn is_list_field(line: str, name: str) -> bool {
+    line == name || line.starts_with("$name ")
+}

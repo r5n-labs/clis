@@ -1,0 +1,347 @@
+namespace ariadne
+
+priv const SHELL_TEE: str = "tee"
+priv const SHELL_XARGS: str = "xargs"
+priv const SHELL_PIPES: [str; 3] = ["|", "|&", ">("]
+priv const SHELL_SOURCES: [str; 2] = ["source", "."]
+/// Runners whose first word is a command of their own, such as `bun run build` and `bun test`.
+priv const TASK_RUNNERS: [str; 2] = ["bun", "deno"]
+priv const TASK_RUN: str = "run"
+priv const TASK_TEST: str = "test"
+priv const XARGS_FILE_OPTIONS: [str; 2] = ["-a", "--arg-file"]
+priv const XARGS_FILE_VALUE: str = "--arg-file="
+
+/// A part of a text that a program could read as one word, `Token` of shell-flow.ts. `glued` says that
+/// it follows a substitution without a gap.
+@derive(std.Eq, std.Show)
+priv struct ShellPart {
+    value: str
+    glued: bool
+    code: bool
+}
+
+/// A word that names a file, and the place of the command that names it.
+@derive(std.Eq, std.Show)
+priv struct ShellFile {
+    text: str
+    at: u64
+}
+
+/// Where what a command prints goes, `Flow` of shell-flow.ts: into the command at `onward`, and into
+/// `outputs`.
+@derive(std.Eq, std.Show)
+priv struct ShellFlow {
+    onward: Option<u64>
+    outputs: Vec<ShellFile>
+}
+
+/// Names of files and the places of the commands that read them, in order, so that a search needs no
+/// table that made-up names could slow down.
+priv struct ShellReads {
+    texts: Vec<ShellFile>
+    paths: Vec<ShellFile>
+    bases: Vec<ShellFile>
+}
+
+/// What `shell_flows` found out about each command of a command line.
+priv struct ShellFlows {
+    onward: Vec<Option<u64>>
+    /// The files of `tee` for each command, none for every other program.
+    copies: Vec<Vec<str>>
+    /// The next command that gets the same output and is a `tee` with files.
+    next_copy: Vec<Option<u64>>
+    /// The last command that may run what each command writes, 0 when none does.
+    last_reader: Vec<u64>
+}
+
+/// `tokensOf`: the parts of `text`. A text that is no code has its braces expanded and is also split at
+/// commas after that.
+priv fn shell_parts(text: str, code: bool) -> Vec<ShellPart> {
+    let out: Vec<ShellPart> = []
+    let glued = false
+    let at: u64 = 0
+    while at < text.len() {
+        let (gap, end) = shell_part_run(text, at, code)
+        if gap {
+            glued = text.byte(end - 1) == ')' || text.byte(end - 1) == '`'
+        } else if code {
+            out.push(ShellPart { value: text[at..end].clone(), glued, code })
+        } else {
+            let own: str = text[at..end].clone()
+            for word in shell_brace_words(own) { push_shell_parts(mut out, word, glued) }
+        }
+        at = end
+    }
+    out
+}
+
+priv fn push_shell_parts(mut out: Vec<ShellPart>, word: str, glued: bool) {
+    let first = true
+    let at: u64 = 0
+    while at < word.len() {
+        let (gap, end) = shell_part_run(word, at, true)
+        if !gap {
+            out.push(ShellPart { value: word[at..end].clone(), glued: glued && first, code: false })
+            first = false
+        }
+        at = end
+    }
+}
+
+/// Whether the character of `text` at `from` stands between two parts, and where the run of characters
+/// of the same kind ends. A comma does so only in code.
+priv fn shell_part_run(text: str, from: u64, code: bool) -> (bool, u64) {
+    let gap = is_shell_part_gap(char_at(text, from).0, code)
+    let at = from
+    while at < text.len() {
+        let (c, width) = char_at(text, at)
+        if is_shell_part_gap(c, code) != gap { break }
+        at += width
+    }
+    (gap, at)
+}
+
+priv fn is_shell_part_gap(c: u32, code: bool) -> bool {
+    match c {
+        '\'' | '"' | '`' | ';' | '&' | '|' | '(' | ')' | '<' | '>' | '=' => true,
+        ',' => code,
+        _ => is_js_space(c),
+    }
+}
+
+/// `runnerScript`: the file or the task that `runner` runs, or none when it is given code or reads it.
+priv fn shell_runner_script(runner: ShellRunner) -> Option<str> {
+    if runner.name == SHELL_EVAL || (is_shell_name(runner.name) && runner.rest.any({ word => is_shell_code_option(word) })) { return .None }
+    let operands: Vec<str> = []
+    for word in runner.rest { if !is_shell_option(word) { operands.push(word.clone()) } }
+    operands.get_cloned(if shell_among(TASK_RUNNERS, runner.name) && !operands.is_empty() && operands[0] == TASK_RUN { 1 } else { 0 })
+}
+
+/// What `placed`, the commands of one command line, pass on to each other. Work it out once and hand it
+/// to the functions below.
+priv fn shell_flows(placed: [ShellPlaced]) -> ShellFlows {
+    let onward: Vec<Option<u64>> = []
+    let copies: Vec<Vec<str>> = []
+    let next_copy: Vec<Option<u64>> = []
+    for entry in placed {
+        onward.push(.None)
+        next_copy.push(.None)
+        copies.push(shell_tee_files(entry.command))
+    }
+    for back in 0..placed.len {
+        let at = placed.len - 1 - back
+        let next = at + 1
+        if next < placed.len && placed[next].command.separators.any({ separator => shell_among(SHELL_PIPES, separator) }) {
+            if is_shell_tee(placed[next].command) || is_shell_reader(placed[next].command) {
+                onward[at] = onward[next]
+                next_copy[at] = if copies[next].is_empty() { next_copy[next] } else { .Some(next) }
+            } else {
+                onward[at] = .Some(next)
+            }
+        } else if placed[at].closer is .Some(closer) && closer > at && closer < placed.len {
+            onward[at] = onward[closer]
+            next_copy[at] = next_copy[closer]
+        }
+    }
+    let reads = ShellReads { texts: [], paths: [], bases: [] }
+    for at in 0..placed.len {
+        for text in shell_feeding_reads(placed[at], onward[at].is_some()) { reads.add(placed, ShellFile { text: text.clone(), at }) }
+    }
+    let last_reader = last_shell_readers(placed, copies, next_copy, reads.sorted())
+    ShellFlows { onward, copies, next_copy, last_reader }
+}
+
+/// The place of the last command that reads what each of `placed` writes, or passes on to a `tee` with
+/// files, 0 when none does. No command reads before the first one wrote, so 0 is free for that.
+priv fn last_shell_readers(placed: [ShellPlaced], copies: [Vec<str>], next_copy: [Option<u64>], reads: ShellReads) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let copied: Vec<u64> = []
+    for _ in placed { copied.push(0) }
+    for back in 0..placed.len {
+        let at = placed.len - 1 - back
+        let last: u64 = if next_copy[at] is .Some(next) { copied[next] } else { 0 }
+        for text in copies[at] { last = std.num.max(last, last_shell_reader(placed[at], reads, text)) }
+        copied[at] = last
+        for text in placed[at].command.outputs { last = std.num.max(last, last_shell_reader(placed[at], reads, text)) }
+        out.push(last)
+    }
+    out.reverse()
+    out
+}
+
+/// `flowOf`: where the output of the command at `at` goes.
+priv fn shell_flow(placed: [ShellPlaced], flows: ShellFlows, at: u64) -> ShellFlow {
+    let outputs: Vec<ShellFile> = []
+    if at >= placed.len { return ShellFlow { onward: .None, outputs } }
+    for text in placed[at].command.outputs { outputs.push(ShellFile { text: text.clone(), at }) }
+    let copy: Option<u64> = if flows.copies[at].is_empty() { flows.next_copy[at] } else { .Some(at) }
+    while copy is .Some(own) {
+        for text in flows.copies[own] { outputs.push(ShellFile { text: text.clone(), at: own }) }
+        copy = flows.next_copy[own]
+    }
+    ShellFlow { onward: flows.onward[at], outputs }
+}
+
+/// `isQuiet`: whether what the command at `at` prints stays with `flow`: nothing runs it later.
+priv fn is_shell_quiet(placed: [ShellPlaced], flows: ShellFlows, at: u64, flow: ShellFlow) -> bool {
+    at < placed.len && !placed[at].nested && flow.onward.is_none() && !shell_feeds_later(flows, at)
+}
+
+/// `feedsLater`: whether a command behind the one at `at` may run what stands in one of the outputs of
+/// its flow.
+priv fn shell_feeds_later(flows: ShellFlows, at: u64) -> bool {
+    at < flows.last_reader.len() && flows.last_reader[at] > at
+}
+
+/// `fedRunner`: the name of the first program that runs a file that a command in front of it wrote.
+priv fn shell_fed_runner(placed: [ShellPlaced], flows: ShellFlows) -> Option<str> {
+    let scripts = ShellReads { texts: [], paths: [], bases: [] }
+    for at in 0..placed.len {
+        for text in shell_scripts(placed[at]) { scripts.add(placed, ShellFile { text: text.clone(), at }) }
+    }
+    let sorted = scripts.sorted()
+    let last = last_shell_readers(placed, flows.copies, flows.next_copy, sorted)
+    for at in 0..placed.len {
+        if last[at] > at && first_shell_reader(placed, sorted, shell_flow(placed, flows, at).outputs, at) is .Some(reader) { return .Some(shell_role_name(placed[reader])) }
+    }
+    .None
+}
+
+/// Adds a file that a command reads, under every name by which another one may have written it.
+priv fn ShellReads.add(mut r: ShellReads, placed: [ShellPlaced], read: ShellFile) {
+    let own = placed[read.at]
+    let text = shell_normal_text(read.text, own)
+    for path in shell_readings(text, own.place) { r.paths.push(ShellFile { text: path.clone(), at: read.at }) }
+    if own.place.unknown && !text.starts_with("/") { r.bases.push(ShellFile { text: shell_base_name(text), at: read.at }) }
+    r.texts.push(ShellFile { text, at: read.at })
+}
+
+priv fn ShellReads.sorted(r: ShellReads) -> ShellReads {
+    ShellReads { texts: sorted_shell_files(r.texts), paths: sorted_shell_files(r.paths), bases: sorted_shell_files(r.bases) }
+}
+
+priv fn sorted_shell_files(files: [ShellFile]) -> Vec<ShellFile> {
+    let out = files.to_vec()
+    out.sort_by({ a, b => shell_file_order(a, b.text, b.at) })
+    out
+}
+
+priv fn shell_file_order(a: ShellFile, text: str, at: u64) -> Ordering {
+    let by_text = a.text.cmp(text)
+    if by_text is .Equal { a.at.cmp(at) } else { by_text }
+}
+
+/// The place of the last command that reads `text`, which `own` writes, or 0.
+priv fn last_shell_reader(own: ShellPlaced, reads: ShellReads, text: str) -> u64 {
+    let name = shell_normal_text(text, own)
+    let last = std.num.max(last_shell_read(reads.texts, name), last_shell_read(reads.bases, shell_base_name(name)))
+    for path in shell_readings(name, own.place) { last = std.num.max(last, last_shell_read(reads.paths, path)) }
+    last
+}
+
+/// The last place that `files`, which are sorted, give for `text`, or 0.
+priv fn last_shell_read(files: [ShellFile], text: str) -> u64 {
+    let end = std.slice.partition_point(files, { file => file.text <= text })
+    if end > 0 && files[end - 1].text == text { files[end - 1].at } else { 0 }
+}
+
+/// The first command behind `after` that reads one of `outputs`.
+priv fn first_shell_reader(placed: [ShellPlaced], reads: ShellReads, outputs: [ShellFile], after: u64) -> Option<u64> {
+    let first: Option<u64> = .None
+    for output in outputs {
+        let own = placed[output.at]
+        let text = shell_normal_text(output.text, own)
+        first = earlier_place(first, next_shell_read(reads.texts, text, after))
+        first = earlier_place(first, next_shell_read(reads.bases, shell_base_name(text), after))
+        for path in shell_readings(text, own.place) { first = earlier_place(first, next_shell_read(reads.paths, path, after)) }
+    }
+    first
+}
+
+priv fn earlier_place(a: Option<u64>, b: Option<u64>) -> Option<u64> {
+    let .Some(x) = a else { return b }
+    let .Some(y) = b else { return a }
+    .Some(std.num.min(x, y))
+}
+
+/// The first place behind `after` that `files`, which are sorted, give for `text`.
+priv fn next_shell_read(files: [ShellFile], text: str, after: u64) -> Option<u64> {
+    let at = std.slice.partition_point(files, { file => shell_file_order(file, text, after + 1) is .Less })
+    if at < files.len && files[at].text == text { .Some(files[at].at) } else { .None }
+}
+
+priv fn shell_normal_text(text: str, placed: ShellPlaced) -> str {
+    shell_plain_names(shell_expanded_names(text, placed))
+}
+
+priv fn is_shell_tee(command: ShellCommand) -> bool {
+    let words = shell_simple_words(command)
+    !words.is_empty() && words[0] == SHELL_TEE
+}
+
+/// The files into which `command` copies its input when it is a `tee`.
+priv fn shell_tee_files(command: ShellCommand) -> Vec<str> {
+    if !is_shell_tee(command) { return [] }
+    let words = shell_command_words(command)
+    let out: Vec<str> = []
+    for word in words[1..] { if !is_shell_option(word) { out.push(word.clone()) } }
+    out
+}
+
+/// The texts by which `placed` may read what an earlier command wrote. `passes_on` says that its own
+/// output goes into another command.
+priv fn shell_feeding_reads(placed: ShellPlaced, passes_on: bool) -> Vec<str> {
+    let out = shell_scripts(placed)
+    let words = shell_simple_words(placed.command)
+    if !words.is_empty() && words[0] == SHELL_XARGS { out.append_move(xargs_files(words[1..])) }
+    out.append_cloned(placed.command.inputs)
+    for text in placed.command.expanded { push_part_values(mut out, text) }
+    if is_shell_reader(placed.command) && (placed.nested || passes_on) { out.append_cloned(placed.command.words) }
+    out
+}
+
+/// The files that xargs with `args` reads its words from.
+priv fn xargs_files(args: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..args.len {
+        if args[i].starts_with(XARGS_FILE_VALUE) { out.push(args[i][XARGS_FILE_VALUE.len()..].clone()) }
+        else if shell_among(XARGS_FILE_OPTIONS, args[i]) && i + 1 < args.len { out.push(args[i + 1].clone()) }
+    }
+    out
+}
+
+/// The runner that `placed` starts, also as an argument of a program that is not known to read only.
+priv fn shell_role(placed: ShellPlaced) -> Option<ShellRunner> {
+    if is_shell_reader(placed.command) { .None } else { shell_first_runner(shell_command_words(placed.command)) }
+}
+
+/// The name of the runner that `placed` starts, or of its program.
+priv fn shell_role_name(placed: ShellPlaced) -> str {
+    if shell_role(placed) is .Some(runner) { return runner.name.clone() }
+    let words = shell_simple_words(placed.command)
+    if words.is_empty() { "" } else { words[0].clone() }
+}
+
+/// The texts that `placed` may run as a program or as a script.
+priv fn shell_scripts(placed: ShellPlaced) -> Vec<str> {
+    let words = shell_command_words(placed.command)
+    if words.is_empty() { return [] }
+    let out: Vec<str> = [words[0].clone()]
+    let runner = shell_role(placed)
+    if runner is .Some(own) && shell_runner_script(own) is .Some(script) { out.push(script) }
+    if shell_among(SHELL_SOURCES, shell_base_name(words[0])) && words.len() > 1 { out.push(words[1].clone()) }
+    if runner is .Some(own) { push_runner_reads(mut out, placed.command, own) }
+    out
+}
+
+/// Adds every part of the words and documents of `runner`, since its code may name a file, unless it
+/// runs tests.
+priv fn push_runner_reads(mut out: Vec<str>, command: ShellCommand, runner: ShellRunner) {
+    if shell_among(TASK_RUNNERS, runner.name) && (runner.rest.find({ word => !is_shell_option(word) }) ?? "") == TASK_TEST { return }
+    for text in runner.rest { push_part_values(mut out, text) }
+    for text in command.documents { push_part_values(mut out, text) }
+}
+
+priv fn push_part_values(mut out: Vec<str>, text: str) {
+    for part in shell_parts(text, true) { out.push(part.value.clone()) }
+}

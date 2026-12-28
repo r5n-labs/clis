@@ -1,0 +1,81 @@
+namespace ariadne
+
+priv const TIMED_ROUNDS: u64 = 20_000
+priv const EVIDENCE_CODES: [Option<u64>; 11] = [.None, .Some(0), .Some(1), .Some(2), .Some(125), .Some(126), .Some(127), .Some(128), .Some(130), .Some(137), .Some(255)]
+priv const RUN_TEXTS: [str; 6] = ["true", "bun test 'a b'\nnext", "", "ż🦊 \"x\"", "$$HOME \\n", "a\tb"]
+priv const LIMITS: [f64; 6] = [300.0, 0.5, 1e21, 1800.25, 1.0, 0.0000001]
+
+/// Evidence and the command it is of, as `announcedProgress` gets them.
+priv fn announced_case(label: str, spec: CommandSpec, evidence: CheckEvidence) -> std.json.Value {
+    members_json([
+        ("evidence", check_evidence_json(evidence)), ("label", clikit.str_json(label)),
+        ("spec", members_json([("name", clikit.str_json(spec.name)), ("run", clikit.str_json(spec.run)), ("timeoutSeconds", number_json(spec.timeout_seconds))])),
+    ])
+}
+
+/// What the query `announced-checks` shows.
+priv fn announced_line(label: str, spec: CommandSpec, evidence: CheckEvidence) -> str {
+    let messages: Vec<str> = [start_message(label, spec)]
+    if !evidence.ok { messages.push(end_message(label, evidence)) }
+    compact_json(list_json([clikit.str_json(describe_check(evidence)), check_run_json(check_run(evidence)), texts_json(messages)]))
+}
+
+priv fn thrown_evidence(mut g: std.rand.Rng, ms: u64) -> (CommandSpec, CheckEvidence) {
+    let run = RUN_TEXTS[g.below(RUN_TEXTS.len)].clone()
+    let outcome = CommandOutcome { command: run.clone(), exit_code: EVIDENCE_CODES[g.below(EVIDENCE_CODES.len)], timed_out: g.below(5) == 0, duration_ms: ms, output_sha256: "0a", output_tail: RUN_TEXTS[g.below(RUN_TEXTS.len)].clone() }
+    let name = ["works", "setup[0]", "works@base"][g.below(3)]
+    (CommandSpec { name: name.clone(), run, timeout_seconds: LIMITS[g.below(LIMITS.len)] }, check_evidence(name, STAGE_EXPECTATIONS[g.below(STAGE_EXPECTATIONS.len)].1, outcome))
+}
+
+test "gate: the evidence of a command is told and shown as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-evidence")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("announced-checks")?
+        let g = std.rand.seeded(111)
+        for (title, count) in [("checks", 160u64), (LIVE_TITLE, live_rounds(TIMED_ROUNDS))] {
+            let asked: Vec<std.json.Value> = []
+            let own: Vec<str> = []
+            for i in 0..count {
+                let ms: u64 = if title == LIVE_TITLE { i * 25 } else { i * 50 + g.below(2) }
+                let (spec, evidence) = thrown_evidence(mut g, ms)
+                asked.push(announced_case("a-task checks", spec, evidence))
+                own.push(announced_line("a-task checks", spec, evidence))
+            }
+            compare_lines(mut r, t.path(), title, "announced-checks", asked, own)?
+        }
+        close_recording(r)?
+    }
+}
+
+/// Keeps what it hears in the file `path`, one JSON text on each line.
+pub layer Progress.Kept(path: str): Progress needs { std.sys.Fs } {
+    fn tell(message: str) {
+        let before: str = if exists_at(path) { read_file(path) ?? "" } else { "" }
+        std.sys.Fs.write(path, std.bytes.of_str("$before${js_string(message)}\n")) ?? ()
+    }
+}
+
+test "gate: commands run in order and only a label makes ari tell of them" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let heard = std.path.join(dir, "heard")
+        let specs: Vec<CommandSpec> = [
+            CommandSpec { name: "first", run: "echo one >>order", timeout_seconds: 30.0 }, CommandSpec { name: "second", run: "echo two >>order; exit 3", timeout_seconds: 30.0 }, CommandSpec { name: "third", run: "echo three >>order; sleep 30", timeout_seconds: 0.2 },
+        ]
+        provide { Progress.Kept(heard) } {
+            assert run_specs(specs[..2], .Pass, dir, .None)?.map({ one => one.ok }) == [true, false]
+            assert !exists_at(heard)
+            let failed = run_specs(specs, .Fail, dir, .Some("a-task checks"))?
+            assert failed.map({ one => one.ok }) == [false, true, false] && failed[2].outcome.timed_out
+            assert failing_checks(failed).len() == 2 && failing_checks(failed)[0] == "first should fail but exited with 0"
+        }
+        assert read_file(std.path.join(dir, "order"))? == "one\ntwo\none\ntwo\nthree\n"
+        let messages = read_file(heard)?.split("\n")
+        assert messages.len() == 6 && messages[0] == "\"a-task checks: first started (timeout 30 s): echo one >>order\""
+        assert messages[1].starts_with("\"a-task checks: first should fail but exited with 0 after 0.") && messages[2].contains(" second started ")
+        assert messages[4].starts_with("\"a-task checks: third should fail but timed out after ") && messages[4].ends_with(" ms\"")
+    }
+}

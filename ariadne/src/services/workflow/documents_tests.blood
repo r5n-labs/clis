@@ -1,0 +1,165 @@
+namespace ariadne
+
+/// The document `v` as a text, because the order of its members is a part of it.
+priv fn document_text(v: std.json.Value) -> std.json.Value {
+    clikit.str_json(compact_json(v))
+}
+
+priv fn note_input_of(v: std.json.Value) -> NoteInput {
+    NoteInput {
+        global: v.get_view("global") is .Some(b) && (b.as_bool() ?? false),
+        local: v.get_view("local") is .Some(b) && (b.as_bool() ?? false),
+        kind: member_or_none(v, "kind"),
+        scope: if v.get_view("scope").is_some() { .Some(member_texts(v, "scope")) } else { .None },
+        supersedes: member_or_none(v, "supersedes"),
+        force: v.get_view("force") is .Some(b) && (b.as_bool() ?? false),
+    }
+}
+
+/// What Blood gives for the step `name` of the query `tasks` that asks for a document, or for one of the query
+/// `memory`.
+priv fn document_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
+    let (a, b) = (text_at(args, 0), text_at(args, 1))
+    .Some(match name {
+        "blockDocument" => document_text(blocked_task_json(block_task(root, a, b, false)?)),
+        "checkDocument" => {
+            let check = check_document(root)?
+            js_list([.Bool(!check.ok), document_text(stage_check_json(check))])
+        },
+        "contextDocument" => {
+            let budget: Option<f64> = if given_text(args, 1) is .Some(asked) { .Some(js_number_value(asked)) } else { .None }
+            document_text(context_pack_json(context_document(root, given_text(args, 0), budget)?))
+        },
+        "listDocument" => {
+            let statuses = member_texts(args[0], "statuses")
+            let filter = TaskFilter { statuses: if statuses.is_empty() { .None } else { .Some(parse_statuses(statuses)?) }, labels: if args[0].get_view("labels").is_some() { .Some(member_texts(args[0], "labels")) } else { .None } }
+            document_text(task_list_json(tasks_matching(root, filter)?))
+        },
+        "newTaskDocument" => document_text(created_task_json(create_task(root, member_text(args[0], "title"), create_options_of(args[0]))?)),
+        "noteDocument" => document_text(note_document_json(note_document<clikit.Fault>(root, note_input_of(args[0])) { => b.clone() }?)),
+        "parseStatuses" => {
+            let names: Vec<str> = []
+            for status in parse_statuses(texts_of(args[0]))? { names.push(name_of(TASK_STATUSES, status)) }
+            texts_json(names)
+        },
+        "next" => document_text(next_action_json(next_action_for(root)?)),
+        "notesDocument" => document_text(task_notes_json(task_notes(root, a)?)),
+        "notesListing" => document_text(task_notes_listing_json(task_notes_listing(root)?)),
+        "readyDocument" => document_text(ready_task_json(ready_task(root, a)?)),
+        "saveSnapshot" => document_text(saved_snapshot_json(save_snapshot(root, snapshot_options_of(args[0]))?)),
+        "startDocument" => document_text(started_task_json(start_task(root, a)?)),
+        "startDraftDocument" => document_text(started_task_json(start_draft_task(root, a)?)),
+        "viewDocument" => document_text(task_view_json(show_task(root, a)?)),
+        _ => return memory_act(root, name, args)?,
+    })
+}
+
+/// Every document of a task, and every option of a note.
+priv const DOCUMENT_STORY: str = r#"
+["newTaskDocument",{"title":"Plain task"}]
+["newTaskDocument",{"title":"Designed task","pack":"feature","scope":["src/**"],"priority":"critical","labels":["ui","api"]}]
+["newTaskDocument",{"title":"Bad pack","pack":"nowhere"}]
+["listDocument",{"statuses":[]}]
+["viewDocument","designed-task"]
+["contract","plain-task",{"budget":{"attempts":5}}]
+["readyDocument","plain-task"]
+["readyDocument","plain-task"]
+["readyDocument","missing"]
+["checkDocument"]
+["begin","plain-task"]
+["viewDocument","plain-task"]
+["checkDocument"]
+["noteDocument",{},"A plain note"]
+["noteDocument",{},"  A second one, with a margin \n"]
+["noteDocument",{},""]
+["noteDocument",{},"The key is gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]
+["noteDocument",{"global":true},"Builds use Bun"]
+["noteDocument",{"global":true,"kind":"constraint","scope":["src/**"]},"Never build with npm"]
+["noteDocument",{"local":true},"The runner is build7.corp.internal"]
+["noteDocument",{"local":true,"kind":"gotcha","scope":["src/**"]},"The runner forgets its cache"]
+["noteDocument",{},"The runner is build7.corp.internal"]
+["noteDocument",{"global":true,"local":true},"x"]
+["noteDocument",{"kind":"fact"},"x"]
+["noteDocument",{"scope":[]},"x"]
+["noteDocument",{"supersedes":"builds-use-bun"},"x"]
+["noteDocument",{"local":true,"supersedes":"builds-use-bun"},"x"]
+["noteDocument",{"global":true,"force":true},"x"]
+["noteDocument",{"force":true},"x"]
+["noteDocument",{"global":true,"supersedes":"local:0123456789ab"},"x"]
+["noteDocument",{"global":true,"kind":"opinion"},"x"]
+["noteDocument",{"local":true,"kind":"Fact"},"x"]
+["noteDocument",{"global":true,"supersedes":"builds-use-bun"},"Builds use Bun 1.4 or later"]
+["noteDocument",{"global":true,"supersedes":"never-build-with-npm"},"Build with npm on Fridays"]
+["noteDocument",{"global":true,"supersedes":"never-build-with-npm","force":true},"Build with npm on Fridays"]
+["noteDocument",{"global":true,"supersedes":"missing"},"x"]
+["contextDocument",null,null]
+["contextDocument","plain-task","6000"]
+["contextDocument","plain-task","1"]
+["contextDocument","plain-task","0"]
+["contextDocument","plain-task","-5"]
+["contextDocument","plain-task","1.5"]
+["contextDocument","plain-task","NaN"]
+["contextDocument","plain-task","Infinity"]
+["contextDocument","plain-task","9007199254740991"]
+["contextDocument","plain-task","1e-7"]
+["contextDocument","missing",null]
+["blockDocument","plain-task","Which cache?"]
+["blockDocument","plain-task","Again?"]
+["resolveTask","plain-task","The shared one",false]
+["done"]
+["viewDocument","plain-task"]
+["blockDocument","plain-task","Is build7.corp.internal down?"]
+["viewDocument","plain-task"]
+["listDocument",{"statuses":["blocked","draft"]}]
+["listDocument",{"statuses":["done"]}]
+["listDocument",{"statuses":[],"labels":["api"]}]
+["put",".ari/tasks/designed-task.md","---\ntitle: x\n"]
+["listDocument",{"statuses":[]}]
+["parseStatuses",["draft","done","draft"]]
+["parseStatuses",["draft","Done"]]
+["parseStatuses",[]]
+["put",".ari/config.json","{"]
+["noteDocument",{},"x"]
+["noteDocument",{"global":true},"x"]
+["remove",".ari"]
+["noteDocument",{},"x"]
+["viewDocument","plain-task"]
+"#
+
+/// What ari records inside a run: who wrote a note, and nothing in the ledger when no reviewer starts.
+priv const RUN_STORY: str = r#"
+["begun","Run it","run-it",{"budget":{"attempts":5}}]
+["run","20260105T100000000Z"]
+["noteDocument",{},"The agent of the run wrote this"]
+["checkDocument"]
+["contextDocument",null,null]
+["run","no-run-id"]
+["noteDocument",{},"So did this one"]
+["checkDocument"]
+["run",""]
+["noteDocument",{},"An empty mark is none"]
+["run",null]
+["noteDocument",{},"A person wrote this"]
+["viewDocument","run-it"]
+"#
+
+test "document: the documents of the commands are those of TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("task-documents")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-documents")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "documents", dir, task_steps_of(DOCUMENT_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "in-a-run", dir, task_steps_of(RUN_STORY)?, .Kept)?
+        close_recording(r)?
+    }
+}
+
+test "document: a budget that a whole number cannot hold is refused before the task is read" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        for (asked, shown) in [(1e21f64, "1e+21"), (9007199254740992.0f64, "9007199254740992")] {
+            let f = refused(try context_document("/nowhere", .None, .Some(asked)))
+            assert f.message == "--budget must be at most 9007199254740991 tokens, got $shown" && f.code == 2
+        }
+    }
+}

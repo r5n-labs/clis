@@ -1,0 +1,148 @@
+namespace ariadne
+
+/// `TASK_FILES`: the records and the contracts.
+priv const TASK_FILE_GLOBS: [str; 2] = [RECORD_GLOB, CONTRACT_GLOB]
+priv const TASKS_PREFIX: str = ".ari/tasks/"
+
+/// `WorkingRecord`: the record of a task in the working tree.
+priv enum WorkingRecord {
+    Missing,
+    Unreadable,
+    Read(TaskRecord),
+}
+
+/// `isOccupying`: whether a task with this status has started.
+priv fn has_started(status: TaskStatus) -> bool {
+    status is .Active || status is .Blocked || status is .Done
+}
+
+/// `baseWindow`: the commits from the merge base of `reference` and `head` to `head`, under the policy of
+/// `reference`.
+priv fn base_window(root: str, reference: str, head: str) -> VerifyWindow needs { Reading } fails { clikit.Fault } {
+    let target = resolve_commit(root, reference)?
+    let .Some(fork) = known_common_ancestor(root, target, head)? else { fail missing_fork(root, reference)? }
+    let commits = range_commits(root, fork, head)?
+    VerifyWindow { mode: .Base, head: head.clone(), fork: .Some(fork), ranged: true, target: .Some(target.clone()), commits: .Some(commits), policy: [target] }
+}
+
+/// `allWindow`: every commit up to `head`.
+priv fn all_window(head: str) -> VerifyWindow {
+    VerifyWindow { mode: .All, head: head.clone(), ranged: true }
+}
+
+/// `emptyWindow`: no commit at all.
+priv fn empty_window(mode: VerifyModeKind, head: str) -> VerifyWindow {
+    VerifyWindow { mode, head: head.clone(), fork: .Some(head.clone()), ranged: false, commits: .Some(Set.new()) }
+}
+
+/// `rangeCommits`.
+priv fn range_commits(root: str, fork: str, head: str) -> Set<str> needs { Programs } fails { clikit.Fault } {
+    let out: Set<str> = Set.new()
+    for commit in listed_commits(root, ["rev-list", "$fork..$head"])? { out.insert(commit.clone()) }
+    out
+}
+
+/// `startPositions`: the place of every commit of the window among the ones that came before it; the fork
+/// has 0.
+priv fn start_positions(root: str, window: VerifyWindow) -> Map<str, u64> needs { Programs } fails { clikit.Fault } {
+    let range = if window.fork is .Some(fork) { "$fork..${window.head}" } else { window.head.clone() }
+    let out: Map<str, u64> = Map.new()
+    let commits = listed_commits(root, ["rev-list", "--topo-order", "--reverse", range])?
+    for i in 0..commits.len() { out.insert(commits[i].clone(), i + 1) }
+    if window.fork is .Some(fork) { out.insert(fork.clone(), 0) }
+    out
+}
+
+/// The lines that `git` with `args` writes.
+priv fn listed_commits(root: str, args: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    run_git(root, args, GitOptions {})?.stdout.split("\n").filter({ line => !line.is_empty() })
+}
+
+/// `changedTaskIds`: the tasks whose record the range changes, and those whose contract it changes after
+/// they started.
+priv fn changed_task_ids(root: str, window: VerifyWindow, readable: Map<str, Task>) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let changed = if window.fork is .Some(fork) {
+        split_nul(run_git(root, ["diff", "--name-only", "--no-renames", "-z", fork.clone(), window.head.clone(), "--", RECORD_GLOB, CONTRACT_GLOB], GitOptions {})?.stdout)
+    } else {
+        task_files_at(root, window.head)?
+    }
+    let records = ids_of(changed, [RECORD_GLOB])
+    let before = window.fork.clone() ?? window.head
+    let out: Vec<str> = []
+    for id in ids_of(changed, TASK_FILE_GLOBS) {
+        if records.contains(id) || is_started_name(current_status(root, id, before, readable)?) { out.push(id.clone()) }
+    }
+    out
+}
+
+/// `doneIds`: the tasks that are done, and those whose record cannot be read.
+priv fn done_ids(root: str, head: str, readable: Map<str, Task>) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for id in record_ids(root)? { if is_done_name(current_status(root, id, head, readable)?) { out.push(id.clone()) } }
+    out
+}
+
+/// `currentStatus`: the status of the task `id` in the working tree, or in `commit` when its record is
+/// gone. A record that cannot be read counts as done, so that nobody hides a task by breaking it.
+priv fn current_status(root: str, id: str, commit: str, readable: Map<str, Task>) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    if readable.get_view_str(id) is .Some(task) { return .Some(name_of(TASK_STATUSES, task.record.status)) }
+    match working_record(root, id)? {
+        .Unreadable => .Some(name_of(TASK_STATUSES, TaskStatus.Done)),
+        .Read(record) => .Some(name_of(TASK_STATUSES, record.status)),
+        .Missing => status_name_at(root, commit, id)?,
+    }
+}
+
+/// `status_at` as a text; a status that is none says nothing.
+priv fn status_name_at(root: str, commit: str, id: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let .Some(status) = status_at(root, commit, id)? else { return .None }
+    status.as_str()
+}
+
+priv fn is_done_name(status: Option<str>) -> bool {
+    status == .Some("done")
+}
+
+/// `isOccupying` for a status that nobody has checked.
+priv fn is_started_name(status: Option<str>) -> bool {
+    is_done_name(status) || status == .Some("active") || status == .Some("blocked")
+}
+
+/// `workingRecord`.
+priv fn working_record(root: str, id: str) -> WorkingRecord needs { std.sys.Fs } fails { clikit.Fault } {
+    if !exists_at(join_path(root, record_file(id)?)) { return .Missing }
+    match (try read_task_record(root, id)) {
+        .Ok(record) => .Read(record),
+        .Err(f) => if is_exit(f) { .Unreadable } else { fail f },
+    }
+}
+
+/// `idsOf`: the tasks whose files are among `paths`, by `globs`.
+priv fn ids_of(paths: [str], globs: [str]) -> Vec<str> {
+    let wanted = globs_of(globs)
+    let out: Vec<str> = []
+    for path in paths {
+        if !any_glob_matches(wanted, path) { continue }
+        let id = base_name(path, if path.ends_with(RECORD_EXTENSION) { RECORD_EXTENSION } else { CONTRACT_EXTENSION })
+        if is_task_id(id) && !out.contains(id) { out.push(id) }
+    }
+    out.sort_by { a, b => utf16_cmp(a, b) }
+    out
+}
+
+/// `taskFilesAt`: the files of the tasks in `commit`.
+priv fn task_files_at(root: str, commit: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    split_nul(run_git(root, ["ls-tree", "-r", "-z", "--name-only", commit.clone(), "--", TASKS_PREFIX], GitOptions {})?.stdout)
+}
+
+/// `missingFork`: why `reference` and the head have no commit in common.
+priv fn missing_fork(root: str, reference: str) -> clikit.Fault needs { Programs } fails { clikit.Fault } {
+    if is_shallow(root)? {
+        return clikit.fault(
+            "VerifyHistoryMissing",
+            "this shallow clone does not reach the merge base of $reference and HEAD",
+            "Fetch the full history (fetch-depth: 0 with actions/checkout), then run 'ari verify --base $reference' again",
+        )
+    }
+    clikit.fault("VerifyNoCommonHistory", "$reference and HEAD share no history", "Pass the branch that this one grew from, such as the branch that it merges into")
+}

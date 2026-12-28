@@ -1,0 +1,69 @@
+namespace ariadne
+
+priv const CANDIDATE_FIELD_LIMIT: u64 = 120
+priv const CONFIDENCE_DIGITS: u64 = 2
+priv const ARGUS_HEADING: str = "## Candidates from a decision model (not verified defects)"
+priv const ARGUS_INTRODUCTION: str = """
+A decision model answered review questions about the files that this change touches, and flagged the answers below.
+Each line is a lead, not a finding: the model can be wrong, and a file without a lead is not thereby clean.
+Check a lead against the code before you report it, and judge the change by the contract, as above.
+"""
+priv const ARGUS_ANSWERING: str = r#"Each lead has an ID in square brackets. You may answer a lead that you checked against the code, in the same JSON object, under an optional "candidates" key:
+"candidates":[{"id":"<ID>","verdict":"confirmed","rationale":"<why, citing the code>"}]
+A verdict is confirmed (a real problem), false_positive (not a problem), deferred (real, but fine to leave in this change) or uncertain (you cannot tell).
+Answer only the leads that you checked and leave the others out; a lead that you leave out stays unreviewed. These answers are stored with the decision model's candidates and never change your own verdict or findings.
+"#
+
+/// The part of the prompt about the candidates of argus.
+@derive(std.Eq, std.Show)
+priv struct ArgusSection {
+    text: str
+    included: u64
+    omitted: u64
+}
+
+/// `argusSection`: as many of `candidates` as fit into `max_bytes`, from the first on, or `.None` when
+/// not one does.
+priv fn argus_section(candidates: [ArgusCandidate], max_bytes: u64) -> Option<ArgusSection> {
+    let answering = candidates.any({ candidate => candidate.id.is_some() })
+    let more: str = if answering { "\n${js_trimmed(ARGUS_ANSWERING)}" } else { "" }
+    let text = "$ARGUS_HEADING\n\n${js_trimmed(ARGUS_INTRODUCTION)}$more\n"
+    let included: u64 = 0
+    let size = text.len()
+    for candidate in candidates {
+        let line = "\n${candidate_line(candidate)}"
+        let left = candidates.len - included - 1
+        if size + line.len() + omitted_candidates(left, max_bytes).len() > max_bytes { break }
+        text.push(line)
+        size += line.len()
+        included += 1
+    }
+    if included == 0 { return .None }
+    let omitted = candidates.len - included
+    text.push(omitted_candidates(omitted, max_bytes))
+    .Some(ArgusSection { text, included, omitted })
+}
+
+priv fn candidate_line(candidate: ArgusCandidate) -> str {
+    let tag: str = if candidate.id is .Some(id) { "[$id] " } else { "" }
+    let place = "${candidate_field(candidate.path)}:${js_number(candidate.line)}"
+    "- $tag$place ${candidate_field(candidate.target)}: question \"${candidate_field(candidate.question)}\", answer \"${candidate_field(candidate.answer)}\", confidence ${js_fixed(candidate.confidence, CONFIDENCE_DIGITS)}"
+}
+
+/// The last line about `omitted` candidates, with the line break before it, or nothing for none.
+priv fn omitted_candidates(omitted: u64, max_bytes: u64) -> str {
+    if omitted == 0 { "" } else { "\n($omitted more ${plural(omitted, "candidate", "candidates")} left out to stay within $max_bytes bytes)" }
+}
+
+priv fn candidate_field(value: str) -> str {
+    single_line(value.replace("\"", "'"), CANDIDATE_FIELD_LIMIT)
+}
+
+/// The double from which on `toFixed` writes as `toString` does.
+priv const FIXED_END: f64 = 1e21
+
+/// `x.toFixed(digits)`.
+priv fn js_fixed(x: f64, digits: u64) -> str {
+    if !(x.abs() < FIXED_END) { return js_number(x) }
+    if x == 0.0 { std.text.fmt_f64_fixed(0.0, digits) } else { std.text.fmt_f64_fixed(x, digits) }
+}

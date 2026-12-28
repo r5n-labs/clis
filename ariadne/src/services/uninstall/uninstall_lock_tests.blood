@@ -1,0 +1,61 @@
+namespace ariadne
+
+/// Ends every wait at once.
+priv layer Interrupts.Already: Interrupts {
+    fn wait(_limit_ns: u64) -> Option<Interruption> { .Some(.Late) }
+    fn hears_signals() -> bool { false }
+}
+
+test "uninstall: nothing goes while an installation runs, and an interruption is no failure of a file" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-uninstall-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(root, [])?), FencedFiles(root), std.sys.Stdio.Capture } {
+            require_installation_inside(root)?
+            assert !apply_user_install(plan_user_install(.Some([.Claude, .Codex]), false)?)?.failed
+            let lock = "$root/.ari/receipts/install.lock"
+            put(lock, "another")?
+            let before = files_under(root, ".")?
+            let base = scope_base(.User, root)?
+            let plan = plan_uninstall(UninstallSelection { scope: .User }, base)?
+            assert plan.targets.len() == 4
+            provide { Interrupts.Already } { assert_same("the end of an interrupted uninstall", LATE_TAG, refused(try execute_uninstall(plan, base, .Apply)).tag) }
+            provide { std.sys.Clock.Test } {
+                provide { Interrupts.OnlyFileLocks } {
+                    let rows = execute_uninstall(plan, base, .Apply)?
+                    assert rows.len() == 4
+                    for row in rows { assert row.action == .Failed && row.reason == .Some("timed out waiting for $lock, which another process holds") }
+                    for row in execute_uninstall(plan, base, .Preview)? { assert row.action == .Removed }
+                }
+            }
+            assert files_under(root, ".")? == before
+            std.sys.Fs.remove(lock)?
+            for row in execute_uninstall(plan, base, .Apply)? { assert row.action == .Removed }
+            assert names_in(root)?.is_empty()
+        }
+        require_unfenced(root)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "uninstall: the state of the command line keeps its permissions, and stays as it is when the choice went before the lock" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-uninstall-choice")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = real_path(t.path())?
+        let file = "$root/$CLI_STATE_FILE"
+        provide { FencedFiles(root) } {
+            for text in ["{ }\n", "{ \"other\" : 1 }"] {
+                put(file, text)?
+                drop_notify_key(file)?
+                assert_same("a state without the choice", text, read_file(file)?)
+            }
+            put(file, "{\"$NOTIFY_KEY\":\"off\",\"other\":1}")?
+            change_mode(file, PRIVATE_FILE_MODE)?
+            drop_notify_key(file)?
+            assert !read_file(file)?.contains(NOTIFY_KEY)
+            assert_same("the permissions", "600", octal_mode(file))
+        }
+        require_unfenced(root)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}

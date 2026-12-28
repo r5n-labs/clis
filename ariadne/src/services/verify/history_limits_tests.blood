@@ -1,0 +1,83 @@
+namespace ariadne
+
+test "verify: rules that are no JSON at the base are refused, though a decision then goes by the working tree" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, CommitAnswers.Kept } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-rules")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let w = new_world(std.path.join(dir, "rules"))?
+            let sound = w.tips[0].commit.clone()
+            for text in ["{", "{\"requireTask\":true", "requireTask: true\n", ""] {
+                write_in(mut w, CONFIG_PATH, text)
+                let broken = commit_world(mut w, "break the rules", [])?
+                write_in(mut w, CONFIG_PATH, RULES_OF_WORLD)
+                plan_in(mut w, "one", WorldContract {})?
+                start_in(mut w, "one")?
+                save_world(mut w, "start one", [])?
+                check_out_world(w)?
+                let local = decision_policy(w.root, read_ari_config(w.root)?, world_record(w, "one")?)?
+                assert local.required && local.label == POLICY_WORKING_TREE
+                let asked: Vec<(Vec<str>, Option<str>)> = [([broken.clone()], .Some("main")), ([broken.clone()], .None), ([sound.clone(), broken.clone()], .None)]
+                for (commits, label) in asked {
+                    let f = refused(try range_policy(w.root, commits, PolicySource { command: "ari verify", reference: label.clone() }))
+                    let start = "the configuration at ${label ?? short_commit(broken)} cannot be read: "
+                    assert f.tag == "VerifyRefConfigInvalid"
+                    assert f.message.starts_with("${start}JSON Parse error: ")
+                    assert f.causes == [f.message[start.len()..].clone()]
+                }
+            }
+        }
+    }
+}
+
+test "verify: what only Blood cannot read in an earlier commit stops the run and is not left out" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, CommitAnswers.Kept } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-limits")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let w = new_world(std.path.join(dir, "limits"))?
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            let sound = commit_world(mut w, "start one", [])?
+            let (record, contract) = (world_file(w, ".ari/tasks/one.json")?, world_file(w, ".ari/tasks/one.md")?)
+            let deep = "${repeated("[", 200)}${repeated("]", 200)}"
+            for (text, words) in [(record.replace("\"attempts\": 0", "\"attempts\": 1e300"), "ari counts up to"), (record.replace("\"question\": null", "\"question\": $deep"), "nests deeper than 128 levels")] {
+                assert text != record
+                write_in(mut w, ".ari/tasks/one.json", text)
+                let commit = commit_world(mut w, "forge", [])?
+                assert refused(try record_at(w.root, commit, "one")).message.contains(words)
+                assert refused(try record_versions(w.root, "one", "$commit^..$commit")).message.contains(words)
+            }
+            assert refused(try status_name_at(w.root, "main", "one")).message.contains("nests deeper than 128 levels")
+            write_in(mut w, ".ari/tasks/one.json", record)
+            for field in ["scope: ", "lock: "] {
+                let at = contract.find(field)?
+                let end = contract.find_from("\n", at) ?? contract.len()
+                write_in(mut w, ".ari/tasks/one.md", "${contract[..at]}$field[\"src/*(a|!())\"]${contract[end..]}")
+                let f = refused(try contract_at(w.root, commit_world(mut w, "forge the $field", [])?, "one", AriConfig {}))
+                assert f.tag == ERROR_TAG && f.message.contains("${field[..field.len() - 2]} glob \"src/*(a|!())\" ") && f.message.contains("which ari cannot match")
+            }
+            write_in(mut w, CONFIG_PATH, "{\"context\":{\"briefBytes\":1e300}}\n")
+            assert refused(try gates_at(w.root, commit_world(mut w, "forge the rules", [])?, "basic")).message.contains("ari counts up to")
+            write_in(mut w, CONFIG_PATH, "{\"agents\":$deep}\n")
+            assert refused(try gates_at(w.root, commit_world(mut w, "forge again", [])?, "basic")).message.contains("nests deeper than 128 levels")
+            assert record_versions(w.root, "one", sound)?.len() == 1 && gates_at(w.root, sound, "basic")?.is_some()
+        }
+    }
+}
+
+test "verify: the levels of a text are counted outside its strings" {
+    let known: Vec<(str, u64)> = [("", 0), ("7", 0), ("[]", 1), ("[[],{\"a\":[1]}]", 3), ("\"[[[\"", 0), ("[\"\\\"[[\",[]]", 2), ("[\"\\\\\",[]]", 2), ("]]][", 1)]
+    for (text, levels) in known { assert json_levels(text) == levels }
+}
+
+test "verify: the time of an event is read as ari writes it, and another form is refused" {
+    let own = "2026-01-05T10:00:00.000Z"
+    assert event_order(own, own)? == .Some(.Equal) && event_order(own, "2026-01-05T10:00:00.001Z")? == .Some(.Less) && event_order("2027-01-01T00:00:00.000Z", own)? == .Some(.Greater)
+    for none in ["", "yesterday", "Z"] { assert event_order(none, own)?.is_none() && event_order(own, none)?.is_none() }
+    for other in ["2026-01-05", "2026-01-05T10:00:00Z", "2026-01-05T10:00:00.000+01:00", "5 Jan 2026", "1767607200000", "2026-02-30T10:00:00.000Z"] {
+        for f in [refused(try event_order(own, other)), refused(try event_order(other, own))] { assert f.tag == "VerifyTimeUnreadable" && f.message.contains(js_string(other)) }
+    }
+}

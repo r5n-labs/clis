@@ -53,7 +53,7 @@ const ariVerifySteps = ciJobs["ari-verify"]?.steps ?? [];
 const linuxTestSteps = ciJobs["linux-test"]?.steps ?? [];
 const BLOOD_ACTION = "./tools/github/blood";
 const SETUP_ACTION = "./tools/github/setup";
-const FETCH_STEP = "Fetch the Blood dependencies of sisyphus";
+const FETCH_STEP = "Fetch the Blood dependencies";
 const NPM_STEP = "Install npm 11";
 const BLOOD_RUNNERS = ["macos-15", "ubuntu-24.04", "ubuntu-24.04-arm"];
 const BLOOD_COMMANDS = [
@@ -62,21 +62,25 @@ const BLOOD_COMMANDS = [
   "sh hydra/scripts/test.sh",
   "sh sisyphus/scripts/test.sh",
   "sh argus/scripts/test.sh",
+  "sh ariadne/scripts/test.sh",
   "sh atlas/scripts/launcher-test.sh",
   "sh sisyphus/scripts/launcher-test.sh",
   "sh hydra/scripts/launcher-test.sh",
   "sh argus/scripts/launcher-test.sh",
+  "sh ariadne/scripts/launcher-test.sh",
+  "sh ariadne/scripts/entry-test.sh bun",
   "sh atlas/scripts/build-release.sh",
   "sh sisyphus/scripts/build-release.sh",
   "sh hydra/scripts/build-release.sh",
   "sh argus/scripts/build-release.sh",
+  "sh ariadne/scripts/build-release.sh",
   "sh argus/scripts/smoke-test.sh",
+  "sh ariadne/scripts/smoke-test.sh",
   "sh hydra/scripts/upgrade-test.sh",
   "sh argus/scripts/upgrade-test.sh",
+  "sh ariadne/scripts/upgrade-test.sh",
   "sh atlas/scripts/pack.sh --binaries",
   "sh sisyphus/scripts/pack.sh --binaries",
-  "sh hydra/scripts/pack.sh --binaries",
-  "sh argus/scripts/pack.sh --binaries",
 ];
 const bloodJob = ciJobs.blood;
 const bloodSteps = bloodJob?.steps ?? [];
@@ -166,7 +170,7 @@ describe("tools/github/blood/install.sh", () => {
   });
 
   test("no workspace member pins a toolchain or locks packages of its own", () => {
-    expect(MEMBERS).toEqual(["clikit", "atlas", "sisyphus", "hydra", "argus"]);
+    expect(MEMBERS).toEqual(["clikit", "atlas", "sisyphus", "hydra", "argus", "ariadne"]);
     for (const member of MEMBERS) {
       const manifest = readFileSync(join(REPOSITORY_ROOT, member, "package.blood"), "utf8");
       expect(manifest, member).not.toMatch(PINNED_TOOLCHAIN);

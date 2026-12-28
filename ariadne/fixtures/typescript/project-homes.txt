@@ -1,0 +1,26 @@
+=== answers
+work holdsProject [".."]
+ok false
+
+work holdsProject [""]
+ok true
+
+work governing ["<root>/src/a.txt","<root>/../x"]
+ok "[[[\"<root>/src/a.txt\",\"<dir>/work\",[\"<dir>/work\"]],[\"<root>/../x\",null,[]]],[{\"fault\":null,\"gitDirectories\":[\"<dir>/work/.git\"],\"root\":\"<dir>/work\",\"workspace\":{\"drift\":null,\"local\":\"<dir>/work/.git/ari/local\",\"mainCheckout\":\"<dir>/work\",\"requireTask\":false,\"root\":\"<dir>/work\",\"state\":\"<dir>/work/.git/ari\",\"task\":null}}]]"
+
+<dir> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <check-ignore> <-q> <--> <<dir>/work> |
+<dir> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--show-toplevel> <--absolute-git-dir> <--git-common-dir> <--git-path> <ari> |
+<dir>/work git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--show-toplevel> <--absolute-git-dir> <--git-common-dir> <--git-path> <ari> |
+=== answers
+work holdsProject [".."]
+ok true
+
+work holdsProject [""]
+ok true
+
+work governing ["<root>/src/a.txt","<root>/../x"]
+ok "[[[\"<root>/src/a.txt\",\"<dir>/work\",[\"<dir>/work\",\"<dir>\"]],[\"<root>/../x\",\"<dir>\",[\"<dir>\"]]],[{\"fault\":null,\"gitDirectories\":[\"<dir>/work/.git\"],\"root\":\"<dir>/work\",\"workspace\":{\"drift\":null,\"local\":\"<dir>/work/.git/ari/local\",\"mainCheckout\":\"<dir>/work\",\"requireTask\":false,\"root\":\"<dir>/work\",\"state\":\"<dir>/work/.git/ari\",\"task\":null}},{\"fault\":null,\"gitDirectories\":[\"<dir>/.git\"],\"root\":\"<dir>\",\"workspace\":{\"drift\":null,\"local\":\"<dir>/.git/ari/local\",\"mainCheckout\":\"<dir>\",\"requireTask\":false,\"root\":\"<dir>\",\"state\":\"<dir>/.git/ari\",\"task\":null}}]]"
+
+<dir> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <check-ignore> <-q> <--> <<dir>/work> |
+<dir> git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--show-toplevel> <--absolute-git-dir> <--git-common-dir> <--git-path> <ari> |
+<dir>/work git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--show-toplevel> <--absolute-git-dir> <--git-common-dir> <--git-path> <ari> |

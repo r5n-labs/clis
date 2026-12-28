@@ -1,0 +1,179 @@
+namespace ariadne
+
+test "worker: a run that dies leaves its workers to the next one, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("workers-adopted", [
+("adopted-beside", r#"project
+agent 'lead; case "$id" in a) landed b; say end ;; *) say start ;; esac; '"$WORK"
+ready a
+commit tasks
+begin first run --all --workers 2 --json
+recorded a
+kill_ari first
+told lease leases
+cd .ari-worktrees/a
+ari run --task a --json
+ari run --json
+ari run --task other --json
+cd ../..
+ready b
+ready c 'scope: ["c/**", "a/**"]'
+commit more
+ari run --all --workers 2 --json
+told order cat "$HOME/order"
+state
+turns
+"#),
+("adopted-by-one", r#"project
+agent 'lead; case "$id" in a) hold release; say end ;; *) say start ;; esac; '"$WORK"
+ready a
+commit tasks
+begin first run --all --workers 2 --json
+recorded a
+kill_ari first
+ready b
+commit more
+begin second run --all --json
+meets newest_says '"kind": "adopted"'
+: >"$HOME/release"
+end second
+told order cat "$HOME/order"
+"#),
+("adopted-died", r#"project
+agent "$HELD"
+ready a
+commit tasks
+begin first run --all --workers 2 --json
+recorded a
+kill_ari first
+worker_of a
+begin second run --all --workers 2 --json
+meets newest_says '"kind": "adopted"'
+one STOP second.pid
+one KILL a.worker
+one_gone a.worker
+: >"$HOME/release"
+group_gone a.leader
+one CONT second.pid
+end second
+lives a
+state
+turns
+"#),
+("adopted-nobody", r#"project
+agent "$HELD"
+ready a
+commit tasks
+begin first run --all --workers 2 --json
+recorded a
+kill_ari first
+worker_of a
+one KILL a.worker
+one_gone a.worker
+lives a
+ari run --all --workers 2 --json
+lives a
+state
+turns
+"#)])?
+    }
+}
+
+test "worker: a signal ends every worker and its agent, and the next run goes on, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("workers-stopped", [
+("stopped-term", r#"project
+agent 'case "$1" in *"was interrupted before ari checked it"*) [ "$id" = b ] || landed b ;; *) lead; mkdir -p "$id"; echo partial >"$id/partial.txt"; hold never ;; esac; '"$WORK"
+ready a
+ready b
+commit tasks
+begin first run --all --workers 2 --json
+recorded a
+recorded b
+worker_of a
+worker_of b
+one TERM first.pid
+end first
+lives a
+lives b
+one_gone a.worker
+one_gone b.worker
+state
+worker_files
+ari run --report
+ari run --all --workers 2 --json
+state
+"#),
+("stopped-terminal", r#"project
+agent 'case "$1" in *"was interrupted before ari checked it"*) [ "$id" = b ] || landed b ;; *) lead; hold never ;; esac; '"$WORK"
+ready a
+ready b
+commit tasks
+APART=1 begin first run --all --workers 2
+recorded a
+recorded b
+group INT first.pid
+end first
+lives a
+lives b
+told lease leases
+ari run --all --workers 2
+"#)])?
+    }
+}
+
+test "worker: a run that ends before its workers leaves none behind, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        compare_queues("workers-ended", [
+("ended-preparing", r#"project
+printf '#!/bin/sh\ncase "$PWD" in */b) : >"%s/held"; n=0; until [ -e "%s/release" ] || [ $n -ge 1200 ]; do n=$((n + 1)); sleep 0.1; done ;; esac\nexit 0\n' "$HOME" "$HOME" >.git/hooks/post-checkout
+chmod 755 .git/hooks/post-checkout
+agent 'say start; [ "$id" != a ] || { trap ": >\"$HOME/stopping\"; sleep 1; exit 143" TERM; lead; hold never; }'
+ready a
+ready b
+commit tasks
+begin first run --all --workers 2 --json
+recorded a
+there "$HOME/held"
+one TERM first.pid
+there "$HOME/stopping"
+: >"$HOME/release"
+end first
+lives a
+told order cat "$HOME/order"
+told workers ls .git/ari/run/workers/*
+told lock ls .git/ari/run
+newest_says '"state": "interrupted"' && echo interrupted
+"#),
+("ended-moved", r#"project
+agent 'case "$id" in a) heard b start; git update-ref refs/heads/ari/integration "$(git commit-tree -m elsewhere "HEAD^{tree}")" ;; b) say start; stands a integration ;; c) say start ;; esac; '"$WORK"
+ready a
+ready b
+ready c
+commit tasks
+ari run --all --workers 2 --json
+told lease leases
+told order cat "$HOME/order"
+"#),
+("ended-unwritable", r#"project
+agent 'case "$id" in a) heard b start; mv "$HOME/project/.git/ari/run/reports" "$HOME/reports"; : >"$HOME/project/.git/ari/run/reports" ;; b) lead; say start; hold never ;; esac; '"$WORK"
+ready a
+ready b
+commit tasks
+begin first run --all --workers 2 --json
+recorded b
+worker_of b
+there "$HOME/first.code"
+echo "= $(cat "$HOME/first.code")"
+grep -o '"_tag": "[^"]*"' "$HOME/first.out"
+lives b
+one_gone b.worker
+told files ls .git/ari/run
+rm .git/ari/run/reports
+mv "$HOME/reports" .git/ari/run/reports
+told lease cat .git/ari/run/tasks/b.json
+: >"$HOME/never"
+ari run --all --workers 2 --json
+"#)])?
+    }
+}

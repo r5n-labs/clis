@@ -1,0 +1,87 @@
+=== outside the scope and then forged
+outside-the-scope-and-then-forged base 8c92984ae2fa told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+outside-the-scope-and-then-forged base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+outside-the-scope-and-then-forged base 8c92984ae2fa task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed after the task finished in 3249af163703: evidence; a done record changes only in notes, journalStats and knowledgeUsed"],"stage":"implement"}
+outside-the-scope-and-then-forged all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+outside-the-scope-and-then-forged all: {"failed":["one"],"mode":"all","ref":null}
+outside-the-scope-and-then-forged all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed after the task finished in 3249af163703: evidence; a done record changes only in notes, journalStats and knowledgeUsed"],"stage":"implement"}
+outside-the-scope-and-then-forged local: {"failed":[],"mode":"local","ref":null}
+outside-the-scope-and-then-forged base 3249af163703 told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+outside-the-scope-and-then-forged base 3249af163703: {"failed":["one"],"mode":"base","ref":"3249af163703"}
+outside-the-scope-and-then-forged base 3249af163703 task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/done.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record changed after the task finished in 3249af163703: evidence; a done record changes only in notes, journalStats and knowledgeUsed"],"stage":"implement"}
+=== base before another finish
+base-before-another-finish base main told: "one checks: works started (timeout 300 s): test -f docs/done.md"
+base-before-another-finish base main told: "two checks: works started (timeout 300 s): test -f src/done.txt"
+base-before-another-finish base main: {"failed":[],"mode":"base","ref":"main"}
+base-before-another-finish base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+base-before-another-finish base main task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+base-before-another-finish all told: "one checks: works started (timeout 300 s): test -f docs/done.md"
+base-before-another-finish all told: "two checks: works started (timeout 300 s): test -f src/done.txt"
+base-before-another-finish all: {"failed":[],"mode":"all","ref":null}
+base-before-another-finish all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+base-before-another-finish all task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+base-before-another-finish local: {"failed":[],"mode":"local","ref":null}
+=== two tasks whose bases are gone
+two-tasks-whose-bases-are-gone base main told: "one checks: works started (timeout 300 s): test -f docs/done.md"
+two-tasks-whose-bases-are-gone base main told: "two checks: works started (timeout 300 s): test -f src/done.txt"
+two-tasks-whose-bases-are-gone base main: {"failed":[],"mode":"base","ref":"main"}
+two-tasks-whose-bases-are-gone base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+two-tasks-whose-bases-are-gone base main task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+two-tasks-whose-bases-are-gone all told: "one checks: works started (timeout 300 s): test -f docs/done.md"
+two-tasks-whose-bases-are-gone all told: "two checks: works started (timeout 300 s): test -f src/done.txt"
+two-tasks-whose-bases-are-gone all: {"failed":[],"mode":"all","ref":null}
+two-tasks-whose-bases-are-gone all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+two-tasks-whose-bases-are-gone all task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+two-tasks-whose-bases-are-gone local: {"failed":[],"mode":"local","ref":null}
+=== active with an older base
+active-with-an-older-base base main: {"failed":["one"],"mode":"base","ref":"main"}
+active-with-an-older-base base main task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: docs/before.md"],"stage":null}
+active-with-an-older-base all: {"failed":[],"mode":"all","ref":null}
+active-with-an-older-base local: {"failed":["one"],"mode":"local","ref":null}
+active-with-an-older-base local task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: docs/before.md"],"stage":null}
+=== active with a gone base in the working tree
+active-with-a-gone-base-in-the-working-tree base main: {"failed":[],"mode":"base","ref":"main"}
+active-with-a-gone-base-in-the-working-tree all: {"failed":[],"mode":"all","ref":null}
+active-with-a-gone-base-in-the-working-tree local: {"failed":["one"],"mode":"local","ref":null}
+active-with-a-gone-base-in-the-working-tree local task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["the base commit ffffffffffff is not in this clone; fetch the full history"],"stage":null}
+=== active branch that took main
+active-branch-that-took-main base main: {"failed":[],"mode":"base","ref":"main"}
+active-branch-that-took-main base main task: {"status":"active","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+active-branch-that-took-main base 8c92984ae2fa: {"failed":["one"],"mode":"base","ref":"8c92984ae2fa"}
+active-branch-that-took-main base 8c92984ae2fa task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: docs/upstream.md"],"stage":null}
+active-branch-that-took-main all: {"failed":[],"mode":"all","ref":null}
+active-branch-that-took-main local: {"failed":["one"],"mode":"local","ref":null}
+active-branch-that-took-main local task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: docs/upstream.md"],"stage":null}
+=== finish on a longer side branch
+finish-on-a-longer-side-branch base main told: "one checks: works started (timeout 300 s): test -f docs/one.md"
+finish-on-a-longer-side-branch base main told: "two checks: works started (timeout 300 s): test -f src/done.txt"
+finish-on-a-longer-side-branch base main: {"failed":["two"],"mode":"base","ref":"main"}
+finish-on-a-longer-side-branch base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finish-on-a-longer-side-branch base main task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/one.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+finish-on-a-longer-side-branch all told: "one checks: works started (timeout 300 s): test -f docs/one.md"
+finish-on-a-longer-side-branch all told: "two checks: works started (timeout 300 s): test -f src/done.txt"
+finish-on-a-longer-side-branch all: {"failed":[],"mode":"all","ref":null}
+finish-on-a-longer-side-branch all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finish-on-a-longer-side-branch all task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+finish-on-a-longer-side-branch local: {"failed":[],"mode":"local","ref":null}
+=== two finishes at the same distance
+two-finishes-at-the-same-distance base main told: "one checks: works started (timeout 300 s): test -f docs/one.md"
+two-finishes-at-the-same-distance base main told: "three checks: works started (timeout 300 s): test -f docs/three.md"
+two-finishes-at-the-same-distance base main told: "two checks: works started (timeout 300 s): test -f src/done.txt"
+two-finishes-at-the-same-distance base main: {"failed":["two"],"mode":"base","ref":"main"}
+two-finishes-at-the-same-distance base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+two-finishes-at-the-same-distance base main task: {"status":"done","task":"three","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+two-finishes-at-the-same-distance base main task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["outside the scope: docs/feature.md","outside the scope: docs/three.md"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+two-finishes-at-the-same-distance all told: "one checks: works started (timeout 300 s): test -f docs/one.md"
+two-finishes-at-the-same-distance all told: "three checks: works started (timeout 300 s): test -f docs/three.md"
+two-finishes-at-the-same-distance all told: "two checks: works started (timeout 300 s): test -f src/done.txt"
+two-finishes-at-the-same-distance all: {"failed":[],"mode":"all","ref":null}
+two-finishes-at-the-same-distance all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+two-finishes-at-the-same-distance all task: {"status":"done","task":"three","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+two-finishes-at-the-same-distance all task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+two-finishes-at-the-same-distance local: {"failed":[],"mode":"local","ref":null}
+=== gone base in a shallow clone
+gone-base-in-a-shallow-clone all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+gone-base-in-a-shallow-clone all: {"failed":["one"],"mode":"all","ref":null}
+gone-base-in-a-shallow-clone all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":false,"details":["the base commit ffffffffffff is not in this clone; fetch the full history"],"gate":"scope","ok":false,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":[],"stage":"implement"}
+gone-base-in-a-shallow-clone local: {"failed":[],"mode":"local","ref":null}

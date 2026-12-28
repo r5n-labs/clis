@@ -1,0 +1,35 @@
+namespace ariadne
+
+/// A colour of the terminal, from its own palette, as `BASIC_FOREGROUND` of cli-core has it, or a weight of its letters.
+@derive(Copy, std.Eq, std.Show)
+priv enum Colour { Green, Yellow, Red, Cyan, Magenta, Bold, Dim }
+
+priv const COLOUR_OFF: str = "\u{1b}[0m"
+priv const FORCED_OFF: [str; 2] = ["0", "false"]
+
+/// `supportsColour(process.stdout)` of cli-core: whether what ari prints may hold colours.
+priv fn colour_supported() -> bool needs { std.sys.Env, std.sys.Stdio } {
+    let refused: str = std.sys.Env.var("NO_COLOR") ?? ""
+    if !refused.is_empty() { return false }
+    if std.sys.Env.var("FORCE_COLOR") is .Some(given) { return !FORCED_OFF.any({ off => off == given }) }
+    std.sys.Stdio.is_tty(1)
+}
+
+/// `text` in `colour`, or as it is without colours.
+priv fn tinted(colours: bool, colour: Colour, text: str) -> str {
+    if colours { coloured(colour, text) } else { text.clone() }
+}
+
+/// `text` in `colour`.
+priv fn coloured(colour: Colour, text: str) -> str {
+    let code: u64 = match colour {
+        .Green => 32,
+        .Yellow => 33,
+        .Red => 31,
+        .Cyan => 36,
+        .Magenta => 35,
+        .Bold => 1,
+        .Dim => 2,
+    }
+    "\u{1b}[${code}m$text$COLOUR_OFF"
+}

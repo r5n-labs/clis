@@ -1,0 +1,288 @@
+namespace ariadne
+
+/// What a story of the query `tasks` needs, whose steps may be whole commands: some of those read standard input.
+priv bundle Storied = { Workflow, std.os.Libc }
+
+priv const TASK_PLACES: [str; 2] = [".ari", STATE_PLACE]
+priv const DURATION_MARKS: [str; 3] = ["durationMs\":", "durationMs\\\":", "timed out after "]
+/// The sample that a contract of the TypeScript tests holds. No file holds it in one piece.
+priv const SAMPLE_TOKEN: str = "gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+priv const TASK_DIGEST: u64 = 12
+/// The linked worktrees of a story stand in a directory named like the repository with this behind it.
+priv const OTHER_WORKTREES: str = ".d"
+
+/// The temporary directories whose names differ each time.
+priv const RANDOM_NAMES: [str; 2] = [BASE_WORKTREE_PREFIX, VERDICTS_DIRECTORY_PREFIX]
+priv const UUID_LENGTH: u64 = 36
+/// Where a run keeps what it knows about its agents. The step `turns` shows it without process ids.
+priv const LEDGER_PLACES: [str; 2] = [".git/ari/run/logs", ".git/ari/run/turns"]
+
+/// `text` with 0 for every time that a command took and a placeholder for the sample and for random names.
+priv fn timeless(text: str) -> str {
+    let out = text.clone()
+    for mark in DURATION_MARKS {
+        let parts = out.split(mark)
+        let settled = parts[0].clone()
+        for part in parts[1..] {
+            let at: u64 = 0
+            while at < part.len() && part.byte(at) == ' ' { at += 1 }
+            while at < part.len() && part.byte(at) >= '0' && part.byte(at) <= '9' { at += 1 }
+            settled = if at == 0 { "$settled$mark$part" } else { "$settled${mark}0${part[at..]}" }
+        }
+        out = settled
+    }
+    for name in RANDOM_NAMES {
+        out = without_part(out, name, "<x>") { rest => if starts_with_word(rest, TEMPORARY_NAME_LENGTH) { TEMPORARY_NAME_LENGTH } else { 0 } }
+    }
+    out = without_part(out, "/.", "<tmp>") { rest => unfinished_name_length(rest) }
+    out.replace(sample(SAMPLE_TOKEN), "<token>")
+}
+
+/// The length of the name `<pid>.<uuid>.tmp` or `ari-<uuid>.tmp`, without its first dot, that `text` starts
+/// with, or 0.
+priv fn unfinished_name_length(text: str) -> u64 {
+    let digits = leading_digits(text)
+    let from: u64 = if text.starts_with("ari-") { 4 } else if digits > 0 && digits < text.len() && text.byte(digits) == '.' { digits + 1 } else { 0 }
+    let end = from + UUID_LENGTH
+    if from == 0 || text.len() < end { return 0 }
+    for i in from..end { if !is_hex_digit(text.byte(i)) && text.byte(i) != '-' { return 0 } }
+    if text[end..].starts_with(".tmp") { end + 4 } else { 0 }
+}
+
+priv fn task_digest(record: TaskRecord) -> str {
+    sha256_hex(std.bytes.of_str(timeless(stable_stringify(record_json(record)))))[..TASK_DIGEST].clone()
+}
+
+priv fn told_task(task: Task) -> std.json.Value {
+    texts_json([task.contract.id.clone(), name_of(TASK_STATUSES, task.record.status), task_digest(task.record)])
+}
+
+priv fn told_instruction(next: Option<StageInstruction>) -> std.json.Value {
+    if next is .Some(own) { texts_object([("instruction", own.instruction.clone()), ("stage", own.stage.clone())]) } else { .Null }
+}
+
+priv fn told_completion(c: StageCompletion) -> std.json.Value {
+    let outcomes: [(str, CompletionOutcome); 6] = [("advanced", .Advanced), ("done", .Done), ("failed", .Failed), ("blocked", .Blocked), ("waiting", .Waiting), ("unavailable", .Unavailable)]
+    js_object([
+        ("attempts", count_json(c.attempts)), ("budget", count_json(c.budget)), ("gates", gate_results_json(c.gates)), ("next", told_instruction(c.next)), ("outcome", clikit.str_json(name_of(outcomes, c.outcome))),
+        ("recorded", .Bool(c.recorded)), ("stage", clikit.str_json(c.stage)), ("task", told_task(c.task)), ("warnings", texts_json(c.warnings)),
+    ])
+}
+
+/// The signer for a decision about the task `id`, when the step asks for one.
+priv fn story_signer(root: str, id: str, asked: std.json.Value) -> Signing needs { UserPlaces } fails { clikit.Fault } {
+    if asked.as_bool() ?? false { signing_by(decision_signer(root, id)?) } else { .Nobody }
+}
+
+priv fn create_options_of(v: std.json.Value) -> CreateOptions {
+    CreateOptions {
+        pack: member_or_none(v, "pack"),
+        scope: member_texts(v, "scope"),
+        priority: if member_or_none(v, "priority") is .Some(name) { .Some(called(PRIORITIES, name)) } else { .None },
+        labels: if v.get_view("labels").is_some() { .Some(member_texts(v, "labels")) } else { .None },
+    }
+}
+
+priv fn task_filter_of(v: std.json.Value) -> TaskFilter {
+    let statuses: Vec<TaskStatus> = []
+    for name in member_texts(v, "statuses") { statuses.push(called(TASK_STATUSES, name)) }
+    TaskFilter { statuses: if v.get_view("statuses").is_some() { .Some(statuses) } else { .None }, labels: if v.get_view("labels").is_some() { .Some(member_texts(v, "labels")) } else { .None } }
+}
+
+/// Starts the task `id` whatever else has changed, as the step `begin` of the query `tasks`.
+priv fn begin_task(root: str, state: str, id: str) needs { Storied } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let stored = read_task(root, id, config)?
+    let contract = stored.task.contract
+    let pack = resolve_pack(contract.pack, list_project_packs(root)?)?
+    let base = head_commit(root)?
+    let frozen = FrozenHashes { contract_hash: hash_contract(stored.contract_text), gates_hash: .Some(gates_hash(pack, config)), lock_hashes: file_hashes(root, contract.lock)?, stage_test_hashes: scoped_test_hashes(root, config, contract)? }
+    let at = iso_now()
+    let _ = update_record(root, state, id) { record => start_record(record, base, frozen, at)? }?
+    write_active(state, ActivePointer { since: at, task: id.clone() })?
+}
+
+/// What Blood gives for the step `name` of the query `tasks` in the project `root`: a step of its own, or one
+/// of `loop_act`.
+priv fn task_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
+    let (state, a, b) = (join_path(root, STATE_PLACE), text_at(args, 0), text_at(args, 1))
+    .Some(match name {
+        "addNote" => told_task(note_on_task(root, a, args[1].as_bool() ?? false)?),
+        "amendTask" => told_task(amend_task(root, a, b, AmendOptions { onto: given_text(args, 2), signing: story_signer(root, a, args[3])? })?),
+        "appendJournal" => {
+            append_journal(state, with_validation("event", "", try parse_journal_event(.Some(args[0])))?)?
+            return .None
+        },
+        "approveStage" => told_task(approve_stage(root, a, b, story_signer(root, a, args[2])?)?),
+        "begin" => {
+            begin_task(root, state, a)?
+            return .None
+        },
+        "blockTask" => {
+            let blocked = block_task(root, a, b, args[2].as_bool() ?? false)?
+            js_list([told_task(blocked.task), texts_json(blocked.withheld)])
+        },
+        "checkActive" => {
+            let ledger: Option<Ledger> = .None
+            let check = check_active(root, mut ledger)?
+            js_object([("contractChanged", .Bool(check.contract_changed)), ("gates", gate_results_json(check.gates)), ("gatesChanged", .Bool(check.gates_changed)), ("ok", .Bool(check.ok)), ("stage", clikit.str_json(check.stage)), ("task", told_task(check.task))])
+        },
+        "completeStage" => {
+            let ledger: Option<Ledger> = .None
+            told_completion(complete_stage(root, CompletionOptions { task: given_text(args, 0), success_only: args[1].as_bool() ?? false }, mut ledger)?)
+        },
+        "createTask" => {
+            let created = create_task(root, a, create_options_of(args[1]))?
+            let designs: Vec<std.json.Value> = []
+            for design in created.designs { designs.push(js_object([("created", .Bool(design.created)), ("path", clikit.str_json(design.path))])) }
+            js_object([("contract", contract_json(created.task.contract)), ("contractPath", clikit.str_json(created.contract_path)), ("designs", js_list(designs)), ("id", clikit.str_json(created.task.contract.id)), ("task", told_task(created.task))])
+        },
+        "frozenInputsChanged" => .Bool(frozen_inputs_changed(root, a)?),
+        "listTasks" => {
+            let listing = tasks_matching(root, task_filter_of(args[0]))?
+            let (invalid, tasks): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+            for one in listing.invalid { invalid.push(texts_object([("hint", one.hint.clone()), ("id", one.id.clone()), ("problem", one.problem.clone())])) }
+            for task in listing.tasks { tasks.push(told_task(task)) }
+            js_object([("invalid", js_list(invalid)), ("tasks", js_list(tasks))])
+        },
+        "readyTask" => told_task(ready_task(root, a)?),
+        "resolveTask" => {
+            let resolved = resolve_task(root, a, b, story_signer(root, a, args[2])?)?
+            js_object([("knowledgeId", clikit.opt_json(resolved.knowledge_id)), ("task", told_task(resolved.task))])
+        },
+        "showTask" => {
+            let view = show_task(root, a)?
+            let (instruction, stage): (Option<str>, Option<str>) = if view.next is .Some(own) { (.Some(own.instruction.clone()), .Some(own.stage.clone())) } else { (.None, .None) }
+            js_object([("active", .Bool(view.active)), ("instruction", clikit.opt_json(instruction)), ("stage", clikit.opt_json(stage)), ("task", told_task(view.task))])
+        },
+        "startTask" => {
+            let started = start_task(root, a)?
+            js_object([("instruction", clikit.str_json(started.next.instruction)), ("stage", clikit.str_json(started.next.stage)), ("task", told_task(started.task))])
+        },
+        "trust" => {
+            let config = read_ari_config(root)?
+            let _ = grant_trust(root, config, trust_status(root, config)?)?
+            return .None
+        },
+        "read" | "review" | "reviewTask" | "turns" => review_act(root, name, args)?,
+        "ari" | "pictured" | "usage" => return deciding_act(root, name, args)?,
+        "accept" | "choiceOf" | "choose" | "holder" | "inbox" | "proposed" | "refusal" => return inbox_act(root, name, args)?,
+        "alter" | "decidable" | "decide" | "proposals" | "rehearse" | "sameState" | "settleProposal" | "show" | "withdrawProposals" | "writeProposal" => return approval_act(root, name, args)?,
+        "hook" | "own" | "owned" | "register" => return hook_act(root, name, args)?,
+        _ => return loop_act(root, name, args)?,
+    })
+}
+
+/// The files of ari in `root` and in the worktrees beside it: each path with how others may reach it and what
+/// it holds.
+priv fn task_files(root: str) -> Vec<(str, str)> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let others = "$root$OTHER_WORKTREES"
+    let places: Vec<(str, str)> = []
+    for place in TASK_PLACES { places.push((root.clone(), place.clone())) }
+    let names: Vec<str> = if exists_at(others) { names_in(others)? } else { [] }
+    for name in names { places.push((root.clone(), ".git/worktrees/$name/ari")) }
+    for name in names { places.push((others.clone(), "$name/.ari")) }
+    let out: Vec<(str, str)> = []
+    for (base, place) in places {
+        if !exists_at(join_path(base, place)) { continue }
+        for line in files_under(base, place)? {
+            let path = path_of(line)
+            if LEDGER_PLACES.any({ own => path == own || path.starts_with("$own/") }) { continue }
+            out.push((path.clone(), timeless(line[path.len() + 1..].clone())))
+        }
+    }
+    out
+}
+
+/// The members of the record in `shown`, a line of `task_files` without its path.
+priv fn told_members(shown: str) -> Option<std.json.Value> {
+    let quoted = shown[(shown.find(" ") ?? 0) + 1..].clone()
+    let text = (parse_js(quoted) ?? .Null).as_str()?
+    match (try parse_js(text)) {
+        .Ok(value) => .Some(value),
+        .Err(_) => .None,
+    }
+}
+
+/// The lines of the query `tasks` for what changed: of a record only the members that did, with the digest
+/// of the whole file.
+priv fn task_changes(before: [(str, str)], after: [(str, str)]) -> Vec<str> {
+    let out: Vec<str> = []
+    for old in before { if !after.any({ own => own.0 == old.0 }) { out.push("gone ${old.0}") } }
+    for own in after {
+        let earlier = ""
+        for old in before { if old.0 == own.0 { earlier = old.1.clone() } }
+        if earlier == own.1 { continue }
+        let record: Option<std.json.Value> = if own.0.contains(".ari/tasks/") && own.0.ends_with(".json") { told_members(own.1) } else { .None }
+        let .Some(members) = record else {
+            out.push("${own.0} ${own.1}")
+            continue
+        }
+        let known: std.json.Value = if earlier.is_empty() { .Null } else { told_members(earlier) ?? .Null }
+        let changed: Vec<(str, std.json.Value)> = []
+        if members is .Object { keys, values } {
+            for i in 0..keys.len() {
+                let same = known.get_view(keys[i]) is .Some(old) && compact_json(old) == compact_json(values[i])
+                if !same { changed.push((keys[i].clone(), copied(values[i]))) }
+            }
+        }
+        let text = (parse_js(own.1[(own.1.find(" ") ?? 0) + 1..].clone()) ?? .Null).as_str() ?? ""
+        out.push("${own.0} ${path_of(own.1)} ${sha256_hex(std.bytes.of_str(text))[..TASK_DIGEST]} ${compact_json(js_object(changed))}")
+    }
+    out
+}
+
+/// The lines of the query `tasks` for `steps`: each step, what Blood gives and the files of ari that it
+/// changes. The step `at` sets the time, `run` the run that ari believes to be in, and `in` the worktree beside
+/// `root` for the steps after it. The step `vars` adds to the variables of ari.
+priv fn task_lines(root: str, steps: [std.json.Value]) -> Vec<str> needs { Storied } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
+    let lines: Vec<str> = []
+    let time = std.time.parse_rfc3339(FIRST_TIME)?
+    let run: Option<str> = .None
+    let more: Vec<(str, str)> = []
+    let home = dir_name(root)
+    let place = root.clone()
+    let before = task_files(root)?
+    for step in steps {
+        let words = items_of(parse_js(sample(compact_json(step)))?)
+        let name = words[0].as_str() ?? ""
+        lines.push(compact_json(step))
+        if name == "run" {
+            run = given_text(words, 1)
+            lines.push("ok nothing")
+            continue
+        }
+        if name == "vars" {
+            if words[1] is .Object { keys, values } {
+                for i in 0..keys.len() {
+                    more = more.filter({ own => own.0 != keys[i] })
+                    more.push((keys[i].clone(), (values[i].as_str() ?? "").replace("<root>", root)))
+                }
+            }
+            lines.push("ok nothing")
+            continue
+        }
+        if name == "in" {
+            place = if given_text(words, 1) is .Some(other) { "$root$OTHER_WORKTREES/$other" } else { root.clone() }
+            lines.push("ok nothing")
+            continue
+        }
+        if name == "at" {
+            time = std.time.parse_rfc3339(words[1].as_str() ?? "")?
+            lines.push("ok nothing")
+            continue
+        }
+        let vars = more.clone()
+        if run is .Some(id) { vars.push((RUN_VARIABLE, id.clone())) }
+        provide { StandingClock(time), std.sys.Env.Fixed(fixture_env(home, vars)?) } {
+            require_own_home(home)?
+            lines.push(timeless(without_reasons(guard_line(try task_act(place, name, words[1..].to_vec())))))
+        }
+        lines.append_move(step_commands(std.path.join(home, "git.log")))
+        let after = task_files(root)?
+        lines.append_move(task_changes(before, after))
+        before = after
+    }
+    lines
+}
+

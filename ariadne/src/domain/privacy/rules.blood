@@ -1,0 +1,435 @@
+namespace ariadne
+
+/// The kinds of private data, `PrivacyFlagName`, in the order in which ari reports them.
+@derive(Copy, std.Eq, std.Show)
+priv enum PrivacyFlagName {
+    Email,
+    IpAddress,
+    InternalHost,
+    Token,
+    HomePath,
+    Phone,
+}
+
+priv const PRIVACY_FLAGS: [(str, PrivacyFlagName); 6] = [
+    ("email", .Email), ("ip-address", .IpAddress), ("internal-host", .InternalHost), ("token", .Token),
+    ("home-path", .HomePath), ("phone", .Phone),
+]
+
+/// How strict the scan is. `Import` marks what a person should look at before a text is taken over;
+/// `Commit` leaves out what is public in code, such as `git@github.com` and `state.local`.
+@derive(Copy, std.Eq, std.Show)
+priv enum PrivacyMode {
+    Import,
+    Commit,
+}
+
+/// A place in a line that holds private data, in bytes. `home` marks a home directory, which is
+/// written as `~` instead of being hidden.
+@derive(Copy, std.Eq, std.Show)
+priv struct PrivacyFinding {
+    flag: PrivacyFlagName
+    start: u64
+    end: u64
+    home: bool = false
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv struct TextSpan {
+    start: u64
+    end: u64
+}
+
+priv const INTERNAL_HOST_SUFFIXES: [str; 8] = ["internal", "local", "lan", "localdomain", "home.arpa", "corp", "intranet", "ts.net"]
+priv const EMAIL_PATTERN: str = r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}"
+priv const OCTET: str = r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)"
+priv const IPV4_PATTERN: str = "(?<![\\d.])(?:$OCTET\\.){3}$OCTET(?!\\d|\\.\\d)"
+priv const SECRET_KEYWORD: str = "(?:secret[_-]?key[_-]?base|secret[_-]?key|client[_-]?secret|api[_-]?key|access[_-]?key|private[_-]?key|passphrase|password|passwd|pwd|credentials?|secret|token)"
+/// Tokens that are known by their shape alone. The lines of private keys are found by `key_marks`.
+priv const SHAPED_TOKENS: [str; 10] = [
+    r"(?<![A-Za-z0-9])(?:ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|glpat-|npm_|sk-)[A-Za-z0-9_-]{20,}",
+    r"(?:AKIA|ASIA)[A-Z0-9]{16}",
+    r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",
+    r"(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}",
+    r"AIza[0-9A-Za-z_-]{35}",
+    r"xapp-[0-9A-Za-z-]{20,}",
+    r"xox[abeoprs]-[0-9A-Za-z-]{10,}",
+    r"hooks\.slack\.com\/services\/[A-Za-z0-9/]{20,}",
+    r"discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]{20,}",
+    r"SG\.[\w-]{16,}\.[\w-]{16,}",
+]
+priv const BEARER_PATTERN: str = r"\b[Bb]earer\s+([A-Za-z0-9._~+/-]{6,}=*)"
+priv const URL_CREDENTIALS_PATTERN: str = r"(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:\/\/(([^\s/:@]*):([^\s/@]+))@(\[[^\]\s]*\]|[^\s/:?#]+)"
+priv const NAMED_PATTERN: str = "(?<![A-Za-z0-9_.-])[\"']?[A-Za-z0-9_.-]*?($SECRET_KEYWORD)[\"']?[ \\t]*(?:=>|=|:)[ \\t]*[\"']?([^\\s\"'`,;]+)"
+priv const ASSIGNED_PATTERN: str = r"(token|secret|password|passwd|api_key|apikey)[ \t]*[=:][ \t]*(\S{8,})"
+priv const STATED_PATTERN: str = r#"(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]*?(?:password|passphrase|passwd|secret|token|api[ _-]?key)\s+(?:is|was):?\s+["'`]?([^\s"'`,;]+)"#
+priv const SPACED_PATTERN: str = "(?<![A-Za-z0-9_.-])[A-Za-z0-9_.-]*?($SECRET_KEYWORD)[ \\t]+([A-Za-z0-9+/=_-]{20,})(?![A-Za-z0-9+/=_-])"
+priv const HOME_DIRECTORY_PATTERN: str = r"\/(?:Users|home)\/([^/\s]+)\/"
+priv const BARE_HOME_PATTERN: str = r#"\/(?:Users|home)\/([^/\s:'"`),;?!\]}>]+?)(?=$|[\s:'"`),;?!\]}>]|\.(?:\s|$))"#
+priv const WINDOWS_HOME_PATTERN: str = r"[A-Za-z]:\\Users\\([^\\\s]+)\\"
+/// Home directories in the names that Claude Code gives the directories of projects.
+priv const ENCODED_HOME_PATTERNS: [str; 2] = [
+    r"(?<![A-Za-z0-9_-])-(?:Users|home)-([A-Za-z0-9]+)(?=-)",
+    r"(?<![A-Za-z0-9_-])[A-Za-z]--Users-([A-Za-z0-9]+)(?=-)",
+]
+priv const PHONE_PATTERN: str = r"(?<![\w+])\+\d{1,3}(?:[ .-]?\(?\d{1,4}\)?){2,5}(?!\w)"
+priv const MIN_PHONE_DIGITS: u64 = 8
+priv const MAX_PHONE_DIGITS: u64 = 15
+/// How many groups a number has that is cut because it has too many digits, the longest first.
+priv const SHORTER_PHONE_GROUPS: [u64; 3] = [4, 3, 2]
+priv const MIN_HOST_LABELS: u64 = 3
+priv const MIN_ASSIGNED_UNITS: u64 = 8
+priv const IPV6_COLONS: u64 = 7
+
+/// Every pattern of the scan. Build it once with `privacy_patterns` and pass it on.
+priv struct PrivacyPatterns {
+    values: ValuePatterns
+    emails: JsPattern
+    ipv4: JsPattern
+    internal_hosts: JsPattern
+    shaped: Vec<JsPattern>
+    bearer: JsPattern
+    url_credentials: JsPattern
+    named: JsPattern
+    assigned: JsPattern
+    stated: JsPattern
+    spaced: JsPattern
+    unix_homes: Vec<JsPattern>
+    windows_home: JsPattern
+    encoded_homes: Vec<JsPattern>
+    phone: JsPattern
+    shorter_phones: Vec<JsPattern>
+}
+
+priv fn privacy_patterns() -> PrivacyPatterns {
+    let suffixes: Vec<str> = []
+    for suffix in INTERNAL_HOST_SUFFIXES { suffixes.push(suffix.replace(".", "\\.")) }
+    let internal_host = "(?<![A-Za-z0-9.-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\\.)+(?:${std.text.join(suffixes, "|")})(?![A-Za-z0-9-]|\\.[A-Za-z0-9])"
+    let shorter: Vec<JsPattern> = []
+    for groups in SHORTER_PHONE_GROUPS { shorter.push(js_pattern("^\\+\\d{1,3}(?:[ .-]?\\(?\\d{1,4}\\)?){$groups}(?!\\w)", "")) }
+    PrivacyPatterns {
+        values: value_patterns(),
+        emails: js_pattern(EMAIL_PATTERN, "g"),
+        ipv4: js_pattern(IPV4_PATTERN, "g"),
+        internal_hosts: js_pattern(internal_host, "gi"),
+        shaped: patterns_of(SHAPED_TOKENS),
+        bearer: js_pattern(BEARER_PATTERN, "g"),
+        url_credentials: js_pattern(URL_CREDENTIALS_PATTERN, "gi"),
+        named: js_pattern(NAMED_PATTERN, "gi"),
+        assigned: js_pattern(ASSIGNED_PATTERN, "gi"),
+        stated: js_pattern(STATED_PATTERN, "gi"),
+        spaced: js_pattern(SPACED_PATTERN, "gi"),
+        unix_homes: patterns_of([HOME_DIRECTORY_PATTERN, BARE_HOME_PATTERN]),
+        windows_home: js_pattern(WINDOWS_HOME_PATTERN, "g"),
+        encoded_homes: patterns_of(ENCODED_HOME_PATTERNS),
+        phone: js_pattern(PHONE_PATTERN, "g"),
+        shorter_phones: shorter,
+    }
+}
+
+priv fn patterns_of(sources: [str]) -> Vec<JsPattern> {
+    let out: Vec<JsPattern> = []
+    for source in sources { out.push(js_pattern(source, "g")) }
+    out
+}
+
+/// `lineFindings` of privacy-rules.ts: where `line`, which holds no line break, has private data of
+/// the kind `flag`.
+priv fn line_findings(p: PrivacyPatterns, line: str, mode: PrivacyMode, flag: PrivacyFlagName) -> Vec<PrivacyFinding> fails { PatternStopped } {
+    match flag {
+        .Email => email_findings(p, line, mode)?,
+        .IpAddress => findings_of(.IpAddress, ip_addresses(p, line)?),
+        .InternalHost => findings_of(.InternalHost, internal_hosts(p, line, mode)?),
+        .Token => findings_of(.Token, token_spans(p, line)?),
+        .HomePath => home_findings(p, line, mode)?,
+        .Phone => findings_of(.Phone, phone_spans(p, line)?),
+    }
+}
+
+priv fn findings_of(flag: PrivacyFlagName, spans: [TextSpan]) -> Vec<PrivacyFinding> {
+    let out: Vec<PrivacyFinding> = []
+    for span in spans { out.push(PrivacyFinding { flag, start: span.start, end: span.end }) }
+    out
+}
+
+/// Where the group `group` of each match of `p` in `text` stands.
+priv fn spans_of(p: JsPattern, text: str, group: u64) -> Vec<TextSpan> fails { PatternStopped } {
+    let out: Vec<TextSpan> = []
+    for m in js_matches(p, text)? {
+        if m.spans[group] is .Some(span) { out.push(TextSpan { start: span.0, end: span.1 }) }
+    }
+    out
+}
+
+priv fn email_findings(p: PrivacyPatterns, line: str, mode: PrivacyMode) -> Vec<PrivacyFinding> fails { PatternStopped } {
+    let out: Vec<PrivacyFinding> = []
+    let urls: Vec<TextSpan> = []
+    for m in js_matches(p.url_credentials, line)? { urls.push(TextSpan { start: group_start(m, 1), end: whole_span(m).1 }) }
+    for found in spans_of(p.emails, line, 0)? {
+        if urls.any({ url => found.start >= url.start && found.start < url.end }) { continue }
+        let address = line[found.start..found.end].clone()
+        if mode is .Commit && is_exempt_email(address) { continue }
+        out.push(PrivacyFinding { flag: .Email, start: found.start, end: found.end })
+    }
+    out
+}
+
+/// Where the group `group` of `m` starts, which takes part in every match.
+priv fn group_start(m: JsMatch, group: u64) -> u64 {
+    (m.spans[group] ?? whole_span(m)).0
+}
+
+priv fn is_exempt_email(address: str) -> bool {
+    let at = address.find("@") ?? address.len()
+    let domain = address[at + 1..].clone()
+    address[..at] == "git" || js_lower(domain) == "openssh.com" || is_reserved_domain(domain)
+}
+
+priv fn ip_addresses(p: PrivacyPatterns, line: str) -> Vec<TextSpan> fails { PatternStopped } {
+    let out: Vec<TextSpan> = []
+    for found in spans_of(p.ipv4, line, 0)? {
+        if !is_exempt_ipv4(line[found.start..found.end]) { out.push(found) }
+    }
+    for found in ipv6_spans(line) {
+        let address = line[found.start..found.end].clone()
+        if !is_exempt_ipv6(js_lower(address)) { out.push(found) }
+    }
+    out
+}
+
+/// `ipv6Runs` of privacy-rules.ts: the whole runs of hexadecimal digits and colons in `text` that have
+/// the shape of an IPv6 address.
+priv fn ipv6_spans(text: str) -> Vec<TextSpan> {
+    let out: Vec<TextSpan> = []
+    let start: u64 = 0
+    for at in 0..text.len() + 1 {
+        if at < text.len() && (text.byte(at) == ':' || is_hex_digit(text.byte(at))) { continue }
+        if at > start && is_ipv6_shaped(text[start..at]) { out.push(TextSpan { start, end: at }) }
+        start = at + 1
+    }
+    out
+}
+
+priv fn is_hex_digit(b: u8) -> bool {
+    is_digit(b) || (lower_byte(b) >= 'a' && lower_byte(b) <= 'f')
+}
+
+priv fn is_ipv6_shaped(run: str) -> bool {
+    let groups = run.split(":")
+    (groups.len() == IPV6_COLONS + 1 || run.contains("::")) && has_digit(run) && groups.any({ group => group.len() == 3 || group.len() == 4 })
+}
+
+priv fn internal_hosts(p: PrivacyPatterns, line: str, mode: PrivacyMode) -> Vec<TextSpan> fails { PatternStopped } {
+    let out: Vec<TextSpan> = []
+    for found in spans_of(p.internal_hosts, line, 0)? {
+        if is_cluster_local(line[found.start..found.end]) { continue }
+        if mode is .Import || is_host_shaped(line, found) { out.push(found) }
+    }
+    out
+}
+
+/// `isHostShaped`: whether the name at `found` is a host and not a member of an object in code.
+priv fn is_host_shaped(line: str, found: TextSpan) -> bool {
+    let host = line[found.start..found.end].clone()
+    if host.split(".").len() >= MIN_HOST_LABELS || host.contains("-") || has_digit(host) { return true }
+    let before: view str = line[..found.start]
+    before.ends_with("@") || before.ends_with("//") || (line[found.end..].starts_with(":") && starts_with_digit(line[found.end + 1..]))
+}
+
+priv fn starts_with_digit(text: str) -> bool {
+    !text.is_empty() && is_digit(text.byte(0))
+}
+
+priv fn token_spans(p: PrivacyPatterns, line: str) -> Vec<TextSpan> fails { PatternStopped } {
+    let out: Vec<TextSpan> = []
+    for pattern in p.shaped { out.append_move(spans_of(pattern, line, 0)?) }
+    for mark in key_marks(line, .None) { out.push(TextSpan { start: mark.start, end: mark.end }) }
+    for found in spans_of(p.bearer, line, 1)? {
+        if is_bearer_value(line[found.start..found.end]) { out.push(found) }
+    }
+    out.append_move(url_passwords(p, line)?)
+    out.append_move(named_values(p, line)?)
+    out.append_move(assigned_values(p, line)?)
+    out.append_move(stated_values(p, line)?)
+    for found in spans_of(p.spaced, line, 2)? {
+        if is_key_like(p.values, line[found.start..found.end])? { out.push(found) }
+    }
+    out
+}
+
+/// `credentials`: the user and the password of each URL.
+priv fn url_passwords(p: PrivacyPatterns, line: str) -> Vec<TextSpan> fails { PatternStopped } {
+    let out: Vec<TextSpan> = []
+    for m in js_matches(p.url_credentials, line)? {
+        if is_placeholder(p.values, group_text(m, line, 3) ?? "")? || is_loopback_host(p.values, group_text(m, line, 4) ?? "")? { continue }
+        if m.spans[1] is .Some(span) { out.push(TextSpan { start: span.0, end: span.1 }) }
+    }
+    out
+}
+
+/// `named`: the value behind a name such as `DB_PASSWORD=`.
+priv fn named_values(p: PrivacyPatterns, line: str) -> Vec<TextSpan> fails { PatternStopped } {
+    let out: Vec<TextSpan> = []
+    for m in js_matches(p.named, line)? {
+        let .Some(span) = m.spans[2] else { continue }
+        let .Some(value) = without_trailer(line, span) else { continue }
+        if is_secret_value(p.values, line[value.start..value.end], group_text(m, line, 1) ?? "", line, value.start)? { out.push(value) }
+    }
+    out
+}
+
+/// `assigned`: the value behind a word such as `token:` in the middle of another.
+priv fn assigned_values(p: PrivacyPatterns, line: str) -> Vec<TextSpan> fails { PatternStopped } {
+    let out: Vec<TextSpan> = []
+    for m in js_matches(p.assigned, line)? {
+        let .Some(span) = m.spans[2] else { continue }
+        let .Some(value) = without_trailer(line, unquoted_start(line, span)) else { continue }
+        if utf16_len(line[value.start..value.end]) < MIN_ASSIGNED_UNITS { continue }
+        if !is_non_value(p.values, line[value.start..value.end], group_text(m, line, 1) ?? "", line, value.start)? { out.push(value) }
+    }
+    out
+}
+
+/// `/^["'`]?([^\s"'`,;]+)/`: the start of the word at `span` up to a quote, a comma or a semicolon,
+/// without a quote in front of it. Empty when there is nothing before that.
+priv fn unquoted_start(line: str, span: (u64, u64)) -> (u64, u64) {
+    let start = if is_quote(line.byte(span.0)) { span.0 + 1 } else { span.0 }
+    let end = start
+    while end < span.1 && !is_quote(line.byte(end)) && line.byte(end) != ',' && line.byte(end) != ';' { end += 1 }
+    (start, end)
+}
+
+priv fn is_quote(b: u8) -> bool {
+    b == '"' || b == '\'' || b == '`'
+}
+
+/// `stated`: the password behind "the password is".
+priv fn stated_values(p: PrivacyPatterns, line: str) -> Vec<TextSpan> fails { PatternStopped } {
+    let out: Vec<TextSpan> = []
+    for found in spans_of(p.stated, line, 1)? {
+        let .Some(value) = without_trailer(line, (found.start, found.end)) else { continue }
+        if is_stated_value(p.values, line[value.start..value.end])? { out.push(value) }
+    }
+    out
+}
+
+/// `trimmed`: the value at `span` without the signs at its end that belong to the sentence,
+/// `/[)\]}>:.?]+$/`, or nothing when no other sign is left.
+priv fn without_trailer(line: str, span: (u64, u64)) -> Option<TextSpan> {
+    let end = span.1
+    while end > span.0 && is_trailer(line.byte(end - 1)) { end -= 1 }
+    if end == span.0 { .None } else { .Some(TextSpan { start: span.0, end }) }
+}
+
+priv fn is_trailer(b: u8) -> bool {
+    match b {
+        ')' | ']' | '}' | '>' | ':' | '.' | '?' => true,
+        _ => false,
+    }
+}
+
+priv fn home_findings(p: PrivacyPatterns, line: str, mode: PrivacyMode) -> Vec<PrivacyFinding> fails { PatternStopped } {
+    let out: Vec<PrivacyFinding> = []
+    for pattern in p.unix_homes {
+        let path: u64 = 0
+        let seen: u64 = 0
+        for home in home_directories(pattern, line)? {
+            path = path_start(line, path, seen, home.start)
+            seen = home.start
+            if mode is .Import || is_home_directory(line, path, home.start) { out.push(home) }
+        }
+    }
+    out.append_move(home_directories(p.windows_home, line)?)
+    for pattern in p.encoded_homes {
+        for m in js_matches(pattern, line)? {
+            if is_exempt_home_user(group_text(m, line, 1) ?? "") { continue }
+            let (start, end) = whole_span(m)
+            out.push(PrivacyFinding { flag: .HomePath, start, end })
+        }
+    }
+    out
+}
+
+/// `homeMatches`: the directories of people that `pattern` finds, without the slash behind them.
+priv fn home_directories(pattern: JsPattern, line: str) -> Vec<PrivacyFinding> fails { PatternStopped } {
+    let out: Vec<PrivacyFinding> = []
+    for m in js_matches(pattern, line)? {
+        let .Some(user) = m.spans[1] else { continue }
+        if !is_exempt_home_user(line[user.0..user.1]) { out.push(PrivacyFinding { flag: .HomePath, start: whole_span(m).0, end: user.1, home: true }) }
+    }
+    out
+}
+
+/// Where the path starts that holds the byte `to`, when `path` is the answer for the byte `from`.
+priv fn path_start(line: str, path: u64, from: u64, to: u64) -> u64 {
+    let start = path
+    let at = from
+    while at < to {
+        let (c, width) = char_at(line, at)
+        at += width
+        if ends_a_path(c) { start = at }
+    }
+    start
+}
+
+/// `/[\s'"`()<>[\]{},;=|:]/`.
+priv fn ends_a_path(c: u32) -> bool {
+    match c {
+        '\'' | '"' | '`' | '(' | ')' | '<' | '>' | '[' | ']' | '{' | '}' | ',' | ';' | '=' | '|' | ':' => true,
+        _ => is_js_space(c),
+    }
+}
+
+/// `isHomeDirectory`: whether the path that starts at `path` is one of a file system, and not a
+/// relative one or that of a web page. The directory of the user starts at `start`.
+priv fn is_home_directory(line: str, path: u64, start: u64) -> bool {
+    if line.byte(path) != '/' && line.byte(path) != '\\' { return false }
+    !(ends_with_web_scheme(line[..path]) && names_a_host(line[path..start + 1]))
+}
+
+/// `/(?<![A-Za-z0-9+.-])https?:$/i`.
+priv fn ends_with_web_scheme(text: str) -> bool {
+    for scheme in ["https:", "http:"] {
+        if text.len() < scheme.len() { continue }
+        let start = text.len() - scheme.len()
+        let same = true
+        for i in 0..scheme.len() { same = same && lower_byte(text.byte(start + i)) == scheme.byte(i) }
+        if same && (start == 0 || !is_scheme_byte(text.byte(start - 1))) { return true }
+    }
+    false
+}
+
+/// `/^\/\/[^/\s]+\//`: whether `path` starts with a host.
+priv fn names_a_host(path: str) -> bool {
+    if !path.starts_with("//") { return false }
+    let host: view str = path[2..]
+    let end = host.find("/") ?? 0
+    end > 0 && !has_js_space(host[..end])
+}
+
+priv fn phone_spans(p: PrivacyPatterns, line: str) -> Vec<TextSpan> fails { PatternStopped } {
+    let out: Vec<TextSpan> = []
+    for found in spans_of(p.phone, line, 0)? {
+        let .Some(number) = phone_number(p, line, found)? else { continue }
+        if digit_count(line[number.start..number.end]) >= MIN_PHONE_DIGITS { out.push(number) }
+    }
+    out
+}
+
+/// As many groups of the number at `found` as a phone number can have.
+priv fn phone_number(p: PrivacyPatterns, line: str, found: TextSpan) -> Option<TextSpan> fails { PatternStopped } {
+    let text: view str = line[found.start..found.end]
+    if digit_count(text) <= MAX_PHONE_DIGITS { return .Some(found) }
+    for pattern in p.shorter_phones {
+        let .Some(m) = js_match(pattern, text, 0)? else { continue }
+        let length = whole_span(m).1
+        if digit_count(text[..length]) <= MAX_PHONE_DIGITS { return .Some(TextSpan { start: found.start, end: found.start + length }) }
+    }
+    .None
+}
+
+priv fn digit_count(text: str) -> u64 {
+    let count: u64 = 0
+    for i in 0..text.len() { if is_digit(text.byte(i)) { count += 1 } }
+    count
+}

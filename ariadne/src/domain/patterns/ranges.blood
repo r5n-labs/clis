@@ -1,0 +1,76 @@
+namespace ariadne
+
+priv const LAST_UNIT: u32 = 0xFFFF
+priv const LAST_CODE_POINT: u32 = 0x10FFFF
+priv const ASCII_LIMIT: u32 = 0x80
+priv const LETTERS: u64 = 26
+priv const DIGIT_RANGES: [u32; 2] = ['0', '9']
+priv const WORD_RANGES: [u32; 8] = ['0', '9', 'A', 'Z', '_', '_', 'a', 'z']
+priv const LINE_END_RANGES: [u32; 6] = [0xA, 0xA, 0xD, 0xD, 0x2028, 0x2029]
+
+/// `ranges`, first and last in turn, in order and without overlaps or neighbours.
+priv fn merged_ranges(ranges: [u32]) -> Vec<u32> {
+    let pairs: Vec<(u32, u32)> = []
+    for i in 0..ranges.len / 2 { pairs.push((ranges[2 * i], ranges[2 * i + 1])) }
+    pairs.sort_by { a, b => a.0.cmp(b.0) }
+    let out: Vec<u32> = []
+    for pair in pairs {
+        let end = out.len()
+        if end > 0 && pair.0 <= out[end - 1] + 1 {
+            out[end - 1] = std.num.max(out[end - 1], pair.1)
+        } else {
+            out.push(pair.0)
+            out.push(pair.1)
+        }
+    }
+    out
+}
+
+/// What `ranges` leave out of 0 to `last`.
+priv fn other_ranges(ranges: [u32], last: u32) -> Vec<u32> {
+    let out: Vec<u32> = []
+    let next: u32 = 0
+    for i in 0..ranges.len / 2 {
+        if ranges[2 * i] > next {
+            out.push(next)
+            out.push(ranges[2 * i] - 1)
+        }
+        next = ranges[2 * i + 1] + 1
+    }
+    if next <= last {
+        out.push(next)
+        out.push(last)
+    }
+    out
+}
+
+/// `ranges` with every UTF-16 unit that the flag `i` takes for one of theirs. JavaScript compares the
+/// capitals of two units, unless the capital is no single unit or an ASCII letter for a unit outside
+/// ASCII.
+priv fn case_closed(ranges: [u32]) -> Vec<u32> {
+    let closed = ranges.to_vec()
+    if ranges.len == 0 || ranges[ranges.len - 1] < ASCII_LIMIT {
+        for i in 0..LETTERS {
+            let c: u32 = 'A' + i.to_u32()
+            let small: u32 = 'a' + i.to_u32()
+            if in_ranges(ranges, c) != in_ranges(ranges, small) { closed.append_copy([c, c, small, small]) }
+        }
+        return merged_ranges(closed)
+    }
+    each_compared_unit { c, capital => if in_ranges(ranges, c) { closed.append_copy([capital, capital]) } }
+    let capitals = merged_ranges(closed)
+    each_compared_unit { c, capital => if in_ranges(capitals, capital) { closed.append_copy([c, c]) } }
+    merged_ranges(closed)
+}
+
+/// Calls `visit` with each unit that the flag `i` compares by another one, and with that one.
+priv fn each_compared_unit(visit: (u32, u32) -> ()) {
+    for run in UPPER_RUNS {
+        let c = run.0
+        while c <= run.1 && c <= LAST_UNIT {
+            let capital = (c.to_i64() + run.3).to_u32()
+            if capital <= LAST_UNIT && (c < ASCII_LIMIT || capital >= ASCII_LIMIT) { visit(c, capital) }
+            c += run.2
+        }
+    }
+}

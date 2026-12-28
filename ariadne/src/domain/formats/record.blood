@@ -1,0 +1,254 @@
+namespace ariadne
+
+/// Why a task is blocked whose attempts are spent.
+priv const BUDGET_EXHAUSTED: str = "attempt budget exhausted"
+
+/// The hashes of what a task may not change while it is active.
+@derive(std.Eq, std.Show)
+priv struct FrozenHashes {
+    contract_hash: str
+    gates_hash: Option<str>
+    lock_hashes: Map<str, str>
+    stage_test_hashes: Map<str, str>
+}
+
+/// The record of a new task.
+priv fn new_record(id: str, at: str) -> TaskRecord {
+    TaskRecord {
+        id: id.clone(), status: .Draft, stage: 0, base: .None, contract_hash: .None, gates_hash: .None, lock_hashes: Map.new(), stage_test_hashes: Map.new(), attempts: 0, approvals: [],
+        evidence: [], last_failure: .None, notes: [], knowledge_used: [], journal_stats: .None, question: .None, history: [HistoryEvent { at: at.clone(), type_: .Created }], signatures: .None,
+    }
+}
+
+/// `isUntouched`: whether nothing has happened to `record` since it was made.
+priv fn is_untouched(record: TaskRecord) -> bool {
+    let at = if record.history.is_empty() { "" } else { record.history[0].at.clone() }
+    record == new_record(record.id, at)
+}
+
+priv fn mark_ready(record: TaskRecord, at: str) -> TaskRecord fails { clikit.Fault } {
+    require_status(record, [.Draft], "mark ready")?
+    let out = record.clone()
+    out.history.push(HistoryEvent { at: at.clone(), type_: .Ready })
+    out.status = .Ready
+    out
+}
+
+/// `start`: the task begins at the commit `base`.
+priv fn start_record(record: TaskRecord, base: str, frozen: FrozenHashes, at: str) -> TaskRecord fails { clikit.Fault } {
+    require_status(record, [.Ready], "start")?
+    let out = with_frozen(record, frozen)
+    out.attempts = 0
+    out.base = .Some(base.clone())
+    out.history.push(HistoryEvent { at: at.clone(), type_: .Started, detail: .Some(base.clone()) })
+    out.stage = 0
+    out.status = .Active
+    out
+}
+
+/// `recordStageSuccess`: the stage passed with `evidence`. Every text of the evidence goes through
+/// `redact` before it is kept, `without_local_ids` at least; so it is below.
+priv fn record_stage_success(record: TaskRecord, evidence: StageEvidence, stage_count: u64, next_stage_test_hashes: Map<str, str>, redact: str -> str fails E) -> TaskRecord fails { clikit.Fault, E } {
+    require_status(record, [.Active], "record a passed stage for")?
+    if record.stage >= stage_count { fail clikit.fault("Error", "Stage ${record.stage} of task \"${record.id}\" is outside a pack of $stage_count stages", "") }
+    let finished = record.stage + 1 >= stage_count
+    let kept = evidence.clone()
+    kept.gates = committed_text(evidence.gates, redact)?
+    let out = record.clone()
+    out.evidence.push(kept)
+    out.history.push(HistoryEvent { at: evidence.at.clone(), type_: if finished { .Done } else { .Advanced }, stage: .Some(evidence.stage.clone()) })
+    out.last_failure = .None
+    out.stage_test_hashes = next_stage_test_hashes.clone()
+    if finished { out.status = .Done } else { out.stage += 1 }
+    out
+}
+
+/// `recordFailure`: the stage failed. The last attempt of `budget` blocks the task.
+priv fn record_failure(record: TaskRecord, attempt: FailedAttempt, budget: u64, redact: str -> str fails E) -> TaskRecord fails { clikit.Fault, E } {
+    require_status(record, [.Active], "record a failed attempt for")?
+    if budget == 0 { fail clikit.fault("Error", "Attempt budget must be a positive integer: $budget", "") }
+    let out = record.clone()
+    out.attempts += 1
+    let failing: Vec<str> = []
+    for gate in attempt.gates {
+        if !gate.ok { failing.push(name_of(GATE_KINDS, gate.gate)) }
+    }
+    let gates = if failing.is_empty() { "no failing gate recorded" } else { std.text.join(failing, ", ") }
+    out.history.push(HistoryEvent { at: attempt.at.clone(), type_: .Failed, stage: .Some(attempt.stage.clone()), detail: .Some("attempt ${out.attempts} of $budget: $gates") })
+    out.last_failure = .Some(committed_attempt(attempt, redact)?)
+    if out.attempts >= budget {
+        out.history.push(HistoryEvent { at: attempt.at.clone(), type_: .Blocked, stage: .Some(attempt.stage.clone()), detail: .Some(BUDGET_EXHAUSTED) })
+        out.question = .Some(BUDGET_EXHAUSTED)
+        out.status = .Blocked
+    }
+    out
+}
+
+/// `recordWaiting`: the stage waits for a person, which costs no attempt.
+priv fn record_waiting(record: TaskRecord, attempt: FailedAttempt, redact: str -> str fails E) -> TaskRecord fails { clikit.Fault, E } {
+    require_status(record, [.Active], "record a waiting stage for")?
+    let out = record.clone()
+    out.last_failure = .Some(committed_attempt(attempt, redact)?)
+    out
+}
+
+priv fn committed_attempt(attempt: FailedAttempt, redact: str -> str fails E) -> FailedAttempt fails E {
+    let out = attempt.clone()
+    out.gates = committed_text(attempt.gates, redact)?
+    out
+}
+
+/// `committedText`: `gates` with every text that a command or a gate gave changed by `redact`.
+priv fn committed_text(gates: [GateResult], redact: str -> str fails E) -> Vec<GateResult> fails E {
+    let out: Vec<GateResult> = []
+    for gate in gates {
+        let kept = gate.clone()
+        for i in 0..kept.checks.len() { kept.checks[i].outcome.output_tail = redact(gate.checks[i].outcome.output_tail)? }
+        for i in 0..kept.details.len() { kept.details[i] = redact(gate.details[i])? }
+        kept.summary = redact(gate.summary)?
+        out.push(kept)
+    }
+    out
+}
+
+/// `block`: the task waits for the answer of a person to `reason`. `by` names who blocked it when that was
+/// not the agent itself.
+priv fn block_record(record: TaskRecord, reason: str, at: str, by: Option<str>, redact: str -> str fails E) -> TaskRecord fails { clikit.Fault, E } {
+    require_status(record, [.Active], "block")?
+    let asked = require_text(reason, "Blocking a task needs a question for a person", "Run '${block_command(record.id)}'")?
+    let question = redact(asked)?
+    let out = record.clone()
+    out.history.push(HistoryEvent { at: at.clone(), type_: .Blocked, detail: .Some(question.clone()), by: by.clone() })
+    out.question = .Some(question)
+    out.status = .Blocked
+    out
+}
+
+/// Whether `ari run` set the last block of `record`.
+priv fn blocked_by_run(record: TaskRecord) -> bool {
+    for back in 1..record.history.len() + 1 {
+        let event = record.history[record.history.len() - back].clone()
+        if event.type_ is .Blocked { return event.by == .Some(RUN_BLOCK_AUTHOR) }
+    }
+    false
+}
+
+/// `changesAfterDone`: the amendments of a task that is done which came after its end.
+priv fn changes_after_done(record: TaskRecord) -> Vec<HistoryEvent> {
+    if record.status != .Done { return [] }
+    let out: Vec<HistoryEvent> = []
+    for back in 1..record.history.len() + 1 {
+        let event = record.history[record.history.len() - back].clone()
+        if event.type_ is .Done {
+            out.reverse()
+            return out
+        }
+        if event.type_ is .Amended { out.push(event) }
+    }
+    []
+}
+
+/// `resolve`: a person answered a blocked task. The answer becomes a note, which counts as promoted unless
+/// `ari run` asked.
+priv fn resolve_record(record: TaskRecord, answer: str, at: str) -> TaskRecord fails { clikit.Fault } {
+    require_status(record, [.Blocked], "resolve")?
+    let text = require_text(answer, "Resolving a task needs an answer", "Pass --answer <text>")?
+    let out = record.clone()
+    out.attempts = 0
+    out.history.push(HistoryEvent { at: at.clone(), type_: .Resolved, detail: .Some(text.clone()) })
+    out.notes.push(Note { at: at.clone(), text, promoted: !blocked_by_run(record) })
+    out.question = .None
+    out.status = .Active
+    out
+}
+
+/// `approve`: a person approved a stage.
+priv fn approve_record(record: TaskRecord, approved: ApprovedStage, at: str) -> TaskRecord fails { clikit.Fault } {
+    require_status(record, [.Active], "approve")?
+    let by = require_text(approved.by, "An approval needs the approver's name", "Set git user.name so the approval records who gave it")?
+    let out = record.clone()
+    out.approvals.push(Approval { stage: approved.stage.clone(), at: at.clone(), by: by.clone(), state: approved.state.clone() })
+    out.history.push(HistoryEvent { at: at.clone(), type_: .Approved, stage: .Some(approved.stage.clone()), by: .Some(by) })
+    out
+}
+
+priv fn add_note(record: TaskRecord, text: str, at: str, by: Option<NoteAuthor>) -> TaskRecord fails { clikit.Fault } {
+    let note = require_text(text, "A note needs text", "Pass the note text as an argument")?
+    let out = record.clone()
+    out.notes.push(Note { at: at.clone(), text: note, promoted: false, by })
+    out
+}
+
+/// `withKnowledgeUsed`: `ids` count as used by the task, each once and in order.
+priv fn with_knowledge_used(record: TaskRecord, ids: [str]) -> TaskRecord {
+    let out = record.clone()
+    let used: Vec<str> = []
+    for id in record.knowledge_used { if !used.contains(id) { used.push(id.clone()) } }
+    for id in ids { if !used.contains(id) { used.push(id.clone()) } }
+    used.sort_by { a, b => utf16_cmp(a, b) }
+    out.knowledge_used = used
+    out
+}
+
+/// `markNotesPromoted`: the notes at `indices` have become knowledge.
+priv fn mark_notes_promoted(record: TaskRecord, indices: [u64]) -> TaskRecord fails { clikit.Fault } {
+    let hint = "Run 'ari memory --sleep' to list the unpromoted notes of \"${record.id}\""
+    for index in indices {
+        if index >= record.notes.len() { fail clikit.fault("Exit", "Task \"${record.id}\" has no note $index", hint) }
+        if record.notes[index].promoted { fail clikit.fault("Exit", "Note $index of task \"${record.id}\" is already promoted", hint) }
+    }
+    with_promoted(record, indices, true)
+}
+
+priv fn unmark_notes_promoted(record: TaskRecord, indices: [u64]) -> TaskRecord {
+    with_promoted(record, indices, false)
+}
+
+priv fn with_promoted(record: TaskRecord, indices: [u64], promoted: bool) -> TaskRecord {
+    let out = record.clone()
+    for index in indices {
+        if index < out.notes.len() { out.notes[index].promoted = promoted }
+    }
+    out
+}
+
+/// `withSignature`: `entry` among the signatures of the record, which stand in the order of their times.
+priv fn with_signature(record: TaskRecord, entry: SignatureEntry) -> TaskRecord {
+    let out = record.clone()
+    let signatures: Vec<SignatureEntry> = if record.signatures is .Some(own) { own.clone() } else { [] }
+    signatures.push(entry.clone())
+    signatures.sort_by { a, b => utf16_cmp(a.at, b.at) }
+    out.signatures = .Some(signatures)
+    out
+}
+
+priv fn with_frozen(record: TaskRecord, frozen: FrozenHashes) -> TaskRecord {
+    let out = record.clone()
+    out.contract_hash = .Some(frozen.contract_hash.clone())
+    out.gates_hash = frozen.gates_hash.clone()
+    out.lock_hashes = frozen.lock_hashes.clone()
+    out.stage_test_hashes = frozen.stage_test_hashes.clone()
+    out
+}
+
+priv fn require_status(record: TaskRecord, allowed: [TaskStatus], action: str) -> () fails { clikit.Fault } {
+    if allowed.any({ status => status == record.status }) { return }
+    let names: Vec<str> = []
+    for status in allowed { names.push(name_of(TASK_STATUSES, status)) }
+    let id = record.id.clone()
+    let hint = match record.status {
+        .Active => "Run 'ari done' to finish the current stage",
+        .Blocked => "A person answers it with '${answer_command(id, "<text>")}'",
+        .Done => "Done tasks are final; create a follow-up with 'ari task --new \"<title>\"'",
+        .Draft => "Complete the contract, then run '${start_command(id)}'",
+        .Ready => "Run '${start_command(id)}'",
+    }
+    fail clikit.fault("Exit", "Cannot $action task \"$id\": it is ${name_of(TASK_STATUSES, record.status)}, not ${std.text.join(names, " or ")}", hint)
+}
+
+/// `text` without the white space at its ends, or the failure `message`.
+priv fn require_text(text: str, message: str, hint: str) -> str fails { clikit.Fault } {
+    let trimmed = js_trimmed(text)
+    if trimmed.is_empty() { fail clikit.fault("Exit", message, hint) }
+    trimmed
+}

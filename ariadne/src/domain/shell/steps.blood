@@ -1,0 +1,221 @@
+namespace ariadne
+
+/// Programs that write to each word that is no option: what they do to it, and the options that take the
+/// next word as their value, without their hyphens.
+priv const OPERAND_WRITERS: [(str, WriteKind, str); 6] = [
+    ("mkdir", .Directory, "m mode"), ("rm", .Removed, ""), ("rmdir", .Removed, ""), ("tee", .File, ""), ("touch", .File, "A d r t date reference"), ("truncate", .File, "r s reference size"),
+]
+/// The separators behind which a command runs in the directory that the one in front of it left.
+priv const SEQUENTIAL_SEPARATORS: [str; 4] = ["", "&&", ";", "\n"]
+priv const DD_OUTPUT: str = "of="
+priv const PERL_VALUED: str = "e E"
+priv const RESTORE_VALUED: str = "s source pathspec-from-file"
+priv const DESCRIPTOR_DIRECTORIES: [str; 3] = ["/dev/fd/", "/proc/self/fd/", "/proc/thread-self/fd/"]
+
+/// What a command does at a path. For a directory it may write any file below it, and what it removes
+/// may be a directory with all that it holds.
+@derive(Copy, std.Eq, std.Show)
+priv enum WriteKind {
+    Directory,
+    File,
+    Removed,
+}
+
+/// `WriteTarget` of write-policy.ts: an absolute path and what happens there.
+@derive(std.Eq, std.Show)
+priv struct WriteTarget {
+    kind: WriteKind
+    path: str
+}
+
+/// `ShellStep` of shell-writes.ts: what one command writes. `resolved` says that these are all its
+/// targets, `hidden_output` that ari cannot tell where one of its redirections leads.
+@derive(std.Eq, std.Show)
+priv struct ShellStep {
+    targets: Vec<WriteTarget> = []
+    resolved: bool = false
+    hidden_output: bool = false
+}
+
+/// The steps of a command line, one for each command, the directory in which each command runs, or none
+/// when it is not known, and the directory in which the commands `cd` at the start end.
+priv struct ShellSteps {
+    directory: str
+    bases: Vec<Option<str>>
+    steps: Vec<ShellStep>
+}
+
+/// The words of a command that name what it writes.
+priv struct ShellWrites {
+    removed: Vec<str> = []
+    written: Vec<str> = []
+    created: Vec<str> = []
+}
+
+/// `shellSteps`: what `commands`, which start in `cwd`, write.
+priv fn shell_steps(mut known: KnownPlaces, commands: [ShellCommand], cwd: str) -> ShellSteps needs { std.sys.Fs, Interrupts } fails { clikit.Fault } {
+    let (bases, directory) = shell_bases(commands, cwd)?
+    let steps: Vec<ShellStep> = []
+    for i in 0..commands.len {
+        stop_if_interrupted()?
+        steps.push(shell_step(mut known, commands[i], bases[i]))
+    }
+    ShellSteps { directory, bases, steps }
+}
+
+/// The directory in which each of `commands` runs, or none when it is not known, and the one in which the
+/// commands `cd` at the start end. Only these are followed, and only when nothing can skip them.
+priv fn shell_bases(commands: [ShellCommand], cwd: str) -> (Vec<Option<str>>, str) needs { Interrupts } fails { clikit.Fault } {
+    let out: Vec<Option<str>> = []
+    let base: Option<str> = .Some(cwd.clone())
+    let directory = cwd.clone()
+    let leading = true
+    for i in 0..commands.len {
+        stop_if_interrupted()?
+        out.push(base.clone())
+        if !is_shell_directory_command(commands[i]) {
+            leading = false
+            continue
+        }
+        let words = shell_simple_words(commands[i])
+        let after: str = if i + 1 < commands.len { commands[i + 1].before.clone() } else { "" }
+        leading = leading && words[0] == "cd" && commands[i].literal && words.len() == 2 && !is_shell_option(words[1])
+        leading = leading && shell_among(SEQUENTIAL_SEPARATORS, commands[i].before) && shell_among(SEQUENTIAL_SEPARATORS, after)
+        if leading { directory = resolve_path(directory, words[1]) }
+        base = if leading { .Some(directory.clone()) } else { .None }
+    }
+    (out, directory)
+}
+
+/// `shellStep`: what `command`, which runs in `base`, writes.
+priv fn shell_step(mut known: KnownPlaces, command: ShellCommand, base: Option<str>) -> ShellStep needs { std.sys.Fs } {
+    if !command.literal { return ShellStep { hidden_output: !command.outputs.is_empty() } }
+    let words = shell_simple_words(command)
+    let name: str = words.get_cloned(0) ?? ""
+    let args: Vec<str> = if words.is_empty() { [] } else { words[1..].to_vec() }
+    let out = ShellStep {}
+    out.hidden_output = !out.add_targets(base, .File, command.outputs)
+    let from = base.clone()
+    let call: Option<ShellGitCall> = if name == "git" { shell_git_call(args) } else { .None }
+    if call is .Some(own) { from = git_base(mut known, command, own, base) }
+    let found = if call is .Some(own) { git_writes(own.subcommand, own.args, from) } else { command_writes(name, args, base) }
+    let .Some(writes) = found else { return out }
+    let written = out.add_targets(from, .File, writes.written)
+    let created = out.add_targets(from, .Directory, writes.created)
+    let removed = out.add_targets(from, .Removed, writes.removed)
+    out.resolved = !out.hidden_output && written && created && removed
+    out
+}
+
+/// The directory for the paths of `call`, which `command` makes in `base`.
+priv fn git_base(mut known: KnownPlaces, command: ShellCommand, call: ShellGitCall, base: Option<str>) -> Option<str> needs { std.sys.Fs } {
+    let .Some(start) = base else { return .None }
+    let moved = start.clone()
+    for directory in call.directories { moved = resolve_path(moved, directory) }
+    if shell_git_tree(command, call).work_tree is .Some(work_tree) { return .Some(pathspec_base(mut known, moved, work_tree)) }
+    .Some(moved)
+}
+
+/// `pathspecBase`: where git, which runs in `directory`, looks for the paths of its arguments when
+/// `work_tree` is its working tree: at the top of that, unless it runs below it.
+priv fn pathspec_base(mut known: KnownPlaces, directory: str, work_tree: str) -> str needs { std.sys.Fs } {
+    let top = resolve_path(directory, work_tree)
+    if inside(known_place(mut known, top), known_place(mut known, directory)).is_none() { top } else { directory.clone() }
+}
+
+/// Adds what `paths` name in `base`. A stream of the command itself is no target. False when ari cannot
+/// tell where one of them leads.
+priv fn ShellStep.add_targets(mut s: ShellStep, base: Option<str>, kind: WriteKind, paths: [str]) -> bool needs { std.sys.Fs } {
+    let known = true
+    for path in paths {
+        if base.is_none() && !path.starts_with("/") {
+            known = false
+            continue
+        }
+        let target = resolve_path(base ?? "/", path)
+        if shell_descriptor(target) is .Some(number) {
+            known = known && (number == "1" || number == "2")
+            continue
+        }
+        let existing = !(kind is .Removed) && is_directory_at(target)
+        if existing && kind is .Directory { continue }
+        s.targets.push(WriteTarget { kind: if existing { .Directory } else { kind }, path: target })
+    }
+    known
+}
+
+/// The number of the open file of the command itself for which `path` stands: `/dev/stderr` is `2`.
+priv fn shell_descriptor(path: str) -> Option<str> {
+    for (name, number) in [("/dev/stdin", "0"), ("/dev/stdout", "1"), ("/dev/stderr", "2")] { if path == name { return .Some(number.clone()) } }
+    for directory in DESCRIPTOR_DIRECTORIES {
+        if path.starts_with(directory) && path.len() > directory.len() && shell_digits_end(path, directory.len()) == path.len() { return .Some(path[directory.len()..].clone()) }
+    }
+    .None
+}
+
+/// `commandWrites`: the words of `args` that name what the program `name` writes, or none when ari does
+/// not know that.
+priv fn command_writes(name: str, args: [str], base: Option<str>) -> Option<ShellWrites> needs { std.sys.Fs } {
+    if operand_writer(name) is .Some(found) {
+        let (kind, valued) = found
+        let words = shell_operands(args, valued)
+        return .Some(match kind {
+            .Directory => ShellWrites { created: words },
+            .File => ShellWrites { written: words },
+            .Removed => ShellWrites { removed: words },
+        })
+    }
+    match name {
+        "dd" => {
+            let written: Vec<str> = []
+            for arg in args { if arg.starts_with(DD_OUTPUT) { written.push(arg[DD_OUTPUT.len()..].clone()) } }
+            .Some(ShellWrites { written })
+        },
+        "cp" | "ln" | "mv" => transfer_writes(name, args, base),
+        "sed" => .Some(ShellWrites { written: shell_in_place_files(args, SED_VALUED, args.any({ arg => is_sed_script_option(arg) })) ?? [] }),
+        "perl" => {
+            let scripted = args.any({ arg => holds_shell_flag(arg, 'e', false) || holds_shell_flag(arg, 'E', false) })
+            let .Some(written) = shell_in_place_files(args, PERL_VALUED, scripted) else { return .None }
+            .Some(ShellWrites { written })
+        },
+        _ => if shell_among(SHELL_READERS, name) { .Some(ShellWrites {}) } else { .None },
+    }
+}
+
+/// What the program `name` does to its words, and its options that take a value.
+priv fn operand_writer(name: str) -> Option<(WriteKind, str)> {
+    for (own, kind, valued) in OPERAND_WRITERS { if own == name { return .Some((kind, valued.clone())) } }
+    .None
+}
+
+/// `gitWrites`: the same for a command of git.
+priv fn git_writes(subcommand: str, args: [str], base: Option<str>) -> Option<ShellWrites> needs { std.sys.Fs } {
+    match subcommand {
+        "checkout" => {
+            let .Some(end) = args.find_index({ arg => arg == SHELL_END_OF_OPTIONS }) else { return .None }
+            .Some(ShellWrites { removed: args[end + 1..].to_vec() })
+        },
+        "restore" => {
+            let unstages = args.any({ arg => arg.starts_with("--staged") || holds_letter_flag(arg, 'S') }) && !args.any({ arg => arg.starts_with("--worktree") || holds_letter_flag(arg, 'W') })
+            .Some(if unstages { ShellWrites {} } else { ShellWrites { removed: shell_operands(args, RESTORE_VALUED) } })
+        },
+        "rm" | "mv" => command_writes(subcommand, args, base),
+        _ => if shell_among(SHELL_GIT_READERS, subcommand) { .Some(ShellWrites {}) } else { .None },
+    }
+}
+
+/// `transferWrites`: the same for `cp`, `ln` and `mv`. Without a `base` ari cannot tell where a relative
+/// path leads, whether it is a directory or not.
+priv fn transfer_writes(name: str, args: [str], base: Option<str>) -> Option<ShellWrites> needs { std.sys.Fs } {
+    if args.any({ arg => names_target_directory(arg, false) }) { return .None }
+    let sources = shell_operands(args, TRANSFER_VALUED)
+    let into: str = if sources.len() < 2 { "." } else { sources.try_pop() ?? "." }
+    let out = ShellWrites { removed: if name == "mv" { sources.clone() } else { [] } }
+    let unknown = base.is_none() && !into.starts_with("/")
+    if unknown || into.ends_with("/") || is_directory_at(resolve_path(base ?? "/", into)) {
+        for source in sources { out.written.push(join_path(into, base_name(source, ""))) }
+    } else {
+        out.written.push(into)
+    }
+    .Some(out)
+}

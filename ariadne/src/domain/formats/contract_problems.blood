@@ -1,0 +1,120 @@
+namespace ariadne
+
+/// The pack whose tasks need no criteria.
+priv const CRITERIA_EXEMPT_PACK: str = "spike"
+
+/// `contractProblems`: all that keeps the contract `c` from being ready.
+priv fn contract_problems(c: Contract, packs: [Pack]) -> Vec<str> {
+    let criteria = all_criteria_problems(c)
+    let out: Vec<str> = []
+    if is_js_blank(c.title) { out.push("title must not be empty") }
+    out.append_move(pack_problems(c, packs, !criteria.is_empty()))
+    if c.scope.is_empty() { out.push("scope must list at least one glob") }
+    out.append_move(field_glob_problems("scope", c.scope))
+    out.append_move(field_glob_problems("lock", c.lock))
+    out.append_move(dependency_problems(c))
+    out.append_move(label_problems(labels_of(c)))
+    out.append_move(move criteria)
+    out.append_move(command_problems(c))
+    out
+}
+
+/// `amendableProblems`: the same for the parts that a done task may still change.
+priv fn amendable_problems(c: Contract, packs: [Pack]) -> Vec<str> {
+    let criteria = all_criteria_problems(c)
+    let out = pack_problems(c, packs, !criteria.is_empty())
+    out.append_move(move criteria)
+    out.append_move(command_problems(c))
+    out
+}
+
+/// `criteriaProblems`: criteria without a check, and checks that the contract does not have.
+priv fn criteria_problems(c: Contract) -> Vec<str> {
+    let out: Vec<str> = []
+    for one in c.criteria {
+        if one.checks.is_empty() { out.push("criterion ${one.id} must name at least one check") }
+        for name in one.checks {
+            if !c.checks.any({ check => check.name == name }) { out.push("criterion ${one.id} names unknown check \"$name\"") }
+        }
+    }
+    out
+}
+
+priv fn all_criteria_problems(c: Contract) -> Vec<str> {
+    let out: Vec<str> = []
+    if c.pack != CRITERIA_EXEMPT_PACK && c.criteria.is_empty() { out.push("criteria must list at least one criterion for pack \"${c.pack}\"") }
+    for i in 0..c.criteria.len() {
+        let one = c.criteria[i].clone()
+        if is_js_blank(one.id) {
+            out.push("criteria[$i] must have an id")
+            continue
+        }
+        if c.criteria[..i].any({ other => other.id == one.id }) { out.push("criterion id \"${one.id}\" is used more than once") }
+        if is_js_blank(one.text) { out.push("criterion ${one.id} must have text") }
+    }
+    out.append_move(criteria_problems(c))
+    out
+}
+
+/// Whether the pack exists and the contract has the checks that its gates run. While the criteria are
+/// not complete, the selections that depend on them are left out.
+priv fn pack_problems(c: Contract, packs: [Pack], incomplete_criteria: bool) -> Vec<str> {
+    let .Some(at) = packs.find_index({ pack => pack.name == c.pack }) else {
+        let names: Vec<str> = []
+        for pack in packs { names.push(pack.name.clone()) }
+        return ["pack \"${c.pack}\" is not a built-in or project pack (available: ${std.text.join(names, ", ")})"]
+    }
+    let selections: Vec<CheckSelection> = []
+    for stage in packs[at].stages {
+        for gate in stage.gates {
+            let selection: Option<CheckSelection> = match gate {
+                .Regression => .Some(.ExpectRegression),
+                .Checks { select, .. } => .Some(select),
+                _ => .None,
+            }
+            if selection is .Some(select) && !selections.any({ one => one == select }) { selections.push(select) }
+        }
+    }
+    let out: Vec<str> = []
+    for select in selections {
+        if incomplete_criteria && (select is .All || select is .Criteria) { continue }
+        if select_checks(c, select).is_empty() { out.push("pack \"${c.pack}\" needs at least one ${selection_need(select)}") }
+    }
+    out
+}
+
+priv fn selection_need(select: CheckSelection) -> str {
+    match select {
+        .All => "check",
+        .Criteria => "check bound to a criterion",
+        .ExpectPass => "check with expect: pass",
+        .ExpectFail => "check with expect: fail",
+        .ExpectRegression => "check with expect: regression",
+    }
+}
+
+priv fn field_glob_problems(name: str, globs: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for glob in globs {
+        if written_file_glob_problem(glob) is .Some(problem) { out.push("$name glob ${shown_glob(glob)} $problem") }
+    }
+    out
+}
+
+priv fn dependency_problems(c: Contract) -> Vec<str> {
+    let out: Vec<str> = []
+    for dependency in c.depends {
+        if is_js_blank(dependency) { out.push("depends must not contain an empty task id") }
+        else if dependency == c.id { out.push("depends must not name the task itself (\"${c.id}\")") }
+    }
+    out
+}
+
+priv fn command_problems(c: Contract) -> Vec<str> {
+    let out: Vec<str> = []
+    for check in c.checks {
+        if is_js_blank(check.run) { out.push("check ${check.name} must have a run command") }
+    }
+    if c.invariants.any({ command => is_js_blank(command) }) { out.push("invariants must not contain an empty command") }
+    out
+}

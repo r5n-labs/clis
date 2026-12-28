@@ -1,0 +1,52 @@
+namespace ariadne
+
+test "verify: a command after which git reads the checkout no more ends the commands of the run" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-unreadable")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            let w = new_world(std.path.join(dir, "broken"))?
+            finished_one(mut w, WorldContract { run: "echo '[' >.git/config", invariants: ["touch later.txt"] })?
+            check_out_world(w)?
+            let start = checkout_state(w.root)?
+            assert checkout_change(w.root, start)?.is_none()
+            provide { Interrupts.Until(0) } { assert refused(try checkout_change(w.root, start)).tag == LATE_TAG }
+            let report = verify(w.root, .All)?
+            assert report.failed == ["one"]
+            let details: Vec<str> = []
+            for gate in report.tasks[0].gates { details.append_move(gate.details.clone()) }
+            assert details.len() == 2
+            assert details[0].starts_with("works changed the checkout (git can no longer read it: ") && details[0].ends_with("); verify ran no command after it")
+            assert details[1] == "invariants[0] did not run because works of one changed the checkout"
+            assert !exists_at(join_path(w.root, "later.txt"))
+        }
+    }
+}
+
+test "verify: a task that only Blood cannot read stops the run and is not called invalid" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-unread")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = canonical_path(t.path())
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            let w = new_world(std.path.join(dir, "record"))?
+            finished_one(mut w, WorldContract { run: "true" })?
+            check_out_world(w)?
+            assert verify(w.root, .All)?.failed.is_empty()
+            let record = world_file(w, ".ari/tasks/one.json")?
+            let place = join_path(w.root, ".ari/tasks/one.json")
+            put(place, record.replace("\"attempts\": 0", "\"attempts\": 1e300"))?
+            assert refused(try verify(w.root, .All)).message.contains("ari counts up to")
+            put(place, record.replace("\"attempts\": 0", "\"attempts\": -1"))?
+            assert verify(w.root, .All)?.tasks[0].status == INVALID_STATUS
+
+            let other = new_world(std.path.join(dir, "glob"))?
+            finished_one(mut other, WorldContract { run: "true", scope: ["src/*(a|!())"] })?
+            check_out_world(other)?
+            assert refused(try verify(other.root, .All)).message.contains("which ari cannot match")
+        }
+    }
+}

@@ -1,0 +1,176 @@
+namespace ariadne
+
+priv const RECORDED_CONTRACTS: u64 = 500
+priv const LIVE_CONTRACTS: u64 = 30_000
+
+/// Front matter with every member, as JSON, which YAML reads as well.
+priv const CONTRACT_BASES: [str; 4] = [
+    "{\"title\":\"Add it\",\"pack\":\"tdd\",\"priority\":\"high\",\"labels\":[\"epic:login\",\"b\"],\"scope\":[\"src/**\",\"a.ts\"],\"lock\":[\"src/lock.ts\"],\"depends\":[\"other\"],\"criteria\":[{\"id\":\"AC-1\",\"text\":\"Works\",\"checks\":[\"unit\"]},{\"id\":\"AC-2\",\"text\":\"Fails\",\"checks\":[\"red\",\"unit\"]}],\"checks\":{\"unit\":{\"run\":\"bun test\",\"expect\":\"pass\",\"timeout\":120},\"red\":{\"run\":\"bun red\",\"expect\":\"fail\"}},\"invariants\":[\"bun check\"],\"budget\":{\"attempts\":5}}",
+    "{\"title\":\"T\",\"scope\":[\"a\"]}",
+    "{\"title\":\"Fix\",\"pack\":\"bugfix\",\"scope\":[\"src/**\"],\"criteria\":[{\"id\":\"A\",\"text\":\"t\",\"checks\":[\"unit\"]}],\"checks\":{\"unit\":{\"run\":\"bun test\",\"expect\":\"regression\",\"timeout\":1.5}}}",
+    "{\"title\":\"Own\",\"pack\":\"prove\",\"scope\":[\"src/**\"],\"criteria\":[{\"id\":\"A\",\"text\":\"t\",\"checks\":[\"b\"]}],\"checks\":{\"a\":{\"run\":\"x\"},\"b\":{\"run\":\"y\",\"expect\":\"fail\"}},\"labels\":[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\",\"h\",\"i\",\"j\",\"k\",\"l\",\"m\",\"n\",\"o\",\"p\",\"q\",\"r\",\"s\",\"t\"]}",
+]
+priv const CONTRACT_POOL: [str; 44] = [
+    "null", "true", "0", "1", "-1", "2.5", "3", "\"\"", "\" \"", "\"\\u00a0\"", "\"a\"", "\"unit\"", "\"red\"", "\"ghost\"", "\"task\"", "\"AC-1\"", "\"basic\"", "\"spike\"", "\"prove\"", "\"refactor\"", "\"waterfall\"", "\"pass\"", "\"fail\"",
+    "\"regression\"", "\"low\"", "\"has space\"", "\"has,comma\"", "\"/src\"", "\"src/\"", "\"src//a\"", "\"a\\nb\"", "\"../a\"", "[]", "[\"a\"]", "[\"a\",\"a\"]", "[1]", "{}", "{\"attempts\":2}", "{\"run\":\"x\"}", "{\"run\":\" \",\"expect\":\"pass\"}",
+    "{\"id\":\"AC-1\",\"text\":\"\"}", "{\"id\":\" \",\"text\":\"t\",\"checks\":[\"unit\"]}", "{\"unit\":{\"run\":\"z\"}}", "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"",
+]
+priv const CONTRACT_NAMES: [str; 17] = ["title", "pack", "priority", "labels", "scope", "lock", "depends", "criteria", "checks", "invariants", "budget", "expect", "timeout", "1", "a b", "unit-2", "toString"]
+/// The packs of a project that the contracts may name.
+priv const CONTRACT_PACKS: [str; 3] = [
+    "name: spike\nstages: [{name: try, instruction: Try it, gates: [{kind: checks}]}]",
+    "name: prove\nstages: [{name: prove, instruction: Prove it, gates: [{kind: checks, select: \"expect:fail\", expect: fail}, {kind: checks, select: \"expect:pass\"}, {kind: scope}]}]",
+    "name: refactor\nstages: [{name: only, instruction: Do it, gates: [{kind: regression}, {kind: checks, select: criteria}]}]",
+]
+
+/// The front matter `yaml` between its delimiters, with `body` behind it.
+priv fn front_matter_text(yaml: str, body: str) -> str {
+    "---\n$yaml\n---\n$body"
+}
+
+priv fn contract_facts(id: str, text: str, config: AriConfig, packs: [Pack]) -> std.json.Value fails { clikit.Fault } {
+    let c = parse_contract(id, text, config)?
+    let selected: Vec<std.json.Value> = []
+    for select in CHECK_SELECTIONS {
+        let names: Vec<str> = []
+        for check in select_checks(c, select.1) { names.push(check.name.clone()) }
+        selected.push(texts_json(names))
+    }
+    js_list([contract_json(c), texts_json(contract_problems(c, packs)), texts_json(amendable_problems(c, packs)), texts_json(criteria_problems(c)), js_list(move selected)])
+}
+
+/// Each of `texts` as the contract `task`, as the query `contract-texts` writes it. Every third one takes
+/// other defaults and the packs of a project.
+priv fn assert_contracts(mut r: Recording, title: str, dir: str, texts: [str], live: bool) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let own: Vec<Pack> = []
+    for text in CONTRACT_PACKS { own.push(parse_pack(text, "pack")?) }
+    let asked: Vec<std.json.Value> = []
+    let lines: Vec<str> = []
+    for i in 0..texts.len {
+        let other = i % 3 == 0
+        let config = AriConfig {}
+        let given: Vec<(str, std.json.Value)> = []
+        if other {
+            config.pack = "refactor"
+            config.check_timeout_seconds = 45.5
+            given = [("pack", clikit.str_json("refactor")), ("checkTimeoutSeconds", number_json(45.5))]
+        }
+        let packs: [str] = if other { CONTRACT_PACKS[..] } else { CONTRACT_PACKS[..0] }
+        asked.push(members_json([("config", members_json(given)), ("id", clikit.str_json("task")), ("packs", texts_json(packs)), ("text", clikit.str_json(texts[i]))]))
+        let known = available_packs(if other { own[..] } else { own[..0] })
+        lines.push("${hash_contract(texts[i])} ${fault_line(try contract_facts("task", texts[i], config, known))}")
+    }
+    let inputs: Vec<str> = [given_json(dir, list_json(asked))?]
+    let expected = if live { reference_text(r, dir, "contract-texts", inputs)? } else { answer(mut r, title, dir, "contract-texts", inputs)? }
+    assert_same_lines(title, texts, without_parser_words(expected), without_parser_words(std.text.join(lines, "\n")).split("\n"))
+}
+
+/// `text` without what the YAML parser says, whose words are its own.
+priv fn without_parser_words(text: str) -> str {
+    let out: Vec<str> = []
+    for line in text.split("\n") {
+        let words = " is not valid YAML ("
+        let .Ok(at) = try line.find(words) else {
+            out.push(line.clone())
+            continue
+        }
+        let .Ok(end) = try std.text.rfind(line, ")\" | \"") else {
+            out.push(line.clone())
+            continue
+        }
+        out.push("${line[..at + words.len()]}..${line[end..]}")
+    }
+    std.text.join(out, "\n")
+}
+
+/// The cases of `contract.test.ts` and `priority.test.ts` that are not made of the bases.
+priv const CONTRACT_YAMLS: [str; 48] = [
+    "title: T\npack: spike\nscope: [a]", "title: T\npack: spike\nscope: [a]\nchecks: {u: {run: x}}", "title: T\npack: spike\nscope: [a]", "title: T\npack: spike\nscope: [a]\nlock: [b]", "title: T\npack: bugfix\nscope: [a]\ncriteria: [{id: A, text: t, checks: [u]}]\nchecks: {u: {run: x}}",
+    "title: \"\\u00a0\"\nscope: [src/, a//b, \"[b-a]\"]\nlock: [src/, ../x, /a]\ncriteria: [{id: \" \", text: \"\"}, {id: \"\", text: t}, {id: \"\\u00a0\", text: t}]", "title: \" \"\nscope: []\ncriteria: [{id: A, text: \"\\u00a0 \", checks: [u]}, {id: A, text: t, checks: [u, ghost]}, {id: B, text: \"\"}, {id: A, text: t}]\nchecks: {u: {run: \"\\u00a0\"}, v: {run: \"\"}}",
+    "title: T\nscope: [a]\ndepends: [\"\\u00a0\", \"\", task, other, task]\ninvariants: [\"\\u00a0\", x]\nlabels: [a, a, a]", "title: T\npack: tdd\nscope: [a]\ncriteria: [{id: A, text: t}]", "title: T\npack: prove\nscope: [a]\ncriteria: [{id: A, text: t}]\nchecks: {u: {run: x}}", "title: T\npack: prove\nscope: [a]\ncriteria: [{id: A, text: t}]\nchecks: {u: {run: x}}",
+    "title: T\npack: prove\nscope: [a]\ncriteria: [{id: A, text: t}]\nchecks: {u: {run: x}}",
+    "title: T\nscope: [a]\nchecks:\n  a.b: {run: x}\n  a_b: {run: y}\n  Z-9: {run: z}", "title: T\nscope: [a]\nchecks:\n  .a: {run: x}", "title: T\nscope: [a]\nchecks:\n  _a: {run: x}", "title: T\nscope: [a]\nchecks:\n  a b: {run: x}",
+    "title: Minimal\nscope: [src/**]\nlock:\nchecks:\n  unit:\n    run: bun test",
+    "title: T\nscope: [a]\nchecks:\n  zeta: {run: z}\n  alpha: {run: a}\n  mid-1: {run: m}",
+    "title: T\nscope: [a]\ncriteria:\n  - id: A\n    text: \"The output is\n      run: one\n      run: two\"\n    checks: [first]\n  - id: B\n    text:\n      |\n      run: one\n      run: two\n    checks: [second]\nchecks:\n  first:\n    run: |\n      echo run: one\n      run: two\n      run: three\n  second:\n    run: x # run: y\n  third: &shared {run: \"{run: 1, run: 2}\", expect: pass}\ninvariants:\n  - |\n    run: one\n    run: two\n",
+    "title: [unclosed\nscope: []", "- a list", "scope: [a]", "title: T", "title: T\nscope: [a]\nscopes: [b]", "title: T\nscope: a/**", "title: T\nscope: [a]\nchecks:\n  unit: {run: x, expect: maybe}",
+    "title: T\nscope: [a]\nchecks:\n  unit: {run: x, timeout: 0}", "title: T\nscope: [a]\nchecks:\n  unit: {expect: pass}", "title: T\nscope: [a]\nchecks:\n  \"1\": {run: x}", "title: T\nscope: [a]\nbudget: {attempts: 0}",
+    "title: T\nscope: [a]\ncriteria: [AC-1]", "scope: [a]\ntitle: T\nscope:\n  - b", "title: T\nscope: [a]\nchecks:\n  unit:\n    run: x\n  unit:\n    run: 'true'", "title: T\nscope: [a]\ncriteria:\n- id: A\n  text: t\n  \"text\": u",
+    "title: T\nscope: [a]\n\"sc\\u006fpe\": [b]", "title: T\nscope: [a]\nchecks:\n  unit: {run: x,\n    # 'y\n    run: 'true'}", "{\"title\": \"T\", \"scope\": [\"a\"], \"scope\": [\"b\"]}",
+    "title: T\nscope: [a]\nchecks: &all\n  unit: {run: x}\n  unit: {run: 'true'}", "title: T\nscope: [a]\n? scope\n: [b]", "title: T\nscope: [a]\n!!str scope: [b]", "title: T\nscope: [a]\n&key scope: [b]", "title: T\nscope: [a]\n[scope]: [b]",
+    "title: T\nscope: [a]\npriority: urgent", "title: T\nscope: [a]\nlabels: ticket", "title: T\nscope: [a]\nlabels: [1, 2]", "title: 'a: b'\nscope: [a]\npriority:\nlabels: ~\nbudget:\n", "title: 5\nscope: [a]", "title: T\nscope: [a, \"b\\nc\"]\nlock: [\"src/[ab.ts\"]",
+]
+
+test "contract: every text is read or refused as in TypeScript, with the same problems and checks" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-contract")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("contract-texts")?
+        let texts: Vec<str> = ["", "title: T\nscope: []", "---\ntitle: T\nscope: []", "\u{FEFF}---\r\ntitle: T\r\nscope: [src/**]\r\n---\r\nBody\r\n", "abc", "abc\n", "abc\r\n"]
+        for yaml in CONTRACT_YAMLS { texts.push(front_matter_text(yaml, " \u{FEFF}\n Body\u{A0}\n\n")) }
+        for base in CONTRACT_BASES { texts.push(front_matter_text(base, "")) }
+        for yaml in mangled_texts(41, RECORDED_CONTRACTS, CONTRACT_BASES, CONTRACT_POOL, CONTRACT_NAMES)? { texts.push(front_matter_text(yaml, "The body")) }
+        assert_contracts(mut r, "texts", t.path(), texts, false)?
+        if is_live(r) {
+            let more: Vec<str> = []
+            for yaml in mangled_texts(42, live_rounds(LIVE_CONTRACTS), CONTRACT_BASES, CONTRACT_POOL, CONTRACT_NAMES)? { more.push(front_matter_text(yaml, "The body")) }
+            assert_contracts(mut r, "more", t.path(), more, true)?
+        }
+        close_recording(r)?
+    }
+}
+
+test "contract: a new contract has the text of TypeScript and reads back" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-template")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("contract-templates")?
+        let titles: Vec<str> = ["Fix it", "", "Fix \"quoted\" titles: with # and\nnewlines", "Zażółć 🦊 \u{2028}"]
+        let packs: Vec<str> = ["basic", "spike", "tdd", "own-pack"]
+        let extras: Vec<(Option<Priority>, Option<Vec<str>>)> = [(.None, .None), (.Some(.High), .Some(["a:b", "quote\"d"])), (.Some(.Low), .None), (.None, .Some([]))]
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        let shown: Vec<str> = []
+        for i in 0..titles.len() {
+            for j in 0..packs.len() {
+                let (priority, labels) = extras[(i + j) % extras.len()].clone()
+                let members: Vec<(str, std.json.Value)> = []
+                if priority is .Some(given) { members.push(("priority", clikit.str_json(name_of(PRIORITIES, given)))) }
+                if labels is .Some(given) { members.push(("labels", texts_json(given))) }
+                asked.push(js_list([clikit.str_json(titles[i]), clikit.str_json(packs[j]), members_json(members)]))
+                let text = contract_template(titles[i], packs[j], priority, labels)
+                own.push(js_string(text))
+                shown.push(titles[i].clone())
+                let back = parse_contract("x", text, AriConfig {})?
+                assert back.title == titles[i] && back.pack == packs[j] && back.priority == priority && back.labels == labels && back.attempts == 3
+            }
+        }
+        assert_same_lines("templates", shown, answer(mut r, "templates", t.path(), "contract-templates", [given_json(t.path(), list_json(asked))?])?, own)
+        close_recording(r)?
+    }
+}
+
+test "contract: a change after the end of the task names the fields that may not change" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-changes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("contract-changes")?
+        let texts: Vec<str> = []
+        for base in CONTRACT_BASES { texts.push(front_matter_text(base, "")) }
+        for yaml in ["title: T\nscope: [a]\nlabels: []", "title: T\nscope: [a]\npriority: normal", "title: T\nscope: [a]\nbudget: {attempts: 4}\ndepends: [b]", "title: T\nscope: [a]\nchecks: {x: {run: y}}\ninvariants: [z]\ncriteria: [{id: a, text: b}]"] {
+            texts.push(front_matter_text(yaml, if yaml.contains("depends") { "Text" } else { "" }))
+        }
+        let pairs: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        let shown: Vec<str> = []
+        for before in texts {
+            for after in texts {
+                pairs.push(texts_json([before.clone(), after.clone()]))
+                shown.push("$before then $after")
+                own.push(compact_json(texts_json(done_change_fields(parse_contract("a", before, AriConfig {})?, parse_contract("a", after, AriConfig {})?))))
+            }
+        }
+        assert_same_lines("changes", shown, answer(mut r, "changes", t.path(), "contract-changes", [given_json(t.path(), list_json(pairs))?])?, own)
+        close_recording(r)?
+    }
+}

@@ -1,0 +1,94 @@
+namespace ariadne
+
+/// The namespace of a signature that only shows a touch. One for a decision never counts as such, nor the
+/// other way round.
+pub const PRESENCE_NAMESPACE: str = "ari-presence"
+priv const CHALLENGE_VERSION: str = "v1"
+priv const NONCE_BYTES: u64 = 32
+priv const CHALLENGE_SUBJECT: str = "presence challenge"
+priv const OWN_KEY_LABEL: str = "your configured signing key"
+priv const SIGNING_FAILED_TAG: str = "DecisionSigningFailed"
+
+/// What the signature of a decision has to show beside who made it, because the person confirms with it.
+@derive(std.Eq, std.Show)
+priv struct TouchDemand {
+    /// Whether the key has to ask for a PIN or a finger too.
+    require_verified: bool
+    /// The public key that was chosen for good, the only one that counts then.
+    pinned: Option<str>
+    kept: str = NOTHING_RECORDED
+}
+
+/// `presenceSigner` and `pinnedSigner`: `signer` whose signature confirms the presence of the person too, when
+/// they do that with a security key.
+priv fn with_touch(signer: DecisionSigner, choice: PresenceChoice, kept: str) -> DecisionSigner {
+    let touch: Option<TouchDemand> = match choice {
+        .Key { require_verified, pinned, .. } => .Some(TouchDemand { require_verified, pinned: pinned.clone(), kept: kept.clone() }),
+        _ => .None,
+    }
+    DecisionSigner { summary: signer.summary.clone(), policy: signer.policy.clone(), setup: signer.setup.clone(), touch, guard: signer.guard.clone() }
+}
+
+/// `presenceKey`: the security key of the user, or why there is none. A repository cannot name one,
+/// because whoever writes its settings could make the signature then.
+priv fn presence_key(root: str) -> SigningFound needs { UserPlaces } fails { clikit.Fault } {
+    let setup = match signing_setup(root)? {
+        .Ready(found) => found.clone(),
+        .Unready(why) => return .Unready("git cannot sign with SSH here: $why"),
+    }
+    if !is_trusted_scope(setup.key_scope) {
+        return .Unready("user.signingkey is set in the ${setup.key_scope} git config; a presence key must come from your global or system git config")
+    }
+    if !setup.key_type.starts_with(SK_PREFIX) { return .Unready("the signing key is ${setup.key_type}, not a security key ($SK_PREFIX…)") }
+    .Ready(setup)
+}
+
+/// `presenceChallenge`: a text that nobody has signed before, for the decision with the digest `digest`.
+priv fn presence_challenge(digest: str) -> str needs { std.sys.Random } fails { clikit.Fault } {
+    let nonce = std.sys.Random.bytes(NONCE_BYTES) catch { std.os.Errno { code } => fail plain_fault("${system_words(std.sys.io_of(code, "").kind)}, getrandom") }
+    "$PRESENCE_NAMESPACE $CHALLENGE_VERSION\ndigest $digest\nnonce ${std.text.to_hex(nonce)}\n"
+}
+
+/// `confirmWithKey`: has the security key of `setup` sign a new challenge and checks that it was touched.
+priv fn confirm_with_key(setup: SigningSetup, digest: str, demand: TouchDemand) needs { DecisionSigning } fails { clikit.Fault } {
+    let message = presence_challenge(digest)?
+    let signature = sign_message(setup, PRESENCE_NAMESPACE, message, CHALLENGE_SUBJECT) catch { f => fail touch_fault(f, demand.kept) }
+    let check = verify_message(MessageQuery {
+        allowed_signers: "$PRESENCE_NAMESPACE namespaces=\"$PRESENCE_NAMESPACE\" ${setup.public_key}\n",
+        principal: PRESENCE_NAMESPACE,
+        namespace_name: PRESENCE_NAMESPACE,
+        message,
+        signature: signature.clone(),
+        signers_label: OWN_KEY_LABEL,
+        time: .None,
+    })?
+    if !check.ok { fail presence_missing("the challenge signature does not verify against $OWN_KEY_LABEL: ${check.reason}", demand.kept) }
+    require_touch(signature, PRESENCE_NAMESPACE, demand)?
+}
+
+/// `requireSignaturePresence` and, for a key that was chosen for good, `pinnedSigner`: fails unless the
+/// signature `signature` is for the namespace `namespace_name` and says that the right key was touched.
+/// Whoever calls it has checked the signature, because these are only its own words.
+priv fn require_touch(signature: str, namespace_name: str, demand: TouchDemand) fails { clikit.Fault } {
+    let evidence = signer_evidence(signature) catch { SignerRefused { why } => fail presence_missing("the signature cannot be read: $why", demand.kept) }
+    if evidence.namespace_name != namespace_name { fail presence_missing("the signature is for the namespace ${evidence.namespace_name}, not $namespace_name", demand.kept) }
+    let .Some(touch) = evidence.touch else { fail presence_missing("the ${evidence.key_type} key is not a security key", demand.kept) }
+    if !touch.user_present { fail presence_missing("the user-presence flag is clear, so the key was not touched", demand.kept) }
+    if demand.require_verified && !touch.user_verified { fail presence_missing("the user-verified flag is clear, but a PIN or biometric check is required", demand.kept) }
+    if demand.pinned is .Some(pinned) && evidence.public_key != pinned { fail presence_missing("another key than the one that was set up made it", demand.kept) }
+}
+
+/// `touched`: the failure `f` of a signature that the person was asked for. When the program did not sign,
+/// they did not confirm.
+priv fn touch_fault(f: clikit.Fault, kept: str) -> clikit.Fault {
+    if f.tag == SIGNING_FAILED_TAG { not_confirmed(.Key, f.message, kept) } else { f.clone() }
+}
+
+/// `securityKeySignatures`: for how many of the checkouts `roots` a security key signs a decision.
+priv fn security_key_signatures(roots: [str]) -> u64 needs { UserPlaces } fails { clikit.Fault } {
+    let count: u64 = 0
+    for root in roots {
+        if signing_setup(root)? is .Ready(setup) && setup.key_type.starts_with(SK_PREFIX) { count += 1 }
+    }
+    count
+}

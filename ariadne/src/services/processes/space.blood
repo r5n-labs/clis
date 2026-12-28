@@ -1,0 +1,27 @@
+namespace ariadne
+
+pub const PROCESS_SPACE_PREFIX: str = "ari-run-lock\n"
+priv const LINUX_BOOT_ID: str = "/proc/sys/kernel/random/boot_id"
+priv const LINUX_PID_NAMESPACE: str = "/proc/self/ns/pid"
+priv const DARWIN_SYSCTL: str = "/usr/sbin/sysctl"
+priv const DARWIN_BOOT_SESSION: str = "kern.bootsessionuuid"
+
+/// `processSpace`: names the machine since its last start and the space of its process numbers. A number
+/// that another space recorded says nothing here. `.None` when the system does not tell. It asks a
+/// program on macOS, so a caller that needs it often keeps it.
+priv fn process_space() -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let (boot, space) = if std.os.target() is .MacOs { darwin_space()? } else { linux_space() }
+    if boot.is_empty() { return .None }
+    .Some(sha256_hex(std.bytes.of_str("$PROCESS_SPACE_PREFIX$boot\n$space")))
+}
+
+priv fn linux_space() -> (str, str) needs { std.sys.Fs } {
+    let space: str = std.sys.Fs.read_link(LINUX_PID_NAMESPACE) ?? ""
+    if space.is_empty() { return ("", "") }
+    (js_trimmed(read_file(LINUX_BOOT_ID) ?? ""), space)
+}
+
+priv fn darwin_space() -> (str, str) needs { Programs } fails { clikit.Fault } {
+    let said = output_of(Program { argv: [DARWIN_SYSCTL, "-n", DARWIN_BOOT_SESSION], vars: [("LC_ALL", .Some("C"))] })?
+    (js_trimmed(said ?? ""), "")
+}

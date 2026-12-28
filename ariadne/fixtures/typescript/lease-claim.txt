@@ -1,0 +1,39 @@
+=== acts
+work claimLease ["a",{"pid":"<pid>","start":"<start>"},"new"]
+ok null
+work put [".git/ari/run/tasks/a.json",{"version":1,"task":"a","run":"r","worktree":"","branch":"","fork":"","state":"running","reason":null,"action":null,"pid":2147483647,"start":null,"agent":null,"commit":null,"tip":null,"step":null,"updated":"","unavailableRuns":0,"skippedRuns":0,"interrupted":false,"interruptedRuns":0}]
+ok null
+work claimLease ["a",{"pid":"<pid>","start":"<start>"},"new"]
+ok {"action":null,"agent":null,"branch":"","commit":null,"fork":"","interrupted":false,"interruptedRuns":0,"pid":<pid>,"reason":null,"run":"new","skippedRuns":0,"start":"<start>","state":"running","step":null,"task":"a","tip":null,"unavailableRuns":0,"updated":"now","version":1,"worktree":""}
+work put [".git/ari/run/tasks/a.json",{"version":1,"task":"a","run":"r","worktree":"","branch":"","fork":"","state":"running","reason":null,"action":null,"pid":"<pid>","start":"<start>","agent":null,"commit":null,"tip":null,"step":null,"updated":"","unavailableRuns":0,"skippedRuns":0,"interrupted":false,"interruptedRuns":0}]
+ok null
+work claimLease ["a",{"pid":"<pid>","start":"<start>"},"new"]
+ok {"action":null,"agent":null,"branch":"","commit":null,"fork":"","interrupted":false,"interruptedRuns":0,"pid":<pid>,"reason":null,"run":"new","skippedRuns":0,"start":"<start>","state":"running","step":null,"task":"a","tip":null,"unavailableRuns":0,"updated":"now","version":1,"worktree":""}
+work put [".git/ari/run/tasks/a.json",{"version":1,"task":"a","run":"r","worktree":"","branch":"","fork":"","state":"running","reason":null,"action":null,"pid":"<pid>","start":null,"agent":null,"commit":null,"tip":null,"step":null,"updated":"","unavailableRuns":0,"skippedRuns":0,"interrupted":false,"interruptedRuns":0}]
+ok null
+work claimLease ["a",{"pid":"<pid>","start":"<start>"},"new"]
+ok null
+work put [".git/ari/run/tasks/a.json",{"version":1,"task":"a","run":"r","worktree":"","branch":"","fork":"","state":"running","reason":null,"action":null,"pid":"<pid>","start":"another start","agent":null,"commit":null,"tip":null,"step":null,"updated":"","unavailableRuns":0,"skippedRuns":0,"interrupted":false,"interruptedRuns":0}]
+ok null
+work claimLease ["a",{"pid":"<pid>","start":"<start>"},"new"]
+ok {"action":null,"agent":null,"branch":"","commit":null,"fork":"","interrupted":false,"interruptedRuns":0,"pid":<pid>,"reason":null,"run":"new","skippedRuns":0,"start":"<start>","state":"running","step":null,"task":"a","tip":null,"unavailableRuns":0,"updated":"now","version":1,"worktree":""}
+work put [".git/ari/run/tasks/a.json",{"version":1,"task":"a","run":"r","worktree":"","branch":"","fork":"","state":"running","reason":null,"action":null,"pid":2147483647,"start":null,"agent":{"pid":2147483647,"start":null,"pgid":2147483647,"since":"t","exited":false,"history":0,"lastFailureAt":null},"commit":null,"tip":null,"step":null,"updated":"","unavailableRuns":0,"skippedRuns":0,"interrupted":false,"interruptedRuns":0}]
+ok null
+work claimLease ["a",{"pid":"<pid>","start":"<start>"},"new"]
+ok {"action":null,"agent":{"exited":false,"history":0,"lastFailureAt":null,"pgid":2147483647,"pid":2147483647,"since":"t","start":null},"branch":"","commit":null,"fork":"","interrupted":false,"interruptedRuns":0,"pid":<pid>,"reason":null,"run":"new","skippedRuns":0,"start":"<start>","state":"running","step":null,"task":"a","tip":null,"unavailableRuns":0,"updated":"now","version":1,"worktree":""}
+work put [".git/ari/run/tasks/a.json",{"version":1,"task":"a","run":"r","worktree":"","branch":"","fork":"","state":"running","reason":null,"action":null,"pid":2147483647,"start":null,"agent":{"pid":"<pid>","start":"<start>","pgid":2147483647,"since":"t","exited":false,"history":0,"lastFailureAt":null},"commit":null,"tip":null,"step":null,"updated":"","unavailableRuns":0,"skippedRuns":0,"interrupted":false,"interruptedRuns":0}]
+ok null
+work claimLease ["a",{"pid":"<pid>","start":"<start>"},"new"]
+ok null
+work put [".git/ari/run/tasks/a.json",{"version":1,"task":"a","run":"r","worktree":"","branch":"","fork":"","state":"running","reason":null,"action":null,"pid":2147483647,"start":null,"agent":{"pid":"<pid>","start":null,"pgid":2147483647,"since":"t","exited":false,"history":0,"lastFailureAt":null},"commit":null,"tip":null,"step":null,"updated":"","unavailableRuns":0,"skippedRuns":0,"interrupted":false,"interruptedRuns":0}]
+ok null
+work claimLease ["a",{"pid":"<pid>","start":"<start>"},"new"]
+ok null
+work put [".git/ari/run/tasks/a.json",{"version":1,"task":"a","run":"r","worktree":"","branch":"","fork":"","state":"running","reason":null,"action":null,"pid":2147483647,"start":null,"agent":{"pid":"<pid>","start":"another start","pgid":2147483647,"since":"t","exited":false,"history":0,"lastFailureAt":null},"commit":null,"tip":null,"step":null,"updated":"","unavailableRuns":0,"skippedRuns":0,"interrupted":false,"interruptedRuns":0}]
+ok null
+work claimLease ["a",{"pid":"<pid>","start":"<start>"},"new"]
+ok {"action":null,"agent":{"exited":false,"history":0,"lastFailureAt":null,"pgid":2147483647,"pid":<pid>,"since":"t","start":"another start"},"branch":"","commit":null,"fork":"","interrupted":false,"interruptedRuns":0,"pid":<pid>,"reason":null,"run":"new","skippedRuns":0,"start":"<start>","state":"running","step":null,"task":"a","tip":null,"unavailableRuns":0,"updated":"now","version":1,"worktree":""}
+work put [".git/ari/run/tasks/a.json",{"version":1,"task":"a","run":"r","worktree":"","branch":"","fork":"","state":"running","reason":null,"action":null,"pid":2147483647,"start":null,"agent":null,"commit":null,"tip":null,"step":null,"updated":"","unavailableRuns":0,"skippedRuns":0,"interrupted":false,"interruptedRuns":0}]
+ok null
+work claimLease ["a",{"pid":"<pid>","start":"<start>"},null]
+ok {"action":null,"agent":null,"branch":"","commit":null,"fork":"","interrupted":false,"interruptedRuns":0,"pid":<pid>,"reason":null,"run":"r","skippedRuns":0,"start":"<start>","state":"running","step":null,"task":"a","tip":null,"unavailableRuns":0,"updated":"now","version":1,"worktree":""}

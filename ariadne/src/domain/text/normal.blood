@@ -1,0 +1,146 @@
+namespace ariadne
+
+/// The forms of `String.prototype.normalize`.
+@derive(std.Eq, Copy)
+priv enum NormalForm {
+    Nfc,
+    Nfd,
+    Nfkc,
+    Nfkd,
+}
+
+/// One code point of a text that is being normalised. `rank` is its place in the canonical order of
+/// marks, 0 for a code point that no mark passes.
+@derive(Copy)
+priv struct Part {
+    code: u32
+    rank: u64
+}
+
+priv const FIRST_MARK: u32 = 0x300
+priv const LENGTH_BITS: u64 = 5
+priv const OFFSET_BITS: u64 = 15
+priv const CODE_BITS: u64 = 21
+priv const RANK_BITS: u64 = 8
+priv const HANGUL_FIRST: u32 = 0xAC00
+priv const HANGUL_COUNT: u32 = 11172
+priv const LEAD_FIRST: u32 = 0x1100
+priv const LEAD_COUNT: u32 = 19
+priv const VOWEL_FIRST: u32 = 0x1161
+priv const VOWEL_COUNT: u32 = 21
+/// The code point before the first closing letter: a syllable without one counts it as 0.
+priv const TAIL_BASE: u32 = 0x11A7
+priv const TAIL_COUNT: u32 = 28
+
+/// The lowest place in the sorted `table` whose entry, without its last `bits` bits, is at least `key`.
+priv fn entry_place(table: [u64], bits: u64, key: u64) -> u64 {
+    let low: u64 = 0
+    let high: u64 = table.len
+    while low < high {
+        let middle = (low + high) / 2
+        if table[middle] >> bits < key { low = middle + 1 } else { high = middle }
+    }
+    low
+}
+
+/// The entry of `table` whose bits above `bits` are `key`, without them.
+priv fn entry_of(table: [u64], bits: u64, key: u64) -> Option<u64> {
+    let at = entry_place(table, bits, key)
+    if at == table.len || table[at] >> bits != key { return .None }
+    .Some(table[at] & ((1 << bits) - 1))
+}
+
+/// The place of `c` in the canonical order of marks.
+priv fn mark_rank(c: u32) -> u64 {
+    if c < FIRST_MARK { return 0 }
+    let at = entry_place(MARK_RANKS, CODE_BITS + RANK_BITS, c.to_u64())
+    if at == MARK_RANKS.len { return 0 }
+    let first = (MARK_RANKS[at] >> RANK_BITS) & ((1 << CODE_BITS) - 1)
+    if first > c.to_u64() { return 0 }
+    MARK_RANKS[at] & ((1 << RANK_BITS) - 1)
+}
+
+/// The place and the length in `PARTS` of what `c` is made of, packed as in the tables.
+priv fn parts_entry(c: u32, compatible: bool) -> Option<u64> {
+    if compatible {
+        if entry_of(COMPATIBLE_PARTS, OFFSET_BITS + LENGTH_BITS, c.to_u64()) is .Some(entry) { return .Some(entry) }
+    }
+    entry_of(CANONICAL_PARTS, OFFSET_BITS + LENGTH_BITS, c.to_u64())
+}
+
+/// Appends `c` to `out`, behind the marks that come before it in the canonical order.
+priv fn push_ordered(mut out: Vec<Part>, c: u32) {
+    let rank = mark_rank(c)
+    let at = out.len()
+    out.push(Part { code: c, rank })
+    if rank == 0 { return }
+    while at > 0 && out[at - 1].rank > rank {
+        out[at] = out[at - 1]
+        at -= 1
+    }
+    out[at] = Part { code: c, rank }
+}
+
+/// The parts of `s`, taken apart as far as the form asks and in canonical order.
+priv fn parts_of(s: str, compatible: bool) -> Vec<Part> {
+    let out: Vec<Part> = Vec.with_capacity(s.len())
+    for c in s.chars() {
+        if c >= HANGUL_FIRST && c - HANGUL_FIRST < HANGUL_COUNT {
+            let syllable = c - HANGUL_FIRST
+            out.push(Part { code: LEAD_FIRST + syllable / (VOWEL_COUNT * TAIL_COUNT), rank: 0 })
+            out.push(Part { code: VOWEL_FIRST + syllable / TAIL_COUNT % VOWEL_COUNT, rank: 0 })
+            if syllable % TAIL_COUNT != 0 { out.push(Part { code: TAIL_BASE + syllable % TAIL_COUNT, rank: 0 }) }
+        } else if parts_entry(c, compatible) is .Some(entry) {
+            let from = entry >> LENGTH_BITS
+            for i in from..from + (entry & ((1 << LENGTH_BITS) - 1)) { push_ordered(mut out, PARTS[i]) }
+        } else {
+            push_ordered(mut out, c)
+        }
+    }
+    out
+}
+
+/// The one code point that `first` and `second` make together.
+priv fn composed(first: u32, second: u32) -> Option<u32> {
+    if first >= LEAD_FIRST && first - LEAD_FIRST < LEAD_COUNT && second >= VOWEL_FIRST && second - VOWEL_FIRST < VOWEL_COUNT {
+        return .Some(HANGUL_FIRST + ((first - LEAD_FIRST) * VOWEL_COUNT + second - VOWEL_FIRST) * TAIL_COUNT)
+    }
+    if first >= HANGUL_FIRST && first - HANGUL_FIRST < HANGUL_COUNT && (first - HANGUL_FIRST) % TAIL_COUNT == 0 && second > TAIL_BASE && second - TAIL_BASE < TAIL_COUNT {
+        return .Some(first + second - TAIL_BASE)
+    }
+    let pair = (first.to_u64() << CODE_BITS) | second.to_u64()
+    let found = entry_of(COMPOSED, CODE_BITS, pair)
+    if found is .Some(code) { .Some(code.to_u32()) } else { .None }
+}
+
+/// Puts `parts` together again: each one joins the last code point of rank 0 when both make one and
+/// no part between them has its rank or a higher one.
+priv fn compose(parts: [Part]) -> Vec<Part> {
+    let out: Vec<Part> = Vec.with_capacity(parts.len)
+    let starter: Option<u64> = .None
+    for part in parts {
+        if starter is .Some(at) {
+            let last = out[out.len() - 1]
+            let blocked = at + 1 < out.len() && last.rank >= part.rank
+            if !blocked {
+                if composed(out[at].code, part.code) is .Some(code) {
+                    out[at].code = code
+                    continue
+                }
+            }
+        }
+        if part.rank == 0 { starter = .Some(out.len()) }
+        out.push(part)
+    }
+    out
+}
+
+/// `s.normalize(form)`.
+priv fn normalised(s: str, form: NormalForm) -> str {
+    if is_ascii(s) { return s.clone() }
+    let parts = parts_of(s, form is .Nfkc | .Nfkd)
+    let shown: Vec<Part> = if form is .Nfc | .Nfkc { compose(parts) } else { parts }
+    let out = std.text.with_capacity(s.len())
+    for part in shown { out.push_scalar(part.code) }
+    out
+}

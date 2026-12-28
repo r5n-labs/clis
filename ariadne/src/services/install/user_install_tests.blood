@@ -1,0 +1,192 @@
+namespace ariadne
+
+/// The skills of ari for a user, what the manifest says and the directories that were made for them.
+priv const USER_INSTALL_STORY: str = r##"
+["manifest"]
+["userSkill","claude"]
+["userSkill","agents"]
+["missingDirectories",["files/home/.claude/skills/ari/SKILL.md","files/home/.agents/skills/ari/SKILL.md","files/home/.claude/settings.json","files/home/top","files/away/x/y"]]
+["recordDirectories",["files/home/.claude/skills/ari","files/home/.claude","files/home/.agents"]]
+["recordDirectories",[]]
+["recordDirectories",["files/home/.claude"]]
+["recordDirectories",["files/home/.b","files/home/.B","files/home/.claude","files/home/.B"]]
+["installSkill","claude"]
+["installSkill","claude"]
+["installSkill","agents"]
+["writeManifest",["claude","codex"],["claude","agents"],"0.17.1",1767607200000]
+["writeManifest",["claude","codex"],["claude","agents"],"0.17.1",1767693600000]
+["writeManifest",["codex","claude"],["claude","agents"],"0.17.1",1767693600000]
+["writeManifest",["codex","claude"],["claude"],"0.17.1",1767693600001]
+["writeManifest",["codex","claude"],["claude"],"0.18.0",1767693600002]
+["manifest"]
+["missingDirectories",["files/home/.claude/skills/ari/SKILL.md","files/home/.claude/a/b/c"]]
+["rewriteManifest",["codex"],[]]
+["mode","files/home/.ari/user-install.json"]
+["edit","files/home/.agents/skills/ari/SKILL.md","# ","# My "]
+["installSkill","agents"]
+["put","files/home/.claude/skills/ari/SKILL.md","# mine\n"]
+["userSkill","claude"]
+["removeSkill","claude","disk",true]
+["installSkill","claude"]
+["removeSkill","claude","overlay",false]
+["removeSkill","claude","disk",true]
+["removeSkill","agents","canonical",true]
+["put","files/home/.ari/receipts/user-hooks.json","{}\n"]
+["put","files/home/.agents/skills/kept","x"]
+["takeDirectories"]
+["takeDirectories"]
+["removeCreated",["files/home/.agents","files/home/.agents/skills","files/home/.agents/skills/ari","files/home/.claude","files/home/.claude/skills","files/home/.claude/skills/ari","files/home/gone","files/home/.ari/user-install.json"]]
+["makeDirectory","files/away/empty"]
+["link","files/home/.linked","../away/empty"]
+["removeCreated",["files/home/.linked"]]
+["removeManifest"]
+["removeManifest"]
+["manifest"]
+["remove","files/home/.agents/skills/ari"]
+["link","files/home/.agents/skills/ari","<root>/files/away/empty"]
+["userSkill","agents"]
+["installSkill","agents"]
+["with","CLAUDE_CONFIG_DIR","<root>/files/claude","userSkill","claude"]
+["with","CLAUDE_CONFIG_DIR","<root>/files/claude","installSkill","claude"]
+"##
+
+/// What the files hold that ari writes for a user, a home that is not there yet, and what goes first.
+priv const USER_FILES_STORY: str = r##"
+["with","HOME","<root>/files/nobody","missingDirectories",["files/nobody/.claude/skills/ari/SKILL.md","files/nobody/top","files/x"]]
+["writeManifest",["codex","claude"],["claude"],"0.17.1",1767607200000]
+["show","files/home/.ari/user-install.json"]
+["writeManifest",["codex","claude"],["claude"],"0.17.1",1767693600000]
+["show","files/home/.ari/user-install.json"]
+["rewriteManifest",["codex"],[]]
+["show","files/home/.ari/user-install.json"]
+["put","files/home/.ari/user-install.json","{\"agents\":[],\"skills\":[],\"ariVersion\":\"1\",\"schema\":2,\"installedAt\":\"x\"}"]
+["writeManifest",[],[],"1",1767607200000]
+["show","files/home/.ari/user-install.json"]
+["put","files/home/.ari/receipts/user-directories.json","[\"/b\",\"/a\",\"/b\"]"]
+["recordDirectories",[]]
+["show","files/home/.ari/receipts/user-directories.json"]
+["recordDirectories",["files/home/z"]]
+["show","files/home/.ari/receipts/user-directories.json"]
+["makeDirectory","files/home/made/one/two"]
+["makeDirectory","files/home/made/three"]
+["removeCreated",["files/home/made","files/home/made/three","files/home/made/one","files/home/made/one/two"]]
+["show","files/home/made"]
+["makeDirectory","files/away/skills"]
+["link","files/home/.agents","../away"]
+["userSkill","agents"]
+["installSkill","agents"]
+["userSkill","agents"]
+"##
+
+/// The texts of a manifest that ari may find.
+priv const MANIFEST_TEXTS: [str; 22] = [
+    "{\"agents\":[],\"skills\":[],\"ariVersion\":\"\",\"schema\":1,\"installedAt\":\"\"}",
+    "{\"agents\":[\"copilot\",\"claude\",\"claude\"],\"skills\":[\"agents\"],\"ariVersion\":\"1\",\"schema\":2.5,\"installedAt\":\"x\",\"more\":[1]}",
+    "{\"agents\":[\"amp\"],\"skills\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"x\"}",
+    "{\"agents\":[\"claude\"],\"skills\":[\"codex\"],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"x\"}",
+    "{\"agents\":{},\"skills\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"x\"}",
+    "{\"agents\":[],\"skills\":null,\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"x\"}",
+    "{\"agents\":[],\"skills\":[],\"ariVersion\":1,\"schema\":1,\"installedAt\":\"x\"}",
+    "{\"agents\":[],\"skills\":[],\"ariVersion\":\"1\",\"schema\":\"1\",\"installedAt\":\"x\"}",
+    "{\"agents\":[],\"skills\":[],\"ariVersion\":\"1\",\"schema\":null,\"installedAt\":\"x\"}",
+    "{\"agents\":[],\"skills\":[],\"ariVersion\":\"1\",\"schema\":1}",
+    "{\"agents\":[],\"skills\":[],\"ariVersion\":\"1\",\"installedAt\":\"x\"}",
+    "{\"agents\":[],\"skills\":[],\"schema\":1,\"installedAt\":\"x\"}",
+    "{\"agents\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"x\"}",
+    "{\"skills\":[],\"ariVersion\":\"1\",\"schema\":1,\"installedAt\":\"x\"}",
+    "{\"agents\":[7],\"skills\":[],\"ariVersion\":\"1\",\"schema\":-0,\"installedAt\":\"x\"}",
+    "{\"agents\":[],\"skills\":[],\"ariVersion\":\"1\",\"schema\":1e3,\"installedAt\":\"x\"}",
+    "[]", "null", "7", "\"x\"", "{", "",
+]
+
+/// What ari may find where it remembers directories, and the stores that it removes when they are empty.
+priv const DIRECTORY_TEXTS: [str; 8] = ["[\"/b\",\"/a\",\"/b\"]", "[]", "{}", "[1]", "null", "[\"/a\",null]", "[", "\"/a\""]
+priv const STORE_TEXTS: [str; 6] = ["{}", "{ }\n", "[]", "{\"a\":{\"installed\":\"\",\"original\":null}}", "{", "null"]
+
+priv fn manifest_story() -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for text in MANIFEST_TEXTS {
+        out.push(text_step("put", "files/home/.ari/user-install.json", text))
+        out.push(words_step("manifest"))
+        out.push(js_list([clikit.str_json("writeManifest"), texts_json(["copilot", "claude"]), texts_json(["agents"]), clikit.str_json("1"), count_json(1_767_607_200_000)]))
+    }
+    for text in DIRECTORY_TEXTS {
+        out.push(text_step("put", "files/home/.ari/receipts/user-directories.json", text))
+        out.push(js_list([clikit.str_json("recordDirectories"), texts_json(["files/home/z"])]))
+        out.push(words_step("takeDirectories"))
+        out.push(text_step("put", "files/home/.ari/receipts/user-directories.json", text))
+        out.push(words_step("takeDirectories"))
+    }
+    for text in STORE_TEXTS {
+        for store in ["user-hooks.json", "user-skills.json"] { out.push(text_step("put", "files/home/.ari/receipts/$store", text)) }
+        out.push(words_step("takeDirectories"))
+        for store in ["user-hooks.json", "user-skills.json"] { out.push(plain_step("inspect", "$store")) }
+    }
+    out
+}
+
+/// `count` steps that install the skills, remove them and change what stands in their places.
+priv fn thrown_install_story(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    let places = ["files/home/.claude/skills/ari/SKILL.md", "files/home/.agents/skills/ari/SKILL.md"]
+    let agents = ["claude", "codex", "gemini", "cursor", "copilot"]
+    for _ in 0..count {
+        let at = g.below(2)
+        let skill = ["claude", "agents"][at]
+        let place = places[at]
+        let view = VIEW_NAMES[g.below(VIEW_NAMES.len)]
+        let some = texts_json(agents[g.below(3)..g.below(3) + 3])
+        let made: Vec<str> = []
+        for _ in 0..g.below(4) { made.push(["files/home/.claude", "files/home/.claude/skills", "files/home/.claude/skills/ari", "files/home/.agents", "files/home/.ari", "files/home/\u{e9}", "files/home/a"][g.below(7)].clone()) }
+        out.push(match g.below(14) {
+            0 | 1 | 2 => words_step("installSkill $skill"),
+            3 => text_step("put", place, "# mine\n"),
+            4 => edit_step(place, ["# ", "ari:user", "\n"][g.below(3)], ["## ", "ari:my", "\r\n"][g.below(3)]),
+            5 | 6 => forgetting_step("removeSkill $skill $view", g.below(2) == 0),
+            7 => js_list([clikit.str_json("writeManifest"), some, texts_json([skill.clone()]), clikit.str_json(["1", "2"][g.below(2)]), count_json(1_767_607_200_000 + g.below(9))]),
+            8 => js_list([clikit.str_json("rewriteManifest"), some, texts_json([])]),
+            9 => js_list([clikit.str_json("missingDirectories"), texts_json([place.clone(), "files/home/a/b/c"])]),
+            10 => js_list([clikit.str_json("recordDirectories"), texts_json(made)]),
+            11 => js_list([clikit.str_json("removeCreated"), texts_json(made)]),
+            12 => words_step(["takeDirectories", "manifest", "removeManifest"][g.below(3)]),
+            _ => words_step("remove ${place[..place.len() - "/SKILL.md".len()]}"),
+        })
+    }
+    out
+}
+
+test "user-install: the skill of a user is that of TypeScript to the byte" {
+    provide { std.sys.Host } {
+        let r = recording("user-skill")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-user-skill")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let shown: Vec<std.json.Value> = []
+        for (name, skill) in USER_SKILLS {
+            let readers: Vec<str> = []
+            for reader in user_skill_readers(skill) { readers.push(name_of(HOOK_AGENTS, reader)) }
+            shown.push(js_list([clikit.str_json(name), clikit.str_json(user_skill_label(skill)), texts_json(readers)]))
+        }
+        let own = compact_json(js_list([js_list(shown), .Bool(is_user_skill(.Some(USER_SKILL_TEXT.clone()))), clikit.str_json(USER_SKILL_TEXT)]))
+        assert_same("skill", answer(mut r, "skill", t.path(), "user-skill", [])?, own)
+        assert !is_user_skill(.None)
+        close_recording(r)?
+    }
+}
+
+test "user-install: the skills, the manifest and the made directories of a user are those of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let r = recording("user-install")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-user-install")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_managed(mut r, "install", dir, steps_in(USER_INSTALL_STORY)?)?
+        assert_same_managed(mut r, "files", dir, steps_in(USER_FILES_STORY)?)?
+        assert_same_managed(mut r, "manifests", dir, manifest_story())?
+        let g = std.rand.seeded(77)
+        for i in 0..2u64 { assert_same_managed(mut r, "thrown-$i", dir, thrown_install_story(mut g, 40))? }
+        if is_live(r) {
+            for i in 0..live_rounds(40) { assert_same_turns(r, "more-$i", dir, thrown_install_story(mut g, 60), g.below(40))? }
+        }
+        close_recording(r)?
+    }
+}

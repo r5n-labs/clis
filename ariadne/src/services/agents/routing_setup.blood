@@ -1,0 +1,167 @@
+namespace ariadne
+
+priv const MODEL_SEPARATOR: str = ":"
+priv const ROUTING_DEFAULT_KEY: str = "routing.default"
+priv const REVIEW_AGENT_KEY: str = "review.agent"
+
+/// `RoutingChoice`: who does the tasks of a repository and who reviews them.
+@derive(std.Eq, std.Show)
+priv struct RoutingChoice {
+    task: AgentRef
+    review: AgentRef
+}
+
+/// `RoutingChange`: what happens to one setting, and to which agent it belongs.
+@derive(std.Eq)
+priv struct RoutingChange {
+    agent: str
+    key: str
+    action: InstallAction
+    detail: str
+}
+
+/// `RoutingEdit`: the text of a configuration after a choice, and what is different in it.
+priv struct RoutingEdit {
+    next: str
+    changes: Vec<RoutingChange>
+}
+
+/// What the agent `name` needs for `roles`: an `entry` to write, or none when the present one will do.
+priv struct AgentPlan {
+    name: str
+    roles: Vec<AgentRole>
+    action: InstallAction
+    entry: Option<AgentConfig> = .None
+}
+
+/// `routingEdit`: the configuration `text` with `choice` in it. An agent that only a preset knows is added, an
+/// entry that a preset wrote gets the role that it lacks, and one that a person wrote stays as it is.
+priv fn routing_edit(text: str, choice: RoutingChoice) -> RoutingEdit fails { clikit.Fault } {
+    let settings = json_members(parse_json_object(CONFIG_PATH, text)?)
+    let agents = json_members(member_value(settings, AGENTS_KEY) ?? .Null)
+    let routing = json_members(member_value(settings, "routing") ?? .Null)
+    let review = json_members(member_value(settings, "review") ?? .Null)
+    let plans = agent_plans(agents, choice)?
+    let added: Vec<(str, std.json.Value)> = []
+    for plan in plans { if plan.entry is .Some(entry) { added.push((plan.name.clone(), agent_config_json(entry))) } }
+    let standing = member_value(routing, "default")
+    let default: std.json.Value = if standing is .Some(value) && is_same_ref(value, choice.task) { copied(value) } else { clikit.str_json(ref_text(choice.task)) }
+    let reviewer = js_object(if is_same_reviewer(review, choice.review) { review.clone() } else { with_reviewer(review, choice.review) })
+    let next = js_object(with_members(settings, [
+        (AGENTS_KEY.clone(), js_object(with_members(agents, added))),
+        ("review", copied(reviewer)),
+        ("routing", js_object(with_members(routing, [("default", copied(default))]))),
+    ]))
+    if config_problem(next) is .Some(problem) { fail clikit.fault(INVALID_CONFIG_TAG, "ari cannot set the routing: $problem", "Fix $CONFIG_PATH, then run 'ari install' again") }
+    let changes: Vec<RoutingChange> = []
+    for plan in plans { changes.push(RoutingChange { agent: plan.name.clone(), key: "agents.${plan.name}", action: plan.action, detail: "${roles_text(plan.roles, " and ")} agent" }) }
+    changes.push(RoutingChange { agent: choice.task.agent.clone(), key: ROUTING_DEFAULT_KEY.clone(), action: key_action(standing, default), detail: "tasks: ${describe_model(choice.task)}" })
+    let reviewed: Option<std.json.Value> = if member_value(review, "agent").is_some() { .Some(js_object(review)) } else { .None }
+    changes.push(RoutingChange { agent: choice.review.agent.clone(), key: REVIEW_AGENT_KEY.clone(), action: key_action(reviewed, reviewer), detail: "reviews: ${describe_model(choice.review)}" })
+    RoutingEdit { next: json_object_text(.Some(text.clone()), next)?, changes }
+}
+
+/// `routingEntries`: a plan for each agent of `choice`, one for both roles when the same agent has them.
+priv fn agent_plans(agents: [(str, std.json.Value)], choice: RoutingChoice) -> Vec<AgentPlan> fails { clikit.Fault } {
+    let (task, review) = (choice.task.agent.clone(), choice.review.agent.clone())
+    if task == review { return [agent_plan(agents, task, [.Task, .Review])?] }
+    let first = agent_plan(agents, task, [.Task])?
+    [first, agent_plan(agents, review, [.Review])?]
+}
+
+/// `entryFor`.
+priv fn agent_plan(agents: [(str, std.json.Value)], name: str, roles: [AgentRole]) -> AgentPlan fails { clikit.Fault } {
+    let preset = preset_named(name)
+    let plan = AgentPlan { name: name.clone(), roles: roles.to_vec(), action: .Unchanged }
+    let .Some(existing) = member_value(agents, name) else {
+        let .Some(own) = preset else {
+            fail clikit.usage_error("No agent named \"$name\" is configured, and ari has no preset of that name", "Choose a configured agent, or one of the presets: ${preset_names()}")
+        }
+        plan.action = .Created
+        plan.entry = .Some(preset_entry(own, if roles.len > 1 { .Both } else if roles[0] == .Task { .Task } else { .Review }, .None)?)
+        return plan
+    }
+    let current = written_roles(existing)
+    let missing = roles.to_vec().filter({ role => !current.any({ one => one == name_of(AGENT_ROLES, role) }) })
+    if missing.is_empty() { return plan }
+    let model: Option<str> = if field(existing, "model") is .Some(.Str { value }) { .Some(value.clone()) } else { .None }
+    if preset is .Some(own) && is_from_preset(existing, own, model)? {
+        plan.action = .Updated
+        plan.entry = .Some(preset_entry(own, .Both, model)?)
+        return plan
+    }
+    let quoted: Vec<str> = []
+    for role in missing { quoted.push("\"${name_of(AGENT_ROLES, role)}\"") }
+    fail clikit.fault(
+        "AgentRoleMismatch",
+        "agents.$name has no ${roles_text(missing, " or ")} role",
+        "Add ${std.text.join(quoted, " and ")} to agents.$name.roles in $CONFIG_PATH, or choose another agent",
+    )
+}
+
+/// Whether `entry` is what `preset` writes for one of its roles.
+priv fn is_from_preset(entry: std.json.Value, preset: AgentPreset, model: Option<str>) -> bool fails { clikit.Fault } {
+    for role in preset_roles(preset) { if is_same_json(entry, agent_config_json(preset_entry(preset, role, model)?)) { return true } }
+    false
+}
+
+/// `describeModel`.
+priv fn describe_model(asked: AgentRef) -> str {
+    "${asked.agent} (${asked.model ?? "CLI default model"})"
+}
+
+/// `rolesOf`: the names of the roles in `entry`, the one for tasks when it holds none.
+priv fn written_roles(entry: std.json.Value) -> Vec<str> {
+    let given: Option<Vec<std.json.Value>> = if entry is .Object { .. } && field(entry, "roles") is .Some(roles) { list_items(roles) } else { .None }
+    let .Some(items) = given else { return [name_of(AGENT_ROLES, .Task)] }
+    let out: Vec<str> = []
+    for item in items { if item is .Str { value } { out.push(value.clone()) } }
+    out
+}
+
+priv fn roles_text(roles: [AgentRole], separator: str) -> str {
+    let names: Vec<str> = []
+    for role in roles { names.push(name_of(AGENT_ROLES, role)) }
+    std.text.join(names, separator)
+}
+
+/// `refText`: `asked` as a person writes it.
+priv fn ref_text(asked: AgentRef) -> str {
+    if asked.model is .Some(model) { "${asked.agent}$MODEL_SEPARATOR$model" } else { asked.agent.clone() }
+}
+
+/// `sameRef`: whether `value` names `asked` already, in any of its forms.
+priv fn is_same_ref(value: std.json.Value, asked: AgentRef) -> bool {
+    let read = try read_agent_ref(.Some(value), ROUTING_DEFAULT_KEY)
+    read is .Ok(found) && found == .Some(asked.clone())
+}
+
+/// `sameReviewer`.
+priv fn is_same_reviewer(review: [(str, std.json.Value)], asked: AgentRef) -> bool {
+    member_value(review, "agent") == .Some(clikit.str_json(asked.agent)) && (member_value(review, "model") ?? .Null) == clikit.opt_json(asked.model)
+}
+
+/// `withReviewer`: `review` with the agent and the model of `asked`. The model of another reviewer goes.
+priv fn with_reviewer(review: [(str, std.json.Value)], asked: AgentRef) -> Vec<(str, std.json.Value)> {
+    let own: Vec<(str, std.json.Value)> = [("agent", clikit.str_json(asked.agent))]
+    if asked.model is .Some(model) { own.push(("model", clikit.str_json(model))) }
+    with_members(review.to_vec().filter({ entry => entry.0 != "model" }), own)
+}
+
+/// `keyAction`.
+priv fn key_action(before: Option<std.json.Value>, after: std.json.Value) -> InstallAction {
+    let .Some(value) = before else { return .Created }
+    if value.is_null() { return .Created }
+    if is_same_json(value, after) { .Unchanged } else { .Updated }
+}
+
+priv fn routing_edit_json(edit: RoutingEdit) -> std.json.Value {
+    let changes: Vec<std.json.Value> = []
+    for change in edit.changes { changes.push(js_object([("action", clikit.str_json(name_of(INSTALL_ACTIONS, change.action))), ("agent", clikit.str_json(change.agent)), ("detail", clikit.str_json(change.detail)), ("key", clikit.str_json(change.key))])) }
+    js_object([("changes", js_list(changes)), ("next", clikit.str_json(edit.next))])
+}
+
+priv fn routing_choice_json(routing: Option<RoutingChoice>) -> std.json.Value {
+    let .Some(choice) = routing else { return .Null }
+    js_object([("review", agent_ref_json(.Some(choice.review.clone()))), ("task", agent_ref_json(.Some(choice.task.clone())))])
+}

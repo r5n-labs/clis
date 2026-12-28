@@ -1,0 +1,134 @@
+namespace ariadne
+
+/// A directory that the shell script `script` fills, and questions about it: a JSON list of names and
+/// arguments. What git itself says differs between its versions, so the questions of `live` are asked
+/// only while recording.
+priv struct GitScenario {
+    name: str
+    script: str
+    questions: str
+    live: str = "[]"
+}
+
+/// What Blood gives for the question `name` with `args`, in the shape that the query `git-answers` shows.
+priv fn git_answer(root: str, name: str, args: [std.json.Value]) -> std.json.Value needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    match name {
+        "changedFilesBetween" => texts_json(changed_files_between(root, text_at(args, 0), text_at(args, 1))?),
+        "changedFilesSince" => texts_json(changed_files_since(root, text_at(args, 0))?),
+        "changedLines" => {
+            let allowed: Vec<u64> = []
+            for code in items_of(args[1]) { allowed.push(code.as_u64() ?? 0) }
+            let out = run_git(root, texts_of(args[0]), GitOptions { allowed, input: if args.len > 2 { .Some(text_at(args, 2)) } else { .None } })?
+            entries_json([("exitCode", count_json(out.exit_code)), ("stderr", clikit.str_json(out.stderr)), ("stdout", clikit.str_json(out.stdout))])
+        },
+        "checkoutHash" => clikit.str_json(checkout_hash(root, text_at(args, 0), text_at(args, 1))?),
+        "commonDirectory" => clikit.str_json(common_directory(root)?),
+        "commonGitPath" => clikit.str_json(common_git_path(root, text_at(args, 0))?),
+        "copyHash" => {
+            let runner = GitRunner {}
+            for setting in items_of(args[0]) {
+                runner.settings.push("-c")
+                runner.settings.push(std.text.join(texts_of(setting), "="))
+            }
+            runner.vars = without_git_location()
+            runner.vars.push(("GIT_WORK_TREE", .Some(root.clone())))
+            clikit.str_json(tree_hash_by(runner, root, texts_of(args[1]))?)
+        },
+        "fileHashes" => map_json(file_hashes(root, texts_of(args[0]))?),
+        "gitConfigEntry" => {
+            let .Some(entry) = git_config_entry(root, text_at(args, 0))? else { return .Null }
+            entries_json([("scope", clikit.str_json(entry.scope)), ("value", clikit.str_json(entry.value))])
+        },
+        "gitErrors" => clikit.str_json(git_errors(text_at(args, 0))),
+        "gitLocations" => {
+            let places = git_locations(root)?
+            entries_json([("common", clikit.str_json(places.common)), ("mainCheckout", clikit.str_json(places.main_checkout)), ("state", clikit.str_json(places.state))])
+        },
+        "gitPath" => clikit.str_json(git_path(root, text_at(args, 0))?),
+        "gitUserName" => optional_json(git_user_name(root)?),
+        "headCommit" => clikit.str_json(head_commit(root)?),
+        "hiddenFiles" => texts_json(hidden_files(GitRunner {}, root)?),
+        "ignoredByRules" => .Bool(ignored_by_rules(root, text_at(args, 0))?),
+        "indexDirectoryPrefix" => clikit.str_json(index_directory_prefix(if text_at(args, 0).is_empty() { root.clone() } else { text_at(args, 0) })),
+        "isIgnored" => .Bool(is_ignored(root, text_at(args, 0))?),
+        "linkedRoots" => {
+            let roots = worktree_roots(repository_directory(root) ?? root.clone())?
+            roots.sort_by { a, b => utf16_cmp(a, b) }
+            texts_json(roots)
+        },
+        "listedRoots" => texts_json(listed_worktrees(root)?),
+        "mergeBase" => clikit.str_json(merge_base(root, text_at(args, 0), text_at(args, 1))?),
+        "readBlobs" => texts_json(read_blobs(root, texts_of(args[0]))?),
+        "repositoryDirectory" => optional_json(repository_directory(root)),
+        "repositoryRoot" => clikit.str_json(repository_root(root)?),
+        "resolveCommit" => clikit.str_json(resolve_commit(root, text_at(args, 0))?),
+        "resolvedBlobs" => {
+            let words: Vec<str> = ["rev-parse"]
+            for object in texts_of(args[0]) { words.push(object.clone()) }
+            texts_json(read_blobs(root, js_trimmed(run_git(root, words, GitOptions {})?.stdout).split("\n"))?)
+        },
+        "treeBlobs" => map_json(tree_blobs(root, text_at(args, 0), texts_of(args[1]))?),
+        "treeEntries" => map_json(tree_entries(root, text_at(args, 0))?),
+        "treeHash" => clikit.str_json(tree_hash(root, texts_of(args[0]))?),
+        "unpushedBoundary" => if unpushed_boundary(root, if args.len > 0 { text_at(args, 0) } else { HEAD_REVISION })? is .Some(commits) { texts_json(commits) } else { .Null },
+        _ => history_answer(root, name, args)?,
+    }
+}
+
+priv fn text_at(args: [std.json.Value], at: u64) -> str {
+    if at < args.len { args[at].as_str() ?? "" } else { "" }
+}
+
+priv fn texts_of(v: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    for item in items_of(v) { out.push((item.as_str() ?? "").clone()) }
+    out
+}
+
+priv fn optional_json(text: Option<str>) -> std.json.Value {
+    if text is .Some(found) { clikit.str_json(found) } else { .Null }
+}
+
+/// The sorted members of an object as pairs.
+priv fn entries_json(members: [(str, std.json.Value)]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for m in members { out.push(js_list([clikit.str_json(m.0), copied(m.1)])) }
+    js_list(out)
+}
+
+priv fn map_json(m: Map<str, str>) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = []
+    for (name, value) in m.entries() { members.push((name.clone(), clikit.str_json(value))) }
+    members.sort_by { a, b => utf16_cmp(a.0, b.0) }
+    entries_json(members)
+}
+
+/// The lines of the query `git-answers` for `scenarios` under `dir`: each question, what Blood answers
+/// and the git commands it ran.
+priv fn git_answer_lines(dir: str, scenarios: [GitScenario], live: bool) -> Vec<str> needs { Programs, std.sys.Random } fails { std.json.Bad } {
+    answer_lines(dir, scenarios, live) { root, name, args => thrown_line(try git_answer(root, name, args)) }?
+}
+
+/// The same for another query, whose questions `ask` answers with a line.
+priv fn answer_lines(dir: str, scenarios: [GitScenario], live: bool, ask: (str, str, [std.json.Value]) -> str) -> Vec<str> needs { std.sys.Fs } fails { std.json.Bad } {
+    let log = std.path.join(dir, "git.log")
+    let lines: Vec<str> = []
+    for s in scenarios {
+        for question in items_of(parse_js(if live { s.live } else { s.questions })?) {
+            let words = items_of(question)
+            let name = words[0].as_str() ?? ""
+            let args = words[1..].to_vec()
+            lines.push("${s.name} $name ${compact_json(js_list(args.clone()))}")
+            lines.push(ask(std.path.join(dir, s.name), name, args))
+            lines.push(std.sys.Fs.read_text(log) ?? "")
+            std.sys.Fs.remove(log) ?? ()
+        }
+    }
+    lines
+}
+
+priv fn asked_git(scenarios: [GitScenario], live: bool) -> std.json.Value fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = []
+    for s in scenarios { out.push(js_object([("directory", clikit.str_json(s.name)), ("questions", parse_js(if live { s.live } else { s.questions })?)])) }
+    js_list(out)
+}

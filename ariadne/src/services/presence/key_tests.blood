@@ -1,0 +1,85 @@
+namespace ariadne
+
+/// Signs with whatever stands in the file `touch-<namespace>` beside it: a signature that was made before.
+priv const REPLAYING_SIGNER: str = "#!/bin/sh\ncp \"$$(dirname \"$$0\")/touch-$$4\" \"$$7.sig\"\n"
+
+/// The setup of a user of `dir` with the security key `public_key`, whose program replays a signature.
+priv fn replaying_setup(dir: str, public_key: str) -> SigningSetup needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
+    let program = std.path.join(dir, "signer")
+    put(program, REPLAYING_SIGNER)?
+    change_mode(program, 0o755)?
+    SigningSetup { program, program_scope: .Some("global"), principal: "ari@example.test", key_file: "$dir/key", key_scope: "global", literal: false, public_key: public_key.clone(), key_type: public_key.split(" ")[0].clone(), fingerprint: signer_fingerprint(public_key) }
+}
+
+/// The key or signature that the stories call `label`.
+priv fn made_text(made: [(str, str)], label: str) -> str {
+    for m in made { if m.0 == label { return m.1.clone() } }
+    ""
+}
+
+@timeout(ms: 600000)
+test "presence: the real ssh-keygen refuses a signature of another key, for another text and of an earlier challenge" {
+    provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-replay")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let r = recording("presence-story")?
+        let made = made_touches(mut r, dir)?
+        let setup = replaying_setup(dir, made_text(made, "<touch-key>"))?
+        let demand = TouchDemand { require_verified: false, pinned: .None, kept: "it stayed" }
+        let refusal = "The signature does not prove a touch of your security key: the challenge signature does not verify against $OWN_KEY_LABEL: "
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            for (label, good) in [("<touched>", true), ("<verified>", true), ("<elsewhere>", false), ("<other>", false), ("<ecdsa>", false)] {
+                put("$dir/touch-$PRESENCE_NAMESPACE", made_text(made, label))?
+                let ended = provide { OneNonce } { try confirm_with_key(setup, "d1", demand) }
+                assert ended.is_ok() == good
+                if good { continue }
+                let f = refused(ended)
+                assert f.tag == "ApprovePresenceMissing" && f.message.starts_with(refusal) && f.message.ends_with(", so it stayed")
+            }
+            put("$dir/touch-$PRESENCE_NAMESPACE", made_text(made, "<touched>"))?
+            assert (provide { OneNonce } { try confirm_with_key(setup, "d2", demand) }) is .Err(_)
+            for _ in 0..3 { assert refused(try confirm_with_key(setup, "d1", demand)).message.starts_with(refusal) }
+            let (first, second) = (presence_challenge("d1")?, presence_challenge("d1")?)
+            assert first != second && first.len() == TOUCH_CHALLENGE.len() && first.starts_with("ari-presence v1\ndigest d1\nnonce ")
+            assert left_in(dir)?.is_empty()
+        }
+    }
+}
+
+/// Holds the dialog of the stand-in open until the file `go` of the directory `$0` exists, or for some
+/// minutes when a test that failed never makes it.
+priv const HOLDER: str = "cd \"$$0\"; { left=3000; while [ ! -e go ] && [ $$left -gt 0 ]; do left=$$((left - 1)); sleep 0.05; done; echo accept; } | \"$$@\""
+
+@timeout(ms: 600000)
+test "presence: only one request for a touch is open at a time, whichever version asks" {
+    provide { std.sys.Host, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-busy")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("presence-story")?
+        let helper = "${package_root()?}/.build/helper"
+        for holder in [LockVersion.Blood, LockVersion.TypeScript] {
+            if holder == .TypeScript && !is_live(r) { continue }
+            let dir = std.path.join(real_path(t.path())?, if holder == .Blood { "blood" } else { "typescript" })
+            std.sys.Fs.make_dir_all(dir)?
+            let vars: Vec<(str, Option<str>)> = [("HOME", .Some(dir.clone())), ("TMPDIR", .Some(dir.clone())), ("GIT_CONFIG_NOSYSTEM", .Some("1")), ("GIT_CEILING_DIRECTORIES", .Some(dir.clone())), (STAND_IN_VARIABLE, .Some("hold"))]
+            for name in AGENT_VARIABLES { vars.push((name.clone(), .None)) }
+            let words: Vec<str> = ["sh", "-c", HOLDER, dir.clone()]
+            for w in (if holder == .Blood { [helper.clone(), "presence", "probe", dir.clone(), "?"].to_vec() } else { [r.reference.clone(), "presence-probe", "?"].to_vec() }) { words.push(w.clone()) }
+            start_background(dir, "holder", words, vars)?
+            assert appears(std.path.join(dir, ".ari/$TOUCH_LOCK_FILE"), LOOKS_FOR_FILE)
+            for entry in mut vars { if entry.0 == STAND_IN_VARIABLE { entry.1 = .Some("accept") } }
+            let probe = Program { argv: [helper.clone(), "presence", "probe", dir.clone(), "?"], cwd: dir.clone(), vars }
+            let busy = run_program(probe)?
+            assert exit_number(busy.exit) == 1 && decoded(busy.stdout.view_of()) == "refused PresenceBusy\n" && decoded(busy.stderr.view_of()).is_empty()
+            if is_live(r) {
+                let lines = texts_json(["variable $STAND_IN_VARIABLE accept", "turn key - it stayed"])
+                assert reference_text(r, dir, "decision-story", [given_json(dir, lines)?])?.contains("\"PresenceBusy\"")
+            }
+            put(std.path.join(dir, "go"), "")?
+            assert background_exit(dir, "holder")? == 0
+            assert decoded(run_program(probe)?.stdout.view_of()) == "confirmed touch-id\n"
+        }
+    }
+}

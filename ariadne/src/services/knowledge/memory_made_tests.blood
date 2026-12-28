@@ -1,0 +1,95 @@
+namespace ariadne
+
+priv const RECORDED_MEMORY_STEPS: u64 = 160
+priv const LIVE_MEMORY_STEPS: u64 = 2500
+priv const MEMORY_IDS: [str; 9] = ["builds-use-bun", "builds-use-npm", "same", "same-2", "fact", "claude", "releases", "local:0123456789ab", "missing"]
+priv const MEMORY_WORDS: [str; 34] = [
+    "Builds ", "builds ", "use ", "Bun", "npm", "Same", "same ", "releases ", "Releases", "go through ", "the workflow", "???", "claude", "Zażółć ", "\u{1F600}", ". ", ", ", "\n", " ", " ", "- ", "db7.corp.internal", "local:0123456789ab", "10.20.30.40",
+    "take ten minutes", "\u{A0}", "\t", "\\", "e\u{301}", "straße ", "ŁÓDŹ", "# ", "---\n", "\r\n",
+]
+priv const MEMORY_SCOPES: [str; 10] = ["src/**", "docs/*.md", "src/{a,b}/**", "src/a/x.ts", "**", "../x", "a\tb", "", "docs/[ab].md", "db7.corp.internal/**"]
+priv const MEMORY_FILES: [str; 6] = ["src/a/x.ts", "src/b/y.ts", "docs/a.md", "docs/deep/b.md", "README.md", "ignored/x"]
+priv const KIND_WORDS: [str; 5] = ["fact", "decision", "constraint", "pattern", "gotcha"]
+priv const MEMORY_LOOKS: [str; 6] = ["showKnowledge", "requireChangeableEntry", "splitGlobList", "keptBytes", "protectedBytes", "activeSuccessor"]
+priv const MEMORY_CONFIGS: [str; 3] = ["{}", "{\"knowledge\":{\"maxBytes\":60,\"maxEntryBytes\":40}}", "{\"knowledge\":{\"maxBytes\":100,\"maxEntryBytes\":20}}"]
+
+priv fn thrown_entry_scope(mut g: std.rand.Rng) -> Vec<str> {
+    let out: Vec<str> = []
+    for _ in 0..g.below(3) { out.push(MEMORY_SCOPES[g.below(if g.below(6) == 0 { MEMORY_SCOPES.len } else { 5 })].clone()) }
+    out
+}
+
+priv fn thrown_entry(mut g: std.rand.Rng, id: str) -> KnowledgeEntry {
+    let archived = g.below(3) == 0
+    KnowledgeEntry {
+        id: id.clone(),
+        kind: kind_named(KIND_WORDS[g.below(KIND_WORDS.len)]),
+        scope: thrown_entry_scope(mut g),
+        sources: if g.below(3) == 0 { ["guarded"] } else { [] },
+        created: ENTRY_DATE,
+        status: if archived { .Archived } else { .Active },
+        superseded_by: if archived && g.below(3) > 0 { .Some(MEMORY_IDS[g.below(MEMORY_IDS.len)].clone()) } else { .None },
+        text: "${["Builds", "Same", "Releases"][g.below(3)]} ${thrown(mut g, MEMORY_WORDS, 6)}",
+    }
+}
+
+priv fn thrown_entry_filter(mut g: std.rand.Rng) -> Vec<(str, std.json.Value)> {
+    let out: Vec<(str, std.json.Value)> = []
+    if g.below(3) == 0 { out.push(("kinds", texts_json(some_of(mut g, KIND_WORDS)))) }
+    if g.below(3) == 0 { out.push(("paths", texts_json([MEMORY_SCOPES[g.below(5)]]))) }
+    if g.below(5) == 0 { out.push(("task", clikit.str_json("guarded"))) }
+    if g.below(5) == 0 { out.push(("tier", clikit.str_json(["local", "committed"][g.below(2)]))) }
+    out
+}
+
+/// `count` steps that write, supersede, archive and look for few entries, so that they meet each other.
+priv fn thrown_memory_steps(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
+    let out = task_steps("guarded", "active", "[]")
+    out.push(told(["put", ".gitignore", "ignored/\n"]))
+    for i in 0..count {
+        let text = thrown(mut g, MEMORY_WORDS, 6)
+        let id = MEMORY_IDS[g.below(MEMORY_IDS.len)].clone()
+        let kind = KIND_WORDS[g.below(KIND_WORDS.len)].clone()
+        let file = MEMORY_FILES[g.below(MEMORY_FILES.len)].clone()
+        out.push(match g.below(30) {
+            0 | 1 | 2 | 3 => draft_step("addGlobalNote", kind, thrown_entry_scope(mut g), text),
+            4 | 5 => draft_step("addLocalNote", kind, thrown_entry_scope(mut g), text),
+            6 | 7 | 8 | 9 | 10 => {
+                let members: Vec<(str, std.json.Value)> = []
+                if g.below(3) == 0 { members.push(("kind", clikit.str_json(kind))) }
+                if g.below(3) == 0 { members.push(("scope", texts_json(thrown_entry_scope(mut g)))) }
+                supersede_step(id, members, text, g.below(2) == 0)
+            },
+            11 | 12 | 13 | 14 => archive_step(id, if g.below(2) == 0 { "" } else { MEMORY_IDS[g.below(MEMORY_IDS.len)] }, g.below(2) == 0),
+            15 | 16 | 17 => told(["put", ".ari/knowledge/$id.md".replace("local:", ""), serialise_entry(thrown_entry(mut g, id))]),
+            18 => told(["put", "$LOCAL_PLACE/knowledge/0123456789ab.md", serialise_entry(thrown_entry(mut g, id))]),
+            19 => told(["remove", [".ari/knowledge/$id.md", "$LOCAL_PLACE/knowledge", ".git/ari/active.json", ".ari/config.json"][g.below(4)].clone()]),
+            20 => told(["put", ".ari/config.json", MEMORY_CONFIGS[g.below(3)].clone()]),
+            21 => told(["put", file, "x"]),
+            22 => told(["at", "2026-0${1 + g.below(9)}-1${g.below(10)}T0${g.below(10)}:00:00.${100 + i % 900}Z"]),
+            23 => told(["put", ".git/ari/active.json", "{\"since\":\"x\",\"task\":\"guarded\"}"]),
+            24 => told(["sh", if g.below(4) == 0 { "rm -rf .ari/knowledge" } else { COMMIT_ALL }]),
+            25 | 26 => list_step("", g.below(2) == 0, thrown_entry_filter(mut g)),
+            27 | 28 => list_step(if js_trimmed(text).is_empty() { "builds" } else { text }, g.below(2) == 0, thrown_entry_filter(mut g)),
+            _ => told([MEMORY_LOOKS[g.below(MEMORY_LOOKS.len)].clone(), id]),
+        })
+    }
+    out
+}
+
+test "memory: made-up knowledge is noted, searched and superseded as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("memory-made")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-memory")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let g = std.rand.seeded(12)
+        assert_same_memory(mut r, "made", dir, thrown_memory_steps(mut g, RECORDED_MEMORY_STEPS), true)?
+        if is_live(r) {
+            let rounds = live_rounds(LIVE_MEMORY_STEPS)
+            let more = std.rand.seeded(rounds + 1)
+            assert_same_memory(mut r, "more", dir, thrown_memory_steps(mut more, rounds), false)?
+        }
+        close_recording(r)?
+    }
+}

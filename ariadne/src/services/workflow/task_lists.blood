@@ -1,0 +1,36 @@
+namespace ariadne
+
+/// Which tasks a list shows; none of both means every task.
+priv struct TaskFilter {
+    statuses: Option<Vec<TaskStatus>> = .None
+    labels: Option<Vec<str>> = .None
+}
+
+priv struct TaskView {
+    task: Task
+    /// What to do now, for a task that is active or blocked.
+    next: Option<StageInstruction>
+    active: bool
+}
+
+/// `listTasks`: the tasks that `filter` keeps. The ones that cannot be read are always listed.
+priv fn tasks_matching(root: str, filter: TaskFilter) -> TaskListing needs { Programs } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let listing = list_tasks(root, workspace.config)?
+    let kept: Vec<Task> = []
+    for task in move listing.tasks {
+        if filter.statuses is .Some(statuses) && !statuses.contains(task.record.status) { continue }
+        if filter.labels is .Some(labels) && !has_any_label(task.contract, labels) { continue }
+        kept.push(move task)
+    }
+    TaskListing { tasks: kept, invalid: listing.invalid }
+}
+
+/// `showTask`.
+priv fn show_task(root: str, id: str) -> TaskView needs { Programs } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let task = read_task(root, id, workspace.config)?.task
+    let next: Option<StageInstruction> = if is_occupying(task) { .Some(instruction_for(task, contract_pack(workspace, task.contract)?)?) } else { .None }
+    let active = if read_active(workspace.state)? is .Some(pointer) { pointer.task == id } else { false }
+    TaskView { task: task.clone(), next, active }
+}

@@ -1,0 +1,12 @@
+namespace ariadne
+
+/// Whether one of `ranges`, first and last in turn and in order, holds `c`.
+priv fn in_ranges(ranges: [u32], c: u32) -> bool {
+    let low: u64 = 0
+    let high: u64 = ranges.len / 2
+    while low < high {
+        let middle = (low + high) / 2
+        if ranges[2 * middle + 1] < c { low = middle + 1 } else { high = middle }
+    }
+    low < ranges.len / 2 && ranges[2 * low] <= c
+}

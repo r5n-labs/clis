@@ -1,0 +1,134 @@
+namespace ariadne
+
+/// A name with an accent as one character, as the fixture stores it, and as two.
+priv const COMPOSED_NAME: str = "caf\u{e9}.txt"
+priv const DECOMPOSED_NAME: str = "cafe\u{301}.txt"
+
+/// Directories, links, two names of one file, a repository and a worktree of it.
+priv const SPELLED_FIXTURE: str = "mkdir -p Src/Deep Pair Exact; echo a >Src/Deep/A.txt; echo e >Src/caf\u{e9}.txt; echo s >Src/\u{3c2}b; echo i >Src/I.txt; echo d >Src/\u{131}.txt; echo p >Pair/One.txt; ln Pair/One.txt Pair/Two.txt; ln -s src/DEEP Link; ln -s src/none/X Dangling; mkdir Repo; cd Repo; git init -q; echo a >a.txt; git add -A; git commit -qm base; git worktree add -q ../Tree -b tree; cd ../Tree; sed 's|/Repo/|/repo/|' .git >pointer; cat pointer >.git; rm pointer"
+
+/// Questions about names in another case.
+priv const CASE_QUESTIONS: [(str, str); 37] = [
+    ("real", "Src/Deep/A.txt"), ("real", "src/deep/a.TXT"), ("real", "SRC"), ("real", "src/"), ("real", "src/missing"), ("canonical", "src/missing/X"), ("canonical", "SRC/deep/new.txt"),
+    ("real", "SRC/deep/../DEEP/a.txt"), ("canonical", "SRC/../src/deep/x"), ("real", "missing/../src"), ("real", "Link/a.txt"), ("real", "link"), ("canonical", "link/new.txt"), ("canonical", "Dangling"),
+    ("canonical", "dangling/y"), ("real", "Pair/One.txt"), ("real", "Pair/Two.txt"), ("real", "pair/two.TXT"), ("real", "PAIR/ONE.txt"), ("repository", "Repo"), ("repository", "repo"), ("repository", "REPO"),
+    ("repository", "Tree"), ("repository", "tree"), ("real", "tree/A.txt"), ("canonical", "repo/.GIT/x"), ("real", "/"), ("real", "Link/../Pair/One.txt"), ("real", "link/../A.txt"),
+    ("real", "missing/../none"), ("canonical", "link/../new.txt"), ("real", "Src/Deep/A.txt/.."), ("real", "Src/Deep/A.txt/"),
+    ("real", "Src/\u{3c3}b"), ("real", "Src/\u{3a3}B"), ("real", "Src/i.txt"), ("real", "src/\u{131}.TXT"),
+]
+
+/// Answers `questions` under `dir` as the query `spellings` does.
+priv fn spelling_lines(dir: str, questions: [(str, str)]) -> Vec<str> needs { std.sys.Fs } {
+    let out: Vec<str> = []
+    for (name, given) in questions {
+        let path = if given.starts_with("/") { given.replace("<dir>", dir) } else { "$dir/$given" }
+        out.push(thrown_line(try spelling_answer(name, path)).replace(dir, "<dir>"))
+    }
+    out
+}
+
+priv fn spelling_answer(name: str, path: str) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
+    match name {
+        "canonical" => clikit.str_json(canonical_path(path)),
+        "real" => clikit.str_json(real_path(path)?),
+        _ => optional_json(repository_directory(path)),
+    }
+}
+
+/// Compares the answers to `questions` with those of TypeScript in the recording `name`.
+priv fn assert_same_spellings(name: str, dir: str, questions: [(str, str)]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let r = recording(name)?
+    let asked: Vec<std.json.Value> = []
+    let shown: Vec<str> = []
+    for (question, given) in questions {
+        asked.push(texts_json([question.clone(), if given.starts_with("/") { given.replace("<dir>", dir) } else { "$dir/$given" }]))
+        shown.push("$question $given")
+    }
+    assert_same_lines(name, shown, answer(mut r, name, dir, "spellings", [given_json(dir, js_list(asked))?])?, spelling_lines(dir, questions))
+    close_recording(r)?
+}
+
+/// Whether the file system finds a name in another case too.
+priv fn ignores_case(dir: str) -> bool needs { std.sys.Fs } {
+    exists_at("$dir/sRC")
+}
+
+test "path: a file is found under its stored name, however its case is given" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-spelling")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+            build_fixture(dir, SPELLED_FIXTURE)?
+        }
+        assert_same_spellings(if ignores_case(dir) { "spellings-any-case" } else { "spellings-exact-case" }, dir, CASE_QUESTIONS)?
+    }
+}
+
+test "path: two names that differ in case alone stay two files where the file system tells them apart" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-two-names")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        put("$dir/Src/name.txt", "lower")?
+        if ignores_case(dir) {
+            put("$dir/Src/AI", "two names that only the folding of ari takes for one")?
+            if exists_at("$dir/Src/A\u{131}") { return }
+            std.sys.Fs.link_os(std.path.OsPath.from_str("$dir/Src/AI"), std.path.OsPath.from_str("$dir/Src/A\u{131}"))?
+            assert real_path("$dir/src/ai")? == "$dir/Src/ai"
+            return
+        }
+        put("$dir/Src/NAME.txt", "upper")?
+        put("$dir/src/name.txt", "other")?
+        std.sys.Fs.link_os(std.path.OsPath.from_str("$dir/Src/name.txt"), std.path.OsPath.from_str("$dir/Src/Name.txt"))?
+        for name in ["Src/name.txt", "Src/NAME.txt", "Src/Name.txt", "src/name.txt"] { assert real_path("$dir/$name")? == "$dir/$name" }
+        assert canonical_path("$dir/Src/nAME.txt") == "$dir/Src/nAME.txt"
+    }
+}
+
+test "path: a file is found under its stored name, however its accents are given" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-accents")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        put("$dir/Src/$COMPOSED_NAME", "e")?
+        put("$dir/Src/\u{ac00}", "a name without a letter of ASCII")?
+        if exists_at("$dir/Src/$DECOMPOSED_NAME") {
+            assert_same_spellings("spellings-any-form", dir, [("real", "Src/$DECOMPOSED_NAME"), ("real", "Src/$COMPOSED_NAME"), ("canonical", "Src/$DECOMPOSED_NAME/x"), ("real", "Src/\u{1100}\u{1161}")])?
+            return
+        }
+        put("$dir/Src/$DECOMPOSED_NAME", "two")?
+        for name in [COMPOSED_NAME, DECOMPOSED_NAME] { assert real_path("$dir/Src/$name")? == "$dir/Src/$name" }
+    }
+}
+
+test "path: a file on the data volume of macOS has its short path" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-volume")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        put("$dir/Src/a.txt", "a")?
+        if !exists_at("$DATA_VOLUME$dir") {
+            assert without_data_volume("$DATA_VOLUME$dir") == "$DATA_VOLUME$dir"
+            return
+        }
+        assert_same_spellings("spellings-data-volume", dir, [("real", "$DATA_VOLUME<dir>/Src/a.txt"), ("canonical", "$DATA_VOLUME<dir>/Src/new.txt"), ("real", DATA_VOLUME), ("canonical", "$DATA_VOLUME/no-such-directory/x")])?
+        let other = "$DATA_VOLUME/System"
+        if exists_at(other) && !is_same_file(other, "/System") { assert_same_spellings("spellings-own-directory", dir, [("real", other.clone()), ("canonical", "$other/no-such-file")])? }
+    }
+}
+
+test "path: a name keeps its spelling when its directory cannot be listed" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-closed")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        build_fixture(dir, "mkdir -p Src/Deep; echo a >Src/Deep/a.txt; chmod 311 Src")?
+        let kept = try real_path("$dir/Src/Deep/a.txt")
+        let other = try real_path("$dir/src/deep/A.txt")
+        build_fixture(dir, "chmod 755 Src")?
+        assert kept is .Ok(path) && path == "$dir/Src/Deep/a.txt"
+        if ignores_case(dir) { assert other is .Ok(path) && path == "$dir/Src/deep/a.txt" }
+    }
+}

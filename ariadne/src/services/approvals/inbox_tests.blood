@@ -1,0 +1,357 @@
+namespace ariadne
+
+priv const RECORDED_WAITING: u64 = 24
+priv const LIVE_WAITING: u64 = 20
+priv const LIVE_WAITING_STORIES: u64 = 4
+priv const SECONDS_OF_A_LOOK: u64 = 13
+
+/// The cases of approve-inbox.test.ts and approve-inbox-proposals.test.ts in one working tree.
+priv const INBOX_STORY: str = r#"
+["inbox"]
+["holder","fix-it"]
+["begun","Fix it","fix-it",{"pack":"spec-driven"}]
+["inbox"]
+["holder","fix-it"]
+["at","2026-01-05T10:01:00.000Z"]
+["blockTask","fix-it","Which format?\nSay it plainly",false]
+["inbox"]
+["accept",[0]]
+["choose",[[0,"Plain text"]]]
+["choose",[[0,null]]]
+["proposed","fix-it",{"answer":"Plain text","author":"agent","kind":"answer"}]
+["inbox"]
+["accept",[0]]
+["accept",[0],2]
+["accept",[0,"7K2M9QXA"]]
+["accept",["7K2M9QXA","7K2M9QXB"]]
+["choose",[[0,null]]]
+["choose",[[0,"Another text"]]]
+["contract","fix-it",{"pack":"spec-driven","scope":["src/**","docs/**"]}]
+["inbox"]
+["choose",[[1,null],[0,"Wider"]]]
+["proposed","fix-it",{"author":"run","kind":"contract","reason":"Wider","onto":"base"}]
+["inbox"]
+["accept",[1,0]]
+["choose",[[1,null],[0,null]]]
+["refusal","fix-it","contract",{"text":"Wider"}]
+["refusal","fix-it","contract",{"onto":"gone","text":"Wider"}]
+["refusal","fix-it","contract",{"text":" "}]
+["refusal","fix-it","answer",{"text":"Yes"}]
+["refusal","fix-it","answer",{"text":""}]
+["refusal","nobody","answer",{"text":"Yes"}]
+["proposed","fix-it",{"author":"run","kind":"contract","reason":"Wider","onto":"gone"}]
+["inbox"]
+["at","2026-01-05T10:02:00.000Z"]
+["resolveTask","fix-it","Another one",false]
+["inbox"]
+["withdrawProposals","fix-it"]
+["inbox"]
+["contract","fix-it",{"lock":["gone/**"],"pack":"spec-driven"}]
+["inbox"]
+["contract","fix-it",{"pack":"nowhere"}]
+["inbox"]
+["contract","fix-it",{"pack":"spec-driven"}]
+["blockTask","fix-it","Shall I go on?",true]
+["inbox"]
+["put",".ari/tasks/fix-it.md","---\ntitle: [\n---\n"]
+["inbox"]
+["holder","fix-it"]
+["sh","mv .ari/tasks/fix-it.json .git/kept.json"]
+["inbox"]
+["put",".ari/tasks/fix-it.json","{"]
+["inbox"]
+["sh","mv .git/kept.json .ari/tasks/fix-it.json"]
+["contract","fix-it",{"pack":"spec-driven"}]
+["put",".git/ari/active.json","{"]
+["inbox"]
+["remove",".git/ari/active.json"]
+["inbox"]
+["holder","fix-it"]
+"#
+
+/// A stage that waits, alone and together with a changed contract, and a task that is done.
+priv const WAITING_STORY: str = r#"
+["begun","Plan it","plan-it",{"pack":"spec-driven"}]
+["completeStage",null,false]
+["inbox"]
+["accept",[0]]
+["choose",[[0,null]]]
+["choiceOf",{"by":"Ada","id":"plan-it","kind":"stage"}]
+["choiceOf",{"answer":"Yes","id":"plan-it","kind":"answer"}]
+["choiceOf",{"id":"plan-it","kind":"contract","onto":"base","reason":"Moved"}]
+["put","src/late.txt","late\n"]
+["inbox"]
+["contract","plan-it",{"pack":"spec-driven","scope":["src/**","docs/**"]}]
+["inbox"]
+["choose",[[1,null]]]
+["choose",[[1,null],[0,"Wider"]]]
+["accept",[1]]
+["proposed","plan-it",{"author":"agent","kind":"contract","reason":"Wider"}]
+["inbox"]
+["choose",[[1,null]]]
+["choose",[[1,null],[0,null]]]
+["sh","git config user.name ''"]
+["inbox"]
+["sh","git config user.name 'Grace Example'"]
+["inbox"]
+["at","2026-01-05T10:01:00.000Z"]
+["amendTask","plan-it","Wider",null,false]
+["approveStage","plan-it","Ada",false]
+["inbox"]
+["begun","Finish it","finish-it",{}]
+["put","src/done.txt","done\n"]
+["done"]
+["inbox"]
+["proposed","finish-it",{"answer":"Yes","author":"agent","kind":"answer"}]
+["inbox"]
+["withdrawProposals","finish-it"]
+["contract","finish-it",{"checks":{"works":{"run":"true"}},"title":"Finish it"}]
+["inbox"]
+["contract","finish-it",{"title":"Finish it"}]
+["sh","git add src .ari/tasks/finish-it.md; git commit -qm finished"]
+["contract","finish-it",{"checks":{"works":{"run":"true"}},"title":"Finish it"}]
+["inbox"]
+["contract","finish-it",{"scope":["docs/**"],"title":"Finish it"}]
+["inbox"]
+["createTask","Later","later",{}]
+["contract","later",{}]
+["proposed","later",{"author":"agent","kind":"contract","reason":"Wider"}]
+["inbox"]
+["readyTask","later"]
+["proposed","later",{"author":"agent","kind":"contract","reason":"Wider"}]
+["inbox"]
+["contract","later",{"scope":["docs/**"]}]
+["inbox"]
+["choose",[[0,"More"],[1,null]]]
+["proposed","ghost",{"answer":"Yes","author":"agent","kind":"answer"}]
+["inbox"]
+["holder","ghost"]
+["sh","rm -r .git/ari/proposals; echo file >.git/ari/proposals"]
+["inbox"]
+"#
+
+/// `the worktrees of the repository`, and the commands that nobody trusts.
+priv const TREES_STORY: str = r#"
+["createTask","Hold it",{}]
+["contract","hold-it",{"pack":"spec-driven"}]
+["readyTask","hold-it"]
+["sh","git add .ari; git commit -qm ready; git tag ready"]
+["begin","hold-it"]
+["sh","git add .ari; git commit -qm started; rm .git/ari/active.json; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari"]
+["inbox"]
+["holder","hold-it"]
+["put",".git/worktrees/other/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"hold-it\"}"]
+["in","other"]
+["blockTask","hold-it","Which side format?",false]
+["inbox"]
+["in",null]
+["inbox"]
+["holder","hold-it"]
+["put",".git/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"hold-it\"}"]
+["inbox"]
+["sh","git checkout -q ready -- .ari/tasks/hold-it.json"]
+["inbox"]
+["remove",".git/worktrees/other/ari/active.json"]
+["inbox"]
+["remove",".git/ari/active.json"]
+["put",".git/worktrees/other/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"hold-it\"}"]
+["in","other"]
+["put",".ari/tasks/hold-it.json","{"]
+["in",null]
+["begin","hold-it"]
+["blockTask","hold-it","Which format?",false]
+["remove",".git/ari/active.json"]
+["inbox"]
+["holder","hold-it"]
+["put",".git/worktrees/other/ari/active.json","{\"since\":\"2026-01-05T10:00:00.000Z\",\"task\":\"nobody\"}"]
+["inbox"]
+["put",".git/worktrees/other/ari/active.json","{"]
+["inbox"]
+["remove",".git/worktrees/other/ari/active.json"]
+["sh","for w in bare ari-base-copy broken packed; do git worktree add -q -b $w \"$PWD.d/$w\" 2>/dev/null; done; rm -r \"$PWD.d/bare/.ari\"; mkdir -p \"$PWD.d/packed/.ari/packs\"; echo '{' >\"$PWD.d/broken/.ari/config.json\"; printf 'name: own\\nstages: []\\n' >\"$PWD.d/packed/.ari/packs/odd.yaml\"; rm \"$PWD.d/other/.ari/tasks/hold-it.json\""]
+["inbox"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"small\"}}}"]
+["inbox"]
+["accept",[0]]
+["choose",[[1,"Plain"],[0,null]]]
+["sh","cp .ari/config.json \"$PWD.d/other/.ari/config.json\"; cp .ari/config.json \"$PWD.d/ari-base-copy/.ari/config.json\"; echo '{\"agents\":{\"builder\":{\"command\":[\"false\",\"{prompt}\"]}}}' >\"$PWD.d/broken/.ari/config.json\""]
+["inbox"]
+["accept",[1,0]]
+["choose",[[2,"Plain"],[1,null],[0,null]]]
+["trust"]
+["inbox"]
+["vars",{"ARI_TRUST_CONFIG":"0"}]
+["inbox"]
+["vars",{"ARI_TRUST_CONFIG":"1"}]
+["inbox"]
+"#
+
+/// Something happens to a task, somebody may propose a decision about it, and then the inbox is read.
+priv fn thrown_look(mut g: std.rand.Rng) -> Vec<std.json.Value> {
+    let id = one_of(mut g, THROWN_TASKS)
+    let out: Vec<std.json.Value> = []
+    if g.below(3) > 0 { out.append_move([told(["readyTask", id.clone()]), told(["begin", id.clone()])]) }
+    for _ in 0..1 + g.below(3) { out.push(if g.below(2) == 0 { thrown_meanwhile(mut g, id) } else { thrown_task_step(mut g) }) }
+    if g.below(3) == 0 { out.push(step("completeStage", [.Null, .Bool(false)])) }
+    if g.below(3) == 0 {
+        let proposal: std.json.Value = if g.below(2) == 0 {
+            texts_object([("answer", "The answer ${g.below(3)}"), ("author", "agent"), ("kind", "answer")])
+        } else {
+            texts_object([("author", "run"), ("kind", "contract"), ("reason", "Change ${g.below(3)}")])
+        }
+        out.push(step("proposed", [clikit.str_json(one_of(mut g, THROWN_TASKS)), proposal]))
+    }
+    if g.below(6) == 0 { out.push(told(["withdrawProposals", id.clone()])) }
+    out.push(told(["inbox"]))
+    if g.below(3) == 0 { out.push(step("choose", [js_list([js_list([count_json(0), if g.below(2) == 0 { .Null } else { clikit.str_json("Typed") }])])])) }
+    if g.below(3) == 0 { out.push(step("accept", [js_list([count_json(0)])])) }
+    out
+}
+
+priv fn thrown_waiting_story(seed: u64, count: u64) -> Vec<std.json.Value> {
+    let g = std.rand.seeded(seed)
+    let out = thrown_task_story(seed, 0)
+    for i in 0..count {
+        let now = i * SECONDS_OF_A_LOOK
+        out.push(told(["at", "2026-01-05T13:${signer_padded(now / 60 % 60, 2)}:${signer_padded(now % 60, 2)}.000Z"]))
+        out.append_move(thrown_look(mut g))
+    }
+    out
+}
+
+/// Hears one signal once ari has waited `count` times, so that whoever takes it for an answer goes on.
+pub layer Interrupts.AfterWaits(count: u64): Interrupts needs { std.sys.Clock } {
+    let waited: Atomic<u64> = Atomic.new(0)
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        if waited.fetch_add(1, .SeqCst) == count { return .Some(.Signal { number: 15 }) }
+        std.sys.Clock.sleep(std.time.Duration { ns: limit_ns.to_i64() })
+        .None
+    }
+    fn hears_signals() -> bool { false }
+}
+
+@timeout(ms: 1200000)
+test "approvals-inbox: what waits for a person in one working tree, and what an agent proposes for it, is that of TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("approvals-inbox")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-inbox")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "asked", dir, task_steps_of(INBOX_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "waiting", dir, task_steps_of(WAITING_STORY)?, .Kept)?
+        close_recording(r)?
+    }
+}
+
+@timeout(ms: 1200000)
+test "approvals-inbox: the working tree that holds a task, and the commands that nobody trusts, are those of TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("approvals-trees")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-trees")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        assert_same_tasks(mut r, "trees", real_path(t.path())?, task_steps_of(TREES_STORY)?, .Kept)?
+        close_recording(r)?
+    }
+}
+
+@timeout(ms: 1200000)
+test "approvals-inbox: the inbox of thrown tasks is that of TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        require_own_pack()?
+        let r = recording("approvals-looks")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-looks")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "thrown", dir, thrown_waiting_story(151, RECORDED_WAITING), .Kept)?
+        if is_live(r) {
+            for i in 0..live_rounds(LIVE_WAITING_STORIES) { assert_same_tasks(mut r, "live$i", dir, thrown_waiting_story(3_000 + i, LIVE_WAITING), .Live)? }
+        }
+        close_recording(r)?
+    }
+}
+
+/// The kinds of `inbox` with the tasks that they are about, and the command for all.
+priv fn inbox_words(inbox: Inbox) -> str {
+    let out: Vec<str> = []
+    for candidate in inbox.candidates {
+        let item = item_of(candidate)
+        out.push("${name_of(ITEM_KINDS, item.kind)} ${item.task.clone() ?? ""}")
+    }
+    "${std.text.join(out, ", ")} | ${if inbox.command.is_some() { "command" } else { "none" }}"
+}
+
+/// A blocked task with a proposed answer and a changed contract, beside a second blocked one.
+priv const CLOSED_STORY: str = r#"
+["begun","Ask first","ask-first",{}]
+["at","2026-01-05T10:01:00.000Z"]
+["blockTask","ask-first","Which format?",false]
+["begun","Ask again","ask-again",{}]
+["blockTask","ask-again","Which colour?",false]
+["proposed","ask-first",{"answer":"Plain","author":"agent","kind":"answer"}]
+["sh","git add .ari; git commit -qm blocked; git tag blocked; sed 's/\"status\": \"blocked\"/\"status\": \"done\"/' .ari/tasks/ask-first.json >new; mv new .ari/tasks/ask-first.json; git commit -qam closed; git tag closed"]
+["sh","sed 's/10:00:00.000Z/09:00:00.000Z/' .ari/tasks/ask-first.json >new; mv new .ari/tasks/ask-first.json; git commit -qam 'made again'; git tag again"]
+["sh","echo '{' >.ari/tasks/ask-first.json; git commit -qam broken; git tag broken; git checkout -q blocked -- .ari; git commit -qam back"]
+["contract","ask-first",{"scope":["src/**","docs/**"]}]
+"#
+
+test "approvals-inbox: a question of a task that is done on the default branch is not listed, and nothing else is left out" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-closed")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            for line in task_lines(root, task_steps_of(CLOSED_STORY)?)? { assert !line.starts_with("refused") }
+            let every = "answer ask-again, contract ask-first, answer ask-first | command"
+            assert inbox_words(collect_inbox(root)?) == every
+            for target in ["", "closed", "blocked", "again", "broken", "base"] {
+                if !target.is_empty() { build_fixture(root, "git update-ref refs/remotes/origin/main $target^{commit}; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main")? }
+                assert inbox_words(listed_inbox(root)?) == if target == "closed" { "answer ask-again, contract ask-first | none" } else { every }
+                assert inbox_words(collect_inbox(root)?) == every
+                assert find_holding(root, "ask-first")?.held.is_some()
+            }
+            build_fixture(root, "git update-ref refs/remotes/origin/main closed^{commit}; echo ask-first.json >.git/meddle.when; echo 'exit 1' >.git/meddle")?
+            assert inbox_words(listed_inbox(root)?) == every
+            assert exists_at(std.path.join(root, ".git/meddled"))
+            build_fixture(root, "git update-ref -d refs/remotes/origin/main")?
+            assert inbox_words(listed_inbox(root)?) == every
+        }
+    }
+}
+
+/// Each count of waits ends the survey at another place: as a signal, or not at all when it was through.
+@timeout(ms: 900000)
+test "approvals-inbox: a signal while the working trees are read is a signal, and never a shorter list" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-signalled")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            let _ = task_lines(root, task_steps_of(CLOSED_STORY)?)?
+            build_fixture(root, "git update-ref refs/remotes/origin/main closed^{commit}; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main")?
+            let whole = compact_json(told_inbox(listed_inbox(root)?)?)
+            let (ended, through): (u64, u64) = (0, 0)
+            let count: u64 = 0
+            while through < 3 {
+                let seen = provide { Interrupts.AfterWaits(count) } { try listed_inbox(root) }
+                match move seen {
+                    .Err(f) => {
+                        assert is_interruption(f)
+                        ended += 1
+                    },
+                    .Ok(inbox) => {
+                        assert compact_json(told_inbox(inbox)?) == whole
+                        through += 1
+                    },
+                }
+                count += 1 + count / 12
+            }
+            assert ended > 10
+        }
+    }
+}

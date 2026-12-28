@@ -1,0 +1,180 @@
+namespace ariadne
+
+/// The options of `ari propose`, as the command line gives them.
+@derive(std.Eq, std.Show)
+priv struct ProposeFlags {
+    answer: Option<str> = .None
+    contract: bool = false
+    onto: Option<str> = .None
+    reason: Option<str> = .None
+    withdraw: bool = false
+}
+
+/// `Proposed`: what was filed, and the command with which a person accepts it.
+@derive(std.Eq, std.Show)
+priv struct FiledProposal {
+    task: str
+    kind: ProposalKind
+    worktree: str
+    code: Option<str>
+    command: Option<str>
+    agents_may_start: bool
+}
+
+/// The longest reason for a changed contract that an agent may propose.
+priv const MAX_REASON_BYTES: u64 = 4096
+priv const AGENT_MAY_START: str = "On this machine an agent may start it: show the person the decision, run exactly this command and wait for their touch"
+priv const PROPOSE_ANSWER_FORM: str = "ari propose <id> --answer <text>"
+priv const PROPOSE_CONTRACT_FORM: str = "ari propose <id> --contract --reason <text> [--onto <ref>]"
+priv const PROPOSE_FORMS: str = "'ari propose <id> --answer <text>', 'ari propose <id> --contract --reason <text> [--onto <ref>]' or 'ari propose <id> --withdraw'"
+priv const ASK_A_PERSON: str = "Ask a person to look at it and confirm it with:"
+priv const PROPOSAL_TOO_LONG_TAG: str = "ProposalTooLong"
+
+priv fn propose_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "propose",
+        description: "Propose an answer or a contract change that a person may accept; a proposal records nothing",
+        options: [
+            clikit.OptionDoc { flag: "--answer", value: "value", description: "Propose this answer to a blocked task's question" },
+            clikit.OptionDoc { flag: "--contract", description: "Propose accepting the task's changed contract, or moving its base with --onto" },
+            clikit.OptionDoc { flag: "--onto", value: "value", description: "With --contract: propose moving the base to the merge base of HEAD and this ref" },
+            clikit.OptionDoc { flag: "--reason", value: "value", description: "With --contract: why the contract or its base should change" },
+            clikit.OptionDoc { flag: "--withdraw", description: "Remove every proposal of the task" },
+        ],
+        positionals: [clikit.PositionalDoc { name: "id", description: "Task id" }],
+        examples: [
+            "ari propose add-profile-inheritance --answer \"No; secrets stay per profile\"",
+            "ari propose add-profile-inheritance --contract --reason \"The loader needs a second file\"",
+            "ari propose add-profile-inheritance --contract --reason \"Rebased onto main\" --onto main",
+            "ari propose add-profile-inheritance --withdraw",
+        ],
+    }
+}
+
+/// `ari propose`: files what an agent suggests, for a person to accept or not.
+priv fn run_propose(flags: ProposeFlags, id: Option<str>) -> clikit.Outcome needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    let asked = propose_mode(flags, id)?
+    let task = require_task_id(id ?? "")?
+    let root = project_root()?
+    let .Some(suggestion) = asked else {
+        let withdrawn = withdraw_proposals(root, task)?
+        let names: Vec<str> = []
+        for kind in withdrawn { names.push(name_of(PROPOSAL_KINDS, kind)) }
+        return clikit.Outcome { doc: js_object([("task", clikit.str_json(task)), ("withdrawn", texts_json(names))]), text: render_withdrawn(task, names) }
+    }
+    let held = require_holding(root, task)?
+    require_proposable(held, suggestion)?
+    let proposal = DecisionProposal {
+        task: held.state.stored.task.contract.id.clone(),
+        worktree: held.state.root.clone(),
+        author: if inside_run() { .Run } else { .Agent },
+        suggestion: trimmed_suggestion(suggestion),
+        basis: proposal_basis(held.state.stored.task.record),
+        proposed_at: iso_now(),
+    }
+    require_storable(proposal)?
+    let _ = write_proposal(root, proposal)?
+    let kind = suggestion_kind(suggestion)
+    let code = code_of_proposal(root, task, kind)?
+    let filed = FiledProposal {
+        task,
+        kind,
+        worktree: held.state.root.clone(),
+        command: if code is .Some(own) { .Some(accept_codes_command([own.clone()])) } else { .None },
+        code,
+        agents_may_start: agents_may_open_dialog()?,
+    }
+    clikit.Outcome { doc: filed_proposal_json(filed), text: render_proposed(filed) }
+}
+
+/// `proposeMode`: what `flags` suggest, nothing for `--withdraw`, or what is wrong with them.
+priv fn propose_mode(flags: ProposeFlags, id: Option<str>) -> Option<Suggestion> fails { clikit.Fault } {
+    let modes: Vec<str> = []
+    if flags.answer.is_some() { modes.push("--answer") }
+    if flags.contract { modes.push("--contract") }
+    if flags.withdraw { modes.push("--withdraw") }
+    if modes.len() > 1 { fail clikit.usage_error("${std.text.join(modes, " and ")} exclude each other", "Pass one of them: $PROPOSE_FORMS") }
+    if !flags.contract && (flags.reason.is_some() || flags.onto.is_some()) {
+        fail clikit.usage_error("${if flags.reason.is_some() { "--reason" } else { "--onto" }} applies only with --contract", "Run '$PROPOSE_CONTRACT_FORM'")
+    }
+    if modes.is_empty() { fail clikit.usage_error("ari propose needs a mode", "Run $PROPOSE_FORMS") }
+    if id.is_none() { fail clikit.usage_error("ari propose needs a task id", "Run $PROPOSE_FORMS") }
+    if flags.withdraw { return .None }
+    if flags.answer is .Some(text) {
+        if is_js_blank(text) { fail clikit.usage_error("--answer needs a non-empty text", "Run '$PROPOSE_ANSWER_FORM'") }
+        return .Some(.Answer { text: text.clone() })
+    }
+    let reason = flags.reason.clone() ?? ""
+    if is_js_blank(reason) { fail clikit.usage_error("--contract needs --reason with a non-empty text", "Run '$PROPOSE_CONTRACT_FORM'") }
+    if flags.onto is .Some(onto) && is_js_blank(onto) { fail clikit.usage_error("--onto must not be empty", "Leave --onto out, or run '$PROPOSE_CONTRACT_FORM'") }
+    .Some(.Contract { reason, onto: flags.onto.clone() })
+}
+
+/// `requireHolding`: the working tree that holds the task `id`.
+priv fn require_holding(root: str, id: str) -> HeldTask needs { Store, UserPlaces, std.sys.Stdio } fails { clikit.Fault } {
+    let found = find_holding(root, id)?
+    if found.held is .Some(held) { return held.clone() }
+    if found.warnings.is_empty() { fail exit_fault("Task \"$id\" does not exist in any worktree", "Run 'ari task' to see the tasks of this repository") }
+    for warning in found.warnings { clikit.write_stderr(escape_hidden(warning)) }
+    fail exit_fault("Task \"$id\" was not found in any worktree that ari could read", "The warnings above name what could not be read; fix it and propose again")
+}
+
+/// `requireProposable`: a person could accept `suggestion` as it is, and it holds nothing that must stay private.
+priv fn require_proposable(held: HeldTask, suggestion: Suggestion) needs { Workflow } fails { clikit.Fault } {
+    let record = held.state.stored.task.record
+    if proposal_refusal(held, suggestion)? is .Some(why) { fail clikit.fault("ProposalNotApplicable", why, "Look at the task with 'ari task ${record.id}'") }
+    let (text, place, limit, hint): (str, str, Option<u64>, str) = match suggestion {
+        .Contract { reason, .. } => (js_trimmed(reason), "The reason", .Some(MAX_REASON_BYTES), "Shorten the reason"),
+        .Answer { text } => {
+            let limit: Option<u64> = if blocked_by_run(record) { .None } else { .Some(held.state.config.knowledge.max_entry_bytes) }
+            (js_trimmed(text), "The answer", limit, "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json")
+        },
+    }
+    if limit is .Some(most) && text.len() > most { fail clikit.fault(PROPOSAL_TOO_LONG_TAG, "$place is ${text.len()} bytes, but a proposal holds at most $most", hint) }
+    require_committable(held.state.root, [Committable { text, place }], record.base)?
+    if suggestion is .Contract { onto, .. } && onto is .Some(name) { let _ = resolve_commit(held.state.root, name)? }
+}
+
+/// `requireStorable`: the inbox can read the file of `proposal`.
+priv fn require_storable(proposal: DecisionProposal) fails { clikit.Fault } {
+    let size = serialise_proposal(proposal).len()
+    if size <= PROPOSAL_MAX_BYTES { return }
+    let subject = if proposal.suggestion is .Answer { .. } { "answer" } else { "reason" }
+    fail clikit.fault(PROPOSAL_TOO_LONG_TAG, "The proposal file would be $size bytes, but the inbox reads at most $PROPOSAL_MAX_BYTES", "Shorten the $subject")
+}
+
+priv fn trimmed_suggestion(suggestion: Suggestion) -> Suggestion {
+    match suggestion {
+        .Answer { text } => .Answer { text: js_trimmed(text) },
+        .Contract { reason, onto } => .Contract { reason: js_trimmed(reason), onto: onto.clone() },
+    }
+}
+
+/// `codeOf`: the code with which a person accepts the proposal of `kind` for the task `id`.
+priv fn code_of_proposal(root: str, id: str, kind: ProposalKind) -> Option<str> needs { Store, UserPlaces } fails { clikit.Fault } {
+    let .Some(held) = find_holding(root, id)?.held else { return .None }
+    let wanted: ItemKind = if kind is .Answer { .Answer } else { .Contract }
+    for candidate in task_candidates(held)? { if candidate.item.kind == wanted && candidate.item.proposal.is_some() { return candidate.item.code.clone() } }
+    .None
+}
+
+priv fn filed_proposal_json(filed: FiledProposal) -> std.json.Value {
+    js_object([
+        ("agentsMayStart", .Bool(filed.agents_may_start)), ("code", clikit.opt_json(filed.code)), ("command", clikit.opt_json(filed.command)),
+        ("kind", clikit.str_json(name_of(PROPOSAL_KINDS, filed.kind))), ("task", clikit.str_json(filed.task)), ("worktree", clikit.str_json(filed.worktree)),
+    ])
+}
+
+priv fn render_proposed(filed: FiledProposal) -> str {
+    let what = if filed.kind is .Answer { "an answer" } else { "a contract change" }
+    let said = "Proposed $what for \"${filed.task}\", which records nothing"
+    let .Some(command) = filed.command else { return said }
+    let lines: Vec<str> = ["$said. $ASK_A_PERSON", "  $command"]
+    if filed.agents_may_start { lines.push(AGENT_MAY_START.clone()) }
+    std.text.join(lines, "\n")
+}
+
+priv fn render_withdrawn(task: str, withdrawn: [str]) -> str {
+    if withdrawn.is_empty() { return "No proposal of \"$task\" was waiting" }
+    "Withdrew the ${std.text.join(withdrawn.to_vec(), " and ")} proposal${if withdrawn.len == 1 { "" } else { "s" }} of \"$task\""
+}

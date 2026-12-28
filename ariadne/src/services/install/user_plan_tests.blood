@@ -1,0 +1,269 @@
+namespace ariadne
+
+/// A first installation, one more, and what stands there afterwards.
+priv const FRESH_STORY: str = r##"
+["put","files/bin/claude","#!/bin/sh\n"]
+["put","files/bin/codex","#!/bin/sh\n"]
+["planUser",{"agents":null,"env":{},"hooksOnly":false}]
+["chmod","files/bin/claude","755"]
+["chmod","files/bin/codex","755"]
+["installationOfUser",{"env":{}}]
+["planUser",{"agents":null,"env":{},"hooksOnly":false}]
+["planUser",{"agents":null,"env":{},"hooksOnly":true}]
+["previewUser",{"agents":null,"env":{},"hooksOnly":false,"others":["/m"]}]
+["previewUser",{"agents":["codex"],"env":{},"hooksOnly":true,"others":[]}]
+["applyUser",{"agents":null,"env":{},"hooksOnly":false,"others":[]}]
+["installationOfUser",{"env":{}}]
+["mode","files/home/.claude/settings.json"]
+["mode","files/home/.ari/receipts/user-hooks.json"]
+["mode","files/home/.ari/receipts/user-directories.json"]
+["previewUser",{"agents":null,"env":{},"hooksOnly":false,"others":[]}]
+["previewUser",{"agents":null,"env":{},"hooksOnly":false,"others":["/m","/n"]}]
+["applyUser",{"agents":null,"env":{},"hooksOnly":false,"others":[]}]
+["applyUser",{"agents":["claude","codex","gemini","cursor","copilot"],"env":{},"hooksOnly":false,"others":[]}]
+["installationOfUser",{"env":{}}]
+["takeDirectories"]
+"##
+
+/// Which agents ari chooses, and the ones that a person names.
+priv const CHOICE_STORY: str = r##"
+["planUser",{"agents":null,"env":{},"hooksOnly":false}]
+["applyUser",{"agents":[],"env":{},"hooksOnly":false,"others":[]}]
+["put","files/bin/cursor-agent","#!/bin/sh\n"]
+["chmod","files/bin/cursor-agent","755"]
+["planUser",{"agents":null,"env":{},"hooksOnly":false}]
+["planUser",{"agents":["claude"],"env":{},"hooksOnly":false}]
+["planUser",{"agents":["cursor","claude"],"env":{},"hooksOnly":false}]
+["planUser",{"agents":["copilot","codex","copilot","gemini"],"env":{},"hooksOnly":false}]
+["planUser",{"agents":["cursor"],"env":{},"hooksOnly":false}]
+["planUser",{"agents":null,"env":{"PATH":""},"hooksOnly":false}]
+["planUser",{"agents":null,"env":{"PATH":"<root>/files/none:<root>/files/bin"},"hooksOnly":false}]
+["installUser","gemini"]
+["planUser",{"agents":null,"env":{"PATH":""},"hooksOnly":false}]
+["installUser","claude"]
+["planUser",{"agents":null,"env":{},"hooksOnly":false}]
+["planUser",{"agents":["cursor"],"env":{},"hooksOnly":false}]
+["previewUser",{"agents":["cursor"],"env":{"CLAUDE_CONFIG_DIR":"<root>/files/claude"},"hooksOnly":false,"others":[]}]
+["applyUser",{"agents":["claude","copilot"],"env":{"CLAUDE_CONFIG_DIR":"<root>/files/claude","COPILOT_HOME":"<root>/files/pilot/deep"},"hooksOnly":false,"others":[]}]
+["applyUser",{"agents":["codex","gemini"],"env":{"CODEX_HOME":"<root>/files/codex","GEMINI_CLI_HOME":"<root>/files/gemini"},"hooksOnly":true,"others":[]}]
+["installationOfUser",{"env":{}}]
+["installationOfUser",{"env":{"CLAUDE_CONFIG_DIR":"<root>/files/claude","CODEX_HOME":"<root>/files/codex"}}]
+["edit","files/home/.claude/settings.json","{","{{"]
+["edit","files/home/.gemini/settings.json","ARI_HOOK_SCOPE=user","ARI_HOOK_SCOPE=mine"]
+["installationOfUser",{"env":{}}]
+["planUser",{"agents":null,"env":{},"hooksOnly":false}]
+"##
+
+/// Files of a person behind links, with comments, and skills that ari did not write.
+priv const LINK_STORY: str = r##"
+["put","files/home/dotfiles/claude.json","{\n    // my own settings\n    \"model\": \"opus\",\n    \"permissions\": {}\n}\n"]
+["makeDirectory","files/home/.claude/skills"]
+["link","files/home/.claude/settings.json","../dotfiles/claude.json"]
+["makeDirectory","files/home/.agents"]
+["link","files/home/.agents/skills","../.claude/skills"]
+["planUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false}]
+["previewUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["applyUser",{"agents":["codex"],"env":{},"hooksOnly":false,"others":[]}]
+["show","files/home/dotfiles/claude.json"]
+["put","files/home/.claude/skills/ari/SKILL.md","# mine\n"]
+["previewUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["installationOfUser",{"env":{}}]
+["put","files/home/.claude/skills/ari/SKILL.md",""]
+["planUser",{"agents":["claude"],"env":{},"hooksOnly":false}]
+["put","files/home/.claude/skills/ari/SKILL.md","old\n<!-- ari:user-skill -->\n"]
+["previewUser",{"agents":["claude"],"env":{},"hooksOnly":false,"others":[]}]
+["applyUser",{"agents":["claude"],"env":{},"hooksOnly":false,"others":[]}]
+["putBytes","files/home/.claude/skills/ari/SKILL.md","# caf\u00e9\n"]
+["applyUser",{"agents":["claude","gemini"],"env":{},"hooksOnly":false,"others":[]}]
+["remove","files/home/.claude/skills/ari/SKILL.md"]
+["link","files/home/.claude/skills/ari/SKILL.md","<root>/files/home/dotfiles/none.md"]
+["applyUser",{"agents":["claude"],"env":{},"hooksOnly":false,"others":[]}]
+["remove","files/home/.claude/skills/ari/SKILL.md"]
+["makeDirectory","files/home/.claude/skills/ari/SKILL.md"]
+["planUser",{"agents":["claude"],"env":{},"hooksOnly":false}]
+["applyUser",{"agents":["claude","copilot"],"env":{},"hooksOnly":false,"others":[]}]
+["remove","files/home"]
+["makeDirectory","files/home"]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+["remove","files/home/.agents/skills/ari/SKILL.md"]
+["link","files/home/.agents/skills/ari/SKILL.md","../../../.claude/skills/ari/SKILL.md"]
+["edit","files/home/.claude/skills/ari/SKILL.md","\n","\nolder\n"]
+["applyUser",{"agents":["claude","codex"],"env":{},"hooksOnly":false,"others":[]}]
+"##
+
+/// Installations that fail in the middle, or before they begin.
+priv const FAILING_STORY: str = r##"
+["put","files/home/.codex/hooks.json","{ not json"]
+["put","files/home/.claude/settings.json","{\"model\":\"opus\"}"]
+["previewUser",{"agents":["claude","codex","gemini"],"env":{},"hooksOnly":false,"others":["/m"]}]
+["applyUser",{"agents":["claude","codex","gemini"],"env":{},"hooksOnly":false,"others":[]}]
+["show","files/home/.codex/hooks.json"]
+["put","files/home/.codex/hooks.json","[]"]
+["applyUser",{"agents":["codex","copilot"],"env":{},"hooksOnly":false,"others":[]}]
+["put","files/home/.codex/hooks.json","{\"hooks\":7}"]
+["applyUser",{"agents":["codex","copilot"],"env":{},"hooksOnly":false,"others":[]}]
+["remove","files/home/.codex/hooks.json"]
+["makeDirectory","files/home/.codex/hooks.json"]
+["applyUser",{"agents":["codex"],"env":{},"hooksOnly":true,"others":[]}]
+["remove","files/home/.codex/hooks.json"]
+["applyUser",{"agents":["claude","codex","gemini"],"env":{},"hooksOnly":false,"others":[]}]
+["put","files/home/.ari/receipts/user-hooks.json","{"]
+["put","files/home/.ari/receipts/user-directories.json","{"]
+["edit","files/home/.claude/settings.json","ARI_HOOK_SCOPE=user","ARI_HOOK_SCOPE=mine"]
+["applyUser",{"agents":["claude","cursor"],"env":{},"hooksOnly":false,"others":[]}]
+["remove","files/home/.ari"]
+["put","files/home/.ari","a file"]
+["planUser",{"agents":["claude"],"env":{},"hooksOnly":false}]
+["remove","files/home/.ari"]
+["makeDirectory","files/home/.git"]
+["planUser",{"agents":["claude"],"env":{},"hooksOnly":false}]
+["put","files/home/.ari/config.json","{}\n"]
+["planUser",{"agents":["claude","cursor"],"env":{},"hooksOnly":false}]
+["remove","files/home/.git"]
+["put","files/home/.git","gitdir: elsewhere\n"]
+["planUser",{"agents":["claude"],"env":{},"hooksOnly":true}]
+"##
+
+priv const USER_AGENT_CHOICES: [str; 8] = ["claude", "codex", "gemini", "cursor", "copilot", "claude codex", "cursor claude gemini", "copilot codex gemini cursor claude"]
+priv const USER_FILE_PLACES: [str; 8] = [
+    "files/home/.claude/settings.json", "files/home/.codex/hooks.json", "files/home/.gemini/settings.json", "files/home/.cursor/hooks.json",
+    "files/home/.copilot/hooks/ari.json", "files/home/.claude/skills/ari/SKILL.md", "files/home/.agents/skills/ari/SKILL.md", "files/home/.ari/receipts/user-hooks.json",
+]
+priv const USER_FILE_TEXTS: [str; 10] = [
+    "", "{}", "{\n  \"a\": 1\n}\n", "{\"hooks\":{}}", "{\"hooks\":[]}", "{ // mine\n\t\"b\": [1, 2],\n}\n", "[", "# mine\n", "old <!-- ari:user-skill -->", "{\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"echo\"}]}]}}\r\n",
+]
+/// Links inside of a home, each with what stands there.
+priv const USER_LINKS: [(str, str); 6] = [
+    ("files/home/.agents/skills", "../.claude/skills"), ("files/home/.claude", "dot/claude"), ("files/home/.codex/hooks.json", "../dot/codex.json"),
+    ("files/home/.claude/skills/ari", "<root>/files/home/dot/skill"), ("files/home/.gemini", "none"), ("files/home/.cursor", ".codex"),
+]
+
+/// `count` steps that install for some agents, change what stands there and take parts of it away again.
+priv fn thrown_user_story(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for (name, _) in HOOK_AGENTS {
+        let program = if name == "cursor" { "cursor-agent" } else { name.clone() }
+        if g.below(3) == 0 {
+            out.push(text_step("put", "files/bin/$program", "#!/bin/sh\n"))
+            out.push(words_step("chmod files/bin/$program 755"))
+        }
+    }
+    for _ in out.len()..count {
+        let place = USER_FILE_PLACES[g.below(USER_FILE_PLACES.len)]
+        let agents: Option<Vec<str>> = if g.below(4) == 0 { .None } else { .Some(USER_AGENT_CHOICES[g.below(USER_AGENT_CHOICES.len)].split(" ")) }
+        let env: Vec<(str, str)> = if g.below(6) == 0 { [(["CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME", "GEMINI_CLI_HOME"][g.below(4)].clone(), "<root>/files/home/moved")] } else { [] }
+        let hooks_only = g.below(4) == 0
+        let view = VIEW_NAMES[g.below(VIEW_NAMES.len)]
+        let (name, _) = HOOK_AGENTS[g.below(HOOK_AGENTS.len)]
+        out.push(match g.below(18) {
+            0 | 1 | 2 | 3 | 4 => user_step("applyUser", agents, hooks_only, env),
+            5 | 6 => user_step("previewUser", agents, hooks_only, env),
+            7 => user_step("planUser", agents, hooks_only, env),
+            8 => user_step("installationOfUser", .None, false, env),
+            9 | 10 => text_step("put", place, USER_FILE_TEXTS[g.below(USER_FILE_TEXTS.len)]),
+            11 => edit_step(place, ["ari", "\n", "{", "user"][g.below(4)], ["my", "\r\n", "{ ", ""][g.below(4)]),
+            12 => removal_step("removeUser", name, view, g.below(2) == 0),
+            13 => forgetting_step("removeSkill ${["claude", "agents"][g.below(2)]} $view", g.below(2) == 0),
+            14 => plain_step("remove", place),
+            15 => {
+                let (from, to) = USER_LINKS[g.below(USER_LINKS.len)].clone()
+                if g.below(2) == 0 {
+                    out.push(plain_step("remove", from))
+                    out.push(plain_step("makeDirectory", dir_name(from)))
+                }
+                text_step("tryLink", from, to)
+            },
+            16 => words_step("makeDirectory files/home/${["dot/claude", "dot/skill", ".agents", ".claude/skills", ".codex"][g.below(5)]}"),
+            _ => words_step("takeDirectories"),
+        })
+    }
+    out
+}
+
+/// Steps that would install into `<root>-outside`, a directory beside the tree of the story, each in another way.
+priv fn leaving_story() -> Vec<std.json.Value> {
+    let outside = "<root>-outside"
+    let out: Vec<std.json.Value> = []
+    let everyone: Option<Vec<str>> = .Some(["claude", "codex", "gemini", "cursor", "copilot"])
+    for variable in ["HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME", "GEMINI_CLI_HOME"] {
+        for name in ["applyUser", "previewUser", "planUser", "installationOfUser"] { out.push(user_step(name, everyone, false, [(variable.clone(), outside.clone())])) }
+    }
+    for place in [".ari", ".agents", ".codex/hooks.json"] {
+        out.push(words_step("makeDirectory $TEST_HOME/.codex"))
+        out.push(text_step("link", "$TEST_HOME/$place", outside))
+        out.push(user_step("applyUser", everyone, false, []))
+        out.push(plain_step("remove", "$TEST_HOME/$place"))
+    }
+    out.push(text_step("put", "$TEST_HOME/.ari/receipts/user-directories.json", "[\"../beside\"]"))
+    out.push(user_step("applyUser", everyone, false, []))
+    out
+}
+
+test "user-install: a step that would leave its tree installs nothing" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("user-outside")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-user-outside")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let (theirs, mine) = managed_trees(dir, "story")?
+        for root in [theirs.clone(), mine.clone()] { std.sys.Fs.make_dir_all("$root-outside")? }
+        let steps = leaving_story()
+        let given = given_json(theirs, js_list(steps.clone()))?
+        for text in [managed_lines_at_home(mine, steps)?, answer(mut r, "outside", theirs, "managed", [given])?] {
+            let lines = text.split("\n")
+            for i in 0..steps.len() {
+                let is_refused = lines[2 * i + 1].contains("must not reach")
+                assert_same("step ${i}: ${lines[2 * i]}", if lines[2 * i].contains("User ") { "refused" } else { "done" }, if is_refused { "refused" } else { "done" })
+            }
+            assert !text.contains(USER_SKILL_MARKER) && !text.contains("ARI_HOOK_SCOPE")
+        }
+        for root in [theirs, mine] { assert names_in("$root-outside")?.is_empty() }
+        assert names_in("$dir/story")?.len() == 4
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "user-install: nothing is written while another installation runs, or when ari has no place for its receipts" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-user-lock")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(root, [])?), FencedFiles(root) } {
+            require_installation_inside(root)?
+            let plan = plan_user_install(.Some([.Claude, .Codex]), false)?
+            let lock = "$root/.ari/receipts/install.lock"
+            put(lock, "another")?
+            provide { std.sys.Clock.Test } {
+                provide { Interrupts.OnlyFileLocks } {
+                    assert refused(try apply_user_install(plan)).message == "timed out waiting for $lock, which another process holds"
+                }
+            }
+            assert names_in(root)? == [".ari"] && names_in(dir_name(lock))? == ["install.lock"]
+            std.sys.Fs.remove_tree("$root/.ari")?
+            put("$root/.ari", "a file")?
+            assert !refused(try apply_user_install(plan)).message.is_empty()
+            assert names_in(root)? == [".ari"] && read_file("$root/.ari")? == "a file"
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "user-install: a plan, a preview and an installation for a user are those of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("user-plan")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-user-plan")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_managed(mut r, "fresh", dir, steps_in(FRESH_STORY)?)?
+        assert_same_managed(mut r, "choices", dir, steps_in(CHOICE_STORY)?)?
+        assert_same_managed(mut r, "links", dir, steps_in(LINK_STORY)?)?
+        assert_same_managed(mut r, "failing", dir, steps_in(FAILING_STORY)?)?
+        let g = std.rand.seeded(90)
+        for i in 0..3u64 { assert_same_managed(mut r, "thrown-$i", dir, thrown_user_story(mut g, 30))? }
+        if is_live(r) {
+            for i in 0..live_rounds(20) { assert_same_turns(r, "more-$i", dir, thrown_user_story(mut g, 50), 10 + g.below(30))? }
+        }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}

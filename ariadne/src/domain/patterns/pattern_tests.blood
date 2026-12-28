@@ -1,0 +1,472 @@
+namespace ariadne
+
+priv const PATTERN_TEMPLATE: str = "[$$&|$$1|$$2|$$$$]"
+priv const HALF_ANSWER: str = "half"
+priv const SPENT_ANSWER: str = "budget"
+priv const NO_ANSWER: str = "none"
+priv const NOT_A_PATTERN: str = " invalid"
+priv const SHORT_DIGEST: u64 = 8
+priv const RECORDED_TEXTS: u64 = 8
+priv const MADE_PATTERNS: u64 = 250
+/// How many more texts for each pattern a recording compares without keeping them; `ARIADNE_ROUNDS`
+/// sets another number.
+priv const LIVE_TEXTS: u64 = 150
+
+/// The document that a query of `scripts/reference-patterns.ts` gives, with Blood's own answers: its
+/// patterns and texts come from `theirs`. A pattern that is refused although JavaScript takes it says
+/// why instead. With `may_refuse` it is left as it is and counted, and so is a search that spends its
+/// budget.
+priv fn pattern_answers(theirs: str, may_refuse: bool) -> (str, u64) {
+    let lines: Vec<str> = []
+    let current: Option<JsPattern> = .None
+    let refused: u64 = 0
+    for line in theirs.split("\n") {
+        if line.starts_with("/") {
+            let (source, flags) = shown_pattern(line)
+            let head = if line.ends_with(NOT_A_PATTERN) { line[..line.len() - NOT_A_PATTERN.len()].clone() } else { line.clone() }
+            current = .None
+            match try try_js_pattern(source, flags) {
+                .Ok(p) => {
+                    current = .Some(p)
+                    lines.push(head)
+                },
+                .Err(PatternRefused.Invalid { .. }) => lines.push("$head$NOT_A_PATTERN"),
+                .Err(PatternRefused.Untranslated { why, .. }) => {
+                    refused += 1
+                    lines.push(if may_refuse { line.clone() } else { "$head untranslated: $why" })
+                },
+            }
+            continue
+        }
+        let .Some(p) = current else {
+            if may_refuse { lines.push(line.clone()) }
+            continue
+        }
+        let words = line.split(" ")
+        let from = std.num.parse_u64(words[0]) ?? 0
+        let text = std.text.from_utf8(std.text.from_hex(words[1]) ?? []) ?? ""
+        let own = "${words[0]} ${words[1]} ${found_text(p, text, from)}"
+        if may_refuse && own.contains(SPENT_ANSWER) {
+            lines.push(line.clone())
+            refused += 1
+        } else {
+            lines.push(own)
+        }
+    }
+    (std.text.join(lines, "\n"), refused)
+}
+
+/// The source and the flags that a line `/"source"/flags` shows, with or without a word behind it.
+priv fn shown_pattern(line: str) -> (str, str) {
+    let end = line.len() - 1
+    while line.byte(end) != '/' { end -= 1 }
+    let flags = line[end + 1..].clone()
+    let source: str = std.json.decode<str>(line[1..end]) ?? ""
+    (source, if flags.ends_with(NOT_A_PATTERN) { flags[..flags.len() - NOT_A_PATTERN.len()].clone() } else { flags })
+}
+
+/// `answer`, or the word for the reason why there is none.
+priv fn stopped_text(answer: Result<str, PatternStopped>) -> str {
+    match answer {
+        .Ok(text) => text.clone(),
+        .Err(PatternStopped.Budget { .. }) => SPENT_ANSWER.clone(),
+        .Err(PatternStopped.HalfCharacter { .. }) => HALF_ANSWER.clone(),
+    }
+}
+
+/// What `p` finds in `text`, as `found` of `scripts/reference-patterns.ts` writes it.
+priv fn found_text(p: JsPattern, text: str, from: u64) -> str {
+    let all = stopped_text(try all_spans(p, text))
+    let later = stopped_text(try later_spans(p, text, from))
+    let hit = stopped_text(try tested(p, text))
+    if all.is_empty() && later == NO_ANSWER && hit == "false" { return NO_ANSWER.clone() }
+    let replaced = stopped_text(try replaced_digest(p, text))
+    let called = stopped_text(try called_digest(p, text))
+    let parts = stopped_text(try split_digest(p, text))
+    "$hit $all $later $replaced $called $parts"
+}
+
+priv fn tested(p: JsPattern, text: str) -> str fails { PatternStopped } {
+    if js_test(p, text)? { "true" } else { "false" }
+}
+
+priv fn all_spans(p: JsPattern, text: str) -> str fails { PatternStopped } {
+    let out: Vec<str> = []
+    for m in js_matches(p, text)? { out.push(shown_spans(m)) }
+    std.text.join(out, ";")
+}
+
+priv fn later_spans(p: JsPattern, text: str, from: u64) -> str fails { PatternStopped } {
+    match js_match(p, text, from)? {
+        .Some(m) => shown_spans(m),
+        .None => NO_ANSWER.clone(),
+    }
+}
+
+priv fn replaced_digest(p: JsPattern, text: str) -> str fails { PatternStopped } {
+    short_digest(js_replaced(p, text, PATTERN_TEMPLATE)?)
+}
+
+/// The digest of `text` with each match replaced by a function.
+priv fn called_digest(p: JsPattern, text: str) -> str fails { PatternStopped } {
+    let _ = js_matches(p, text)?
+    let called = js_replaced_by(p, text) { m => "<${group_text(m, text, if m.spans.len() > 1 { 1 } else { 0 }) ?? "-"}|${group_text(m, text, 0) ?? ""}>" }?
+    short_digest(called)
+}
+
+priv fn split_digest(p: JsPattern, text: str) -> str fails { PatternStopped } {
+    let out: Vec<str> = []
+    if !p.flags.sticky {
+        for part in js_split(p, text)? { out.push(match part { .Some(own) => "+$own", .None => "-" }) }
+    }
+    short_digest(std.text.join(out, "\0"))
+}
+
+priv fn shown_spans(m: JsMatch) -> str {
+    let out: Vec<str> = []
+    for span in m.spans { out.push(match span { .Some(own) => "${own.0}-${own.1}", .None => "-" }) }
+    std.text.join(out, ",")
+}
+
+priv fn short_digest(text: str) -> str {
+    std.text.to_hex(std.crypto.sha256(text).to_vec())[..SHORT_DIGEST].clone()
+}
+
+/// Asserts that Blood finds what `theirs` says, a document of `scripts/reference-patterns.ts`, and
+/// returns how many patterns are refused and searches given up that JavaScript may answer.
+priv fn assert_answers(title: str, theirs: str, may_refuse: bool) -> u64 needs { std.sys.Stdio } {
+    let (mine, refused) = pattern_answers(theirs, may_refuse)
+    assert_same(title, theirs, mine)
+    refused
+}
+
+test "pattern: every pattern of ari finds what JavaScript finds" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-patterns")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("pattern-ari")?
+        let theirs = answer(mut r, "patterns", t.path(), "pattern-ari", ["1", "$RECORDED_TEXTS"])?
+        let _ = assert_answers("patterns", theirs, false)
+        if is_live(r) {
+            let more = reference_text(r, t.path(), "pattern-ari", ["2", "${live_rounds(LIVE_TEXTS)}"])?
+            let _ = assert_answers("more texts", more, false)
+        }
+        close_recording(r)?
+    }
+}
+
+test "pattern: made patterns find what JavaScript finds or are refused" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-patterns")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("pattern-made")?
+        let theirs = answer(mut r, "patterns", t.path(), "pattern-made", ["1", "5", "$MADE_PATTERNS"])?
+        let refused = assert_answers("patterns", theirs, true)
+        assert refused * 4 < MADE_PATTERNS
+        if is_live(r) {
+            let count = 20 * live_rounds(LIVE_TEXTS)
+            let more = reference_text(r, t.path(), "pattern-made", ["2", "12", "$count"])?
+            let left = assert_answers("more patterns", more, true)
+            std.sys.Stdio.eprintln("$left of $count patterns refused")
+            assert left * 4 < count
+        }
+        close_recording(r)?
+    }
+}
+
+/// Writes `rows` of texts where a query reads them and returns the path.
+priv fn given_rows(dir: str, rows: Vec<Vec<str>>) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = "$dir/rows.json"
+    put(path, std.json.encode(rows))?
+    path
+}
+
+test "pattern: the flag i takes the same units for one another as JavaScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-patterns")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("pattern-folds")?
+        let lines: Vec<str> = []
+        for block in 0..16 {
+            let start: u32 = block.to_u32() * BLOCK
+            let alike: Vec<str> = []
+            for c in start..start + BLOCK {
+                if c >= SURROGATES_START && c < SURROGATES_END { continue }
+                let units = ""
+                let ranges = case_closed([c, c])
+                for i in 0..ranges.len() / 2 {
+                    for unit in ranges[2 * i]..ranges[2 * i + 1] + 1 { units.push_scalar(unit) }
+                }
+                alike.push(units)
+            }
+            lines.push("${hex_digits(start.to_u64())} ${short_digest(std.text.join(alike, "\n"))}")
+        }
+        assert_same("folds", answer(mut r, "folds", t.path(), "pattern-folds", [])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+/// Every scalar value from `first` up to `end`.
+priv fn scalar_text(first: u32, end: u32) -> str {
+    let out = ""
+    for c in first..end {
+        if c < SURROGATES_START || c >= SURROGATES_END { out.push_scalar(c) }
+    }
+    out
+}
+
+test "pattern: classes and signs hold the same characters as in JavaScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-patterns")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("pattern-classes")?
+        let rows: Vec<Vec<str>> = []
+        for source in ["\\w+", "\\W+", "\\d+", "\\D+", "\\s+", "\\S+", ".+", "[^]+", "[^\\w\\s]+", "\\b", "\\B."] {
+            for flags in ["g", "gi", "gs", "gu"] { rows.push([source.clone(), flags.clone()]) }
+        }
+        for source in ["^.", ".$$"] { rows.push([source.clone(), "gm"]) }
+        for name in ["L", "M", "Me", "N", "C", "Cc", "Cf", "Z", "Zl", "Zp", "Variation_Selector", "Default_Ignorable_Code_Point"] {
+            rows.push(["\\p{$name}+", "gu"])
+            rows.push(["\\P{$name}+", "gu"])
+        }
+        let low = scalar_text(0, SUPPLEMENTARY)
+        let high = scalar_text(SUPPLEMENTARY, CODE_POINTS)
+        let lines: Vec<str> = []
+        for row in rows {
+            let p = js_pattern(row[0], row[1])
+            let texts: Vec<str> = if row[1].contains("u") { [low.clone(), high.clone()] } else { [low.clone()] }
+            for text in texts {
+                let spans: Vec<str> = []
+                for m in js_matches(p, text)? { spans.push(shown_spans(m)) }
+                lines.push("/${row[0]}/${row[1]} ${spans.len()} ${short_digest(std.text.join(spans, ";"))}")
+            }
+        }
+        let path = given_rows(t.path(), rows)?
+        assert_same("classes", answer(mut r, "classes", t.path(), "pattern-classes", [path])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "pattern: a template of replace means what it means in JavaScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-patterns")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("pattern-templates")?
+        let rows: Vec<Vec<str>> = []
+        for template in ["", "$$", "$$$$", "$$$$$$1", "[$$&]", "$$`|$$'", "$$1$$2$$3", "$$0", "$$01", "$$10", "$$11", "$$2x", "$$<name>", "$$<none>", "$$<name", "$$x", "é$$&😀", "\\$$&"] {
+            for text in ["xaby", "é😀ab😀abc", "none"] {
+                rows.push(["(a)(b)", "", text.clone(), template.clone()])
+                rows.push(["(?<name>a)(c)?", "g", text.clone(), template.clone()])
+                rows.push(["b|$$", "gu", text.clone(), template.clone()])
+                rows.push(["(((((((((((a)))))))))))", "g", text.clone(), template.clone()])
+            }
+        }
+        rows.push([r"\ude00", "", "x😀", ""])
+        rows.push([r"\ud83d", "", "😀x", ""])
+        rows.push([r"\ud83d", "", "😀😀", "\u{1F64F}$$&"])
+        let lines: Vec<str> = []
+        for row in rows {
+            let p = js_pattern(row[0], row[1])
+            lines.push(std.json.encode(stopped_text(try js_replaced(p, row[2], row[3]))))
+        }
+        let path = given_rows(t.path(), rows)?
+        assert_same("templates", answer(mut r, "templates", t.path(), "pattern-templates", [path])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+/// Patterns with syntax that ari does not use now, or hardly.
+priv const CHOSEN_PATTERNS: [(str, str); 54] = [
+    ("(?:(a)|(b)|c)+", "g"),
+    ("(?:(a)|b)*?c", ""),
+    ("(?:(a)|(?:(b)|c){2})+", "g"),
+    ("(?:(?:(a)|b)+,?)+", "g"),
+    ("(?:x(a)?)+", "gi"),
+    ("((a)|b)+", ""),
+    ("(a){0}b", ""),
+    ("(a|b)\\1", "g"),
+    ("\"(?<q>a+)\\k<q>\"", ""),
+    ("(?<n>a|b)\\1", "g"),
+    ("(?=(a+))\\1b", ""),
+    ("(?!(a)b)a", "g"),
+    ("(?<=a{1,3}|bc)d", "g"),
+    ("(?<!ab?)c", "g"),
+    ("(?<=(?=a).)b", ""),
+    ("^$", "gm"),
+    ("^.$", "gms"),
+    ("\\u{1F600}+", "gu"),
+    ("[\\ud800-\\udfff]", "g"),
+    ("[\\ud800-\\udfff]", "gu"),
+    ("\\ud83d\\ude00", "u"),
+    ("\\ud83d", "g"),
+    ("[😀]", "g"),
+    ("😀+", "g"),
+    (".", "g"),
+    ("..", "g"),
+    ("{", ""),
+    ("a{,3}", ""),
+    ("a{x}", ""),
+    ("]}", ""),
+    ("[]", ""),
+    ("[^]", "g"),
+    ("[\\b]", ""),
+    ("[a-\\d]", "g"),
+    ("[^\\0-\\ufffe]", "g"),
+    ("\\cJ\\0\\x41\\v\\f", ""),
+    ("^\\.ar[z-a]$", "i"),
+    ("(", ""),
+    (")", ""),
+    ("[", ""),
+    ("*a", ""),
+    ("a**", ""),
+    ("{1}", ""),
+    ("a{3,1}", ""),
+    ("(?<n>a", ""),
+    ("(?<1>a)", ""),
+    ("(?x)", ""),
+    ("(?<=a)*", ""),
+    ("^*", ""),
+    ("\\", ""),
+    ("a", "gg"),
+    ("a", "x"),
+    ("\\u{110000}", "u"),
+    ("\\-", "u"),
+]
+
+test "pattern: loops, references, lookbehinds and broken patterns are JavaScript's" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-patterns")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("pattern-chosen")?
+        let rows: Vec<Vec<str>> = []
+        for row in CHOSEN_PATTERNS { rows.push([row.0.clone(), row.1.clone()]) }
+        let path = given_rows(t.path(), rows)?
+        let _ = assert_answers("chosen", answer(mut r, "chosen", t.path(), "pattern-given", ["1", "12", path.clone()])?, false)
+        if is_live(r) {
+            let more = reference_text(r, t.path(), "pattern-given", ["2", "${20 * live_rounds(LIVE_TEXTS)}", path])?
+            let _ = assert_answers("more texts", more, false)
+        }
+        close_recording(r)?
+    }
+}
+
+/// Patterns that JavaScript takes and the translation refuses, with a part of the reason.
+priv const REFUSED_PATTERNS: [(str, str, str); 39] = [
+    ("a", "iu", "the flags i and u"),
+    ("a", "v", "the flag v"),
+    ("(?:a*)*", "", "can match nothing"),
+    ("(?:a?)+", "", "can match nothing"),
+    ("(a?)?", "", "can match nothing"),
+    ("(?:|a)?", "", "can match nothing"),
+    ("(?:a??)?", "", "can match nothing"),
+    ("(?=a)*", "", "a repeated lookahead"),
+    ("(?<=(a))b", "", "a group inside a lookbehind"),
+    ("(?<=(?<=a)(b))c", "", "a group inside a lookbehind"),
+    ("(?<=a+)b", "", "without a longest match"),
+    ("(?<=a{1,300})b", "", "the engine refuses it"),
+    ("(a)(?<=\\1)b", "", "without a longest match"),
+    ("(a)(?<=(?=\\1).)b", "", "a reference to a group inside a lookbehind"),
+    ("(a)\\1", "i", "under the flag i"),
+    ("(?:(a)|b)\\1", "", "may not be set"),
+    ("(a)?\\1", "", "may not be set"),
+    ("(?!(a))\\1", "", "may not be set"),
+    ("\\1(a)", "", "may not be set"),
+    ("(a\\1)", "", "may not be set"),
+    ("\\k<n>(?<n>a)", "", "not open before it"),
+    ("(?:(a*)b|c)+", "", "may be empty or unset"),
+    ("(?:(?=(a))a|b)+", "", "a group of an assertion in a loop"),
+    ("\\1", "", "an octal escape"),
+    ("\\07", "", "an octal escape"),
+    ("\\8", "", "an octal escape"),
+    ("[\\1]", "", "the escape"),
+    ("\\p{L}", "", "the escape"),
+    ("\\k", "", "the escape"),
+    ("\\xg", "", "without its digits"),
+    ("\\u12", "", "without its digits"),
+    ("\\c1", "", "\\c without a letter"),
+    ("\\é", "u", "an escape of a character outside ASCII"),
+    ("\\😀", "u", "an escape of a character outside ASCII"),
+    ("\\p{Script=Greek}", "u", "the property Script=Greek"),
+    ("(?i:a)", "", "flags of its own"),
+    ("a{65536}", "", "a count above 65535"),
+    ("(?<é>a)", "", "a group name with other signs"),
+    ("(?<n>a)|(?<n>b)", "", "two groups with the name"),
+]
+
+test "pattern: what cannot be translated exactly is refused with its reason" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-patterns")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("pattern-refused")?
+        let rows: Vec<Vec<str>> = []
+        let lines: Vec<str> = []
+        for row in REFUSED_PATTERNS {
+            rows.push([row.0.clone(), row.1.clone()])
+            let reason = match try try_js_pattern(row.0, row.1) {
+                .Ok(_) => "taken",
+                .Err(PatternRefused.Invalid { why, .. }) => "invalid: $why",
+                .Err(PatternRefused.Untranslated { why, .. }) => why.clone(),
+            }
+            if !reason.contains(row.2) { std.sys.Stdio.eprintln("/${row.0}/${row.1}: $reason") }
+            assert reason.contains(row.2)
+            lines.push("valid")
+        }
+        assert_same("validity", answer(mut r, "validity", t.path(), "pattern-validity", [given_rows(t.path(), rows)?])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+test "pattern: a search that spends its budget is a failure and never an answer" {
+    let p = js_pattern("(?:a|a)*b", "g")
+    let text = "a".repeat(60)
+    assert stopped_text(try tested(p, text)) == SPENT_ANSWER
+    assert stopped_text(try later_spans(p, text, 0)) == SPENT_ANSWER
+    assert stopped_text(try all_spans(p, text)) == SPENT_ANSWER
+    assert stopped_text(try replaced_digest(p, text)) == SPENT_ANSWER
+    assert stopped_text(try js_replaced_by(p, text) { _ => "" }) == SPENT_ANSWER
+    assert stopped_text(try split_digest(p, text)) == SPENT_ANSWER
+    assert pattern_fault(PatternStopped.Budget { source: "a" }).message.contains("too many steps")
+}
+
+test "pattern: a long run of equal characters is searched start by start" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-patterns")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("pattern-long")?
+        let rows: Vec<Vec<str>> = [
+            ["\\d+(?:\\.\\d+)+", "g", "0", "20000", " 1.25 3.5"],
+        ]
+        let lines: Vec<str> = []
+        for row in rows {
+            let text = row[2].repeat(std.num.parse_u64(row[3])?)
+            text.push(row[4])
+            let p = js_pattern(row[0], row[1])
+            assert js_test(p, text)?
+            lines.push(all_spans(p, text)?)
+        }
+        assert_same("long", answer(mut r, "long", t.path(), "pattern-long", [given_rows(t.path(), rows)?])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+    let endless = "0".repeat(LONGEST_STEPPED + 1)
+    assert stopped_text(try tested(js_pattern("\\d+(?:\\.\\d+)+", ""), endless)) == SPENT_ANSWER
+}
+
+test "pattern: half a character is found in a text of halves and nowhere else" {
+    let halves = r"[\ud800-\udfff]"
+    assert !js_test(js_pattern(halves, "u"), "\u{10D83D}")?
+    assert !js_test(js_pattern(halves, "u"), "😀")?
+    assert js_test(js_pattern(halves, ""), "😀")?
+    assert js_test(js_pattern(r"^\ud83d\ude00$", "u"), "😀")?
+    assert !js_test(js_pattern(halves, ""), "\u{E000}")?
+}
+
+test "pattern: the texts of groups are found by number and by name" {
+    let p = js_pattern("(?<key>\\w+)=(?<value>é|😀)?(;)?", "")
+    let .Some(m) = js_match(p, "😀 a=é", 0)? else { assert false }
+    assert group_text(m, "😀 a=é", 0) == .Some("a=é")
+    assert named_text(p, m, "😀 a=é", "key") == .Some("a")
+    assert named_text(p, m, "😀 a=é", "value") == .Some("é")
+    assert group_text(m, "😀 a=é", 3) == .None
+    assert named_text(p, m, "😀 a=é", "none") == .None
+    assert js_match(p, "a=", 3)? is .None
+}

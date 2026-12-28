@@ -1,0 +1,197 @@
+namespace ariadne
+
+/// The line that marks a git hook as one of ari.
+priv const MANAGED_MARKER: str = "# ari:managed"
+priv const EXECUTABLE_MODE: u32 = 0o755
+priv const OWNER_EXECUTE: u32 = 0o100
+priv const GIT_HOOKS_DIRECTORY: str = "hooks"
+/// The git hooks of ari and what they run.
+priv const GIT_HOOKS: [(str, str); 2] = [("pre-commit", "ari scope --staged"), ("pre-push", "ari verify")]
+priv const LEFTHOOK_FILES: [str; 8] = [
+    "lefthook.yml", "lefthook.yaml", "lefthook.json", "lefthook.toml", ".lefthook.yml", ".lefthook.yaml", ".lefthook.json", ".lefthook.toml",
+]
+priv const HUSKY_DIRECTORY: str = ".husky"
+priv const ADD_LINES: str = "Add the lines yourself: "
+
+/// `GitHookFile`: a git hook, its path from the working tree, and what happens to it.
+@derive(std.Eq)
+priv struct GitHookFile {
+    hook: str
+    path: str
+    action: InstallAction
+}
+
+/// `PlannedGitHook` and `PlannedGitRemoval`: the same with the absolute path. A removal has no script.
+@derive(std.Eq)
+priv struct PlannedGitHook {
+    file: GitHookFile
+    target: str
+    script: str = ""
+}
+
+/// `GitHookManager`: a program that owns the git hooks of a repository, and what a person has to add there.
+@derive(std.Eq, std.Show)
+priv struct GitHookManager {
+    name: str
+    hint: str
+    lines: Vec<str>
+    /// Whether its hooks run ari already.
+    runs_ari: bool
+}
+
+/// `gitHooksInstalled`: whether every git hook of ari stands in the working tree `root` and can run.
+priv fn git_hooks_installed(root: str) -> bool needs { Programs } fails { clikit.Fault } {
+    let directory = git_path(root, GIT_HOOKS_DIRECTORY)?
+    for (name, _) in GIT_HOOKS {
+        let path = join_path(directory, name)
+        if !is_managed_hook(path)? || !is_executable(path)? { return false }
+    }
+    true
+}
+
+/// `installGitHooks`: writes the git hooks of ari, unless a hook manager or a hook of somebody else is there.
+priv fn install_git_hooks(root: str) -> Vec<GitHookFile> needs { Store } fails { clikit.Fault } {
+    let planned = plan_git_hooks(root)?
+    let out: Vec<GitHookFile> = []
+    for hook in planned {
+        if hook.file.action != .Unchanged { write_through_links(hook.target, std.bytes.of_str(hook.script), .Some(EXECUTABLE_MODE))? }
+        out.push(hook.file.clone())
+    }
+    out
+}
+
+/// `planGitHooks`.
+priv fn plan_git_hooks(root: str) -> Vec<PlannedGitHook> needs { Programs } fails { clikit.Fault } {
+    if git_hook_manager(root)? is .Some(manager) { fail exit_fault("This repository manages git hooks with ${manager.name}; ari will not write hooks beside it", manager.hint) }
+    let directory = git_path(root, GIT_HOOKS_DIRECTORY)?
+    let foreign: Vec<str> = []
+    for (name, _) in GIT_HOOKS {
+        let path = join_path(directory, name)
+        if exists_at(path) && !is_managed_hook(path)? { foreign.push(name.clone()) }
+    }
+    if !foreign.is_empty() { fail exit_fault("Unmanaged git hooks already exist: ${std.text.join(foreign, ", ")}", "$ADD_LINES${std.text.join(hook_lines(""), "; ")}") }
+    let out: Vec<PlannedGitHook> = []
+    for (name, command) in GIT_HOOKS {
+        let target = join_path(directory, name)
+        let script = hook_script(name, command)
+        let exists = exists_at(target)
+        let current = exists && read_file(target)? == script && is_executable(target)?
+        let action: InstallAction = if current { .Unchanged } else if exists { .Updated } else { .Created }
+        out.push(PlannedGitHook { file: GitHookFile { hook: name.clone(), path: relative_path(root, target), action }, target, script })
+    }
+    out
+}
+
+/// `gitHookScript`: the text of the git hook `name` of ari.
+priv fn git_hook_script(name: str) -> Option<str> {
+    for (known, command) in GIT_HOOKS {
+        if known == name { return .Some(hook_script(known, command)) }
+    }
+    .None
+}
+
+/// `hookManagerFile`: whether a file of a hook manager stands in `root`.
+priv fn hook_manager_file(root: str) -> bool needs { std.sys.Fs } {
+    lefthook_file(root).is_some() || exists_at(join_path(root, HUSKY_DIRECTORY))
+}
+
+/// `gitHooksDirectory`: the directory of the git hooks, from `root`.
+priv fn git_hooks_directory(root: str) -> str needs { Programs } fails { clikit.Fault } {
+    relative_path(root, git_path(root, GIT_HOOKS_DIRECTORY)?)
+}
+
+/// `planGitHookRemoval`.
+priv fn plan_git_hook_removal(root: str) -> Vec<PlannedGitHook> needs { Programs } fails { clikit.Fault } {
+    let directory = git_path(root, GIT_HOOKS_DIRECTORY)?
+    let out: Vec<PlannedGitHook> = []
+    for (name, _) in GIT_HOOKS {
+        let target = join_path(directory, name)
+        let action: InstallAction = if is_managed_hook(target)? { .Removed } else { .Unchanged }
+        out.push(PlannedGitHook { file: GitHookFile { hook: name.clone(), path: relative_path(root, target), action }, target })
+    }
+    out
+}
+
+/// `uninstallGitHooks`: removes the git hooks of ari and no others.
+priv fn uninstall_git_hooks(root: str) -> Vec<GitHookFile> needs { Programs } fails { clikit.Fault } {
+    let planned = plan_git_hook_removal(root)?
+    let out: Vec<GitHookFile> = []
+    for hook in planned {
+        if hook.file.action == .Removed { remove_present_file(hook.target)? }
+        out.push(hook.file.clone())
+    }
+    out
+}
+
+/// `gitHookManager`: the hook manager of the repository, or `.None` when git reads its hooks from the usual
+/// place and no manager has a file there.
+priv fn git_hook_manager(root: str) -> Option<GitHookManager> needs { Programs } fails { clikit.Fault } {
+    let configured = run_git(root, ["config", "--get", "core.hooksPath"], GitOptions { allowed: [SUCCESS, CONFIG_UNSET] })?
+    let hooks_path = js_trimmed(configured.stdout)
+    if configured.exit_code == SUCCESS && !hooks_path.is_empty() {
+        let directory = if hooks_path.starts_with(SEPARATOR) { hooks_path } else { join_path(root, hooks_path) }
+        return .Some(listed_manager("core.hooksPath ($hooks_path)", "$hooks_path/", hook_files_run_ari(directory)?))
+    }
+    if lefthook_file(root) is .Some(file) { return .Some(lefthook_manager(root, file)?) }
+    let husky = join_path(root, HUSKY_DIRECTORY)
+    if exists_at(husky) { .Some(listed_manager("husky", "$HUSKY_DIRECTORY/", hook_files_run_ari(husky)?)) } else { .None }
+}
+
+priv fn lefthook_file(root: str) -> Option<str> needs { std.sys.Fs } {
+    for file in LEFTHOOK_FILES {
+        if exists_at(join_path(root, file)) { return .Some(file.clone()) }
+    }
+    .None
+}
+
+priv fn lefthook_manager(root: str, file: str) -> GitHookManager needs { std.sys.Fs } fails { clikit.Fault } {
+    let config = regular_text(join_path(root, file))?
+    let runs_ari = GIT_HOOKS.to_vec().all({ hook => config.contains(hook.1) })
+    let name = "lefthook ($file)"
+    if !file.ends_with(".yml") && !file.ends_with(".yaml") { return listed_manager(name, "lefthook ", runs_ari) }
+    let lines: Vec<str> = []
+    for (hook, command) in GIT_HOOKS {
+        for line in ["$hook:", "  commands:", "    ari-$hook:", "      run: $command"] { lines.push(line.clone()) }
+    }
+    GitHookManager { name, hint: "Add to $file:\n${std.text.join(lines, "\n")}", lines, runs_ari }
+}
+
+/// A manager that wants one line for each hook, which starts with `prefix`.
+priv fn listed_manager(name: str, prefix: str, runs_ari: bool) -> GitHookManager {
+    let lines = hook_lines(prefix)
+    GitHookManager { name: name.clone(), hint: "$ADD_LINES${std.text.join(lines, "; ")}", lines, runs_ari }
+}
+
+priv fn hook_lines(prefix: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for (name, command) in GIT_HOOKS { out.push("$prefix$name: $command") }
+    out
+}
+
+priv fn hook_files_run_ari(directory: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    for (name, command) in GIT_HOOKS {
+        if !regular_text(join_path(directory, name))?.contains(command) { return false }
+    }
+    true
+}
+
+/// The text of the file `path`, or nothing when there is none.
+priv fn regular_text(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    if exists_at(path) && target_at(path)? is .Some(s) && s.kind is .File { read_file(path)? } else { "" }
+}
+
+priv fn is_managed_hook(path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    exists_at(path) && read_file(path)?.contains(MANAGED_MARKER)
+}
+
+priv fn is_executable(path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    target_at(path)? is .Some(s) && s.mode.to_u32() & OWNER_EXECUTE != 0
+}
+
+priv fn hook_script(name: str, command: str) -> str {
+    let lines: Vec<str> = [
+        "#!/bin/sh", MANAGED_MARKER, "if ! command -v ari >/dev/null 2>&1; then",
+        "  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/$name\" >&2", "  exit 1", "fi", "exec $command", "",
+    ]
+    std.text.join(lines, "\n")
+}

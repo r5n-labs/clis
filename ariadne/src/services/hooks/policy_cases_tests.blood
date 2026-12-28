@@ -1,0 +1,134 @@
+namespace ariadne
+
+/// Commands and paths whose answer depends on whether the file system ignores case.
+priv const OTHER_CASE_COMMANDS: [str; 20] = [
+    "python3 -c y .Ari/config.json", "python3 -c y .ARI/new/x", "python3 -c y .ari/TASKS/x.json", "cd .ARI/designs && python3 -c y ../config.json", "cd .ARI/designs && python3 -c y ../*.json", "cd .ARI/designs && python3 -c y x.md",
+    "rm src/LOCKED.ts", "rm SRC/locked.ts", "rm -rf .ARI", "echo x >.Ari/config.json", "cat .ARI/config.json | tee x", "touch .ari/TASKS/add-the-feature.md", "rm -rf <dir>/WORK/src", "echo x >DOCS/guide.md", "cp x LIB/x.ts", "python3 -c 'open(\"src/LOCKED.ts\")'", "rm .GIT/HEAD", "touch .GIT/ari/x", "rm -rf <dir>/HOME/.ari", "echo x >~/.ARI/notices.json",
+]
+priv const OTHER_CASE_PATHS: [str; 10] = ["src/LOCKED.ts", "SRC/app.ts", ".ARI/config.json", ".ari/DESIGNS/add-the-feature.md", "DOCS/guide.md", ".GIT/config", ".git/HOOKS/pre-commit", "<dir>/HOME/.ari/notices.json", "<dir>/home/.ARI/trust/abc.json", "<dir>/WORK/src/locked.ts"]
+
+/// Directories that nobody may enter: in `sealed` the sources, in `shut` the tasks of ari, in `walled` ari's
+/// own directory in git, and in `barred` the whole of `.ari`.
+priv const CLOSED_PLACES: [(str, str); 5] = [("sealed", "src"), ("shut", ".ari/tasks"), ("walled", ".git/ari"), ("gated", ".ari"), ("home-shut", ".ari")]
+priv const CLOSED_COMMANDS: [str; 22] = [
+    "ls", "rm src/app.ts", "rm src/locked.ts", "rm -rf src", "echo x >src/new/a.ts", "cd src && rm app.ts", "cp docs/guide.md src/", "mv src lib/", "touch docs/guide.md", "rm .ari/tasks/add-the-feature.md", "rm -rf .ari", "cat .ari/tasks/add-the-feature.md", "python3 -c 'open(\".ari/tasks/x\")'", "python3 -c 'open(\"src/locked.ts\")'",
+    "echo x >.git/ari/active.json", "ari approve", "git commit -n -m x", "rm <dir>/sealed/src/app.ts", "cd <dir>/sealed/src && touch x", "echo x >../sealed/src/a.ts", "rm ~/.ari/notices.json", "touch $$HOME/.ari/new/x",
+]
+priv const CLOSED_PATHS: [str; 9] = ["src/app.ts", "src/locked.ts", "src/new/a.ts", "docs/guide.md", ".ari/tasks/add-the-feature.md", ".ari/config.json", ".git/ari/active.json", "<dir>/sealed/src/app.ts", "<dir>/home-shut/.ari/notices.json"]
+
+/// The same questions in each of the directories `at`.
+priv fn case_groups(homes: [str], at: [str], commands: [str], paths: [str]) -> Vec<PolicyGroup> {
+    let out: Vec<PolicyGroup> = []
+    for home in homes {
+        let questions: Vec<(str, str, str)> = []
+        for cwd in at {
+            questions.append_move(shell_questions(cwd, commands))
+            for path in paths { questions.push((cwd.clone(), "edit", path.clone())) }
+        }
+        out.push(PolicyGroup { home: home.clone(), questions })
+    }
+    out
+}
+
+/// Compares the answers to `groups` with those of the recording `name`, line by line.
+priv fn assert_same_cases(name: str, dir: str, groups: [PolicyGroup]) needs { UserPlaces, Interrupts, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let r = recording(name)?
+    assert_same_lines(name, shown_questions(groups), answer(mut r, "decisions", dir, "policy-decisions", [given_json(dir, groups_json(groups))?])?, policy_answers(dir, groups)?)
+    close_recording(r)?
+}
+
+test "policy: a name in another case is the same file where the file system says so" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy-case")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        build_policy_fixture(dir)?
+        let any = exists_at("$dir$PLACES_LEVELS/WORK")
+        assert_same_cases(if any { "policy-any-case" } else { "policy-exact-case" }, dir, case_groups(["home", "linked"], ["work", "plain", "outer/inner"], OTHER_CASE_COMMANDS, OTHER_CASE_PATHS))?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+/// Opens the directories of `CLOSED_PLACES` below `deep` again, so that the fixture can be removed.
+priv fn open_places(deep: str) needs { Programs } {
+    for (name, closed) in CLOSED_PLACES { let _ = try close_place("$deep/$name/$closed", "755") }
+}
+
+test "policy: a directory that ari may not enter stops what TypeScript stops" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy-closed")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let deep = "$dir$PLACES_LEVELS"
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+            build_fixture(deep, "mkdir -p home/.ari home-shut/.ari; echo '{}' >home/.ari/notices.json; echo '{}' >home-shut/.ari/notices.json")?
+            for name in ["sealed", "shut", "walled", "gated"] { build_fixture("$deep/$name", policy_repository(POLICY_TASK, "active", "[\"src/**\",\"lib/**\"]", "basic", ""))? }
+            for home in ["home", "home-shut"] { put("$deep/$home/.gitconfig", FIXTURE_CONFIG)? }
+        }
+        defer open_places(deep)
+        for (name, closed) in CLOSED_PLACES { close_place("$deep/$name/$closed", "000")? }
+        if (try read_bytes("$deep/sealed/src/app.ts")).is_ok() { return }
+        assert_same_cases("policy-closed", dir, case_groups(["home", "home-shut"], ["sealed", "shut", "walled", "gated"], CLOSED_COMMANDS, CLOSED_PATHS))?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+/// Which commands git gets while the policy decides about `command` in `cwd`.
+priv fn git_calls_of(dir: str, cwd: str, command: str) -> Vec<str> needs { UserPlaces, Interrupts } fails { clikit.Fault } {
+    let log = std.path.join(dir, "git.log")
+    remove_file(log)?
+    let finder = ProjectFinder {}
+    let _ = shell_decision(mut finder, command, cwd)?
+    let .Some(calls) = read_file_if_there(log)? else { return [] }
+    calls.trim_end().split("\n").map({ line => line.clone() })
+}
+
+test "policy: git runs once for a project, and not once for each file or command" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy-calls")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+            require_own_home(dir)?
+            let work = std.path.join(dir, "work")
+            build_fixture(work, policy_repository(POLICY_TASK, "active", "[\"src/**\"]", "basic", ""))?
+            build_fixture(std.path.join(dir, "bare-repository"), "git init -q")?
+            assert git_calls_of(dir, std.path.join(dir, "bare-repository"), "rm -rf x && echo y >z")?.is_empty()
+            let simple = git_calls_of(dir, work, "ls src")?.len()
+            assert simple == 1
+            assert git_calls_of(dir, work, "ls src; ${repeated("cat src/app.ts | grep a; cd src; cd ..; ", 40)}ls")?.len() == simple
+            let one = git_calls_of(dir, work, "rm docs/one.md")?.len()
+            let line = "rm"
+            for i in 0..300u64 { line.push(" docs/file-$i.md") }
+            assert git_calls_of(dir, work, line)?.len() == one
+            assert git_calls_of(dir, work, repeated("rm docs/one.md; ", 60))?.len() == one
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "policy: what ari cannot follow ends in a failure, which the hook turns into a denial" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy-limits")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            let finder = ProjectFinder {}
+            let moves = ""
+            for i in 0..40u64 { moves.push("cd d$i; ") }
+            let nested = "${repeated("$$(echo ", 5000)}x${repeated(")", 5000)}"
+            let cases: [(str, str); 4] = [
+                ("${moves}ls", "The command changes directories and variables too often for ari to follow it"),
+                ("A=ab; ${repeated("A=$$A$$A; ", 40)}touch $$A", "The command changes directories and variables too often for ari to follow it"),
+                ("echo \"$nested\"", "The command holds too much code inside other code for ari to read it"),
+                ("${repeated("eval ", 1100)}ls", "More than 1,000 commands stand inside each other"),
+            ]
+            for (command, message) in cases { assert_same("the refusal", message, refused(try shell_decision(mut finder, command, dir)).message) }
+            assert shell_decision(mut finder, "echo $nested", dir)? is .Allow
+            assert shell_decision(mut finder, repeated("echo one; ", 3000), dir)? is .Allow
+            assert shell_decision(mut finder, "echo ${repeated("a", 200_000)}", dir)? is .Allow
+            assert shell_decision(mut finder, "rm ${repeated("{a,b}", 30)}", "$dir/plain")? is .Allow
+            assert shell_decision(mut finder, "rm ${repeated("{a,b}", 30)}", dir)? is .Deny { .. }
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}

@@ -1,0 +1,112 @@
+namespace ariadne
+
+/// Whether the flag `name` is given and not negated.
+priv fn is_on(flags: std.json.Value, name: str) -> bool {
+    field(flags, name) is .Some(.Bool(true))
+}
+
+/// The value of the option `name`, as it was typed.
+priv fn flag_text(flags: std.json.Value, name: str) -> Option<str> {
+    let .Some(value) = field(flags, name) else { return .None }
+    if value.as_str() is .Some(typed) { .Some(typed.clone()) } else { .None }
+}
+
+/// Whether the switch `name` is given as itself or as `--no-<name>`, or not at all.
+priv fn switch_asked(flags: std.json.Value, name: str) -> Option<bool> {
+    if field(flags, name) is .Some(.Bool(asked)) { .Some(asked) } else { .None }
+}
+
+priv fn asked_review_options(flags: std.json.Value) -> ReviewOptions {
+    ReviewOptions { agent: flag_text(flags, "agent"), model: flag_text(flags, "model"), task: flag_text(flags, "task"), argus: switch_asked(flags, "argus"), argus_verdicts: switch_asked(flags, "argusVerdicts") }
+}
+
+priv fn asked_approve_flags(flags: std.json.Value) -> ApproveFlags {
+    ApproveFlags {
+        accept: flag_text(flags, "accept"),
+        answer: flag_text(flags, "answer"),
+        config: is_on(flags, "config"),
+        contract: is_on(flags, "contract"),
+        onto: flag_text(flags, "onto"),
+        reason: flag_text(flags, "reason"),
+        revoke: is_on(flags, "revoke"),
+        yes: is_on(flags, "yes"),
+    }
+}
+
+priv fn asked_propose_flags(flags: std.json.Value) -> ProposeFlags {
+    ProposeFlags { answer: flag_text(flags, "answer"), contract: is_on(flags, "contract"), onto: flag_text(flags, "onto"), reason: flag_text(flags, "reason"), withdraw: is_on(flags, "withdraw") }
+}
+
+/// The number that the option `name` gives. One that is none stands for 0, which no option of `ari run` takes.
+priv fn flag_number(flags: std.json.Value, name: str) -> Option<f64> {
+    if flag_text(flags, name) is .Some(typed) { .Some(number_of_text(typed) ?? 0.0) } else { .None }
+}
+
+priv fn asked_run_flags(flags: std.json.Value, json: bool) -> RunFlags {
+    RunFlags {
+        all: is_on(flags, "all"),
+        report: is_on(flags, "report"),
+        watch: is_on(flags, "watch"),
+        task: flag_text(flags, "task"),
+        agent: flag_text(flags, "agent"),
+        model: flag_text(flags, "model"),
+        workers: flag_number(flags, "workers"),
+        interval: flag_number(flags, "interval"),
+        json,
+    }
+}
+
+priv fn asked_task_flags(flags: std.json.Value) -> TaskFlags {
+    TaskFlags {
+        block: flag_text(flags, "block"),
+        label: flag_text(flags, "label"),
+        title: flag_text(flags, "new"),
+        pack: flag_text(flags, "pack"),
+        priority: flag_text(flags, "priority"),
+        ready: is_on(flags, "ready"),
+        scope: flag_text(flags, "scope"),
+        start: is_on(flags, "start"),
+        status: flag_text(flags, "status"),
+    }
+}
+
+priv fn asked_note_flags(flags: std.json.Value) -> NoteFlags {
+    NoteFlags {
+        file: flag_text(flags, "file"),
+        force: is_on(flags, "force"),
+        global: is_on(flags, "global"),
+        kind: flag_text(flags, "kind"),
+        local: is_on(flags, "local"),
+        scope: flag_text(flags, "scope"),
+        stdin: is_on(flags, "stdin"),
+        supersedes: flag_text(flags, "supersedes"),
+    }
+}
+
+priv fn asked_flags(flags: std.json.Value) -> MemoryFlags {
+    MemoryFlags {
+        all: is_on(flags, "all"),
+        apply: flag_text(flags, "apply"),
+        archive: is_on(flags, "archive"),
+        browse: is_on(flags, "browse"),
+        dry_run: is_on(flags, "dryRun"),
+        force: is_on(flags, "force"),
+        from: flag_text(flags, "from"),
+        if_due: is_on(flags, "ifDue"),
+        import_: is_on(flags, "import"),
+        kind: flag_text(flags, "kind"),
+        notes: is_on(flags, "notes"),
+        path: flag_text(flags, "path"),
+        reason: flag_text(flags, "reason"),
+        restore: is_on(flags, "restore"),
+        search: is_on(flags, "search"),
+        sleep: is_on(flags, "sleep"),
+        snapshot: is_on(flags, "snapshot"),
+        snapshots: is_on(flags, "snapshots"),
+        superseded_by: flag_text(flags, "supersededBy"),
+        task: flag_text(flags, "task"),
+        tier: flag_text(flags, "tier"),
+        unarchive: is_on(flags, "unarchive"),
+        undo: is_on(flags, "undo"),
+    }
+}

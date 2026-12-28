@@ -1,0 +1,296 @@
+namespace ariadne
+
+priv const FIRST_TIME: str = "2026-01-05T10:00:00.000Z"
+priv const STATE_PLACE: str = ".git/ari"
+priv const WATCHED_PLACES: [str; 4] = [".ari/knowledge", ".git/ari/sleep", ".git/ari/local/knowledge", ".git/ari/journal"]
+
+/// The time `at` for whoever asks for the date; waits go on as before.
+priv layer StandingClock(at: std.time.Timestamp): std.sys.Clock needs { std.sys.Clock } {
+    fn now() -> u64 { std.sys.Clock.now() }
+    fn wall() -> std.time.Timestamp { at }
+    fn zone_offset(t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { std.sys.Clock.zone_offset(t)? }
+    fn sleep(d: std.time.Duration) { std.sys.Clock.sleep(d) }
+}
+
+priv fn draft_of(v: std.json.Value) -> EntryDraft {
+    EntryDraft { kind: kind_named(member_text(v, "kind")), scope: member_texts(v, "scope"), text: member_text(v, "text") }
+}
+
+priv fn drafts_of(entries: [KnowledgeEntry]) -> Vec<EntryDraft> {
+    let out: Vec<EntryDraft> = []
+    for entry in entries { out.push(EntryDraft { kind: entry.kind, scope: entry.scope.clone(), text: entry.text.clone() }) }
+    out
+}
+
+priv fn superseding_of(v: std.json.Value) -> SupersedeInput {
+    SupersedeInput {
+        kind: if v.get_view("kind").is_some() { .Some(kind_named(member_text(v, "kind"))) } else { .None },
+        scope: if v.get_view("scope").is_some() { .Some(member_texts(v, "scope")) } else { .None },
+        text: member_text(v, "text"),
+    }
+}
+
+/// The text of the member `key`, or nothing when it is not there or `null`.
+priv fn member_or_none(v: std.json.Value, key: str) -> Option<str> {
+    let text = member_text(v, key)
+    if text.is_empty() { .None } else { .Some(text) }
+}
+
+priv fn members_of(v: std.json.Value, key: str) -> Vec<std.json.Value> {
+    if v.get_view(key) is .Some(value) { items_of(value) } else { [] }
+}
+
+priv fn counts_of(v: std.json.Value, key: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for one in members_of(v, key) { out.push(one.as_u64() ?? 0) }
+    out
+}
+
+/// The constant that `table` calls `name`.
+priv fn called<T: Copy>(table: [(str, T)], name: str) -> T {
+    for (known, value) in table { if known == name { return value } }
+    table[0].1
+}
+
+priv fn ledger_work_of(v: std.json.Value) -> LedgerWork {
+    let work = LedgerWork { kind: called(LEDGER_KINDS, member_text(v, "kind")), forced: v.get_view("forced") is .Some(b) && (b.as_bool() ?? false), reason: member_or_none(v, "reason") }
+    if v.get_view("proposal") is .Some(p) { work.proposal = member_or_none(p, "sha256") }
+    for one in members_of(v, "pruned") { work.pruned.push(PrunedJournal { task: member_text(one, "task"), events: if one.get_view("events") is .Some(n) { n.as_u64() ?? 0 } else { 0 } }) }
+    for one in members_of(v, "promoted") { work.promoted.push(PromotedNotes { task: member_text(one, "task"), notes: counts_of(one, "notes") }) }
+    for one in members_of(v, "created") {
+        work.created.push(LedgerCreated { id: member_text(one, "id"), kind: kind_named(member_text(one, "kind")), origin: called(CREATION_ORIGINS, member_text(one, "origin")), replaces: member_texts(one, "replaces"), task: member_or_none(one, "task"), notes: counts_of(one, "notes"), sha256: member_text(one, "sha256") })
+    }
+    for one in members_of(v, "archived") {
+        let original = if one.get_view("original") is .Some(o) { member_text(o, "content") } else { "" }
+        work.archived.push(LedgerArchived { id: member_text(one, "id"), reason: called(RETIRE_REASONS, member_text(one, "reason")), superseded_by: member_or_none(one, "supersededBy"), original: snapshot_of(std.bytes.of_str(original)), sha256: member_text(one, "sha256") })
+    }
+    work
+}
+
+/// The members `archived` and `created` of an entry of the ledger that holds `work`.
+priv fn work_part(work: LedgerWork, part: str) -> std.json.Value {
+    let whole = ledger_entry_json(LedgerEntry { id: "x", at: "x", work: work.clone() })
+    if whole.get_view(part) is .Some(v) { copied(v) } else { .Null }
+}
+
+priv fn list_options_of(root: str, v: std.json.Value) -> ListOptions needs { Programs } fails { clikit.Fault } {
+    let filter = if v.get_view("filter") is .Some(f) { entry_filter_of(f) } else { EntryFilter {} }
+    let files: Vec<str> = if needs_files(filter) { repository_files(root)? } else { [] }
+    ListOptions { all: v.get_view("all") is .Some(b) && (b.as_bool() ?? false), filter, files }
+}
+
+priv fn superseded_json(result: SupersedeResult) -> std.json.Value {
+    let links: Vec<std.json.Value> = []
+    for link in result.superseded { links.push(texts_object([("id", link.id.clone()), ("supersededBy", link.superseded_by.clone())])) }
+    let out: Vec<(str, std.json.Value)> = [("entry", entry_json(result.entry)), ("ledger", clikit.str_json(result.ledger)), ("superseded", js_list(links))]
+    if !result.warnings.is_empty() { out.push(("warnings", texts_json(result.warnings))) }
+    js_object(out)
+}
+
+priv fn texts_object(members: [(str, str)]) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    for m in members { out.push((m.0.clone(), clikit.str_json(m.1))) }
+    js_object(out)
+}
+
+/// What Blood gives for the step `name` of the query `memory` in the project `root`: a step of its own, or
+/// one of the query `guard`.
+priv fn memory_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Guard, Store } fails { clikit.Fault } {
+    let (state, a) = (join_path(root, STATE_PLACE), text_at(args, 0))
+    let local = join_path(state, "local")
+    .Some(match name {
+        "activeSources" => texts_json(active_sources(root, state)?),
+        "activeSuccessor" => clikit.opt_json(active_successor(root, require_entry(root, a)?)?),
+        "addGlobalNote" => entry_json(add_global_note(root, draft_of(args[0]))?),
+        "addLocalNote" => entry_json(add_local_note(root, draft_of(args[0]))?),
+        "allocateId" => {
+            let (draft, taken) = (draft_of(args[0]), texts_of(args[1]))
+            let (first, second) = (allocate_id(draft, mut taken), allocate_id(draft, mut taken))
+            js_list([clikit.str_json(first), clikit.str_json(second), count_json(unique_texts(taken).len())])
+        },
+        "archiveKnowledge" => entry_json(archive_knowledge(root, local, a, ArchiveOptions { force: args[1].get_view("force") is .Some(b) && (b.as_bool() ?? false), superseded_by: member_or_none(args[1], "supersededBy") })?),
+        "budgetFor" => budget_json(budget_for(args[0].as_u64() ?? 0, texts_of(args[1]))),
+        "buildContext" => shown_pack_json(build_context(root, context_options_of(args[0]))?),
+        "carryOutCauses" => {
+            let fault = plain_fault(text_at(args, 1))
+            fault.causes = [text_at(args, 2)]
+            let .Err(stopped) = (try carry_out_logged(LedgerEntry { id: "20260105T100000000Z", at: "x", work: ledger_work_of(args[0]) }, .Err(fault))) else { return .None }
+            texts_json(stopped.causes)
+        },
+        "carryOutLogged" => {
+            carry_out_logged(LedgerEntry { id: "20260105T100000000Z", at: "x", work: ledger_work_of(args[0]) }, if given_text(args, 1) is .Some(message) { .Err(plain_fault(message)) } else { .Ok(()) })?
+            return .None
+        },
+        "contextSweep" => texts_json(swept_context(root, context_options_of(args[0]), args[1].as_u64() ?? 0, args[2].as_u64() ?? 0, args[3].as_u64() ?? 1)?),
+        "createEntry" => {
+            let draft = draft_of(args[0])
+            let guard = entry_guard(root, entry_texts(draft.text, draft.scope, "The entry", "The scope"), .None)?
+            let budget: Option<KnowledgeBudget> = if args[2] is .Null { .None } else { .Some(KnowledgeBudget { max_bytes: if args[2].get_view("maxBytes") is .Some(n) { n.as_u64() ?? 0 } else { 0 }, hint: member_text(args[2], "hint") }) }
+            entry_json(create_entry(root, state, draft, EntryOrigin { created: member_text(args[1], "created"), sources: member_texts(args[1], "sources"), supersedes: member_texts(args[1], "supersedes") }, guard, budget)?)
+        },
+        "dateOf" => clikit.str_json(date_of(a)),
+        "isChangeable" => .Bool(is_changeable(a)),
+        "keptBytes" => count_json(kept_bytes(list_knowledge(root)?)),
+        "listEntries" => entries_list(list_entries(root, local, list_options_of(root, args[0])?)?),
+        "plannedCreations" => {
+            let v = args[2]
+            let creation = Creation { entry: named_entry(a, text_at(args, 1))?, origin: called(CREATION_ORIGINS, member_text(v, "origin")), replaces: member_texts(v, "replaces"), task: member_or_none(v, "task"), notes: counts_of(v, "notes") }
+            work_part(LedgerWork { kind: .Apply, created: planned_creations([creation]) }, "created")
+        },
+        "protectedBytes" => {
+            let entries = list_knowledge(root)?
+            js_list([count_json(protected_bytes(entries)), count_json(protected_draft_bytes(drafts_of(entries)))])
+        },
+        "pruneLedger" => texts_json(prune_ledger(state, a)),
+        "readDraft" => draft_json(with_validation("draft", "hint", try read_draft(args[0].get_view("kind"), args[0].get_view("scope"), args[0].get_view("text"), text_at(args, 1), args[2].as_u64() ?? 0))?),
+        "repositoryFiles" => texts_json(repository_files(root)?),
+        "requireAnyEntry" => entry_json(require_any_entry(root, local, a)?),
+        "requireChangeableEntry" => entry_json(require_changeable_entry(root, a)?),
+        "retire" => {
+            let retirements: [Retirement; 1] = [Retirement { after: named_entry(a, text_at(args, 1))?, reason: called(RETIRE_REASONS, text_at(args, 2)) }]
+            let archived = planned_retirements(root, retirements)?
+            commit_retirements(root, retirements)?
+            work_part(LedgerWork { kind: .Apply, archived }, "archived")
+        },
+        "searchKnowledge" => {
+            let out: Vec<std.json.Value> = []
+            for one in search_knowledge(root, local, a, list_options_of(root, args[1])?)? { out.push(js_object([("entry", entry_json(one.entry)), ("score", number_json(one.score))])) }
+            js_list(out)
+        },
+        "showKnowledge" => {
+            let view = show_knowledge(root, local, a, list_tasks(root, read_ari_config(root)?)?.tasks)?
+            js_object([("entry", entry_json(view.entry)), ("uses", count_json(view.uses))])
+        },
+        "splitGlobList" => texts_json(split_glob_list(a)),
+        "supersedeEntry" => superseded_json(supersede_entry(root, a, superseding_of(args[1]), args[2].as_bool() ?? false)?),
+        "writeLedger" => clikit.str_json(write_ledger(state, a, ledger_work_of(args[1]))?.id),
+        _ => return guard_act(root, name, args)?,
+    })
+}
+
+priv fn draft_json(draft: EntryDraft) -> std.json.Value {
+    js_object([("kind", clikit.str_json(name_of(KNOWLEDGE_KINDS, draft.kind))), ("scope", texts_json(draft.scope)), ("text", clikit.str_json(draft.text))])
+}
+
+priv fn budget_json(budget: KnowledgeBudget) -> std.json.Value {
+    js_object([("hint", clikit.str_json(budget.hint)), ("maxBytes", count_json(budget.max_bytes))])
+}
+
+priv fn path_of(line: str) -> str {
+    line[..line.find(" ") ?? line.len()].clone()
+}
+
+/// What the knowledge, the ledger and the local entries of `root` hold.
+priv fn watched_files(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    files_in(root, WATCHED_PLACES)?
+}
+
+priv fn files_in(root: str, places: [str]) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let out: Vec<str> = []
+    for place in places {
+        let is_directory = target_at(join_path(root, place))? is .Some(found) && found.kind is .Dir
+        if is_directory { out.append_move(files_under(root, place)?) }
+    }
+    out
+}
+
+/// The files that `after` no longer has, then its lines that `before` has not.
+priv fn file_changes(before: [str], after: [str]) -> Vec<str> {
+    let known: Set<str> = Set.new()
+    for line in before { known.insert(line.clone()) }
+    let left: Set<str> = Set.new()
+    for line in after { left.insert(path_of(line)) }
+    let out: Vec<str> = []
+    for line in before { if !left.contains(path_of(line)) { out.push("gone ${path_of(line)}") } }
+    for line in after { if !known.contains(line) { out.push(line.clone()) } }
+    out
+}
+
+/// A query of the reference that takes steps.
+priv struct StepQuery {
+    name: str
+    /// The directories whose files it compares.
+    places: Vec<str>
+    /// Whether the git commands of a step are put in order, for steps that run several at once in TypeScript.
+    sorted: bool = false
+    /// Whether `import_names` stand for paths in the steps and in the answers.
+    named: bool = false
+}
+
+/// The words of `step` in the project `root`: the name of the act and what it is about.
+priv fn step_words(root: str, step: std.json.Value, query: StepQuery) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let whole = sample(compact_json(step))
+    if query.named { for (mark, value) in import_names(root) { whole = whole.replace(mark, value) } }
+    items_of(parse_js(whole)?)
+}
+
+/// What a step left behind: the git commands that it ran, and the files that it changed since `before`.
+priv fn step_traces(root: str, query: StepQuery, mut before: Vec<str>) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let log = join_path(dir_name(root), "git.log")
+    let traces: Vec<str> = []
+    for command in (std.sys.Fs.read_text(log) ?? "").split("\n") {
+        if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) { traces.push("git${halves.after}") }
+    }
+    if query.sorted { traces.sort_by { a, b => utf16_cmp(a, b) } }
+    std.sys.Fs.remove(log) ?? ()
+    let after = files_in(root, query.places)?
+    traces.append_move(file_changes(before, after))
+    before = after
+    traces
+}
+
+/// The lines of the query `query` for `steps`: each step, what Blood gives, the git commands that it runs
+/// and the files that it changes. The step `at` sets the time.
+priv fn step_lines(root: str, steps: [std.json.Value], query: StepQuery) -> Vec<str> needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
+    let lines: Vec<str> = []
+    let time = std.time.parse_rfc3339(FIRST_TIME)?
+    let before = files_in(root, query.places)?
+    for step in steps {
+        let words = step_words(root, step, query)?
+        let name = words[0].as_str() ?? ""
+        lines.push(compact_json(step))
+        if name == "at" {
+            time = std.time.parse_rfc3339(words[1].as_str() ?? "")?
+            lines.push("ok nothing")
+            continue
+        }
+        provide { StandingClock(time) } { lines.push(without_reasons(guard_line(try import_act(root, name, words[1..].to_vec())))) }
+        lines.append_move(step_traces(root, query, mut before)?)
+    }
+    lines
+}
+
+/// Runs `steps` of the query `memory`, as `assert_same_steps` does.
+priv fn assert_same_memory(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    assert_same_steps(mut r, title, dir, steps, kept, StepQuery { name: "memory", places: WATCHED_PLACES.to_vec() })?
+}
+
+/// Runs `steps` in a new repository for each version, and compares everything that `step_lines` gives.
+/// `kept` says whether the answers belong to the recording.
+priv fn assert_same_steps(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool, query: StepQuery) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let home = std.path.join(dir, title)
+    std.sys.Fs.make_dir_all(home)?
+    provide { std.sys.Env.Fixed(logged_git(home)?) } {
+        let mine = new_projects(home)?
+        let lines = step_lines(mine, steps, query)?
+        assert_same_told(mut r, title, home, steps, kept, query, lines)?
+    }
+}
+
+/// Makes a repository for each version in `home`, and returns that of Blood.
+priv fn new_projects(home: str) -> str needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    let mine = std.path.join(home, "blood")
+    for root in [std.path.join(home, "typescript"), mine.clone()] { build_fixture(root, "git init -q; git commit -q --allow-empty -m first; git tag base; mkdir .ari; echo '{}' >.ari/config.json")? }
+    std.sys.Fs.remove(std.path.join(home, "git.log"))?
+    mine
+}
+
+/// Compares `lines`, what Blood gave for `steps` in `home`, with the answer of TypeScript.
+priv fn assert_same_told(mut r: Recording, title: str, home: str, steps: [std.json.Value], kept: bool, query: StepQuery, lines: Vec<str>) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let mine = std.path.join(home, "blood")
+    let given = given_json(home, js_list(steps.to_vec()))?
+    let expected = if kept { answer(mut r, title, home, query.name, [given])? } else { reference_text(r, home, query.name, [given])? }
+    let given_back = std.text.join(lines, "\n").replace(mine, "<root>")
+    if query.named { for (mark, value) in import_names(mine) { given_back = given_back.replace(value, mark) } }
+    assert_same(title, expected, given_back)
+}

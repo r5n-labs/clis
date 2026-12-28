@@ -1,0 +1,243 @@
+=== filed
+["vars",{"ARI_TEST_PRESENCE":"accept","ARI_TEST_PRESENCE_REASONS":"<root>/../reasons.log"}]
+ok nothing
+["sh","rm -f ../.ari/agent-approvals.json ../.ari/confirm.json ../mode ../touch-* ../meddle*; git config --global --unset-all user.signingkey || true"]
+ok nothing
+["put",".ari/config.json","{\"knowledge\":{\"maxEntryBytes\":300}}"]
+ok nothing
+.ari/config.json open "{\"knowledge\":{\"maxEntryBytes\":300}}"
+["ari",{},"propose","ghost","--answer","Yes","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Run 'ari task' to see the tasks of this repository","message":"Task \"ghost\" does not exist in any worktree"}}
+["ari",{},"propose","ghost","--withdraw"]
+ok {"code":0,"err":"","out":"No proposal of \"ghost\" was waiting\n"}
+["ari",{},"propose","Not_An_Id","--withdraw","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Task ids are lower-case words joined by hyphens; run 'ari task'","message":"\"Not_An_Id\" is not a task id"}}
+["ari",{},"propose","Not_An_Id","--answer","Yes","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Task ids are lower-case words joined by hyphens; run 'ari task'","message":"\"Not_An_Id\" is not a task id"}}
+["createTask","Answer it","answer-it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"answer-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Answer it"},"contractPath":".ari/tasks/answer-it.md","designs":[],"id":"answer-it","task":["answer-it","draft","187c93aed880"]}
+.ari/tasks open directory
+.ari/tasks/answer-it.json open 187c93aed880 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"answer-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/answer-it.md open "---\ntitle: \"Answer it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/answer-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task answer-it\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/answer-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task answer-it\"\n---\nA task used by the Ariadne service tests.\n"
+["ari",{},"propose","answer-it","--contract","--reason","A draft","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agentsMayStart\": false,\n  \"code\": \"<contract answer-it>\",\n  \"command\": \"ari approve --accept <contract answer-it>\",\n  \"kind\": \"contract\",\n  \"task\": \"answer-it\",\n  \"worktree\": \"<root>\"\n}\n"}
+.git/ari/proposals private directory
+.git/ari/proposals/answer-it.contract.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 1,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"kind\": \"contract\",\n  \"reason\": \"A draft\"\n}\n"
+["readyTask","answer-it"]
+ok ["answer-it","ready","6be2b63f3b01"]
+.ari/tasks/answer-it.json open 6be2b63f3b01 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["ari",{},"propose","answer-it","--contract","--reason","Moved","--onto","base","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"ProposalNotApplicable","causes":[],"exitCode":1,"hint":"Look at the task with 'ari task answer-it'","message":"Cannot move the base of task \"answer-it\": it is ready, not active or blocked"}}
+["ari",{},"propose","answer-it","--contract","--reason","Nothing changed","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agentsMayStart\": false,\n  \"code\": \"<contract answer-it>\",\n  \"command\": \"ari approve --accept <contract answer-it>\",\n  \"kind\": \"contract\",\n  \"task\": \"answer-it\",\n  \"worktree\": \"<root>\"\n}\n"}
+.git/ari/proposals/answer-it.contract.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 2,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"kind\": \"contract\",\n  \"reason\": \"Nothing changed\"\n}\n"
+["begin","answer-it"]
+ok nothing
+.ari/tasks/answer-it.json open 0c531ea6bbd1 {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"57757dda843497920135fb6aa9672e6056bb7f2515d52d2b4939c0076b6c9347","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\"\n}\n"
+["ari",{},"propose","answer-it","--answer","Plain","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"ProposalNotApplicable","causes":[],"exitCode":1,"hint":"Look at the task with 'ari task answer-it'","message":"Cannot resolve task \"answer-it\": it is active, not blocked"}}
+["ari",{},"propose","answer-it","--contract","--reason","Moved","--onto","gone","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"Pass a branch, tag or commit that this repository has","message":"\"gone\" does not name a commit"}}
+["ari",{},"propose","answer-it","--contract","--reason"," Moved \n","--onto","base","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agentsMayStart\": false,\n  \"code\": \"<contract answer-it>\",\n  \"command\": \"ari approve --accept <contract answer-it>\",\n  \"kind\": \"contract\",\n  \"task\": \"answer-it\",\n  \"worktree\": \"<root>\"\n}\n"}
+.git/ari/proposals/answer-it.contract.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 3,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"kind\": \"contract\",\n  \"reason\": \"Moved\",\n  \"onto\": \"base\"\n}\n"
+["ari",{},"approve","--json"]
+ok {"code":0,"err":"","out":"{\n  \"command\": \"ari approve --accept <contract answer-it>\",\n  \"items\": [\n    {\n      \"acceptable\": true,\n      \"code\": \"<contract answer-it>\",\n      \"command\": \"ari approve --accept <contract answer-it>\",\n      \"kind\": \"contract\",\n      \"lines\": [\n        \"reason: Moved\",\n        \"move the base to the merge base of HEAD and base\",\n        \"proposed by agent at 2026-01-05T10:00:00.000Z\"\n      ],\n      \"needs\": null,\n      \"proposal\": {\n        \"author\": \"agent\",\n        \"proposedAt\": \"2026-01-05T10:00:00.000Z\"\n      },\n      \"reason\": null,\n      \"source\": \"proposal\",\n      \"stage\": \"implement\",\n      \"task\": \"answer-it\",\n      \"worktree\": \"<root>\"\n    }\n  ]\n}\n"}
+["blockTask","answer-it","Which format?",false]
+ok [["answer-it","blocked","72b6e7297f5c"],[]]
+.ari/tasks/answer-it.json open 72b6e7297f5c {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which format?","stage":null,"type":"blocked"}],"question":"Which format?","status":"blocked"}
+["ari",{},"propose","answer-it","--answer"," Plain \n","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agentsMayStart\": false,\n  \"code\": \"<answer answer-it>\",\n  \"command\": \"ari approve --accept <answer answer-it>\",\n  \"kind\": \"answer\",\n  \"task\": \"answer-it\",\n  \"worktree\": \"<root>\"\n}\n"}
+.git/ari/proposals/answer-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"answer\": \"Plain\",\n  \"kind\": \"answer\"\n}\n"
+["ari",{},"propose","answer-it","--answer"," \n","--json"]
+ok {"code":2,"err":"","failure":{"_tag":"UsageError","causes":[],"exitCode":2,"hint":"Run 'ari propose <id> --answer <text>'","message":"--answer needs a non-empty text"}}
+["ari",{},"propose","answer-it","--answer","Markdown"]
+ok {"code":0,"err":"","out":"Proposed an answer for \"answer-it\", which records nothing. Ask a person to look at it and confirm it with:\n  ari approve --accept <answer answer-it>\n"}
+.git/ari/proposals/answer-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"answer\": \"Markdown\",\n  \"kind\": \"answer\"\n}\n"
+["ari",{},"approve","--json"]
+ok {"code":0,"err":"","out":"{\n  \"command\": \"ari approve --accept <answer answer-it>\",\n  \"items\": [\n    {\n      \"acceptable\": false,\n      \"code\": null,\n      \"command\": null,\n      \"kind\": \"contract\",\n      \"lines\": [\n        \"reason: Moved\",\n        \"move the base to the merge base of HEAD and base\",\n        \"proposed by agent at 2026-01-05T10:00:00.000Z\"\n      ],\n      \"needs\": null,\n      \"proposal\": {\n        \"author\": \"agent\",\n        \"proposedAt\": \"2026-01-05T10:00:00.000Z\"\n      },\n      \"reason\": \"the proposal is stale: the task changed after agent proposed it at 2026-01-05T10:00:00.000Z; propose again or withdraw it\",\n      \"source\": \"proposal\",\n      \"stage\": \"implement\",\n      \"task\": \"answer-it\",\n      \"worktree\": \"<root>\"\n    },\n    {\n      \"acceptable\": true,\n      \"code\": \"<answer answer-it>\",\n      \"command\": \"ari approve --accept <answer answer-it>\",\n      \"kind\": \"answer\",\n      \"lines\": [\n        \"question: Which format?\",\n        \"answer: Markdown\",\n        \"proposed by agent at 2026-01-05T10:00:00.000Z\"\n      ],\n      \"needs\": null,\n      \"proposal\": {\n        \"author\": \"agent\",\n        \"proposedAt\": \"2026-01-05T10:00:00.000Z\"\n      },\n      \"reason\": null,\n      \"source\": \"proposal\",\n      \"stage\": \"implement\",\n      \"task\": \"answer-it\",\n      \"worktree\": \"<root>\"\n    }\n  ]\n}\n"}
+["ari",{},"propose","answer-it","--answer","<long 301>","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"ProposalTooLong","causes":[],"exitCode":1,"hint":"Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json","message":"The answer is 301 bytes, but a proposal holds at most 300"}}
+["ari",{},"propose","answer-it","--answer","<long 300>"]
+ok {"code":0,"err":"","out":"Proposed an answer for \"answer-it\", which records nothing. Ask a person to look at it and confirm it with:\n  ari approve --accept <answer answer-it>\n"}
+.git/ari/proposals/answer-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"answer\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n  \"kind\": \"answer\"\n}\n"
+["ari",{},"propose","answer-it","--contract","--reason","<long 4097>","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"ProposalTooLong","causes":[],"exitCode":1,"hint":"Shorten the reason","message":"The reason is 4097 bytes, but a proposal holds at most 4096"}}
+["ari",{},"propose","answer-it","--contract","--reason","<long 4096>"]
+ok {"code":0,"err":"","out":"Proposed a contract change for \"answer-it\", which records nothing. Ask a person to look at it and confirm it with:\n  ari approve --accept <contract answer-it>\n"}
+.git/ari/proposals/answer-it.contract.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"kind\": \"contract\",\n  \"reason\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}\n"
+["ari",{},"propose","answer-it","--withdraw","--json"]
+ok {"code":0,"err":"","out":"{\n  \"task\": \"answer-it\",\n  \"withdrawn\": [\n    \"answer\",\n    \"contract\"\n  ]\n}\n"}
+gone .git/ari/proposals/answer-it.answer.json
+gone .git/ari/proposals/answer-it.contract.json
+["ari",{},"propose","answer-it","--withdraw"]
+ok {"code":0,"err":"","out":"No proposal of \"answer-it\" was waiting\n"}
+["ari",{},"propose","answer-it","--answer","Plain"]
+ok {"code":0,"err":"","out":"Proposed an answer for \"answer-it\", which records nothing. Ask a person to look at it and confirm it with:\n  ari approve --accept <answer answer-it>\n"}
+.git/ari/proposals/answer-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"answer\": \"Plain\",\n  \"kind\": \"answer\"\n}\n"
+["ari",{},"propose","answer-it","--withdraw"]
+ok {"code":0,"err":"","out":"Withdrew the answer proposal of \"answer-it\"\n"}
+gone .git/ari/proposals/answer-it.answer.json
+["addLocalNote",{"kind":"fact","scope":[],"text":"The build machine is called build7.corp.internal and stands in the cellar"}]
+ok {"created":"2026-01-05","id":"local:31e358a28b87","kind":"fact","scope":[],"sources":["answer-it"],"status":"active","supersededBy":null,"supersedes":[],"text":"The build machine is called build7.corp.internal and stands in the cellar"}
+.git/ari/local private directory
+.git/ari/local/knowledge private directory
+.git/ari/local/knowledge/31e358a28b87.md private "---\nkind: \"fact\"\nscope: []\nsources: [\"answer-it\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build machine is called build7.corp.internal and stands in the cellar\n"
+.git/ari/local/locks private directory
+["ari",{},"propose","answer-it","--answer","Because the build machine is called build7.corp.internal and stands in the cellar","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"LocalCopyRefused","causes":[],"exitCode":1,"hint":"Read the local entry with 'ari memory local:31e358a28b87' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'","message":"The answer repeats the local entry local:31e358a28b87; local entries stay in this clone"}}
+["ari",{},"propose","answer-it","--contract","--reason","Because the build machine is called build7.corp.internal and stands in the cellar","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"LocalCopyRefused","causes":[],"exitCode":1,"hint":"Read the local entry with 'ari memory local:31e358a28b87' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'","message":"The reason repeats the local entry local:31e358a28b87; local entries stay in this clone"}}
+["ari",{},"propose","answer-it","--answer","Use gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"PrivateDataRefused","causes":[],"exitCode":1,"hint":"Keep host names, addresses and personal data in local knowledge with 'ari note --local', and keep tokens and credentials out of ari","message":"The answer holds a token or secret (line 1); it would be committed"}}
+["run","run-1"]
+ok nothing
+["ari",{},"propose","answer-it","--answer","From the run","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agentsMayStart\": false,\n  \"code\": \"<answer answer-it>\",\n  \"command\": \"ari approve --accept <answer answer-it>\",\n  \"kind\": \"answer\",\n  \"task\": \"answer-it\",\n  \"worktree\": \"<root>\"\n}\n"}
+.git/ari/proposals/answer-it.answer.json private "{\n  \"author\": \"run\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"answer\": \"From the run\",\n  \"kind\": \"answer\"\n}\n"
+["run",null]
+ok nothing
+["put",".ari/tasks/answer-it.md","---\ntitle: 5\n---\n"]
+ok nothing
+.ari/tasks/answer-it.md open "---\ntitle: 5\n---\n"
+["ari",{},"propose","answer-it","--answer","Plain","--json"]
+ok {"code":1,"err":"Task\"answer-it\"in<root>cannotbelisted:Invalidcontract\"answer-it\":scopeisrequired","failure":{"_tag":"Exit","causes":[],"exitCode":1,"hint":"The warnings above name what could not be read; fix it and propose again","message":"Task \"answer-it\" was not found in any worktree that ari could read"}}
+["ari",{},"propose","answer-it","--answer","Plain"]
+ok {"code":1,"out":""}
+["ari",{},"propose","answer-it","--withdraw"]
+ok {"code":0,"err":"","out":"Withdrew the answer proposal of \"answer-it\"\n"}
+gone .git/ari/proposals/answer-it.answer.json
+["put",".ari/tasks/answer-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task answer-it\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/answer-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task answer-it\"\n---\nA task used by the Ariadne service tests.\n"
+["sh","sed -i.bak 's/\"by\": null/\"by\": \"ari run\"/' .ari/tasks/answer-it.json; rm .ari/tasks/answer-it.json.bak"]
+ok nothing
+.ari/tasks/answer-it.json open ccc52f86ca6e {"history":[{"at":"2026-01-05T10:00:00.000Z","by":"ari run","detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":"ari run","detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":"ari run","detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"ari run","detail":"Which format?","stage":null,"type":"blocked"}]}
+["ari",{},"propose","answer-it","--answer","<long 301>"]
+ok {"code":0,"err":"","out":"Proposed an answer for \"answer-it\", which records nothing. Ask a person to look at it and confirm it with:\n  ari approve --accept <answer answer-it>\n"}
+.git/ari/proposals/answer-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"answer-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"answer\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n  \"kind\": \"answer\"\n}\n"
+["sh","rm -r .git/ari/proposals; echo file >.git/ari/proposals"]
+ok nothing
+gone .git/ari/proposals/answer-it.answer.json
+.git/ari/proposals open "file\n"
+["ari",{},"propose","answer-it","--answer","Plain","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"Error","causes":[],"exitCode":1,"hint":"","message":"EEXIST: file already exists, mkdir '<root>/.git/ari/proposals'"}}
+["ari",{},"propose","answer-it","--withdraw","--json"]
+ok {"code":0,"err":"","out":"{\n  \"task\": \"answer-it\",\n  \"withdrawn\": []\n}\n"}
+=== held
+["vars",{"ARI_TEST_PRESENCE":"accept","ARI_TEST_PRESENCE_REASONS":"<root>/../reasons.log"}]
+ok nothing
+["sh","rm -f ../.ari/agent-approvals.json ../.ari/confirm.json ../mode ../touch-* ../meddle*; git config --global --unset-all user.signingkey || true"]
+ok nothing
+["createTask","Finish it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"finish-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Finish it"},"contractPath":".ari/tasks/finish-it.md","designs":[],"id":"finish-it","task":["finish-it","draft","a8bc726c04e8"]}
+.ari/tasks open directory
+.ari/tasks/finish-it.json open a8bc726c04e8 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"finish-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/finish-it.md open "---\ntitle: \"Finish it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/finish-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Finish it\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/finish-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Finish it\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","finish-it"]
+ok ["finish-it","ready","bdc62e4cb690"]
+.ari/tasks/finish-it.json open bdc62e4cb690 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","finish-it"]
+ok nothing
+.ari/tasks/finish-it.json open 93d6f1b17d9f {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"a0c75753ea9bcc5379d94b264ef5e17956682fa2de8a7cdaffec2de621231e0e","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"finish-it\"\n}\n"
+["put","src/done.txt","done\n"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":0,"budget":3,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":null,"outcome":"done","recorded":true,"stage":"implement","task":["finish-it","done","ac5bc3a579a1"],"warnings":[]}
+gone .git/ari/active.json
+.ari/tasks/finish-it.json open ac5bc3a579a1 {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"implement","testHashes":{},"treeHash":"2b2fe7a296bb369748ea0a6b486660030aa4ffde"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"implement","type":"done"}],"journalStats":{"done":1,"failedAttempts":0,"foldedDigest":271152961015126},"status":"done"}
+.git/ari/journal private directory
+["sh","git add src .ari/tasks/finish-it.md; git commit -qm finished"]
+ok nothing
+["ari",{},"propose","finish-it","--contract","--reason","Again","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"ProposalNotApplicable","causes":[],"exitCode":1,"hint":"Look at the task with 'ari task finish-it'","message":"The contract of done task \"finish-it\" is the one it finished under, so there is no change to accept"}}
+["put",".ari/tasks/finish-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"docs/**\"]\ntitle: \"Finish it\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/finish-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"docs/**\"]\ntitle: \"Finish it\"\n---\nA task used by the Ariadne service tests.\n"
+["ari",{},"propose","finish-it","--contract","--reason","Another scope","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"ProposalNotApplicable","causes":[],"exitCode":1,"hint":"Look at the task with 'ari task finish-it'","message":"Task \"finish-it\" is done, so an accepted change may alter only its checks, invariants and criteria, but this one also changes scope"}}
+["put",".ari/tasks/finish-it.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"true\"}}\ntitle: \"Finish it\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/finish-it.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\nchecks: {\"works\":{\"run\":\"true\"}}\ntitle: \"Finish it\"\n---\nA task used by the Ariadne service tests.\n"
+["ari",{},"propose","finish-it","--contract","--reason","Another check","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agentsMayStart\": false,\n  \"code\": \"<contract finish-it>\",\n  \"command\": \"ari approve --accept <contract finish-it>\",\n  \"kind\": \"contract\",\n  \"task\": \"finish-it\",\n  \"worktree\": \"<root>\"\n}\n"}
+.git/ari/proposals private directory
+.git/ari/proposals/finish-it.contract.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"finish-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>\",\n  \"kind\": \"contract\",\n  \"reason\": \"Another check\"\n}\n"
+["ari",{},"propose","finish-it","--contract","--reason","Another base","--onto","base","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"ProposalNotApplicable","causes":[],"exitCode":1,"hint":"Look at the task with 'ari task finish-it'","message":"Cannot move the base of task \"finish-it\": it is done, not active or blocked"}}
+["ari",{},"propose","finish-it","--answer","Yes","--json"]
+ok {"code":1,"err":"","failure":{"_tag":"ProposalNotApplicable","causes":[],"exitCode":1,"hint":"Look at the task with 'ari task finish-it'","message":"Cannot resolve task \"finish-it\": it is done, not blocked"}}
+["createTask","Hold it","hold-it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"hold-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Hold it"},"contractPath":".ari/tasks/hold-it.md","designs":[],"id":"hold-it","task":["hold-it","draft","9dbc6917640c"]}
+.ari/tasks/hold-it.json open 9dbc6917640c {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"hold-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/hold-it.md open "---\ntitle: \"Hold it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/hold-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task hold-it\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/hold-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task hold-it\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","hold-it"]
+ok ["hold-it","ready","e60884d5f7ac"]
+.ari/tasks/hold-it.json open e60884d5f7ac {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["sh","git add .ari/tasks/hold-it.*; git commit -qm ready; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari"]
+ok nothing
+other/.ari/config.json open "{}\n"
+other/.ari/tasks open directory
+other/.ari/tasks/finish-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"Finish it\"\n---\nA task used by the Ariadne service tests.\n"
+other/.ari/tasks/hold-it.json open e60884d5f7ac {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"id":"hold-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"ready"}
+other/.ari/tasks/hold-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\npack: \"basic\"\nscope: [\"src/**\"]\ntitle: \"The task hold-it\"\n---\nA task used by the Ariadne service tests.\n"
+["in","other"]
+ok nothing
+["startTask","hold-it"]
+ok {"instruction":"Implement the change inside the scope until every criterion's checks pass.","stage":"implement","task":["hold-it","active","9779ed0aaff7"]}
+.git/worktrees/other/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"hold-it\"\n}\n"
+.git/worktrees/other/ari/locks open directory
+other/.ari/tasks/hold-it.json open 9779ed0aaff7 {"base":"6e4f3d0ba09d9a4905f2f7ff0e744b217b649084","contractHash":"223e53662b22d8300396a7abad172680ea6e6bcf850c4c7171b5b2a55a8cfe21","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"6e4f3d0ba09d9a4905f2f7ff0e744b217b649084","stage":null,"type":"started"}],"status":"active"}
+["blockTask","hold-it","Which side?",false]
+ok [["hold-it","blocked","b07d57d3cd83"],[]]
+other/.ari/tasks/hold-it.json open b07d57d3cd83 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"6e4f3d0ba09d9a4905f2f7ff0e744b217b649084","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which side?","stage":null,"type":"blocked"}],"question":"Which side?","status":"blocked"}
+["in",null]
+ok nothing
+["ari",{},"propose","hold-it","--answer","This side","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agentsMayStart\": false,\n  \"code\": \"<answer hold-it>\",\n  \"command\": \"ari approve --accept <answer hold-it>\",\n  \"kind\": \"answer\",\n  \"task\": \"hold-it\",\n  \"worktree\": \"<root>.d/other\"\n}\n"}
+.git/ari/proposals/hold-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"hold-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>.d/other\",\n  \"answer\": \"This side\",\n  \"kind\": \"answer\"\n}\n"
+["put","../.ari/agent-approvals.json","{\"v\":1,\"method\":\"touch-id\",\"publicKey\":null,\"setAt\":\"2026-01-05T10:00:00.000Z\"}"]
+ok nothing
+["ari",{},"propose","hold-it","--answer","That side"]
+ok {"code":0,"err":"","out":"Proposed an answer for \"hold-it\", which records nothing. Ask a person to look at it and confirm it with:\n  ari approve --accept <answer hold-it>\nOn this machine an agent may start it: show the person the decision, run exactly this command and wait for their touch\n"}
+.git/ari/proposals/hold-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"hold-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>.d/other\",\n  \"answer\": \"That side\",\n  \"kind\": \"answer\"\n}\n"
+["in","other"]
+ok nothing
+["ari",{},"propose","hold-it","--answer","The other side","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agentsMayStart\": true,\n  \"code\": \"<answer hold-it>\",\n  \"command\": \"ari approve --accept <answer hold-it>\",\n  \"kind\": \"answer\",\n  \"task\": \"hold-it\",\n  \"worktree\": \"<root>.d/other\"\n}\n"}
+.git/ari/proposals/hold-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"hold-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>.d/other\",\n  \"answer\": \"The other side\",\n  \"kind\": \"answer\"\n}\n"
+["run","run-1"]
+ok nothing
+["ari",{},"propose","hold-it","--answer","A side of the run"]
+ok {"code":0,"err":"","out":"Proposed an answer for \"hold-it\", which records nothing. Ask a person to look at it and confirm it with:\n  ari approve --accept <answer hold-it>\n"}
+.git/ari/proposals/hold-it.answer.json private "{\n  \"author\": \"run\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"hold-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>.d/other\",\n  \"answer\": \"A side of the run\",\n  \"kind\": \"answer\"\n}\n"
+["run",null]
+ok nothing
+["remove","../../.ari/agent-approvals.json"]
+ok nothing
+["in",null]
+ok nothing
+["sh","mv .ari .gone"]
+ok nothing
+gone .ari/config.json
+gone .ari/tasks
+gone .ari/tasks/finish-it.json
+gone .ari/tasks/finish-it.md
+gone .ari/tasks/hold-it.json
+gone .ari/tasks/hold-it.md
+["ari",{},"propose","hold-it","--answer","This side","--json"]
+ok {"code":0,"err":"","out":"{\n  \"agentsMayStart\": false,\n  \"code\": \"<answer hold-it>\",\n  \"command\": \"ari approve --accept <answer hold-it>\",\n  \"kind\": \"answer\",\n  \"task\": \"hold-it\",\n  \"worktree\": \"<root>.d/other\"\n}\n"}
+.git/ari/proposals/hold-it.answer.json private "{\n  \"author\": \"agent\",\n  \"basis\": {\n    \"historyLength\": 4,\n    \"lastEventAt\": \"2026-01-05T10:00:00.000Z\"\n  },\n  \"proposedAt\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"hold-it\",\n  \"v\": 1,\n  \"worktree\": \"<root>.d/other\",\n  \"answer\": \"This side\",\n  \"kind\": \"answer\"\n}\n"

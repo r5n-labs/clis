@@ -1,0 +1,72 @@
+namespace ariadne
+
+/// `ProvenBase`: the commit that the changes of a task are compared with, as far as git can show it.
+@derive(std.Eq, std.Show)
+priv struct ProvenBase {
+    commit: Option<str> = .None
+    /// Why the base of the record cannot be the one.
+    missing: Option<str> = .None
+    /// What `commit` is when it stands in for the base of the record.
+    stand_in: Option<str> = .None
+    /// Why the base of the record is older than it may be.
+    older: Option<str> = .None
+}
+
+/// `BaseRange`: the range that a base has to lie in.
+priv struct BaseRange {
+    fork: str
+    target: str
+    commits: Option<Set<str>>
+}
+
+/// `BaseInput`.
+priv struct BaseInput {
+    root: str
+    head: str
+    recorded: Option<str>
+    amended: bool
+    started: Option<RecordVersion>
+    /// Whether a commit of the range wrote the base.
+    written: bool
+    range: Option<BaseRange>
+}
+
+/// `provenBase`.
+priv fn proven_base(input: BaseInput) -> ProvenBase needs { Reading } fails { clikit.Fault } {
+    let .Some(recorded) = input.recorded else { return ProvenBase {} }
+    let (tip, parent): (str, Option<str>) = if input.started is .Some(start) {
+        (if input.amended { input.head.clone() } else { start.commit.clone() }, known_parent_of(input.root, start.commit)?)
+    } else {
+        (input.head.clone(), .None)
+    }
+    let missing = base_problem(input, recorded, tip)?
+    if missing.is_none() {
+        let older: Option<str> = .None
+        if input.written && parent is .Some(before) && before != recorded && is_known_ancestor(input.root, recorded, before)? {
+            older = .Some("the base commit ${short_commit(recorded)} is older than ${short_commit(before)}, the parent of the start commit")
+        }
+        return ProvenBase { commit: .Some(recorded.clone()), older }
+    }
+    let .Some(before) = parent else { return ProvenBase { missing } }
+    if input.written && input.range is .Some(range) && !within_range(input.root, range, before)? {
+        return ProvenBase { commit: .Some(range.fork.clone()), missing, stand_in: .Some("${short_commit(range.fork)}, the fork of this range") }
+    }
+    ProvenBase { commit: .Some(before.clone()), missing, stand_in: .Some("${short_commit(before)}, the parent of the start commit") }
+}
+
+/// Why `recorded` cannot be the base of a task whose last commit is `tip`.
+priv fn base_problem(input: BaseInput, recorded: str, tip: str) -> Option<str> needs { Reading } fails { clikit.Fault } {
+    let short = short_commit(recorded)
+    if !is_known_commit(input.root, recorded)? { return .Some("the base commit $short is not in this clone") }
+    if !is_known_ancestor(input.root, recorded, tip)? { return .Some("the base commit $short is not an ancestor of ${short_commit(tip)}") }
+    let .Some(range) = input.range else { return .None }
+    if !input.written || within_range(input.root, range, recorded)? { return .None }
+    .Some("the base commit $short does not descend from ${short_commit(range.fork)}, the fork of this range")
+}
+
+/// `withinRange`: whether `commit` grew from the fork, or came into the range by a merge.
+priv fn within_range(root: str, range: BaseRange, commit: str) -> bool needs { Reading } fails { clikit.Fault } {
+    if is_known_ancestor(root, range.fork, commit)? { return true }
+    let .Some(own) = range.commits else { return false }
+    own.contains(commit) && !is_known_ancestor(root, commit, range.target)?
+}

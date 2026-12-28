@@ -1,0 +1,245 @@
+namespace ariadne
+
+priv const COMPLETION_OUTCOMES: [(str, CompletionOutcome); 6] = [("advanced", .Advanced), ("done", .Done), ("failed", .Failed), ("blocked", .Blocked), ("waiting", .Waiting), ("unavailable", .Unavailable)]
+/// The most tokens that a budget can ask for: from there on a double skips whole numbers.
+priv const MOST_BUDGET: f64 = 9007199254740991.0
+
+/// What `ari note` was asked to write.
+priv struct NoteInput {
+    global: bool = false
+    local: bool = false
+    kind: Option<str> = .None
+    scope: Option<Vec<str>> = .None
+    supersedes: Option<str> = .None
+    force: bool = false
+}
+
+/// A note as it got into the record of the task.
+priv struct TaskNoteLine {
+    at: str
+    text: str
+}
+
+priv enum NoteDocument {
+    Task { task: str, index: u64, note: TaskNoteLine },
+    Knowledge(KnowledgeEntry),
+    Superseded(SupersedeResult),
+    Local(KnowledgeEntry),
+}
+
+/// `checkDocument`: the gates of the present stage, for the run that ari is in.
+priv fn check_document(root: str) -> StageCheck needs { Workflow } fails { clikit.Fault } {
+    let ledger = ledger_from_environment(root, .None)?
+    check_active(root, mut ledger)?
+}
+
+/// Whether a stage that came to `outcome` has passed.
+priv fn is_completed(outcome: CompletionOutcome) -> bool {
+    outcome == .Done || outcome == .Advanced
+}
+
+/// `noteDocument`: writes a note into the record of the active task, or an entry of the knowledge.
+/// `read_text` is asked only once the options go together.
+priv fn note_document<E>(root: str, input: NoteInput, read_text: () -> str fails E) -> NoteDocument needs { Workflow } fails { clikit.Fault, E } {
+    require_note_usage(input)?
+    let kind = given_kind(input.kind)?
+    let text = read_text()?
+    if input.supersedes is .Some(old) { return .Superseded(supersede_entry(root, old, SupersedeInput { kind, scope: input.scope.clone(), text }, input.force)?) }
+    if input.global || input.local {
+        let draft = EntryDraft { kind: kind ?? .Fact, scope: input.scope.clone() ?? [], text }
+        return if input.local { .Local(add_local_note(root, draft)?) } else { .Knowledge(add_global_note(root, draft)?) }
+    }
+    let _ = read_ari_config(root)?
+    require_committable(root, [Committable { text: text.clone(), place: "The note" }], .None)?
+    let task = note_on_task(root, text, inside_run())?
+    let index = task.record.notes.len() - 1
+    let added = task.record.notes[index]
+    .Task { task: task.contract.id.clone(), index, note: TaskNoteLine { at: added.at.clone(), text: added.text.clone() } }
+}
+
+priv fn require_note_usage(input: NoteInput) fails { clikit.Fault } {
+    if input.global && input.local {
+        fail clikit.usage_error("--global and --local exclude each other", "Pass --global for a committed entry or --local for one that stays in this clone")
+    }
+    if !input.global && !input.local && (input.kind.is_some() || input.scope.is_some()) {
+        fail clikit.usage_error("--kind and --scope apply only to knowledge entries", "Add --global or --local, or drop them")
+    }
+    if input.supersedes.is_some() && !input.global {
+        fail clikit.usage_error("--supersedes applies only with --global", "Add --global to correct a committed knowledge entry; archive a local entry with 'ari memory <id> --archive'")
+    }
+    if input.force && input.supersedes.is_none() {
+        fail clikit.usage_error("--force applies only with --supersedes", "Add --supersedes <id> to replace a constraint or decision on purpose, or drop --force")
+    }
+    let .Some(old) = input.supersedes else { return }
+    if is_local_id(old) {
+        fail clikit.usage_error("--supersedes names a committed entry, but \"$old\" is a local one", "Archive a local entry with 'ari memory <id> --archive', and write the correction with 'ari note --local'")
+    }
+}
+
+priv fn given_kind(kind: Option<str>) -> Option<KnowledgeKind> fails { clikit.Fault } {
+    let .Some(given) = kind else { return .None }
+    for (name, known) in KNOWLEDGE_KINDS { if name == given { return .Some(known) } }
+    fail clikit.usage_error("--kind must be one of ${table_names(KNOWLEDGE_KINDS)}, got \"$given\"", "Pass --kind fact")
+}
+
+/// The names in `table`, in their order.
+priv fn table_names<T: Copy>(table: [(str, T)]) -> str {
+    let names: Vec<str> = []
+    for (name, _) in table { names.push(name.clone()) }
+    std.text.join(names, ", ")
+}
+
+/// `contextDocument`: what an agent reads before the task `id`, in at most `budget` tokens.
+priv fn context_document(root: str, id: Option<str>, budget: Option<f64>) -> ContextPack needs { Programs, FileMode } fails { clikit.Fault } {
+    let most: Option<u64> = .None
+    if budget is .Some(asked) {
+        if !(asked > 0.0) || asked != std.f64.floor(asked) || asked - asked != 0.0 {
+            fail clikit.usage_error("--budget must be a positive whole number of tokens, got ${js_number(asked)}", "Pass --budget 6000")
+        }
+        if asked > MOST_BUDGET { fail clikit.usage_error("--budget must be at most ${js_number(MOST_BUDGET)} tokens, got ${js_number(asked)}", "Pass --budget 6000") }
+        most = .Some(asked.to_u64())
+    }
+    build_context(root, ContextOptions { id: id.clone(), budget: most })?
+}
+
+/// `parseStatuses`.
+priv fn parse_statuses(values: [str]) -> Vec<TaskStatus> fails { clikit.Fault } {
+    let out: Vec<TaskStatus> = []
+    for value in values {
+        let known: Option<TaskStatus> = .None
+        for (name, status) in TASK_STATUSES { if name == value { known = .Some(status) } }
+        let .Some(status) = known else { fail clikit.usage_error("Unknown status \"$value\"", "Choose from ${table_names(TASK_STATUSES)}") }
+        out.push(status)
+    }
+    out
+}
+
+/// `taskSummary`: the members with which every document tells of a task.
+priv fn task_summary(task: Task) -> Vec<(str, std.json.Value)> {
+    [
+        ("id", clikit.str_json(task.contract.id)), ("pack", clikit.str_json(task.contract.pack)), ("status", clikit.str_json(name_of(TASK_STATUSES, task.record.status))),
+        ("title", clikit.str_json(task.contract.title)),
+    ]
+}
+
+/// The document of `ari task <title>`.
+priv fn created_task_json(created: CreatedTask) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [("contractPath", clikit.str_json(created.contract_path))]
+    if !created.designs.is_empty() {
+        let designs: Vec<std.json.Value> = []
+        for design in created.designs { designs.push(js_object([("created", .Bool(design.created)), ("path", clikit.str_json(design.path))])) }
+        out.push(("designs", js_list(designs)))
+    }
+    out.append_move(task_summary(created.task))
+    js_object(out)
+}
+
+/// The document of `ari task <id> --ready`.
+priv fn ready_task_json(task: Task) -> std.json.Value {
+    js_object([("id", clikit.str_json(task.contract.id)), ("status", clikit.str_json(name_of(TASK_STATUSES, task.record.status)))])
+}
+
+/// The document of `ari task <id> --start`.
+priv fn started_task_json(started: StartedTask) -> std.json.Value {
+    let record = started.task.record
+    js_object([
+        ("base", clikit.opt_json(record.base)), ("id", clikit.str_json(record.id)), ("instruction", clikit.str_json(started.next.instruction)), ("stage", clikit.str_json(started.next.stage)),
+    ])
+}
+
+
+/// The document of `ari task <id> --block`.
+priv fn blocked_task_json(blocked: BlockedTask) -> std.json.Value {
+    let record = blocked.task.record
+    let out: Vec<(str, std.json.Value)> = [("id", clikit.str_json(blocked.task.contract.id)), ("question", clikit.opt_json(record.question)), ("status", clikit.str_json(name_of(TASK_STATUSES, record.status)))]
+    if !blocked.withheld.is_empty() { out.push(("withheld", texts_json(blocked.withheld))) }
+    js_object(out)
+}
+
+/// `gates` as they were just evaluated. A check names what its command did first there; in a record its members
+/// are in the order of their names.
+priv fn evaluated_gates_json(gates: [GateResult]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for result in gates {
+        let checks: Vec<std.json.Value> = []
+        for check in result.checks {
+            if check.name.starts_with(REVIEW_CHECK_PREFIX) {
+                checks.push(check_evidence_json(check))
+                continue
+            }
+            let done = check.outcome
+            checks.push(js_object([
+                ("command", clikit.str_json(done.command)), ("durationMs", count_json(done.duration_ms)), ("exitCode", if done.exit_code is .Some(code) { count_json(code) } else { .Null }),
+                ("outputSha256", clikit.str_json(done.output_sha256)), ("outputTail", clikit.str_json(done.output_tail)), ("timedOut", .Bool(done.timed_out)),
+                ("expect", clikit.str_json(name_of(STAGE_EXPECTATIONS, check.expect))), ("name", clikit.str_json(check.name)), ("ok", .Bool(check.ok)),
+            ]))
+        }
+        out.push(js_object([
+            ("checks", js_list(checks)), ("details", texts_json(result.details)), ("gate", clikit.str_json(name_of(GATE_KINDS, result.gate))), ("ok", .Bool(result.ok)),
+            ("summary", clikit.str_json(result.summary)),
+        ]))
+    }
+    js_list(out)
+}
+
+/// The document of `ari check`.
+priv fn stage_check_json(check: StageCheck) -> std.json.Value {
+    js_object([
+        ("contractChanged", .Bool(check.contract_changed)), ("gates", evaluated_gates_json(check.gates)), ("gatesChanged", .Bool(check.gates_changed)), ("ok", .Bool(check.ok)),
+        ("stage", clikit.str_json(check.stage)), ("task", clikit.str_json(check.task.contract.id)),
+    ])
+}
+
+/// The document of `ari done`, with the snapshot that ari made because the stage advanced.
+priv fn completed_stage_json(c: StageCompletion, snapshot: Option<str>) -> std.json.Value {
+    let next: std.json.Value = if c.next is .Some(own) { js_object([("instruction", clikit.str_json(own.instruction)), ("stage", clikit.str_json(own.stage))]) } else { .Null }
+    let out: Vec<(str, std.json.Value)> = [
+        ("attempts", count_json(c.attempts)), ("budget", count_json(c.budget)), ("gates", evaluated_gates_json(c.gates)), ("next", next), ("outcome", clikit.str_json(name_of(COMPLETION_OUTCOMES, c.outcome))),
+        ("stage", clikit.str_json(c.stage)), ("task", clikit.str_json(c.task.contract.id)),
+    ]
+    if snapshot is .Some(id) { out.push(("snapshot", clikit.str_json(id))) }
+    js_object(out)
+}
+
+/// The document of `ari task <id>`.
+priv fn task_view_json(view: TaskView) -> std.json.Value {
+    let (instruction, stage): (std.json.Value, std.json.Value) = if view.next is .Some(own) { (clikit.str_json(own.instruction), clikit.str_json(own.stage)) } else { (.Null, .Null) }
+    js_object([
+        ("active", .Bool(view.active)), ("instruction", instruction), ("stage", stage),
+        ("task", js_object([("contract", contract_json(view.task.contract)), ("record", record_json(view.task.record))])),
+    ])
+}
+
+/// A task that ari cannot read, as every document tells of it.
+priv fn invalid_task_json(one: InvalidTask) -> std.json.Value {
+    js_object([("hint", clikit.str_json(one.hint)), ("id", clikit.str_json(one.id)), ("problem", clikit.str_json(one.problem))])
+}
+
+/// The document of `ari task`.
+priv fn task_list_json(listing: TaskListing) -> std.json.Value {
+    let (invalid, tasks): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+    for one in listing.invalid { invalid.push(invalid_task_json(one)) }
+    for task in listing.tasks {
+        let row = task_summary(task)
+        if task.contract.priority is .Some(priority) { row.push(("priority", clikit.str_json(name_of(PRIORITIES, priority)))) }
+        if task.contract.labels is .Some(labels) { row.push(("labels", texts_json(labels))) }
+        tasks.push(js_object(row))
+    }
+    js_object([("invalid", js_list(invalid)), ("tasks", js_list(tasks))])
+}
+
+/// The document of `ari note`.
+priv fn note_document_json(written: NoteDocument) -> std.json.Value {
+    match written {
+        .Task { task, index, note } => js_object([("at", clikit.str_json(note.at)), ("index", count_json(index)), ("target", clikit.str_json("task")), ("task", clikit.str_json(task)), ("text", clikit.str_json(note.text))]),
+        .Knowledge(entry) => js_object([("entry", entry_json(entry)), ("target", clikit.str_json("knowledge"))]),
+        .Local(entry) => js_object([("entry", entry_json(entry)), ("target", clikit.str_json("local"))]),
+        .Superseded(result) => {
+            let links: Vec<std.json.Value> = []
+            for link in result.superseded { links.push(js_object([("id", clikit.str_json(link.id)), ("supersededBy", clikit.str_json(link.superseded_by))])) }
+            let out: Vec<(str, std.json.Value)> = [("target", clikit.str_json("knowledge")), ("entry", entry_json(result.entry)), ("ledger", clikit.str_json(result.ledger)), ("superseded", js_list(links))]
+            if !result.warnings.is_empty() { out.push(("warnings", texts_json(result.warnings))) }
+            js_object(out)
+        },
+    }
+}

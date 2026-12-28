@@ -1,0 +1,49 @@
+namespace ariadne
+
+/// `diffLines` of line-diff.ts: the lines that change from `before` to `after`, `-` in front of a
+/// removed one and `+` in front of an added one.
+priv fn diff_lines(before: str, after: str) -> Vec<str> {
+    let left = diffed_lines(before)
+    let right = diffed_lines(after)
+    let common = common_lengths(left, right)
+    let width = right.len() + 1
+    let out: Vec<str> = []
+    let i: u64 = 0
+    let j: u64 = 0
+    while i < left.len() && j < right.len() {
+        if left[i] == right[j] {
+            i += 1
+            j += 1
+        } else if common[(i + 1) * width + j] >= common[i * width + j + 1] {
+            out.push("-${left[i]}")
+            i += 1
+        } else {
+            out.push("+${right[j]}")
+            j += 1
+        }
+    }
+    for line in left[i..] { out.push("-$line") }
+    for line in right[j..] { out.push("+$line") }
+    out
+}
+
+/// The lines of `text`, without an empty one behind the last line end.
+priv fn diffed_lines(text: str) -> Vec<str> {
+    let lines = text.split("\n")
+    if text.is_empty() || text.ends_with("\n") { lines.truncate(lines.len() - 1) }
+    lines
+}
+
+/// For each place in `left` and `right`, row by row, how many lines the rests have in common.
+priv fn common_lengths(left: [str], right: [str]) -> Vec<u32> {
+    let width = right.len + 1
+    let table: Vec<u32> = Vec.filled((left.len + 1) * width, 0)
+    for back in 1..left.len + 1 {
+        let i = left.len - back
+        for back_right in 1..width {
+            let j = right.len - back_right
+            table[i * width + j] = if left[i] == right[j] { table[(i + 1) * width + j + 1] + 1 } else { std.num.max(table[(i + 1) * width + j], table[i * width + j + 1]) }
+        }
+    }
+    table
+}

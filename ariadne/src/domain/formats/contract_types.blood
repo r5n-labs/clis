@@ -1,0 +1,83 @@
+namespace ariadne
+
+@derive(Copy, std.Eq, std.Show)
+priv enum CheckExpectation {
+    Pass,
+    Fail,
+    Regression,
+}
+
+priv const CHECK_EXPECTATIONS: [(str, CheckExpectation); 3] = [("pass", .Pass), ("fail", .Fail), ("regression", .Regression)]
+
+@derive(std.Eq, std.Show)
+priv struct CheckSpec {
+    name: str
+    run: str
+    expect: CheckExpectation
+    timeout_seconds: f64
+}
+
+@derive(std.Eq, std.Show)
+priv struct Criterion {
+    id: str
+    text: str
+    checks: Vec<str>
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum Priority {
+    Critical,
+    High,
+    Normal,
+    Low,
+}
+
+/// From the most to the least urgent.
+priv const PRIORITIES: [(str, Priority); 4] = [("critical", .Critical), ("high", .High), ("normal", .Normal), ("low", .Low)]
+
+/// What a task has to do and how it is proven, `.ari/tasks/<id>.md`.
+@derive(std.Eq, std.Show)
+priv struct Contract {
+    id: str
+    title: str
+    pack: str
+    scope: Vec<str>
+    lock: Vec<str> = []
+    depends: Vec<str> = []
+    criteria: Vec<Criterion> = []
+    checks: Vec<CheckSpec> = []
+    invariants: Vec<str> = []
+    /// `budget.attempts`.
+    attempts: u64 = DEFAULT_ATTEMPT_BUDGET
+    priority: Option<Priority> = .None
+    labels: Option<Vec<str>> = .None
+    body: str = ""
+}
+
+priv const DEFAULT_ATTEMPT_BUDGET: u64 = 3
+
+/// `c` with the members in the order in which TypeScript makes them.
+priv fn contract_json(c: Contract) -> std.json.Value {
+    let checks: Vec<std.json.Value> = []
+    for check in c.checks {
+        checks.push(js_object([("expect", clikit.str_json(name_of(CHECK_EXPECTATIONS, check.expect))), ("name", clikit.str_json(check.name)), ("run", clikit.str_json(check.run)), ("timeoutSeconds", number_json(check.timeout_seconds))]))
+    }
+    let criteria: Vec<std.json.Value> = []
+    for one in c.criteria { criteria.push(js_object([("checks", texts_json(one.checks)), ("id", clikit.str_json(one.id)), ("text", clikit.str_json(one.text))])) }
+    let out: Vec<(str, std.json.Value)> = [
+        ("body", clikit.str_json(c.body)),
+        ("budget", js_object([("attempts", count_json(c.attempts))])),
+        ("checks", js_list(move checks)),
+        ("criteria", js_list(move criteria)),
+        ("depends", texts_json(c.depends)),
+        ("id", clikit.str_json(c.id)),
+        ("invariants", texts_json(c.invariants)),
+    ]
+    if c.labels is .Some(labels) { out.push(("labels", texts_json(labels))) }
+    out.push(("lock", texts_json(c.lock)))
+    out.push(("pack", clikit.str_json(c.pack)))
+    if c.priority is .Some(priority) { out.push(("priority", clikit.str_json(name_of(PRIORITIES, priority)))) }
+    out.push(("scope", texts_json(c.scope)))
+    out.push(("title", clikit.str_json(c.title)))
+    js_object(move out)
+}

@@ -1,0 +1,182 @@
+namespace ariadne
+
+/// Where a story keeps what the last step `show` showed. Nothing compares this file.
+priv const SHOWN_PLACE: str = ".git/shown.json"
+priv const JSON_PARSER: str = "JSON Parse error: "
+
+/// `text` without what the parser says behind its name.
+priv fn without_json_words(text: str) -> str {
+    match (try text.split_once(JSON_PARSER)) {
+        .Ok(halves) => "${halves.before}$JSON_PARSER<words>",
+        .Err(_) => text.clone(),
+    }
+}
+
+/// The decision of a step: `kind`, `id` and what belongs to the kind.
+priv fn pending_decision_of(v: std.json.Value) -> PendingDecision {
+    let verdict: Verdict = match called(DECISION_KINDS, member_text(v, "kind")) {
+        .Stage => .Stage { by: member_text(v, "by") },
+        .Answer => .Answer { text: member_text(v, "answer") },
+        .Contract => .Contract { reason: member_text(v, "reason"), onto: if v.get_view("onto") is .Some(name) { .Some((name.as_str() ?? "").clone()) } else { .None } },
+    }
+    PendingDecision { id: member_text(v, "id"), verdict }
+}
+
+/// The parts that `frozen_state_json` wrote.
+priv fn frozen_state_of(v: std.json.Value) -> FrozenState {
+    let out = FrozenState {}
+    for key in object_keys(v) {
+        let value: Option<str> = if v.get_view(key) is .Some(own) && own is .Str { value } { .Some(value.clone()) } else { .None }
+        out.parts.push((called(FROZEN_PARTS, key), value))
+    }
+    out
+}
+
+priv fn shown_in(root: str) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = join_path(root, SHOWN_PLACE)
+    if !exists_at(path) { fail plain_fault("Nothing was shown") }
+    parse_js(read_file(path)?) ?? .Null
+}
+
+priv fn keep_shown(root: str, shown: std.json.Value) needs { Store } fails { clikit.Fault } {
+    write_atomically(join_path(root, SHOWN_PLACE), std.bytes.of_str(compact_json(shown)))?
+}
+
+priv fn kept_member(v: std.json.Value, key: str) -> std.json.Value {
+    if v.get_view(key) is .Some(own) { copied(own) } else { .Null }
+}
+
+priv fn shown_decision_of(v: std.json.Value) -> ShownDecision fails { clikit.Fault } {
+    let decision = pending_decision_of(kept_member(v, "decision"))
+    let stage: Option<str> = if kept_member(v, "stage") is .Str { value } { .Some(value.clone()) } else { .None }
+    ShownDecision { record: parse_record(decision.id, kept_member(v, "record"))?, decision, stage, frozen: frozen_state_of(kept_member(v, "frozen")) }
+}
+
+/// `v` with `value` at the member `path`, which has one or two names, or without the member.
+priv fn altered(v: std.json.Value, path: str, value: Option<std.json.Value>) -> std.json.Value {
+    let (first, rest): (str, Option<str>) = match (try path.split_once(".")) {
+        .Ok(halves) => (halves.before.clone(), .Some(halves.after.clone())),
+        .Err(_) => (path.clone(), .None),
+    }
+    let given: Option<std.json.Value> = if rest is .Some(second) { .Some(altered(kept_member(v, first), second, value)) } else { value.clone() }
+    let members: Vec<(str, std.json.Value)> = []
+    for key in object_keys(v) { if key != first { members.push((key.clone(), kept_member(v, key))) } }
+    if given is .Some(own) { members.push((first, copied(own))) }
+    js_object(members)
+}
+
+priv fn told_record(record: TaskRecord) -> std.json.Value {
+    texts_json([record.id.clone(), name_of(TASK_STATUSES, record.status), task_digest(record)])
+}
+
+priv fn told_decision(recorded: RecordedDecision) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [("task", told_record(recorded.record))]
+    let kind: str = match recorded.outcome {
+        .Stage { by, stage, snapshot, warning } => {
+            members.append_move([("by", clikit.str_json(by)), ("snapshot", clikit.opt_json(snapshot)), ("stage", clikit.opt_json(stage)), ("warning", clikit.opt_json(warning))])
+            "stage"
+        },
+        .Answer { knowledge_id } => {
+            members.push(("knowledgeId", clikit.opt_json(knowledge_id)))
+            "answer"
+        },
+        .Contract { reason } => {
+            members.push(("reason", clikit.str_json(reason)))
+            "contract"
+        },
+    }
+    members.push(("kind", clikit.str_json(kind)))
+    js_object(members)
+}
+
+priv fn proposal_shown(proposal: DecisionProposal) -> std.json.Value {
+    parse_js(serialise_proposal(proposal)) ?? .Null
+}
+
+priv fn told_proposals(root: str) -> std.json.Value needs { Storied } fails { clikit.Fault } {
+    let listing = read_proposals(root)?
+    let (all, stale, warnings, of): (Vec<std.json.Value>, Vec<std.json.Value>, Vec<str>, Vec<(str, std.json.Value)>) = ([], [], [], [])
+    for proposal in listing.proposals {
+        all.push(proposal_shown(proposal))
+        stale.push(match (try read_task_record(root, proposal.task)) {
+            .Ok(record) => .Bool(is_stale_proposal(proposal, record)),
+            .Err(_) => .Null,
+        })
+        if of.any({ own => own.0 == proposal.task }) { continue }
+        let own = proposals_of(listing.proposals, proposal.task)
+        let members: Vec<(str, std.json.Value)> = []
+        if own.answer is .Some(answer) { members.push(("answer", proposal_shown(answer))) }
+        if own.contract is .Some(contract) { members.push(("contract", proposal_shown(contract))) }
+        of.push((proposal.task.clone(), js_object(members)))
+    }
+    for warning in listing.warnings { warnings.push(without_json_words(warning)) }
+    js_object([("of", js_object(of)), ("proposals", js_list(all)), ("stale", js_list(stale)), ("warnings", texts_json(warnings))])
+}
+
+/// Who signs the decision about the task `id` in the step `decide`: `alone` nobody, `signed` the user, and `shown`
+/// the user, but only what was shown.
+priv fn step_signing(root: str, id: str, how: str, kept: Option<str>) -> Signing needs { Storied } fails { clikit.Fault } {
+    if how == "alone" { return .Nobody }
+    let .Some(signer) = decision_signer(root, id)? else { return .Nobody }
+    if how == "shown" {
+        let shown = shown_decision_of(shown_in(root)?)?
+        signer.guard = .Some(if kept is .Some(words) { ShownGuard { shown, kept: words.clone() } } else { ShownGuard { shown } })
+    }
+    .By(signer)
+}
+
+/// The steps of `approvalActs` in `scripts/reference-approvals.ts`; `.None` when TypeScript returns nothing.
+priv fn approval_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
+    let a = text_at(args, 0)
+    match name {
+        "alter" => {
+            let value: Option<std.json.Value> = if args.len > 1 { .Some(copied(args[1])) } else { .None }
+            keep_shown(root, altered(shown_in(root)?, a, value))?
+            .None
+        },
+        "decidable" => {
+            let decision = pending_decision_of(args[0])
+            let present = read_task_state(root, decision.id)?
+            let stage = stage_to_decide(present, verdict_kind(decision.verdict))?
+            require_decidable(present, decision, stage, given_text(args, 1))?
+            .Some(if stage is .Some(own) { clikit.str_json(own.name) } else { .Null })
+        },
+        "decide" => {
+            let decision = if args[0].is_null() { shown_decision_of(shown_in(root)?)?.decision } else { pending_decision_of(args[0]) }
+            .Some(told_decision(record_decision(root, decision, step_signing(root, decision.id, text_at(args, 1), given_text(args, 2))?)?))
+        },
+        "proposals" => .Some(told_proposals(root)?),
+        "rehearse" => {
+            rehearse_decision(root, pending_decision_of(args[0]))?
+            .None
+        },
+        "sameState" => {
+            let own = shown_decision_of(shown_in(root)?)?
+            require_same_state(root, ExpectedState { decision: own.decision, frozen: own.frozen, record: own.record }, given_text(args, 0) ?? NOTHING_RECORDED)?
+            .None
+        },
+        "settleProposal" => {
+            let warning = settle_proposal(root, read_task_record(root, a)?, called(PROPOSAL_KINDS, text_at(args, 1)))?
+            .Some(if warning is .Some(words) { clikit.str_json(without_json_words(words)) } else { .Null })
+        },
+        "show" => {
+            let decision = pending_decision_of(args[0])
+            let present = read_task_state(root, decision.id)?
+            let record = present.stored.task.record
+            let found = stage_to_decide(present, verdict_kind(decision.verdict))?
+            let frozen = frozen_state_json(frozen_state(present, decision, found)?)
+            let stage: std.json.Value = if found is .Some(own) { clikit.str_json(own.name) } else { .Null }
+            keep_shown(root, js_object([("decision", copied(args[0])), ("frozen", copied(frozen)), ("record", record_json(record)), ("stage", copied(stage))]))?
+            .Some(js_object([("asked", clikit.opt_json(last_asked(record))), ("frozen", frozen), ("stage", stage)]))
+        },
+        "withdrawProposals" => {
+            let kinds: Vec<str> = []
+            for kind in withdraw_proposals(root, a)? { kinds.push(name_of(PROPOSAL_KINDS, kind)) }
+            .Some(texts_json(kinds))
+        },
+        _ => {
+            let proposal = parse_decision_proposal(args[0]) catch { ValidationError { message } => fail plain_fault(message) }
+            .Some(clikit.str_json(write_proposal(root, proposal)?))
+        },
+    }
+}

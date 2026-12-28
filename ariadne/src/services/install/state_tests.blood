@@ -1,0 +1,465 @@
+namespace ariadne
+
+priv const LIVE_STATE_STORIES: u64 = 8
+priv const STATE_STORY_STEPS: u64 = 25
+priv const STORY_PROGRAMS: str = "files/bin"
+
+/// What an agent answers that is asked for its version, by what is unusual about it.
+priv const VERSION_SCRIPTS: [str; 7] = [
+    "#!/bin/sh\necho '2.1.0 (Claude Code)'\n", "#!/bin/sh\necho; echo '  '; echo '  codex-cli 0.9  '; echo more\n", "#!/bin/sh\necho 1.0; exit 3\n", "#!/bin/sh\necho 1.0 >&2\n",
+    "#!/bin/sh\nprintf '%s' \"$$1 $$# $$ANTHROPIC_API_KEY\"\n", "#!/no/such/program\n", "#!/bin/sh\ni=0; while [ $$i -lt 30 ]; do printf 'version-%s-é ' $$i; i=$$((i + 1)); done\n",
+]
+
+/// The project as it comes, with nothing of ari, and the agents on the search path.
+priv const FOUND_STORY: str = r##"
+["shell","git init -q"]
+["state"]
+["put","files/project/AGENTS.md","# Mine\n"]
+["put","files/project/.ari/config.json","{}"]
+["state"]
+["known",true]
+["known",false]
+["agentsBlock"]
+["state"]
+["edit","files/project/AGENTS.md","ari next","ari last"]
+["state"]
+["put","files/project/AGENTS.md","<!-- ari:begin -->\n"]
+["state"]
+["remove","files/project/AGENTS.md"]
+["makeDirectory","files/project/AGENTS.md"]
+["state"]
+["remove","files/project/AGENTS.md"]
+["link","files/project/AGENTS.md","AGENTS.md"]
+["state"]
+["remove","files/project/AGENTS.md"]
+["put","files/project/.ari/config.json","{"]
+["state"]
+["put","files/project/.ari/config.json","{\"pack\":7}"]
+["state"]
+["put","files/project/.ari/config.json","{\"pack\":\"mine\",\"agents\":{\"judge\":{\"command\":[\"judge\",\"{prompt}\"],\"model\":\"opus\",\"modelFlag\":\"--model\",\"roles\":[\"review\"]},\"builder\":{\"command\":[\"build\",\"{prompt}\"]},\"b-2\":{\"command\":[\"b\",\"{prompt}\"],\"roles\":[\"task\"]},\"b2\":{\"command\":[\"b\",\"{prompt}\"]}},\"routing\":{\"default\":{\"agent\":\"builder\"}},\"review\":{\"agent\":\"judge\",\"model\":\"sonnet\"},\"run\":{\"setup\":[[\"bun\",\"install\"],[\"make\"]]},\"decisions\":{\"signing\":\"required\"}}"]
+["put","files/project/.ari/packs/mine.yaml","name: mine\ndescription: My own way\nstages:\n  - name: do\n    instructions: Do it.\n"]
+["state"]
+["known",true]
+["put","files/project/.ari/config.json","{\"review\":{\"command\":[\"make\",\"review\"]}}"]
+["state"]
+["put","files/project/.ari/packs/broken.yaml","{"]
+["state"]
+["remove","files/project/.ari/packs"]
+["put","files/project/.ari/packs","a file"]
+["state"]
+["remove","files/project/.ari"]
+["put","files/project/CLAUDE.md","# Mine\n@AGENTS.md\n"]
+["put","files/project/.claude/CLAUDE.md","Mine\n"]
+["put","files/home/.claude/CLAUDE.md","Mine too\n"]
+["put","files/project/.mcp.json","{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}"]
+["put","files/home/.claude.json","{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}},\"projects\":{\"/repo\":{\"mcpServers\":{\"ari\":{\"command\":\"ari\",\"args\":[\"mcp\",\"serve\"]}}}}}"]
+["state"]
+["legacyState",true]
+["legacyState",false]
+"##
+
+/// The hooks of agents and of git in every condition, and the files that git does not know.
+priv const HOOK_FILES_STORY: str = r##"
+["shell","git init -q"]
+["put","files/project/.ari/config.json","{}"]
+["install","claude"]
+["install","codex"]
+["install","gemini"]
+["install","cursor"]
+["install","copilot"]
+["state"]
+["edit","files/project/.claude/settings.json","\"timeout\"","\"timeOut\""]
+["edit","files/project/.codex/hooks.json","{","{ "]
+["put","files/project/.gemini/settings.json","{\"hooks\":{}}"]
+["put","files/project/.cursor/hooks.json","{"]
+["put","files/project/.github/hooks/ari.json","[]"]
+["state"]
+["put","files/project/.claude/settings.json","{\"autoMemoryEnabled\":true}"]
+["state"]
+["remove","files/project/.claude/settings.json"]
+["makeDirectory","files/project/.claude/settings.json"]
+["remove","files/project/.codex"]
+["put","files/project/.codex","a file"]
+["remove","files/project/.gemini"]
+["link","files/project/.gemini",".gemini"]
+["remove","files/project/.cursor/hooks.json"]
+["link","files/project/.cursor/hooks.json","../nowhere.json"]
+["state"]
+["remove","files/project/.claude"]
+["remove","files/project/.codex"]
+["remove","files/project/.gemini"]
+["remove","files/project/.cursor"]
+["install","claude"]
+["install","codex"]
+["shell","git add .claude; git commit -qm one"]
+["state"]
+["shell","printf '.codex/\\n.github/hooks/*.json\\n' >.gitignore"]
+["state"]
+["shell","git rm -rq --cached .claude; printf '.claude\\n!.codex/\\n' >.gitignore"]
+["state"]
+["gitHook","pre-commit","755"]
+["state"]
+["gitHook","pre-push","755"]
+["state"]
+["gitHook","pre-push","644"]
+["state"]
+["put","files/project/.git/hooks/pre-push","#!/bin/sh\n"]
+["state"]
+["put","files/project/.git/hooks/pre-push","#!/bin/sh\n# ari:managed\n"]
+["chmod","files/project/.git/hooks/pre-push","755"]
+["state"]
+["remove","files/project/.git/hooks/pre-push"]
+["makeDirectory","files/project/.git/hooks/pre-push"]
+["state"]
+["remove","files/project/.git/hooks/pre-push"]
+["put","files/project/lefthook.yml","pre-commit: {}\n"]
+["state"]
+["put","files/project/lefthook.yml","pre-commit: ari scope --staged\npre-push: ari verify\n"]
+["state"]
+["remove","files/project/lefthook.yml"]
+["makeDirectory","files/project/.husky"]
+["state"]
+["shell","git config core.hooksPath my/hooks"]
+["state"]
+["shell","git config --unset core.hooksPath"]
+["remove","files/project/.husky"]
+["state"]
+"##
+
+/// What an installation finds when it looks at its own work, whole and damaged.
+priv const CHECKED_STORY: str = r##"
+["commands"]
+["shell","git init -q"]
+["selfCheck",[]]
+["selfCheck",[{"agent":"claude","kind":"hooks","file":".claude/settings.json","action":"failed"},{"agent":"claude","kind":"memory","file":".claude/settings.json","action":"created"}]]
+["selfCheck",[{"agent":null,"kind":"config","file":".ari/config.json","action":"created"},{"agent":"judge","kind":"routing","file":".ari/config.json","action":"updated"},{"agent":null,"kind":"config","file":"AGENTS.md","action":"unchanged"}]]
+["put","files/project/.ari/config.json","{}"]
+["agentsBlock"]
+["install","claude"]
+["install","codex"]
+["gitHook","pre-commit","755"]
+["gitHook","pre-push","755"]
+["selfCheck",[{"agent":null,"kind":"config","file":".ari/config.json","action":"created"},{"agent":null,"kind":"config","file":"AGENTS.md","action":"created"},{"agent":"claude","kind":"hooks","file":".claude/settings.json","action":"created"},{"agent":"claude","kind":"hooks","file":".claude/settings.json","action":"unchanged"},{"agent":"codex","kind":"hooks","file":".codex/hooks.json","action":"skipped"},{"agent":"gemini","kind":"hooks","file":".gemini/settings.json","action":"unchanged"},{"agent":null,"kind":"git","file":".git/hooks/pre-commit","action":"created"},{"agent":null,"kind":"git","file":".git/hooks/pre-push","action":"updated"},{"agent":"judge","kind":"routing","file":".ari/config.json","key":"review.agent","action":"updated"},{"agent":"judge","kind":"routing","file":".ari/config.json","key":"routing.default","action":"updated"}]]
+["put","files/bin/ari","#!/bin/sh\n"]
+["chmod","files/bin/ari","755"]
+["put","files/project/.ari/config.json","{\"pack\":7}"]
+["put","files/project/AGENTS.md","# Mine\n"]
+["put","files/project/.claude/settings.json","{"]
+["remove","files/project/.codex/hooks.json"]
+["makeDirectory","files/project/.codex/hooks.json"]
+["gitHook","pre-push","644"]
+["selfCheck",[{"agent":null,"kind":"config","file":".ari/config.json","action":"created"},{"agent":null,"kind":"config","file":"AGENTS.md","action":"created"},{"agent":"claude","kind":"hooks","file":".claude/settings.json","action":"created"},{"agent":"codex","kind":"hooks","file":".codex/hooks.json","action":"updated"},{"agent":null,"kind":"git","file":".git/hooks/pre-push","action":"unchanged"},{"agent":"judge","kind":"routing","file":".ari/config.json","action":"created"},{"agent":"nobody","kind":"hooks","file":"none.json","action":"created"}]]
+["selfCheck",[{"agent":null,"kind":"signing","file":".ari/config.json","key":"decisions.signing","action":"updated"},{"agent":null,"kind":"signing","file":".ari/allowed_signers","key":null,"action":"created"}]]
+["put","files/project/.ari/config.json","{\"decisions\":{\"signing\":\"required\"}}"]
+["put","files/project/.ari/allowed_signers","# nobody\n"]
+["selfCheck",[{"agent":null,"kind":"signing","file":".ari/config.json","key":"decisions.signing","action":"updated"},{"agent":null,"kind":"signing","file":".ari/allowed_signers","key":null,"action":"created"}]]
+"##
+
+/// Agents beyond a link, in submodules and in a directory that nobody may enter.
+priv const PLACES_STORY: str = r##"
+["shell","git init -q; mkdir ../settings; cd ../settings; git init -q; echo shared >README.md; git add README.md; git commit -qm base"]
+["shell","git submodule --quiet add ../settings .claude; git submodule --quiet add ../settings .github/hooks; git commit -qm submodules"]
+["put","files/project/.codex/hooks.json","{}"]
+["makeDirectory","files/elsewhere"]
+["link","files/project/.gemini","../elsewhere"]
+["state"]
+["install","claude"]
+["install","copilot"]
+["install","gemini"]
+["state"]
+["makeDirectory","files/project/.cursor"]
+["shell","chmod 000 .cursor"]
+["state"]
+["shell","chmod 755 .cursor"]
+["put","files/project/.cursor/hooks.json","{}"]
+["shell","chmod 000 .cursor/hooks.json"]
+["state"]
+["shell","chmod 644 .cursor/hooks.json"]
+["shell","rm -rf ../settings .git/modules"]
+["state"]
+["shell","printf broken >.git/index"]
+["state"]
+["remove","files/project/.git"]
+["remove","files/project/.claude"]
+["remove","files/project/.github"]
+"##
+
+/// What Blood does for the step `name` of an installation; the other steps are those of managed files.
+priv fn install_step(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { StoryPlaces } fails { clikit.Fault } {
+    let project = join_path(root, TEST_PROJECT)
+    match name {
+        "ari" | "person" | "take" | "person-take" | "run-ari" | "run-person" | "run-take" | "run-person-take" => .Some(installing_step(root, name, args)?),
+        "trust" => {
+            let config = read_ari_config(project)?
+            let status = trust_status(project, config)?
+            let shown = clikit.str_json(name_of(TRUST_STATES, status.state))
+            if needs_trust(status) { let _ = grant_trust(project, config, status)? }
+            .Some(shown)
+        },
+        "commands" => .Some(target_commands_json()),
+        "doctorSetup" => doctor_setup_step(root, text_at(args, 0), args)?,
+        "known" => .Some(install_state_json(install_state_with(project, if args[0].as_bool() ?? false { .Some(read_ari_config(project)?) } else { .None })?)),
+        "legacyState" => .Some(legacy_state_json(detect_legacy_state(if args[0].as_bool() ?? false { .Some(project) } else { .None })?)),
+        "selfCheck" => {
+            let rows: Vec<TargetReport> = []
+            for row in items_of(args[0]) { rows.push(given_row(row)?) }
+            .Some(install_checks_json(self_check(project, rows)?))
+        },
+        "doctor" => .Some(report_step(join_path(root, if args.len == 0 { TEST_PROJECT } else { text_at(args, 0) }))?),
+        "shell" => {
+            run_story_shell(project, text_at(args, 0))?
+            .None
+        },
+        "state" => .Some(install_state_json(detect_install_state(project)?)),
+        _ => managed_step(root, name, args)?,
+    }
+}
+
+/// The commands that repeat and undo every kind of target, for an agent and for none.
+priv fn target_commands_json() -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for (_, kind) in TARGET_KINDS {
+        for agent in [Option<str>.None, .Some("codex")] { out.push(js_list([clikit.opt_json(install_command(kind, agent)), clikit.opt_json(undo_command(kind, agent))])) }
+    }
+    js_list(out)
+}
+
+/// The row that TypeScript writes as `row`.
+priv fn given_row(row: std.json.Value) -> TargetReport fails { clikit.Fault } {
+    let .Some(kind) = value_named(TARGET_KINDS, string_field(row, "kind") ?? "") else { fail plain_fault("No kind in ${compact_json(row)}") }
+    let .Some(action) = value_named(TARGET_ACTIONS, string_field(row, "action") ?? "") else { fail plain_fault("No action in ${compact_json(row)}") }
+    TargetReport { agent: string_field(row, "agent"), kind, file: string_field(row, "file") ?? "", key: string_field(row, "key"), action }
+}
+
+priv fn install_checks_json(checks: [InstallCheck]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for check in checks { out.push(install_check_json(check)) }
+    js_list(out)
+}
+
+/// Runs `script` in the directory `project` with the search path of the test, beyond the one of the story.
+priv fn run_story_shell(project: str, script: str) needs { Programs } fails { clikit.Fault } {
+    make_dirs(project, DIRECTORY_MODE)?
+    let ran = run_program(Program { argv: ["/bin/sh", "-euc", script.clone()], cwd: project.clone(), vars: [("PATH", std.sys.Env.var(WHOLE_PATH_VARIABLE))] })?
+    if exit_number(ran.exit) != SUCCESS { fail plain_fault("The script failed: ${decoded(ran.stderr.view_of())}\n$script") }
+}
+
+/// What git says when it fails, which differs between its versions.
+priv const FAILED_GIT_WORDS: str = r#" with exit code \d+: [^"]*""#
+
+/// The digest of a place in the name of a file, and a time.
+priv const PLACE_AND_TIME: str = r"\b[0-9a-f]{64}(?=\.json)|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"
+
+/// The rows for a person that hold a path and are cut to the width of the text.
+priv const CUT_PLACES: str = r#"(Repository|ari on PATH) {2,}[^"\\]*"#
+
+/// An absolute path that is cut to the width of the text.
+priv const CUT_PATHS: str = r#"/[^\s"\\…]*…"#
+
+/// The variable that keeps the search path of the test for the scripts of a story.
+priv const WHOLE_PATH_VARIABLE: str = "WHOLE_PATH"
+
+/// The home and the programs of a story: git by itself, and nothing else of this machine.
+priv fn install_env(root: str) -> std.sys.EnvMap needs { std.sys.Env } fails { std.Malformed } {
+    let whole = "$root/bin:${std.sys.Env.var("PATH") ?? ""}"
+    fixture_env(root, [("HOME", join_path(root, TEST_HOME)), ("PATH", "$root/$STORY_PROGRAMS:$root/bin"), ("TMPDIR", root.clone()), (WHOLE_PATH_VARIABLE, whole)])?
+}
+
+/// Two trees for a story, each with the programs `programs` on its search path.
+priv fn install_trees(dir: str, title: str, programs: [(str, str)]) -> (str, str) needs { std.sys.Fs, std.sys.Env, FileMode } fails { clikit.Fault, std.sys.IoError } {
+    let (theirs, mine) = managed_trees(dir, title)?
+    for root in [theirs.clone(), mine.clone()] { add_story_programs(root, programs)? }
+    (theirs, mine)
+}
+
+/// Puts git and `programs` into the tree `root`, and the settings of git into its home.
+priv fn add_story_programs(root: str, programs: [(str, str)]) needs { std.sys.Fs, std.sys.Env, FileMode } fails { clikit.Fault, std.sys.IoError } {
+    let .Some(git) = absolute_program("git") else { fail plain_fault("There is no git") }
+    put(join_path(root, "bin/git"), "#!/bin/sh\nexec '$git' \"$$@\"\n")?
+    change_mode(join_path(root, "bin/git"), 0o755)?
+    put(join_path(root, "$TEST_HOME/.gitconfig"), FIXTURE_CONFIG)?
+    std.sys.Fs.make_dir_all(join_path(root, STORY_PROGRAMS))?
+    for (name, script) in programs {
+        let path = join_path(root, "$STORY_PROGRAMS/$name")
+        put(path, script)?
+        change_mode(path, 0o755)?
+    }
+}
+
+/// What Blood does below `root` for `steps`: two lines for each, and then every file but those of git itself.
+priv fn install_lines(root: str, steps: [std.json.Value]) -> str needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError } {
+    require_story_inside(root)?
+    let lines: Vec<str> = []
+    for step in steps {
+        let words = items_of(step)
+        let (name, args) = (text_at(words, 0), words[1..].to_vec())
+        lines.push("$name ${compact_json(js_list(args.clone()))}")
+        lines.push(without_reasons(tagged_line(try fenced_install_step(root, name, args))))
+        require_unfenced(root)?
+        if name == "link" || name == "shell" { require_story_inside(root)? }
+    }
+    for file in installed_files(root, "files")? { lines.push(file.clone()) }
+    let text = std.text.join(lines, "\n").replace(root, "<dir>")
+    let named = js_replaced(js_pattern(r"/\.[\w-]+(?:\.[\w-]+)?\.tmp", "g"), text, "/<temporary>")?
+    let told = js_replaced(js_pattern(FAILED_GIT_WORDS, "g"), named, " with exit code <words>\"")?
+    let placed = js_replaced(js_pattern(PLACE_AND_TIME, "g"), told, "<place or time>")?
+    let cut = js_replaced(js_pattern(CUT_PLACES, "g"), placed, "$$1  <cut>")?
+    js_replaced(js_pattern(CUT_PATHS, "g"), cut, "<cut>")?
+}
+
+/// `install_step` behind a fence around `root`.
+priv fn fenced_install_step(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { StoryPlaces } fails { clikit.Fault } {
+    provide { FencedFiles(root) } { install_step(root, name, args)? }
+}
+
+/// Fails unless the home, everything that an installation writes there and the hooks of git lie in `root`.
+priv fn require_story_inside(root: str) needs { UserPlaces } fails { clikit.Fault } {
+    require_user_files_inside(root)?
+    let project = join_path(root, TEST_PROJECT)
+    if exists_at(join_path(project, ".git")) && (try git_hooks_directory(project)) is .Ok(directory) { require_inside(root, join_path(project, directory))? }
+}
+
+/// `files_under` without what git keeps for itself.
+priv fn installed_files(root: str, path: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let out: Vec<str> = []
+    for name in names_in(join_path(root, path))? {
+        let file = "$path/$name"
+        let place = join_path(root, file)
+        if file == "$TEST_PROJECT/.git" {
+            out.push("$file open directory")
+            out.append_move(own_git_files(root, file)?)
+            continue
+        }
+        if std.sys.Fs.lstat(place)?.kind is .Dir {
+            out.push("$file ${if (std.sys.Fs.lstat(place)?.mode & 0o077) == 0 { "private" } else { "open" }} directory")
+            out.append_move(installed_files(root, file)?)
+            continue
+        }
+        out.push(file_line(root, file)?)
+    }
+    out
+}
+
+/// The hooks and the state of ari in the directory `git` of a repository.
+priv fn own_git_files(root: str, git: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let out: Vec<str> = []
+    if exists_at(join_path(root, "$git/ari")) {
+        out.push("$git/ari ${if (std.sys.Fs.lstat(join_path(root, "$git/ari"))?.mode & 0o077) == 0 { "private" } else { "open" }} directory")
+        for file in files_under(root, "$git/ari")? { out.push(file.clone()) }
+    }
+    for hook in ["pre-commit", "pre-push"] { if exists_at(join_path(root, "$git/hooks/$hook")) { out.push(file_line(root, "$git/hooks/$hook")?) } }
+    out
+}
+
+priv fn file_line(root: str, file: str) -> str needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    let place = join_path(root, file)
+    let stats = std.sys.Fs.lstat(place)?
+    if stats.kind is .Symlink { return "$file link ${std.sys.Fs.read_link(place)?}" }
+    if stats.kind is .Dir { return "$file ${if (stats.mode & 0o077) == 0 { "private" } else { "open" }} directory" }
+    "$file ${if (stats.mode & 0o077) == 0 { "private" } else { "open" }} ${js_string(read_file(place)?)}"
+}
+
+/// The environment of the story is given to the call itself, because a closure keeps the one of the place where it
+/// was written.
+priv fn install_lines_at_home(root: str, steps: [std.json.Value]) -> str needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+    let env = install_env(root)?
+    provide { std.sys.Env.Fixed(env) } { install_lines(root, steps)? }
+}
+
+/// Compares what both versions do for `steps`, each in a tree of its own.
+priv fn assert_same_install(mut r: Recording, title: str, dir: str, programs: [(str, str)], steps: [std.json.Value]) needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+    assert_same_install_in(mut r, title, install_trees(dir, title, programs)?, steps)?
+}
+
+/// `assert_same_install` for the trees `trees`, that of TypeScript first.
+priv fn assert_same_install_in(mut r: Recording, title: str, trees: (str, str), steps: [std.json.Value]) needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+    let (theirs, mine) = trees
+    let expected = answer(mut r, title, theirs, "installation-steps", [given_json(theirs, js_list(steps.to_vec()))?])?
+    assert_same(title, expected, install_lines_at_home(mine, steps)?)
+}
+
+/// `assert_same_install` for a story that no recording keeps.
+priv fn assert_same_made_up_install(r: Recording, title: str, dir: str, programs: [(str, str)], steps: [std.json.Value]) needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+    assert_same_made_up_install_in(r, title, install_trees(dir, title, programs)?, steps)?
+}
+
+priv fn assert_same_made_up_install_in(r: Recording, title: str, trees: (str, str), steps: [std.json.Value]) needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
+    let (theirs, mine) = trees
+    assert_same(title, reference_text(r, theirs, "installation-steps", [given_json(theirs, js_list(steps.to_vec()))?])?, install_lines_at_home(mine, steps)?)
+}
+
+/// The steps of a story that has one on each line.
+priv fn written_steps(story: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = []
+    for line in story.split("\n") { if !line.is_empty() { out.push(parse_js(line)?) } }
+    out
+}
+
+/// Programs with the names of agents, each with its script in `VERSION_SCRIPTS`.
+priv fn agent_programs(given: [(str, u64)]) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for (name, at) in given { out.push((name.clone(), VERSION_SCRIPTS[at].clone())) }
+    out
+}
+
+/// Programs of agents by chance, some of them broken.
+priv fn thrown_agent_programs(mut g: std.rand.Rng) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for name in ["claude", "codex", "copilot", "cursor", "cursor-agent", "gemini", "ari"] { if g.below(2) == 0 { out.push((name.clone(), VERSION_SCRIPTS[g.below(VERSION_SCRIPTS.len)].clone())) } }
+    out
+}
+
+/// A repository that people and ari changed by chance, with a look at it now and then.
+priv fn thrown_state_story(mut g: std.rand.Rng, steps: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let pool = written_steps("$HOOK_FILES_STORY$FOUND_STORY")?
+    let out: Vec<std.json.Value> = written_steps("[\"shell\",\"git init -q\"]")?
+    for _ in 0..steps {
+        let step = pool[g.below(pool.len())].clone()
+        let name = text_at(items_of(step), 0)
+        if name == "shell" || name == "chmod" || (name == "makeDirectory" && text_at(items_of(step), 1).ends_with("pre-push")) { continue }
+        out.push(step)
+        if g.below(3) == 0 { out.push(js_list([clikit.str_json("shell"), clikit.str_json(["git add -A || true", "git reset -q", "git rm -rq --cached . || true", "printf '.c*\\n' >.gitignore", "rm -f .gitignore lefthook.yml"][g.below(5)])])) }
+        if g.below(3) == 0 { out.push(js_list([clikit.str_json("state")])) }
+    }
+    out.push(js_list([clikit.str_json("state")]))
+    out
+}
+
+test "installation: a story starts only for a home and hooks of git inside its tree" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, clikit.Console.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-install-home")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let (_, mine) = install_trees(dir, "home", [])?
+        assert refused(try require_story_inside(mine)).message.contains("which lies outside")
+        let outside: Option<str> = try install_lines(mine, [plain_step("install", "claude")])
+        assert outside.is_none()
+        assert !exists_at(join_path(mine, "$TEST_PROJECT/.claude"))
+        let steps: Vec<std.json.Value> = [plain_step("shell", "git init -q")]
+        assert install_lines_at_home(mine, steps)?.contains("files/project/.git open directory")
+        steps.push(plain_step("shell", "git config core.hooksPath $dir/elsewhere"))
+        let told: Option<str> = try install_lines_at_home(mine, steps)
+        assert told.is_none()
+    }
+}
+
+test "installation: a project is seen as in TypeScript, whatever stands there" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, clikit.Console.Live } { try {
+        let r = recording("installation-states")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-install-states")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_install(mut r, "found", dir, agent_programs([("claude", 0), ("codex", 1), ("cursor", 2), ("gemini", 6)]), written_steps(FOUND_STORY)?)?
+        assert_same_install(mut r, "hooks", dir, agent_programs([("claude", 3), ("codex", 4), ("cursor", 0), ("cursor-agent", 5)]), written_steps(HOOK_FILES_STORY)?)?
+        assert_same_install(mut r, "checked", dir, [], written_steps(CHECKED_STORY)?)?
+        assert_same_install(mut r, "places", dir, [], written_steps(PLACES_STORY)?)?
+        if is_live(r) {
+            let g = std.rand.seeded(89)
+            for i in 0..live_rounds(LIVE_STATE_STORIES) {
+                let steps = thrown_state_story(mut g, STATE_STORY_STEPS)?
+                assert_same_made_up_install(r, "more-$i", dir, thrown_agent_programs(mut g), steps)?
+            }
+        }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}

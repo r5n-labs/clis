@@ -1,0 +1,366 @@
+=== repeated-question
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/q-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve q --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/q"
+      },
+      "branch": "ari/task/q",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "q",
+      "outcome": "blocked",
+      "reason": "Question number 1",
+      "stage": "implement",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/q"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 0,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve q --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/q"
+      },
+      "branch": "ari/task/q",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "q",
+      "outcome": "blocked",
+      "reason": "Question number 1",
+      "stage": "implement",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/q"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 3>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 3>/q-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve q --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/q"
+      },
+      "branch": "ari/task/q",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "q",
+      "outcome": "blocked",
+      "reason": "Question number 2",
+      "stage": "implement",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/q"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":{"command":"ari approve q --answer \"<answer>\"","cwd":"<home>/project/.ari-worktrees/q"},"design":null,"id":"q","outcome":"blocked","reason":"Question number 1","stage":"implement","worktree":"<home>/project/.ari-worktrees/q"}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 1>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":1,"unavailable":0,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":null,"state":"finished"},"task":null}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 2>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":1,"unavailable":0,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":null,"state":"finished"},"task":null}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 3>","version":1,"summary":null,"task":{"action":{"command":"ari approve q --answer \"<answer>\"","cwd":"<home>/project/.ari-worktrees/q"},"design":null,"id":"q","outcome":"blocked","reason":"Question number 2","stage":"implement","worktree":"<home>/project/.ari-worktrees/q"}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 3>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":1,"unavailable":0,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":null,"state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "q": {
+      "action": {
+        "command": "ari approve q --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/q"
+      },
+      "outcome": "blocked",
+      "reason": "Question number 2",
+      "stage": "implement"
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+exit 0
+=== repeated-setup
+$ ari run --all
+Run <run 1> is finished on ari/integration at <hash 1>
+a: skipped: run.setup[0] (sh -c exit 3) exited with 3
+  0 turn(s), <duration> of agent time
+= 1
+$ ari run --all
+Run <run 2> is finished on ari/integration at <hash 1>
+a: skipped: run.setup[0] (sh -c exit 3) exited with 3
+  0 turn(s), <duration> of agent time
+= 1
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"a","outcome":"skipped","reason":"run.setup[0] (sh -c exit 3) exited with 3","stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 1>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":0,"unavailable":0,"integration":0,"leftover":0,"skipped":1,"running":0},"reason":null,"state":"finished"},"task":null}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 2>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":0,"unavailable":0,"integration":0,"leftover":0,"skipped":1,"running":0},"reason":null,"state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "a": {
+      "action": null,
+      "outcome": "skipped",
+      "reason": "run.setup[0] (sh -c exit 3) exited with 3",
+      "stage": null
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+exit 0
+=== repeated-unavailable
+$ ari run --all
+Run <run 1> is finished on ari/integration at <hash 1>
+a: unavailable at implement: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 1>/a-1.log
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 1>/a-1.log
+  last lines of <home>/project/.git/ari/run/logs/<run 1>/a-1.log:
+    
+= 1
+$ ari run --all
+Run <run 2> is finished on ari/integration at <hash 2>
+Two tasks ended unavailable in this run, so the cause is likely not task-specific: c: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/c-1.log; a: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/a-1.log
+c: unavailable at implement: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/c-1.log
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 2>/c-1.log
+  last lines of <home>/project/.git/ari/run/logs/<run 2>/c-1.log:
+    
+a: unavailable at implement: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/a-1.log
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 2>/a-1.log
+  last lines of <home>/project/.git/ari/run/logs/<run 2>/a-1.log:
+    
+= 1
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"a","outcome":"unavailable","reason":"the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 1>/a-1.log","stage":"implement","worktree":"<home>/project/.ari-worktrees/a"}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 1>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":0,"unavailable":1,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":null,"state":"finished"},"task":null}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 2>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"c","outcome":"unavailable","reason":"the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/c-1.log","stage":"implement","worktree":"<home>/project/.ari-worktrees/c"}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 2>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":0,"unavailable":2,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":"Two tasks ended unavailable in this run, so the cause is likely not task-specific: c: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/c-1.log; a: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/a-1.log","state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "a": {
+      "outcome": "unavailable",
+      "stage": "implement"
+    },
+    "c": {
+      "outcome": "unavailable",
+      "stage": "implement"
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+$ ari run --all
+Run <run 3> is finished on ari/integration at <hash 2>
+Two tasks ended unavailable in this run, so the cause is likely not task-specific: a: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 3>/a-1.log; c: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 3>/c-1.log
+1 task(s) wait for a person: cd into the task worktree, then approve with the command shown under each task.
+a: blocked at implement: Task "a" ended unavailable in 3 runs in a row (the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 3>/a-1.log). Answer once the cause is fixed, and 'ari run --all' tries it again.
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 3>/a-1.log
+  In <home>/project/.ari-worktrees/a: ari approve a --answer "<answer>"
+c: unavailable at implement: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 3>/c-1.log
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 3>/c-1.log
+  last lines of <home>/project/.git/ari/run/logs/<run 3>/c-1.log:
+    
+= 1
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"a","outcome":"unavailable","reason":"the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 1>/a-1.log","stage":"implement","worktree":"<home>/project/.ari-worktrees/a"}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 1>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":0,"unavailable":1,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":null,"state":"finished"},"task":null}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 2>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"c","outcome":"unavailable","reason":"the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/c-1.log","stage":"implement","worktree":"<home>/project/.ari-worktrees/c"}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 2>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":0,"unavailable":2,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":"Two tasks ended unavailable in this run, so the cause is likely not task-specific: c: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/c-1.log; a: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/a-1.log","state":"finished"},"task":null}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 3>","version":1,"summary":null,"task":{"action":{"command":"ari approve a --answer \"<answer>\"","cwd":"<home>/project/.ari-worktrees/a"},"design":null,"id":"a","outcome":"blocked","reason":"Task \"a\" ended unavailable in 3 runs in a row (the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 3>/a-1.log). Answer once the cause is fixed, and 'ari run --all' tries it again.","stage":"implement","worktree":"<home>/project/.ari-worktrees/a"}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 3>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":1,"unavailable":1,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":"Two tasks ended unavailable in this run, so the cause is likely not task-specific: a: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 3>/a-1.log; c: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 3>/c-1.log","state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "a": {
+      "action": {
+        "command": "ari approve a --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/a"
+      },
+      "outcome": "blocked",
+      "reason": "Task \"a\" ended unavailable in 3 runs in a row (the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 3>/a-1.log). Answer once the cause is fixed, and 'ari run --all' tries it again.",
+      "stage": "implement"
+    },
+    "c": {
+      "outcome": "unavailable",
+      "stage": "implement"
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+exit 0
+=== repeated-skip
+$ ari run --all
+Run <run 1> is finished on ari/integration at <hash 1>
+s: skipped: ari/task/s holds work that is not on ari/integration; merge or delete it
+  0 turn(s), <duration> of agent time
+= 1
+$ ari run --all
+Run <run 2> is finished on ari/integration at <hash 2>
+Two tasks ended unavailable in this run, so the cause is likely not task-specific: a: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/a-1.log; b: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/b-1.log
+a: unavailable at implement: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/a-1.log
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 2>/a-1.log
+  last lines of <home>/project/.git/ari/run/logs/<run 2>/a-1.log:
+    
+b: unavailable at implement: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/b-1.log
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 2>/b-1.log
+  last lines of <home>/project/.git/ari/run/logs/<run 2>/b-1.log:
+    
+= 1
+$ ari run --all
+Run <run 3> is finished on ari/integration at <hash 3>
+s: skipped: ari/task/s holds work that is not on ari/integration; merge or delete it
+  0 turn(s), <duration> of agent time
+a: integrated
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 3>/a-1.log
+b: integrated
+  1 turn(s), <duration> of agent time; log <home>/project/.git/ari/run/logs/<run 3>/b-1.log
+Merge ari/integration into your branch when you want its work; ari never pushes.
+= 1
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"s","outcome":"skipped","reason":"ari/task/s holds work that is not on ari/integration; merge or delete it","stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 1>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":0,"unavailable":0,"integration":0,"leftover":0,"skipped":1,"running":0},"reason":null,"state":"finished"},"task":null}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 2>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"a","outcome":"unavailable","reason":"the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/a-1.log","stage":"implement","worktree":"<home>/project/.ari-worktrees/a"}}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 2>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"b","outcome":"unavailable","reason":"the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/b-1.log","stage":"implement","worktree":"<home>/project/.ari-worktrees/b"}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 2>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":0,"unavailable":2,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":"Two tasks ended unavailable in this run, so the cause is likely not task-specific: a: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/a-1.log; b: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/b-1.log","state":"finished"},"task":null}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 3>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"a","outcome":"integrated","reason":null,"stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 3>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"b","outcome":"integrated","reason":null,"stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 3>","version":1,"summary":{"outcomes":{"integrated":2,"waiting":0,"blocked":0,"unavailable":0,"integration":0,"leftover":0,"skipped":1,"running":0},"reason":null,"state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "a": {
+      "action": null,
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null
+    },
+    "b": {
+      "action": null,
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null
+    },
+    "s": {
+      "action": null,
+      "outcome": "skipped",
+      "reason": "ari/task/s holds work that is not on ari/integration; merge or delete it",
+      "stage": null
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+$ ari run --all
+Run <run 4> is finished on ari/integration at <hash 3>
+s: skipped: ari/task/s holds work that is not on ari/integration; merge or delete it
+  0 turn(s), <duration> of agent time
+Merge ari/integration into your branch when you want its work; ari never pushes.
+= 1
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"s","outcome":"skipped","reason":"ari/task/s holds work that is not on ari/integration; merge or delete it","stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 1>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":0,"unavailable":0,"integration":0,"leftover":0,"skipped":1,"running":0},"reason":null,"state":"finished"},"task":null}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 2>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"a","outcome":"unavailable","reason":"the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/a-1.log","stage":"implement","worktree":"<home>/project/.ari-worktrees/a"}}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 2>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"b","outcome":"unavailable","reason":"the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/b-1.log","stage":"implement","worktree":"<home>/project/.ari-worktrees/b"}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 2>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":0,"unavailable":2,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":"Two tasks ended unavailable in this run, so the cause is likely not task-specific: a: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/a-1.log; b: the agent queue exited with 3 and changed nothing; the agent's output is in <home>/project/.git/ari/run/logs/<run 2>/b-1.log","state":"finished"},"task":null}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 3>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"a","outcome":"integrated","reason":null,"stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 3>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"b","outcome":"integrated","reason":null,"stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 3>","version":1,"summary":{"outcomes":{"integrated":2,"waiting":0,"blocked":0,"unavailable":0,"integration":0,"leftover":0,"skipped":1,"running":0},"reason":null,"state":"finished"},"task":null}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 4>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":0,"unavailable":0,"integration":0,"leftover":0,"skipped":1,"running":0},"reason":null,"state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "s": {
+      "action": null,
+      "outcome": "skipped",
+      "reason": "ari/task/s holds work that is not on ari/integration; merge or delete it",
+      "stage": null
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+exit 0

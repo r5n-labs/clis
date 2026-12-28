@@ -1,0 +1,47 @@
+namespace ariadne
+
+priv const FAILED_ATTEMPTS_STAT: str = "failedAttempts"
+priv const FOLDED_DIGEST_STAT: str = "foldedDigest"
+
+/// `withJournalStats`: the events of `journal` counted by their type. The record keeps a digest of the
+/// journal up to the last event that it counted, so that none counts twice.
+priv fn with_journal_stats(record: TaskRecord, journal: [JournalEvent]) -> TaskRecord {
+    let stats: Map<str, u64> = if record.journal_stats is .Some(own) { own.clone() } else { Map.new() }
+    let counts: Map<str, u64> = Map.new()
+    for i in 0..stats.len() {
+        let name = stats.keys_view()[i].clone()
+        if name != FAILED_ATTEMPTS_STAT && name != FOLDED_DIGEST_STAT { counts.insert(name, stats.values_view()[i]) }
+    }
+    let digests = prefix_digests(journal)
+    let folded: u64 = 0
+    if stats.lookup(FOLDED_DIGEST_STAT) is .Some(marker) {
+        for i in 0..digests.len() { if digests[i] == marker { folded = i + 1 } }
+    }
+    for event in journal[folded..] {
+        let name = name_of(JOURNAL_EVENT_TYPES, event.type_)
+        let count = counts.lookup(name) ?? 0
+        counts.insert(name, count + 1)
+    }
+    let failed: u64 = 0
+    for event in record.history { if event.type_ is .Failed { failed += 1 } }
+    counts.insert(FAILED_ATTEMPTS_STAT.clone(), failed)
+    if !digests.is_empty() { counts.insert(FOLDED_DIGEST_STAT.clone(), digests[digests.len() - 1]) }
+    let out = record.clone()
+    out.journal_stats = .Some(counts)
+    out
+}
+
+/// For each event the first 12 hexadecimal digits, as a number, of the hash of the journal up to it.
+priv fn prefix_digests(journal: [JournalEvent]) -> Vec<u64> {
+    let hash = std.crypto.Sha256.new()
+    let digest: [u8; 32] = [0; 32]
+    let out: Vec<u64> = []
+    for event in journal {
+        hash.update(std.bytes.of_str("${stable_stringify(journal_event_json(event))}\n"))
+        hash.finish_into(mut digest)
+        let n: u64 = 0
+        for i in 0..6 { n = n * 256 + digest[i].to_u64() }
+        out.push(n)
+    }
+    out
+}

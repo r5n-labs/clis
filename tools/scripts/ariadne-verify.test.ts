@@ -83,7 +83,7 @@ const VERIFIER_REPORT = "verifier report ";
 const RELATIVE_PRELOAD = 'preload = ["./preload.ts"]\n';
 const BASE_INSTALL_ATTEMPTS = 3;
 const GIT_IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"];
-const BLOOD_FETCH_STEP = "Fetch the Blood dependencies of sisyphus";
+const BLOOD_FETCH_STEP = "Fetch the Blood dependencies";
 const CI_ACTIONS = [
   BLOOD_ACTION,
   SETUP_ACTION,
@@ -483,8 +483,9 @@ describe("Ariadne Verify", () => {
     expect(ariVerifySteps.filter((step) => step.uses === BLOOD_ACTION)).toEqual([
       { name: "Install Blood", uses: BLOOD_ACTION },
     ]);
-    expect(findStep(ariVerifySteps, BLOOD_FETCH_STEP)?.["working-directory"]).toBe("sisyphus");
-    expect(findStep(ariVerifySteps, BLOOD_FETCH_STEP)?.run).toBe("~/.blood/bin/blood pkg fetch");
+    const fetch = findStep(ariVerifySteps, BLOOD_FETCH_STEP)?.run ?? "";
+    expect(fetch).toContain("for member in sisyphus ariadne; do");
+    expect(fetch).toContain('(cd "$member" && ~/.blood/bin/blood pkg fetch)');
   });
 
   test("hands the base commit to its scripts only through env, as the verifier's source and as --base", () => {

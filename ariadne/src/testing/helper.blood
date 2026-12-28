@@ -1,0 +1,311 @@
+namespace ariadne
+
+priv const HELPER_POLL: std.time.Duration = std.time.Duration { ns: 5_000_000 }
+priv const HELPER_LOOKS: u64 = 12_000
+
+/// One of the processes that the tests start; `reference-locks.ts` has the TypeScript ones for locks:
+/// - `lock-hold <lock> <control> <name> <pauses> <lock pid> <guard pid>` holds the lock until the file
+///   `<control>/<name>.release` exists, and stops on the way where `pauses` says.
+/// - `lock-race <lock> <counter> <rounds>` adds one to the number in the file `<counter>` under the lock.
+/// - `record-race <root> <state> <task> <rounds>` adds one to the attempts of a task under its lock.
+/// - `receipt-race <state> <name> <rounds>` writes receipts for `<name>-0`, `<name>-1` and so on.
+/// - `aged-race <directory> <control> <name> <count> <start>` wants the abandoned locks `0.lock`, `1.lock` and so on in
+///   `<directory>`, each at a moment counted from `<start>`, and writes the numbers of those that it got to
+///   `<control>/won-<name>`.
+/// - `registry <control>` plays the registry of the update check; see `serve_registry`.
+/// - `update <entry> <version> <seat> [<option>..]` is `ari update`; see `help_with_update`.
+/// - `child <word>..` tells what it was started with; see `note_child`.
+/// - `refresh <word>..` lets this helper with the words refresh an old cache of the update check.
+/// - `refresh-race <control> <name> <rounds> <start>` wants it at the same moments as others.
+/// - `read <most> [<mark>]` makes the file `<mark>` and tells how many bytes its standard input gave.
+/// - `note` writes the note that its standard input gives, or why there is none.
+/// - `note-command [<file>]` runs `ari note --global` with the text of its standard input or of the file.
+/// - `browse` runs `ari memory --browse` for the person at its terminal.
+/// - `global-notes <root> <text> <rounds>` adds the same note to the knowledge of a project again and again.
+/// - `snapshots <root> <task> <design> <rounds>` changes a design of a task and saves it, again and again.
+/// - `pipe` tells how a program ends that gets SIGPIPE.
+/// - `terminal` does what only a person at a terminal may do.
+/// - `agent <directory> <case>` runs the stand-in for an agent that `<case>` describes, and `agent-without-time`
+///   does so while no limit of time is ever over.
+/// - `environment` prints every variable that it got as JSON, sorted, and `passed` those that ari would
+///   pass on.
+/// - `clean <directory>` holds everything that ari cleans up, and waits.
+/// - `sign <program> <key> [<file>]` signs a text and writes the signature to the file. It and `trust`
+///   refuse to start unless the home lies in the working directory, a fixture.
+/// - `run-race <common> <counter> <run> <rounds>` takes the lock of the runs in turn with others.
+/// - `limited <directory> <seconds> <command>` runs a command of the configuration and prints how it ended.
+/// - `regression <root> <base> <command>` evaluates the regression gate of one check and prints its summary.
+/// - `trust <act> <root>` asks a person whether they trust the commands of a checkout; `help_with_trust`
+///   has the acts.
+/// - `approve <root> <word>..` is `ari approve` in the project `<root>`; `help_with_approve` has the words.
+/// - `ari <word>..` is the program itself, with the stand-in for the person at the machine.
+/// - `loop-ari <time> <act> ..` is what an agent of a story calls instead of `ari`; `stand_in_ari` has the acts.
+/// - `person <act> ..` is the person of a story about `ari run --all`; `let_person` has the acts.
+/// - `presence <act> <word>` asks for the presence of a person; `help_with_presence` has the acts.
+pub fn run_helper(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, std.sys.Net, std.sys.Tty } {
+    finished(try help(args), false)
+}
+
+priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, std.sys.Net, std.sys.Tty } fails { clikit.Fault } {
+    match args[0] {
+        "lock-hold" => hold_lock(args[1..])?,
+        "lock-race" => race_for_lock(args[1], args[2], std.num.parse_u64(args[3]) ?? 0)?,
+        "record-race" => race_for_record(args[1], args[2], args[3], std.num.parse_u64(args[4]) ?? 0)?,
+        "receipt-race" => {
+            for i in 0..std.num.parse_u64(args[3]) ?? 0 { write_receipt(args[1], "${args[2]}-$i", .Some(InstallReceipt { original: .None, installed: args[2].clone() }), "race.json")? }
+        },
+        "aged-race" => write_text(std.path.join(args[2], "won-${args[3]}"), race_for_aged_locks(args[1], args[3], std.num.parse_u64(args[4]) ?? 0, std.num.parse_i64(args[5]) ?? 0)?)?,
+        "registry" => serve_registry(args[1]) catch { e => fail plain_fault("The registry of the test ended: ${e.kind.message()}") },
+        "update" => if args[1] == "--json" { note_child(args)? } else { return help_with_update(args[1..])? },
+        "child" => note_child(args[1..])?,
+        "entry" => std.sys.Stdio.eprintln(running_entry()?),
+        "refresh" => {
+            require_own_home(user_home()?)?
+            std.sys.Stdio.eprintln(name_of(REFRESH_OUTCOMES, refresh_when_stale_as(.Some(self_argv(args[1..])?))?))
+        },
+        "own-refresh" => {
+            require_own_home(user_home()?)?
+            std.sys.Stdio.eprintln(start_update_refresh()? ?? "no warning")
+        },
+        "refresh-race" => race_for_refresh(args[1], args[2], std.num.parse_u64(args[3]) ?? 0, std.num.parse_i64(args[4]) ?? 0)?,
+        "read" => {
+            if args.len > 2 { write_text(args[2], "")? }
+            std.sys.Stdio.eprintln("${read_input(std.num.parse_u64(args[1]) ?? 0)?.len()}")
+        },
+        "note" => std.sys.Stdio.eprintln(note_line(try read_note_stdin())),
+        "note-command" => {
+            require_own_home(clikit.Sys.cwd() ?? "")?
+            let file: Option<str> = if args.len > 1 { .Some(args[1].clone()) } else { .None }
+            let flags = NoteFlags { global: true, stdin: file.is_none(), file }
+            provide { LocalWarnings.Once, Progress.Quiet } { std.sys.Stdio.eprintln(run_note(flags, [])?.text) }
+        },
+        "browse" => {
+            require_own_home(clikit.Sys.cwd() ?? "")?
+            provide { LocalWarnings.Once } { return run_memory(MemoryFlags { browse: true }, [], false)?.code }
+        },
+        "global-notes" => {
+            for _ in 0..std.num.parse_u64(args[3]) ?? 0 {
+                provide { LocalWarnings.Once } { let _ = add_global_note(args[1], EntryDraft { kind: .Fact, text: args[2].clone() })? }
+            }
+        },
+        "snapshots" => {
+            for i in 0..std.num.parse_u64(args[4]) ?? 0 {
+                write_atomically(join_path(args[1], args[3]), std.bytes.of_str("$i of ${std.sys.Process.pid()}"))?
+                provide { LocalWarnings.Once } { let _ = save_snapshot(args[1], SnapshotOptions { task: .Some(args[2].clone()) })? }
+            }
+        },
+        "pipe" => std.sys.Stdio.eprintln("${exit_number(run_program(Program { argv: ["sh", "-c", "kill -PIPE $$$$; exit 1"] })?.exit)}"),
+        "terminal" => {
+            require_terminal("ari example", "remove", "removing")?
+            std.sys.Stdio.eprintln("allowed")
+        },
+        "agent" => std.sys.Stdio.eprintln(run_agent_case(parse_js_loosely(args[2]) ?? std.json.Value.Null, args[1])?),
+        "agent-without-time" => provide { StillClock(std.sys.Clock.now()) } {
+            std.sys.Stdio.eprintln(run_agent_case(parse_js_loosely(args[2]) ?? std.json.Value.Null, args[1])?)
+        },
+        "environment" => std.sys.Stdio.write_out(std.bytes.of_str(environment_line())) ?? (),
+        "passed" => std.sys.Stdio.eprintln(compact_json(texts_json(own_environment().map({ v => "${v.0}=${v.1}" })))),
+        "clean" => clean_up_after(args[1])?,
+        "sign" => {
+            require_own_home(clikit.Sys.cwd() ?? "")?
+            help_with_signing(args[1..])?
+        },
+        "trust" => {
+            require_own_home(clikit.Sys.cwd() ?? "")?
+            return help_with_trust(args[1..])?
+        },
+        "presence" => {
+            require_own_home(clikit.Sys.cwd() ?? "")?
+            return help_with_presence(args[1..])?
+        },
+        "approve" => {
+            require_own_home(clikit.Sys.cwd() ?? "")?
+            return help_with_approve(args[1..])?
+        },
+        "ari" => {
+            require_own_home(user_home()?)?
+            return provide { LocalWarnings.Once, Progress.Quiet, Presence.StandIn } { exec(args[1..]) }
+        },
+        "loop-ari" => stand_in_ari(args[1..])?,
+        "person" => return story_person(args[1..])?,
+        "run-race" => race_for_run(args[1], args[2], args[3], std.num.parse_u64(args[4]) ?? 0)?,
+        "limited" => std.sys.Stdio.write_out(std.bytes.of_str(limited_line(run_limited(args[1], args[3..], std.num.parse_f64(args[2]) ?? 0.0)?))) ?? (),
+        "regression" => judge_regression(args[1], args[2], args[3])?,
+        _ => fail plain_fault("No helper ${args[0]}"),
+    }
+    0
+}
+
+priv fn limited_line(out: LimitedOutput) -> str {
+    compact_json(js_list([count_json(out.exit_code), .Bool(out.started), .Bool(out.timed_out), clikit.str_json(out.tail)]))
+}
+
+/// A number that no process has.
+priv const DEAD_PID: u64 = 99_999_999
+
+/// A note or its refusal in a line.
+priv fn note_line(read: Result<str, clikit.Fault>) -> str {
+    match read {
+        .Ok(text) => "ok ${js_string(text)}",
+        .Err(f) => "refused ${f.tag} ${js_string(f.message)} | ${js_string(f.hint)} | ${compact_json(texts_json(f.causes))}",
+    }
+}
+
+/// Where a process that breaks a lock stops: the file `<control>/<name>.<point>` tells that it is there,
+/// and it goes on once `<control>/<name>.<point>.go` exists.
+priv struct PausePoints {
+    lock: str
+    control: str
+    name: str
+    points: Vec<str>
+    lock_pid: str
+    guard_pid: str
+}
+
+/// Stops a process where it has just found that the holder of a guard, or of the lock whose guard it
+/// holds itself, is gone.
+priv layer Groups.Pausing(p: PausePoints): Groups needs { Groups, std.sys.Fs, std.sys.Process, std.sys.Clock } {
+    fn signal(target: i32, sig: i32) fails { std.os.Errno } {
+        let asked = try Groups.signal(target, sig)
+        if asked is .Err(e) && sig == 0 {
+            if "$target" == p.guard_pid { pause_at(p, "guard") }
+            if "$target" == p.lock_pid && holds_guard(p.lock) { pause_at(p, "remove") }
+            fail e
+        }
+    }
+}
+
+priv fn pause_at(p: PausePoints, point: str) needs { std.sys.Fs, std.sys.Clock } {
+    let mark = std.path.join(p.control, "${p.name}.$point")
+    if !p.points.contains(point) || exists_at(mark) { return }
+    std.sys.Fs.write(mark, []) ?? ()
+    await_file("$mark.go")
+}
+
+/// Waits for the file `path`, a minute at most.
+priv fn await_file(path: str) needs { std.sys.Fs, std.sys.Clock } {
+    for _ in 0..HELPER_LOOKS {
+        if exists_at(path) { return }
+        std.sys.Clock.sleep(HELPER_POLL)
+    }
+}
+
+priv fn holds_guard(lock: str) -> bool needs { std.sys.Fs, std.sys.Process } {
+    let directory = dir_name(lock)
+    for name in names_in(directory) ?? [] {
+        if !name.contains(GUARD_INFIX) { continue }
+        if leading_integer(read_file(join_path(directory, name)) ?? "") == .Some(std.sys.Process.pid().to_i64()) { return true }
+    }
+    false
+}
+
+priv fn hold_lock(args: [str]) needs { Programs } fails { clikit.Fault } {
+    let (lock, control, name) = (args[0].clone(), args[1].clone(), args[2].clone())
+    let points = PausePoints { lock: lock.clone(), control: control.clone(), name: name.clone(), points: args[3].split(","), lock_pid: args[4].clone(), guard_pid: args[5].clone() }
+    provide { Groups.Pausing(points) } {
+        with_lock(lock, "the test record") { =>
+            let inside = (names_in(control)?).filter({ entry => entry.ends_with(".in") })
+            if inside.len() > 0 { write_text(std.path.join(control, "overlap"), "$name entered while ${std.text.join(inside, ", ")} held")? }
+            let mark = std.path.join(control, "$name.in")
+            write_text(mark, "")?
+            await_file(std.path.join(control, "$name.release"))
+            remove_file(mark)?
+        }?
+    }
+}
+
+priv fn race_for_lock(lock: str, counter: str, rounds: u64) needs { Programs } fails { clikit.Fault } {
+    for _ in 0..rounds {
+        with_lock(lock, "the counter") { =>
+            let count: u64 = std.num.parse_u64(read_file(counter)?) ?? 0
+            write_text(counter, "${count + 1}")?
+        }?
+    }
+}
+
+/// Takes the lock of the runs below `common` for the run `name` and adds to `counter`, `rounds` times. It
+/// gives the lock back in every other round, and leaves it in the others as a run that died with it.
+priv fn race_for_run(common: str, counter: str, name: str, rounds: u64) needs { Store } fails { clikit.Fault } {
+    let paths = run_paths_under(common, common)
+    let pid = std.sys.Process.pid().to_u64()
+    let claim = RunClaim { run: name.clone(), pid, start: start_token(pid.to_i64())?, root: common.clone(), branch: "b", started_at: "s" }
+    for round in 0..rounds {
+        loop {
+            match (try take_run_lock(paths, claim)) {
+                .Ok(_) => break,
+                .Err(f) => if f.tag != "RunInProgress" { fail f },
+            }
+            pause(1)?
+        }
+        let count: u64 = std.num.parse_u64(read_file(counter)?) ?? 0
+        pause(2)?
+        write_text(counter, "${count + 1}")?
+        if round % 2 == 0 {
+            release_run_lock(paths, name)?
+            continue
+        }
+        let dead = claim.clone()
+        dead.pid = DEAD_PID
+        write_atomically(paths.lock, std.bytes.of_str(run_lock_text(placed_claim(dead, current_place()?))))?
+    }
+}
+
+priv fn race_for_record(root: str, state: str, id: str, rounds: u64) needs { Store } fails { clikit.Fault } {
+    for _ in 0..rounds {
+        let _ = update_record(root, state, id) { record =>
+            let next = record.clone()
+            next.attempts += 1
+            next
+        }?
+    }
+}
+
+/// How far apart the moments are at which two processes want the same abandoned lock.
+priv const AGED_RACE_STEP_MS: i64 = 4
+priv const AGED_LIMIT_MS: i64 = 60_000
+
+priv fn race_for_aged_locks(directory: str, name: str, count: u64, start_ms: i64) -> str needs { Programs } fails { clikit.Fault } {
+    let won: Vec<str> = []
+    for i in 0..count {
+        let moment = (start_ms + i.to_i64() * AGED_RACE_STEP_MS) * NS_PER_MS.to_i64()
+        while std.sys.Clock.wall().ns < moment {}
+        if take_aged_lock(join_path(directory, "$i.lock"), name, AGED_LIMIT_MS, 0)? { won.push("$i") }
+    }
+    std.text.join(won, " ")
+}
+
+priv fn write_text(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    std.sys.Fs.write(path, std.bytes.of_str(text)) catch { e => fail file_fault("open", path, e) }
+}
+
+priv fn judge_regression(root: str, base: str, command: str) needs { Store, std.sys.Stdio } fails { clikit.Fault } {
+    let check = CheckSpec { name: "works", run: command.clone(), expect: .Regression, timeout_seconds: 60.0 }
+    let contract = Contract { id: "task", title: "T", pack: "basic", scope: [], checks: [check] }
+    let input = RegressionInput { root: root.clone(), contract, config: AriConfig {}, base: base.clone(), changed_files: [] }
+    provide { Progress.Quiet } { std.sys.Stdio.eprintln(evaluate_regression(input) { _ => {} }?.summary) }
+}
+
+/// Holds a lock, a temporary directory and a child, and tells so with the file `ready` in `directory`.
+/// Every way out gives them back; the last clean-up runs a program, as the removal of a worktree does.
+priv fn clean_up_after(directory: str) needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    defer note_clean_up(directory)
+    let made = make_temporary("ari-helper-")?
+    defer remove_temporary(made)
+    with_lock(std.path.join(directory, "helper.lock"), "the test record") { =>
+        write_text(std.path.join(directory, "made"), made)?
+        let _ = run_program(Program { argv: ["sh", "-c", "echo $$$$ >pid; : >ready; exec sleep 60", "sh"], cwd: directory.clone() })?
+        write_text(std.path.join(directory, "went-on"), "")?
+    }?
+}
+
+priv fn note_clean_up(directory: str) needs { Programs } {
+    provide { Interrupts.Unheard } { let _ = run_program(Program { argv: ["sh", "-c", "sleep 0.1; ls >cleaned", "sh"], cwd: directory.clone() }) ?? Ran { exit: .Unknown, stdout: std.bytes.Bytes.new(), stderr: std.bytes.Bytes.new() } }
+}
+
+/// Every entry of the environment, two with the same name included.
+priv fn environment_line() -> str needs { std.sys.Env } {
+    let out: Vec<str> = []
+    for e in std.sys.EnvMap.entries_bytes(std.sys.Env.snapshot()) { out.push("${std.text.from_utf8_lossy(e.key.view_of())}=${std.text.from_utf8_lossy(e.value.view_of())}") }
+    out.sort()
+    compact_json(texts_json(out))
+}

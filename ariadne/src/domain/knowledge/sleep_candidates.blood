@@ -1,0 +1,134 @@
+namespace ariadne
+
+/// `10 ** 3`: a similarity is told with three decimals.
+priv const SIMILARITY_FACTOR: f64 = 1000.0
+
+/// Entries with similar texts, which a person or an agent may merge.
+@derive(std.Eq, std.Show)
+priv struct MergeCluster {
+    ids: Vec<str>
+    /// The greatest similarity of two of them, with three decimals.
+    similarity: f64
+    differences: Vec<EntryDifference>
+}
+
+/// A note of a done task that is not yet knowledge: the note `note` of `task`.
+@derive(std.Eq, std.Show)
+priv struct NoteCandidate {
+    task: str
+    note: u64
+    at: str
+    text: str
+}
+
+/// What a pass leaves to the judgement of others.
+@derive(std.Eq, std.Show)
+priv struct SleepCandidates {
+    clusters: Vec<MergeCluster> = []
+    notes: Vec<NoteCandidate> = []
+    /// The decisions whose scopes may hold the same file, in pairs.
+    decisions: Vec<(str, str)> = []
+}
+
+/// `candidatesOf`, for the active entries `active`, which are in the order of their ids. `least` is the
+/// similarity from which on two entries belong together, and `files` are those of the repository.
+priv fn candidates_of(active: [KnowledgeEntry], tasks: [Task], files: [str], least: f64) -> SleepCandidates {
+    SleepCandidates { clusters: merge_clusters(active, least), notes: open_notes(tasks), decisions: decision_overlaps(active, files) }
+}
+
+/// A set of entries that belong together, known by its first member.
+priv struct Clustered {
+    /// For each entry another one of its set, or itself.
+    parent: Vec<u64>
+    /// For the first member of each set, the greatest similarity in it.
+    best: Vec<f64>
+}
+
+priv fn merge_clusters(active: [KnowledgeEntry], least: f64) -> Vec<MergeCluster> {
+    let texts: Vec<str> = []
+    let sets = Clustered { parent: [], best: [] }
+    for i in 0..active.len {
+        texts.push(normalise_text(active[i].text))
+        sets.parent.push(i)
+        sets.best.push(0.0)
+    }
+    for i in 0..active.len {
+        for j in i + 1..active.len {
+            let score = similarity_from(texts[i], texts[j], least)
+            if score >= least { join_sets(mut sets, i, j, score) }
+        }
+    }
+    let out: Vec<MergeCluster> = []
+    for first in 0..active.len {
+        let members: Vec<KnowledgeEntry> = []
+        for i in first..active.len { if set_of(sets, i) == first { members.push(active[i].clone()) } }
+        if members.len() < 2 { continue }
+        let ids: Vec<str> = []
+        for member in members { ids.push(member.id.clone()) }
+        out.push(MergeCluster { ids, similarity: js_round(sets.best[first] * SIMILARITY_FACTOR) / SIMILARITY_FACTOR, differences: entry_differences(members) })
+    }
+    out
+}
+
+/// The similarity of two texts, or 0 when their lengths alone keep it below `least`.
+priv fn similarity_from(left: str, right: str, least: f64) -> f64 {
+    let (a, b) = (utf16_len(left), utf16_len(right))
+    let longest = std.num.max(a, b)
+    if longest > 0 && std.num.min(a, b).to_f64() / longest.to_f64() < least { return 0.0 }
+    similarity(left, right)
+}
+
+/// The first member of the set of the entry `i`.
+priv fn set_of(sets: Clustered, i: u64) -> u64 {
+    let at = i
+    while sets.parent[at] != at { at = sets.parent[at] }
+    at
+}
+
+/// Makes one set of those of the entries `i` and `j`, which are similar by `score`.
+priv fn join_sets(mut sets: Clustered, i: u64, j: u64, score: f64) {
+    let (a, b) = (set_of(sets, i), set_of(sets, j))
+    let (first, other) = (std.num.min(a, b), std.num.max(a, b))
+    sets.parent[other] = first
+    sets.best[first] = std.num.max(std.num.max(sets.best[first], sets.best[other]), score)
+}
+
+priv fn open_notes(tasks: [Task]) -> Vec<NoteCandidate> {
+    let out: Vec<NoteCandidate> = []
+    for task in tasks {
+        if !(task.record.status is .Done) { continue }
+        for i in 0..task.record.notes.len() {
+            let note = task.record.notes[i]
+            if !note.promoted { out.push(NoteCandidate { task: task.contract.id.clone(), note: i, at: note.at.clone(), text: note.text.clone() }) }
+        }
+    }
+    out
+}
+
+priv fn decision_overlaps(active: [KnowledgeEntry], files: [str]) -> Vec<(str, str)> {
+    let decisions: Vec<KnowledgeEntry> = []
+    for entry in active { if entry.kind is .Decision { decisions.push(entry.clone()) } }
+    let out: Vec<(str, str)> = []
+    for i in 0..decisions.len() {
+        let area = scope_area(decisions[i].scope, files)
+        for other in decisions[i + 1..] { if area_meets(area, other.scope) { out.push((decisions[i].id.clone(), other.id.clone())) } }
+    }
+    out
+}
+
+/// `candidates` as the report of a pass holds them.
+priv fn candidates_json(candidates: SleepCandidates) -> std.json.Value {
+    let clusters: Vec<std.json.Value> = []
+    for cluster in candidates.clusters {
+        let members: Vec<(str, std.json.Value)> = [("ids", texts_json(cluster.ids)), ("similarity", number_json(cluster.similarity))]
+        let differences: Vec<str> = []
+        for difference in cluster.differences { differences.push(name_of(ENTRY_DIFFERENCES, difference)) }
+        if !differences.is_empty() { members.push(("differences", texts_json(differences))) }
+        clusters.push(js_object(members))
+    }
+    let decisions: Vec<std.json.Value> = []
+    for (left, right) in candidates.decisions { decisions.push(js_object([("ids", texts_json([left.clone(), right.clone()]))])) }
+    let notes: Vec<std.json.Value> = []
+    for one in candidates.notes { notes.push(js_object([("at", clikit.str_json(one.at)), ("note", count_json(one.note)), ("task", clikit.str_json(one.task)), ("text", clikit.str_json(one.text))])) }
+    js_object([("clusters", js_list(clusters)), ("decisions", js_list(decisions)), ("notes", js_list(notes))])
+}

@@ -1,0 +1,59 @@
+namespace ariadne
+
+priv const MAX_SLUG_LENGTH: u64 = 64
+/// The names of instruction files, which no task and no knowledge entry may take.
+priv const INSTRUCTION_IDS: [str; 3] = ["agents", "claude", "gemini"]
+
+/// `slugify` of ids.ts: an id made of the first `max_words` words of `text`, at most 64 characters.
+/// Empty when `text` has no letter that can be written with a to z and no digit.
+priv fn slugify(text: str, max_words: u64) -> str requires max_words > 0 {
+    let words: Vec<str> = []
+    let word = ""
+    for c in normalised(js_lower(text), .Nfkd).chars() {
+        if in_ranges(CLASS_M, c) { continue }
+        let letters = slug_letters(c)
+        if !letters.is_empty() {
+            word.push(letters)
+        } else if !word.is_empty() {
+            words.push(std.mem.take(mut word))
+        }
+    }
+    if !word.is_empty() { words.push(word) }
+    if words.len() > max_words { words.truncate(max_words) }
+    capped_slug(std.text.join(words, "-"))
+}
+
+/// What stands for `c` in an id, nothing when it separates words.
+priv fn slug_letters(c: u32) -> str {
+    match c {
+        'æ' => "ae",
+        'ð' | 'đ' => "d",
+        'ħ' => "h",
+        'ı' => "i",
+        'ł' => "l",
+        'ø' => "o",
+        'œ' => "oe",
+        'ß' => "ss",
+        'þ' => "th",
+        _ => if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') { std.text.from_scalar(c) } else { "" },
+    }
+}
+
+/// `slug` cut before the word that passes 64 characters, or within its first word.
+priv fn capped_slug(slug: str) -> str {
+    if slug.len() <= MAX_SLUG_LENGTH { return slug.clone() }
+    let end = MAX_SLUG_LENGTH
+    while end > 0 && slug.byte(end) != '-' { end -= 1 }
+    slug[..if end > 0 { end } else { MAX_SLUG_LENGTH }].clone()
+}
+
+/// `uniqueId` of ids.ts: `base`, or `base-2`, `base-3` and so on when it is taken.
+priv fn unique_id(base: str, existing: [str]) -> str requires !base.is_empty() {
+    let taken: Set<str> = Set.new()
+    for id in existing { taken.insert(id.clone()) }
+    for id in INSTRUCTION_IDS { taken.insert(id.clone()) }
+    if !taken.contains(base) { return base.clone() }
+    let suffix: u64 = 2
+    while taken.contains("$base-$suffix") { suffix += 1 }
+    "$base-$suffix"
+}

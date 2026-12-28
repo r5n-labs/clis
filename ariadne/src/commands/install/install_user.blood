@@ -1,0 +1,147 @@
+namespace ariadne
+
+priv const CODEX_REVIEW: str = "Open Codex and review ari's session start hook in /hooks: Codex skips a new or changed hook until you trust it there"
+priv const PROJECTS_NOTE: str = "ari's session start speaks only in repositories that hold .ari/; run 'ari install' in a repository to set it up there"
+
+/// What became of a plan for a user.
+priv struct UserOutcomes {
+    rows: Vec<UserRow>
+    files: Vec<UserFile> = []
+    failed: bool
+    checks: Vec<InstallCheck> = []
+    manifest: UserManifestRow
+}
+
+/// `runUserInstall`: `ari install --scope user` of ari `version`. It changes the home of the user, so it writes only at a
+/// terminal, and never within an unattended run.
+priv fn run_user_install(request: InstallRequest, version: str, visual: bool, colours: bool) -> clikit.Outcome needs { Installing } fails { clikit.Fault } {
+    require_user_flags(request.flags)?
+    let mode = InstallMode { check: request.check, dry_run: request.dry_run || request.check, visual, colours }
+    if !mode.dry_run { require_attended_install(visual, request.yes)? }
+    let agents: Option<Vec<HookAgent>> = if request.flags.agent is .Some(named) { .Some(parse_agents(named, "install")?) } else { .None }
+    if visual { say("${tinted(colours, .Bold, USER_INSTALL_COMMAND)}  ${tinted(colours, .Dim, "Ariadne $version")}") }
+    let plan = plan_user_install(agents, request.flags.hooks)?
+    let preview = preview_user_install(plan)?
+    if visual {
+        for warning in plan.warnings { say_warning(warning.message, warning.fix, colours) }
+        say_note("Plan", user_plan_text(preview.rows, colours))
+    }
+    let changes = has_user_changes(preview.rows)
+    if preview.failed || mode.dry_run {
+        let rows = unwritten_user_rows(preview.rows, mode.dry_run)
+        let manifest = planned_manifest(preview.failed || changes, version)?
+        let checks: Vec<InstallCheck> = if mode.check && !preview.failed { user_preview_checks(plan, rows, manifest)? } else { [] }
+        return finish_user_install(plan, UserOutcomes { rows, files: preview.files, failed: preview.failed, checks, manifest }, mode)?
+    }
+    if changes && visual && !request.yes { told_when_cancelled(try approve_plan())? }
+    let applied = if changes { apply_user_install(plan)? } else { preview }
+    let checks: Vec<InstallCheck> = if applied.failed { [] } else { user_self_check(applied.rows)? }
+    let manifest = UserManifestRow { file: user_manifest_path()?, action: if applied.failed { .Pending } else { target_action(write_user_manifest(current_manifest(version)?, std.time.Timestamp { ns: std.sys.Clock.wall().ns })?) } }
+    finish_user_install(plan, UserOutcomes { rows: applied.rows, failed: applied.failed, checks, manifest }, mode)?
+}
+
+/// `requireUserFlags`: refuses the first option that belongs to a repository.
+priv fn require_user_flags(flags: InstallFlags) fails { clikit.Fault } {
+    let given: [(bool, str); 8] = [
+        (flags.git_hooks, "--git-hooks"), (flags.pack.is_some(), "--pack"), (flags.run_setup.is_some(), "--run-setup"), (flags.signing == .Some(true), "--signing"),
+        (flags.task_agent.is_some(), "--task-agent"), (flags.task_model.is_some(), "--task-model"), (flags.review_agent.is_some(), "--review-agent"), (flags.review_model.is_some(), "--review-model"),
+    ]
+    for (is_given, flag) in given {
+        if !is_given { continue }
+        let f = clikit.usage_error("$flag belongs to a repository and cannot go with --scope user", "Leave $flag out of '$USER_INSTALL_COMMAND', or run 'ari install' in the repository")
+        f.tag = "InstallScopeConflict"
+        fail f
+    }
+}
+
+/// `requireAttended`.
+priv fn require_attended_install(visual: bool, yes: bool) needs { Installing } fails { clikit.Fault } {
+    require_outside_run(USER_INSTALL_COMMAND, .None)?
+    require_terminal(USER_INSTALL_COMMAND, "write", "writing")?
+    if visual || yes { return }
+    fail clikit.usage_error("'$USER_INSTALL_COMMAND --json' cannot ask before it writes", "Add --yes to write, or --dry-run to see the plan")
+}
+
+priv fn has_user_changes(rows: [UserRow]) -> bool {
+    rows.any({ row => is_changed_action(row.action) })
+}
+
+/// `planned` and `notWritten`: the rows of a preview, none of which was written. Behind a plan that cannot be carried out
+/// a target was not run.
+priv fn unwritten_user_rows(rows: [UserRow], dry_run: bool) -> Vec<UserRow> {
+    let out: Vec<UserRow> = []
+    for row in rows {
+        let changed = is_changed_action(row.action)
+        out.push(UserRow { action: if changed && !dry_run { .Pending } else { row.action }, undo: if changed || dry_run { .None } else { row.undo.clone() }, ..row.clone() })
+    }
+    out
+}
+
+/// `previewChecks`: the checks of what is there, and first the one that nothing would change.
+priv fn user_preview_checks(plan: UserPlan, rows: [UserRow], manifest: UserManifestRow) -> Vec<InstallCheck> needs { UserPlaces } fails { clikit.Fault } {
+    let checks = user_self_check(rows.to_vec().filter({ row => row.action == .Unchanged }))?
+    let others: Vec<str> = if manifest.action == .Unchanged { [] } else { [manifest.file.clone()] }
+    let .Some(drift) = user_plan_drift(plan, rows, others) else { return checks }
+    let out: Vec<InstallCheck> = [drift]
+    out.append_move(checks)
+    out
+}
+
+/// `plannedManifest`: with `pending`, what is installed is not known before the files are written.
+priv fn planned_manifest(pending: bool, version: str) -> UserManifestRow needs { UserPlaces } fails { clikit.Fault } {
+    let is_current = !pending && manifest_action(current_manifest(version)?)? == .Unchanged
+    UserManifestRow { file: user_manifest_path()?, action: if is_current { .Unchanged } else { .Pending } }
+}
+
+/// `currentManifest`: what is installed for the user now, by ari `version`.
+priv fn current_manifest(version: str) -> UserManifest needs { UserPlaces } fails { clikit.Fault } {
+    let now = user_installation()?
+    UserManifest { agents: now.agents, skills: now.skills, ari_version: version.clone() }
+}
+
+/// `nextSteps`.
+priv fn user_next_steps(rows: [UserRow]) -> Vec<str> {
+    let is_codex_new = rows.any({ row => row.subject == .Hooks(.Codex) && is_changed_action(row.action) })
+    if is_codex_new { [CODEX_REVIEW, PROJECTS_NOTE] } else { [PROJECTS_NOTE] }
+}
+
+/// `finish`: the report, which a person at the terminal has seen already. A failure in it makes the command fail.
+priv fn finish_user_install(plan: UserPlan, outcome: UserOutcomes, mode: InstallMode) -> clikit.Outcome needs { UserPlaces, clikit.Console } fails { clikit.Fault } {
+    let up_to_date = !outcome.failed && !has_user_changes(outcome.rows) && outcome.manifest.action == .Unchanged
+    let failed = outcome.failed || outcome.checks.any({ check => !check.ok }) || mode.check && !up_to_date
+    let report = UserReport {
+        home: user_home()?,
+        check: mode.check,
+        dry_run: mode.dry_run,
+        ok: !failed,
+        up_to_date,
+        agents: plan.agents.clone(),
+        targets: outcome.rows.clone(),
+        files: if mode.dry_run { outcome.files.clone() } else { [] },
+        warnings: plan.warnings.clone(),
+        checks: outcome.checks.clone(),
+        next: if outcome.failed { [] } else { user_next_steps(outcome.rows) },
+        manifest: outcome.manifest.clone(),
+    }
+    if mode.visual { say_user_closing(report, mode.colours) }
+    clikit.Outcome { doc: user_install_document(report), text: if mode.visual { "" } else { render_user_install(report) }, code: if failed { 1 } else { 0 } }
+}
+
+/// `closing`: the last words to the person at the terminal.
+priv fn say_user_closing(report: UserReport, colours: bool) needs { clikit.Console } {
+    for row in report.targets {
+        if row.action != .Failed { continue }
+        say_failure("${row.file}: ${row.reason ?? ""}", row.hint ?? "", colours)
+        say(if !report.dry_run && has_user_changes(report.targets) { "Stopped; run '$USER_INSTALL_COMMAND' again to finish" } else { "Nothing was written" })
+        return
+    }
+    if !report.checks.is_empty() { say_note("Checks", checks_text(report.checks, colours)) }
+    if report.check || report.dry_run {
+        say(if report.check { user_check_verdict(report.ok) } else { "Dry run: nothing was written" })
+        return
+    }
+    say_note(if report.ok { "Done" } else { "Done, with problems" }, user_summary_text(report, colours))
+    let undo = user_undo_lines(report.targets)
+    if !undo.is_empty() { say_note("To undo", std.text.join(undo, "\n")) }
+    say(if report.ok { "ari is set up for your agents" } else { "Fix the failed checks, then run '$USER_INSTALL_COMMAND' again" })
+}

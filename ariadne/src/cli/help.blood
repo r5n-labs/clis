@@ -1,0 +1,208 @@
+namespace ariadne
+
+/// The tiers of commands in the order of the help, with the title of each.
+priv const TIER_TITLES: [(str, str); 3] = [("primary", "Commands:"), ("advanced", "More commands:"), ("internal", "Internal commands:")]
+priv const NO_SHORT_FORM: str = "    "
+priv const HELP_ALL: str = "ari help --all"
+
+/// `text` as the name of the program or of a command that a page is about.
+priv fn shown_name(text: str) -> str { coloured(.Bold, coloured(.Cyan, text)) }
+
+/// `text` as something that a person can type.
+priv fn shown_command(text: str) -> str { coloured(.Cyan, text) }
+
+/// `text` as something that a person replaces by a value of their own.
+priv fn shown_value(text: str) -> str { coloured(.Magenta, text) }
+
+priv fn shown_flag(text: str) -> str { coloured(.Green, text) }
+
+priv fn shown_hint(text: str) -> str { coloured(.Dim, text) }
+
+/// `formatVersion`.
+priv fn version_page() -> str { "${shown_name(NAME)} ${shown_hint(VERSION)}\n" }
+
+/// The general help of a program with `commands`, as text in its colours or as a document. `all` lists the
+/// commands of machines too.
+priv fn root_page(commands: [clikit.CommandDoc], suggestions: [HelpSuggestion], all: bool, json: bool) -> str {
+    if json { clikit.pretty(root_document(commands, suggestions)) } else { "${root_help(commands, suggestions, all)}\n" }
+}
+
+/// The help of `command`, which is one of `commands`.
+priv fn command_page(commands: [clikit.CommandDoc], command: clikit.CommandDoc, all: bool, json: bool) -> str {
+    if json { clikit.pretty(command_document(commands, command)) } else { "${command_help(commands, command, all)}\n" }
+}
+
+/// The commands right below `above`, or those of the program below the empty text. The name of a command is its
+/// whole path.
+priv fn commands_below(commands: [clikit.CommandDoc], above: str) -> Vec<clikit.CommandDoc> {
+    let start: str = if above.is_empty() { "" } else { "$above " }
+    commands.to_vec().filter({ doc => doc.name.starts_with(start) && !doc.name[start.len()..].contains(" ") })
+}
+
+/// The name of `command` for someone who has typed what stands above it.
+priv fn name_below(command: clikit.CommandDoc) -> str {
+    let words = command.name.split(" ")
+    words[words.len() - 1].clone()
+}
+
+/// `commandSections`: `commands` by their tier. Those of machines take part in the width of the column only when
+/// they are listed.
+priv fn command_sections(commands: [clikit.CommandDoc], all: bool) -> Vec<str> {
+    let listed = commands.to_vec().filter({ doc => all || doc.tier != INTERNAL_TIER })
+    let rows = help_columns(listed.map({ doc => (shown_command(name_below(doc)), doc.description.clone()) }))
+    let sections: Vec<str> = []
+    for (tier, title) in TIER_TITLES {
+        let lines: Vec<str> = []
+        for i in 0..listed.len() { if listed[i].tier == tier { lines.push(rows[i].clone()) } }
+        sections.push(help_section(title, lines))
+    }
+    sections
+}
+
+/// `hiddenFooter`: how to see the commands of machines among `commands`, or nothing. `asked` names the command
+/// whose page it is.
+priv fn hidden_footer(commands: [clikit.CommandDoc], all: bool, asked: str) -> str {
+    let hidden = commands.to_vec().filter({ doc => doc.tier == INTERNAL_TIER }).len()
+    if all || hidden == 0 { return "" }
+    let noun = if hidden == 1 { "command" } else { "commands" }
+    "${shown_hint("Run")} ${shown_command(if asked.is_empty() { HELP_ALL.clone() } else { "$HELP_ALL $asked" })} ${shown_hint("to also list $hidden internal $noun.")}"
+}
+
+/// `formatGlobalHelp`.
+priv fn root_help(commands: [clikit.CommandDoc], suggestions: [HelpSuggestion], all: bool) -> str {
+    let first = commands_below(commands, "")
+    let sections: Vec<str> = [
+        "${shown_name(NAME)} ${shown_hint("v$VERSION")}\n$DESCRIPTION", suggested_section(suggestions),
+        help_section("Usage:", ["  ${shown_command(PROGRAM)} ${shown_value("[command]")} ${shown_value("[options]")}"]),
+    ]
+    sections.append_move(command_sections(first, all))
+    let details = "${shown_hint("Run")} ${shown_command("$PROGRAM <command> --help")} ${shown_hint("for command details.")}"
+    let footer = hidden_footer(first, all, "")
+    sections.append_move([
+        help_section("Options:", help_columns(option_rows(ari_info().globals))), exit_code_section(),
+        if footer.is_empty() { details } else { "$details\n$footer" },
+    ])
+    joined_sections(sections)
+}
+
+/// `formatCommandHelp`: the help page of `command`. One with commands below it does nothing on its own.
+priv fn command_help(commands: [clikit.CommandDoc], command: clikit.CommandDoc, all: bool) -> str {
+    let path = "$PROGRAM ${command.name}"
+    let usage = "  ${shown_command(path)}"
+    let arguments: Vec<(str, str)> = []
+    for one in command.positionals {
+        let name = positional_name(one)
+        usage.push(" ${shown_value(if one.required { "<$name>" } else { "[$name]" })}")
+        arguments.push((shown_value(name), if one.required { one.description.clone() } else { "${one.description}${shown_hint(" (optional)")}" }))
+    }
+    let below = commands_below(commands, command.name)
+    let lines: Vec<str> = [if below.is_empty() { "$usage ${shown_value("[options]")}" } else { "  ${shown_command(path)} ${shown_value("<command>")} ${shown_value("[options]")}" }]
+    if command.prompts && !command.positionals.is_empty() { lines.push("  ${shown_hint("Omit positional arguments to run interactively.")}") }
+    let options = command.options.clone()
+    if command.json { options.append_move(shared_options().filter({ option => option.flag == "--json" })) }
+    let sections: Vec<str> = ["${shown_name(path)}\n${command.description}", help_section("Usage:", lines)]
+    sections.append_move(command_sections(below, all))
+    sections.append_move([
+        help_section("Arguments:", help_columns(arguments)), help_section("Options:", help_columns(option_rows(options))),
+        help_section("Examples:", command.examples.map({ example => "  ${shown_command(example)}" })), exit_code_section(), hidden_footer(below, all, command.name),
+    ])
+    joined_sections(sections)
+}
+
+priv fn positional_name(one: clikit.PositionalDoc) -> str {
+    if one.variadic { "${one.name}..." } else { one.name.clone() }
+}
+
+priv fn option_rows(options: [clikit.OptionDoc]) -> Vec<(str, str)> {
+    options.to_vec().map({ option =>
+        let short: str = if option.short.is_empty() { NO_SHORT_FORM } else { "${shown_flag(option.short)}, " }
+        let value = if option.value.is_empty() { "" } else { " ${shown_value(if is_text_option(option) { "<value>" } else { "<number>" })}" }
+        ("$short${shown_flag(option.flag)}$value", option.description.clone())
+    })
+}
+
+/// The commands that fit the project now, for the help and the menu, or nothing.
+priv fn suggested_section(suggestions: [HelpSuggestion]) -> str {
+    help_section("Suggested:", help_columns(suggestions.to_vec().map({ one => (shown_command(one.command), one.reason.clone()) })))
+}
+
+priv fn exit_code_section() -> str {
+    help_section("Exit codes:", help_columns(ari_info().exit_codes))
+}
+
+/// `formatColumns`: `rows` below each other, the second column behind the longest text of the first. A colour takes
+/// no place.
+priv fn help_columns(rows: [(str, str)]) -> Vec<str> {
+    let widest: u64 = 0
+    for (left, _) in rows { widest = std.num.max(widest, utf16_len(clikit.strip_vt(left))) }
+    rows.to_vec().map({ row => "  ${row.0}${std.text.repeat(" ", widest - utf16_len(clikit.strip_vt(row.0)))}  ${row.1}" })
+}
+
+/// `lines` below `title`, or nothing without lines.
+priv fn help_section(title: str, lines: [str]) -> str {
+    if lines.is_empty() { "" } else { "${coloured(.Bold, coloured(.Yellow, title))}\n${std.text.join(lines.to_vec(), "\n")}" }
+}
+
+/// The sections that hold something, with an empty line between them.
+priv fn joined_sections(sections: [str]) -> str {
+    std.text.join(sections.to_vec().filter({ one => !one.is_empty() }), "\n\n")
+}
+
+/// `describeCli`: `ari --help --json` of a program with `commands`.
+priv fn root_document(commands: [clikit.CommandDoc], suggestions: [HelpSuggestion]) -> std.json.Value {
+    let info = ari_info()
+    let doc = named_document()
+    doc.push("description", clikit.str_json(DESCRIPTION))
+    doc.push("suggestions", js_list(suggestions.to_vec().map({ one => js_object([("command", clikit.str_json(one.command)), ("reason", clikit.str_json(one.reason))]) })))
+    doc.push("exitCodes", clikit.exit_codes_json(info))
+    doc.push("options", js_list(info.globals.map({ option => option_document(option, false) })))
+    doc.push("commands", js_list(commands_below(commands, "").map({ command => command_document(commands, command) })))
+    doc.push("retired", js_list(info.retired.map({ one => clikit.retired_json(info, one) })))
+    doc.finish()
+}
+
+/// `describeCommand`: `command`, which is one of `commands`, as `--help --json` describes it.
+priv fn command_document(commands: [clikit.CommandDoc], command: clikit.CommandDoc) -> std.json.Value {
+    js_object([
+        ("name", clikit.str_json(name_below(command))),
+        ("path", clikit.str_json("$PROGRAM ${command.name}")),
+        ("description", clikit.str_json(command.description)),
+        ("tier", clikit.str_json(command.tier)),
+        ("json", .Bool(command.json)),
+        ("prompts", .Bool(command.prompts)),
+        ("passthrough", .Bool(false)),
+        ("positionals", js_list(command.positionals.map({ one => js_object([
+            ("name", clikit.str_json(one.name)), ("required", .Bool(one.required)), ("variadic", .Bool(one.variadic)), ("description", clikit.str_json(one.description)),
+        ]) }))),
+        ("options", js_list(command.options.map({ option => option_document(option, true) }))),
+        ("examples", texts_json(command.examples)),
+        ("commands", js_list(commands_below(commands, command.name).map({ one => command_document(commands, one) }))),
+    ])
+}
+
+/// `option` as `--help --json` describes it. A flag of a command is off by default, unless it can be negated: then
+/// a command tells "off" from "not said".
+priv fn option_document(option: clikit.OptionDoc, of_command: bool) -> std.json.Value {
+    let is_flag = option.value.is_empty()
+    let out: Vec<(str, std.json.Value)> = [("name", clikit.str_json(option_name(option))), ("flag", clikit.str_json(option.flag))]
+    if !option.short.is_empty() { out.push(("alias", clikit.str_json(option.short))) }
+    out.push(("type", clikit.str_json(if is_flag { "boolean" } else if is_text_option(option) { "string" } else { "number" })))
+    if of_command && is_flag && !option.negatable { out.push(("default", .Bool(false))) }
+    out.push(("description", clikit.str_json(option.description)))
+    js_object(out)
+}
+
+/// The version as `--version --json` gives it.
+priv fn version_document() -> std.json.Value {
+    let doc = named_document()
+    doc.finish()
+}
+
+/// The members that every document of the program itself starts with.
+priv fn named_document() -> std.json.ObjectBuilder {
+    let doc = std.json.object()
+    doc.push("name", clikit.str_json(NAME))
+    doc.push("bin", clikit.str_json(PROGRAM))
+    doc.push("version", clikit.str_json(VERSION))
+    doc
+}

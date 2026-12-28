@@ -1,0 +1,140 @@
+namespace ariadne
+
+/// Sends ari a signal in front of the git command whose number, counted from now, stands in `.git/signal`.
+priv const SIGNAL_AT_COMMAND: str = r#"if [ -f .git/signal ]; then
+  left=$(($(cat .git/signal) - 1))
+  echo $left >.git/signal
+  if [ $left -eq 0 ]; then
+    rm .git/signal
+    kill -TERM $PPID
+  fi
+fi
+"#
+priv const MOST_COMMANDS: u64 = 200
+
+/// The operations of a task, each of which a signal ends in front of every git command that it runs.
+priv const SIGNALLED_STORY: str = r#"
+["createTask","Hear it",{"pack":"sdlc"}]
+["contract","hear-it",{"budget":{"attempts":9},"lock":["src/app.txt"],"pack":"sdlc"}]
+["readyTask","hear-it"]
+["next"]
+["startTask","hear-it"]
+["next"]
+["checkActive"]
+["done"]
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/hear-it.md"]
+["approveStage","hear-it","Ada",false]
+["addNote","A note",false]
+["done"]
+["blockTask","hear-it","Which cache?",false]
+["resolveTask","hear-it","The shared one",false]
+["contract","hear-it",{"budget":{"attempts":9},"pack":"sdlc"}]
+["amendTask","hear-it","No lock","base",false]
+["put","src/done.txt","done\n"]
+["done"]
+["approveStage","hear-it","Ada",false]
+["done"]
+"#
+priv const UNSIGNALLED_STEPS: [str; 2] = ["put", "sh"]
+
+/// What the directory for temporary files of `home` still holds of ari.
+priv fn temporary_leftovers(home: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    names_in(home)?.filter({ name => name.starts_with("ari-") })
+}
+
+/// Only the journal may tell of gates that ran. The end of the last stage is recorded before ari forgets the
+/// active task, so a signal in between leaves a pointer to a task that is done.
+test "task: a signal at any git command of an operation is no answer and changes nothing of the task" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-signals")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        let signal = std.path.join(root, ".git/signal")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            require_own_home(home)?
+            let program = std.path.join(home, "bin/git")
+            put(program, read_file(program)?.replace(MEDDLE, SIGNAL_AT_COMMAND))?
+            build_fixture(root, TASK_FIXTURE)?
+            for step in task_steps_of(SIGNALLED_STORY)? {
+                let words = items_of(step)
+                let name = words[0].as_str() ?? ""
+                let args = words[1..].to_vec()
+                if UNSIGNALLED_STEPS.any({ one => one == name }) {
+                    let _ = task_act(root, name, args)?
+                    continue
+                }
+                let before = task_files(root)?
+                let ended = false
+                for at in 1..MOST_COMMANDS {
+                    put(signal, "$at")?
+                    let outcome = provide { Interrupts.Live } { try task_act(root, name, args) }
+                    if exists_at(signal) {
+                        std.sys.Fs.remove(signal)?
+                        let _ = outcome?
+                        ended = true
+                        break
+                    }
+                    let end = refused(outcome)
+                    let changed: Vec<str> = []
+                    for line in task_changes(before, task_files(root)?) { if !line.starts_with(".git/ari/journal/") { changed.push(line.clone()) } }
+                    if name == "completeStage" && !changed.is_empty() && read_task_record(root, "hear-it")?.status is .Done {
+                        assert is_interruption(end) && changed.all({ line => line.starts_with("gone .git/ari/journal/") || line.starts_with(".ari/tasks/hear-it.json ") }) && exists_at(std.path.join(root, ".git/ari/$ACTIVE_FILE"))
+                        ended = true
+                        break
+                    }
+                    if !is_interruption(end) || !changed.is_empty() { std.sys.Stdio.eprintln("${compact_json(step)}, git command $at: ${end.tag} ${end.message}\n${std.text.join(changed, "\n")}") }
+                    assert is_interruption(end) && changed.is_empty()
+                }
+                assert ended && temporary_leftovers(home)?.is_empty()
+            }
+            assert read_task_record(root, "hear-it")?.status is .Done
+        }
+    }
+}
+
+/// A check that sends ari a signal and passes, one that fails, and a review command that does so.
+priv const SHOOTING_CHECKS: [str; 3] = ["kill -TERM $$PPID", "kill -TERM $$PPID; exit 1", "kill -INT $$PPID; sleep 5"]
+
+/// The command for `here`: `run` when that is the place of the signal.
+priv fn shot_at(place: str, here: str, run: str) -> str {
+    if place == here { run.clone() } else { "true" }
+}
+
+test "gate: a signal while a command of a gate runs is neither a pass nor a failure" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-shots")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            let pack = "name: shot\nstages:\n  - name: shot\n    instruction: Shoot.\n    gates:\n      - { kind: review }\n      - { kind: checks, select: all, expect: pass }\n      - { kind: invariants }\n"
+            put(std.path.join(root, ".ari/packs/shot.yaml"), pack)?
+            for run in SHOOTING_CHECKS {
+                for place in ["check", "invariant", "review"] {
+                    let (checked, held, reviewed) = (shot_at(place, "check", run), shot_at(place, "invariant", run), shot_at(place, "review", run))
+                    put(std.path.join(root, ".ari/config.json"), compact_json(js_object([("review", texts_object([("command", reviewed)]))])))?
+                    let members = js_object([
+                        ("pack", clikit.str_json("shot")), ("checks", js_object([("works", texts_object([("run", checked)]))])),
+                        ("invariants", texts_json([held])),
+                    ])
+                    std.sys.Fs.remove_tree(std.path.join(root, ".git/ari")) ?? ()
+                    let id = create_task(root, "Shot", CreateOptions {})?.task.contract.id.clone()
+                    for step in [contract_step(id, "Shot", members), told(["readyTask", id.clone()]), told(["begin", id.clone()]), told(["trust"])] {
+                        let words = items_of(step)
+                        let _ = task_act(root, words[0].as_str() ?? "", words[1..].to_vec())?
+                    }
+                    let before = task_files(root)?
+                    for name in ["checkActive", "completeStage"] {
+                        let outcome = provide { Interrupts.Live } { try task_act(root, name, [.Null, .Bool(false)]) }
+                        assert is_interruption(refused(outcome))
+                        assert task_files(root)? == before
+                    }
+                    assert temporary_leftovers(home)?.is_empty()
+                }
+            }
+        }
+    }
+}

@@ -6,7 +6,6 @@ import { buildAll, QUEUE_PREFIX } from "./build-all";
 import { DEFERRED_STARTUP_ENV } from "./startup-queue";
 
 const BUILDER = join(import.meta.dir, "index.ts");
-const ROOT_MANIFEST = join(import.meta.dir, "..", "..", "package.json");
 const GENEROUS_STARTUP_MS = 60_000;
 const IMPOSSIBLE_STARTUP_MS = 0.001;
 const ROUND_RUNS = 7;
@@ -221,11 +220,5 @@ describe("buildAll", () => {
 
     expect(guide).toContain("builder/build-all.ts");
     expect(guide).toContain(DEFERRED_STARTUP_ENV);
-  });
-
-  test("is what the repository's build script runs", async () => {
-    const manifest = (await Bun.file(ROOT_MANIFEST).json()) as { scripts: Record<string, string> };
-
-    expect(manifest.scripts.build).toBe("bun tools/builder/build-all.ts");
   });
 });

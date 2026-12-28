@@ -1,0 +1,173 @@
+namespace ariadne
+
+/// The run and the task that a stand-in works for.
+priv const CASE_RUN: str = "2026-01-05-120000"
+priv const CASE_TASK: str = "task-a"
+priv const CASE_CAPTURE: u64 = 1_048_576
+/// How long a held stand-in waits for the file `go`, in hundredths of a second.
+priv const CASE_LOOKS: u64 = 3000
+/// Members of a line that differ from run to run.
+priv const UNSTABLE_MEMBERS: [str; 5] = ["at", "durationMs", "pgid", "pid", "start"]
+
+/// Runs the stand-in for an agent that `given` describes in JSON, in `root`, and tells what came of it.
+/// The query `agent-processes` of `scripts/reference-run.ts` reads and writes the same.
+priv fn run_agent_case(given: std.json.Value, root: str) -> str needs { AgentStarts } fails { clikit.Fault } {
+    make_dirs(root, PRIVATE_DIRECTORY_MODE)?
+    let paths = run_paths_under(root, root)
+    let ledger = run_ledger(paths, CASE_RUN, CASE_TASK)
+    let fields = LaunchFields { stage: "implement", agent: "stand-in", model: .None, command: [PROMPT_PLACEHOLDER], attempts: 1, cwd: root.clone() }
+    let kind = text_member(given, "recorder") ?? ""
+    let recorder = match kind {
+        "task" => task_recorder(ledger, fields, case_usage(given)),
+        "review" => review_recorder(ledger, fields),
+        "notify" => notify_recorder(paths, CASE_RUN, "[ari] heading"),
+        _ => no_recorder(),
+    }
+    if field(given, "taken").is_some() {
+        make_dirs(run_log_directory(paths, CASE_RUN), DIRECTORY_MODE)?
+        put_plain(case_log(paths, kind), "taken")?
+    }
+    let p = case_process(given, root)
+    let actions: Vec<str> = []
+    let spawns: Vec<str> = []
+    let held = field(given, "held")
+    let ran = if held is .Some(how) {
+        let (outcome, told) = held_outcome(p, mut recorder, how, root, mut actions)
+        spawns = told
+        outcome
+    } else {
+        try run_trusted_process(p, mut recorder) { action => actions.push(action.clone()) }
+    }
+    if ran is .Err(f) { if is_interruption(f) { fail f.clone() } }
+    note_recorded(mut ledger, recorder)
+    let lines: Vec<str> = [case_outcome(ran)]
+    for told in spawns { actions.push(told.clone()) }
+    lines.push(std.text.join(actions, " "))
+    lines.push(compact_json(js_list([if ledger.turn is .Some(n) { count_json(n) } else { std.json.Value.Null }, js_list(ledger.reviews.map({ n => count_json(n) }))])))
+    lines.push(case_traces(given, root)?)
+    std.text.join(lines, "\n")
+}
+
+/// What a stand-in leaves behind in `root`: the lines about it, its log, and every file.
+priv fn case_traces(given: std.json.Value, root: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let paths = run_paths_under(root, root)
+    let kind = text_member(given, "recorder") ?? ""
+    let lines: Vec<str> = []
+    for line in read_turns(paths, CASE_RUN)? { lines.push(stable_members(turn_line_json(line))) }
+    lines.push(if kind.is_empty() { "no log" } else { js_string(read_file(case_log(paths, kind))?) })
+    add_files_under(root, "", mut lines)?
+    std.text.join(lines, "\n")
+}
+
+priv fn case_log(paths: RunPaths, kind: str) -> str {
+    if kind == "notify" { return notify_log_path(paths, CASE_RUN) }
+    process_log_path(paths, CASE_RUN, CASE_TASK, 1, if kind == "review" { .Review } else { .Task })
+}
+
+/// The outcome of a stand-in that is held back, and what it was told about its group.
+priv fn held_outcome(p: TrustedProcess, mut recorder: Recorder, how: std.json.Value, root: str, mut actions: Vec<str>) -> (Result<AgentRan, clikit.Fault>, Vec<str>) needs { AgentStarts } {
+    let told: Vec<str> = []
+    let ran = try run_held_process(p, mut recorder, { action => actions.push(action.clone()) }) { group =>
+        told.push("held ${group.pid == group.pgid} ${group.start.is_some()}")
+        if how is .Str(word) && word == "waits" { wait_for_go(root, group.pid) } else if how is .Str(_) { .Err(plain_fault("the lease could not be written")) } else { .Ok(()) }
+    }
+    (ran, told)
+}
+
+/// Tells with the file `held`, which has its number, that the program is held back, until the file `go` exists.
+priv fn wait_for_go(root: str, pid: i64) -> Result<(), clikit.Fault> needs { std.sys.Fs, FileMode, Interrupts } {
+    try {
+        put_plain(std.path.join(root, "held"), "$pid\n")?
+        for _ in 0..CASE_LOOKS {
+            if exists_at(std.path.join(root, "go")) { return .Ok(()) }
+            pause(10)?
+        }
+    }
+}
+
+priv fn case_usage(given: std.json.Value) -> Option<UsageParser> {
+    let .Some(name) = text_member(given, "usage") else { return .None }
+    for parser in USAGE_PARSERS { if parser.0 == name { return .Some(parser.1) } }
+    .None
+}
+
+priv fn case_process(given: std.json.Value, root: str) -> TrustedProcess needs { std.sys.Env } {
+    let argv: Vec<str> = []
+    if field(given, "argv") is .Some(words) && words is .List { items } {
+        for i in 0..items.len() { if items[i] is .Str(text) { argv.push(text.clone()) } }
+    }
+    let vars: Vec<(str, str)> = []
+    if field(given, "vars") is .Some(members) && members is .Object { keys, values } {
+        for i in 0..keys.len() { if values[i] is .Str(text) { vars.push((keys[i].clone(), text.clone())) } }
+    } else { vars.push((PATH_VARIABLE.clone(), std.sys.Env.var(PATH_VARIABLE) ?? "")) }
+    let refused = clikit.fault("Refused", "It did not start", "Look at it")
+    TrustedProcess {
+        argv,
+        cwd: text_member(given, "cwd") ?? root.clone(),
+        vars,
+        stdout: match text_member(given, "stdout") ?? "" {
+            "inherit" => .Inherit,
+            "stderr" => .Stderr,
+            "log" => .Log,
+            _ => .Capture,
+        },
+        input: text_member(given, "stdin"),
+        seconds: amount_member(given, "seconds"),
+        gentle: field(given, "gentle").is_some(),
+        max_capture: (amount_member(given, "most") ?? CASE_CAPTURE.to_f64()).to_u64(),
+        action: "start a stand-in",
+        start_fault: refused,
+        too_long: if field(given, "tooLong").is_some() { .Some(clikit.fault("Refused", "It is too long", "Look at it")) } else { .None },
+    }
+}
+
+priv fn case_outcome(ran: Result<AgentRan, clikit.Fault>) -> str {
+    match ran {
+        .Ok(end) => compact_json(js_list([count_json(end.exit_code), .Bool(end.timed_out), clikit.str_json(end.stdout), .Bool(end.overflowed)])),
+        .Err(f) => "${if is_exit(f) { f.tag } else { "" }} ${f.message} | ${f.hint} | ${f.causes.get_cloned(0) ?? ""}",
+    }
+}
+
+/// `line` with the kind of value instead of the value where that differs from run to run. A 0 stays
+/// where nothing ran; a program that did run may have taken less than a millisecond.
+priv fn stable_members(line: std.json.Value) -> str {
+    let .Object { keys, values } = line else { return compact_json(line) }
+    let ended = field(line, "exitCode") is .Some(.Number(_))
+    let out: Vec<(str, std.json.Value)> = []
+    for i in 0..keys.len() {
+        let kind = match values[i] {
+            .Str(_) => "a string",
+            .Number(n) if ended || n.text != "0" => "a number",
+            _ => "",
+        }
+        let steady = kind.is_empty() || !UNSTABLE_MEMBERS.any({ name => name == keys[i] })
+        out.push((keys[i].clone(), if steady { copied(values[i]) } else { clikit.str_json(kind) }))
+    }
+    js_trimmed(stable_line(js_object(out)))
+}
+
+/// Writes a file as a program without a mode of its own would.
+priv fn put_plain(path: str, text: str) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    write_text(path, text)?
+    change_mode(path, 0o644) catch { e => fail file_fault("chmod", path, e) }
+}
+
+/// Adds every file below `directory` with its permissions.
+priv fn add_files_under(directory: str, from: str, mut lines: Vec<str>) needs { std.sys.Fs } fails { clikit.Fault } {
+    let names = names_in(join_path(directory, from))?
+    names.sort()
+    for name in names {
+        let path = if from.is_empty() { name.clone() } else { "$from/$name" }
+        let .Some(found) = target_at(join_path(directory, path))? else { continue }
+        let mode = permission_digits(found)
+        if found.kind is .Dir {
+            lines.push("$path/ $mode")
+            add_files_under(directory, path, mut lines)?
+        } else { lines.push("$path $mode") }
+    }
+}
+
+priv fn permission_digits(found: std.sys.Stat) -> str {
+    let mode = found.mode.to_u32() & 0o777
+    "${mode / 64}${mode / 8 % 8}${mode % 8}"
+}

@@ -1,0 +1,92 @@
+namespace ariadne
+
+/// One finding of each severity, two of which a change may not pass with.
+priv const ALL_SEVERITIES: str = r#"{"verdict":"fail","findings":[{"severity":"critical","file":"src/a.ts","line":1,"summary":"a"},{"severity":"major","file":null,"line":null,"summary":"b"},{"severity":"minor","file":null,"line":null,"summary":"c"},{"severity":"info","file":"src/b.ts","line":null,"summary":"d"}]}"#
+priv const ONLY_MAJOR: str = r#"{"verdict":"fail","findings":[{"severity":"major","file":null,"line":null,"summary":"b"}]}"#
+
+/// Results that differ only in what comes last in their order: the line, then the question.
+priv const TIED_RESULTS: [(str, str); 6] = [("30", "a"), ("4", "b"), ("4", "a"), ("4", "é"), ("200", "a"), ("4", "Z")]
+/// More than the name of a file can take in a prompt.
+priv const OVERLONG_FILE_NAME: u64 = 120_000
+
+priv fn tied_report() -> str {
+    let results: Vec<str> = []
+    for (line, question) in TIED_RESULTS {
+        results.push("{\"evaluation\":{\"answer\":{\"choice\":\"yes\",\"confidence\":0.5}},\"flagged\":true,\"line\":$line,\"path\":\"src/a.ts\",\"question\":${js_string(question)},\"reviewId\":\"id\",\"status\":\"checked\",\"target\":\"t\"}")
+    }
+    "{\"results\":[${std.text.join(results, ",")}],\"root\":\"/r\",\"version\":3}"
+}
+
+priv fn letters(count: u64) -> str {
+    let out = ""
+    for i in 0..count { out.push(["a", "b", "c", "d", "e", "f", "g"][i % 7]) }
+    out
+}
+
+/// A prompt about the files `changed` whose person answered `pairs` questions, each question and each answer
+/// of `size` letters.
+priv fn answered_prompt(changed: Vec<str>, pairs: u64, size: u64) -> (ReviewPromptInput, Vec<HistoryEvent>) {
+    let history: Vec<HistoryEvent> = []
+    for i in 0..pairs {
+        for type_ in [HistoryType.Blocked, .Resolved] { history.push(HistoryEvent { at: "2026-01-01T00:00:00.000Z", type_, detail: .Some("$i ${letters(size)}") }) }
+    }
+    let contract = Contract { id: "a-task", title: "A title", pack: "basic", scope: [], checks: [] }
+    let input = ReviewPromptInput { contract, contract_text: "text", contract_path: ".ari/tasks/a-task.md", stage: "implement", base: "abc", changed_files: changed.clone(), diff: "diff", answers: people_answers(history) }
+    (input, history)
+}
+
+/// The length of the longest name after which a prompt still has room for a last, short one.
+priv fn longest_first_name() -> u64 {
+    let (fits, exceeds) = (1u64, OVERLONG_FILE_NAME)
+    while fits + 1 < exceeds {
+        let middle = (fits + exceeds) / 2
+        let (input, _) = answered_prompt([letters(middle), "z"], 0, 0)
+        if review_prompt(input).prompt.contains("\n- z\n") { fits = middle } else { exceeds = middle }
+    }
+    fits
+}
+
+test "review: ties, lengths at a limit and a negative zero are treated as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-edges")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("review-edges")?
+
+        let verdicts: (Vec<std.json.Value>, Vec<str>) = ([], [])
+        for output in [ALL_SEVERITIES, ONLY_MAJOR] {
+            verdicts.0.push(members_json([("keys", texts_json([])), ("output", clikit.str_json(output))]))
+            verdicts.1.push(verdict_forms(output, []))
+        }
+        compare_lines(mut r, t.path(), "verdicts", "review-verdicts", verdicts.0, verdicts.1)?
+
+        let changed: Set<str> = Set.new()
+        let _ = changed.insert("src/a.ts")
+        let outputs: Vec<str> = [tied_report()]
+        for size in [299u64, 300, 301, 302] { outputs.push("{\"error\":{\"message\":\"${letters(size)}\"}}") }
+        let reports: (Vec<std.json.Value>, Vec<str>) = ([], [])
+        for stdout in outputs {
+            reports.0.push(members_json([("changed", texts_json(changed.items_view())), ("limit", count_json(9)), ("stdout", clikit.str_json(stdout)), ("text", clikit.str_json("x"))]))
+            reports.1.push(compact_json(list_json([argus_reading_json(read_argus_output(stdout, changed)), clikit.str_json(single_line("x", 9))])))
+        }
+        compare_lines(mut r, t.path(), "reports", "argus-outputs", reports.0, reports.1)?
+
+        let candidates: Vec<ArgusCandidate> = []
+        for size in [119u64, 120, 121, 122] {
+            candidates.push(ArgusCandidate { review_id: "id$size", path: letters(size), line: 1.0, target: letters(size), question: letters(size), answer: letters(size), confidence: -0.0 })
+        }
+        let sections: (Vec<std.json.Value>, Vec<str>) = ([members_json([("candidates", argus_candidates_json(candidates)), ("maxBytes", count_json(9_000))])], [compact_json(section_json(argus_section(candidates, 9_000)))])
+        compare_lines(mut r, t.path(), "sections", "argus-sections", sections.0, sections.1)?
+
+        let given: Vec<(ReviewPromptInput, Vec<HistoryEvent>)> = []
+        for (pairs, size) in [(10u64, 5u64), (11, 5), (12, 5), (9, 2_000), (10, 2_000), (10, 970), (10, 960)] { given.push(answered_prompt(["src/a.ts"], pairs, size)) }
+        let longest = longest_first_name()
+        for length in [longest - 1, longest, longest + 1] { given.push(answered_prompt([letters(length), "z"], 0, 0)) }
+        let prompts: (Vec<std.json.Value>, Vec<str>) = ([], [])
+        for (input, history) in given {
+            prompts.0.push(prompt_input_json(input, history))
+            prompts.1.push(prompt_line(input))
+        }
+        compare_lines(mut r, t.path(), "prompts", "review-prompts", prompts.0, prompts.1)?
+        close_recording(r)?
+    }
+}

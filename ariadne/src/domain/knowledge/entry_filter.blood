@@ -1,0 +1,69 @@
+namespace ariadne
+
+/// Where an entry is kept: in the repository, or only in this clone.
+@derive(Copy, std.Eq, std.Show)
+priv enum Tier {
+    Committed,
+    Local,
+}
+
+priv const TIERS: [(str, Tier); 2] = [("committed", .Committed), ("local", .Local)]
+
+/// Which entries a person wants to see.
+@derive(std.Eq, std.Show)
+priv struct EntryFilter {
+    /// Any kind when there is none.
+    kinds: Vec<KnowledgeKind> = []
+    /// The task from which an entry comes.
+    task: Option<str> = .None
+    /// Files or globs that the scope of an entry has to meet.
+    paths: Vec<str> = []
+    tier: Option<Tier> = .None
+}
+
+/// `tierOf`: where the entry `id` is kept.
+priv fn tier_of(id: str) -> Tier {
+    if is_local_id(id) { .Local } else { .Committed }
+}
+
+/// `needsFiles`: whether `filter_entries` needs the files of the repository.
+priv fn needs_files(filter: EntryFilter) -> bool {
+    !filter.paths.is_empty()
+}
+
+/// `filterEntries`: the ones of `entries` that `filter` lets through. `files` are those of the repository.
+priv fn filter_entries(entries: [KnowledgeEntry], filter: EntryFilter, files: [str]) -> Vec<KnowledgeEntry> {
+    let wanted = scope_area(filter.paths, files)
+    let out: Vec<KnowledgeEntry> = []
+    for entry in entries {
+        if !filter.kinds.is_empty() && !filter.kinds.contains(entry.kind) { continue }
+        if filter.task is .Some(task) && !entry.sources.contains(task) { continue }
+        if filter.tier is .Some(tier) && tier_of(entry.id) != tier { continue }
+        if filter.paths.is_empty() || area_meets(wanted, entry.scope) { out.push(entry.clone()) }
+    }
+    out
+}
+
+/// A scope that several others are compared with, and the files in it.
+priv struct ScopeArea {
+    globs: Vec<ScopeGlob>
+    files: Vec<str>
+}
+
+/// `scope` with those of `files` that it matches.
+priv fn scope_area(scope: [str], files: [str]) -> ScopeArea {
+    let globs = globs_of(scope)
+    let own: Vec<str> = []
+    for path in files { if any_glob_matches(globs, path) { own.push(path.clone()) } }
+    ScopeArea { globs: scope_globs(scope), files: own }
+}
+
+/// `scopesOverlap`: whether `scope` and `area` may hold the same file. A scope without a glob holds all of
+/// them.
+priv fn area_meets(area: ScopeArea, scope: [str]) -> bool {
+    if area.globs.is_empty() || scope.len == 0 { return true }
+    let globs = scope_globs(scope)
+    for glob in area.globs { if globs.any({ other => scope_globs_meet(glob, other) }) { return true } }
+    let matchers = globs_of(scope)
+    area.files.any { path => any_glob_matches(matchers, path) }
+}

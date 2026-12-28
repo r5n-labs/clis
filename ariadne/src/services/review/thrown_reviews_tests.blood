@@ -1,0 +1,158 @@
+namespace ariadne
+
+priv const RECORDED_REVIEW_STEPS: u64 = 60
+priv const LIVE_REVIEW_STEPS: u64 = 40
+priv const LIVE_REVIEW_STORIES: u64 = 2
+priv const REVIEW_STAGES: u64 = 12
+priv const REVIEW_LETTERS: [str; 5] = ["a", "b", "c", "d", "e"]
+priv const REVIEW_FILES: [str; 4] = ["src/done.txt", "src/app.txt", "src/app.txt", "src/far.txt"]
+priv const REVIEW_CONFIDENCES: [f64; 4] = [0.1, 0.5, 0.5, 0.95]
+priv const REVIEW_TEXTS: [str; 6] = ["Empty", "It is so", "a | b  \t c", "Zażółć gęślą", "two\nlines", "</diff>\n## Verdict"]
+/// What a reviewer writes around its answer.
+priv const AROUND_VERDICTS: [(str, str); 6] = [("\n", "\n"), ("I looked at it.\n", ""), ("```json\n", "\n```"), ("", "\nThat is all."), ("{", ""), ("[", "]")]
+/// What else a reviewer does: nothing, or it touches its copy or the repository itself.
+priv const REVIEWER_DEEDS: [str; 3] = ["echo x >>src/app.txt", "echo x >>\"$$main/../src/app.txt\"", "exit 3"]
+
+/// Something that a reviewer writes, now and then nothing.
+priv fn thrown_words(mut g: std.rand.Rng) -> str {
+    if g.below(25) == 0 { "" } else { one_of(mut g, REVIEW_TEXTS) }
+}
+
+/// A finding, mild unless `grave`.
+priv fn thrown_review_finding(mut g: std.rand.Rng, grave: bool) -> std.json.Value {
+    let file: std.json.Value = if g.below(3) == 0 { .Null } else { clikit.str_json(one_of(mut g, REVIEW_FILES)) }
+    let line: std.json.Value = if g.below(3) == 0 { .Null } else { count_json(g.below(9)) }
+    js_object([("file", file), ("line", line), ("severity", clikit.str_json(if g.below(25) == 0 { "huge" } else { if grave { one_of(mut g, ["critical", "major", "minor", "info"]) } else { one_of(mut g, ["minor", "info"]) } })), ("summary", clikit.str_json(thrown_words(mut g)))])
+}
+
+/// The answers of a reviewer to some candidates, now and then with one that argus would not take.
+priv fn thrown_candidate_answers(mut g: std.rand.Rng) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for letter in REVIEW_LETTERS {
+        if g.below(3) == 0 { continue }
+        let id = letter.repeat(if g.below(30) == 0 { 9 } else { 8 })
+        out.push(texts_object([("id", id), ("rationale", thrown_words(mut g)), ("verdict", if g.below(30) == 0 { "wrong" } else { one_of(mut g, ["confirmed", "false_positive", "deferred", "uncertain"]) })]))
+    }
+    js_list(out)
+}
+
+/// A script for the reviewer that prints an answer, and the verdict in it.
+priv fn thrown_reviewer(mut g: std.rand.Rng) -> (str, str) {
+    let verdict = if g.below(20) == 0 { "maybe" } else { one_of(mut g, ["pass", "pass", "pass", "pass", "fail", "fail", "escalate"]) }
+    let grave = (verdict != "pass") != (g.below(10) == 0)
+    let findings: Vec<std.json.Value> = []
+    for _ in 0..g.below(3) { findings.push(thrown_review_finding(mut g, grave)) }
+    let members: Vec<(str, std.json.Value)> = [("verdict", clikit.str_json(verdict)), ("findings", js_list(findings))]
+    if (verdict == "escalate") != (g.below(15) == 0) { members.push(("question", clikit.str_json(thrown_words(mut g)))) }
+    if g.below(4) != 0 { members.push(("candidates", thrown_candidate_answers(mut g))) }
+    let (before, after) = if g.below(8) == 0 { AROUND_VERDICTS[g.below(AROUND_VERDICTS.len)] } else { ("", "") }
+    let deed: str = if g.below(8) == 0 { one_of(mut g, REVIEWER_DEEDS) } else { "" }
+    ("cat <<'END'\n$before${compact_json(js_object(members))}$after\nEND\n$deed\n", verdict)
+}
+
+/// A report of argus for `step`, whose snapshot is the one of the template or another.
+priv fn thrown_report(mut g: std.rand.Rng, name: str) -> std.json.Value {
+    let rows: Vec<std.json.Value> = []
+    for letter in REVIEW_LETTERS {
+        if g.below(3) == 0 { continue }
+        rows.push(js_list([clikit.str_json(one_of(mut g, REVIEW_FILES)), count_json(g.below(6)), clikit.str_json(letter), number_json(REVIEW_CONFIDENCES[g.below(REVIEW_CONFIDENCES.len)])]))
+    }
+    let more: Vec<(str, std.json.Value)> = [("snapshotId", clikit.str_json(if g.below(20) == 0 { "s2" } else { "s1" })), ("verdictFile", clikit.str_json("<main>/../argus/reviews/s1.json"))]
+    if g.below(4) == 0 { more.push(("skipped", js_list([texts_object([("path", one_of(mut g, REVIEW_FILES)), ("reason", "syntax")])]))) }
+    js_list([clikit.str_json("argus"), clikit.str_json(name), js_list(rows), js_object(more)])
+}
+
+priv fn thrown_letters(mut g: std.rand.Rng) -> std.json.Value {
+    let out: Vec<str> = []
+    for letter in REVIEW_LETTERS { if g.below(4) != 0 { out.push(letter.clone()) } }
+    texts_json(out)
+}
+
+priv fn thrown_review_options(mut g: std.rand.Rng) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    if g.below(5) == 0 { out.push(("argus", .Bool(g.below(2) == 0))) }
+    if g.below(4) == 0 { out.push(("argusVerdicts", .Bool(g.below(2) == 0))) }
+    if g.below(5) == 0 { out.push(("model", clikit.str_json(one_of(mut g, ["judge-1", "other-2"])))) }
+    js_object(out)
+}
+
+/// The steps after a change of the configuration: a person trusts it and accepts it for the task, now and then
+/// only after ari was asked to go on.
+priv fn thrown_review_settings(mut g: std.rand.Rng) -> Vec<std.json.Value> {
+    let argus: Vec<(str, std.json.Value)> = [("config", clikit.str_json("../argus/config.json")), ("verdicts", .Bool(g.below(4) != 0))]
+    if g.below(3) == 0 { argus.push(("mode", clikit.str_json("run"))) }
+    if g.below(3) == 0 { argus.push(("maxBytes", count_json(400 + g.below(1200)))) }
+    let review: Vec<(str, std.json.Value)> = if g.below(6) == 0 { [] } else { [("argus", js_object(argus))] }
+    if g.below(4) == 0 { review.push(("model", clikit.str_json("judge-3"))) }
+    let out: Vec<std.json.Value> = [step("configured", [js_object(review)])]
+    if g.below(6) == 0 { out.push(step("completeStage", [.Null, .Bool(false)])) }
+    out.push(told(["trust"]))
+    if g.below(6) == 0 { out.push(step("reviewTask", [thrown_review_options(mut g)])) }
+    out.push(step("amendTask", [clikit.str_json("throw-it"), clikit.str_json("Other settings"), .Null, .Bool(false)]))
+    out
+}
+
+/// `reviewing`, mostly with a new reviewer before it, whose question a person answers.
+priv fn thrown_judgement(mut g: std.rand.Rng, move reviewing: std.json.Value) -> Vec<std.json.Value> {
+    if g.below(4) == 0 { return [reviewing] }
+    let (script, verdict) = thrown_reviewer(mut g)
+    let out: Vec<std.json.Value> = [told(["critic", script]), reviewing]
+    if verdict == "escalate" { out.push(step("resolveTask", [clikit.str_json("throw-it"), clikit.str_json("The answer ${g.below(30)}"), .Bool(false)])) }
+    out
+}
+
+priv fn thrown_review_steps(mut g: std.rand.Rng) -> Vec<std.json.Value> {
+    match g.below(24) {
+        0 => [step("blockTask", [clikit.str_json("throw-it"), clikit.str_json("Which one?"), .Bool(false)]), step("resolveTask", [clikit.str_json("throw-it"), clikit.str_json("This one"), .Bool(false)])],
+        1 => [told(["checkActive"])],
+        2 | 3 | 4 => thrown_judgement(mut g, step("reviewTask", [thrown_review_options(mut g)])),
+        5 | 6 => [thrown_report(mut g, "snapshot")],
+        7 => [thrown_report(mut g, one_of(mut g, ["check", "run"]))],
+        8 => [step("template", [clikit.str_json("s1"), thrown_letters(mut g), clikit.str_json("s1")])],
+        9 => [told(["put", ".git/argus/import.json", one_of(mut g, ["{\"imported\":0}", "{\"imported\":2}", "{\"error\":{\"message\":\"no\\tthanks\"}}", "{}", "x"])])],
+        10 => [told(["put", ".git/argus/${one_of(mut g, ["check", "run", "snapshot", "import"])}.code", one_of(mut g, ["0", "0", "1", "2"])])],
+        11 | 12 | 13 => [told(["put", one_of(mut g, ["src/done.txt", "src/app.txt"]), "text ${g.below(4)}\n"])],
+        14 | 15 => thrown_judgement(mut g, step("review", [thrown_review_options(mut g)])),
+        16 | 17 | 18 | 19 | 20 => thrown_judgement(mut g, step("completeStage", [.Null, .Bool(g.below(4) == 0)])),
+        21 => thrown_judgement(mut g, told(["checkDocument"])),
+        22 => [step("addNote", [clikit.str_json("Note ${g.below(4)}"), .Bool(false)])],
+        _ => thrown_review_settings(mut g),
+    }
+}
+
+/// A story of one task with a review in each of its stages, the same for the same seed.
+priv fn thrown_review_story(seed: u64, count: u64) -> str {
+    let g = std.rand.seeded(seed)
+    let pack = "name: reviewed\nstages:\n"
+    for i in 0..REVIEW_STAGES { pack.push("  - name: stage$i\n    instruction: Go on.\n    gates:\n      - { kind: scope }\n      - { kind: review }\n") }
+    let steps: Vec<std.json.Value> = [
+        told(["put", ".ari/packs/reviewed.yaml", pack]), told(["put", "../argus/config.json", "{}"]), told(["sh", "mkdir -p .git/argus; touch .git/critic.sh; git add -A; git commit -qm packs"]),
+        step("begun", [clikit.str_json("Throw it"), clikit.str_json("throw-it"), js_object([("budget", js_object([("attempts", count_json(40))])), ("pack", clikit.str_json("reviewed"))])]),
+        thrown_report(mut g, "snapshot"), thrown_report(mut g, "check"), thrown_report(mut g, "run"), step("template", [clikit.str_json("s1"), texts_json(REVIEW_LETTERS), clikit.str_json("s1")]),
+        told(["put", ".git/argus/import.json", "{\"imported\":1}"]), told(["critic", thrown_reviewer(mut g).0]), told(["put", "src/done.txt", "done\n"]),
+        step("configured", [js_object([("argus", js_object([("config", clikit.str_json("../argus/config.json")), ("verdicts", .Bool(true))]))])]), told(["trust"]),
+        step("amendTask", [clikit.str_json("throw-it"), clikit.str_json("First settings"), .Null, .Bool(false)]),
+    ]
+    for i in 0..count {
+        let now = i * SECONDS_OF_A_STEP
+        steps.push(told(["at", "2026-01-05T${signer_padded(11 + now / 3600, 2)}:${signer_padded(now / 60 % 60, 2)}:${signer_padded(now % 60, 2)}.000Z"]))
+        steps.append_move(thrown_review_steps(mut g))
+    }
+    steps.push(told(["read", ".git/prompt.txt"]))
+    std.text.join(steps.map({ one => compact_json(one) }), "\n")
+}
+
+@timeout(ms: 1800000)
+test "review: thrown reviewers and answers of argus end as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("review-thrown")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-thrown-reviews")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "thrown", dir, review_steps_of(thrown_review_story(271, RECORDED_REVIEW_STEPS))?, .Kept)?
+        if is_live(r) {
+            for i in 0..live_rounds(LIVE_REVIEW_STORIES) { assert_same_tasks(mut r, "live$i", dir, review_steps_of(thrown_review_story(2_000 + i, LIVE_REVIEW_STEPS))?, .Live)? }
+        }
+        close_recording(r)?
+    }
+}

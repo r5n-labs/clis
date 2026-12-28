@@ -1,0 +1,68 @@
+namespace ariadne
+
+/// A task whose agents may take as long as they like. A run that did not hear the signal would wait for half a
+/// minute between two turns, or for the agent.
+priv const SIGNALLED_TASK: str = r#"
+["agents",{"stuck":"echo x >>src/tries.txt; sleep 60 & echo $! >.git/child; PARENT; wait","mute":"exit 2","quick":"echo x >>src/tries.txt"},{"run":{"retries":3,"retryDelaySeconds":30}}]
+["trust"]
+["readied","Hear it","hear-it",{"budget":{"attempts":9},"checks":{"works":{"run":"if [ -f .git/shoot ]; then PARENT; fi; echo not fine; exit 1"}}}]
+["begin","hear-it"]
+"#
+/// Ends with 0 once the child of the agent is gone, which takes a moment, and with 1 when it stays.
+priv const CHILD_IS_GONE: str = "for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do kill -0 \"$$(cat .git/child)\" 2>/dev/null || exit 0; sleep 0.1; done; exit 1"
+
+/// Notes what a run tells of its agents, and sends the signal once a turn is over.
+priv layer RunHooks.Shooting(log: str, shot: str): RunHooks needs { std.sys.Fs, Programs } {
+    fn holds_agents() -> bool { true }
+    fn on_spawn(_group: GroupIdentity, _mark: TurnMark) fails { clikit.Fault } { note_hook(log, "", "spawn", "spawn")? }
+    fn on_exit() fails { clikit.Fault } { note_hook(log, "", "exit", "exit")? }
+    fn on_settled(settled: bool) fails { clikit.Fault } {
+        note_hook(log, "", "settled", "settled $settled")?
+        if !shot.is_empty() { let _ = provide { Interrupts.Unheard } { run_program(Program { argv: ["sh", "-c", shot.clone()] })? } }
+    }
+}
+
+/// The last run hears no signal: it waits between its turns as long as the settings say.
+test "run: a signal ends a run during a turn, between two turns and while the gates are judged, and nothing is recorded for it" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-run-signals")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        let log = std.path.join(home, HOOK_LOG)
+        let shot = "kill -TERM ${std.sys.Process.pid()}"
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            for step in loop_steps_of(SIGNALLED_TASK.replace("PARENT", shot))? {
+                let words = items_of(step)
+                let _ = task_act(root, words[0].as_str() ?? "", words[1..].to_vec())?
+            }
+            let before = read_file(std.path.join(root, ".ari/tasks/hear-it.json"))?
+            let cases: [(str, str, str, str); 3] = [
+                ("stuck", "", "true", "spawn\n"),
+                ("mute", shot, "true", "spawn\nsettled false\n"),
+                ("quick", "", "touch .git/shoot", "spawn\nexit\n"),
+            ]
+            for (agent, after_turn, prepare, told) in cases {
+                build_fixture(root, prepare)?
+                let outcome = provide { Interrupts.Live, RunHooks.Shooting(log, after_turn), std.sys.Stdio.Capture } { try run_agent(root, RunOptions { agent: .Some(agent.clone()), output: .Stderr }) }
+                assert is_interruption(refused(outcome))
+                assert read_file(log)? == told
+                assert read_file(std.path.join(root, ".ari/tasks/hear-it.json"))? == before
+                std.sys.Fs.remove(log)?
+                if agent == "stuck" { build_fixture(root, CHILD_IS_GONE)? }
+                assert temporary_leftovers(home)?.is_empty()
+            }
+            let settles = turn_lines(root)?.filter({ line => line.contains("\"outcome\":\"silent\"") || line.contains("\"outcome\":\"failed\"") })
+            assert settles.len() == 1
+            let settings = std.path.join(root, ".ari/config.json")
+            put(settings, read_file(settings)?.replace("\"retryDelaySeconds\":30", "\"retryDelaySeconds\":1"))?
+            let _ = task_act(root, "trust", [])?
+            let started = std.sys.Clock.now()
+            let report = provide { RunHooks.Nobody, std.sys.Stdio.Capture } { run_agent(root, RunOptions { agent: .Some("mute"), output: .Stderr })? }
+            assert report.ending.outcome is .Unavailable && report.turns.len() == 4
+            assert rounded_ms(std.sys.Clock.now() - started) >= 3000
+        }
+    }
+}

@@ -54,7 +54,8 @@ priv fn run_menu(place: Place, json: bool, clears: bool) -> u8 needs { std.sys.F
     if json { fail clikit.usage_error("Interactive mode cannot be combined with --json", "Pass a command and its arguments instead") }
     if !clikit.can_ask(false) { fail clikit.usage_error("Interactive mode requires a terminal", "Pass a command and its arguments to run non-interactively") }
     let suggested = section("Suggested:", clikit.columns(suggestion_rows(suggest_for(place))))
-    show_on_terminal("${if clears { CLEAR_SCREEN } else { "" }}$TITLE v$VERSION\n${if suggested.is_empty() { "" } else { "\n$suggested\n" }}\n")
+    let (_, columns) = clikit.Console.size()
+    show_on_terminal("${if clears { CLEAR_SCREEN } else { "" }}$TITLE v$VERSION\n${if suggested.is_empty() { "" } else { "\n${clikit.fit_page(suggested, columns)}\n" }}\n")
     let pointers: Map<str, u64> = Map.new()
     let levels: Vec<MenuLevel> = [MenuLevel { message: MENU_QUESTION, path: "", is_advanced: false }]
     while !levels.is_empty() {

@@ -1,0 +1,82 @@
+namespace ariadne
+
+/// For each table of names a frame and its words, as `WORD_FRAMES` has them for the scan. The tokens of
+/// the texts show which words the code knows.
+priv const ECHO_FRAMES: [(str, str); 9] = [
+    ("read a.b1.<word> now", "ts tsx js jsx mjs cjs mts cts json jsonc md mdx yml yaml toml lock txt sh py rs go rb css scss html svg png jpg gif tss zip x xy1 internal"),
+    ("ask a.b.<word> now", "com net org edu gov io dev app cloud ai co me info biz xyz tech site online uk de fr nl eu us ca au pl ch se jp ru corp lan"),
+    ("ask <word>.b.io now", "this self super window document globalThis navigator ctx context config cfg settings options opts props state req res request response process module exports env user err error errors a-b"),
+    ("ask <word> now", "a.b.example a.b.test a.b.invalid a.b.localhost x.example.com example.net.lan a.example.org xexample.org.uk a_b.lan _a.b.lan _a._b _a. __x.y.z.lan a..lan .a.lan a.lan. a.lan.b a.lan-b"),
+    ("ask <word>", "//config.b.io @config.b.io /config.b.io //config.lan config.local //config.local config.corp a1.b.zz a-1.b.zz a.b.zz b.io"),
+    ("open <word> now", "https://a.zz/x https://a.zz/ https://a.zz// https://a.zz https://a.zz:1 https://a.zz:1/ https://a.zz: https://u@a.zz https://u@a.zz/ https://a.zz?q https://a.zz/?q https://a.zz/x/?q=/ https://a.zz/x#t https://a.zz/x/// https://a.zz/x). https://a.zz/x],;: https://a.test/x https://a.example.com/x https://127.0.0.1/x https://127.0.0.1:80 https://0.0.0.0/x https://[::1]/x https://[::1]:8/x https://a@b@c.zz/x https://www.a.zz/x https://www.zz/x https://www.a.zz:1 git+ssh://a.zz/x 1http://a.zz/x https:///x"),
+    ("open <word> now", "a.com/x a.zz/x a.zz/1 a1.zz/1 a-b.zz/1 a.lan/1 a.zz/ /a.com/x x@a.com/x config.com/x config.lan/x a.test/x a.ts/x a.com/x. a.com/x/ a.com/x/y, www.a.com/x www.com/x a.c/x a.com//x a_b.com/x /c9.com/run"),
+    ("ping <word> now", "127.1.1.1 0.0.0.0 1.2.3.4 1.2.3.4.5 ::1 :: ::1234 fe80::1a2b me@a.com me@a.test a+b@c.de"),
+    ("key <word> now", "0123456789abcdef 0123456789abcde 0123456789abcdeg 0123456789012345 abcdefabcdefabcdef 0123456789ABCDEF x-0123456789abcdef ż0123456789abcdef aB3aaaaaaaaaaaaaaaaa aB3aaaaaaaaaaaaaaaa ab3aaaaaaaaaaaaaaaaa AB3AAAAAAAAAAAAAAAAA aBaaaaaaaaaaaaaaaaaa x/aB3aaaaaaaaaaaaaaaaa x+aB3aaaaaaaaaaaaaaaaa x_aB3aaaaaaaaaaaaaaaaa x-aB3aaaaaaaaaaaaaaaaa aB3aaaaaaaa-aB3aaaaaa żaB3aaaaaaaaaaaaaaaaaż"),
+]
+/// A text behind and in front of the token `db7.lan`, `<key>` or `<id>` of the entry `EDGE_ENTRY`.
+priv const NEIGHBOUR_TEXTS: [str; 10] = ["<x>", "a<x>", "<x>a", "_<x> %<x> +<x> -<x> .<x> /<x> ż<x>", "<x>_ <x>% <x>+ <x>- <x>/ <x>ż", "<x>. <x>.a <x>.- <x>.. <x>.1", "A<x> <x>A <x>5 5<x>", "<x><x>", "g<x> <x>g f<x> <x>f", "Ⱥ<x> <x>Ⱥ ẞ<x>İ<x>"]
+priv const EDGE_ENTRY: (str, str) = ("local:0123456789ab", "db7.lan aB3aaaaaaaaaaaaaaaaa")
+
+/// Entries and texts on both sides of a limit.
+priv fn echo_limit_cases() -> Vec<EchoCase> {
+    let ids: [(str, str); 3] = [("local:0123456789ab-2", "one"), ("local:0123456789ab-10", "two"), ("local:abc", "three")]
+    let order: [(str, str); 3] = [("local:bbbbbbbbbbbb", "ask db7.lan"), ("local:aaaaaaaaaaaa", "ask db7.lan"), ("build", "ask db7.lan")]
+    [
+        echo_case([(TOKEN_ENTRY_ID, "abcd efgh ijkl mnop qrst")], "x abcd efgh ijkl mnop qrst"),
+        echo_case([(TOKEN_ENTRY_ID, "abcd efgh ijkl mnop qrs")], "x abcd efgh ijkl mnop qrs"),
+        echo_case([(TOKEN_ENTRY_ID, "abcd efgh ijkl mnop 𝒜𐐀𐐀")], "x abcd efgh ijkl mnop 𝒜𐐀𐐀"),
+        echo_case([(TOKEN_ENTRY_ID, "abcd efgh ijkl mnop qrst")], "abcd efgh ijkl mnop qrstu xabcd efgh ijkl mnop qrst"),
+        echo_case([(TOKEN_ENTRY_ID, "abcd efgh ijkl mnop qrst abcd")], "abcd efgh ijkl mnop qrst abcd efgh ijkl mnop qrst abcd"),
+        echo_case([(TOKEN_ENTRY_ID, "a b c d e f g h1234567890123456789012345 z")], "x a b c d e f g h1234567890123456789012345 y"),
+        echo_case([(TOKEN_ENTRY_ID, "a b c d e f g h123456789012345678901234 z")], "x a b c d e f g h123456789012345678901234 y"),
+        echo_case([(TOKEN_ENTRY_ID, "aaaaaa bbbbbb cccccc dddddd eeeeee ffffff gggggg z")], "x aaaaaa bbbbbb cccccc dddddd eeeeee ffffff gggggg y"),
+        echo_case([("local:111111111111", "a² ٣ Ⅷ ½x one two three four"), ("local:222222222222", "ΑΣ ΑΣΑ İx ẞy Ⱥz")], "A2 ٣ VIII 1⁄2X ONE TWO THREE FOUR ας ασα i\u{307}x ßy ⱥz"),
+        echo_case(ids, "0123456789ab 0123456789ab-2 0123456789ab-10 0123456789ab-3 0123456789ab- local:0123456789ab-2 abc"),
+        echo_case([("local:0123456789ab-2", "one"), ("local:0123456789ab", "two")], "0123456789ab 0123456789ab-2 0123456789ab-3"),
+        echo_case(ids, "Xlocal:0123456789abc LOCAL:0123456789AB-2X local:0123456789a"),
+        echo_case([("local:aaaaaaaaaaaa", "x")], "aaaaaaaaaaaaa aaaaaaaaaaaa gaaaaaaaaaaaag"),
+        echo_case([("local:ababababab", "x")], "abababababab xabababababxx ababababab🦊1 ababababab-🦊a"),
+        echo_case([("local:0123456789🦊", "x"), ("local:", "y"), ("lo", "z"), ("abcdefabcdef", "z")], "0123456789🦊 1 abcdefabcdef"),
+        echo_case([("local:zz", "x")], "zzzghijklmnopq zz"),
+        echo_case(order, "ask db7.lan bbbbbbbbbbbb aaaaaaaaaaaa"),
+        exempted_case(order, ["", "ask db7.lan"], .None, "ask db7.lan"),
+        exempted_case([("local:bbbbbbbbbbbb", "...")], ["", "..."], .None, "..."),
+        exempted_case([SENTENCE_ENTRY], [COMMITTED_RULE, COMMITTED_RULE], .Some(0), COMMITTED_RULE),
+        exempted_case([SENTENCE_ENTRY], [COMMITTED_RULE, COMMITTED_RULE], .Some(1), COMMITTED_RULE),
+        exempted_case([SENTENCE_ENTRY], ["x", COMMITTED_RULE], .Some(1), COMMITTED_RULE),
+        added_case(order, "see db7.lan", "see db7.lan and local:bbbbbbbbbbbb"),
+        added_case([("local:1", "nas.lan"), ("local:2", "x@nas.lan")], "nas.lan", "x@nas.lan"),
+        added_case([("local:1", "ask a-b.lan"), ("local:2", "ask a.b.lan")], "see a-b.lan", "see a-b.lan and a.b.lan"),
+        echo_case([("local:0123456789ab", "x"), (TOKEN_ENTRY_ID, "see local:0123456789ab in the list")], "Now see local:0123456789ab in the list."),
+        echo_case(ids, "0123456789ablocal:0123456789ab-2local:0123456789ab-10"),
+        echo_case([(TOKEN_ENTRY_ID, "${stopping_lines()} at https://git.acme.io/ops/infra")], "see git.acme.io/ops/infra"),
+        echo_case([(TOKEN_ENTRY_ID, "db7.lan https://db7.lan/x local")], "0local:555555555555 https://db7.lan/x db7.lan/x local:555555555555db7.lan"),
+        echo_case([(TOKEN_ENTRY_ID, "a@nas.lan nas.lan/abc ż.nas.lan")], "a@nas.lan/abc a@nas.lan nas.lan/abc"),
+        echo_case([(TOKEN_ENTRY_ID, "db7.lan")], "e\u{200B}\u{301} e\u{200B}\u{301}🦊 \u{1D400} db7.lan 🦊"),
+        echo_case([(TOKEN_ENTRY_ID, "aaaaaaaaaaaaaaaaaaaaaaaa")], "e\u{200B}\u{301}🦊aaaaaaaaaaaaaaaaaaaaaaaa🦊 e\u{200B}\u{301}\u{1D400}b"),
+    ]
+}
+
+priv fn echo_edge_cases() -> Vec<EchoCase> {
+    let out = echo_limit_cases()
+    for (frame, words) in ECHO_FRAMES {
+        let lines: Vec<str> = []
+        for word in words.split(" ") { lines.push(frame.replace("<word>", word)) }
+        let text = std.text.join(lines, "\n")
+        out.push(echo_case([(TOKEN_ENTRY_ID, text.clone())], text))
+    }
+    for token in ["db7.lan", "aB3aaaaaaaaaaaaaaaaa", "0123456789ab"] {
+        for text in NEIGHBOUR_TEXTS { out.push(echo_case([EDGE_ENTRY], text.replace("<x>", token))) }
+    }
+    out
+}
+
+test "echo: every word of a table, every neighbour and both sides of every limit give what TypeScript gives" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-echo")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("echo-edges")?
+        assert_echo_cases(mut r, "edges", t.path(), echo_edge_cases())?
+        close_recording(r)?
+    }
+}

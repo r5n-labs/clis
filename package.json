@@ -3,6 +3,7 @@
     "@biomejs/biome": "catalog:",
     "@clack/prompts": "catalog:",
     "@r5n/argus": "catalog:",
+    "@r5n/ariadne": "catalog:",
     "@r5n/sisyphus": "catalog:",
     "@types/bun": "catalog:",
     "lefthook": "catalog:",
@@ -13,7 +14,6 @@
   "packageManager": "bun@^1.4.5",
   "private": true,
   "scripts": {
-    "build": "bun tools/builder/build-all.ts",
     "clean": "bun --filter '*' clean; rm -rf node_modules; bun install",
     "deps": "bun update -r -i --latest",
     "lint": "bun biome check --write --unsafe",
@@ -24,8 +24,7 @@
     "release:version": "bun sis version",
     "sis": "sis",
     "argus": "argus",
-    "ari": "bun --bun packages/ariadne/src/cli.ts",
-    "ari:dbg": "bun --inspect-brk packages/ariadne/src/cli.ts",
+    "ari": "ari",
     "test": "bun test --parallel --timeout 30000"
   },
   "version": "0.0.0",
@@ -36,6 +35,7 @@
       "@clack/core": "1.6.0",
       "@clack/prompts": "1.9.0",
       "@r5n/argus": "0.9.0",
+      "@r5n/ariadne": "0.18.2",
       "@r5n/sisyphus": "0.18.2",
       "@types/bun": "1.5.0",
       "@types/prismjs": "1.26.6",

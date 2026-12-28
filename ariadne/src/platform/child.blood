@@ -1,0 +1,294 @@
+namespace ariadne
+
+pub const SUCCESS: u64 = 0
+
+/// How long one look at a child lasts before ari looks for a signal and at the clock again.
+priv const LOOK_NS: u64 = 25_000_000
+/// The first pause of a wait for an end that is near, and the longest one.
+priv const SHORT_LOOK_NS: u64 = 50_000
+/// How long a child that is told to end has for it.
+priv const STOP_GRACE_NS: u64 = 2_000_000_000
+/// How long a signal may arrive after the child that it ended too.
+priv const SIGNAL_GRACE_NS: u64 = 2_000_000_000
+priv const SIGNAL_CODE_BASE: u64 = 128
+/// The exit codes of a program that caught SIGHUP, SIGINT or SIGTERM, or that one of them ended.
+priv const SIGNALLED_EXITS: [u64; 3] = [129, 130, 143]
+priv const PATH_VARIABLE: str = "PATH"
+
+/// What running a program takes. A function that calls one writes `needs { Programs }`.
+pub bundle Programs = { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Interrupts, Groups }
+
+/// A program to run.
+pub struct Program {
+    /// Its name or path, then its arguments.
+    argv: Vec<str>
+    /// Where its name was found, for a caller that has asked `absolute_program` before.
+    found: Option<str> = .None
+    /// The directory it runs in; ari's own when empty.
+    cwd: str = ""
+    /// What differs from ari's environment: a new value, or none for a variable that it must not get. The
+    /// last word about a name counts.
+    vars: Vec<(str, Option<str>)> = []
+    /// Gives it no variable of ari's environment, only those of `vars`.
+    bare: bool = false
+    /// Its standard input; `/dev/null` when there is none.
+    input: Option<str> = .None
+    /// Gives it the standard input of ari instead, for a program that asks a person. Its standard output
+    /// goes nowhere then, so that nothing which it leaves behind keeps ari waiting.
+    shares_input: bool = false
+    /// Gives it all of ari's terminal, its input and both outputs. `Ran` then holds nothing of what it wrote.
+    attached: bool = false
+    /// The longest it may take, without a limit at 0.
+    limit_ms: u64 = 0
+    /// Puts it into a session of its own, where no key of the terminal reaches it. Everything it
+    /// started ends with it.
+    apart: bool = false
+}
+
+/// How a program ended.
+pub struct Ran {
+    exit: std.sys.Exit
+    stdout: std.bytes.Bytes
+    stderr: std.bytes.Bytes
+    timed_out: bool = false
+}
+
+/// `await child.exited` of Bun: 128 and the number for a signal.
+priv fn exit_number(exit: std.sys.Exit) -> u64 {
+    match exit {
+        .Code { code } => code.to_u64(),
+        .Signal { number } => SIGNAL_CODE_BASE + number.to_u64(),
+        .Unknown => 1,
+    }
+}
+
+/// `new TextDecoder().decode(bytes)`: a byte order mark at the start is no text, and bytes that are not
+/// UTF-8 become U+FFFD.
+priv fn decoded(bytes: [u8]) -> str {
+    let marked = bytes.len >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf
+    std.text.from_utf8_lossy(if marked { bytes[3..] } else { bytes })
+}
+
+/// Every variable of ari, as Bun reads them: the last of two with one name counts, and bytes that are not
+/// UTF-8 become U+FFFD.
+priv fn own_environment() -> Vec<(str, str)> needs { std.sys.Env } {
+    let out: Vec<(str, str)> = []
+    let places: Map<str, u64> = Map.new()
+    for e in std.sys.EnvMap.entries_bytes(std.sys.Env.snapshot()) {
+        let (name, value) = (std.text.from_utf8_lossy(e.key.view_of()), std.text.from_utf8_lossy(e.value.view_of()))
+        if places.lookup(name) is .Some(at) {
+            out[at].1 = value
+            continue
+        }
+        places.insert(name.clone(), out.len())
+        out.push((name, value))
+    }
+    out
+}
+
+/// Ari's environment, or with `bare` none, with `changes` made to it, as `KEY=VALUE` words.
+priv fn child_vars(changes: [(str, Option<str>)], bare: bool) -> Vec<str> needs { std.sys.Env } {
+    let out: Vec<str> = []
+    for (name, value) in (if bare { [] } else { own_environment() }) {
+        if !changes.any({ c => c.0 == name }) { out.push("$name=$value") }
+    }
+    for i in 0..changes.len {
+        let (name, value) = changes[i]
+        if value is .Some(text) && !changes[i + 1..].any({ later => later.0 == name }) { out.push("$name=$text") }
+    }
+    out
+}
+
+/// `absolutePathEnvironment`: the change that leaves only the absolute entries of the search path.
+priv fn absolute_path_vars() -> Vec<(str, Option<str>)> needs { std.sys.Env } {
+    let .Some(path) = std.sys.Env.var(PATH_VARIABLE) else { return [] }
+    [(PATH_VARIABLE.clone(), .Some(absolute_entries(path)))]
+}
+
+/// The entries of the search path `path` that are absolute. The other ones depend on the working
+/// directory, where a project could put a program of its own.
+priv fn absolute_entries(path: str) -> str {
+    std.text.join(path.split(":").filter({ entry => entry.starts_with("/") }), ":")
+}
+
+/// `absoluteProgram`: where `program` stands on ari's search path, or `.None` when nothing there can run.
+priv fn absolute_program(program: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    let path = absolute_entries(std.sys.Env.var(PATH_VARIABLE) ?? "")
+    let made = try std.sys.EnvMap.from([(PATH_VARIABLE, path)])
+    let .Ok(lookup) = made else { return .None }
+    provide { std.sys.Env.Fixed(lookup) } { std.sys.which_for(.Posix, program, .BinaryOnly) }
+}
+
+/// Starts `p` with both outputs captured. Whoever starts a child takes its number at once, because it is
+/// 0 after the end of the child, looks at it through `look_at` or `Interrupts`, and ends it with
+/// `stop_child` when that fails.
+priv fn start_child(p: Program) -> std.sys.IoChild needs { std.sys.Fs, std.sys.Env, std.sys.Process, Interrupts } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    let what = "Could not run ${std.text.join(p.argv, " ")} in ${p.cwd}"
+    let found: Option<str> = if p.argv[0].contains("/") { .Some(p.argv[0].clone()) } else if p.found.is_some() { p.found.clone() } else { absolute_program(p.argv[0]) }
+    let .Some(program) = found else { fail clikit.Fault { tag: ERROR_TAG, message: what, causes: ["Executable not found in $$PATH: \"${p.argv[0]}\""] } }
+    start_child_as(p, program) catch { e => fail clikit.io_fault(ERROR_TAG, what, "", e) }
+}
+
+/// `start_child` with `program` as the path of what runs. The caller has asked for an interruption.
+priv fn start_child_as(p: Program, program: str) -> std.sys.IoChild needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
+    let options = std.sys.SpawnOptions { stdin: if p.shares_input || p.attached { .Inherit } else if p.input.is_some() { .Pipe } else { .Null }, stdout: if p.attached { .Inherit } else if p.shares_input { .Null } else { .Capture }, stderr: if p.attached { .Inherit } else { .Capture }, own_group: false, reset_sigpipe: true, detached: p.apart }
+    launch(program, Launch { args: p.argv[1..].to_vec(), cwd: p.cwd.clone(), vars: child_vars(p.vars, p.bare) }, options)?
+}
+
+/// Starts `argv` in `cwd` with `vars` and nothing else as its environment, in ari's own group, where the
+/// keys of the terminal reach it too. What it writes goes into two files, `out` from its beginning and
+/// `err` behind what it holds.
+priv fn start_beside(argv: [str], cwd: str, vars: [(str, str)], out: str, err: str) -> std.sys.IoChild needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
+    let options = std.sys.SpawnOptions { stdin: .Null, stdout: .File { path: out.clone() }, stderr: .File { path: err.clone(), append: true }, own_group: false, reset_sigpipe: true }
+    launch(argv[0], Launch { args: argv[1..].to_vec(), cwd: cwd.clone(), vars: variable_words(vars) }, options)?
+}
+
+/// Starts `argv` in `cwd`, in a session of its own, with `vars` and nothing else as its environment. Its
+/// program is a path or stands on ari's search path. The caller has the duties of one of `start_child`.
+priv fn start_apart(argv: [str], cwd: str, vars: [(str, str)], options: std.sys.SpawnOptions) -> std.sys.IoChild needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
+    let own = options.clone()
+    own.detached = true
+    launch(argv[0], Launch { args: argv[1..].to_vec(), cwd: cwd.clone(), vars: variable_words(vars) }, own)?
+}
+
+priv fn variable_words(vars: [(str, str)]) -> Vec<str> {
+    let out: Vec<str> = []
+    for v in vars { out.push("${v.0}=${v.1}") }
+    out
+}
+
+/// Ends `child`, started as `pid`, and with `apart` everything in its session: it is told to end and has
+/// `grace_ns` for it, then it is killed. This works after a signal too.
+priv fn stop_child(move child: std.sys.IoChild, pid: u32, apart: bool, grace_ns: u64) needs { std.sys.Process, Groups } {
+    if grace_ns > 0 && (child.try_wait() ?? .None).is_none() {
+        send_to_child(pid, apart, std.os.SIGTERM)
+        let _ = child.wait_within(grace_ns) ?? .None
+    }
+    std.sys.IoChild.abort(move child)
+}
+
+/// Sends `sig` to a child that has not been waited for, or with `apart` to its session, which may
+/// outlive it.
+priv fn send_to_child(pid: u32, apart: bool, sig: i32) needs { Groups } {
+    if apart { signal_group(pid.to_i64(), sig) ?? () } else { Groups.signal(pid.to_i32(), sig) ?? () }
+}
+
+/// Runs `p` and waits for its end and the end of its outputs. When something interrupts ari, the program
+/// is told to end, and the wait fails once it has.
+priv fn run_program(p: Program) -> Ran needs { Programs } fails { clikit.Fault } {
+    finish_program(start_child(p)?, p)?
+}
+
+/// `run_program` for a `child` that `start_child` or `start_child_as` has started from `p`.
+priv fn finish_program(move child: std.sys.IoChild, p: Program) -> Ran needs { Programs } fails { clikit.Fault } {
+    let pid = child.pid()
+    let ran = try tend_child(mut child, pid, p)
+    match move ran {
+        .Ok(done) => {
+            if p.apart {
+                std.sys.IoChild.abort(move child)
+                return done
+            }
+            let _ = std.sys.IoChild.close_exit(move child) ?? .Unknown
+            hear_shared_signal(done.exit)?
+            done
+        },
+        .Err(f) => {
+            stop_child(move child, pid, p.apart, STOP_GRACE_NS)
+            fail f
+        },
+    }
+}
+
+/// The terminal sends a signal to ari and to the program at once, and the program may be the first to
+/// end. This waits for the one to ari, so that nobody takes the end of the program for its answer.
+priv fn hear_shared_signal(exit: std.sys.Exit) needs { Interrupts } fails { clikit.Fault } {
+    let grace: u64 = if Interrupts.hears_signals() && SIGNALLED_EXITS.any({ code => code == exit_number(exit) }) { SIGNAL_GRACE_NS } else { 0 }
+    if Interrupts.wait(grace) is .Some(why) { fail interruption_fault(why) }
+}
+
+/// Gives `child` its input, reads what it writes, and waits for its end.
+priv fn tend_child(mut child: std.sys.IoChild, pid: u32, p: Program) -> Ran needs { std.sys.Process, std.sys.Clock, Interrupts, Groups } fails { clikit.Fault } {
+    let deadline: u64 = if p.limit_ms == 0 { std.u64.MAX } else { std.sys.Clock.now() + p.limit_ms * NS_PER_MS }
+    let ran = Ran { exit: .Unknown, stdout: std.bytes.Bytes.new(), stderr: std.bytes.Bytes.new() }
+    if p.input is .Some(text) { feed_child(mut child, text, mut ran)? }
+    let open = true
+    while open {
+        kill_when_late(pid, p.apart, deadline, mut ran.timed_out)?
+        open = look_at(mut child, .Stdout, mut ran.stdout)?
+    }
+    open = true
+    while open {
+        kill_when_late(pid, p.apart, deadline, mut ran.timed_out)?
+        open = look_at(mut child, .Stderr, mut ran.stderr)?
+    }
+    let look = SHORT_LOOK_NS
+    loop {
+        if (child.try_wait() catch { e => fail child_fault(e) }) is .Some(exit) {
+            ran.exit = exit
+            return ran
+        }
+        kill_when_late(pid, p.apart, deadline, mut ran.timed_out)?
+        if Interrupts.wait(look) is .Some(why) { fail interruption_fault(why) }
+        look = if look * 2 < LOOK_NS { look * 2 } else { LOOK_NS }
+    }
+}
+
+/// Fails when something has interrupted ari, and kills the child `pid` once `deadline` has passed.
+priv fn kill_when_late(pid: u32, apart: bool, deadline: u64, mut late: bool) needs { std.sys.Clock, Interrupts, Groups } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    if late || std.sys.Clock.now() < deadline { return }
+    late = true
+    send_to_child(pid, apart, std.sys.SIGKILL)
+}
+
+/// An output of a child.
+@derive(Copy)
+priv enum Output { Stdout, Stderr }
+
+/// Waits a moment for `child` to write to `from` and appends it to `into`; `false` once that output has
+/// ended.
+priv fn look_at(mut child: std.sys.IoChild, from: Output, mut into: std.bytes.Bytes) -> bool fails { clikit.Fault } {
+    let got = match from {
+        .Stdout => try child.read_stdout_within(mut into, LOOK_NS),
+        .Stderr => try child.read_stderr_within(mut into, LOOK_NS),
+    }
+    match got {
+        .Ok(count) => count > 0,
+        .Err(e) => if e.kind is .TimedOut { true } else { fail child_fault(e) },
+    }
+}
+
+/// Writes `text` to the standard input of `child` and closes it. What the child writes meanwhile is
+/// kept, so that neither waits for the other, and a child that stops reading is no failure: its exit
+/// code tells.
+priv fn feed_child(mut child: std.sys.IoChild, text: str, mut ran: Ran) needs { std.sys.Process, Interrupts } fails { clikit.Fault } {
+    let input = std.bytes.of_str(text)
+    let sent: u64 = 0
+    while sent < input.len() {
+        stop_if_interrupted()?
+        match (try child.write_some(input[sent..])) {
+            .Ok(count) => { sent += count },
+            .Err(e) => match e.kind {
+                .WouldBlock => { let _ = look_at(mut child, .Stdout, mut ran.stdout)? },
+                .BrokenPipe => break,
+                _ => fail child_fault(e),
+            },
+        }
+    }
+    child.close_stdin()
+}
+
+priv fn child_fault(e: std.sys.IoError) -> clikit.Fault {
+    plain_fault("Cannot wait for a program: ${system_words(e.kind)}")
+}
+
+/// What `p` writes to its standard output, or `.None` when it does not start or does not succeed. An
+/// interruption still fails.
+priv fn output_of(p: Program) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    match (try run_program(p)) {
+        .Ok(ran) => if exit_number(ran.exit) == SUCCESS { .Some(std.text.from_utf8_lossy(ran.stdout.view_of())) } else { .None },
+        .Err(f) => if is_interruption(f) { fail f } else { .None },
+    }
+}

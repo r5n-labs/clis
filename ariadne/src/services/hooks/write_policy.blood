@@ -1,0 +1,247 @@
+namespace ariadne
+
+/// Stands for any file of a directory, for a question about all of them.
+priv const ANY_FILE_NAME: str = "x"
+priv const WITHIN_REMOVED: str = "; pass the paths to change instead of their directory"
+/// Directories in a git directory that nobody but git and ari changes, with all that they hold.
+priv const GUARDED_GIT_DIRECTORIES: [str; 3] = ["ari", "hooks", "info"]
+priv const GUARDED_GIT_FILES: [str; 9] = ["HEAD", "commondir", "config", "config.worktree", "gitdir", "objects", "packed-refs", "refs", "worktrees"]
+/// The same, but a lock that is left behind in them may be removed.
+priv const LOCKED_GIT_DIRECTORIES: [str; 3] = ["objects/", "refs/", "worktrees/"]
+priv const GIT_LOCK_SUFFIX: str = ".lock"
+
+/// What a command does to a file or a directory of a project. `file` is its path there, empty for the
+/// project itself.
+priv struct ProjectWrite {
+    kind: WriteKind
+    file: str
+}
+
+/// What ari asks about each file of one project, worked out once.
+priv struct ProjectRules {
+    locks: Vec<Glob>
+    scope: Vec<Glob>
+    /// The designs that the task's pack asks for, once a question needs them.
+    artifacts: Option<Vec<str>> = .None
+}
+
+/// `editProblem`: why an agent must not change the file at the absolute `path`, or none.
+priv fn edit_problem(mut finder: ProjectFinder, path: str) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
+    if home_problem(mut finder, path)? is .Some(reason) { return .Some(reason) }
+    let target = known_place(mut finder.known, path)
+    let governing = governing_projects(mut finder, target)?
+    if git_problem(finder.projects, target) is .Some(reason) { return .Some(reason) }
+    for at in governing {
+        let file: str = inside(finder.projects[at].root, target) ?? ""
+        if file.is_empty() { continue }
+        let rules = project_rules(finder.projects[at])
+        if file_problem(finder.projects[at], mut rules, file)? is .Some(reason) { return .Some(reason) }
+    }
+    .None
+}
+
+/// `writeProblems`: why an agent must not write `targets`, one reason for each of them that is guarded.
+priv fn write_problems(mut finder: ProjectFinder, targets: [WriteTarget]) -> Vec<str> needs { UserPlaces, Interrupts } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    let order: Vec<u64> = []
+    let writes: Map<u64, Vec<ProjectWrite>> = Map.new()
+    for given in targets {
+        stop_if_interrupted()?
+        let removes = given.kind is .Removed
+        let link = removes && link_at(given.path).is_some()
+        let target = if link { join_path(known_place(mut finder.known, dir_name(given.path)), base_name(given.path, "")) } else { known_place(mut finder.known, given.path) }
+        let touched = governing_projects(mut finder, target)?
+        if git_problem(finder.projects, target) is .Some(reason) { out.push(reason) }
+        if removes { for at in 0..finder.projects.len() { if inside(target, finder.projects[at].root).is_some() && !touched.contains(at) { touched.push(at) } } }
+        for at in touched {
+            let own: Vec<ProjectWrite> = writes.remove(at) ?? []
+            if own.is_empty() { order.push(at) }
+            own.push(ProjectWrite { kind: given.kind, file: inside(finder.projects[at].root, target) ?? "" })
+            writes.insert(at, own)
+        }
+    }
+    for at in order { out.append_move(project_problems(finder.projects[at], writes.remove(at) ?? [])?) }
+    out
+}
+
+priv fn project_rules(project: Project) -> ProjectRules {
+    let .Some(task) = project_task(project) else { return ProjectRules { locks: [], scope: [] } }
+    ProjectRules { locks: globs_of(task.contract.lock), scope: globs_of(task.contract.scope) }
+}
+
+/// The task on which the working tree of `project` works.
+priv fn project_task(project: Project) -> Option<Task> {
+    if project.workspace is .Some(workspace) { workspace.task.clone() } else { .None }
+}
+
+/// `projectProblems`: the reasons against `writes`, first those against what is removed.
+priv fn project_problems(project: Project, writes: [ProjectWrite]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let rules = project_rules(project)
+    let removed: Vec<str> = []
+    for write in writes { if write.kind is .Removed { removed.push(write.file.clone()) } }
+    let out = removal_problems(project, mut rules, removed)?
+    let written: Vec<(str, str)> = []
+    let unguarded: Vec<str> = []
+    for write in writes {
+        if write.kind is .Removed || write.file.is_empty() { continue }
+        let directory = write.kind is .Directory
+        let problem = if directory { directory_problem(project, mut rules, write.file)? } else { file_problem(project, mut rules, write.file)? }
+        let .Some(reason) = problem else { continue }
+        let name: str = if directory { "${write.file}/" } else { write.file.clone() }
+        if protected_problem(project, rules, write.file).is_none() { unguarded.push(name.clone()) }
+        written.push((name, reason))
+    }
+    let ignored = ignored_files(project, unguarded)?
+    for (name, reason) in written { if !ignored.contains(name) { out.push(reason.clone()) } }
+    out
+}
+
+/// For each of `removed` the first reason against one of the files that it is or holds.
+priv fn removal_problems(project: Project, mut rules: ProjectRules, removed: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    if removed.len == 0 { return out }
+    let first: Map<str, Option<str>> = Map.new()
+    for file in removed { first.insert(file.clone(), .None) }
+    for name in known_files(project, removed)? {
+        let above = removals_of(first, name)
+        if above.is_empty() { continue }
+        let .Some(reason) = file_problem(project, mut rules, name)? else { continue }
+        for file in above { first.insert(file.clone(), .Some(if file == name { reason.clone() } else { "$reason$WITHIN_REMOVED" })) }
+    }
+    for file in removed { if (first.get_cloned(file) ?? .None) is .Some(reason) { out.push(reason.clone()) } }
+    out
+}
+
+/// The paths in `first` that are `name` or hold it and have no reason yet.
+priv fn removals_of(first: Map<str, Option<str>>, name: str) -> Vec<str> {
+    let out: Vec<str> = []
+    if first.get_cloned("") is .Some(.None) { out.push("") }
+    let at = shell_find(name, 0, '/')
+    while at < name.len() {
+        if at > 0 && first.get_cloned(name[..at]) is .Some(.None) { out.push(name[..at].clone()) }
+        at = shell_find(name, at + 1, '/')
+    }
+    if !name.is_empty() && first.get_cloned(name) is .Some(.None) { out.push(name.clone()) }
+    out
+}
+
+/// `isProtectedState`: whether only ari writes `file`.
+priv fn is_protected_state(file: str) -> bool {
+    is_ari_path(file) && !matches_any(file, AGENT_WRITABLE_ARI)
+}
+
+/// `protectedProblem`: why nobody but ari and people change `file`, whatever the scope is.
+priv fn protected_problem(project: Project, rules: ProjectRules, file: str) -> Option<str> {
+    if is_protected_state(file) { return .Some("$file is written only by ari; use ari commands instead of editing it") }
+    let .Some(workspace) = project.workspace else { return .None }
+    let .Some(task) = workspace.task else { return .None }
+    let locked = task.record.lock_hashes.contains(file) || any_glob_matches(rules.locks, file)
+    if locked { .Some("$file is locked by task \"${task.contract.id}\" and must stay unchanged") } else { .None }
+}
+
+/// `fileProblem`: why the task of `project` does not let an agent change `file`.
+priv fn file_problem(project: Project, mut rules: ProjectRules, file: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let covered = any_glob_matches(rules.scope, file)
+    scoped_problem(project, mut rules, file, covered)?
+}
+
+/// The same for a file or a directory of which `covered` says whether the scope reaches it.
+priv fn scoped_problem(project: Project, mut rules: ProjectRules, file: str, covered: bool) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    if protected_problem(project, rules, file) is .Some(reason) { return .Some(reason) }
+    if is_ari_path(file) && scoped_paths([file.clone()], rules.artifacts_in(project)?).is_empty() { return .None }
+    if project.fault is .Some(fault) { return .Some("ari cannot check $file: $fault") }
+    let .Some(workspace) = project.workspace else { return .None }
+    if workspace.drift is .Some(drift) { return .Some("ari cannot check $file: $drift") }
+    let .Some(task) = workspace.task else { return .None }
+    if covered { return .None }
+    let (id, scope) = (task.contract.id.clone(), std.text.join(task.contract.scope, ", "))
+    .Some("$file is outside the scope of task \"$id\" ($scope); ask a person to change the scope and accept the change ('${accept_command(id)}')")
+}
+
+/// `taskArtifacts`: the designs that the pack of the task asks for.
+priv fn ProjectRules.artifacts_in(mut r: ProjectRules, project: Project) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    if r.artifacts is .Some(known) { return known.clone() }
+    let task = project_task(project)
+    let found: Vec<str> = if task is .Some(own) { artifacts_of(project.root, own.contract)? } else { [] }
+    r.artifacts = .Some(found.clone())
+    found
+}
+
+/// `directoryProblem`: why an agent must not write into `directory`, whose files ari does not know. One
+/// that the scope reaches, or that holds documents an agent writes, is free.
+priv fn directory_problem(project: Project, mut rules: ProjectRules, directory: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let probe = "$directory/$ANY_FILE_NAME"
+    if file_problem(project, mut rules, probe)?.is_none() { return .None }
+    if protected_problem(project, rules, probe).is_none() && holds_ari_state(directory, rules.artifacts_in(project)?) { return .None }
+    let task = project_task(project)
+    let covered = if task is .Some(own) { reaches_directory(directory, own.contract.scope) } else { false }
+    scoped_problem(project, mut rules, directory, covered)?
+}
+
+/// `reaches`: whether a file that `scope` covers can lie at `directory` or below it.
+priv fn reaches_directory(directory: str, scope: [str]) -> bool {
+    let depth = directory.split("/").len()
+    let above: Vec<str> = []
+    for glob in scope {
+        let parts = without_depth(glob).split("/")
+        parts.truncate(depth)
+        above.push(std.text.join(parts, "/"))
+    }
+    matches_any(directory, above)
+}
+
+/// `glob.replace(/\*\*.*/, "**")`: `glob` with nothing behind its first `**` in the same line.
+priv fn without_depth(glob: str) -> str {
+    let at = glob.find("**") ?? glob.len()
+    if at == glob.len() { return glob.clone() }
+    let end = at
+    while end < glob.len() {
+        let (c, width) = char_at(glob, end)
+        if is_shell_line_end(c) { break }
+        end += width
+    }
+    "${glob[..at]}**${glob[end..]}"
+}
+
+/// `gitProblem`: why nobody but git and ari changes the file at `target`.
+priv fn git_problem(projects: [Project], target: str) -> Option<str> {
+    let guarded = projects.any({ project => target == join_path(project.root, GIT_ENTRY) || project.git_directories.any({ directory => guards_in_git(directory, target) }) })
+    if guarded { .Some("${base_name(target, "")} belongs to git and to ari's own state; use git and ari commands instead") } else { .None }
+}
+
+/// `PROTECTED_GIT`: whether `target` is guarded in the git directory `directory`.
+priv fn guards_in_git(directory: str, target: str) -> bool {
+    let .Some(file) = inside(directory, target) else { return false }
+    if GUARDED_GIT_DIRECTORIES.any({ name => file == name || file.starts_with("$name/") }) || shell_among(GUARDED_GIT_FILES, file) { return true }
+    LOCKED_GIT_DIRECTORIES.any({ name => file.starts_with(name) && !is_git_lock(file[name.len()..]) })
+}
+
+/// `/^.*\.lock$/`, in one line.
+priv fn is_git_lock(name: str) -> bool {
+    if !name.ends_with(GIT_LOCK_SUFFIX) { return false }
+    for c in name.chars() { if is_shell_line_end(c) { return false } }
+    true
+}
+
+/// `knownFiles`: the locked files, ari's directory and what git knows below `paths`, or `paths` themselves
+/// when git cannot tell.
+priv fn known_files(project: Project, paths: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    if project_task(project) is .Some(task) { for file in task.record.lock_hashes.keys_view() { out.push(file.clone()) } }
+    out.push(ARI_DIRECTORY.clone())
+    let args: Vec<str> = ["--literal-pathspecs", "ls-files", "-z", "-co", "--exclude-standard", "--"]
+    for path in paths { args.push(if path.is_empty() { "." } else { path.clone() }) }
+    let listed = run_git(project.root, args, GitOptions { allowed: [SUCCESS, FATAL], found: project.git.clone() })?
+    if listed.exit_code == SUCCESS { out.append_move(split_nul(listed.stdout)) } else { out.append_cloned(paths.to_vec()) }
+    out
+}
+
+/// `ignoredFiles`: which of `files` git ignores.
+priv fn ignored_files(project: Project, files: [str]) -> Set<str> needs { Programs } fails { clikit.Fault } {
+    let out: Set<str> = Set.new()
+    if files.len == 0 { return out }
+    let asked = GitOptions { allowed: [SUCCESS, GIT_NO, FATAL], input: .Some(std.text.join(unique_texts(files), "\0")), found: project.git.clone() }
+    let result = run_git(project.root, ["check-ignore", "-z", "--stdin"], asked)?
+    if result.exit_code == SUCCESS { for file in split_nul(result.stdout) { let _ = out.insert(file.clone()) } }
+    out
+}

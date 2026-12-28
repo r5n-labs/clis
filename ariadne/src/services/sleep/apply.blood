@@ -1,0 +1,122 @@
+namespace ariadne
+
+priv const REHEARSAL_HINT: str = "Keep those entries out of the proposal, merge them into a successor, or run 'ari memory --sleep --apply <file> --force' to apply it anyway"
+
+/// What a proposal did, or would do.
+@derive(std.Eq, std.Show)
+priv struct AppliedProposal {
+    created: Vec<Creation>
+    archived: Vec<Retirement>
+    promoted: Vec<PromotedNotes>
+    /// The id of the entry of the sleep ledger, none for a preview.
+    ledger: Option<str> = .None
+    warnings: Vec<str> = []
+}
+
+@derive(std.Eq, std.Show)
+priv struct ProposalPreview {
+    applied: AppliedProposal
+    changes: Vec<EntryChange>
+}
+
+/// A proposal in which nothing is wrong, the hash of its file and the entries that it was checked against.
+priv struct CheckedProposal {
+    proposal: Proposal
+    sha256: str
+    entries: Map<str, KnowledgeEntry>
+}
+
+/// `applyProposal`: does what the proposal in `file` asks for, once nothing is wrong with it. `force` lets it
+/// retire constraints and decisions, and skips the rehearsal.
+priv fn apply_proposal(root: str, file: str, force: bool) -> AppliedProposal needs { Guard, Store } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let state = state_directory(root)?
+    let at = iso_now()
+    let local = local_directory(root)?
+    let committed = committed_texts(root, exemption_revision(root)?)?
+    with_sleep_lock(state) { =>
+        let (entry, planned) = with_knowledge_ids_lock(state) { =>
+            with_local_lock(local) { =>
+                let checked = check_proposal(root, file, config, force, held_local_tier(local, committed, false)?)?
+                let planned = planned_proposal(root, checked, at)?
+                let entry = write_ledger(state, at, LedgerWork {
+                    kind: .Apply,
+                    forced: force,
+                    reason: checked.proposal.reason.clone(),
+                    proposal: .Some(checked.sha256.clone()),
+                    archived: planned_retirements(root, planned.archived)?,
+                    created: planned_creations(planned.created),
+                    promoted: planned.promoted.clone(),
+                })?
+                carry_out_logged(entry, try { for one in planned.created { write_knowledge_entry(root, one.entry)? } })?
+                (entry, planned)
+            }?
+        }?
+        carry_out_logged(entry, try {
+            commit_retirements(root, planned.archived)?
+            for one in planned.promoted { let _ = update_record(root, state, one.task) { record => mark_notes_promoted(record, one.notes)? }? }
+        })?
+        planned.warnings = prune_ledger(state, entry.id)
+        planned.ledger = .Some(entry.id.clone())
+        planned
+    }?
+}
+
+/// `previewProposal`: what the proposal in `file` would do now.
+priv fn preview_proposal(root: str, file: str, force: bool) -> ProposalPreview needs { Guard } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let at = iso_now()
+    let checked = check_proposal(root, file, config, force, read_local_tier(root, .None)?)?
+    let applied = planned_proposal(root, checked, at)?
+    let changes = entry_changes(root, applied.archived, applied.created)?
+    ProposalPreview { applied, changes }
+}
+
+/// `check`: the proposal in `file`, or a failure with everything that is wrong with it.
+priv fn check_proposal(root: str, file: str, config: AriConfig, force: bool, tier: LocalTier) -> CheckedProposal needs { std.sys.Fs } fails { clikit.Fault } {
+    let (proposal, sha256) = read_proposal_file(file, config)?
+    let entries = knowledge_by_id(root)?
+    let tasks = list_tasks(root, config)?.tasks
+    let problems = proposal_problems(proposal, entries, tasks, force)
+    problems.append_move(committed_text_problems(proposal, tier)?)
+    problems.append_move(budget_problems(proposal, entries, config.knowledge.max_bytes))
+    if !problems.is_empty() { fail exit_fault("The sleep proposal has ${problems.len()} problem(s):\n${listed_lines(problems)}", PROPOSAL_HINT) }
+    if !force {
+        let recent = measured_tasks(tasks, config.knowledge.rehearsal_tasks)
+        let lost: Vec<str> = []
+        for problem in rehearse(proposal, entries, recent) { lost.push(rehearsal_message(problem)) }
+        if !lost.is_empty() { fail exit_fault("The sleep proposal fails the rehearsal against the last ${recent.len()} done task(s):\n${listed_lines(lost)}", REHEARSAL_HINT) }
+    }
+    CheckedProposal { proposal, sha256, entries }
+}
+
+/// `lines` as a list below a message.
+priv fn listed_lines(lines: [str]) -> str {
+    let out: Vec<str> = []
+    for line in lines { out.push("  - $line") }
+    std.text.join(out, "\n")
+}
+
+/// `planned`: the new entries of `checked` with the ids that they get at the time `at`, and the ones that go.
+priv fn planned_proposal(root: str, checked: CheckedProposal, at: str) -> AppliedProposal needs { std.sys.Fs } fails { clikit.Fault } {
+    let taken = knowledge_ids(root)?
+    let proposal = checked.proposal
+    let created = date_of(at)
+    let out = AppliedProposal { created: [], archived: [], promoted: [] }
+    for merge in proposal.merges {
+        let replaced: Vec<KnowledgeEntry> = []
+        for id in merge.replace { if checked.entries.get_cloned(id) is .Some(old) { replaced.push(old) } }
+        let sources: Vec<str> = []
+        for old in replaced { sources.append_move(old.sources.clone()) }
+        let entry = entry_from(merge.entry, allocate_id(merge.entry, mut taken), EntryOrigin { created: created.clone(), sources: unique_sorted(sources), supersedes: merge.replace.clone() })
+        for old in replaced { out.archived.push(Retirement { after: archived_entry(old, .Some(entry.id.clone())), reason: .Merge }) }
+        out.created.push(Creation { entry, origin: .Merge, replaces: merge.replace.clone() })
+    }
+    for one in proposal.promotions {
+        let entry = entry_from(one.entry, allocate_id(one.entry, mut taken), EntryOrigin { created: created.clone(), sources: [one.task.clone()] })
+        out.created.push(Creation { entry, origin: .Promotion, task: .Some(one.task.clone()), notes: one.notes.clone() })
+        out.promoted.push(PromotedNotes { task: one.task.clone(), notes: one.notes.clone() })
+    }
+    for id in proposal.archive { if checked.entries.get_view(id) is .Some(old) { out.archived.push(Retirement { after: archived_entry(old, .None), reason: .Proposal }) } }
+    out
+}

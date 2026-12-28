@@ -1,0 +1,44 @@
+namespace ariadne
+
+/// The front matter of a file and the text behind it, `FrontMatter` of front-matter.ts.
+priv struct FrontMatter {
+    data: std.json.Value
+    body: str
+}
+
+priv const FRONT_MATTER_DELIMITER: str = "---"
+
+/// `splitFrontMatter` of front-matter.ts.
+priv fn split_front_matter(text: str) -> FrontMatter fails { ValidationError } {
+    let lines = normalise_line_endings(text).split("\n")
+    if js_trimmed_end(lines[0]) != FRONT_MATTER_DELIMITER { fail invalid("the file must start with a \"$FRONT_MATTER_DELIMITER\" line that opens the front matter") }
+    let end: u64 = 1
+    while end < lines.len() && js_trimmed_end(lines[end]) != FRONT_MATTER_DELIMITER { end += 1 }
+    if end == lines.len() { fail invalid("the front matter has no closing \"$FRONT_MATTER_DELIMITER\" line") }
+    FrontMatter { data: parse_yaml(std.text.join(lines.slice(1, end), "\n"), "the front matter")?, body: std.text.join(lines.slice(end + 1, lines.len()), "\n") }
+}
+
+priv fn join_front_matter(fields: [str], body: str) -> str {
+    "$FRONT_MATTER_DELIMITER\n${std.text.join(fields.to_vec(), "\n")}\n$FRONT_MATTER_DELIMITER\n$body"
+}
+
+priv fn yaml_string(value: str) -> str {
+    js_string(value)
+}
+
+priv fn yaml_list(values: [str]) -> str {
+    let shown: Vec<str> = []
+    for value in values { shown.push(yaml_string(value)) }
+    "[${std.text.join(shown, ", ")}]"
+}
+
+/// `parseYaml` of front-matter.ts: the value of `text`, which messages call `label`.
+priv fn parse_yaml(text: str, label: str) -> std.json.Value fails { ValidationError } {
+    let own = normalise_line_endings(text)
+    let value = match try yaml_value(own) {
+        .Ok(v) => v,
+        .Err(e) => fail invalid("$label is not valid YAML (${e.message})"),
+    }
+    if key_problem(own)? is .Some(problem) { fail invalid("$label $problem") }
+    value
+}

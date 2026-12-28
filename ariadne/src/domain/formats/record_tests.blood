@@ -1,0 +1,181 @@
+namespace ariadne
+
+priv const RECORDED_RECORDS: u64 = 700
+priv const LIVE_RECORDS: u64 = 30_000
+priv const RECORDED_EVENTS: u64 = 300
+/// Records with every member, one as a new ari writes it and one of an ari that knew fewer.
+priv const RECORD_BASES: [str; 2] = [
+    "{\"approvals\":[{\"artifactHashes\":{\"b\":\"1\",\"10\":\"2\",\"9\":\"3\"},\"at\":\"t1\",\"by\":\"Ada\",\"stage\":\"design\",\"treeHash\":\"aa\"},{\"artifactHashes\":{},\"at\":\"t2\",\"by\":\"Ada\",\"stage\":\"design\",\"treeHash\":null}],\"attempts\":2,\"base\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"contractHash\":\"cc\",\"evidence\":[{\"at\":\"t3\",\"gates\":[{\"checks\":[{\"command\":\"x\",\"durationMs\":12,\"exitCode\":0,\"expect\":\"pass\",\"name\":\"unit\",\"ok\":true,\"outputSha256\":\"dd\",\"outputTail\":\"a\\nb\",\"timedOut\":false}],\"details\":[\"d\"],\"gate\":\"checks\",\"ok\":true,\"summary\":\"s\"}],\"stage\":\"red\",\"testHashes\":{\"a.test.ts\":\"ee\"},\"treeHash\":\"ff\"}],\"gatesHash\":\"gg\",\"history\":[{\"at\":\"t0\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"},{\"at\":\"t4\",\"by\":\"ari run\",\"detail\":\"why\",\"stage\":\"red\",\"type\":\"blocked\"}],\"id\":\"x\",\"journalStats\":{\"edit\":3,\"failedAttempts\":1,\"foldedDigest\":281474976710655},\"knowledgeUsed\":[\"k\"],\"lastFailure\":{\"at\":\"t5\",\"gates\":[{\"checks\":[{\"command\":\"y\",\"durationMs\":0,\"exitCode\":null,\"expect\":\"fail\",\"name\":\"unit\",\"ok\":false,\"outputSha256\":\"\",\"outputTail\":\"\",\"timedOut\":true}],\"details\":[],\"gate\":\"tests-unchanged\",\"ok\":false,\"summary\":\"\"}],\"stage\":\"red\",\"treeHash\":\"hh\"},\"lockHashes\":{\"l\":\"1\"},\"notes\":[{\"at\":\"t6\",\"promoted\":true,\"text\":\"n\"},{\"at\":\"t7\",\"by\":\"run\",\"promoted\":false,\"text\":\"m\"}],\"question\":\"q\",\"signatures\":[{\"at\":\"t8\",\"kind\":\"stage\",\"payload\":\"{}\",\"signature\":\"sig\",\"signer\":\"a@example.test\"}],\"stage\":1,\"stageTestHashes\":{\"t\":\"2\"},\"status\":\"blocked\"}",
+    "{\"approvals\":[{\"at\":\"t1\",\"by\":\"Ada\",\"stage\":\"design\"}],\"attempts\":0,\"base\":null,\"contractHash\":null,\"evidence\":[],\"history\":[{\"at\":\"t0\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"created\"}],\"id\":\"x\",\"journalStats\":null,\"knowledgeUsed\":[],\"lastFailure\":null,\"lockHashes\":{},\"notes\":[],\"question\":null,\"stage\":0,\"stageTestHashes\":{},\"status\":\"draft\"}",
+]
+priv const RECORD_POOL: [str; 28] = [
+    "null", "true", "false", "0", "1", "-1", "1.5", "9007199254740991", "\"\"", "\"x\"", "\"red\"", "\"created\"", "\"amended\"", "\"active\"", "\"vibes\"", "\"run\"", "\"answer\"", "\"pass\"", "\"regression\"", "\"review\"", "[]", "[\"a\"]", "[1]", "{}",
+    "{\"a\":\"b\"}", "{\"a\":1}", "{\"at\":\"t\",\"promoted\":false,\"text\":\"\"}", "{\"at\":\"t\",\"by\":null,\"detail\":null,\"stage\":null,\"type\":\"done\"}",
+]
+priv const FULL_HASH: str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+/// What is no full hash of a commit: options of git, names, and hashes that are cut, too long or not in
+/// small letters.
+priv const NO_COMMITS: [str; 14] = [
+    "--output=/written-by-git", "-R", "--no-index", "HEAD", "main", "", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaag", "ż \" \\ \u{2028}",
+]
+priv const RECORD_NAMES: [str; 12] = ["by", "at", "extra", "10", "stage", "treeHash", "signatures", "gatesHash", "text", "artifactHashes", "toString", "ż"]
+
+priv fn record_lines(texts: [str]) -> Vec<str> fails { std.json.Bad } {
+    let out: Vec<str> = []
+    for text in texts {
+        let v = parse_js(text)?
+        out.push(fault_line(try { clikit.str_json(sha256_hex(std.bytes.of_str(stable_stringify(record_json(parse_record("x", v)?))))) }))
+    }
+    out
+}
+
+priv fn asked_records(texts: [str]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for text in texts { out.push(texts_json(["x", text.clone()])) }
+    js_list(move out)
+}
+
+test "record: a record of any version is read or refused as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-record")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("record-values")?
+        let texts: Vec<str> = ["null", "[]", "{}", "{\"id\":\"y\"}", RECORD_BASES[0].replace("\"id\":\"x\"", "\"id\":\"y\""), RECORD_BASES[0].replace("\"gate\":\"checks\"", "\"gate\":\"vibes\"")]
+        for base in RECORD_BASES { texts.push(base.clone()) }
+        for old in ["\"gatesHash\":\"gg\",", "\"question\":\"q\",", "\"journalStats\":null,", "\"lastFailure\":null,", "\"artifactHashes\":{},", ",\"treeHash\":null", "\"exitCode\":null,", "\"by\":\"run\",", "\"detail\":null,", "\"base\":null,"] {
+            for base in RECORD_BASES { if base.contains(old) { texts.push(base.replace(old, "")) } }
+        }
+        for base in NO_COMMITS { texts.push(RECORD_BASES[0].replace("\"$FULL_HASH\"", js_string(base))) }
+        for base in [repeated("0123456789", 4), repeated("0123456789abcdef", 4)] { texts.push(RECORD_BASES[0].replace("\"$FULL_HASH\"", js_string(base))) }
+        texts.append_move(mangled_texts(81, RECORDED_RECORDS, RECORD_BASES, RECORD_POOL, RECORD_NAMES)?)
+        assert_same_lines("records", texts, answer(mut r, "records", t.path(), "record-values", [given_json(t.path(), asked_records(texts))?])?, record_lines(texts)?)
+        if is_live(r) {
+            let more = mangled_texts(82, live_rounds(LIVE_RECORDS), RECORD_BASES, RECORD_POOL, RECORD_NAMES)?
+            assert_same_lines("more", more, reference_text(r, t.path(), "record-values", [given_json(t.path(), asked_records(more))?])?, record_lines(more)?)
+        }
+        close_recording(r)?
+    }
+}
+
+/// The lines are those of the query `hand-made-records`: the file as JSON, its hash, the hash of the file
+/// that TypeScript writes after reading it, and whether both are equal. The records are signed ones and
+/// ones without a hash of the gates, of which this repository has none.
+test "record: signed records and those without the hash of the gates keep their bytes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-signed")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("hand-made-records")?
+        let expected = answer(mut r, "records", t.path(), "hand-made-records", [])?
+        let lines: Vec<str> = []
+        let signed: u64 = 0
+        let older: u64 = 0
+        for line in expected.split("\n") {
+            let size = std.text.rfind(line, "\" ")? + 1
+            let file = parse_js(line[..size].clone())?
+            let .Str(text) = file else { fail clikit.fault("Error", "A line without a file", "") }
+            let v = parse_js(text)?
+            if field(v, "signatures").is_some() { signed += 1 }
+            if field(v, "gatesHash").is_none() { older += 1 }
+            let id = if field(v, "id") is .Some(name) { read_string(.Some(name), "id")? } else { "" }
+            let written = stable_stringify(record_json(parse_record(id, v)?))
+            lines.push("${line[..size]} ${sha256_hex(std.bytes.of_str(text))} ${sha256_hex(std.bytes.of_str(written))} ${written == text}")
+        }
+        assert signed == 2 && older == 2
+        assert_same("records", expected, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+priv const EVENT_BASES: [str; 2] = [
+    "{\"at\":\"t\",\"detail\":{\"path\":\"a\",\"ok\":true,\"code\":1.5,\"files\":[\"a\",\"b\"],\"10\":0,\"9\":\"x\"},\"task\":\"x\",\"type\":\"check\"}",
+    "{\"at\":\"\",\"detail\":{},\"task\":\"\",\"type\":\"session\"}",
+]
+
+test "record: a line of the journal is read or refused as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-journal")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("journal-events")?
+        let texts: Vec<str> = ["null", "{\"at\":\"t\",\"detail\":{\"n\":1e400},\"task\":\"x\",\"type\":\"edit\"}", "{\"at\":\"t\",\"detail\":{\"n\":null},\"task\":\"x\",\"type\":\"edit\"}"]
+        texts.append_move(mangled_texts(83, RECORDED_EVENTS, EVENT_BASES, RECORD_POOL, RECORD_NAMES)?)
+        for own in JOURNAL_EVENT_TYPES { texts.push("{\"at\":\"t\",\"detail\":{},\"task\":\"x\",\"type\":\"${own.0}\"}") }
+        let lines: Vec<str> = []
+        for text in texts {
+            let v = parse_js(text)?
+            lines.push(outcome_line(try { journal_event_json(parse_journal_event(.Some(v))?) }))
+        }
+        assert_same_lines("events", texts, answer(mut r, "events", t.path(), "journal-events", [given_json(t.path(), texts_json(texts))?])?, lines)
+        close_recording(r)?
+    }
+}
+
+/// Pieces of what `amend` writes, whole and broken.
+priv fn amended_details(count: u64) -> Vec<str> {
+    let g = std.rand.seeded(84)
+    let hash = repeated("a", DIGEST_DIGITS)
+    let short = repeated("b", DIGEST_DIGITS - 1)
+    let parts: [str; 21] = [
+        " (contract ", ", gates ", ", locks ", ", tests ", ", base ", " -> ", ")", hash.clone(), hash.clone(), "null", "abc1", short, "${hash}b", repeated("A", DIGEST_DIGITS), "why", " ", "\n", "(", "null", "0", "g",
+    ]
+    let out: Vec<str> = []
+    for i in 0..count {
+        let given: Vec<str> = ["why", parts[0].clone(), hash.clone()]
+        if g.below(3) > 0 { given.append_move([parts[1].clone(), [hash.clone(), "null"][g.below(2)].clone()]) }
+        given.append_move([parts[2].clone(), hash.clone(), parts[3].clone(), hash.clone()])
+        if g.below(2) == 0 { given.append_move([parts[4].clone(), ["null", "abc1"][g.below(2)].clone(), parts[5].clone(), "0f"]) }
+        given.push(")")
+        if i % 4 > 0 {
+            let at = g.below(given.len())
+            match g.below(3) {
+                0 => { given[at] = parts[g.below(parts.len())].clone() },
+                1 => { given = without_item(given, at) },
+                _ => { given[at] = "${given[at]}${parts[g.below(parts.len())]}" },
+            }
+        }
+        if g.below(8) == 0 { given = ["first (contract x) ", std.text.join(given, ""), std.text.join(given, "")] }
+        out.push(std.text.join(given, ""))
+    }
+    out
+}
+
+test "record: the hashes in the detail of an amendment are found as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-amended")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("amended-details")?
+        let events: Vec<HistoryEvent> = [HistoryEvent { at: "", type_: .Amended }]
+        let hash = repeated("a", DIGEST_DIGITS)
+        for base in ["0f", "0g", "0F", "g", "", "null"] { events.push(HistoryEvent { at: "", type_: .Amended, detail: .Some("why (contract $hash, locks $hash, tests $hash, base $base -> 0f)") }) }
+        for detail in amended_details(300) { events.push(HistoryEvent { at: "", type_: .Amended, detail: .Some(detail.clone()) }) }
+        events.push(HistoryEvent { at: "", type_: .Blocked, detail: events[1].detail.clone() })
+        let asked: Vec<std.json.Value> = []
+        let shown: Vec<str> = []
+        let lines: Vec<str> = []
+        for event in events {
+            asked.push(js_list([clikit.str_json(name_of(HISTORY_TYPES, event.type_)), clikit.opt_json(event.detail)]))
+            shown.push(event.detail.clone() ?? "")
+            lines.push(amended_line(event))
+        }
+        assert_same_lines("details", shown, answer(mut r, "details", t.path(), "amended-details", [given_json(t.path(), js_list(asked))?])?, lines)
+        close_recording(r)?
+    }
+}
+
+/// What `event` says about an amendment, as the query `amended-details` writes it.
+priv fn amended_line(event: HistoryEvent) -> str {
+    let text: std.json.Value = if amended_text(event) is .Some(found) { members_json([("reason", clikit.str_json(found.reason)), ("testsDigest", clikit.str_json(found.tests_digest))]) } else { .Null }
+    let .Some(found) = amended_values(event) else { return "none null ${compact_json(text)}" }
+    let base: std.json.Value = if found.base is .Some(moved) { members_json([("from", clikit.opt_json(moved.from)), ("to", clikit.str_json(moved.to))]) } else { .Null }
+    let members: Vec<(str, std.json.Value)> = [("base", base), ("contractHash", clikit.str_json(found.contract_hash))]
+    let gates = "absent"
+    if found.gates_hash is .Some(hash) {
+        gates = hash.clone() ?? "null"
+        members.push(("gatesHash", clikit.opt_json(hash)))
+    }
+    members.push(("locksDigest", clikit.str_json(found.locks_digest)))
+    "$gates ${compact_json(members_json(members))} ${compact_json(text)}"
+}
+
+test "record: the pointer to the active task has the members of TypeScript" {
+    assert compact_json(active_pointer_json(ActivePointer { task: "x", since: "t" })) == "{\"since\":\"t\",\"task\":\"x\"}"
+}

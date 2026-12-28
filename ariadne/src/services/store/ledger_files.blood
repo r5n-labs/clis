@@ -1,0 +1,13 @@
+namespace ariadne
+
+/// `timestampedFiles`: the names of the ledger entries in `directory`, in no order; none when there is no
+/// such directory.
+priv fn timestamped_files(directory: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let names: Vec<str> = []
+    if !exists_at(directory) { return names }
+    for name in names_in(directory)? {
+        let id = name.strip_suffix(ENTRY_EXTENSION) ?? ""
+        if is_timestamp_id(id) { names.push(name.clone()) }
+    }
+    names
+}

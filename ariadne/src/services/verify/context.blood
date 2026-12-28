@@ -1,0 +1,86 @@
+namespace ariadne
+
+/// `VerifyModeKind`: which tasks `ari verify` judges.
+@derive(Copy, std.Eq, std.Show)
+priv enum VerifyModeKind {
+    /// The tasks that a range of commits changes, as CI does.
+    Base,
+    /// Every done task over the whole history.
+    All,
+    /// The tasks of the commits that no remote has, and of the working tree.
+    Local,
+}
+
+priv const VERIFY_MODES: [(str, VerifyModeKind); 3] = [("base", .Base), ("all", .All), ("local", .Local)]
+
+/// `VerifyWindow`: the commits that a run judges.
+priv struct VerifyWindow {
+    mode: VerifyModeKind
+    head: str
+    /// The commit that the judged ones grow from, `.None` when all commits of `head` are judged.
+    fork: Option<str> = .None
+    /// Whether there is anything to judge besides the working tree.
+    ranged: bool
+    /// The commit that the range is compared with.
+    target: Option<str> = .None
+    /// The commits of the range, `.None` for all.
+    commits: Option<Set<str>> = .None
+    /// The commits whose configuration says what the range has to keep to.
+    policy: Vec<str> = []
+}
+
+/// `VerifyContext`: what the parts of one run share.
+priv struct VerifyContext {
+    root: str
+    config: AriConfig
+    packs: Vec<Pack>
+    window: VerifyWindow
+    signing: SigningSource
+    /// What `gates_of` has read, by commit and pack.
+    gates: Map<str, Option<StoredGates>> = Map.new()
+    /// The files of the commits that `blobs_at` has read.
+    trees: Map<str, Map<str, str>> = Map.new()
+    /// The commands that ran, by `run_key`. Tasks share them.
+    results: Map<str, SharedRun> = Map.new()
+    checkout: CheckoutGuard = CheckoutGuard {}
+}
+
+/// `SharedRun`: what a command gave, and how it changed the checkout.
+@derive(std.Eq, std.Show)
+priv struct SharedRun {
+    evidence: CheckEvidence
+    changed: Option<str> = .None
+}
+
+/// `GateOutcome`: what a gate says now.
+@derive(std.Eq, std.Show)
+priv struct GateOutcome {
+    current: bool
+    details: Vec<str> = []
+    /// What the reader has to know although nothing is wrong.
+    attested: Option<str> = .None
+    failing: Vec<CheckRun> = []
+}
+
+/// `Findings`.
+@derive(std.Eq, std.Show)
+priv struct VerifyFindings {
+    problems: Vec<str> = []
+    attested: Vec<AttestedGate> = []
+}
+
+/// `inRange`.
+priv fn in_range(window: VerifyWindow, commit: str) -> bool {
+    if window.commits is .Some(own) { own.contains(commit) } else { true }
+}
+
+/// `hasRange`: the fork of a window that has one and a commit to compare with.
+priv fn range_fork(window: VerifyWindow) -> Option<str> {
+    if window.mode is .All || !window.ranged || window.target.is_none() { return .None }
+    window.fork.clone()
+}
+
+/// `UNFINISHED`: whether a task with this status is under way.
+priv fn is_unfinished(status: TaskStatus) -> bool {
+    status is .Active || status is .Blocked
+}

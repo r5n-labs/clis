@@ -1,0 +1,362 @@
+namespace ariadne
+
+/// The stories of `tell_coverage`: which task covers what the commits of a range change.
+priv const COVERAGE_STORIES: [str; 40] = [
+    "stray commit", "stray commit under other rules", "names like those of a log", "state and configuration alone", "work under way", "work that the base knows", "work outside the window",
+    "squash merged", "squash merged back", "squash merged and pulled", "note on an old task", "rebased onto main", "clean merge", "merge with more", "merge of three", "merge on an old git",
+    "stray and pushed", "pushed by others", "rules in the unpushed commits", "contract changed at the head", "contract that nobody can read", "two tasks for one path", "design of the pack", "finished on two sides",
+    "finished again", "base that nobody has", "deleted task", "draft that covers nothing", "stray after a finish elsewhere", "record without a contract",
+    "submodule that git ignores", "task erased with a strange name", "path that an older task covers too", "ready task that claims a base", "started on a side branch too",
+    "made again and finished in one commit", "design in a directory of the task",
+    "started on a side branch that took the other", "contract widened before the finish", "unrelated branch merged",
+]
+
+priv const REQUIRE_TASK: str = "{\"requireTask\":true}\n"
+priv const DOCS_README: str = "docs/readme.md"
+
+/// Commits a change of `path` that no task asked for.
+priv fn stray_commit(mut w: World, path: str) -> str needs { Programs } fails { clikit.Fault } {
+    write_in(mut w, path, "# changed outside every task\n")
+    commit_world(mut w, "stray", [])?
+}
+
+/// Makes the history `name` in `w`, as `tell_history` does.
+priv fn tell_coverage(mut w: World, name: str) -> Vec<VerifyMode> needs { Store } fails { clikit.Fault, std.sys.IoError } {
+    write_in(mut w, CONFIG_PATH, if name == "stray commit under other rules" || name == "rules in the unpushed commits" { "{}\n" } else { REQUIRE_TASK })
+    save_world(mut w, "rules", [])?
+    let start = world_tip(w, "main")?
+    let done: (str, str) = ("src/done.txt", "done\n")
+    let docs_done: (str, str) = ("docs/done.md", "done\n")
+    push_world(w, "main")?
+    switch_world(mut w, "feature", .Some(start.clone()))?
+    match name {
+        "stray commit" | "stray commit under other rules" | "stray and pushed" => {
+            let finish = work_on(mut w, "one", WorldContract {}, [done])?
+            let _stray = stray_commit(mut w, DOCS_README)?
+            if name == "stray commit under other rules" { write_in(mut w, CONFIG_PATH, REQUIRE_TASK) }
+            write_in(mut w, "src/later.txt", "later\n")
+            save_world(mut w, "later work", [])?
+            if name == "stray and pushed" { push_world(w, "feature")? }
+            write_in(mut w, "other/$finish.txt", "stray\n")
+            save_world(mut w, "a name like a hash", [])?
+        },
+        "names like those of a log" => {
+            let finish = work_on(mut w, "one", WorldContract {}, [done])?
+            for path in ["\u{1}", "\u{1}$finish", ":sneaky", ":100644 100644 a b M", " ", "$finish ", "é/ü.txt"] { write_in(mut w, path, "planted\n") }
+            let _stray = stray_commit(mut w, DOCS_README)?
+        },
+        "state and configuration alone" => {
+            let _finish = work_on(mut w, "one", WorldContract {}, [done])?
+            for path in [".ari/knowledge/a-note.md", ".ari/packs/gated.yaml", ".ari/designs/none.md", ".ari/other.txt", ".ari/allowed_signers"] {
+                write_in(mut w, path, if path.ends_with(".yaml") { GATED_PACK } else { "A note\n" })
+                save_world(mut w, "change $path", [])?
+            }
+        },
+        "work under way" | "work outside the window" => {
+            if name == "work outside the window" { write_in(mut w, "src/before.txt", "before\n") }
+            save_world(mut w, "before the task", [])?
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            write_in(mut w, "src/wip.txt", "work\n")
+            write_in(mut w, "docs/wip.md", "work\n")
+            save_world(mut w, "work", [])?
+        },
+        "work that the base knows" => {
+            switch_world(mut w, "main", .None)?
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            write_in(mut w, "src/wip.txt", "work\n")
+            save_world(mut w, "work in progress", [])?
+            let tip = world_tip(w, "main")?
+            push_world(w, "main")?
+            switch_world(mut w, "feature", .Some(tip))?
+            let _stray = stray_commit(mut w, "src/evil.txt")?
+        },
+        "path that an older task covers too" => {
+            switch_world(mut w, "main", .None)?
+            plan_in(mut w, "two", WorldContract { title: "Another", run: "test -d src" })?
+            start_in(mut w, "two")?
+            save_world(mut w, "start two", [])?
+            let tip = world_tip(w, "main")?
+            push_world(w, "main")?
+            switch_world(mut w, "feature", .Some(tip))?
+            let _one = work_on(mut w, "one", WorldContract {}, [done])?
+        },
+        "ready task that claims a base" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.status = .Ready
+            keep_record(mut w, record)?
+            save_world(mut w, "forge a start", [])?
+            let _stray = stray_commit(mut w, "src/evil.txt")?
+        },
+        "started on a side branch too" | "started on a side branch that took the other" => {
+            plan_in(mut w, "one", WorldContract {})?
+            let planned = commit_world(mut w, "plan one", [])?
+            let tip = world_tip(w, "feature")?
+            switch_world(mut w, "side", .Some(tip))?
+            start_in(mut w, "one")?
+            let side = commit_world(mut w, "start one here", [])?
+            switch_world(mut w, "feature", .None)?
+            let _stray = stray_commit(mut w, "src/early.txt")?
+            let _two = work_on(mut w, "two", docs_contract(), [docs_done])?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.base = .Some(planned)
+            keep_record(mut w, record)?
+            save_world(mut w, "start one there", [])?
+            write_in(mut w, done.0, done.1)
+            finish_in(mut w, "one")?
+            let finish = commit_world(mut w, "finish one", [])?
+            if name == "started on a side branch too" {
+                save_world(mut w, "merge side", [side])?
+            } else {
+                let files = w.files.clone()
+                switch_world(mut w, "side", .None)?
+                w.files = files
+                save_world(mut w, "merge feature", [finish])?
+            }
+        },
+        "contract widened before the finish" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            write_in(mut w, contract_file("one")?, world_contract_text(WorldContract { scope: ["**"] }))
+            write_in(mut w, "other/stray.txt", "stray\n")
+            write_in(mut w, done.0, done.1)
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+        },
+        "unrelated branch merged" => {
+            w.on = "unrelated"
+            let root = commit_world(mut w, "another beginning", [])?
+            let _early = stray_commit(mut w, "src/early.txt")?
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.base = .Some(root)
+            keep_record(mut w, record)?
+            save_world(mut w, "start one", [])?
+            write_in(mut w, done.0, done.1)
+            finish_in(mut w, "one")?
+            let finish = commit_world(mut w, "finish one", [])?
+            let files = w.files.clone()
+            switch_world(mut w, "feature", .None)?
+            w.files = files
+            save_world(mut w, "merge the unrelated branch", [finish])?
+        },
+        "made again and finished in one commit" => {
+            switch_world(mut w, "main", .None)?
+            let _one = work_on(mut w, "one", WorldContract {}, [done])?
+            let tip = world_tip(w, "main")?
+            push_world(w, "main")?
+            switch_world(mut w, "feature", .Some(tip))?
+            drop_in(mut w, "one")?
+            plan_in(mut w, "one", WorldContract { title: "Do it again", run: "test -d src" })?
+            start_in(mut w, "one")?
+            write_in(mut w, "src/again.txt", "again\n")
+            finish_in(mut w, "one")?
+            save_world(mut w, "do it again", [])?
+        },
+        "design in a directory of the task" => {
+            write_in(mut w, ".ari/packs/written.yaml", WRITTEN_PACK)
+            plan_in(mut w, "one", WorldContract { pack: "written" })?
+            start_in(mut w, "one")?
+            for id in ["one", "two"] { write_in(mut w, ".ari/designs/$id/plan.txt", traced_design()) }
+            save_world(mut w, "design one", [])?
+        },
+        "squash merged" | "squash merged back" | "squash merged and pulled" => {
+            let _one = work_on(mut w, "one", WorldContract {}, [done])?
+            let _two = work_on(mut w, "two", docs_contract(), [docs_done])?
+            let tip = world_tip(w, "feature")?
+            let squash = squash_onto(mut w, if name == "squash merged" { "squashed" } else { "main" }, start)?
+            if name == "squash merged back" {
+                switch_world(mut w, "feature", .None)?
+                save_world(mut w, "merge main", [squash])?
+            }
+            if name == "squash merged and pulled" {
+                switch_world(mut w, "feature", .None)?
+                let more = work_on(mut w, "three", WorldContract { title: "More", run: "test -d src" }, [("src/three.txt", "three\n")])?
+                let files = w.files.clone()
+                let main = world_tip(w, "main")?
+                switch_world(mut w, "pull", .Some(main))?
+                w.files = files
+                save_world(mut w, "merge feature", [more])?
+            }
+            let _tip = tip
+        },
+        "note on an old task" => {
+            switch_world(mut w, "main", .None)?
+            let _two = work_on(mut w, "two", docs_contract(), [docs_done])?
+            let tip = world_tip(w, "main")?
+            push_world(w, "main")?
+            switch_world(mut w, "feature", .Some(tip))?
+            let _stray = stray_commit(mut w, DOCS_README)?
+            note_in(mut w, "two", "Noted on the branch")?
+            save_world(mut w, "a note", [])?
+        },
+        "rebased onto main" => {
+            switch_world(mut w, "main", .None)?
+            write_in(mut w, "config/prod.json", "{\"moved\":true}\n")
+            save_world(mut w, "upstream", [])?
+            let tip = world_tip(w, "main")?
+            switch_world(mut w, "feature", .Some(tip))?
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.base = .Some(start.commit.clone())
+            keep_record(mut w, record)?
+            save_world(mut w, "start one", [])?
+            write_in(mut w, done.0, done.1)
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+        },
+        "clean merge" | "merge with more" | "merge of three" | "merge on an old git" | "pushed by others" => {
+            let _one = work_on(mut w, "one", WorldContract {}, [done])?
+            if name == "pushed by others" { push_world(w, "feature")? }
+            switch_world(mut w, "main", .None)?
+            write_in(mut w, "config/prod.json", "{\"moved\":true}\n")
+            write_in(mut w, "docs/upstream.md", "upstream\n")
+            let upstream = commit_world(mut w, "upstream", [])?
+            let theirs = world_tip(w, "main")?
+            if name == "pushed by others" { push_world(w, "main")? }
+            let merged: Vec<str> = [upstream]
+            if name == "merge of three" {
+                switch_world(mut w, "side", .Some(start.clone()))?
+                write_in(mut w, "docs/side.md", "side\n")
+                merged.push(commit_world(mut w, "side", [])?)
+            }
+            switch_world(mut w, "feature", .None)?
+            merge_files(mut w, start, theirs)
+            if name == "merge of three" { write_in(mut w, "docs/side.md", "side\n") }
+            if name == "merge with more" {
+                write_in(mut w, "docs/evil.md", "added by the merge\n")
+                write_in(mut w, "src/evil.txt", "added by the merge\n")
+                write_in(mut w, "docs/upstream.md", "changed by the merge\n")
+            }
+            save_world(mut w, "merge main", merged)?
+        },
+        "rules in the unpushed commits" => {
+            write_in(mut w, CONFIG_PATH, REQUIRE_TASK)
+            save_world(mut w, "stricter", [])?
+            let _stray = stray_commit(mut w, DOCS_README)?
+        },
+        "contract changed at the head" | "contract that nobody can read" => {
+            let _one = work_on(mut w, "one", WorldContract { scope: ["src/**", DOCS_SCOPE] }, [done, docs_done])?
+            write_in(mut w, contract_file("one")?, if name == "contract changed at the head" { world_contract_text(WorldContract { scope: ["**"] }) } else { "no contract\n" })
+            write_in(mut w, "other/stray.txt", "stray\n")
+            save_world(mut w, "change the contract", [])?
+        },
+        "two tasks for one path" => {
+            plan_in(mut w, "two", WorldContract { title: "Another", scope: ["src/**", DOCS_SCOPE], run: "test -d src" })?
+            start_in(mut w, "two")?
+            save_world(mut w, "start two", [])?
+            let _one = work_on(mut w, "one", WorldContract {}, [done, docs_done])?
+        },
+        "design of the pack" => {
+            plan_in(mut w, "one", WorldContract { pack: "sdlc" })?
+            start_in(mut w, "one")?
+            write_in(mut w, design_of("one"), traced_design())
+            write_in(mut w, design_of("two"), traced_design())
+            save_world(mut w, "design one", [])?
+        },
+        "finished on two sides" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            let started = world_tip(w, "feature")?
+            switch_world(mut w, "side", .Some(started))?
+            write_in(mut w, "src/side.txt", "side\n")
+            finish_in(mut w, "one")?
+            let side = commit_world(mut w, "finish one here", [])?
+            switch_world(mut w, "feature", .None)?
+            write_in(mut w, done.0, done.1)
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one there", [])?
+            write_in(mut w, "src/side.txt", "side\n")
+            save_world(mut w, "merge side", [side])?
+            write_in(mut w, "src/after.txt", "after\n")
+            save_world(mut w, "after both", [])?
+        },
+        "finished again" | "stray after a finish elsewhere" => {
+            let _one = work_on(mut w, "one", WorldContract {}, [done])?
+            let record = world_record(w, "one")?
+            record.status = .Active
+            if name == "finished again" {
+                keep_record(mut w, record)?
+                write_in(mut w, "src/again.txt", "again\n")
+                save_world(mut w, "open one again", [])?
+                record.status = .Done
+                keep_record(mut w, record)?
+                write_in(mut w, "src/more.txt", "more\n")
+                save_world(mut w, "finish one again", [])?
+            } else {
+                let _two = work_on(mut w, "two", docs_contract(), [docs_done])?
+                let _stray = stray_commit(mut w, "src/late.txt")?
+            }
+        },
+        "base that nobody has" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.base = .Some(repeated("f", 40))
+            keep_record(mut w, record)?
+            write_in(mut w, done.0, done.1)
+            save_world(mut w, "start one", [])?
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+        },
+        "deleted task" => {
+            let _one = work_on(mut w, "one", WorldContract {}, [done])?
+            drop_in(mut w, "one")?
+            save_world(mut w, "delete one", [])?
+        },
+        "draft that covers nothing" => {
+            plan_in(mut w, "one", WorldContract {})?
+            let _stray = stray_commit(mut w, "src/early.txt")?
+        },
+        "submodule that git ignores" => {
+            write_in(mut w, ".gitmodules", "[submodule \"vendor/lib\"]\n\tpath = vendor/lib\n\turl = ./lib\n\tignore = all\n")
+            write_in(mut w, "vendor/lib", "$SUBMODULE_AT${repeated("1", 40)}")
+            save_world(mut w, "add a submodule", [])?
+            let _one = work_on(mut w, "one", WorldContract {}, [done])?
+            write_in(mut w, "vendor/lib", "$SUBMODULE_AT${repeated("2", 40)}")
+            save_world(mut w, "move the submodule", [])?
+            switch_world(mut w, "main", .None)?
+            write_in(mut w, "docs/upstream.md", "upstream\n")
+            let upstream = commit_world(mut w, "upstream", [])?
+            let theirs = world_tip(w, "main")?
+            switch_world(mut w, "feature", .None)?
+            merge_files(mut w, start, theirs)
+            write_in(mut w, "vendor/lib", "$SUBMODULE_AT${repeated("3", 40)}")
+            save_world(mut w, "merge main and move the submodule", [upstream])?
+        },
+        "task erased with a strange name" => {
+            write_in(mut w, ".ari/tasks/\u{1}.json", "{}\n")
+            save_world(mut w, "plant a name", [])?
+            let _one = work_on(mut w, "one", WorldContract { lock: ["config/**"] }, [done])?
+            drop_in(mut w, "one")?
+            let _gone = w.files.remove(".ari/tasks/\u{1}.json")
+            write_in(mut w, "config/prod.json", "{\"tampered\":true}\n")
+            save_world(mut w, "erase one", [])?
+        },
+        "record without a contract" => {
+            let _one = work_on(mut w, "one", WorldContract {}, [done])?
+            let _gone = w.files.remove(contract_file("one")?)
+            save_world(mut w, "lose the contract", [])?
+        },
+        _ => fail plain_fault("No story $name"),
+    }
+    check_out_world(w)?
+    [.Base("main"), .Base(start.commit.clone()), .All, .Local]
+}
+
+/// A `git` in `dir` that says it is older than the one that can show what a merge resolved by hand.
+priv fn old_git(dir: str) needs { std.sys.Env, std.sys.Fs, FileMode } fails { clikit.Fault, std.sys.IoError } {
+    let .Some(real) = absolute_program("git") else { fail plain_fault("git is not on PATH") }
+    let program = std.path.join(dir, "old-git/git")
+    put(program, "#!/bin/sh\nfor argument in \"$$@\"; do last=$$argument; done\n[ \"$$last\" != version ] || { echo 'git version 2.35.1'; exit 0; }\nexec '$real' \"$$@\"\n")?
+    change_mode(program, 0o755)?
+}

@@ -1,0 +1,49 @@
+=== acts
+work runAgent [{"agent":"stand-in","role":"task"},"Do it",{}]
+ConfigNotTrusted Cannot start the agent "stand-in": nobody has trusted the commands in .ari on this machine | A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set ARI_TRUST_CONFIG=1 where the repository is already trusted, such as in CI | 
+work runAgent [{"agent":"stand-in","role":"review"},"Do it",{"held":true}]
+ConfigNotTrusted Cannot start the agent "stand-in": nobody has trusted the commands in .ari on this machine | A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set ARI_TRUST_CONFIG=1 where the repository is already trusted, such as in CI | 
+work runAgent [{"agent":"missing","role":"task"},"Do it",{}]
+ConfigNotTrusted Cannot start the agent "missing": nobody has trusted the commands in .ari on this machine | A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set ARI_TRUST_CONFIG=1 where the repository is already trusted, such as in CI | 
+work runAgent [{"agent":"nobody","role":"task"},"Do it",{}]
+AgentNotConfigured No agent "nobody" is configured | Run 'ari agents add <preset> --name nobody', or add "agents": { "nobody": { "command": ["<binary>", "<non-interactive flag>", "{prompt}"] } } to .ari/config.json | 
+work sh ["ls; ls -A ../.ari 2>/dev/null || echo no state"]
+ok "no state\n"
+work trustConfig []
+ok null
+work runAgent [{"agent":"stand-in","role":"task"},"Do it",{}]
+ok [0,false,"<-p><Do it>\n<dir>/work\nHOME PATH TMPDIR ",false]
+work runAgent [{"agent":"stand-in","role":"review"},"two\nlines",{"held":true}]
+ok [0,false,"<-p><two\nlines>\n<dir>/work\nHOME PATH TMPDIR ",false]
+work runAgent [{"agent":"open","role":"task"},"",{}]
+ok [0,false,"<>\n<dir>/work\nGIT_CEILING_DIRECTORIES GIT_CONFIG_NOSYSTEM HOME PATH TMPDIR ",false]
+work sh ["ls"]
+ok "held\nran\n"
+work runAgent [{"agent":"slow","role":"task"},"x",{}]
+ok [143,true,"begun\n",false]
+work runAgent [{"agent":"slow","role":"task"},"x",{"seconds":0.4}]
+ok [143,true,"begun\n",false]
+work runAgent [{"agent":"patient","role":"task"},"x",{"seconds":0.4}]
+ok [143,true,"begun\n",false]
+work runAgent [{"agent":"parent","role":"task"},"x",{}]
+ok [0,false,"first\nlate\n",false]
+work runAgent [{"agent":"parent","role":"review"},"x",{}]
+ok [0,false,"first\n",false]
+work runAgent [{"agent":"loud","role":"task"},"1048576",{}]
+ok [0,false,"1048576 bytes",false]
+work runAgent [{"agent":"loud","role":"task"},"1048577",{}]
+ok [137,false,"1048576 bytes",true]
+work runAgent [{"agent":"missing","role":"task"},"x",{}]
+AgentStartFailed Agent "missing" could not start: missing-agent | Fix agents.missing.command in .ari/config.json | Executable not found in $PATH: "missing-agent"
+work runAgent [{"agent":"missing","role":"review"},"x",{}]
+AgentStartFailed Agent "missing" could not start: missing-agent | Fix agents.missing.command in .ari/config.json, and keep the directory of its program in an absolute entry of PATH (a review agent ignores the others) | Executable not found in $PATH: "missing-agent"
+work runAgent [{"agent":"stand-in","role":"task"},"x",{"huge":true}]
+PromptTooLarge The prompt for agent "stand-in" is too large to pass as an argument | Shorten the contract or the context pack, or lower knowledge.maxBytes in .ari/config.json | E2BIG: argument list too long, posix_spawn '<dir>/bin/stand-in'
+work sh ["rm ran held; sed 's/\"-p\"/\"-q\"/' .ari/config.json >new; mv new .ari/config.json"]
+ok ""
+work runAgent [{"agent":"stand-in","role":"task"},"Do it",{}]
+ConfigNotTrusted Cannot start the agent "stand-in": the commands in .ari changed since you trusted them | A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set ARI_TRUST_CONFIG=1 where the repository is already trusted, such as in CI | 
+work runAgent [{"agent":"stand-in","role":"task"},"Do it",{"held":true}]
+ConfigNotTrusted Cannot start the agent "stand-in": the commands in .ari changed since you trusted them | A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set ARI_TRUST_CONFIG=1 where the repository is already trusted, such as in CI | 
+work sh ["ls"]
+ok "ready\n"

@@ -1,0 +1,28 @@
+namespace ariadne
+
+/// A row as `ari uninstall --json` gives it. TypeScript adds the action and the file of a manifest behind its other members.
+priv fn uninstall_row_json(row: UninstallRow) -> std.json.Value {
+    let action = clikit.str_json(name_of(UNINSTALL_ACTIONS, row.action))
+    if row.kind is .Manifest {
+        return js_object([
+            ("agent", .Null),
+            ("detail", clikit.opt_json(row.detail)),
+            ("hint", clikit.opt_json(row.hint)),
+            ("kind", clikit.str_json(name_of(UNINSTALL_KINDS, row.kind))),
+            ("reason", clikit.opt_json(row.reason)),
+            ("scope", clikit.str_json(name_of(INSTALL_SCOPES, row.scope))),
+            ("action", action),
+            ("file", clikit.opt_json(row.file)),
+        ])
+    }
+    js_object([
+        ("action", action),
+        ("agent", clikit.opt_json(if row.agent is .Some(agent) { .Some(name_of(HOOK_AGENTS, agent)) } else { .None })),
+        ("detail", clikit.opt_json(row.detail)),
+        ("file", clikit.opt_json(row.file)),
+        ("hint", clikit.opt_json(row.hint)),
+        ("kind", clikit.str_json(name_of(UNINSTALL_KINDS, row.kind))),
+        ("reason", clikit.opt_json(row.reason)),
+        ("scope", clikit.str_json(name_of(INSTALL_SCOPES, row.scope))),
+    ])
+}

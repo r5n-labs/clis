@@ -1,0 +1,243 @@
+namespace ariadne
+
+priv const KNOWLEDGE_PLACE: str = ".ari/knowledge"
+
+/// The project of `memory_fixture` with what the proposal of the tests is for, and this proposal.
+priv struct SleepFixture {
+    files: MemoryFixture
+    proposal: str
+    /// The directory of the locks.
+    locks: str
+}
+
+priv fn sleep_fixture(dir: str) -> SleepFixture needs { Guard, Store } fails { clikit.Fault, std.sys.IoError, std.json.Bad } {
+    let files = memory_fixture(dir)?
+    let root = files.root.clone()
+    remove_file("${files.knowledge}/old.md")?
+    carry_out_steps(root, seed_steps())?
+    let proposal = std.path.join(root, "proposal.json")
+    put(proposal, compact_json(whole_proposal([])))?
+    SleepFixture { files, proposal, locks: "$root/.git/ari/locks" }
+}
+
+/// Carries out `steps` of the query `sleep` in the project `root`.
+priv fn carry_out_steps(root: str, steps: [std.json.Value]) needs { Guard, Store } fails { clikit.Fault, std.json.Bad } {
+    for step in steps {
+        let words = items_of(parse_js(compact_json(step))?)
+        let _ = sleep_act(root, words[0].as_str() ?? "", words[1..].to_vec())?
+    }
+}
+
+/// Everything that ari keeps in the project of `f`, but for the locks.
+priv fn kept_files(f: SleepFixture) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    files_in(f.files.root, [".ari", ".git/ari/journal", ".git/ari/local", ".git/ari/sleep"])?
+}
+
+/// The ways in which this part of ari changes knowledge.
+priv const SLEEP_CHANGES: [str; 5] = ["pass", "pending", "proposal", "undo", "restore"]
+
+priv fn change_knowledge(f: SleepFixture, change: str) needs { Guard, Store } fails { clikit.Fault } {
+    let root = f.files.root
+    match change {
+        "pass" => { let _ = run_sleep_pass(root)? },
+        "pending" => { let _ = sleep_when_pending(root)? },
+        "proposal" => { let _ = apply_proposal(root, f.proposal, false)? },
+        "undo" => { let _ = undo_sleep(root, .None)? },
+        _ => { let _ = restore_knowledge(root, f.files.local, "old-fact")? },
+    }
+}
+
+test "sleep: who waits for a lock changes nothing while it stays held" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = provide { Interrupts.Unheard } { sleep_fixture(dir)? }
+            provide { Interrupts.Unheard } { carry_out_steps(f.files.root, [old_entry("old-fact", "", "Old."), journal_step("take-notes", shell_line("take-notes", FIRST_TIME, "echo 1"))])? }
+            let owner = provide { Interrupts.Unheard } { lock_owner()? }
+            let before = kept_files(f)?
+            let held: [(str, str, str); 3] = [(f.files.sleep_lock.clone(), "the sleep ledger", ""), ("${f.locks}/knowledge.ids.lock", "the knowledge entry ids", "proposal"), ("${f.files.local}/locks/local.lock", "the local knowledge", "proposal")]
+            for (lock, what, only) in held {
+                put(lock, owner)?
+                for change in SLEEP_CHANGES {
+                    if !only.is_empty() && change != only { continue }
+                    provide { std.sys.Clock.Test } { provide { Interrupts.OnlyLocks } { assert refused(try change_knowledge(f, change)).message == "Another ari process is still changing $what" } }
+                }
+                remove_file(lock)?
+            }
+            std.sys.Fs.remove_tree(f.files.local) ?? ()
+            assert kept_files(f)? == before
+        }
+    }
+}
+
+test "sleep: files are read under the lock, so what another process did meanwhile counts" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = provide { Interrupts.Unheard } { sleep_fixture(dir)? }
+            let owner = provide { Interrupts.Unheard } { lock_owner()? }
+            let root = f.files.root
+            let changed = "$dir/changed.md"
+            put_entry(f.files, archived_entry(KnowledgeEntry { id: "port", kind: .Fact, created: ENTRY_DATE, text: "The database listens on port 5432." }, .None))?
+            let next: [(str, str, KnowledgeEntry); 4] = [
+                ("restore", "port", archived_entry(KnowledgeEntry { id: "port", kind: .Fact, created: ENTRY_DATE, text: "The database listens on port 6543." }, .None)), ("proposal", "fact-c", archived_entry(KnowledgeEntry { id: "fact-c", kind: .Fact, created: ENTRY_DATE, text: "Stale fact." }, .None)),
+                ("pass", "copy", KnowledgeEntry { id: "copy", kind: .Fact, created: "2026-01-02", text: "stale FACT." }), ("undo", "copy", KnowledgeEntry { id: "copy", kind: .Fact, created: "2026-01-02", text: "An edit made meanwhile." }),
+            ]
+            for (change, id, entry) in next {
+                put(f.files.sleep_lock, owner)?
+                put(changed, serialise_entry(entry))?
+                provide { Interrupts.Beside(Meanwhile { lock: f.files.sleep_lock.clone(), from: changed.clone(), to: "${f.files.knowledge}/$id.md" }) } {
+                    match change {
+                        "restore" => { assert restore_knowledge(root, f.files.local, "port")?.text == "The database listens on port 6543." },
+                        "proposal" => {
+                            assert refused(try apply_proposal(root, f.proposal, false)).message.contains("archive[0] names the archived entry \"fact-c\"")
+                            put_entry(f.files, KnowledgeEntry { id: "fact-c", kind: .Fact, created: ENTRY_DATE, text: "Stale fact." })?
+                        },
+                        "pass" => { assert run_sleep_pass(root)?.archived.len() == 1 },
+                        _ => { assert refused(try undo_sleep(root, .None)).message.contains("  - .ari/knowledge/copy.md changed after sleep archived it") },
+                    }
+                }
+                assert !exists_at(changed)
+            }
+            assert parse_entry("port", entry_text(f.files, "port")?)?.status is .Active
+            assert entry_text(f.files, "copy")?.contains("An edit made meanwhile.") && names_in(f.files.ledger)?.len() == 1
+        }
+    }
+}
+
+test "sleep: a proposal that stops half way is taken back by an undo, and can be carried out again" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = provide { Interrupts.Unheard } { sleep_fixture(dir)? }
+            let root = f.files.root
+            let (before, knowledge, record) = (files_in(root, [".ari"])?, files_in(root, [KNOWLEDGE_PLACE])?, read_task_record(root, "take-notes")?)
+            let lock = "${f.locks}/take-notes.lock"
+            put(lock, provide { Interrupts.Unheard } { lock_owner()? })?
+            let stopped = provide { std.sys.Clock.Test } { provide { Interrupts.OnlyLocks } { refused(try apply_proposal(root, f.proposal, false)) } }
+            remove_file(lock)?
+            provide { Interrupts.Unheard } {
+                let ledgers = names_in(f.files.ledger)?
+                assert ledgers.len() == 1
+                let id = base_name(ledgers[0], ENTRY_EXTENSION)
+                assert stopped.tag == SLEEP_INTERRUPTED && stopped.message == "Sleep ledger entry $id stopped half way: Another ari process is still changing task \"take-notes\""
+                assert stopped.hint == "Run 'ari memory --sleep --undo $id' to reverse what it changed, then run the command again"
+                let expected = preview_undo(root, .None)?
+                assert expected.undo.undoes == id && expected.undo.unpromoted.is_empty() && expected.undo.restored.len() == 3 && expected.undo.removed.len() == 2
+                assert undo_sleep(root, .None)?.undo == expected.undo && files_in(root, [".ari"])? == before
+                assert apply_proposal(root, f.proposal, false)?.created.len() == 2
+                close_place("$root/.ari/tasks", "555")?
+                let kept = refused(try undo_sleep(root, .None))
+                close_place("$root/.ari/tasks", "755")?
+                assert kept.message.starts_with("EACCES: permission denied, ") && names_in(f.files.ledger)?.len() == 3
+                assert undo_sleep(root, .None)?.undo.unpromoted.len() == 1 && files_in(root, [KNOWLEDGE_PLACE])? == knowledge
+                assert read_task_record(root, "take-notes")? == record
+            }
+        }
+    }
+}
+
+test "sleep: a pass that stops half way offers an undo only for what an undo can take back" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = sleep_fixture(dir)?
+            let root = f.files.root
+            let journals = "$root/.git/ari/journal"
+            carry_out_steps(root, [journal_step("take-notes", shell_line("take-notes", FIRST_TIME, "echo 1"))])?
+            close_place(journals, "555")?
+            let stopped = refused(try run_sleep_pass(root))
+            close_place(journals, "755")?
+            let first = base_name(names_in(f.files.ledger)?[0], ENTRY_EXTENSION)
+            assert stopped.tag == SLEEP_INTERRUPTED && stopped.message.starts_with("Sleep ledger entry $first stopped half way: EACCES: permission denied, ") && stopped.hint == RERUN_HINT
+            let counted = read_task_record(root, "take-notes")?.journal_stats
+            let report = run_sleep_pass(root)?
+            assert report.pruned == [PrunedJournal { task: "take-notes", events: 1 }] && read_task_record(root, "take-notes")?.journal_stats == counted
+            assert !exists_at("$journals/take-notes.jsonl")
+            put_entry(f.files, KnowledgeEntry { id: "copy", kind: .Fact, created: "2026-01-02", text: "stale FACT." })?
+            let before = kept_files(f)?
+            close_place(f.files.knowledge, "555")?
+            let broken = refused(try run_sleep_pass(root))
+            close_place(f.files.knowledge, "755")?
+            let ledgers = names_in(f.files.ledger)?
+            assert ledgers.len() == 3 && broken.hint.starts_with("Run 'ari memory --sleep --undo ") && broken.tag == SLEEP_INTERRUPTED
+            remove_file("${f.files.ledger}/${ledgers[2]}")?
+            assert kept_files(f)? == before
+        }
+    }
+}
+
+test "sleep: a file that may not be read stops an undo and a pass before they change anything" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = sleep_fixture(dir)?
+            let root = f.files.root
+            let _ = apply_proposal(root, f.proposal, false)?
+            let before = kept_files(f)?
+            for place in [f.files.knowledge.clone(), f.files.ledger.clone(), "${f.files.knowledge}/fact-a.md", "${f.files.ledger}/${names_in(f.files.ledger)?[0]}"] {
+                close_place(place, "000")?
+                assert refused(try undo_sleep(root, .None)).message.contains("EACCES: permission denied, ")
+                assert refused(try preview_undo(root, .None)).message.contains("EACCES: permission denied, ")
+                if place.contains("/knowledge") { assert refused(try run_sleep_pass(root)).message.starts_with("EACCES: permission denied, ") }
+                close_place(place, if place.ends_with(".md") || place.ends_with(ENTRY_EXTENSION) { "644" } else { "755" })?
+            }
+            assert names_in(f.files.ledger)?.len() == 1
+            for name in names_in(f.files.ledger)? { close_place("${f.files.ledger}/$name", "600")? }
+            close_place(f.files.ledger, "700")?
+            assert kept_files(f)? == before
+        }
+    }
+}
+
+test "sleep: a proposal is refused when the guard cannot tell what may be committed" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = guarded_project(dir)?
+        provide { std.sys.Env.Fixed(guarded_env(dir)?) } {
+            carry_out_steps(root, seed_steps())?
+            carry_out_steps(root, [plain_entry("new", .Fact, "Harmless.")])?
+            let proposal = "$root/proposal.json"
+            put(proposal, compact_json(whole_proposal([])))?
+            let before = watched_files(root)?
+            assert preview_proposal(root, proposal, false)?.changes.len() == 5
+            for how in ["rev-parse 1", "rev-parse kill", "ls-tree 1", "ls-tree kill", "cat-file 1", "cat-file half", "cat-file kill"] {
+                put(std.path.join(dir, "fail"), "$how\n")?
+                for refusal in [refused(try apply_proposal(root, proposal, false)), refused(try preview_proposal(root, proposal, false))] { assert refusal.tag == ERROR_TAG && refusal.message.contains("git ") }
+            }
+            put(std.path.join(dir, "fail"), "nothing-of-git 0\n")?
+            put(proposal, compact_json(proposal_of([merge_member(["fact-a"], "fact", LEDGER_COPY)])))?
+            assert refused(try apply_proposal(root, proposal, true)).message.contains("merges[0].entry repeats the local entry ")
+            close_place("$root/.git/ari/local/knowledge/0123456789ab.md", "000")?
+            assert refused(try apply_proposal(root, proposal, true)).message.starts_with("EACCES: permission denied, ")
+            close_place("$root/.git/ari/local/knowledge/0123456789ab.md", "644")?
+            assert watched_files(root)? == before
+            put(proposal, compact_json(whole_proposal([])))?
+            assert apply_proposal(root, proposal, false)?.created.len() == 2
+        }
+    }
+}
+
+test "sleep: a kept file that is no base64 is refused, where TypeScript would write other bytes" {
+    provide { std.sys.Host } {
+        let work = "{\"version\":1,\"id\":\"i\",\"at\":\"x\",\"kind\":\"pass\",\"forced\":false,\"reason\":null,\"proposal\":null,\"pruned\":[],\"archived\":[{\"id\":\"a\",\"reason\":\"decay\",\"supersededBy\":null,\"original\":{\"sha256\":\"$HASH_SAMPLE\",\"encoding\":\"base64\",\"content\":\"CONTENT\"},\"sha256\":\"$HASH_SAMPLE\"}],\"created\":[],\"promoted\":[]}"
+        for content in ["/w8", "_w8=", "/w 8=", "%", "/w8=="] {
+            let refusal = refused(try parse_ledger_record(parse_js(work.replace("CONTENT", content))?, "the file", "Do this"))
+            assert refusal.message == "Invalid sleep ledger entry the file: archived[0].original.content must be base64" && refusal.hint == "Do this"
+        }
+        let good = parse_ledger_record(parse_js(work.replace("CONTENT", "/w8="))?, "the file", "Do this")?
+        assert good is .Work(entry) && entry.work.archived[0].original.bytes == [255, 15]
+    }
+}

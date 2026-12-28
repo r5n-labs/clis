@@ -1,0 +1,80 @@
+namespace ariadne
+
+priv const SUPPLEMENTARY: u32 = 0x10000
+priv const HIGH_SURROGATE_BASE: u32 = 0xD800
+priv const LOW_SURROGATE_BASE: u32 = 0xDC00
+priv const LOW_SURROGATE_BITS: u32 = 0x3FF
+priv const ASCII_END: u8 = 0x80
+priv const CONTINUATION_MASK: u8 = 0xC0
+priv const FOUR_BYTE_LEAD: u8 = 0xF0
+
+/// The character of `s` that starts at the byte `at`, and how many bytes it takes.
+priv fn char_at(s: str, at: u64) -> (u32, u64) {
+    let d = std.text.decode_char_bounded(s, at, s.len())
+    let width: u64 = if d.len == 0 { 1 } else { d.len }
+    let code: u32 = d.c
+    (code, width)
+}
+
+/// Whether `s` holds nothing but ASCII.
+priv fn is_ascii(s: str) -> bool {
+    for i in 0..s.len() {
+        if s.byte(i) >= ASCII_END { return false }
+    }
+    true
+}
+
+/// The first UTF-16 code unit of the code point `c`.
+priv fn first_code_unit(c: u32) -> u32 {
+    if c < SUPPLEMENTARY { c } else { HIGH_SURROGATE_BASE + ((c - SUPPLEMENTARY) >> 10) }
+}
+
+/// The second UTF-16 code unit of the code point `c`, which has two.
+priv fn second_code_unit(c: u32) -> u32 {
+    LOW_SURROGATE_BASE + (c & LOW_SURROGATE_BITS)
+}
+
+/// The order of `a` and `b` by UTF-16 code units, the order of JavaScript's `<` and `sort()`.
+priv fn utf16_cmp(a: str, b: str) -> std.Ordering {
+    let at: u64 = 0
+    let shared = std.num.min(a.len(), b.len())
+    while at < shared && a.byte(at) == b.byte(at) { at += 1 }
+    if at == shared { return a.len().cmp(b.len()) }
+    let from = a.floor_char_boundary(at)
+    let (x, _) = char_at(a, from)
+    let (y, _) = char_at(b, from)
+    let (first_x, first_y) = (first_code_unit(x), first_code_unit(y))
+    if first_x != first_y { first_x.cmp(first_y) } else { x.cmp(y) }
+}
+
+/// The code units that the byte `b` starts: none inside a character, two for a surrogate pair.
+priv fn units_of_byte(b: u8) -> u64 {
+    if b & CONTINUATION_MASK == ASCII_END { 0 } else if b >= FOUR_BYTE_LEAD { 2 } else { 1 }
+}
+
+/// The length of `text` in UTF-16 code units, `text.length` in JavaScript.
+priv fn utf16_len(text: str) -> u64 {
+    let units: u64 = 0
+    for i in 0..text.len() { units += units_of_byte(text.byte(i)) }
+    units
+}
+
+/// As much of the start of `text` as has at most `limit` UTF-16 code units, whole characters only.
+priv fn utf16_prefix(text: str, limit: u64) -> view str {
+    loop (at: u64 = 0, units: u64 = 0) {
+        if at >= text.len() { break text[0..at] }
+        let next = units + units_of_byte(text.byte(at))
+        if next > limit { break text[0..at] }
+        continue(at + 1, next)
+    }
+}
+
+/// As much of the end of `text` as has at most `limit` UTF-16 code units, whole characters only.
+priv fn utf16_suffix(text: str, limit: u64) -> view str {
+    loop (at: u64 = text.len(), start: u64 = text.len(), units: u64 = 0) {
+        if at == 0 { break text[start..] }
+        let own = units_of_byte(text.byte(at - 1))
+        if units + own > limit { break text[start..] }
+        continue(at - 1, if own == 0 { start } else { at - 1 }, units + own)
+    }
+}

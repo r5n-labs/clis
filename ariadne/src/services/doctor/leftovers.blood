@@ -1,0 +1,79 @@
+namespace ariadne
+
+priv const LEFTOVERS_CHECK: str = "temporary files"
+/// How old a directory is that no run of ari can still use.
+priv const LEFTOVER_AGE_NS: i64 = 3_600_000_000_000
+/// The directory in which git keeps the worktrees of a repository, and the file in which each names its place.
+priv const WORKTREES_ENTRY: str = "worktrees"
+priv const WORKTREE_PLACE_FILE: str = "gitdir"
+
+@derive(Copy, std.Eq, std.Show)
+priv enum LeftoverKind { BaseWorktree, TemporaryIndex }
+
+priv const LEFTOVER_KINDS: [(str, LeftoverKind); 2] = [("base worktree", .BaseWorktree), ("temporary index", .TemporaryIndex)]
+
+/// A directory that an interrupted run of ari left among the temporary files.
+@derive(std.Eq, std.Show)
+priv struct Leftover {
+    path: str
+    kind: LeftoverKind
+    age_ns: i64
+}
+
+/// `checkLeftovers`: what interrupted runs left behind for the repository `root`. A person removes it, never ari.
+priv fn check_leftovers(root: str) -> DoctorCheck needs { Programs } fails { clikit.Fault } {
+    let found = leftovers_of(root)?
+    if found.is_empty() { return doctor_pass(LEFTOVERS_CHECK, "no leftover ari-base-* or ari-index-* directory older than one hour") }
+    let names: Vec<str> = []
+    let commands: Vec<str> = []
+    for one in found {
+        names.push("${one.path} (${name_of(LEFTOVER_KINDS, one.kind)}, ${counted(one.age_ns.to_u64() / LEFTOVER_AGE_NS.to_u64(), "hour")} old)")
+        commands.push(leftover_removal(one)?)
+    }
+    if found.any({ one => one.kind == .BaseWorktree }) { commands.push("git worktree prune") }
+    doctor_warn(LEFTOVERS_CHECK, "${found.len()} directory(ies) left behind by an interrupted run: ${std.text.join(names, "; ")}", std.text.join(commands, " && "))
+}
+
+/// `removalCommand`: git removes a worktree that still names its repository; the copy of a review does not.
+priv fn leftover_removal(leftover: Leftover) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let linked = leftover.kind == .BaseWorktree && entry_at(join_path(leftover.path, GIT_ENTRY))? is .Some(s) && s.kind is .File
+    if linked { "git worktree remove --force ${shell_quoted(leftover.path)}" } else { "rm -r ${shell_quoted(leftover.path)}" }
+}
+
+/// `findLeftovers`: an index names the repository it is for, and a worktree counts when git knows it as one of
+/// `root`.
+priv fn leftovers_of(root: str) -> Vec<Leftover> needs { Programs } fails { clikit.Fault } {
+    let own_index = index_directory_prefix(root)
+    let registered = worktree_places(root)?
+    let directory = temporary_root()
+    let names: Vec<str> = names_in(directory) ?? []
+    let now = std.sys.Clock.wall()
+    let out: Vec<Leftover> = []
+    for name in names {
+        if !name.starts_with(BASE_WORKTREE_PREFIX) && !name.starts_with(own_index) { continue }
+        let path = join_path(directory, name)
+        let standing: Option<std.sys.Stat> = target_at(path) ?? .None
+        let .Some(s) = standing else { continue }
+        let age_ns = now.ns - s.modified.ns
+        if !(s.kind is .Dir) || age_ns < LEFTOVER_AGE_NS { continue }
+        let kind: LeftoverKind = if name.starts_with(own_index) { .TemporaryIndex } else { .BaseWorktree }
+        if kind == .BaseWorktree && !registered.contains(real_or_given(path)) { continue }
+        out.push(Leftover { path, kind, age_ns })
+    }
+    out
+}
+
+/// `registeredWorktrees`: where the worktrees of `root` stand. A repository without any has none, but an
+/// interrupted git is no answer.
+priv fn worktree_places(root: str) -> Set<str> needs { Programs } fails { clikit.Fault } {
+    let out: Set<str> = Set.new()
+    let admin = git_path(root, WORKTREES_ENTRY) catch { f => if is_interruption(f) { fail f } else { return out } }
+    let place = real_or_given(admin)
+    let names: Vec<str> = names_in(place) ?? []
+    for name in names {
+        let own = join_path(place, name)
+        let .Ok(link) = try read_file(join_path(own, WORKTREE_PLACE_FILE)) else { continue }
+        out.insert(real_or_given(dir_name(resolve_path(own, js_trimmed(link)))))
+    }
+    out
+}

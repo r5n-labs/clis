@@ -1,0 +1,112 @@
+namespace ariadne
+
+priv const RECORDED_MEMBERS: u64 = 160
+priv const LIVE_MEMBERS: u64 = 20_000
+
+/// Objects as a person may have written them, each with the member and the text that it gets.
+priv const MEMBER_CASES: [(str, str, str); 22] = [
+    ("{}", "updates", "off"),
+    ("{}\n", "updates", "off"),
+    ("{ }", "updates", "off"),
+    ("{\n}\n", "updates", "off"),
+    ("  {\n  }", "updates", "off"),
+    ("\r\n{\r\n}\r\n", "updates", "off"),
+    ("{\n    \n}", "updates", "off"),
+    ("{\"updates\":\"on\"}", "updates", "off"),
+    ("{\"updates\":\"off\"} \n", "updates", "off"),
+    ("{\"updates\":{\"a\":[1,\n2]},\"b\":1.0}", "updates", "on"),
+    ("{\"a\":1}", "updates", "off"),
+    ("{\"a\": 1}", "updates", "off"),
+    ("{ \"a\":1 }", "updates", "off"),
+    ("{\"a\":1,\"b\": 2}", "updates", "off"),
+    ("{\n  \"a\": 1\n}\n", "updates", "off"),
+    ("{\n\t\"a\":1,\n\n\t\"b\"  :  2\n}\n", "updates", "off"),
+    ("{\"updates\":\"on\",\"updates\":\"off\"}", "updates", "off"),
+    ("{\"updates\":\"off\",\"a\":1,\"updates\":\"on\"}", "updates", "off"),
+    ("{\"a\":1, \"a\":2,\"b\":3}", "updates", "off"),
+    ("{\"\\u0075pdates\":\"on\",\"10\":1,\"9\":2}", "updates", "off"),
+    ("{\"a:b\" : \"c: d\"}", "updates", "é\"\\\n"),
+    ("{\"a\":1}", "é \"q\"", ""),
+]
+
+priv const MEMBER_VALUES: [str; 6] = [
+    "{\"updates\":\"on\",\"seen\":[1,{\"a\":\"b\"}],\"last\":{\"at\":\"x\",\"of\":{}}}",
+    "{\"a\":1}",
+    "{}",
+    "{\"10\":\"ten\",\"9\":[],\"updates\":{\"z\":1}}",
+    "{\"a\":{\"updates\":\"on\"},\"b\":null}",
+    "{\"updates\":\"off\"}",
+]
+
+priv fn member_line(text: str, key: str, value: str) -> str {
+    match (try with_text_member(text, key, value)) {
+        .Ok(made) => "ok ${js_string(made)}",
+        .Err(_) => "refused",
+    }
+}
+
+/// `count` objects without comments, each with the name of a member and a text for it.
+priv fn thrown_members(seed: u64, count: u64) -> Vec<(str, str, str)> fails { std.json.Bad } {
+    let g = std.rand.seeded(seed)
+    let out: Vec<(str, str, str)> = []
+    while out.len() < count {
+        let v = mangled(mut g, parse_js(MEMBER_VALUES[g.below(MEMBER_VALUES.len)])?, EDIT_POOL, EDIT_NAMES)?
+        if !(v is .Object { .. }) { continue }
+        let text = untidy(mut g, v, INDENTS[g.below(INDENTS.len)], ["\n", "\r\n"][g.below(2)], 0, 0)
+        if g.below(6) == 0 && text.len() > 2 { text = text.replace("\"a\"", "\"updates\"") }
+        let around = ["", "\n", "  ", "\n\t"]
+        out.push(("${around[g.below(4)]}$text${around[g.below(4)]}", ["updates", "a", "new"][g.below(3)].clone(), ["on", "off", ""][g.below(3)].clone()))
+    }
+    out
+}
+
+priv fn member_cases_json(cases: [(str, str, str)]) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for (text, key, value) in cases { out.push(texts_json([text.clone(), key.clone(), value.clone()])) }
+    out
+}
+
+priv fn member_lines(cases: [(str, str, str)]) -> Vec<str> {
+    let out: Vec<str> = []
+    for (text, key, value) in cases { out.push(member_line(text, key, value)) }
+    out
+}
+
+test "update: one member of a JSON file changes, and every other byte stays as TypeScript leaves it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-members")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("text-members")?
+        compare_lines(mut r, t.path(), "cases", "text-members", member_cases_json(MEMBER_CASES), member_lines(MEMBER_CASES))?
+        let made = thrown_members(171, RECORDED_MEMBERS)?
+        let asked = member_cases_json(made)
+        assert_same_digests(mut r, "thrown", "text-members", t.path(), list_json(member_cases_json(made)), asked.map({ one => compact_json(one) }), member_lines(made))?
+        let more = thrown_members(172, live_rounds(LIVE_MEMBERS))?
+        compare_lines(mut r, t.path(), LIVE_TITLE, "text-members", member_cases_json(more), member_lines(more))?
+        close_recording(r)?
+    }
+}
+
+priv fn dropped_lines(cases: [(str, str, str)]) -> Vec<str> {
+    let out: Vec<str> = []
+    for (text, key, _) in cases {
+        let made = try without_text_member(text, key)
+        out.push(if made is .Ok(left) { "ok ${js_string(left)}" } else { "refused" })
+    }
+    out
+}
+
+test "uninstall: one member of a JSON file goes, and every other byte stays as TypeScript leaves it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-dropped")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("dropped-members")?
+        compare_lines(mut r, t.path(), "cases", "dropped-members", member_cases_json(MEMBER_CASES), dropped_lines(MEMBER_CASES))?
+        let made = thrown_members(173, RECORDED_MEMBERS)?
+        let asked = member_cases_json(made)
+        assert_same_digests(mut r, "thrown", "dropped-members", t.path(), list_json(member_cases_json(made)), asked.map({ one => compact_json(one) }), dropped_lines(made))?
+        let more = thrown_members(174, live_rounds(LIVE_MEMBERS))?
+        compare_lines(mut r, t.path(), LIVE_TITLE, "dropped-members", member_cases_json(more), dropped_lines(more))?
+        close_recording(r)?
+    }
+}

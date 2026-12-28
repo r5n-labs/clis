@@ -1,0 +1,119 @@
+namespace ariadne
+
+/// Command lines that both programs answer whole, one after the other in a repository of its own for each. Scripts
+/// and agents rely on them.
+priv const GROUP_CALLS: [str; 40] = [
+    "agents", "-- agents", "-- agents ad", "agents --help", "agents -h", "agents --help --json", "--json agents --help", "help agents", "help agents --json", "help agents add", "help agents ad", "help agents --all add", "agents add --help", "agents --help add",
+    "agents list --help --json", "agents ad claude", "agents ad --json", "agents lst", "agents zzz", "agents zzz --help", "agents help", "agents --model opus add claude", "agents --mdel list", "agents --json", "agents -- list", "agents -x",
+    "agents --all", "agents add", "agents add claude more", "agents add claude --modl opus", "agents --json list", "agents add claude", "agents add codex --name codex-review --role review --model gpt-5.5 --json", "agents list", "agents -j list",
+    "agents add claude --role admin", "agents remove", "agents remove codex-review", "agents remove codex-review --json", "agents list --json",
+]
+/// Words behind `ari agents` of every kind that the search for the command below it tells apart.
+priv const GROUP_WORDS: [str; 48] = [
+    "list", "add", "remove", "list", "add", "remove", "lis", "ad", "remov", "agents", "help", "", "-", "--", "--json", "-j", "--no-json", "--json=true", "--json=false", "--json=maybe", "--help", "-h", "--no-help", "--help=false", "-hj",
+    "-jh", "-h=true", "-jx", "--helpx", "--jsn", "--model", "--model=opus", "--model=", "--no-model", "--name", "--name=x", "--role", "--role=both", "claude", "more", "--all", "--no-all", "--version", "-i", "add claude", "agents list", "-x",
+    "--x=1",
+]
+/// What can stand before `agents`. `--` is left out, since the two differ there when an option comes twice; see
+/// docs/changes-from-ts.md.
+priv const WORDS_BEFORE: [str; 11] = ["help", "help", "help", "--json", "-j", "--no-json", "--help", "-h", "--help=false", "-v", "-hj"]
+priv const GROUP_LINES: u64 = 500
+priv const MORE_GROUP_LINES: u64 = 5_000
+
+priv fn thrown_group_lines(seed: u64, count: u64) -> Vec<Vec<str>> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<Vec<str>> = []
+    for _ in 0..count {
+        let words: Vec<str> = []
+        if g.below(3) == 0 { words.push(thrown_piece(mut g, WORDS_BEFORE)) }
+        words.push(if g.below(30) == 0 { "agents list" } else { "agents" })
+        for _ in 0..g.below(6) { words.push(thrown_piece(mut g, GROUP_WORDS)) }
+        out.push(words)
+    }
+    out
+}
+
+/// What a page of the help is about, as the query `cli-groups` writes it.
+priv fn told_page(page: str) -> str fails { std.json.Bad } {
+    let text = clikit.strip_vt(page)
+    if !text.starts_with("{") { return "text of ${text.split("\n")[0].replace(VERSION, "0")}" }
+    let doc = parse_js(text)?
+    let about: str = text_member(doc, "path") ?? text_member(doc, "name") ?? ""
+    "document of $about${if member_of(doc, "exitCodes").is_some() { " and its commands" } else { "" }}"
+}
+
+/// What `args` ask of a program that has `ari agents` only, as the query `cli-groups` writes it.
+priv fn told_group_line(args: [str]) -> str fails { std.json.Bad } {
+    let commands: Vec<clikit.CommandDoc> = [agents_command()]
+    commands.append_move(agents_commands())
+    let told: str = match (try read_request(args, commands)) {
+        .Ok(.Say { text, .. }) => "exit 0 ${told_page(text)?}",
+        .Ok(.Overview { all, json }) => "exit 0 ${told_page(root_page(commands, [], all, json))?}",
+        .Ok(.Menu { .. }) => "exit 0 the menu",
+        .Ok(.Run(name, call)) => "runs ${compact_json(js_object([("args", copied(call.options)), ("command", clikit.str_json(name)), ("json", .Bool(call.json)), ("operands", texts_json(call.operands))]))}",
+        .Err(f) => told_known_refusal(args, f),
+    }
+    "${compact_json(texts_json(args))} $told"
+}
+
+priv fn told_group_lines(lines: [Vec<str>]) -> str fails { std.json.Bad } {
+    let out: Vec<str> = []
+    for words in lines { out.push(told_group_line(words)?) }
+    std.text.join(out, "\n")
+}
+
+test "cli: a command below another is found, refused and described as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-groups")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("cli-groups")?
+        let lines = thrown_group_lines(1, GROUP_LINES)
+        assert_same("thrown", answer(mut r, "thrown", t.path(), "cli-groups", [given_json(t.path(), js_list(lines.map({ words => texts_json(words) })))?])?, told_group_lines(lines)?)
+        if is_live(r) {
+            let more = thrown_group_lines(2, live_rounds(MORE_GROUP_LINES))
+            assert_same("more", reference_text(r, t.path(), "cli-groups", [given_json(t.path(), js_list(more.map({ words => texts_json(words) })))?])?, told_group_lines(more)?)
+        }
+        close_recording(r)?
+    }
+}
+
+/// What the program prints for `words` in the repository `root`, which is its home too, as the query `cli` writes
+/// it.
+priv fn transcript_at_home(root: str, words: [str]) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    program_at_home(released_program(words)?, root, words)?
+}
+
+/// `transcript_at_home` for `program`, which the caller has asked for.
+priv fn program_at_home(program: str, root: str, words: [str]) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let cmd = std.sys.command(program)
+    for word in words { cmd.args.push(word.clone()) }
+    cmd.cwd = root.clone()
+    cmd.env = .Some(["HOME=$root", "PATH=${std.sys.Env.var("PATH") ?? ""}", "TMPDIR=$root", "GIT_CONFIG_NOSYSTEM=1", "GIT_CEILING_DIRECTORIES=$root"])
+    let ran = std.sys.Process.run_status(cmd) catch { std.sys.IoError { kind, .. } => fail plain_fault("Could not run ari: ${kind.message()}") }
+    "exit ${exit_code(ran.status)}\n${ran.stdout}--- stderr\n${ran.stderr}".replace(VERSION, "<version>")
+}
+
+/// The member of `commands` in the document of `ari --help --json` that describes `name`.
+priv fn command_in_document(transcript: str, name: str) -> str fails { std.json.Bad } {
+    let text: str = transcript.split("--- stderr\n")[0].clone()
+    let doc = parse_js(text["exit 0\n".len()..].clone())?
+    for one in items_of(member_of(doc, "commands") ?? std.json.Value.Null) { if (text_member(one, "name") ?? "") == name { return clikit.pretty(copied(one)) } }
+    "no command $name"
+}
+
+test "cli: ari agents answers its help, its mistakes and its commands as the TypeScript program does" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-groups")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("cli-agents")?
+        let (theirs, mine) = (std.path.join(t.path(), "typescript"), std.path.join(t.path(), "blood"))
+        for root in [theirs.clone(), mine.clone()] { build_fixture(root, "git init -q; mkdir .ari; echo '{}' >.ari/config.json")? }
+        for call in GROUP_CALLS { assert_same(call, answer(mut r, call, theirs, "cli", call.split(" "))?, transcript_at_home(mine, call.split(" "))?) }
+        if is_live(r) { assert read_file(std.path.join(theirs, CONFIG_FILE))? == read_file(std.path.join(mine, CONFIG_FILE))? }
+        let whole = answer(mut r, "--help --json", theirs, "cli", ["--help", "--json"])?
+        let told = command_in_document(whole, "agents")?
+        assert told.contains("\"path\": \"ari agents remove\"")
+        assert_same("agents in the whole document", told, command_in_document(transcript_at_home(mine, ["--help", "--json"])?, "agents")?)
+        close_recording(r)?
+    }
+}

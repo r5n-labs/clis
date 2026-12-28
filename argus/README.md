@@ -118,7 +118,7 @@ Add `--config <path>` when using an external configuration. `--only <globs>` lim
 - Argus is a native binary for the [platforms above](#install) and needs no Bun. On Windows, Intel Macs and Alpine only 0.7 is left: install `@r5n/argus@0.7`.
 - `argus run` needs `curl` on `PATH`.
 - Commands, options, JSON documents and exit codes stay as they were, and so does everything in `.argus/`: saved answers, snapshots and verdicts keep counting, and 0.7 and this version can use the same directory.
-- Text output is plain: no colours or frames. A failure begins with `error:`, its advice with `hint:`. Scripts that read text should use `--json`.
+- Text output is plain: no frames, and no colours but those of a failure. A failure begins with `error:`, its advice with `hint:`. At a terminal the help breaks its lines between words, `error:` is red and the hint dimmed; a pipe, `--json`, `NO_COLOR` and `TERM=dumb` get no colours. Scripts that read text should use `--json`.
 - `NODE_EXTRA_CA_CERTS` and `NODE_TLS_REJECT_UNAUTHORIZED` have no effect any more; `SSL_CERT_FILE` and `CURL_CA_BUNDLE` name the certificates that count.
 
 [Upgrading](https://github.com/r5n-labs/clis/blob/develop/argus/docs/upgrading.md) goes through the update step by step, and maps each command that 0.7 removed to the one that replaces it. [docs/changes-from-ts.md](https://github.com/r5n-labs/clis/blob/develop/argus/docs/changes-from-ts.md) lists every difference with its reason.

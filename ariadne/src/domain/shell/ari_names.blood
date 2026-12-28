@@ -1,0 +1,121 @@
+namespace ariadne
+
+/// Stands in a pattern for braces that stand for more words than ari lists, and for anything between them.
+priv const ANY_BRACES: u32 = 0xE000
+
+/// A path that may name ari's directory, `AriName` of shell-places.ts: `prefix` stands in front of the
+/// segment that names it, `suffix` is `.ari` and what follows. `loose` says that the segment starts with a
+/// pattern.
+@derive(std.Eq, std.Show)
+priv struct ShellAriName {
+    prefix: str
+    suffix: str
+    loose: bool
+}
+
+/// `ariName`: where `path` first names ari's directory. With `globs` the shell expands the path, so its
+/// last segment may be a pattern that matches `.ari`.
+priv fn shell_ari_name(path: str, globs: bool) -> Option<ShellAriName> {
+    let end = path.len()
+    while end > 0 && path.byte(end - 1) == '/' { end -= 1 }
+    let start: u64 = 0
+    loop {
+        let stop = shell_find(path, start, '/')
+        let segment: str = path[start..stop].clone()
+        let named = ari_in_segment(segment)
+        let top = start == 1 && path.starts_with("/")
+        if named.is_some() || (globs && !top && stop >= end && pattern_names_ari(segment.replace("{", "").replace("}", ""))) {
+            let loose = named is .Some(at) && holds_shell_pattern(segment[..at])
+            return .Some(ShellAriName { prefix: path[..start].clone(), suffix: "$ARI_DIRECTORY${path[stop..]}", loose })
+        }
+        if stop == path.len() { return .None }
+        start = stop + 1
+    }
+}
+
+/// Where `/(?<![\w-])\.ari(?![\w.-])/i` first matches in `segment`.
+priv fn ari_in_segment(segment: str) -> Option<u64> {
+    let at = shell_find(segment, 0, '.')
+    while at + ARI_DIRECTORY.len() <= segment.len() {
+        let end = at + ARI_DIRECTORY.len()
+        let free = (at == 0 || !continues_ari(segment.byte(at - 1))) && (end == segment.len() || !(continues_ari(segment.byte(end)) || segment.byte(end) == '.'))
+        if free && spells_ari(segment, at) { return .Some(at) }
+        at = shell_find(segment, at + 1, '.')
+    }
+    .None
+}
+
+priv fn continues_ari(b: u8) -> bool {
+    is_shell_word_byte(b) || b == '-'
+}
+
+/// Whether the letters of `.ari` stand in `text` behind the dot at `at`, small or capital.
+priv fn spells_ari(text: str, at: u64) -> bool {
+    for i in 1..ARI_DIRECTORY.len() {
+        let (own, letter) = (text.byte(at + i), ARI_DIRECTORY.byte(i))
+        if own != letter && own != letter - ('a' - 'A') { return false }
+    }
+    true
+}
+
+/// `/[*?[]/`: whether the shell reads `text` as a pattern.
+priv fn holds_shell_pattern(text: str) -> bool {
+    text.contains("*") || text.contains("?") || text.contains("[")
+}
+
+/// `globMatchesAri`: whether the pattern `pattern` matches `.ari`.
+priv fn pattern_names_ari(pattern: str) -> bool {
+    pattern.starts_with(".") && holds_shell_pattern(pattern) && may_match(shell_segment_source(pattern, false), "i", ARI_DIRECTORY)
+}
+
+/// The regular expression for `pattern`, a segment of a path with the signs of the shell. The guard of the
+/// home directory, `home`, writes a bracket without its other half as it is, which JavaScript refuses.
+priv fn shell_segment_source(pattern: str, home: bool) -> str {
+    let source = "^"
+    let at: u64 = 0
+    while at < pattern.len() {
+        let (c, width) = char_at(pattern, at)
+        if c == '[' && shell_class_end(pattern, at) is .Some(end) {
+            let body: str = pattern[at + 1..end].clone().replace("\\", "\\\\")
+            if !home { body = body.replace("]", "\\]") }
+            source.push(if body.starts_with("!") { "[^${body[1..]}]" } else { "[$body]" })
+            at = end + 1
+            continue
+        }
+        at += width
+        if home && (c == '[' || c == ']') {
+            source.push_scalar(c)
+            continue
+        }
+        if home && c == ANY_BRACES { c = '*' }
+        match c {
+            '*' => source.push("[^/]*"),
+            '?' => source.push("[^/]"),
+            '.' | '+' | '^' | '$' | '(' | ')' | '|' | '\\' | '{' | '}' | '[' | ']' => {
+                source.push("\\")
+                source.push_scalar(c)
+            },
+            _ => source.push_scalar(c),
+        }
+    }
+    source.push("$$")
+    source
+}
+
+/// Where the class of characters ends that opens at `at`: at the first `]` behind its first character.
+priv fn shell_class_end(pattern: str, at: u64) -> Option<u64> {
+    if at + 1 >= pattern.len() { return .None }
+    let end = shell_find(pattern, at + 1 + char_at(pattern, at + 1).1, ']')
+    if end < pattern.len() { .Some(end) } else { .None }
+}
+
+/// Whether the regular expression `source`, which is made of a word of a command, matches `text`. One that
+/// JavaScript refuses matches nothing. One that ari cannot translate, or a search that gives up, counts as a
+/// match, since the answer decides whether the command is stopped.
+priv fn may_match(source: str, flags: str, text: str) -> bool {
+    let built = try try_js_pattern(source, flags)
+    match built {
+        .Ok(p) => js_test(p, text) ?? true,
+        .Err(e) => e is .Untranslated { .. },
+    }
+}

@@ -1,0 +1,96 @@
+namespace ariadne
+
+priv const RECORDED_HOOKS: u64 = 60
+/// How many more stories a recording compares without keeping them, and how many steps each has.
+priv const LIVE_EVENT_STORIES: u64 = 12
+priv const LIVE_EVENTS: u64 = 60
+
+priv const THROWN_AGENTS: [str; 7] = ["claude", "claude", "claude", "codex", "gemini", "cursor", "copilot"]
+priv const THROWN_EVENTS: [str; 10] = ["before-edit", "before-edit", "before-shell", "before-shell", "after-tool", "after-tool", "stop", "stop", "pre-compact", "session-start"]
+/// Members of a payload, each group about one thing. A relative working directory is no case for a story, because the
+/// two versions run in different places.
+priv const PAYLOAD_PLACES: [str; 14] = [
+    "\"cwd\":\"<root>\"", "\"cwd\":\"<root>\"", "\"cwd\":\"<root>\"", "\"cwd\":\"<root>\"", "\"cwd\":\"<root>/src\"", "\"cwd\":\"<root>/docs/link\"", "\"cwd\":\"<root>/gone/deep\"", "\"cwd\":\"<root>.home\"",
+    "\"cwd\":\"\"", "\"cwd\":null", "\"cwd\":7", "\"workspace_roots\":[\"<root>\"]", "\"workspace_roots\":[\"\",\"/\"],\"cwd\":\"<root>\"", "\"cursor_version\":\"1.7\",\"workspace_roots\":[\"<root>/src\"]",
+]
+priv const PAYLOAD_TOOLS: [str; 14] = [
+    "\"tool_name\":\"Bash\"", "\"tool_name\":\"Edit\"", "\"tool_name\":\"Write\"", "\"tool_name\":\"apply_patch\"", "\"tool_name\":\"run_shell_command\"", "\"tool_name\":\"write_file\"", "\"toolName\":\"bash\"",
+    "\"toolName\":\"edit\"", "\"tool_name\":\"Shell\"", "\"tool_name\":\"NotebookEdit\"", "\"tool_name\":7", "\"tool_name\":\"\"", "\"tool\":\"Bash\"", "\"hook_event_name\":\"PreToolUse\"",
+]
+/// The first ones are absolute and only for the member that names a file: the journal keeps a command as it is, and the
+/// context of a snapshot would tell the places of the two versions apart.
+priv const THROWN_PATHS: [str; 19] = [
+    "<root>/src/app.ts", "<root>/docs/notes.md", "<root>/src/locked.txt", "<root>/.ari/tasks/add-the-feature.json", "<root>",
+    "src/app.ts", "src/new/deep.ts", "docs/notes.md", "docs/link/app.ts", "src/locked.txt", ".ari/config.json", ".ari/tasks/add-the-feature.md", ".ari/designs/add-the-feature.md", ".git/hooks/pre-commit", "/elsewhere/x", "../x", "", " ", "src/ż ó.ts",
+]
+priv const ABSOLUTE_PATHS: u64 = 5
+priv const THROWN_COMMANDS_TOLD: [str; 20] = [
+    "ls", "git status", "echo x > docs/notes.md", "echo x > src/new.ts", "rm src/locked.txt", "rm -rf .ari", "git commit -nm x", "git commit -m x", "ari next", "ari approve add-the-feature", "ari memory --restore 7", "cat .ari/config.json",
+    "cd docs && touch notes.md", "bun test 2>&1 | tail", "python3 - <<'EOF'\\nopen('.ari/x','w')\\nEOF", "mv src/app.ts src/b.ts", "", " ", "echo '", "sed -i s/a/b/ src/app.ts docs/notes.md",
+]
+/// What a payload holds beside that, with `@p` for a path and `@c` for a command.
+priv const PAYLOAD_INPUTS: [str; 32] = [
+    "\"tool_input\":{\"command\":\"@c\"}", "\"tool_input\":{\"command\":\"@c\"}", "\"tool_input\":{\"command\":\"@c\",\"dir_path\":\"src\"}", "\"tool_input\":{\"command\":\"@c\",\"dir_path\":\"@p\"}", "\"tool_input\":{\"command\":[\"bash\",\"-lc\",\"@c\"]}",
+    "\"command\":\"@c\"", "\"toolArgs\":\"{\\\"command\\\":\\\"ls\\\"}\"", "\"toolArgs\":\"{\\\"path\\\":\\\"@p\\\"}\"", "\"toolArgs\":\"broken\"", "\"toolArgs\":{\"command\":\"@c\"}",
+    "\"tool_input\":{\"file_path\":\"@p\"}", "\"tool_input\":{\"file_path\":\"@p\"}", "\"tool_input\":{\"file_path\":\"@p\"}", "\"tool_input\":{\"notebook_path\":\"@p\"}", "\"tool_input\":{\"path\":\"@p\"}", "\"tool_input\":{\"file_path\":\"@p\",\"edits\":[{\"file_path\":\"@p\"}]}", "\"file_path\":\"@p\"",
+    "\"tool_input\":{\"command\":\"*** Begin Patch\\n*** Add File: @p\\n+a\\n*** End Patch\"}", "\"tool_input\":{\"command\":\"*** Begin Patch\\n*** Update File: @p\\n*** Move to: @p\\n@@\\n-a\\n+b\\n*** Delete File: @p\\n*** End Patch\\n\"}", "\"tool_input\":{\"input\":\"*** Begin Patch\\n*** Add File: @p\\n+a\\n*** End Patch\"}",
+    "\"tool_input\":{}", "\"tool_input\":null", "\"tool_input\":[\"@p\"]", "\"tool_input\":\"@c\"", "\"tool_input\":{\"file_path\":7}", "\"tool_input\":{\"command\":null}",
+    "\"stop_hook_active\":true", "\"stop_hook_active\":false", "\"trigger\":\"auto\"", "\"source\":\"compact\"", "\"tool_response\":{\"a\":[[[[[[[[1]]]]]]]]}", "\"session_id\":\"\\ud800\"",
+]
+/// What changes between two events.
+priv const THROWN_CHANGES: [str; 26] = [
+    "[\"put\",\"src/app.ts\",\"@n\\n\"]", "[\"put\",\"src/app.ts\",\"@n\\n\"]", "[\"put\",\"src/app.ts\",\"a\\n\"]", "[\"put\",\"docs/more.md\",\"@n\\n\"]", "[\"addNote\",\"Note @n\",false]", "[\"done\"]", "[\"blockTask\",\"add-the-feature\",\"Which one?\",false]", "[\"resolveTask\",\"add-the-feature\",\"This one\",false]",
+    "[\"put\",\".ari/config.json\",\"{}\\n\"]", "[\"put\",\".ari/config.json\",\"{\\\"knowledge\\\":{\\\"sleepOnStop\\\":true}}\\n\"]", "[\"put\",\".ari/config.json\",\"{\\\"hooks\\\":{\\\"brief\\\":false},\\\"context\\\":{\\\"briefBytes\\\":90}}\\n\"]", "[\"put\",\".ari/config.json\",\"{\"]",
+    "[\"put\",\".git/ari/stop.json\",\"{}\"]", "[\"remove\",\".git/ari/stop.json\"]", "[\"register\",\"claude\"]", "[\"register\",\"gemini\"]", "[\"put\",\".claude/settings.json\",\"{\\\"hooks\\\":{}}\\n\"]", "[\"remove\",\".claude/settings.json\"]",
+    "[\"run\",\"run-1\"]", "[\"run\",null]", "[\"run\",null]", "[\"vars\",{\"ARI_HOOK_SCOPE\":\"user\"}]", "[\"vars\",{\"ARI_HOOK_SCOPE\":\"\"}]", "[\"vars\",{\"ARI_HOOK_SCOPE\":\"\"}]", "[\"own\",\".ari/agent-approvals.json\",null]",
+    "[\"own\",\".ari/agent-approvals.json\",\"{\\\"v\\\":1,\\\"method\\\":\\\"touch-id\\\",\\\"publicKey\\\":null,\\\"setAt\\\":\\\"2026-01-05T10:00:00.000Z\\\"}\\n\"]",
+]
+priv const BROKEN_PAYLOADS: [str; 8] = ["", " \n", "{", "[]", "7", "null", "{\"cwd\":\"<root>\"} x", "{\"cwd\":\"<root>\",\"cwd\":\"/\"}"]
+
+/// The payload of an event, now and then none at all.
+priv fn thrown_event_payload(mut g: std.rand.Rng) -> str {
+    if g.below(16) == 0 { return picked(mut g, BROKEN_PAYLOADS) }
+    let members: Vec<str> = [picked(mut g, PAYLOAD_PLACES)]
+    if g.below(3) > 0 { members.push(picked(mut g, PAYLOAD_TOOLS)) }
+    for _ in 0..1 + g.below(2) { members.push(picked(mut g, PAYLOAD_INPUTS)) }
+    let out = "{${std.text.join(members, ",")}}"
+    while out.split("@p").len() > 1 {
+        let halves = out.split("@p")
+        let paths = if halves[0].ends_with("_path\":\"") { THROWN_PATHS.to_vec() } else { THROWN_PATHS[ABSOLUTE_PATHS..].to_vec() }
+        out = "${halves[0]}${picked(mut g, paths)}${std.text.join(halves[1..].to_vec(), "@p")}"
+    }
+    out.replace("@c", picked(mut g, THROWN_COMMANDS_TOLD))
+}
+
+/// A story of `count` steps about an active task, the same for the same seed.
+priv fn thrown_event_story(seed: u64, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let g = std.rand.seeded(seed)
+    let out = task_steps_of("$HOME_STEPS$FEATURE_STEPS")?
+    out.append_move(task_steps_of("[\"sh\",\"mkdir -p docs; ln -s ../src docs/link\"]")?)
+    for i in 0..count {
+        let now = i * SECONDS_OF_A_STEP
+        out.push(told(["at", "2026-01-05T${signer_padded(11 + now / 3600, 2)}:${signer_padded(now / 60 % 60, 2)}:${signer_padded(now % 60, 2)}.000Z"]))
+        if g.below(4) == 0 {
+            out.append_move(task_steps_of(picked(mut g, THROWN_CHANGES).replace("@n", "${g.below(6)}"))?)
+            continue
+        }
+        let (agent, event) = (picked(mut g, THROWN_AGENTS), picked(mut g, THROWN_EVENTS))
+        out.push(told(["hook", agent, event, thrown_event_payload(mut g)]))
+    }
+    out
+}
+
+@timeout(ms: 3600000)
+test "event: thrown events of all agents are answered as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("hook-thrown")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-thrown-events")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "thrown", dir, thrown_event_story(71, RECORDED_HOOKS)?, .Kept)?
+        if is_live(r) {
+            for i in 0..live_rounds(LIVE_EVENT_STORIES) { assert_same_tasks(mut r, "live$i", dir, thrown_event_story(4_000 + i, LIVE_EVENTS)?, .Live)? }
+        }
+        close_recording(r)?
+    }
+}

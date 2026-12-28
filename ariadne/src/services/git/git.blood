@@ -1,0 +1,122 @@
+namespace ariadne
+
+/// The exit code of git for an error that it explains, such as a directory that is no repository.
+pub const FATAL: u64 = 128
+/// The exit code of `git config` for a setting that nobody made.
+pub const CONFIG_UNSET: u64 = 1
+priv const NO_OUTPUT: str = "no output"
+
+/// The words of every git command of ari. Git writes nothing of its own accord, and what a configuration
+/// says about its caches cannot hide a change.
+priv const GIT_WORDS: [str; 11] = [
+    "git",
+    "--no-optional-locks",
+    "--no-replace-objects",
+    "-c",
+    "core.fsmonitor=false",
+    "-c",
+    "core.untrackedCache=false",
+    "-c",
+    "core.trustctime=true",
+    "-c",
+    "core.checkStat=default",
+]
+
+/// How git is run beyond its arguments: `GitRunner` of TypeScript as data.
+pub struct GitRunner {
+    /// Words that stand before the arguments, such as `-c` and a setting.
+    settings: Vec<str> = []
+    /// What differs from ari's environment.
+    vars: Vec<(str, Option<str>)> = []
+}
+
+/// The options of one git command.
+pub struct GitOptions {
+    vars: Vec<(str, Option<str>)> = []
+    /// The exit codes that are answers; any other one fails. Without any, only 0 is one.
+    allowed: Vec<u64> = []
+    input: Option<str> = .None
+    /// The answer of `find_git`, for a caller that runs git more than once.
+    found: Option<str> = .None
+}
+
+/// What a git command wrote, and its exit code, which was allowed.
+pub struct GitOutput {
+    exit_code: u64
+    stdout: str
+    stderr: str
+}
+
+/// `runGitWithoutHooks`: no hook of the repository runs.
+priv fn without_hooks() -> GitRunner {
+    GitRunner { settings: ["-c", "core.hooksPath=/dev/null"] }
+}
+
+/// `runGit`: runs git with `args` in the directory `cwd`.
+priv fn run_git(cwd: str, args: [str], options: GitOptions) -> GitOutput needs { Programs } fails { clikit.Fault } {
+    run_git_by(GitRunner {}, cwd, args, options)?
+}
+
+/// `run_git` by `runner`.
+priv fn run_git_by(runner: GitRunner, cwd: str, args: [str], options: GitOptions) -> GitOutput needs { Programs } fails { clikit.Fault } {
+    let words = runner.settings.clone()
+    for a in args { words.push(a.clone()) }
+    let ran = run_program(git_program(cwd, words, runner.vars, options))?
+    let code = exit_number(ran.exit)
+    let out = GitOutput { exit_code: code, stdout: decoded(ran.stdout.view_of()), stderr: decoded(ran.stderr.view_of()) }
+    if code == SUCCESS && options.allowed.is_empty() || options.allowed.contains(code) { return out }
+    fail git_fault(words, cwd, code, js_trimmed(if js_trimmed(out.stderr).is_empty() { out.stdout } else { out.stderr }))
+}
+
+/// `gitBytes`: the bytes that git writes.
+priv fn git_bytes(cwd: str, args: [str], options: GitOptions) -> std.bytes.Bytes needs { Programs } fails { clikit.Fault } {
+    let ran = run_program(git_program(cwd, args, [], options))?
+    let code = exit_number(ran.exit)
+    if code != SUCCESS { fail git_fault(args, cwd, code, js_trimmed(decoded(ran.stderr.view_of()))) }
+    ran.stdout
+}
+
+priv fn git_program(cwd: str, args: [str], runner_vars: [(str, Option<str>)], options: GitOptions) -> Program needs { std.sys.Env } {
+    let argv: Vec<str> = []
+    for w in GIT_WORDS { argv.push(w.clone()) }
+    for a in args { argv.push(a.clone()) }
+    let vars = absolute_path_vars()
+    for v in runner_vars { vars.push(v.clone()) }
+    for v in options.vars { vars.push(v.clone()) }
+    Program { argv, found: options.found.clone(), cwd: cwd.clone(), vars, input: options.input.clone() }
+}
+
+/// Where git stands on ari's search path, or `.None` when it is not there.
+priv fn find_git() -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    absolute_program(GIT_WORDS[0])
+}
+
+priv fn git_fault(args: [str], cwd: str, code: u64, said: str) -> clikit.Fault {
+    let reason: str = if said.is_empty() { NO_OUTPUT } else { said }
+    plain_fault("git ${std.text.join(args.to_vec(), " ")} failed in $cwd with exit code $code: $reason")
+}
+
+/// `gitErrors`: what git said about its failure, on one line.
+priv fn git_errors(stderr: str) -> str {
+    let lines: Vec<str> = []
+    let errors: Vec<str> = []
+    for raw in stderr.split("\n") {
+        let line = js_trimmed(raw)
+        if line.is_empty() { continue }
+        for prefix in ["error: ", "fatal: "] {
+            if line.starts_with(prefix) { errors.push(line[prefix.len()..].clone()) }
+        }
+        lines.push(line)
+    }
+    let said = std.text.join(if errors.is_empty() { lines } else { errors }, "; ")
+    if said.is_empty() { NO_OUTPUT.clone() } else { said }
+}
+
+/// `splitNul`: the names in an output of git with `-z`.
+priv fn split_nul(output: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for name in output.split("\0") {
+        if !name.is_empty() { out.push(name.clone()) }
+    }
+    out
+}

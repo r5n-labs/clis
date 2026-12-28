@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { runProcess } from "./test-support";
+import { STEP_SHELL } from "./workflow-steps";
 
 type Step = {
   env?: Record<string, string>;
@@ -89,7 +90,7 @@ function writeUnitRepository(): void {
 async function buildBinary(platform: string, budget = BUDGET) {
   const summary = join(fixture, "summary.md");
   writeFileSync(summary, "");
-  const result = await runProcess(["bash", "-e", "-c", step(binarySteps, BUILD_STEP)?.run ?? "exit 9"], {
+  const result = await runProcess([...STEP_SHELL, step(binarySteps, BUILD_STEP)?.run ?? "exit 9"], {
     cwd: fixture,
     env: {
       ...process.env,
@@ -274,11 +275,11 @@ describe("the Blood action's inputs", () => {
     write("unit/package.blood", 'Package {\n    toolchain: "9.8.7"\n}\n');
     write("output", "");
     const env = { ...process.env, BLOOD_PACKAGE: "unit/package.blood", GITHUB_OUTPUT: join(fixture, "output") };
-    const result = await runProcess(["bash", "-e", "-c", pin?.run ?? "exit 9"], { cwd: fixture, env });
+    const result = await runProcess([...STEP_SHELL, pin?.run ?? "exit 9"], { cwd: fixture, env });
     expect(result.exitCode, result.stderr).toBe(0);
     expect(readFileSync(join(fixture, "output"), "utf8")).toBe("version=9.8.7\n");
 
-    const missing = await runProcess(["bash", "-e", "-c", pin?.run ?? "exit 9"], {
+    const missing = await runProcess([...STEP_SHELL, pin?.run ?? "exit 9"], {
       cwd: fixture,
       env: { ...env, BLOOD_PACKAGE: "output" },
     });
@@ -289,7 +290,7 @@ describe("the Blood action's inputs", () => {
     write("member/package.blood", 'Package {\n    name: "member"\n}\n');
     for (const file of ["workspace.blood", "member/package.blood"]) {
       write("output", "");
-      const pinned = await runProcess(["bash", "-e", "-c", pin?.run ?? "exit 9"], {
+      const pinned = await runProcess([...STEP_SHELL, pin?.run ?? "exit 9"], {
         cwd: fixture,
         env: { ...env, BLOOD_PACKAGE: file },
       });

@@ -1,0 +1,545 @@
+=== carried
+["put",".ari/packs/filed.yaml","name: filed\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.md\", minBytes: 1 }\n      - { kind: scope }\n"]
+ok nothing
+.ari/packs open directory
+.ari/packs/filed.yaml open "name: filed\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.md\", minBytes: 1 }\n      - { kind: scope }\n"
+["put",".ari/packs/kept.yaml","name: kept\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.md\", minBytes: 1 }\n"]
+ok nothing
+.ari/packs/kept.yaml open "name: kept\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.md\", minBytes: 1 }\n"
+["sh","git add -A; git commit -qm packs"]
+ok nothing
+["addLocalNote",{"kind":"fact","scope":[],"text":"The build cache answers on cache9.corp.internal."}]
+ok {"created":"2026-01-05","id":"local:8991848705ca","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"The build cache answers on cache9.corp.internal."}
+.git/ari/local private directory
+.git/ari/local/knowledge private directory
+.git/ari/local/knowledge/8991848705ca.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nThe build cache answers on cache9.corp.internal.\n"
+.git/ari/local/locks private directory
+["createTask","File it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"file-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"File it"},"contractPath":".ari/tasks/file-it.md","designs":[],"id":"file-it","task":["file-it","draft","72fe3378590d"]}
+.ari/tasks open directory
+.ari/tasks/file-it.json open 72fe3378590d {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"file-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/file-it.md open "---\ntitle: \"File it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/file-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"File it\"\nbudget: {\"attempts\":9}\npack: \"filed\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/file-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"File it\"\nbudget: {\"attempts\":9}\npack: \"filed\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","file-it"]
+ok ["file-it","ready","575de5d304c1"]
+.ari/tasks/file-it.json open 575de5d304c1 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","file-it"]
+ok nothing
+.ari/tasks/file-it.json open 1586c17d8642 {"base":"1d6944bf476e02a2595d824cd316168a5506b193","contractHash":"a93eb15103ee9dc0a5eab0f32586506d7a333a3d9bee8d77b7d4b3ed0698f45f","gatesHash":"f6220b84f0baca7665f492cd1fe0905b871e7a738184ac54fca36ba23be44db2","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"1d6944bf476e02a2595d824cd316168a5506b193","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"file-it\"\n}\n"
+["put",".ari/designs/file-it.md","# Design\n\nIt reads from cache9.corp.internal.\n"]
+ok nothing
+.ari/designs open directory
+.ari/designs/file-it.md open "# Design\n\nIt reads from cache9.corp.internal.\n"
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[],"details":[],"gate":"artifact","ok":true,"summary":".ari/designs/file-it.md has 46 bytes"},{"checks":[],"details":[".ari/designs/file-it.md repeats a host name from the local entry local:8991848705ca; local entries stay in this clone"],"gate":"scope","ok":false,"summary":"0 changed files inside the scope; 1 changed .ari or instruction file holds local text"}],"gatesChanged":false,"ok":false,"stage":"build","task":["file-it","active","1586c17d8642"]}
+.git/ari/journal private directory
+.git/ari/journal/file-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"scope\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"9c631867f28f083bdc03d6de3c4c500c445aa050\"},\"task\":\"file-it\",\"type\":\"check\"}\n"
+["completeStage",null,false]
+ok {"attempts":1,"budget":9,"gates":[{"checks":[],"details":[],"gate":"artifact","ok":true,"summary":".ari/designs/file-it.md has 46 bytes"},{"checks":[],"details":[".ari/designs/file-it.md repeats a host name from the local entry local:8991848705ca; local entries stay in this clone"],"gate":"scope","ok":false,"summary":"0 changed files inside the scope; 1 changed .ari or instruction file holds local text"}],"next":null,"outcome":"failed","recorded":true,"stage":"build","task":["file-it","active","6149da6e6db0"],"warnings":[]}
+.ari/tasks/file-it.json open 6149da6e6db0 {"attempts":1,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"1d6944bf476e02a2595d824cd316168a5506b193","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: scope","stage":"build","type":"failed"}],"lastFailure":{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[],"gate":"artifact","ok":true,"summary":".ari/designs/file-it.md has 46 bytes"},{"checks":[],"details":[".ari/designs/file-it.md repeats a host name from the local entry <local id>; local entries stay in this clone"],"gate":"scope","ok":false,"summary":"0 changed files inside the scope; 1 changed .ari or instruction file holds local text"}],"stage":"build","treeHash":"9c631867f28f083bdc03d6de3c4c500c445aa050"}}
+.git/ari/journal/file-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"scope\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"9c631867f28f083bdc03d6de3c4c500c445aa050\"},\"task\":\"file-it\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"scope\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"9c631867f28f083bdc03d6de3c4c500c445aa050\"},\"task\":\"file-it\",\"type\":\"done\"}\n"
+["put",".ari/designs/file-it.md","# Design\n\nNothing private.\n"]
+ok nothing
+.ari/designs/file-it.md open "# Design\n\nNothing private.\n"
+["completeStage",null,false]
+ok {"attempts":1,"budget":9,"gates":[{"checks":[],"details":[],"gate":"artifact","ok":true,"summary":".ari/designs/file-it.md has 27 bytes"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"0 changed files inside the scope"}],"next":null,"outcome":"done","recorded":true,"stage":"build","task":["file-it","done","df90c3513eee"],"warnings":[]}
+gone .git/ari/active.json
+gone .git/ari/journal/file-it.jsonl
+.ari/tasks/file-it.json open df90c3513eee {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[],"gate":"artifact","ok":true,"summary":".ari/designs/file-it.md has 27 bytes"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"0 changed files inside the scope"}],"stage":"build","testHashes":{},"treeHash":"f08725e1da7b2979a008f79e29c42445eeff40f5"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"1d6944bf476e02a2595d824cd316168a5506b193","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: scope","stage":"build","type":"failed"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"build","type":"done"}],"journalStats":{"check":1,"done":2,"failedAttempts":1,"foldedDigest":1444515961737},"lastFailure":null,"status":"done"}
+["createTask","Keep it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"keep-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Keep it"},"contractPath":".ari/tasks/keep-it.md","designs":[],"id":"keep-it","task":["keep-it","draft","cda228e417f0"]}
+.ari/tasks/keep-it.json open cda228e417f0 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"keep-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/keep-it.md open "---\ntitle: \"Keep it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/keep-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Keep it\"\nbudget: {\"attempts\":9}\npack: \"kept\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/keep-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Keep it\"\nbudget: {\"attempts\":9}\npack: \"kept\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","keep-it"]
+ok ["keep-it","ready","669f8e40eaf2"]
+.ari/tasks/keep-it.json open 669f8e40eaf2 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","keep-it"]
+ok nothing
+.ari/tasks/keep-it.json open d716f834a710 {"base":"1d6944bf476e02a2595d824cd316168a5506b193","contractHash":"a67f8406bd5c9d39f68eb1919c8c9838acc89247221c45b6ef852e1528cd2d13","gatesHash":"6be670c44b4fd89857e4e6f2ae8b0ebcbfa05442e2ed127b872ca1c8f46e365f","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"1d6944bf476e02a2595d824cd316168a5506b193","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"keep-it\"\n}\n"
+["put",".ari/designs/keep-it.md","# Design\n\nIt reads from cache9.corp.internal.\n"]
+ok nothing
+.ari/designs/keep-it.md open "# Design\n\nIt reads from cache9.corp.internal.\n"
+["completeStage",null,false]
+ok {"attempts":1,"budget":9,"gates":[{"checks":[],"details":[".ari/designs/keep-it.md repeats a host name from the local entry local:8991848705ca; local entries stay in this clone"],"gate":"artifact","ok":false,"summary":".ari/designs/keep-it.md has 46 bytes; 1 changed .ari or instruction file holds local text"}],"next":null,"outcome":"failed","recorded":true,"stage":"build","task":["keep-it","active","b252f07d9981"],"warnings":[]}
+.ari/tasks/keep-it.json open b252f07d9981 {"attempts":1,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"1d6944bf476e02a2595d824cd316168a5506b193","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: artifact","stage":"build","type":"failed"}],"lastFailure":{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[".ari/designs/keep-it.md repeats a host name from the local entry <local id>; local entries stay in this clone"],"gate":"artifact","ok":false,"summary":".ari/designs/keep-it.md has 46 bytes; 1 changed .ari or instruction file holds local text"}],"stage":"build","treeHash":"4c4180f6a88bea24b00b96024831f5cf06ef5645"}}
+.git/ari/journal/keep-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"artifact\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"4c4180f6a88bea24b00b96024831f5cf06ef5645\"},\"task\":\"keep-it\",\"type\":\"done\"}\n"
+["put",".ari/designs/keep-it.md","# Design\n\nNothing private.\n"]
+ok nothing
+.ari/designs/keep-it.md open "# Design\n\nNothing private.\n"
+["completeStage",null,false]
+ok {"attempts":1,"budget":9,"gates":[{"checks":[],"details":[],"gate":"artifact","ok":true,"summary":".ari/designs/keep-it.md has 27 bytes"}],"next":null,"outcome":"done","recorded":true,"stage":"build","task":["keep-it","done","9925046ec99d"],"warnings":[]}
+gone .git/ari/active.json
+gone .git/ari/journal/keep-it.jsonl
+.ari/tasks/keep-it.json open 9925046ec99d {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[],"gate":"artifact","ok":true,"summary":".ari/designs/keep-it.md has 27 bytes"}],"stage":"build","testHashes":{},"treeHash":"0ec8727633ed1b12ce7537b9d29e5766c35883ef"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"1d6944bf476e02a2595d824cd316168a5506b193","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: artifact","stage":"build","type":"failed"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"build","type":"done"}],"journalStats":{"done":2,"failedAttempts":1,"foldedDigest":55697919754890},"lastFailure":null,"status":"done"}
+["put",".ari/config.json","{\"testGlobs\":[\"**/*.md\"]}"]
+ok nothing
+.ari/config.json open "{\"testGlobs\":[\"**/*.md\"]}"
+["createTask","Test all",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"test-all","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Test all"},"contractPath":".ari/tasks/test-all.md","designs":[],"id":"test-all","task":["test-all","draft","c54b6931a431"]}
+.ari/tasks/test-all.json open c54b6931a431 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"test-all","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/test-all.md open "---\ntitle: \"Test all\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/test-all.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"Test all\"\nbudget: {\"attempts\":9}\npack: \"tdd\"\nscope: [\"**\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/test-all.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"Test all\"\nbudget: {\"attempts\":9}\npack: \"tdd\"\nscope: [\"**\"]\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","test-all"]
+ok ["test-all","ready","96c60528ee50"]
+.ari/tasks/test-all.json open 96c60528ee50 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","test-all"]
+ok nothing
+.ari/tasks/test-all.json open 085a46961e05 {"base":"1d6944bf476e02a2595d824cd316168a5506b193","contractHash":"2d69bbcd8a9d3a196b3de555f6cef91fcd33c87e039e41c25704c29674303089","gatesHash":"b3602d46e16e389448466e255db454a89cfce7efc0e88026f777318aaa1641ec","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"1d6944bf476e02a2595d824cd316168a5506b193","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"test-all\"\n}\n"
+["put","tests/one.md","one\n"]
+ok nothing
+["put",".ari/designs/notes.md","one\n"]
+ok nothing
+.ari/designs/notes.md open "one\n"
+["completeStage",null,false]
+ok {"attempts":0,"budget":9,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":1,"expect":"fail","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check failed as expected"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"}],"next":{"instruction":"Make every check pass with the smallest change. Do not edit the tests.","stage":"green"},"outcome":"advanced","recorded":true,"stage":"red","task":["test-all","active","296abe4169a7"],"warnings":[]}
+.ari/tasks/test-all.json open 296abe4169a7 {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":1,"expect":"fail","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check failed as expected"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"}],"stage":"red","testHashes":{"tests/one.md":"2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806"},"treeHash":"11c588c2f6f7142ea691710cbf33a6e18d484b85"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"1d6944bf476e02a2595d824cd316168a5506b193","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"red","type":"advanced"}],"stage":1,"stageTestHashes":{"tests/one.md":"2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806"}}
+.git/ari/journal/test-all.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"red\",\"tree\":\"11c588c2f6f7142ea691710cbf33a6e18d484b85\"},\"task\":\"test-all\",\"type\":\"done\"}\n"
+["put","src/done.txt","done\n"]
+ok nothing
+["put",".ari/designs/notes.md","two\n"]
+ok nothing
+.ari/designs/notes.md open "two\n"
+["completeStage",null,false]
+ok {"attempts":0,"budget":9,"gates":[{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"tests-unchanged","ok":true,"summary":"1 test file unchanged since the stage started"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"2 changed files inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":{"instruction":"Improve the code while every check stays green. Do not edit the tests.","stage":"refactor"},"outcome":"advanced","recorded":true,"stage":"green","task":["test-all","active","5527edcec903"],"warnings":[]}
+.ari/tasks/test-all.json open 5527edcec903 {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":1,"expect":"fail","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check failed as expected"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"}],"stage":"red","testHashes":{"tests/one.md":"2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806"},"treeHash":"11c588c2f6f7142ea691710cbf33a6e18d484b85"},{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":[],"gate":"tests-unchanged","ok":true,"summary":"1 test file unchanged since the stage started"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"2 changed files inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"green","testHashes":{"tests/one.md":"2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806"},"treeHash":"f48aca2f063f980ec9685dbab50a6c5689d26cb3"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"1d6944bf476e02a2595d824cd316168a5506b193","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"red","type":"advanced"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"green","type":"advanced"}],"stage":2}
+.git/ari/journal/test-all.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"red\",\"tree\":\"11c588c2f6f7142ea691710cbf33a6e18d484b85\"},\"task\":\"test-all\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"green\",\"tree\":\"f48aca2f063f980ec9685dbab50a6c5689d26cb3\"},\"task\":\"test-all\",\"type\":\"done\"}\n"
+["put","tests/one.md","two\n"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":1,"budget":9,"gates":[{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":["changed tests/one.md"],"gate":"tests-unchanged","ok":false,"summary":"1 test file changed since the stage started"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"2 changed files inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":null,"outcome":"failed","recorded":true,"stage":"refactor","task":["test-all","active","f88cc691f141"],"warnings":[]}
+.ari/tasks/test-all.json open f88cc691f141 {"attempts":1,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"1d6944bf476e02a2595d824cd316168a5506b193","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"red","type":"advanced"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"green","type":"advanced"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: tests-unchanged","stage":"refactor","type":"failed"}],"lastFailure":{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[{"command":"test -f src/done.txt","durationMs":0,"exitCode":0,"expect":"pass","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check passed"},{"checks":[],"details":["changed tests/one.md"],"gate":"tests-unchanged","ok":false,"summary":"1 test file changed since the stage started"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"2 changed files inside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"refactor","treeHash":"d21870f74d12511f8fb30b0480a26fa0584215ea"}}
+.git/ari/journal/test-all.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"red\",\"tree\":\"11c588c2f6f7142ea691710cbf33a6e18d484b85\"},\"task\":\"test-all\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"green\",\"tree\":\"f48aca2f063f980ec9685dbab50a6c5689d26cb3\"},\"task\":\"test-all\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"tests-unchanged\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"refactor\",\"tree\":\"d21870f74d12511f8fb30b0480a26fa0584215ea\"},\"task\":\"test-all\",\"type\":\"done\"}\n"
+=== last-review
+["put",".ari/packs/closing.yaml","name: closing\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: scope }\n      - { kind: review }\n  - name: open\n    instruction: Open it.\n    gates:\n      - { kind: review }\n      - { kind: scope }\n"]
+ok nothing
+.ari/packs open directory
+.ari/packs/closing.yaml open "name: closing\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: scope }\n      - { kind: review }\n  - name: open\n    instruction: Open it.\n    gates:\n      - { kind: review }\n      - { kind: scope }\n"
+["put",".ari/config.json","{\"review\":{\"command\":\"true\"}}"]
+ok nothing
+.ari/config.json open "{\"review\":{\"command\":\"true\"}}"
+["sh","git add -A; git commit -qm packs"]
+ok nothing
+["createTask","Close it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"close-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Close it"},"contractPath":".ari/tasks/close-it.md","designs":[],"id":"close-it","task":["close-it","draft","ed605b0d2528"]}
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+.ari/tasks open directory
+.ari/tasks/close-it.json open ed605b0d2528 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"close-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/close-it.md open "---\ntitle: \"Close it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/close-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Close it\"\npack: \"closing\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/close-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Close it\"\npack: \"closing\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","close-it"]
+ok ["close-it","ready","73a5be463698"]
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+.ari/tasks/close-it.json open 73a5be463698 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","close-it"]
+ok nothing
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <rev-parse> <--verify> <--quiet> <HEAD^{commit}> |
+.ari/tasks/close-it.json open ad26396e7f30 {"base":"2c100f8dedbcb003ca089084657a16aa0cdcbbf6","contractHash":"62d52db19dca0e7f537d16512c5c219f3f9997c5445d20941e935278f3b8dd0f","gatesHash":"977e530b1585683fac8fda511ee4418d14cd77e5405218f84f903936e7ed847e","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"2c100f8dedbcb003ca089084657a16aa0cdcbbf6","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"close-it\"\n}\n"
+["put","src/done.txt","done\n"]
+ok nothing
+["checkActive"]
+refused ConfigNotTrusted "Cannot run review.command: nobody has trusted the commands in .ari on this machine" | "A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set ARI_TRUST_CONFIG=1 where the repository is already trusted, such as in CI"
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/*.json> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> own index|
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-path> <ari> |
+["completeStage",null,false]
+refused ConfigNotTrusted "Cannot run review.command: nobody has trusted the commands in .ari on this machine" | "A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set ARI_TRUST_CONFIG=1 where the repository is already trusted, such as in CI"
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/*.json> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> own index|
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <rev-parse> <--git-path> <ari> |
+git <show> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6:.ari/config.json> |
+["trust"]
+ok nothing
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[{"command":"true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":true,"summary":"the review command passed"}],"gatesChanged":false,"ok":true,"stage":"build","task":["close-it","active","ad26396e7f30"]}
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/**> <:(glob).ari/knowledge/**> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/**> <:(glob).ari/knowledge/**> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/*.json> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> own index|
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-tree> <-r> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> <.ari/tasks/close-it.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+.git/ari/journal private directory
+.git/ari/journal/close-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"build\",\"tree\":\"e773aa4619a69734ac229785a6aa761f6300f73e\"},\"task\":\"close-it\",\"type\":\"check\"}\n"
+["completeStage",null,false]
+ok {"attempts":0,"budget":3,"gates":[{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[{"command":"true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":true,"summary":"the review command passed"}],"next":{"instruction":"Open it.","stage":"open"},"outcome":"advanced","recorded":true,"stage":"build","task":["close-it","active","496604823af1"],"warnings":[]}
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/**> <:(glob).ari/knowledge/**> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/**> <:(glob).ari/knowledge/**> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/*.json> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/*.json> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-tree> <-r> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> <.ari/tasks/close-it.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <show> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6:.ari/config.json> |
+.ari/tasks/close-it.json open 496604823af1 {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[{"command":"true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":true,"summary":"the review command passed"}],"stage":"build","testHashes":{},"treeHash":"e773aa4619a69734ac229785a6aa761f6300f73e"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"2c100f8dedbcb003ca089084657a16aa0cdcbbf6","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"build","type":"advanced"}],"stage":1}
+.git/ari/journal/close-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"build\",\"tree\":\"e773aa4619a69734ac229785a6aa761f6300f73e\"},\"task\":\"close-it\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"build\",\"tree\":\"e773aa4619a69734ac229785a6aa761f6300f73e\"},\"task\":\"close-it\",\"type\":\"done\"}\n"
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[{"command":"true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":true,"summary":"the review command passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"}],"gatesChanged":false,"ok":true,"stage":"open","task":["close-it","active","496604823af1"]}
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/**> <:(glob).ari/knowledge/**> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/**> <:(glob).ari/knowledge/**> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/**> <:(glob).ari/knowledge/**> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/*.json> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> own index|
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-tree> <-r> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> <.ari/tasks/close-it.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+.git/ari/journal/close-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"build\",\"tree\":\"e773aa4619a69734ac229785a6aa761f6300f73e\"},\"task\":\"close-it\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"build\",\"tree\":\"e773aa4619a69734ac229785a6aa761f6300f73e\"},\"task\":\"close-it\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"open\",\"tree\":\"e773aa4619a69734ac229785a6aa761f6300f73e\"},\"task\":\"close-it\",\"type\":\"check\"}\n"
+["completeStage",null,false]
+ok {"attempts":0,"budget":3,"gates":[{"checks":[{"command":"true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":true,"summary":"the review command passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"}],"next":null,"outcome":"done","recorded":true,"stage":"open","task":["close-it","done","a9295e840674"],"warnings":[]}
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <add> <--all> <--sparse> <--> <.> own index|
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <ls-files> <-v> <-z> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rev-parse> <--git-path> <index> |
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/**> <:(glob).ari/knowledge/**> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/**> <:(glob).ari/knowledge/**> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/**> <:(glob).ari/knowledge/**> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/*.json> own index|
+git <-c> <core.hooksPath=/dev/null> <rm> <--cached> <-r> <-q> <--sparse> <--ignore-unmatch> <--> <:(glob).ari/tasks/*.json> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <-c> <core.hooksPath=/dev/null> <write-tree> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <--cached> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> |
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> own index|
+git <diff> <--name-only> <--no-renames> <--ignore-submodules=untracked> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> own index|
+git <ls-files> <--cached> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <--others> <--exclude-standard> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-files> <-v> <-z> |
+git <ls-tree> <-r> <-z> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6> <--> <.ari/tasks/close-it.md> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-common-dir> |
+git <rev-parse> <--git-path> <ari> |
+git <show> <2c100f8dedbcb003ca089084657a16aa0cdcbbf6:.ari/config.json> |
+gone .git/ari/active.json
+gone .git/ari/journal/close-it.jsonl
+.ari/tasks/close-it.json open a9295e840674 {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"},{"checks":[{"command":"true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":true,"summary":"the review command passed"}],"stage":"build","testHashes":{},"treeHash":"e773aa4619a69734ac229785a6aa761f6300f73e"},{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[{"command":"true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":true,"summary":"the review command passed"},{"checks":[],"details":[],"gate":"scope","ok":true,"summary":"1 changed file inside the scope"}],"stage":"open","testHashes":{},"treeHash":"e773aa4619a69734ac229785a6aa761f6300f73e"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"2c100f8dedbcb003ca089084657a16aa0cdcbbf6","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"build","type":"advanced"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"open","type":"done"}],"journalStats":{"check":2,"done":2,"failedAttempts":0,"foldedDigest":28805768913981},"status":"done"}
+=== moving
+["put",".ari/packs/moving.yaml","name: moving\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: review }\n"]
+ok nothing
+.ari/packs open directory
+.ari/packs/moving.yaml open "name: moving\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: review }\n"
+["put",".ari/config.json","{\"review\":{\"command\":\"if [ -f .git/moves ]; then echo x >>src/app.txt; fi; true\"}}"]
+ok nothing
+.ari/config.json open "{\"review\":{\"command\":\"if [ -f .git/moves ]; then echo x >>src/app.txt; fi; true\"}}"
+["sh","git add -A; git commit -qm packs"]
+ok nothing
+["trust"]
+ok nothing
+["createTask","Move it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"move-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Move it"},"contractPath":".ari/tasks/move-it.md","designs":[],"id":"move-it","task":["move-it","draft","8f07292cda65"]}
+.ari/tasks open directory
+.ari/tasks/move-it.json open 8f07292cda65 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"move-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/move-it.md open "---\ntitle: \"Move it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/move-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Move it\"\nbudget: {\"attempts\":9}\npack: \"moving\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/move-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Move it\"\nbudget: {\"attempts\":9}\npack: \"moving\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","move-it"]
+ok ["move-it","ready","b7a139d91f55"]
+.ari/tasks/move-it.json open b7a139d91f55 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","move-it"]
+ok nothing
+.ari/tasks/move-it.json open d2252ad6453c {"base":"9484834477ff58a7478737a9e5c8a968c3143adf","contractHash":"205da386e2ccfff16ca743f50da6d43e660bf201f56ce93e64f0ae271747e075","gatesHash":"7900536156f588c2c649ac2c3d75f26169178b48c4051e916c037aef69970258","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"9484834477ff58a7478737a9e5c8a968c3143adf","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"move-it\"\n}\n"
+["put",".git/moves","yes"]
+ok nothing
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[{"command":"if [ -f .git/moves ]; then echo x >>src/app.txt; fi; true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":false,"summary":"the working tree changed while the review ran"}],"gatesChanged":false,"ok":false,"stage":"build","task":["move-it","active","d2252ad6453c"]}
+.git/ari/journal private directory
+.git/ari/journal/move-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"review\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"8aff7735102f9bf3a36594fca85085aa169ac82e\"},\"task\":\"move-it\",\"type\":\"check\"}\n"
+["completeStage",null,false]
+ok {"attempts":1,"budget":9,"gates":[{"checks":[{"command":"if [ -f .git/moves ]; then echo x >>src/app.txt; fi; true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":false,"summary":"the working tree changed while the review ran"}],"next":null,"outcome":"failed","recorded":true,"stage":"build","task":["move-it","active","56cd5338a766"],"warnings":[]}
+.ari/tasks/move-it.json open 56cd5338a766 {"attempts":1,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"9484834477ff58a7478737a9e5c8a968c3143adf","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: review","stage":"build","type":"failed"}],"lastFailure":{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[{"command":"if [ -f .git/moves ]; then echo x >>src/app.txt; fi; true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":false,"summary":"the working tree changed while the review ran"}],"stage":"build","treeHash":"e527cdad34e9d7ec8b8685243b201f194c6d0c40"}}
+.git/ari/journal/move-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"review\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"8aff7735102f9bf3a36594fca85085aa169ac82e\"},\"task\":\"move-it\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"review\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"e527cdad34e9d7ec8b8685243b201f194c6d0c40\"},\"task\":\"move-it\",\"type\":\"done\"}\n"
+["remove",".git/moves"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":1,"budget":9,"gates":[{"checks":[{"command":"if [ -f .git/moves ]; then echo x >>src/app.txt; fi; true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":true,"summary":"the review command passed"}],"next":null,"outcome":"done","recorded":true,"stage":"build","task":["move-it","done","0bc3277dc7fd"],"warnings":[]}
+gone .git/ari/active.json
+gone .git/ari/journal/move-it.jsonl
+.ari/tasks/move-it.json open 0bc3277dc7fd {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[{"command":"if [ -f .git/moves ]; then echo x >>src/app.txt; fi; true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":true,"summary":"the review command passed"}],"stage":"build","testHashes":{},"treeHash":"1c7f0fccb7b918e0ffe3f8b70adddaf60307644b"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"9484834477ff58a7478737a9e5c8a968c3143adf","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: review","stage":"build","type":"failed"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"build","type":"done"}],"journalStats":{"check":1,"done":2,"failedAttempts":1,"foldedDigest":20797860444378},"lastFailure":null,"status":"done"}
+["put",".ari/config.json","{\"review\":{\"command\":\"exec sleep 20\",\"timeoutSeconds\":0.5}}"]
+ok nothing
+.ari/config.json open "{\"review\":{\"command\":\"exec sleep 20\",\"timeoutSeconds\":0.5}}"
+["trust"]
+ok nothing
+["createTask","Wait for it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"wait-for-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Wait for it"},"contractPath":".ari/tasks/wait-for-it.md","designs":[],"id":"wait-for-it","task":["wait-for-it","draft","f51a0a2a4e7c"]}
+.ari/tasks/wait-for-it.json open f51a0a2a4e7c {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"wait-for-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/wait-for-it.md open "---\ntitle: \"Wait for it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/wait-for-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Wait for it\"\nbudget: {\"attempts\":9}\npack: \"moving\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/wait-for-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Wait for it\"\nbudget: {\"attempts\":9}\npack: \"moving\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","wait-for-it"]
+ok ["wait-for-it","ready","9e425190e6d5"]
+.ari/tasks/wait-for-it.json open 9e425190e6d5 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","wait-for-it"]
+ok nothing
+.ari/tasks/wait-for-it.json open 83cc9b4e778c {"base":"9484834477ff58a7478737a9e5c8a968c3143adf","contractHash":"9b3b55d9bb33b19ff8fbf732547c47739c4b8f969279fe55f70db7f8567a2e90","gatesHash":"91a00e1fa0d26a071f954a8194c45f641c5685e32b77e3d1a453cf6b97397e18","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"9484834477ff58a7478737a9e5c8a968c3143adf","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"wait-for-it\"\n}\n"
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[{"command":"exec sleep 20","durationMs":0,"exitCode":null,"expect":"pass","name":"review","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":true}],"details":["review should pass but timed out after 0 ms","the review limit of 0.5 seconds comes from review.timeoutSeconds; ask a person to raise review.timeoutSeconds in .ari/config.json, which changes neither the frozen gates of started tasks nor the trust record"],"gate":"review","ok":false,"summary":"the review command failed"}],"gatesChanged":false,"ok":false,"stage":"build","task":["wait-for-it","active","83cc9b4e778c"]}
+.git/ari/journal/wait-for-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"review\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"fa7d7c770e91a23b6c284ae806dcce1118a10f0e\"},\"task\":\"wait-for-it\",\"type\":\"check\"}\n"
+["completeStage",null,false]
+ok {"attempts":1,"budget":9,"gates":[{"checks":[{"command":"exec sleep 20","durationMs":0,"exitCode":null,"expect":"pass","name":"review","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":true}],"details":["review should pass but timed out after 0 ms","the review limit of 0.5 seconds comes from review.timeoutSeconds; ask a person to raise review.timeoutSeconds in .ari/config.json, which changes neither the frozen gates of started tasks nor the trust record"],"gate":"review","ok":false,"summary":"the review command failed"}],"next":null,"outcome":"failed","recorded":true,"stage":"build","task":["wait-for-it","active","379ba0d6ca9d"],"warnings":[]}
+.ari/tasks/wait-for-it.json open 379ba0d6ca9d {"attempts":1,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"9484834477ff58a7478737a9e5c8a968c3143adf","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: review","stage":"build","type":"failed"}],"lastFailure":{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[{"command":"exec sleep 20","durationMs":0,"exitCode":null,"expect":"pass","name":"review","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":true}],"details":["review should pass but timed out after 0 ms","the review limit of 0.5 seconds comes from review.timeoutSeconds; ask a person to raise review.timeoutSeconds in .ari/config.json, which changes neither the frozen gates of started tasks nor the trust record"],"gate":"review","ok":false,"summary":"the review command failed"}],"stage":"build","treeHash":"fa7d7c770e91a23b6c284ae806dcce1118a10f0e"}}
+.git/ari/journal/wait-for-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"review\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"fa7d7c770e91a23b6c284ae806dcce1118a10f0e\"},\"task\":\"wait-for-it\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"review\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"fa7d7c770e91a23b6c284ae806dcce1118a10f0e\"},\"task\":\"wait-for-it\",\"type\":\"done\"}\n"
+["put",".ari/config.json","{\"checkTimeoutSeconds\":1,\"review\":{\"command\":\"sleep 1.5; echo no; exit 3\"}}"]
+ok nothing
+.ari/config.json open "{\"checkTimeoutSeconds\":1,\"review\":{\"command\":\"sleep 1.5; echo no; exit 3\"}}"
+["trust"]
+ok nothing
+["amendTask","wait-for-it","Another command",null,false]
+ok ["wait-for-it","active","089bac1c2985"]
+.ari/tasks/wait-for-it.json open 089bac1c2985 {"gatesHash":"d37bdd3aac7840af7f740df906b06e91fcd433a2e4d32167361ec4e45f0c34f7","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"9484834477ff58a7478737a9e5c8a968c3143adf","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: review","stage":"build","type":"failed"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Another command (contract 9b3b55d9bb33b19ff8fbf732547c47739c4b8f969279fe55f70db7f8567a2e90, gates d37bdd3aac7840af7f740df906b06e91fcd433a2e4d32167361ec4e45f0c34f7, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"}]}
+["completeStage",null,false]
+ok {"attempts":2,"budget":9,"gates":[{"checks":[{"command":"sleep 1.5; echo no; exit 3","durationMs":0,"exitCode":3,"expect":"pass","name":"review","ok":false,"outputSha256":"564739ea8fa5926d4fa5c9734fed462061960a22e6b8d5c06e94969d97891bf2","outputTail":"no","timedOut":false}],"details":["review should pass but exited with 3"],"gate":"review","ok":false,"summary":"the review command failed"}],"next":null,"outcome":"failed","recorded":true,"stage":"build","task":["wait-for-it","active","3914f59575ab"],"warnings":[]}
+.ari/tasks/wait-for-it.json open 3914f59575ab {"attempts":2,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"9484834477ff58a7478737a9e5c8a968c3143adf","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: review","stage":"build","type":"failed"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Another command (contract 9b3b55d9bb33b19ff8fbf732547c47739c4b8f969279fe55f70db7f8567a2e90, gates d37bdd3aac7840af7f740df906b06e91fcd433a2e4d32167361ec4e45f0c34f7, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 2 of 9: review","stage":"build","type":"failed"}],"lastFailure":{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[{"command":"sleep 1.5; echo no; exit 3","durationMs":0,"exitCode":3,"expect":"pass","name":"review","ok":false,"outputSha256":"564739ea8fa5926d4fa5c9734fed462061960a22e6b8d5c06e94969d97891bf2","outputTail":"no","timedOut":false}],"details":["review should pass but exited with 3"],"gate":"review","ok":false,"summary":"the review command failed"}],"stage":"build","treeHash":"f54a36480de2c0c25c76408b8dcfdccc63261085"}}
+.git/ari/journal/wait-for-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"review\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"fa7d7c770e91a23b6c284ae806dcce1118a10f0e\"},\"task\":\"wait-for-it\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"review\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"fa7d7c770e91a23b6c284ae806dcce1118a10f0e\"},\"task\":\"wait-for-it\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"review\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"f54a36480de2c0c25c76408b8dcfdccc63261085\"},\"task\":\"wait-for-it\",\"type\":\"done\"}\n"
+["put",".ari/config.json","{\"review\":{\"command\":\"true\"}}"]
+ok nothing
+.ari/config.json open "{\"review\":{\"command\":\"true\"}}"
+["trust"]
+ok nothing
+["amendTask","wait-for-it","And another",null,false]
+ok ["wait-for-it","active","d087061a0053"]
+.ari/tasks/wait-for-it.json open d087061a0053 {"gatesHash":"80b5b92a4155fc056bdb5fb0a8b1a38c6388afbc5309cb47af29f543f9e412b0","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"9484834477ff58a7478737a9e5c8a968c3143adf","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: review","stage":"build","type":"failed"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Another command (contract 9b3b55d9bb33b19ff8fbf732547c47739c4b8f969279fe55f70db7f8567a2e90, gates d37bdd3aac7840af7f740df906b06e91fcd433a2e4d32167361ec4e45f0c34f7, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 2 of 9: review","stage":"build","type":"failed"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"And another (contract 9b3b55d9bb33b19ff8fbf732547c47739c4b8f969279fe55f70db7f8567a2e90, gates 80b5b92a4155fc056bdb5fb0a8b1a38c6388afbc5309cb47af29f543f9e412b0, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"}]}
+["completeStage",null,false]
+ok {"attempts":2,"budget":9,"gates":[{"checks":[{"command":"true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":true,"summary":"the review command passed"}],"next":null,"outcome":"done","recorded":true,"stage":"build","task":["wait-for-it","done","1c1a87f44a39"],"warnings":[]}
+gone .git/ari/active.json
+gone .git/ari/journal/wait-for-it.jsonl
+.ari/tasks/wait-for-it.json open 1c1a87f44a39 {"evidence":[{"at":"2026-01-05T10:00:00.000Z","gates":[{"checks":[{"command":"true","durationMs":0,"exitCode":0,"expect":"pass","name":"review","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"review","ok":true,"summary":"the review command passed"}],"stage":"build","testHashes":{},"treeHash":"66f78f6c49092e508a7ef6dad4ee5a7aa6e81309"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"9484834477ff58a7478737a9e5c8a968c3143adf","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 1 of 9: review","stage":"build","type":"failed"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Another command (contract 9b3b55d9bb33b19ff8fbf732547c47739c4b8f969279fe55f70db7f8567a2e90, gates d37bdd3aac7840af7f740df906b06e91fcd433a2e4d32167361ec4e45f0c34f7, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"attempt 2 of 9: review","stage":"build","type":"failed"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"And another (contract 9b3b55d9bb33b19ff8fbf732547c47739c4b8f969279fe55f70db7f8567a2e90, gates 80b5b92a4155fc056bdb5fb0a8b1a38c6388afbc5309cb47af29f543f9e412b0, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":"build","type":"done"}],"journalStats":{"check":1,"done":3,"failedAttempts":2,"foldedDigest":50714128436000},"lastFailure":null,"status":"done"}
+["put",".ari/packs/chosen.yaml","name: chosen\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: checks, select: \"expect:fail\", expect: fail }\n"]
+ok nothing
+.ari/packs/chosen.yaml open "name: chosen\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: checks, select: \"expect:fail\", expect: fail }\n"
+["createTask","Choose it",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"choose-it","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Choose it"},"contractPath":".ari/tasks/choose-it.md","designs":[],"id":"choose-it","task":["choose-it","draft","b4a7f4f2d9df"]}
+.ari/tasks/choose-it.json open b4a7f4f2d9df {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"choose-it","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/choose-it.md open "---\ntitle: \"Choose it\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/choose-it.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Choose it\"\nbudget: {\"attempts\":9}\nchecks: {\"works\":{\"run\":\"false\",\"expect\":\"fail\"}}\npack: \"chosen\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/choose-it.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Choose it\"\nbudget: {\"attempts\":9}\nchecks: {\"works\":{\"run\":\"false\",\"expect\":\"fail\"}}\npack: \"chosen\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","choose-it"]
+ok ["choose-it","ready","787285a1ee55"]
+.ari/tasks/choose-it.json open 787285a1ee55 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","choose-it"]
+ok nothing
+.ari/tasks/choose-it.json open 2374d7103acd {"base":"9484834477ff58a7478737a9e5c8a968c3143adf","contractHash":"02546e231719979f7f38ddfe010b72fee5c08870e4bbbdd638e0bc009d1cf459","gatesHash":"67c2e0611702f6af389c6134c0de0f9daf066f1036731277ae62f95a354db050","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"9484834477ff58a7478737a9e5c8a968c3143adf","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"choose-it\"\n}\n"
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[{"command":"false","durationMs":0,"exitCode":1,"expect":"fail","name":"works","ok":true,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":[],"gate":"checks","ok":true,"summary":"1 of 1 check failed as expected"}],"gatesChanged":false,"ok":true,"stage":"build","task":["choose-it","active","2374d7103acd"]}
+.git/ari/journal/choose-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"build\",\"tree\":\"202cd79a22f916aaab054f21e0d7ca01aa4a1866\"},\"task\":\"choose-it\",\"type\":\"check\"}\n"
+["put",".ari/tasks/choose-it.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task choose-it\"\nbudget: {\"attempts\":9}\npack: \"chosen\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/choose-it.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task choose-it\"\nbudget: {\"attempts\":9}\npack: \"chosen\"\n---\nA task used by the Ariadne service tests.\n"
+["checkActive"]
+ok {"contractChanged":true,"gates":[{"checks":[],"details":[],"gate":"checks","ok":false,"summary":"no check matches the selection \"expect:fail\""}],"gatesChanged":false,"ok":false,"stage":"build","task":["choose-it","active","2374d7103acd"]}
+.git/ari/journal/choose-it.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"build\",\"tree\":\"202cd79a22f916aaab054f21e0d7ca01aa4a1866\"},\"task\":\"choose-it\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"checks\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"build\",\"tree\":\"77cc470d8682a2ab81046700cf602299c66ecce1\"},\"task\":\"choose-it\",\"type\":\"check\"}\n"
+["completeStage",null,false]
+refused FrozenGatesChanged "The contract of \"choose-it\" changed after it was frozen" | "Ask a person to accept the change ('ari approve choose-it --contract --reason <text>')"
+=== half-signed
+["sh","mkdir -p ../keys; echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person' >../keys/person.pub; echo 'the private half' >../keys/person; git config gpg.format ssh; git config user.signingkey \"$(cd ../keys; pwd)/person\"; echo right >../mode"]
+ok nothing
+["put",".ari/allowed_signers","ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
+ok nothing
+.ari/allowed_signers open "ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"
+["sh","git add -A; git commit -qm signed"]
+ok nothing
+["createTask","Sign half",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"sign-half","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"Sign half"},"contractPath":".ari/tasks/sign-half.md","designs":[],"id":"sign-half","task":["sign-half","draft","05b460d77e59"]}
+.ari/tasks open directory
+.ari/tasks/sign-half.json open 05b460d77e59 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"sign-half","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/sign-half.md open "---\ntitle: \"Sign half\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/sign-half.md","---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Sign half\"\nbudget: {\"attempts\":9}\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/sign-half.md open "---\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"Sign half\"\nbudget: {\"attempts\":9}\npack: \"spec-driven\"\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","sign-half"]
+ok ["sign-half","ready","cf324d7fc286"]
+.ari/tasks/sign-half.json open cf324d7fc286 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["begin","sign-half"]
+ok nothing
+.ari/tasks/sign-half.json open 6b56ff1def11 {"base":"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6","contractHash":"43e7cf76dc94f43a0f586c06e875485c4d97a8ae5675e3838935c9178c399e67","gatesHash":"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T10:00:00.000Z\",\n  \"task\": \"sign-half\"\n}\n"
+["approveStage","sign-half","Bob",false]
+ok ["sign-half","active","66b230b10433"]
+.ari/tasks/sign-half.json open 66b230b10433 {"approvals":[{"artifactHashes":{},"at":"2026-01-05T10:00:00.000Z","by":"Bob","stage":"specify","treeHash":"9514a25c3aec27c68e293dac2c34748ffe0e0b9d"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"Bob","detail":null,"stage":"specify","type":"approved"}]}
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":true,"summary":"stage specify approved by Bob"}],"gatesChanged":false,"ok":true,"stage":"specify","task":["sign-half","active","66b230b10433"]}
+.git/ari/journal private directory
+.git/ari/journal/sign-half.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"70e86186c22cadb65a56174590e85f62ea451936\"},\"task\":\"sign-half\",\"type\":\"check\"}\n"
+["approveStage","sign-half","Bob",false]
+ok ["sign-half","active","48dfd474a0f5"]
+.ari/tasks/sign-half.json open 48dfd474a0f5 {"approvals":[{"artifactHashes":{},"at":"2026-01-05T10:00:00.000Z","by":"Bob","stage":"specify","treeHash":"9514a25c3aec27c68e293dac2c34748ffe0e0b9d"},{"artifactHashes":{},"at":"2026-01-05T10:00:00.000Z","by":"Bob","stage":"specify","treeHash":"9514a25c3aec27c68e293dac2c34748ffe0e0b9d"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"Bob","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":"Bob","detail":null,"stage":"specify","type":"approved"}]}
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":true,"summary":"stage specify approved by Bob"}],"gatesChanged":false,"ok":true,"stage":"specify","task":["sign-half","active","48dfd474a0f5"]}
+.git/ari/journal/sign-half.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"70e86186c22cadb65a56174590e85f62ea451936\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"70e86186c22cadb65a56174590e85f62ea451936\"},\"task\":\"sign-half\",\"type\":\"check\"}\n"
+["put",".ari/config.json","{\"decisions\":{\"signing\":\"required\"}}"]
+ok nothing
+.ari/config.json open "{\"decisions\":{\"signing\":\"required\"}}"
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage specify has no approval with a valid signature; a person runs 'ari approve sign-half' with a key that .ari/allowed_signers lists"}],"gatesChanged":false,"ok":false,"stage":"specify","task":["sign-half","active","48dfd474a0f5"]}
+.git/ari/journal/sign-half.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"70e86186c22cadb65a56174590e85f62ea451936\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"70e86186c22cadb65a56174590e85f62ea451936\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"3a7298099b63fe053cd7e4bcedbab41078a9a138\"},\"task\":\"sign-half\",\"type\":\"check\"}\n"
+["approveStage","sign-half","Ada",true]
+ok ["sign-half","active","2637715c4ed0"]
+.ari/tasks/sign-half.json open 2637715c4ed0 {"approvals":[{"artifactHashes":{},"at":"2026-01-05T10:00:00.000Z","by":"Bob","stage":"specify","treeHash":"9514a25c3aec27c68e293dac2c34748ffe0e0b9d"},{"artifactHashes":{},"at":"2026-01-05T10:00:00.000Z","by":"Bob","stage":"specify","treeHash":"9514a25c3aec27c68e293dac2c34748ffe0e0b9d"},{"artifactHashes":{},"at":"2026-01-05T10:00:00.000Z","by":"Ada","stage":"specify","treeHash":"dd73e403f2a780a930caa21b96b7c87586969bbf"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"Bob","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":"Bob","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":"Ada","detail":null,"stage":"specify","type":"approved"}],"signatures":[{"at":"2026-01-05T10:00:00.000Z","kind":"stage","payload":"{\"artifactHashes\":{},\"at\":\"2026-01-05T10:00:00.000Z\",\"base\":\"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6\",\"by\":\"Ada\",\"contractHash\":\"43e7cf76dc94f43a0f586c06e875485c4d97a8ae5675e3838935c9178c399e67\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e\",\"index\":5,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"specify\",\"task\":\"sign-half\",\"treeHash\":\"dd73e403f2a780a930caa21b96b7c87586969bbf\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"artifactHashes\":{},\"at\":\"2026-01-05T10:00:00.000Z\",\"base\":\"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6\",\"by\":\"Ada\",\"contractHash\":\"43e7cf76dc94f43a0f586c06e875485c4d97a8ae5675e3838935c9178c399e67\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e\",\"index\":5,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"specify\",\"task\":\"sign-half\",\"treeHash\":\"dd73e403f2a780a930caa21b96b7c87586969bbf\",\"v\":1}\n","signer":"ari@example.test"}]}
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":true,"summary":"stage specify approved by Ada"}],"gatesChanged":false,"ok":true,"stage":"specify","task":["sign-half","active","2637715c4ed0"]}
+.git/ari/journal/sign-half.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"70e86186c22cadb65a56174590e85f62ea451936\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"70e86186c22cadb65a56174590e85f62ea451936\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"3a7298099b63fe053cd7e4bcedbab41078a9a138\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"3a7298099b63fe053cd7e4bcedbab41078a9a138\"},\"task\":\"sign-half\",\"type\":\"check\"}\n"
+["put","src/more.txt","more\n"]
+ok nothing
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"the working tree changed after Ada approved stage specify; a human runs 'ari approve sign-half' again"}],"gatesChanged":false,"ok":false,"stage":"specify","task":["sign-half","active","2637715c4ed0"]}
+.git/ari/journal/sign-half.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"70e86186c22cadb65a56174590e85f62ea451936\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"70e86186c22cadb65a56174590e85f62ea451936\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"3a7298099b63fe053cd7e4bcedbab41078a9a138\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"3a7298099b63fe053cd7e4bcedbab41078a9a138\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"f71102b5ea9ce8c476366decd23899436e256baa\"},\"task\":\"sign-half\",\"type\":\"check\"}\n"
+["remove","src/more.txt"]
+ok nothing
+["put",".ari/config.json","{\"decisions\":{\"signing\":\"required\"},\"knowledge\":{\"maxEntryBytes\":20}}"]
+ok nothing
+.ari/config.json open "{\"decisions\":{\"signing\":\"required\"},\"knowledge\":{\"maxEntryBytes\":20}}"
+["blockTask","sign-half","Which one?",false]
+ok [["sign-half","blocked","6b00508df766"],[]]
+.ari/tasks/sign-half.json open 6b00508df766 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"Bob","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":"Bob","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":"Ada","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"}],"question":"Which one?","status":"blocked"}
+["sh","echo refuse >../mode"]
+ok nothing
+["resolveTask","sign-half","An answer that is too long for an entry",true]
+refused Exit "The answer is 39 bytes, but a knowledge entry holds at most 20" | "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json"
+["sh","echo right >../mode"]
+ok nothing
+["resolveTask","sign-half","A short one",true]
+ok {"knowledgeId":"which-one-answer-a-short-one","task":["sign-half","active","3273c42f32d6"]}
+.ari/knowledge open directory
+.ari/knowledge/which-one-answer-a-short-one.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"sign-half\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nWhich one?\n\nAnswer: A short one\n"
+.ari/tasks/sign-half.json open 3273c42f32d6 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6","stage":null,"type":"started"},{"at":"2026-01-05T10:00:00.000Z","by":"Bob","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":"Bob","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":"Ada","detail":null,"stage":"specify","type":"approved"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":"A short one","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T10:00:00.000Z","promoted":true,"text":"A short one"}],"question":null,"signatures":[{"at":"2026-01-05T10:00:00.000Z","kind":"stage","payload":"{\"artifactHashes\":{},\"at\":\"2026-01-05T10:00:00.000Z\",\"base\":\"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6\",\"by\":\"Ada\",\"contractHash\":\"43e7cf76dc94f43a0f586c06e875485c4d97a8ae5675e3838935c9178c399e67\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e\",\"index\":5,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"specify\",\"task\":\"sign-half\",\"treeHash\":\"dd73e403f2a780a930caa21b96b7c87586969bbf\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"artifactHashes\":{},\"at\":\"2026-01-05T10:00:00.000Z\",\"base\":\"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6\",\"by\":\"Ada\",\"contractHash\":\"43e7cf76dc94f43a0f586c06e875485c4d97a8ae5675e3838935c9178c399e67\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e\",\"index\":5,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"specify\",\"task\":\"sign-half\",\"treeHash\":\"dd73e403f2a780a930caa21b96b7c87586969bbf\",\"v\":1}\n","signer":"ari@example.test"},{"at":"2026-01-05T10:00:00.000Z","kind":"answer","payload":"{\"answerSha256\":\"c482e1509c4ef1fe915ccc173dbe425adf5d36d9115c5e834225e447de8d5a4e\",\"at\":\"2026-01-05T10:00:00.000Z\",\"base\":\"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6\",\"blockedAt\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"contractHash\":\"43e7cf76dc94f43a0f586c06e875485c4d97a8ae5675e3838935c9178c399e67\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e\",\"index\":7,\"kind\":\"answer\",\"questionSha256\":\"31de73d75280fb06af3cdba7767a3d9d86f72378d6edc4b44f8ad9404c052c94\",\"signer\":\"ari@example.test\",\"task\":\"sign-half\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"answerSha256\":\"c482e1509c4ef1fe915ccc173dbe425adf5d36d9115c5e834225e447de8d5a4e\",\"at\":\"2026-01-05T10:00:00.000Z\",\"base\":\"5c2c3d32484f949ee5dc818c4f60d82cb4f7d9d6\",\"blockedAt\":\"2026-01-05T10:00:00.000Z\",\"by\":null,\"contractHash\":\"43e7cf76dc94f43a0f586c06e875485c4d97a8ae5675e3838935c9178c399e67\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e\",\"index\":7,\"kind\":\"answer\",\"questionSha256\":\"31de73d75280fb06af3cdba7767a3d9d86f72378d6edc4b44f8ad9404c052c94\",\"signer\":\"ari@example.test\",\"task\":\"sign-half\",\"v\":1}\n","signer":"ari@example.test"}],"status":"active"}
+.git/ari/local private directory
+.git/ari/local/locks private directory
+["put",".ari/config.json","{}"]
+ok nothing
+.ari/config.json open "{}"
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"the working tree changed after Bob, Ada approved stage specify; a human runs 'ari approve sign-half' again"}],"gatesChanged":false,"ok":false,"stage":"specify","task":["sign-half","active","3273c42f32d6"]}
+.git/ari/journal/sign-half.jsonl private "{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"70e86186c22cadb65a56174590e85f62ea451936\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"70e86186c22cadb65a56174590e85f62ea451936\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"3a7298099b63fe053cd7e4bcedbab41078a9a138\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[],\"ok\":true,\"outcome\":\"passed\",\"stage\":\"specify\",\"tree\":\"3a7298099b63fe053cd7e4bcedbab41078a9a138\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"f71102b5ea9ce8c476366decd23899436e256baa\"},\"task\":\"sign-half\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T10:00:00.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"9b98560c3faa4d285b280834ceffe79996682c76\"},\"task\":\"sign-half\",\"type\":\"check\"}\n"

@@ -1,0 +1,836 @@
+=== signed
+variable PATH <dir>/bin:<path>
+ok nothing
+put keys/person.pub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person
+ok nothing
+put keys/person the private half
+ok nothing
+put keys/other.pub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL other
+ok nothing
+put keys/other the private half
+ok nothing
+put main/.ari/config.json {"decisions":{"signing":"required"}}
+ok nothing
+put main/.ari/allowed_signers # people\nari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n
+ok nothing
+put main/.ari/tasks/one.md ---\ntitle: One\nscope: [\"src/**\"]\n---\nText\n
+ok nothing
+sh git init -q main; cd main; git add -A; git commit -qm base
+ok nothing
+sh git config --global gpg.format ssh; git config --global user.signingkey "$PWD/keys/person"
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ari@example.test","program":"<dir>/bin/ssh-keygen","programScope":null,"publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+policy main one
+ok {"label":"the base commit 0735796f8fad","required":true,"signers":"# people\nari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"}
+counted main one
+ok []
+required main one
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z signed design
+ok {"count":1,"signed":{"entry":{"at":"2026-01-05T10:01:00.000Z","kind":"stage","payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:01:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":3,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:01:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":3,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:01:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":3,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+log
+ok ["ssh-keygen sign TZ=none relative=no mode=right","  -Y","  sign","  -n","  ari-decision","  -f","  <dir>/keys/person","  <dir>/ari-sign-<random>/decision","-rw-------","ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL personssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig",""]
+left
+ok []
+counted main one
+ok [["2026-01-05T10:01:00.000Z","design"]]
+log
+ok ["ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig",""]
+counted main one 2026-01-05T10:01:01.000Z
+ok []
+log
+ok []
+required main one
+ok nothing
+log
+ok ["ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig",""]
+block main one 2026-01-05T10:02:00.000Z Which store?\nThis one?
+ok nothing
+answer main one 2026-01-05T10:03:00.000Z signed The database  keeps them
+ok {"count":2,"signed":{"entry":{"at":"2026-01-05T10:03:00.000Z","kind":"answer","payload":"{\"answerSha256\":\"6ab24734a6970b18949df0f8ffaed68eac6dde878e065e718940dfccb2794d40\",\"at\":\"2026-01-05T10:03:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"blockedAt\":\"2026-01-05T10:02:00.000Z\",\"by\":null,\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":5,\"kind\":\"answer\",\"questionSha256\":\"50f2df2cd93b7df501f208783da5edd8b8ef27814f2a98a5d1e47e75de64ca8f\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"answerSha256\":\"6ab24734a6970b18949df0f8ffaed68eac6dde878e065e718940dfccb2794d40\",\"at\":\"2026-01-05T10:03:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"blockedAt\":\"2026-01-05T10:02:00.000Z\",\"by\":null,\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":5,\"kind\":\"answer\",\"questionSha256\":\"50f2df2cd93b7df501f208783da5edd8b8ef27814f2a98a5d1e47e75de64ca8f\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"answerSha256\":\"6ab24734a6970b18949df0f8ffaed68eac6dde878e065e718940dfccb2794d40\",\"at\":\"2026-01-05T10:03:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"blockedAt\":\"2026-01-05T10:02:00.000Z\",\"by\":null,\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":5,\"kind\":\"answer\",\"questionSha256\":\"50f2df2cd93b7df501f208783da5edd8b8ef27814f2a98a5d1e47e75de64ca8f\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+log
+ok ["ssh-keygen sign TZ=none relative=no mode=right","  -Y","  sign","  -n","  ari-decision","  -f","  <dir>/keys/person","  <dir>/ari-sign-<random>/decision","-rw-------","ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL personssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig",""]
+required main one
+ok nothing
+log
+ok ["ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig",""]
+counted main one
+ok [["2026-01-05T10:01:00.000Z","design"]]
+contract main one 2026-01-05T10:04:00.000Z signed d - Widen the scope
+ok {"count":3,"signed":{"entry":{"at":"2026-01-05T10:04:00.000Z","kind":"contract","payload":"{\"at\":\"2026-01-05T10:04:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":null,\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":6,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"previousContractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"f520194fd5e90af26e1c63db24b971c696d494b0b3efcae494e16e42946fb6d5\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"at\":\"2026-01-05T10:04:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":null,\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":6,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"previousContractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"f520194fd5e90af26e1c63db24b971c696d494b0b3efcae494e16e42946fb6d5\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"at\":\"2026-01-05T10:04:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":null,\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":6,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"previousContractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"f520194fd5e90af26e1c63db24b971c696d494b0b3efcae494e16e42946fb6d5\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+required main one
+ok nothing
+counted main one
+ok []
+remove keygen.log
+ok nothing
+approve main one 2026-01-05T10:05:00.000Z noted design
+ok {"count":4,"signed":{"entry":{"at":"2026-01-05T10:05:00.000Z","kind":"stage","payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:05:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":7,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:05:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":7,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:05:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":7,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+counted main one
+ok [["2026-01-05T10:05:00.000Z","design"]]
+contract main one 2026-01-05T10:06:00.000Z signed e a Move the base
+ok {"count":5,"signed":{"entry":{"at":"2026-01-05T10:06:00.000Z","kind":"contract","payload":"{\"at\":\"2026-01-05T10:06:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":8,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"previousContractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"fb3f43ddfa5a1cd67eacc74d4ab0b99bcd5881d20ca706aa8cfa4fbfe769b422\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"at\":\"2026-01-05T10:06:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":8,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"previousContractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"fb3f43ddfa5a1cd67eacc74d4ab0b99bcd5881d20ca706aa8cfa4fbfe769b422\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"at\":\"2026-01-05T10:06:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":8,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"previousContractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"fb3f43ddfa5a1cd67eacc74d4ab0b99bcd5881d20ca706aa8cfa4fbfe769b422\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+remove keygen.log
+ok nothing
+required main one
+ok nothing
+replace main/.ari/tasks/one.json "contractHash": "e => "contractHash": "c
+ok nothing
+required main one
+refused "the contract decision of \"one\" at 2026-01-05T10:06:00.000Z carries no valid signature, but decisions.signing is required by the working tree: it does not match the signed payload: contractHash" | "Restore .ari/tasks/one.json from git, and have a person make the decision again with 'ari approve one --contract --reason <text>'"
+replace main/.ari/tasks/one.json "contractHash": "c => "contractHash": "e
+ok nothing
+log
+ok ["ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig",""]
+verify main one 0 - HEAD
+ok {"ok":true,"reason":""}
+verify main one 0 2026-01-05T10:01:00.000Z HEAD
+ok {"ok":true,"reason":""}
+verify main one 1 2024-02-29T23:59:59.999Z HEAD
+ok {"ok":true,"reason":""}
+verify main one 2 yesterday HEAD
+ok {"ok":false,"reason":"the decision's time yesterday cannot be read"}
+log
+ok ["ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","  -Overify-time=20260105100100","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","  -Overify-time=20240229235959",""]
+approve main one 2026-01-05T10:07:00.000Z signed design
+ok {"count":6,"signed":{"entry":{"at":"2026-01-05T10:07:00.000Z","kind":"stage","payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:07:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":\"Ada\",\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":9,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:07:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":\"Ada\",\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":9,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:07:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":\"Ada\",\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":9,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+counted main one
+ok [["2026-01-05T10:07:00.000Z","design"]]
+replace main/.ari/tasks/one.json "contractHash": "e => "contractHash": "c
+ok nothing
+counted main one
+ok []
+replace main/.ari/tasks/one.json "contractHash": "c => "contractHash": "e
+ok nothing
+contract main one 2026-01-05T10:08:00.000Z signed d - Widen again
+ok {"count":7,"signed":{"entry":{"at":"2026-01-05T10:08:00.000Z","kind":"contract","payload":"{\"at\":\"2026-01-05T10:08:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":10,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousContractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"83a9db43df24cd399490c38f86a85deb9af23d6bf429a6fca256811d027f2a3c\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"at\":\"2026-01-05T10:08:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":10,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousContractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"83a9db43df24cd399490c38f86a85deb9af23d6bf429a6fca256811d027f2a3c\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"at\":\"2026-01-05T10:08:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":10,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousContractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"83a9db43df24cd399490c38f86a85deb9af23d6bf429a6fca256811d027f2a3c\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+contract main one 2026-01-05T10:09:00.000Z signed e - Back to what the approval was for
+ok {"count":8,"signed":{"entry":{"at":"2026-01-05T10:09:00.000Z","kind":"contract","payload":"{\"at\":\"2026-01-05T10:09:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":11,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousContractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"2f8947a8440b9b8c1be0dbf8342f771bf025ea24bd803d8c18d35bff67209998\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"at\":\"2026-01-05T10:09:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":11,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousContractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"2f8947a8440b9b8c1be0dbf8342f771bf025ea24bd803d8c18d35bff67209998\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"at\":\"2026-01-05T10:09:00.000Z\",\"base\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"by\":null,\"contractHash\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":11,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"previousContractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"2f8947a8440b9b8c1be0dbf8342f771bf025ea24bd803d8c18d35bff67209998\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+counted main one
+ok []
+remove keygen.log
+ok nothing
+put main/.ari/allowed_signers ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n
+ok nothing
+verify main one 0 - HEAD
+ok {"ok":false,"reason":"ari@example.test is not allowed by .ari/allowed_signers"}
+remove main/.ari/allowed_signers
+ok nothing
+verify main one 0 - the working tree
+ok {"ok":false,"reason":".ari/allowed_signers does not exist at the working tree"}
+=== forged
+variable PATH <dir>/bin:<path>
+ok nothing
+put keys/person.pub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person
+ok nothing
+put keys/person the private half
+ok nothing
+put keys/other.pub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL other
+ok nothing
+put keys/other the private half
+ok nothing
+put main/.ari/config.json {"decisions":{"signing":"required"}}
+ok nothing
+put main/.ari/allowed_signers # people\nari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n
+ok nothing
+put main/.ari/tasks/one.md ---\ntitle: One\nscope: [\"src/**\"]\n---\nText\n
+ok nothing
+sh git init -q main; cd main; git add -A; git commit -qm base
+ok nothing
+sh git config --global gpg.format ssh; git config --global user.signingkey "$PWD/keys/person"
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z forged design
+ok nothing
+counted main one
+ok []
+required main one
+ok nothing
+replace main/.ari/tasks/one.json "type": "ready" => "type": "resolved"
+ok nothing
+required main one
+ok nothing
+replace main/.ari/tasks/one.json "type": "resolved" => "type": "ready"
+ok nothing
+approve main one 2026-01-05T10:02:00.000Z alone design
+refused "decisions.signing is required by the base commit 0735796f8fad, but nothing signed this decision" | "Set git up to sign with SSH as for signed commits (gpg.format ssh, user.signingkey, user.email), then run the command again"
+approve main one 2026-01-05T10:02:00.000Z moved design
+refused "Task \"one\" changed while the decision was signed, so nothing was recorded" | "Look at the task with 'ari task one', then run the command again"
+left
+ok []
+approve main one 2026-01-05T10:02:00.000Z signed design
+ok {"count":1,"signed":{"entry":{"at":"2026-01-05T10:02:00.000Z","kind":"stage","payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:02:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":4,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:02:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":4,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:02:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":4,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+counted main one
+ok [["2026-01-05T10:02:00.000Z","design"]]
+replace main/.ari/tasks/one.json "treeHash": "4 => "treeHash": "0
+ok nothing
+counted main one
+ok [["2026-01-05T10:02:00.000Z","design"]]
+replace main/.ari/tasks/one.json "treeHash": "4 => "treeHash": "0
+ok nothing
+counted main one
+ok []
+block main one 2026-01-05T10:03:00.000Z Which?
+ok nothing
+answer main one 2026-01-05T10:04:00.000Z alone This
+refused "decisions.signing is required by the base commit 0735796f8fad, but nothing signed this decision" | "Set git up to sign with SSH as for signed commits (gpg.format ssh, user.signingkey, user.email), then run the command again"
+answer main one 2026-01-05T10:04:00.000Z forged This
+ok nothing
+required main one
+refused "the answer decision of \"one\" at 2026-01-05T10:04:00.000Z carries no valid signature, but decisions.signing is required by the base commit 0735796f8fad: no signatures entry backs it" | "Restore .ari/tasks/one.json from git, and have a person make the decision again with 'ari approve one --answer <text>'"
+sh cp main/.ari/tasks/one.json unsigned.json
+ok nothing
+replace main/.ari/tasks/one.json "resolved" => "blocked"
+ok nothing
+required main one
+ok nothing
+sh cp unsigned.json main/.ari/tasks/one.json
+ok nothing
+contract main one 2026-01-05T10:05:00.000Z signed d - Widen
+ok {"count":2,"signed":{"entry":{"at":"2026-01-05T10:05:00.000Z","kind":"contract","payload":"{\"at\":\"2026-01-05T10:05:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":null,\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":7,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"previousContractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"2e77aec1df74fce9912faaac01558686aa34b1777ca7e726ca298b1cfa881c42\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"at\":\"2026-01-05T10:05:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":null,\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":7,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"previousContractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"2e77aec1df74fce9912faaac01558686aa34b1777ca7e726ca298b1cfa881c42\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"at\":\"2026-01-05T10:05:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":null,\"contractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":7,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"previousContractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"2e77aec1df74fce9912faaac01558686aa34b1777ca7e726ca298b1cfa881c42\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+required main one
+refused "the answer decision of \"one\" at 2026-01-05T10:04:00.000Z carries no valid signature, but decisions.signing is required by the base commit 0735796f8fad: no signatures entry backs it" | "Restore .ari/tasks/one.json from git, and have a person make the decision again with 'ari approve one --answer <text>'"
+remove main/.ari/tasks/one.json
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+block main one 2026-01-05T10:01:00.000Z Which?
+ok nothing
+answer main one 2026-01-05T10:02:00.000Z signed This
+ok {"count":1,"signed":{"entry":{"at":"2026-01-05T10:02:00.000Z","kind":"answer","payload":"{\"answerSha256\":\"86e1de74820a9b252ba33b2eed445b0cd02c445b5f4b8007205aff1762d7301a\",\"at\":\"2026-01-05T10:02:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"blockedAt\":\"2026-01-05T10:01:00.000Z\",\"by\":null,\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":4,\"kind\":\"answer\",\"questionSha256\":\"f04329d65effaa07830f4ff30d13cdcad36b43666b07f85dad90f313979b7667\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"answerSha256\":\"86e1de74820a9b252ba33b2eed445b0cd02c445b5f4b8007205aff1762d7301a\",\"at\":\"2026-01-05T10:02:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"blockedAt\":\"2026-01-05T10:01:00.000Z\",\"by\":null,\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":4,\"kind\":\"answer\",\"questionSha256\":\"f04329d65effaa07830f4ff30d13cdcad36b43666b07f85dad90f313979b7667\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"answerSha256\":\"86e1de74820a9b252ba33b2eed445b0cd02c445b5f4b8007205aff1762d7301a\",\"at\":\"2026-01-05T10:02:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"blockedAt\":\"2026-01-05T10:01:00.000Z\",\"by\":null,\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":4,\"kind\":\"answer\",\"questionSha256\":\"f04329d65effaa07830f4ff30d13cdcad36b43666b07f85dad90f313979b7667\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+required main one
+ok nothing
+replace main/.ari/tasks/one.json "detail": "This" => "detail": "That"
+ok nothing
+required main one
+refused "the answer decision of \"one\" at 2026-01-05T10:02:00.000Z carries no valid signature, but decisions.signing is required by the base commit 0735796f8fad: it does not match the signed payload: answerSha256" | "Restore .ari/tasks/one.json from git, and have a person make the decision again with 'ari approve one --answer <text>'"
+replace main/.ari/tasks/one.json "detail": "That" => "detail": "This"
+ok nothing
+required main one
+ok nothing
+replace main/.ari/tasks/one.json "signature": "signature ari-decision => "signature": "signature ari-presence
+ok nothing
+required main one
+refused "the answer decision of \"one\" at 2026-01-05T10:02:00.000Z carries no valid signature, but decisions.signing is required by the base commit 0735796f8fad: the signature is for something else" | "Restore .ari/tasks/one.json from git, and have a person make the decision again with 'ari approve one --answer <text>'"
+replace main/.ari/tasks/one.json "signature": "signature ari-presence => "signature": "signature ari-decision
+ok nothing
+replace main/.ari/tasks/one.json "signer": "ari@ => "signer": "eve@
+ok nothing
+required main one
+refused "the answer decision of \"one\" at 2026-01-05T10:02:00.000Z carries no valid signature, but decisions.signing is required by the base commit 0735796f8fad: it does not match the signed payload: signer" | "Restore .ari/tasks/one.json from git, and have a person make the decision again with 'ari approve one --answer <text>'"
+replace main/.ari/tasks/one.json "signer": "eve@ => "signer": "ari@
+ok nothing
+contract main one 2026-01-05T10:03:00.000Z forged d - Widen
+ok nothing
+required main one
+refused "the contract decision of \"one\" at 2026-01-05T10:03:00.000Z carries no valid signature, but decisions.signing is required by the base commit 0735796f8fad: no signatures entry backs it" | "Restore .ari/tasks/one.json from git, and have a person make the decision again with 'ari approve one --contract --reason <text>'"
+contract main one 2026-01-05T10:04:00.000Z signed c - Narrow
+ok {"count":2,"signed":{"entry":{"at":"2026-01-05T10:04:00.000Z","kind":"contract","payload":"{\"at\":\"2026-01-05T10:04:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":null,\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":6,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"previousContractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"ba227109ba7edbb49ff204fc37f744ef3e27130d3352cf09ce5527e0d7e62874\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"at\":\"2026-01-05T10:04:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":null,\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":6,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"previousContractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"ba227109ba7edbb49ff204fc37f744ef3e27130d3352cf09ce5527e0d7e62874\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"at\":\"2026-01-05T10:04:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":null,\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":6,\"kind\":\"contract\",\"locksDigest\":\"b6762f0910270165a98b915fbc3d69a5251ba1b52cd18336f9254de7cc826d6a\",\"previousBase\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"previousContractHash\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\"previousGatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"reasonSha256\":\"ba227109ba7edbb49ff204fc37f744ef3e27130d3352cf09ce5527e0d7e62874\",\"signer\":\"ari@example.test\",\"task\":\"one\",\"testsDigest\":\"81740aa90b5b75ae065b40c048ed23d35657d063d66a74db9134cfd5bdf25632\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+required main one
+refused "the contract decision of \"one\" at 2026-01-05T10:03:00.000Z carries no valid signature, but decisions.signing is required by the base commit 0735796f8fad: no signatures entry backs it" | "Restore .ari/tasks/one.json from git, and have a person make the decision again with 'ari approve one --contract --reason <text>'"
+put main/.ari/config.json {}
+ok nothing
+required main one
+refused "the contract decision of \"one\" at 2026-01-05T10:03:00.000Z carries no valid signature, but decisions.signing is required by the base commit 0735796f8fad: no signatures entry backs it" | "Restore .ari/tasks/one.json from git, and have a person make the decision again with 'ari approve one --contract --reason <text>'"
+sh cd main; git add -A; git commit -qm changed; git log --format=%H
+ok nothing
+required main one
+refused "the contract decision of \"one\" at 2026-01-05T10:03:00.000Z carries no valid signature, but decisions.signing is required by the base commit 0735796f8fad: no signatures entry backs it" | "Restore .ari/tasks/one.json from git, and have a person make the decision again with 'ari approve one --contract --reason <text>'"
+=== failed
+variable PATH <dir>/bin:<path>
+ok nothing
+put keys/person.pub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person
+ok nothing
+put keys/person the private half
+ok nothing
+put keys/other.pub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL other
+ok nothing
+put keys/other the private half
+ok nothing
+put main/.ari/config.json {"decisions":{"signing":"required"}}
+ok nothing
+put main/.ari/allowed_signers # people\nari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n
+ok nothing
+put main/.ari/tasks/one.md ---\ntitle: One\nscope: [\"src/**\"]\n---\nText\n
+ok nothing
+sh git init -q main; cd main; git add -A; git commit -qm base
+ok nothing
+sh git config --global gpg.format ssh; git config --global user.signingkey "$PWD/keys/person"
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+record-at main HEAD one
+ok null
+put mode refuse
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z signed design
+refused "<dir>/bin/ssh-keygen could not sign the decision: touch the key" | "Check that the key in git's user.signingkey can sign (ssh-add -l lists a key held in ssh-agent), then run the command again"
+left
+ok []
+put mode silent
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z signed design
+refused "<dir>/bin/ssh-keygen could not sign the decision: it exited with code 3 and wrote no signature" | "Check that the key in git's user.signingkey can sign (ssh-add -l lists a key held in ssh-agent), then run the command again"
+put mode none
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z signed design
+refused "<dir>/bin/ssh-keygen could not sign the decision: it exited with code 0 and wrote no signature" | "Check that the key in git's user.signingkey can sign (ssh-add -l lists a key held in ssh-agent), then run the command again"
+put mode half
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z signed design
+refused "<dir>/bin/ssh-keygen could not sign the decision: lost the key" | "Check that the key in git's user.signingkey can sign (ssh-add -l lists a key held in ssh-agent), then run the command again"
+put mode bytes
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z signed design
+refused "<dir>/bin/ssh-keygen could not sign the decision: a�b\r\n\n  c" | "Check that the key in git's user.signingkey can sign (ssh-add -l lists a key held in ssh-agent), then run the command again"
+put mode killed
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z signed design
+refused "<dir>/bin/ssh-keygen could not sign the decision: it exited with code 137 and wrote no signature" | "Check that the key in git's user.signingkey can sign (ssh-add -l lists a key held in ssh-agent), then run the command again"
+left
+ok []
+remove keygen.log
+ok nothing
+put mode quiet
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z signed design
+refused "your signing key SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 is not listed for ari@example.test in .ari/allowed_signers of the base commit 0735796f8fad: ssh-keygen exited with code 4" | "Ask a maintainer to add 'ari@example.test namespaces=\"ari-decision\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL' to .ari/allowed_signers, or sign with a listed key"
+log
+ok ["ssh-keygen sign TZ=none relative=no mode=quiet","  -Y","  sign","  -n","  ari-decision","  -f","  <dir>/keys/person","  <dir>/ari-sign-<random>/decision","-rw-------","ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL personssh-keygen verify TZ=UTC relative=no mode=quiet","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig",""]
+left
+ok []
+counted main one
+ok []
+remove mode
+ok nothing
+sh git config --global user.signingkey "$PWD/keys/other"
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z signed design
+refused "your signing key SHA256:icMAmNTVCL1P4lTRXMmy+Xq0Cknu3xylipMus8495Sk is not listed for ari@example.test in .ari/allowed_signers of the base commit 0735796f8fad: ari@example.test is not allowed by .ari/allowed_signers" | "Ask a maintainer to add 'ari@example.test namespaces=\"ari-decision\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL' to .ari/allowed_signers, or sign with a listed key"
+sh git config --global user.signingkey "$PWD/keys/person"
+ok nothing
+sh git config --global user.email eve@example.test
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z signed design
+refused "your signing key SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 is not listed for eve@example.test in .ari/allowed_signers of the base commit 0735796f8fad: eve@example.test is not allowed by .ari/allowed_signers" | "Ask a maintainer to add 'eve@example.test namespaces=\"ari-decision\" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL' to .ari/allowed_signers, or sign with a listed key"
+sh git config --global user.email ari@example.test
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z signed design
+ok {"count":1,"signed":{"entry":{"at":"2026-01-05T10:01:00.000Z","kind":"stage","payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:01:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":3,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:01:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":3,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:01:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":3,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+put mode quiet
+ok nothing
+counted main one
+ok []
+verify main one 0 - HEAD
+ok {"ok":false,"reason":"ssh-keygen exited with code 4"}
+put mode twice
+ok nothing
+verify main one 0 - HEAD
+ok {"ok":false,"reason":"see .ari/allowed_signers; .ari/allowed_signers:1: bad line in .ari/allowed_signers"}
+put mode lines
+ok nothing
+verify main one 0 - HEAD
+ok {"ok":false,"reason":"one; two; three"}
+put mode anything
+ok nothing
+verify main one 0 - HEAD
+ok {"ok":true,"reason":""}
+left
+ok []
+sh mkdir only; printf '#!/bin/sh\nexec %s "$@"\n' "$(command -v git)" >only/git; chmod 755 only/git
+ok nothing
+variable PATH <dir>/only
+ok nothing
+counted main one
+refused "ssh-keygen is not on an absolute PATH entry, so ari cannot check signed decisions" | "Install OpenSSH 8.8 or later and put the directory of ssh-keygen on PATH as an absolute path"
+required main one
+refused "ssh-keygen is not on an absolute PATH entry, so ari cannot check signed decisions" | "Install OpenSSH 8.8 or later and put the directory of ssh-keygen on PATH as an absolute path"
+approve main one 2026-01-05T10:02:00.000Z signed design
+refused "decisions.signing is required by the base commit 0735796f8fad, but git cannot sign with SSH here: the signing program ssh-keygen is not on an absolute PATH entry" | "Set git up to sign with SSH as for signed commits (gpg.format ssh, user.signingkey, user.email), then run the command again"
+variable PATH bin:<dir>/bin::<path>
+ok nothing
+remove keygen.log
+ok nothing
+remove mode
+ok nothing
+approve main one 2026-01-05T10:02:00.000Z signed design
+ok {"count":2,"signed":{"entry":{"at":"2026-01-05T10:02:00.000Z","kind":"stage","payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:02:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":4,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:02:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":4,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:02:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":4,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+log
+ok ["ssh-keygen sign TZ=none relative=no mode=right","  -Y","  sign","  -n","  ari-decision","  -f","  <dir>/keys/person","  <dir>/ari-sign-<random>/decision","-rw-------","ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL personssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig",""]
+counted main one
+ok [["2026-01-05T10:01:00.000Z","design"],["2026-01-05T10:02:00.000Z","design"]]
+=== policy
+variable PATH <dir>/bin:<path>
+ok nothing
+put keys/person.pub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person
+ok nothing
+put keys/person the private half
+ok nothing
+put keys/other.pub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL other
+ok nothing
+put keys/other the private half
+ok nothing
+put main/.ari/config.json {"decisions":{"signing":"required"}}
+ok nothing
+put main/.ari/allowed_signers # people\nari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n
+ok nothing
+put main/.ari/tasks/one.md ---\ntitle: One\nscope: [\"src/**\"]\n---\nText\n
+ok nothing
+sh git init -q main; cd main; git add -A; git commit -qm base
+ok nothing
+sh git config --global gpg.format ssh; git config --global user.signingkey "$PWD/keys/person"
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+put main/.ari/config.json {"decisions":{"signing":"off"}}
+ok nothing
+put main/.ari/allowed_signers eve@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n
+ok nothing
+policy main one
+ok {"label":"the base commit 0735796f8fad","required":true,"signers":"# people\nari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"}
+signers main
+ok "eve@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"
+signers-at main HEAD
+ok "# people\nari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"
+approve main one 2026-01-05T10:01:00.000Z signed design
+ok {"count":1,"signed":{"entry":{"at":"2026-01-05T10:01:00.000Z","kind":"stage","payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:01:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":3,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:01:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":3,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:01:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":3,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+sh git config --global --unset gpg.format
+ok nothing
+approve main one 2026-01-05T10:02:00.000Z signed design
+refused "decisions.signing is required by the base commit 0735796f8fad, but git cannot sign with SSH here: gpg.format is not ssh" | "Set git up to sign with SSH as for signed commits (gpg.format ssh, user.signingkey, user.email), then run the command again"
+sh git config --global gpg.format ssh
+ok nothing
+sh cd main; git add -A; git commit -qm off
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+policy main one
+ok {"label":"the working tree","required":false,"signers":"eve@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"}
+counted main one
+ok null
+block main one 2026-01-05T10:00:30.000Z Which?
+ok nothing
+answer main one 2026-01-05T10:00:40.000Z alone This
+ok {"count":null,"signed":null,"summary":null}
+required main one
+ok nothing
+approve main one 2026-01-05T10:01:00.000Z signed design
+ok {"count":null,"signed":null,"summary":null}
+approve main one 2026-01-05T10:02:00.000Z alone design
+ok {"count":null,"signed":null,"summary":null}
+counted main one
+ok null
+put main/.ari/config.json {"decisions":{"signing":"required"}}
+ok nothing
+policy main one
+ok {"label":"the working tree","required":true,"signers":"eve@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"}
+counted main one
+ok []
+remove main/.ari/allowed_signers
+ok nothing
+policy main one
+ok {"label":"the working tree","required":true,"signers":null}
+signers main
+ok null
+sh mkdir main/.ari/allowed_signers
+ok nothing
+signers main
+ok null
+sh rmdir main/.ari/allowed_signers; ln -s ../../keys/person.pub main/.ari/allowed_signers
+ok nothing
+signers main
+ok "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person"
+sh ln -sf nowhere main/.ari/allowed_signers
+ok nothing
+signers main
+ok null
+sh rm main/.ari/allowed_signers; cd main; git add -A; git commit -qm required
+ok nothing
+signers-at main HEAD
+ok null
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+policy main one
+ok {"label":"the base commit ed0f13b1f04d","required":true,"signers":null}
+put main/.ari/config.json {"decisions":{"signing":"required"},
+ok nothing
+sh cd main; git add -A; git commit -qm broken
+ok nothing
+put main/.ari/config.json {}
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+policy main one
+ok {"label":"the working tree","required":false,"signers":null}
+put main/.ari/config.json {"decisions":{"signing":"required"},"unknown":1}
+ok nothing
+sh cd main; git add -A; git commit -qm unknown
+ok nothing
+put main/.ari/config.json {}
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+policy main one
+ok {"label":"the working tree","required":false,"signers":null}
+put main/.ari/config.json {"decisions":{"signing":"required"},"review":{"agent":"nobody"}}
+ok nothing
+sh cd main; git add -A; git commit -qm agent
+ok nothing
+put main/.ari/config.json {}
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+policy main one
+ok {"label":"the working tree","required":false,"signers":null}
+sh cd main; git rm -qr --cached .ari; git commit -qm none
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+policy main one
+ok {"label":"the working tree","required":false,"signers":null}
+=== setup
+variable PATH <dir>/bin:<path>
+ok nothing
+put keys/person.pub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person
+ok nothing
+put keys/person the private half
+ok nothing
+put keys/other.pub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL other
+ok nothing
+put keys/other the private half
+ok nothing
+put main/.ari/config.json {"decisions":{"signing":"required"}}
+ok nothing
+put main/.ari/allowed_signers # people\nari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n
+ok nothing
+put main/.ari/tasks/one.md ---\ntitle: One\nscope: [\"src/**\"]\n---\nText\n
+ok nothing
+sh git init -q main; cd main; git add -A; git commit -qm base
+ok nothing
+sh git config --global gpg.format ssh; git config --global user.signingkey "$PWD/keys/person"
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+sh git config --global --unset gpg.format
+ok nothing
+setup main
+ok {"reason":"gpg.format is not ssh","setup":null}
+sh git config --global gpg.format openpgp
+ok nothing
+setup main
+ok {"reason":"gpg.format is not ssh","setup":null}
+sh git config --global gpg.format ' ssh '
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ari@example.test","program":"<dir>/bin/ssh-keygen","programScope":null,"publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git config --global gpg.format ssh; git config --global --unset user.signingkey
+ok nothing
+setup main
+ok {"reason":"user.signingkey is not set","setup":null}
+sh git config --global user.signingkey ''
+ok nothing
+setup main
+ok {"reason":"user.signingkey is not set","setup":null}
+sh git config --global user.signingkey keys/person
+ok nothing
+setup main
+ok {"reason":"the key file <dir>/main/keys/person does not exist","setup":null}
+sh mkdir main/keys; cp keys/person keys/person.pub main/keys
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/main/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ari@example.test","program":"<dir>/bin/ssh-keygen","programScope":null,"publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git -C main config user.signingkey ./keys/../keys/person
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/main/keys/person","keyScope":"local","keyType":"ssh-ed25519","literal":false,"principal":"ari@example.test","program":"<dir>/bin/ssh-keygen","programScope":null,"publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git -C main config user.signingkey '~/keys/person.pub'
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person.pub","keyScope":"local","keyType":"ssh-ed25519","literal":false,"principal":"ari@example.test","program":"<dir>/bin/ssh-keygen","programScope":null,"publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git -C main config user.signingkey '~/keys/none'
+ok nothing
+setup main
+ok {"reason":"the key file <dir>/keys/none does not exist","setup":null}
+sh git -C main config user.signingkey '~/keys'
+ok nothing
+setup main
+ok {"reason":"the key file <dir>/keys does not exist","setup":null}
+sh git -C main config user.signingkey '~nobody/keys/person'
+ok nothing
+setup main
+ok {"reason":"the key file <dir>/main/~nobody/keys/person does not exist","setup":null}
+sh git -C main config user.signingkey '~/keys/person'; mv keys/person.pub keys/away
+ok nothing
+setup main
+ok {"reason":"the public key <dir>/keys/person.pub does not exist; ari shows its fingerprint before it signs","setup":null}
+sh mkdir keys/person.pub
+ok nothing
+setup main
+ok {"reason":"the public key <dir>/keys/person.pub does not exist; ari shows its fingerprint before it signs","setup":null}
+sh rmdir keys/person.pub; echo 'no key' >keys/person.pub
+ok nothing
+setup main
+ok {"reason":"user.signingkey does not lead to an SSH public key","setup":null}
+sh echo '  ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL  a comment' >keys/person.pub
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"local","keyType":"ssh-ed25519","literal":false,"principal":"ari@example.test","program":"<dir>/bin/ssh-keygen","programScope":null,"publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git -C main config user.signingkey 'key::ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person'
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:icMAmNTVCL1P4lTRXMmy+Xq0Cknu3xylipMus8495Sk","keyFile":"key::ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person","keyScope":"local","keyType":"ssh-ed25519","literal":true,"principal":"ari@example.test","program":"<dir>/bin/ssh-keygen","programScope":null,"publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sign-message main ari-presence challenge one\ntwo
+ok "signature ari-presence AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\none\ntwo"
+log
+ok ["ssh-keygen sign TZ=none relative=no mode=right","  -Y","  sign","  -n","  ari-presence","  -f","  <dir>/ari-sign-<random>/key.pub","  <dir>/ari-sign-<random>/decision","-rw-------","ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL",""]
+sh git -C main config user.signingkey 'key::'
+ok nothing
+setup main
+ok {"reason":"user.signingkey does not lead to an SSH public key","setup":null}
+sh git -C main config user.signingkey 'key::ssh-ed25519'
+ok nothing
+setup main
+ok {"reason":"user.signingkey does not lead to an SSH public key","setup":null}
+sh git -C main config user.signingkey 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL'
+ok nothing
+setup main
+ok {"reason":"the key file <dir>/main/ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL does not exist","setup":null}
+sh git -C main config --unset user.signingkey; git config --global user.signingkey '~/keys/person'
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ari@example.test","program":"<dir>/bin/ssh-keygen","programScope":null,"publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git config --global user.email ''
+ok nothing
+setup main
+ok {"reason":"user.email is not set","setup":null}
+sh git config --global --unset user.email
+ok nothing
+setup main
+ok {"reason":"user.email is not set","setup":null}
+sh git -C main config user.email ' ada@example.test '
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ada@example.test","program":"<dir>/bin/ssh-keygen","programScope":null,"publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git -C main config gpg.ssh.program /bin/sh
+ok nothing
+setup main
+ok {"reason":"gpg.ssh.program is set in the local git config; set it only in your global or system git config","setup":null}
+sh git -C main config gpg.ssh.program ''
+ok nothing
+setup main
+ok {"reason":"gpg.ssh.program is set in the local git config; set it only in your global or system git config","setup":null}
+sh git -C main config --unset gpg.ssh.program; git -C main config extensions.worktreeConfig true
+ok nothing
+sh git -C main config --worktree gpg.ssh.program /bin/sh
+ok nothing
+setup main
+ok {"reason":"gpg.ssh.program is set in the worktree git config; set it only in your global or system git config","setup":null}
+sh git -C main config --worktree --unset gpg.ssh.program
+ok nothing
+variable GIT_CONFIG_COUNT 1
+ok nothing
+variable GIT_CONFIG_KEY_0 gpg.ssh.program
+ok nothing
+variable GIT_CONFIG_VALUE_0 /bin/sh
+ok nothing
+setup main
+ok {"reason":"gpg.ssh.program is set in the command git config; set it only in your global or system git config","setup":null}
+variable GIT_CONFIG_COUNT
+ok nothing
+sh git config --global gpg.ssh.program ''
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ada@example.test","program":"<dir>/bin/ssh-keygen","programScope":null,"publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git config --global gpg.ssh.program ' /bin/sh '
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ada@example.test","program":"/bin/sh","programScope":"global","publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git config --global gpg.ssh.program /bin
+ok nothing
+setup main
+ok {"reason":"the signing program /bin is not on an absolute PATH entry","setup":null}
+sh git config --global gpg.ssh.program none
+ok nothing
+setup main
+ok {"reason":"the signing program none is not on an absolute PATH entry","setup":null}
+sh cp bin/ssh-keygen bin/sign; cp bin/ssh-keygen main/sign
+ok nothing
+sh git config --global gpg.ssh.program sign
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ada@example.test","program":"<dir>/bin/sign","programScope":"global","publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sign-message main ari-presence challenge text
+ok "signature ari-presence \ntext"
+sh git config --global gpg.ssh.program '~/bin/sign'
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ada@example.test","program":"<dir>/bin/sign","programScope":"global","publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git config --global gpg.ssh.program main/sign
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ada@example.test","program":"<dir>/main/sign","programScope":"global","publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git config --global gpg.ssh.program ./main/sign
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ada@example.test","program":"<dir>/main/sign","programScope":"global","publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git config --global gpg.ssh.program .//main/../main/sign
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ada@example.test","program":"<dir>//main/../main/sign","programScope":"global","publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git config --global --unset gpg.ssh.program; printf '[gpg "ssh"]\n\tprogram = sign\n' >more; git config --global include.path "$PWD/more"
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ada@example.test","program":"<dir>/bin/sign","programScope":"global","publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+sh git config --global --unset include.path; git -C main config include.path "$PWD/more"
+ok nothing
+setup main
+ok {"reason":"gpg.ssh.program is set in the local git config; set it only in your global or system git config","setup":null}
+sh git -C main config --unset include.path
+ok nothing
+variable GIT_CONFIG_SYSTEM <dir>/more
+ok nothing
+variable GIT_CONFIG_NOSYSTEM
+ok nothing
+setup main
+ok {"reason":null,"setup":{"fingerprint":"SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0","keyFile":"<dir>/keys/person","keyScope":"global","keyType":"ssh-ed25519","literal":false,"principal":"ada@example.test","program":"<dir>/bin/sign","programScope":"system","publicKey":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"}}
+variable GIT_CONFIG_NOSYSTEM 1
+ok nothing
+variable GIT_CONFIG_SYSTEM
+ok nothing
+put mode refuse
+ok nothing
+sign-message main ari-presence challenge text
+refused "<dir>/bin/ssh-keygen could not sign the challenge: touch the key" | "Check that the key in git's user.signingkey can sign (ssh-add -l lists a key held in ssh-agent), then run the command again"
+=== past
+variable PATH <dir>/bin:<path>
+ok nothing
+put keys/person.pub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL person
+ok nothing
+put keys/person the private half
+ok nothing
+put keys/other.pub ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL other
+ok nothing
+put keys/other the private half
+ok nothing
+put main/.ari/config.json {"decisions":{"signing":"required"}}
+ok nothing
+put main/.ari/allowed_signers # people\nari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n
+ok nothing
+put main/.ari/tasks/one.md ---\ntitle: One\nscope: [\"src/**\"]\n---\nText\n
+ok nothing
+sh git init -q main; cd main; git add -A; git commit -qm base
+ok nothing
+sh git config --global gpg.format ssh; git config --global user.signingkey "$PWD/keys/person"
+ok nothing
+task main one 2026-01-05T10:00:00.000Z HEAD
+ok nothing
+versions main one HEAD
+ok []
+record-at main HEAD one
+ok null
+sh cd main; git add -A; git commit -qm started
+ok nothing
+record-at main HEAD one
+ok ["active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"]
+record-at main HEAD~1 one
+ok null
+record-at main HEAD two
+ok null
+contract-at main HEAD one
+ok ["f61b9083bf02bba24d7f9130be4b6bc0c115b7ec2702e5356dc0420845900542","One"]
+contract-at main HEAD two
+ok null
+approve main one 2026-01-05T10:01:00.000Z signed design
+ok {"count":1,"signed":{"entry":{"at":"2026-01-05T10:01:00.000Z","kind":"stage","payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:01:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":3,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signature":"signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:01:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":3,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n","signer":"ari@example.test"},"payload":"{\"artifactHashes\":{\".ari/designs/one.md\":\"5555555555555555555555555555555555555555555555555555555555555555\"},\"at\":\"2026-01-05T10:01:00.000Z\",\"base\":\"0735796f8fadccb9699379b4285de531e6aca4b3\",\"by\":\"Ada\",\"contractHash\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"created\":\"2026-01-05T10:00:00.000Z\",\"gatesHash\":\"7777777777777777777777777777777777777777777777777777777777777777\",\"index\":3,\"kind\":\"stage\",\"signer\":\"ari@example.test\",\"stage\":\"design\",\"task\":\"one\",\"treeHash\":\"4444444444444444444444444444444444444444\",\"v\":1}\n"},"summary":"Sign it with <dir>/bin/ssh-keygen and the key ssh-ed25519 SHA256:gWgCWDNbAy9PEZLyZOKYMZ1OslI4d+6oD+gBObaAvW0 as ari@example.test."}
+sh cd main; git add -A; git commit -qm approved
+ok nothing
+sh cd main; git checkout -qb side HEAD~1; echo x >x; git add -A; GIT_COMMITTER_DATE=2026-01-05T11:00:00Z git commit -qm side
+ok nothing
+block main one 2026-01-05T10:02:00.000Z Which?
+ok nothing
+sh cd main; git add -A; GIT_COMMITTER_DATE=2026-01-05T12:00:00Z git commit -qm blocked
+ok nothing
+answer main one 2026-01-05T10:03:00.000Z forged This
+ok nothing
+sh cd main; git add -A; GIT_COMMITTER_DATE=2026-01-05T14:00:00Z git commit -qm answered; git checkout -q main
+ok nothing
+block main one 2026-01-05T10:02:30.000Z Which one?
+ok nothing
+sh cd main; git add -A; GIT_COMMITTER_DATE=2026-01-05T13:00:00Z git commit -qm asked; git merge -q -s ours -m merged side
+ok nothing
+versions main one HEAD
+ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["a36b1cfaceb2b5791df5821f4cfdd37969cbe43a","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["9bbbe4abbba0108f1a128aa33b065d4e437ef5e6","active","2026-01-05T10:00:00.000Z",5,"f1191d301c49a312a022251337dc4ac5f4da401e15274c05e99fcccc2f2acd15"],["151ae6564c9eb6372b82dd660eb6fa54f4582bd7","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"]]
+versions main one side
+ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["9bbbe4abbba0108f1a128aa33b065d4e437ef5e6","active","2026-01-05T10:00:00.000Z",5,"f1191d301c49a312a022251337dc4ac5f4da401e15274c05e99fcccc2f2acd15"]]
+versions main one HEAD~1
+ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["a36b1cfaceb2b5791df5821f4cfdd37969cbe43a","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"]]
+put main/.ari/tasks/one.json {"history":
+ok nothing
+sh cd main; git add -A; git commit -qm broken
+ok nothing
+record-at main HEAD one
+ok null
+put main/.ari/tasks/one.json {"history":[]}
+ok nothing
+put main/.ari/tasks/one.md no front matter
+ok nothing
+sh cd main; git add -A; git commit -qm invalid
+ok nothing
+record-at main HEAD one
+ok null
+contract-at main HEAD one
+ok ["183d6545e33e6a711c986d859153fe50d62e5885f5d8387af7515bd6dac405cf",null]
+sh cd main; git rm -q .ari/tasks/one.json; git commit -qm removed
+ok nothing
+record-at main HEAD one
+ok null
+versions main one HEAD
+ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["a36b1cfaceb2b5791df5821f4cfdd37969cbe43a","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["9bbbe4abbba0108f1a128aa33b065d4e437ef5e6","active","2026-01-05T10:00:00.000Z",5,"f1191d301c49a312a022251337dc4ac5f4da401e15274c05e99fcccc2f2acd15"],["151ae6564c9eb6372b82dd660eb6fa54f4582bd7","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"]]
+put main/.ari/tasks/one.md ---\ntitle: One\nscope: [\"src/**\"]\n---\nText\n
+ok nothing
+task main one 2026-01-06T10:00:00.000Z HEAD
+ok nothing
+sh cd main; git add -A; git commit -qm again
+ok nothing
+versions main one HEAD
+ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["a36b1cfaceb2b5791df5821f4cfdd37969cbe43a","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["9bbbe4abbba0108f1a128aa33b065d4e437ef5e6","active","2026-01-05T10:00:00.000Z",5,"f1191d301c49a312a022251337dc4ac5f4da401e15274c05e99fcccc2f2acd15"],["151ae6564c9eb6372b82dd660eb6fa54f4582bd7","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"],["18995d844029d3269a17456715ed9697874db58c","active","2026-01-06T10:00:00.000Z",3,"f4da28488f570f1d80e0fa0ece33e76dec5179f4df15a40c953b8c581dfa7025"]]
+record-at main HEAD ../one
+refused "\"../one\" is not a task id" | "Task ids are lower-case words joined by hyphens; run 'ari task'"
+message the-list - ari-presence ari@example.test signature ari-presence AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\nhello\n
+ok {"ok":true,"reason":""}
+message the-list 20260105100000 ari-presence ari@example.test signature ari-presence AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\nhello\n
+ok {"ok":true,"reason":""}
+log
+ok ["ssh-keygen sign TZ=none relative=no mode=right","  -Y","  sign","  -n","  ari-decision","  -f","  <dir>/keys/person","  <dir>/ari-sign-<random>/decision","-rw-------","ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL personssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-decision","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-presence","  -s","  <dir>/ari-verify-<random>/decision.sig","ssh-keygen verify TZ=UTC relative=no mode=right","  -Y","  verify","  -f","  <dir>/ari-verify-<random>/allowed_signers","  -I","  ari@example.test","  -n","  ari-presence","  -s","  <dir>/ari-verify-<random>/decision.sig","  -Overify-time=20260105100000",""]
+message the-list - ari-presence ari@example.test signature ari-decision AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\nhello\n
+ok {"ok":false,"reason":"the signature is for something else"}
+message the-list - ari-presence ari@example.test signature ari-presence AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\nbye\n
+ok {"ok":false,"reason":"the text was changed"}
+message the-list - ari-presence eve@example.test signature ari-presence AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\nhello\n
+ok {"ok":false,"reason":"eve@example.test is not allowed by the-list"}
+put mode twice
+ok nothing
+message the-list - ari-presence ari@example.test signature
+ok {"ok":false,"reason":"see the-list; the-list:1: bad line in the-list"}
+put mode quiet
+ok nothing
+message the-list - ari-presence ari@example.test signature
+ok {"ok":false,"reason":"ssh-keygen exited with code 4"}
+left
+ok []
+contract main one 2026-01-06T10:01:00.000Z forged d - Widen
+ok nothing
+sh cd main; git add -A; git commit -qm widened
+ok nothing
+versions main one HEAD
+ok [["7353a2b560d27cd9d330cc9743da28707addf67e","active","2026-01-05T10:00:00.000Z",3,"6a0e58a0acb829ffdbb9b40c55477ae0da489902f2d35dcf52e3a0d673fee00b"],["7557d33072431730d2435cd99107f4706687964c","active","2026-01-05T10:00:00.000Z",4,"e6e7cfadc7b5750868d2d00ab8829d7323021aee571105935eb6021bccdc208e"],["a36b1cfaceb2b5791df5821f4cfdd37969cbe43a","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"],["cabcbf054cfaba685869ffeed369bf9f6efee9cd","blocked","2026-01-05T10:00:00.000Z",4,"7ebb9e4379eb826046e8ea96994b73698518c3c3ad30a55b33a4188ee2b1c38a"],["9bbbe4abbba0108f1a128aa33b065d4e437ef5e6","active","2026-01-05T10:00:00.000Z",5,"f1191d301c49a312a022251337dc4ac5f4da401e15274c05e99fcccc2f2acd15"],["151ae6564c9eb6372b82dd660eb6fa54f4582bd7","blocked","2026-01-05T10:00:00.000Z",5,"8603002147e37510ba85be0d014c6acbc8170333eb59af5f06c136d32f201d38"],["18995d844029d3269a17456715ed9697874db58c","active","2026-01-06T10:00:00.000Z",3,"f4da28488f570f1d80e0fa0ece33e76dec5179f4df15a40c953b8c581dfa7025"],["be51ee82cead14b4821657db6387f4f3be576099","active","2026-01-06T10:00:00.000Z",4,"50cbed513fece60a55f5691243c3aaed1c66009127c0cec148a2e1e22003d58e"]]
+contract-at main HEAD one
+ok ["f61b9083bf02bba24d7f9130be4b6bc0c115b7ec2702e5356dc0420845900542","One"]
+same main HEAD one
+ok true
+same main HEAD~5 one
+ok false

@@ -1,0 +1,334 @@
+namespace ariadne
+
+/// The reviewer of the stories: it keeps its prompt and then does what `.git/critic.sh` of the repository says.
+/// It finds the repository by the objects that its copy reads.
+priv const CRITIC_SCRIPT: str = r#"main=$(sed 's,/objects$,,' .git/objects/info/alternates); printf '%s\n' "$*" >"$main/prompt.txt"; . "$main/critic.sh""#
+/// The argus of the stories: it notes how it was called and gives `.git/argus/<step>.json`.
+priv const ARGUS_SCRIPT: str = r#"d=.git/argus; mkdir -p $d; case "$1 $2" in "run --dry-run") n=check;; "report create") n=snapshot;; "report verify") n=import;; *) n=run;; esac; { printf '%s|' $n "$@"; env | cut -d= -f1 | grep -E '^(ARI|GIT|TYPESAFE|CLEF|CLOUDFLARE)' | sort | tr '\n' ' '; echo; } >>$d/calls; if [ $n = import ]; then echo "$3" >$d/path; ls -l "$3" | cut -c1-10 >>$d/calls; cp "$3" $d/imported.json; fi; if [ -f $d/$n.sh ]; then . $d/$n.sh; fi; sed "s,<main>,$PWD,g; s,<home>,$HOME,g" $d/$n.json; exit $(cat $d/$n.code 2>/dev/null || echo 0)"#
+
+/// Two stages that a reviewer judges, the first one after the checks.
+priv const JUDGED_PACK: str = "name: judged\nstages:\n  - name: build\n    instruction: Build {id}.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: review }\n  - name: close\n    instruction: Close {id}.\n    gates:\n      - { kind: review }\n"
+
+/// `steps` with the short forms of the review stories written out:
+/// - `["configured", {..}, {..}, {..}]` writes the configuration with the reviewer `critic`, the members of
+///   `review`, more members of the reviewer and more of the configuration,
+/// - `["critic", script]` says what the reviewer does,
+/// - `["argus", step, [[path, line, letter, confidence], ..], {..}]` writes the report of argus for a step,
+///   with ids made of the letter, and with more members,
+/// - `["template", name, [letter, ..], snapshot]` writes the verdict template of argus with those ids.
+priv fn review_steps_of(story: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = [told(["put", ".ari/packs/judged.yaml", JUDGED_PACK])]
+    for one in task_steps_of(story)? {
+        let words = items_of(one)
+        match words[0].as_str() ?? "" {
+            "configured" => out.push(told(["put", ".ari/config.json", review_config_text(words[1..])])),
+            "critic" => out.push(told(["put", ".git/critic.sh", words[1].as_str() ?? ""])),
+            "argus" => out.push(told(["put", ".git/argus/${words[1].as_str() ?? ""}.json", argus_report_text(items_of(words[2]), words[3])])),
+            "template" => out.push(told(["put", "../argus/reviews/${words[1].as_str() ?? ""}.json", verdict_template_text(items_of(words[2]), words[3].as_str() ?? "")])),
+            _ => out.push(one.clone()),
+        }
+    }
+    out
+}
+
+priv fn verdict_template_text(letters: [std.json.Value], snapshot: str) -> str {
+    let verdicts: Vec<std.json.Value> = []
+    for letter in letters { verdicts.push(texts_object([("rationale", ""), ("reviewId", (letter.as_str() ?? "").repeat(REVIEW_ID_LENGTH)), ("verdict", "")])) }
+    let reviewer = texts_object([("model", "unknown"), ("promptVersion", "protocol-1")])
+    compact_json(js_object([("reviewer", reviewer), ("snapshotId", clikit.str_json(snapshot)), ("verdicts", js_list(verdicts)), ("version", count_json(VERDICTS_VERSION))]))
+}
+
+/// The configuration with the members `more[0]` of `review`, `more[1]` of the reviewer and `more[2]` of its own.
+priv fn review_config_text(more: [std.json.Value]) -> str {
+    let critic: Vec<(str, std.json.Value)> = [("command", texts_json(["sh", "-c", CRITIC_SCRIPT, "critic", "{prompt}"])), ("model", clikit.str_json("judge-1")), ("modelFlag", clikit.str_json("--model")), ("roles", texts_json(["review"]))]
+    if more.len() > 1 { critic.append_move(members_given(more[1])) }
+    let review: Vec<(str, std.json.Value)> = [("agent", clikit.str_json("critic"))]
+    for own in members_given(more[0]) { review.push((own.0.clone(), with_argus_command(own.1))) }
+    let config: Vec<(str, std.json.Value)> = [("agents", js_object([("critic", js_object(critic))])), ("review", js_object(review))]
+    if more.len() > 2 { config.append_move(members_given(more[2])) }
+    compact_json(js_object(config))
+}
+
+priv fn members_given(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let out: Vec<(str, std.json.Value)> = []
+    if v is .Object { keys, values } {
+        for i in 0..keys.len() { out.push((keys[i].clone(), copied(values[i]))) }
+    }
+    out
+}
+
+/// `v` with the argus of the stories as its command, when it is a configuration of argus without one.
+priv fn with_argus_command(v: std.json.Value) -> std.json.Value {
+    let .Object { keys, values } = v else { return copied(v) }
+    let out: Vec<(str, std.json.Value)> = []
+    if v.get_view("command").is_none() { out.push(("command", texts_json(["sh", "-c", ARGUS_SCRIPT, "argus"]))) }
+    for i in 0..keys.len() { out.push((keys[i].clone(), copied(values[i]))) }
+    js_object(out)
+}
+
+priv fn argus_report_text(rows: [std.json.Value], more: std.json.Value) -> str {
+    let results: Vec<std.json.Value> = []
+    for row in rows {
+        let words = items_of(row)
+        let letter = words[2].as_str() ?? ""
+        results.push(js_object([
+            ("evaluation", js_object([("answer", js_object([("choice", clikit.str_json("unexpected")), ("confidence", copied(words[3]))]))])), ("flagged", .Bool(true)), ("line", copied(words[1])), ("path", copied(words[0])),
+            ("question", clikit.str_json("naming-accuracy")), ("reviewId", clikit.str_json(letter.repeat(REVIEW_ID_LENGTH))), ("status", clikit.str_json("checked")), ("target", clikit.str_json("target-$letter")),
+        ]))
+    }
+    let members: Vec<(str, std.json.Value)> = [("results", js_list(results)), ("root", clikit.str_json("<main>"))]
+    if more is .Object { keys, values } {
+        for i in 0..keys.len() { members.push((keys[i].clone(), copied(values[i]))) }
+    }
+    compact_json(js_object(members))
+}
+
+/// What Blood gives for the steps of `reference-review-runs.ts` in the project `root`.
+priv fn review_act(root: str, name: str, args: [std.json.Value]) -> std.json.Value needs { Storied } fails { clikit.Fault } {
+    let heard = join_path(root, ".git/heard")
+    match name {
+        "read" => clikit.str_json(read_file(join_path(root, text_at(args, 0)))?),
+        "turns" => {
+            let paths = run_paths_under(join_path(root, GIT_ENTRY), root)
+            let lines: Vec<str> = []
+            for line in read_file(turns_file(paths, text_at(args, 0)))?.split("\n") { if !line.is_empty() { lines.push(stable_members(parse_js(line) ?? .Null)) } }
+            texts_json(lines)
+        },
+        _ => {
+            remove_file(heard)?
+            let report = provide { Progress.Kept(heard) } { review_task(root, review_options_of(args[0]))? }
+            if name == "review" { return js_list([count_json(if report.outcome.ok { 0 } else { 1 }), clikit.str_json(render_review(report))]) }
+            let told_ones: Vec<std.json.Value> = []
+            if exists_at(heard) {
+                for line in read_file(heard)?.split("\n") { if !line.is_empty() { told_ones.push(parse_js(line) ?? .Null) } }
+            }
+            js_list([clikit.str_json(compact_json(review_report_json(report))), js_list(told_ones)])
+        },
+    }
+}
+
+priv fn review_options_of(v: std.json.Value) -> ReviewOptions {
+    ReviewOptions {
+        agent: member_or_none(v, "agent"), model: member_or_none(v, "model"), task: member_or_none(v, "task"),
+        argus: if v.get_view("argus") is .Some(own) { own.as_bool() } else { .None },
+        argus_verdicts: if v.get_view("argusVerdicts") is .Some(own) { own.as_bool() } else { .None },
+    }
+}
+
+/// A task from its first review to its last, with every way in which a reviewer gives no pass. A verdict of
+/// `fail` stands while the tree is the same, whatever the reviewer would say now.
+priv const REVIEWER_STORY: str = r#"
+["configured",{}]
+["sh","git add -A; git commit -qm 'judged pack'"]
+["reviewTask",{}]
+["contract","not-begun",{"pack":"judged"}]
+["begun","Judge it","judge-it",{"budget":{"attempts":9},"pack":"judged"}]
+["reviewTask",{"task":"missing"}]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'; { env | cut -d= -f1 | grep -E '^(ARI|GIT)' | sort; echo \"$ARI_UPDATE_CHECK\"; } >\"$main/env\""]
+["reviewTask",{}]
+["checkActive"]
+["trust"]
+["vars",{"GIT_AUTHOR_NAME":"Nobody","ARI_SOMETHING":"1"}]
+["reviewTask",{}]
+["read",".git/prompt.txt"]
+["read",".git/env"]
+["review",{}]
+["reviewTask",{"agent":"nobody"}]
+["reviewTask",{"agent":"critic","model":"other-2"}]
+["review",{"model":"other-2"}]
+["put","src/done.txt","done\n"]
+["critic","echo '{\"verdict\":\"fail\",\"findings\":[{\"severity\":\"major\",\"file\":\"src/done.txt\",\"line\":1,\"summary\":\"Empty\"},{\"severity\":\"info\",\"file\":null,\"line\":null,\"summary\":\"Short\"}]}'"]
+["review",{}]
+["done"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["at","2026-01-05T10:20:00.000Z"]
+["done"]
+["at","2026-01-05T10:30:00.000Z"]
+["checkDocument"]
+["done"]
+["reviewTask",{}]
+["put","src/app.txt","v2\n"]
+["done"]
+["critic","echo '{\"verdict\":\"escalate\",\"findings\":[],\"question\":\"Which cache?\"}'"]
+["review",{}]
+["done"]
+["resolveTask","judge-it","Use the shared cache",false]
+["critic","echo no verdict"]
+["done"]
+["sh","sed -n '/^## People/,/^## Diff/p' .git/prompt.txt >.git/answers"]
+["read",".git/answers"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[{\"severity\":\"critical\",\"file\":null,\"line\":null,\"summary\":\"It loses data\"}]}'"]
+["done"]
+["put","src/app.txt","v3\n"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'; exit 3"]
+["done"]
+["review",{}]
+["critic","echo '{\"verdict\":\"escalate\",\"findings\":[{\"severity\":\"minor\",\"file\":null,\"line\":null,\"summary\":\"Small\"}],\"question\":\"Which one?\"}'; exit 3"]
+["done"]
+["critic","echo x >src/app.txt; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["done"]
+["critic","echo x >\"$main/../src/new.txt\"; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["done"]
+["remove","src/new.txt"]
+["critic","yes aaaaaaa | head -c 4000000"]
+["review",{}]
+["critic","exec sleep 20"]
+["configured",{"timeoutSeconds":0.5}]
+["done"]
+["review",{}]
+["configured",{}]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["done"]
+["reviewTask",{"task":"judge-it"}]
+"#
+
+/// A verdict that must not stand: after another command of the reviewer, after an answer of a person, after
+/// one that was no verdict, and at another stage.
+priv const STANDING_STORY: str = r#"
+["configured",{}]
+["sh","git add -A; git commit -qm 'judged pack'"]
+["trust"]
+["begun","Stand still","stand-still",{"budget":{"attempts":20},"pack":"judged"}]
+["put","src/done.txt","done\n"]
+["critic","echo asked >>\"$main/asked\"; echo '{\"verdict\":\"fail\",\"findings\":[]}'"]
+["done"]
+["done"]
+["read",".git/asked"]
+["at","2026-01-05T11:00:00.000Z"]
+["addNote","A note is nothing new for the reviewer",false]
+["done"]
+["read",".git/asked"]
+["blockTask","stand-still","Which one?",false]
+["resolveTask","stand-still","This one",false]
+["done"]
+["done"]
+["read",".git/asked"]
+["configured",{"model":"judge-2"}]
+["trust"]
+["amendTask","stand-still","Another model",null,false]
+["done"]
+["read",".git/asked"]
+["critic","echo asked >>\"$main/asked\"; echo '{\"verdict\":\"fail\",\"findings\":[]}'; exit 1"]
+["put","src/app.txt","v2\n"]
+["done"]
+["done"]
+["read",".git/asked"]
+["critic","echo asked >>\"$main/asked\"; echo '{\"verdict\":\"fail\",\"findings\":[]}'"]
+["done"]
+["put","src/done.txt","done again\n"]
+["done"]
+["read",".git/asked"]
+"#
+
+/// The ledger of a run hears of each reviewer that ari starts in it, also of one that does not start. A review
+/// of a task that the run does not work on is none of its business.
+priv const LEDGER_STORY: str = r#"
+["configured",{}]
+["sh","git add -A; git commit -qm 'judged pack'"]
+["trust"]
+["begun","Other it","other-it",{"budget":{"attempts":9},"pack":"judged"}]
+["put","src/done.txt","done\n"]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["done"]
+["sh","sed 's/\\(onMs\": \\)[0-9.]*/\\10/' .ari/tasks/other-it.json >.git/next.json; cp .git/next.json .ari/tasks/other-it.json"]
+["sh","rm src/done.txt; git add -A; git commit -qm 'the other task'"]
+["begun","Run it","run-it",{"budget":{"attempts":9},"pack":"judged"}]
+["critic","echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["put",".git/ari/run/turns/20260105T120000000Z.jsonl","{\"agent\":\"worker\",\"at\":\"2026-01-05T12:00:00.000Z\",\"attempts\":0,\"command\":[\"{prompt}\"],\"cwd\":\"/r\",\"log\":\"/r/log\",\"model\":null,\"n\":1,\"role\":\"task\",\"run\":\"20260105T120000000Z\",\"stage\":\"build\",\"task\":\"run-it\",\"turn\":null,\"type\":\"launch\",\"v\":1}\n"]
+["reviewTask",{}]
+["turns","20260105T120000000Z"]
+["run","20260105T120000000Z"]
+["reviewTask",{}]
+["turns","20260105T120000000Z"]
+["reviewTask",{"task":"other-it"}]
+["turns","20260105T120000000Z"]
+["configured",{"model":"judge-7"}]
+["trust"]
+["reviewTask",{}]
+["configured",{}]
+["trust"]
+["put","src/done.txt","done\n"]
+["critic","exit 3"]
+["reviewTask",{}]
+["checkDocument"]
+["turns","20260105T120000000Z"]
+["put",".ari/config.json","{\"agents\":{\"critic\":{\"command\":[\"no-such-reviewer\",\"{prompt}\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"critic\"}}"]
+["trust"]
+["reviewTask",{}]
+["turns","20260105T120000000Z"]
+"#
+
+/// What the configuration says of the reviewer itself: its time, its variables and its route. The way in
+/// which git is configured to show a change does not reach a reviewer. This one also changes a file that a
+/// gate of the stage names and that ari leaves out of the tree that it watches. At the end the copy would
+/// stand inside the repository.
+priv const OWN_REVIEWER_STORY: str = r#"
+["put",".ari/packs/moving.yaml","name: moving\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: artifact, path: \".ari/knowledge/{id}.txt\", minBytes: 1 }\n      - { kind: review }\n"]
+["configured",{}]
+["sh","git add -A; git commit -qm packs"]
+["trust"]
+["begun","Move it","move-it",{"budget":{"attempts":9},"pack":"moving"}]
+["put",".ari/knowledge/move-it.txt","one\n"]
+["critic","echo two >>\"$main/../.ari/knowledge/move-it.txt\"; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["checkActive"]
+["done"]
+["critic","sleep 1; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["configured",{"timeoutSeconds":600},{"timeoutSeconds":0.5}]
+["trust"]
+["review",{}]
+["sh","git config color.ui always; git config diff.external false; git config diff.renames true; git mv src/app.txt src/moved.txt"]
+["review",{}]
+["read",".git/prompt.txt"]
+["sh","git config --unset color.ui; git config --unset diff.external; git config --unset diff.renames; git mv src/moved.txt src/app.txt"]
+["critic","exec sleep 20"]
+["configured",{},{"timeoutSeconds":0.5}]
+["trust"]
+["amendTask","move-it","Less time",null,false]
+["review",{}]
+["done"]
+["vars",{"NAMED_FOR_IT":"yes","NOT_NAMED":"no"}]
+["critic","env | grep -E '^N(AMED|OT)' >\"$main/env\"; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["configured",{},{"env":["NAMED_FOR_IT"]}]
+["trust"]
+["amendTask","move-it","One more variable",null,false]
+["configured",{"model":"judge-2"},{"env":["NAMED_FOR_IT"]},{"routing":{"review":{"agent":"critic","model":"routed-3"}}}]
+["trust"]
+["review",{}]
+["read",".git/env"]
+["done"]
+["amendTask","move-it","Another route",null,false]
+["done"]
+["review",{}]
+["review",{"task":"move-it"}]
+["vars",{"PATH":"<root>/../bin:tools:/usr/bin:/bin"}]
+["critic","echo \"$PATH\" >\"$main/env\"; echo '{\"verdict\":\"pass\",\"findings\":[]}'"]
+["review",{"task":"move-it"}]
+["read",".git/env"]
+["sh","mkdir -p .git/inside"]
+["vars",{"TMPDIR":"<root>/.git/inside"}]
+["review",{"task":"move-it"}]
+"#
+
+/// Compares the review stories `stories` with the recording `name`.
+priv fn assert_same_reviews(name: str, stories: [(str, str)]) needs { Storied, std.sys.Clock } fails { clikit.Fault, std.sys.IoError, std.json.Bad, std.Malformed } {
+    let r = recording(name)?
+    let t = std.r#test.TempDir.with_prefix("ariadne-$name")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    for (title, story) in stories { assert_same_tasks(mut r, title, dir, review_steps_of(story)?, .Kept)? }
+    close_recording(r)?
+}
+
+@timeout(ms: 900000)
+test "review: a reviewer judges the change as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reviews("review-runs", [("judged", REVIEWER_STORY), ("own-reviewer", OWN_REVIEWER_STORY)])?
+    }
+}
+
+@timeout(ms: 900000)
+test "review: a verdict stands or is asked for again, and the ledger hears of each reviewer" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        assert_same_reviews("review-standing", [("standing", STANDING_STORY), ("ledger", LEDGER_STORY)])?
+    }
+}

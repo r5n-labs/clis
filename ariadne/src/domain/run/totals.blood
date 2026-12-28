@@ -1,0 +1,129 @@
+namespace ariadne
+
+priv const TOTALS_INDENT: str = "    "
+/// From here on JavaScript writes a number with its exponent also where a number of digits is asked for.
+priv const LARGEST_PLAIN: f64 = 1e21
+
+/// `LedgerTotals`: what the turns of a task took together.
+@derive(std.Eq, std.Show)
+priv struct LedgerTotals {
+    turn_count: u64 = 0
+    /// A double, as in JavaScript: a damaged file may name times whose sum no integer holds.
+    duration_ms: f64 = 0.0
+    tokens: Option<UsageTokens> = .None
+    cost_usd: Option<f64> = .None
+    /// How many turns told what they used.
+    usage_turns: u64 = 0
+    /// The log of the process that is to blame, or of the last one.
+    log: Option<str> = .None
+    /// The end of the log of the process that is to blame.
+    tail: Option<str> = .None
+    /// The log of a turn that an earlier run left open.
+    interrupted_log: Option<str> = .None
+}
+
+/// `taskTotals`, but for the end of the log: the totals of `task`, and the log of the process that is to
+/// blame when the task is `unavailable`.
+priv fn ledger_totals(lines: [TurnLine], task: str, unavailable: bool) -> (LedgerTotals, Option<str>) {
+    let totals = LedgerTotals {}
+    let used: Vec<UsageTokens> = []
+    let newest: Option<LaunchLine> = .None
+    let blamed: Option<u64> = .None
+    for line in lines {
+        if line_task(line) != task { continue }
+        match line {
+            .Launch(own) => {
+                if own.role == .Task { totals.turn_count += 1 }
+                let earlier = if newest is .Some(top) { own.n <= top.n } else { false }
+                if !earlier { newest = .Some(own.clone()) }
+            },
+            .Exit(own) => {
+                totals.duration_ms += (own.end.duration_ms ?? 0).to_f64()
+                let .Some(usage) = own.end.usage else { continue }
+                if own.role != .Task { continue }
+                if usage.tokens is .Some(tokens) { used.push(tokens.clone()) }
+                if usage.cost_usd is .Some(cost) { totals.cost_usd = .Some((totals.cost_usd ?? 0.0) + cost) }
+            },
+            .Settled(own) => { blamed = own.fields.fault },
+        }
+    }
+    totals.usage_turns = used.len()
+    if !used.is_empty() { totals.tokens = .Some(summed_tokens(used)) }
+    let fault: Option<str> = if unavailable { launch_log(lines, task, blamed) } else { .None }
+    let last: Option<str> = if newest is .Some(own) { .Some(own.log.clone()) } else { .None }
+    totals.log = if fault.is_some() { fault.clone() } else { last }
+    (totals, fault)
+}
+
+/// The log of the process `n` of `task`.
+priv fn launch_log(lines: [TurnLine], task: str, n: Option<u64>) -> Option<str> {
+    for line in lines {
+        let .Launch(own) = line else { continue }
+        if own.base.task == task && n == .Some(own.n) { return .Some(own.log.clone()) }
+    }
+    .None
+}
+
+priv fn summed_tokens(used: [UsageTokens]) -> UsageTokens {
+    let sums = UsageTokens {}
+    for tokens in used {
+        sums.input = added_amount(sums.input, tokens.input)
+        sums.output = added_amount(sums.output, tokens.output)
+        sums.cache_read = added_amount(sums.cache_read, tokens.cache_read)
+        sums.cache_write = added_amount(sums.cache_write, tokens.cache_write)
+        sums.reasoning = added_amount(sums.reasoning, tokens.reasoning)
+    }
+    sums
+}
+
+priv fn added_amount(sum: Option<f64>, more: Option<f64>) -> Option<f64> {
+    let .Some(x) = more else { return sum }
+    .Some((sum ?? 0.0) + x)
+}
+
+/// `totalsLines`: the totals below a task of a report.
+priv fn totals_lines(totals: LedgerTotals) -> Vec<str> {
+    let seconds = (totals.duration_ms / 1000.0).floor()
+    let text = "  ${totals.turn_count} turn(s), ${js_number((seconds / 60.0).floor())}m ${js_number(seconds % 60.0)}s of agent time"
+    if totals.tokens is .Some(tokens) {
+        let input = (tokens.input ?? 0.0) + (tokens.cache_read ?? 0.0)
+        text.push(", ${js_number(input)} input and ${js_number(tokens.output ?? 0.0)} output tokens")
+    }
+    if totals.cost_usd is .Some(cost) { text.push(", about $$${two_digits_after_point(cost)} by the agent's estimate") }
+    if totals.log is .Some(log) { text.push("; log $log") }
+    let lines: Vec<str> = [text]
+    if totals.log is .Some(log) && totals.tail is .Some(tail) {
+        lines.push("  last lines of $log:")
+        for line in tail.split("\n") { lines.push("$TOTALS_INDENT$line") }
+    }
+    if totals.interrupted_log is .Some(log) { lines.push("  an earlier run stopped during this task; its output is in $log") }
+    lines
+}
+
+/// `x.toFixed(2)` for a number from 0 on. JavaScript rounds a number that lies exactly between two up,
+/// which is one with an odd number of eighths.
+priv fn two_digits_after_point(x: f64) -> str {
+    if x >= LARGEST_PLAIN { return js_number(x) }
+    let eighths = x * 8.0
+    if eighths.trunc() != eighths || eighths % 2.0 == 0.0 { return std.text.fmt_f64_fixed(x, 2) }
+    let hundredths = (eighths.to_u64() * 25 + 1) / 2
+    "${hundredths / 100}.${hundredths / 10 % 10}${hundredths % 10}"
+}
+
+/// `totals` as a report holds them.
+priv fn totals_json(totals: LedgerTotals) -> std.json.Value {
+    js_object(totals_members(totals))
+}
+
+priv fn totals_members(totals: LedgerTotals) -> Vec<(str, std.json.Value)> {
+    [
+        ("costUsd", optional_number_json(totals.cost_usd)),
+        ("durationMs", number_json(totals.duration_ms)),
+        ("interruptedLog", clikit.opt_json(totals.interrupted_log)),
+        ("log", clikit.opt_json(totals.log)),
+        ("tail", clikit.opt_json(totals.tail)),
+        ("tokens", if totals.tokens is .Some(tokens) { usage_tokens_json(tokens) } else { std.json.Value.Null }),
+        ("turnCount", count_json(totals.turn_count)),
+        ("usageTurns", count_json(totals.usage_turns)),
+    ]
+}

@@ -1,0 +1,106 @@
+namespace ariadne
+
+priv const TASK_NAMES: [str; 6] = ["a", "b", "c", "d", "e", "f"]
+priv const STATUS_DRAWS: [TaskStatus; 8] = [.Ready, .Ready, .Ready, .Draft, .Draft, .Active, .Blocked, .Done]
+priv const LABEL_PIECES: [str; 12] = ["a", "b", "ab", " ", ",", "\u{A0}", "\u{200B}", "🦊", "ż", "\"", "\n", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]
+
+/// Tasks that wait for each other at random, at most one for each of `TASK_NAMES` but the last.
+priv fn thrown_tasks(mut g: std.rand.Rng) -> Vec<Task> {
+    let out: Vec<Task> = []
+    for i in 0..1 + g.below(5) {
+        let depends: Vec<str> = []
+        for _ in 0..g.below(4) { depends.push(TASK_NAMES[g.below(TASK_NAMES.len)].clone()) }
+        let priority: Option<Priority> = if g.below(3) == 0 { .None } else { .Some(PRIORITIES[g.below(PRIORITIES.len)].1) }
+        let record = new_record(TASK_NAMES[i], "")
+        record.status = STATUS_DRAWS[g.below(STATUS_DRAWS.len)]
+        out.push(Task { contract: Contract { id: TASK_NAMES[i].clone(), title: "T", pack: "basic", scope: [], depends, priority }, record })
+    }
+    out
+}
+
+priv fn asked_tasks(tasks: [Task]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for task in tasks {
+        let priority: Option<str> = if task.contract.priority is .Some(given) { .Some(name_of(PRIORITIES, given)) } else { .None }
+        out.push(members_json([("id", clikit.str_json(task.contract.id)), ("depends", texts_json(task.contract.depends)), ("priority", clikit.opt_json(priority)), ("status", clikit.str_json(name_of(TASK_STATUSES, task.record.status)))]))
+    }
+    js_list(move out)
+}
+
+test "contract: a task is as urgent as in TypeScript when others wait for it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-priority")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("effective-priorities")?
+        let g = std.rand.seeded(43)
+        let asked: Vec<std.json.Value> = []
+        let shown: Vec<str> = []
+        let own: Vec<str> = []
+        for _ in 0..300 {
+            let tasks = thrown_tasks(mut g)
+            let effective = effective_priorities(tasks)
+            let names: Vec<str> = []
+            for id in TASK_NAMES { names.push(name_of(PRIORITIES, effective.lookup(id) ?? DEFAULT_PRIORITY)) }
+            asked.push(asked_tasks(tasks))
+            shown.push(compact_json(asked_tasks(tasks)))
+            own.push(std.text.join(names, " "))
+        }
+        assert_same_lines("priorities", shown, answer(mut r, "priorities", t.path(), "effective-priorities", [given_json(t.path(), list_json(asked))?])?, own)
+        close_recording(r)?
+    }
+}
+
+test "contract: labels have the problems that TypeScript names" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-labels")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("label-problems")?
+        let g = std.rand.seeded(44)
+        let asked: Vec<std.json.Value> = [texts_json([repeated("x", 100), repeated("🦊", 50), "ż"]), texts_json([repeated("x", 101), repeated("🦊", 51), repeated("ż", 100)])]
+        for _ in 0..300 {
+            let labels: Vec<str> = []
+            for _ in 0..g.below(24) { labels.push(thrown(mut g, LABEL_PIECES, 3)) }
+            asked.push(texts_json(labels))
+        }
+        let shown: Vec<str> = []
+        let own: Vec<str> = []
+        for item in asked {
+            shown.push(compact_json(item))
+            own.push(compact_json(texts_json(label_problems(read_string_list(.Some(item), "labels")?))))
+        }
+        assert_same_lines("labels", shown, answer(mut r, "labels", t.path(), "label-problems", [given_json(t.path(), list_json(asked))?])?, own)
+        close_recording(r)?
+    }
+}
+
+test "contract: the way back to a task over what each depends on is the one of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-cycles")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("dependency-cycles")?
+        let g = std.rand.seeded(45)
+        let asked: Vec<std.json.Value> = []
+        let shown: Vec<str> = []
+        let own: Vec<str> = []
+        for _ in 0..300 {
+            let tasks = thrown_tasks(mut g)
+            let graph: Vec<(str, std.json.Value)> = []
+            for task in tasks { graph.push((task.contract.id.clone(), texts_json(task.contract.depends))) }
+            let question = js_list([clikit.str_json("a"), members_json(graph)])
+            shown.push(compact_json(question))
+            asked.push(question)
+            let cycle = cycle_through("a") { id => if tasks.find_index({ task => task.contract.id == id }) is .Some(at) { tasks[at].contract.depends.clone() } else { [] } }
+            own.push(if cycle is .Some(ids) { cycle_problem(ids) } else { "none" })
+        }
+        assert_same_lines("cycles", shown, answer(mut r, "cycles", t.path(), "dependency-cycles", [given_json(t.path(), list_json(asked))?])?, own)
+        close_recording(r)?
+    }
+}
+
+test "contract: labels and priorities are found on a contract that has none" {
+    let plain = Contract { id: "a", title: "T", pack: "basic", scope: [] }
+    let labelled = Contract { id: "b", title: "T", pack: "basic", scope: [], priority: .Some(.Critical), labels: .Some(["x", "y"]) }
+    assert priority_of(plain) == .Normal && labels_of(plain).is_empty() && !has_any_label(plain, ["x"])
+    assert priority_of(labelled) == .Critical && has_any_label(labelled, ["z", "y"]) && !has_any_label(labelled, ["z"])
+    assert is_priority("low") && !is_priority("urgent")
+}

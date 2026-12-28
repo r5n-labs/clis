@@ -1,0 +1,168 @@
+namespace ariadne
+
+/// A person at a terminal picks from the list, by the bits of a number: 1 is the first line, 2 the second one, 3 both.
+priv const PICKED_STORY: str = r#"
+["ari",{"tty":true,"answers":[]},"approve"]
+["ari",{"tty":true,"answers":[1]},"approve"]
+["ari",{"tty":true,"answers":[]},"approve","--json"]
+["vars",{"AI_AGENT":"claude-code"}]
+["ari",{"tty":true,"answers":[]},"approve"]
+["vars",{"AI_AGENT":""}]
+["ari",{"tty":true,"answers":[2]},"approve"]
+["ari",{"tty":true,"answers":[]},"approve"]
+["in","other"]
+["blockTask","second-part","Which\tone?\nThis one\u202e or that one, which has a name so long that the line has to be cut before its end is reached?",false]
+["in",null]
+["contract","first-part",{"scope":["src/**","docs/**"]}]
+["begun","Third part","third-part",{"pack":"spec-driven"}]
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/third-part.md"]
+["completeStage",null,false]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"],\"model\":\"a-model-with-a-name-that-is-long-enough-to-cut-the-line-before-the-path\"}}}"]
+["ari",{"tty":true,"answers":[]},"approve"]
+["ari",{"tty":true,"answers":[1]},"approve"]
+["ari",{"tty":true,"answers":[1]},"approve"]
+["ari",{"tty":true,"answers":[2," ","",null]},"approve"]
+["ari",{"tty":true,"answers":[3,"  ","Wider "," This \u202eone and more "]},"approve"]
+["ari",{"tty":true,"answers":[]},"approve"]
+["ari",{"tty":true,"answers":[2," This \u202eone and more "]},"approve"]
+"#
+
+/// A stage goes only with the changed contract that it waits for, and what cannot be decided is told first.
+priv const FORM_ORDER_STORY: str = r#"
+["begun","Plan it","plan-it",{"pack":"spec-driven"}]
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/plan-it.md"]
+["completeStage",null,false]
+["contract","plan-it",{"pack":"spec-driven","scope":["src/**","docs/**"]}]
+["ari",{"tty":true,"answers":[1]},"approve"]
+["ari",{"tty":true,"answers":[3,null]},"approve"]
+["vars",{"ARI_TEST_PRESENCE":"cancel"}]
+["ari",{"tty":true,"answers":[3,"For the docs"]},"approve"]
+["vars",{"ARI_TEST_PRESENCE":"accept"}]
+["ari",{},"propose","plan-it","--contract","--reason","Wider"]
+["ari",{"tty":true,"answers":[3]},"approve","--json"]
+["sh","sed -i.bak 's/\"historyLength\": /\"historyLength\": 9/' .git/ari/proposals/plan-it.contract.json; rm .git/ari/proposals/plan-it.contract.json.bak"]
+["ari",{"tty":true,"answers":[]},"approve"]
+["begun","Open it","open-it",{}]
+["contract","open-it",{"scope":["src/**","docs/**"]}]
+["ari",{"tty":true,"answers":[null]},"approve"]
+["ari",{"tty":true,"answers":["Wider"]},"approve"]
+["at","2026-01-05T10:20:00.000Z"]
+["begun","Answer it","answer-it",{}]
+["blockTask","answer-it","Which format?",false]
+["ari",{},"propose","answer-it","--answer","Plain"]
+["ari",{"tty":true,"answers":[]},"approve"]
+["ari",{"tty":true,"answers":[]},"approve"]
+["ari",{},"propose","plan-it","--withdraw"]
+["blockTask","answer-it","Should the report of the tool be written as Markdown or plain text?!",false]
+["ari",{"tty":true,"answers":[3]},"approve"]
+["ari",{"tty":true,"answers":[5,"For the docs"]},"approve"]
+"#
+
+/// A file among the proposals that is none, with a name that hides something, is told with the list and with a
+/// decision by its code.
+priv const WARNED_STORY: str = r#"
+["put",".git/ari/proposals/odd\u202e.answer.json","{}"]
+["ari",{},"approve"]
+["ari",{"tty":true,"answers":[]},"approve"]
+["ari",{},"approve","--accept","<answer first-part>"]
+"#
+
+/// A task is done on the default branch while it still waits for an answer here.
+priv const SETTLED_STORY: str = r#"
+["begun","Ask first","ask-first",{}]
+["blockTask","ask-first","Which format?",false]
+["ari",{},"propose","ask-first","--answer","Plain"]
+["sh","cp .ari/tasks/ask-first.json .git/kept.json; sed 's/\"status\": \"blocked\"/\"status\": \"done\"/' .git/kept.json >.ari/tasks/ask-first.json; git add .ari; git commit -qm closed; git update-ref refs/remotes/origin/main HEAD; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main; mv .git/kept.json .ari/tasks/ask-first.json"]
+["ari",{},"approve"]
+["ari",{},"approve","--accept","<answer ask-first>"]
+"#
+
+/// A task of another working tree is decided there, and the screen names that tree.
+priv const DECIDED_ELSEWHERE_STORY: str = r#"
+["createTask","Plan it","plan-it",{}]
+["contract","plan-it",{"pack":"spec-driven"}]
+["readyTask","plan-it"]
+["sh","git add .ari; git commit -qm ready; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari; git config user.name 'Main Example'; git config extensions.worktreeConfig true; git -C \"$PWD.d/other\" config --worktree user.name 'Side Example'"]
+["in","other"]
+["startTask","plan-it"]
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/plan-it.md"]
+["in",null]
+["ari",{},"approve"]
+["ari",{},"approve","plan-it","--json"]
+["in","other"]
+["blockTask","plan-it","Which side?",false]
+["ari",{},"approve","plan-it","--answer","That side"]
+["blockTask","plan-it","Which side?",false]
+["in",null]
+["ari",{},"approve","plan-it","--answer","This side"]
+["contract","plan-it",{"pack":"spec-driven","scope":["src/**","docs/**"]}]
+["ari",{},"approve","plan-it","--contract","--reason","Here","--json"]
+["in","other"]
+["contract","plan-it",{"pack":"spec-driven","scope":["src/**","docs/**"]}]
+["in",null]
+["ari",{},"approve","plan-it","--contract","--reason","There","--json"]
+"#
+
+/// The commands of two working trees differ, and those of the second one change while the first ones are trusted: the
+/// lock that `waiter` holds keeps the command between the two.
+priv const TWO_TRUSTS_STORY: str = r#"
+["begun","First part","first-part",{}]
+["sh","git add .ari; git commit -qm first; git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null; mkdir -p .git/worktrees/other/ari"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"]
+["in","other"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"true\",\"{prompt}\"]}}}"]
+["ari",{},"approve"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"false\",\"{prompt}\"]}}}"]
+["in",null]
+["ari",{},"approve"]
+["ari",{"tty":true,"answers":[3]},"approve"]
+["ari",{},"approve"]
+["in","other"]
+["ari",{},"approve","--config","--revoke"]
+["in",null]
+["ari",{},"approve","--config","--revoke"]
+["put","../waiter","printf %s $$ >\"$1\"; n=0; until grep -qs \"\\\"$PWD\\\"\" ../.ari/trust/*.json || [ $n -gt 600 ]; do sleep 0.05; n=$((n + 1)); done; sed -i.bak s/false/echo/ \"$PWD.d/other/.ari/config.json\"; rm \"$PWD.d/other/.ari/config.json.bak\"; rm \"$1\""]
+["sh","name=$(printf %s \"$PWD/.git\" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-64); lock=$(cd ..; pwd)/.ari/trust/repositories/$name.json.lock; sh ../waiter \"$lock\" </dev/null >/dev/null 2>&1 & until ls ../.ari/trust/repositories/*.lock >/dev/null 2>&1; do sleep 0.05; done"]
+["ari",{"tty":true,"answers":[3]},"approve"]
+["ari",{},"approve"]
+["put",".ari/config.json","{\"agents\":{\"builder\":{\"command\":[\"false\",\"{prompt}\"]}}}"]
+["ari",{},"approve"]
+"#
+
+/// Runs `stories`, each of the steps of its parts, at a terminal that nobody sees.
+priv fn compare_stories(name: str, prefix: str, stories: [(str, Vec<str>)]) needs { Storied } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let r = recording(name)?
+    let t = std.r#test.TempDir.with_prefix(prefix)?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let dir = real_path(t.path())?
+    for (title, parts) in stories { assert_same_tasks(mut r, title, dir, batch_steps([], parts)?, .Kept)? }
+    close_recording(r)?
+}
+
+@timeout(ms: 1200000)
+test "decide: a person who picks from the list sees, types and records what they do in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, Progress.Quiet, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_stories("decide-form", "ariadne-form", [("picked", [TWO_ANSWERS, PICKED_STORY]), ("ordered", [FORM_ORDER_STORY]), ("warned", [TWO_ANSWERS, WARNED_STORY])])? } } }
+}
+
+@timeout(ms: 1200000)
+test "decide: what another working tree holds is decided there, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, Progress.Quiet, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_stories("decide-elsewhere", "ariadne-elsewhere", [("holder", [DECIDED_ELSEWHERE_STORY]), ("trees", [TWO_TRUSTS_STORY])])? } } }
+}
+
+test "decide: a question that the default branch has settled is not listed, but its code still answers it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, Progress.Quiet, clikit.Console.Live, std.os.Libc } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-settled")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            let lines = task_lines(root, batch_steps([], [SETTLED_STORY])?)?
+            assert !lines.any({ line => line.starts_with("refused") })
+            assert lines.any({ line => line.contains("Nothing waits for a person.") })
+            assert lines.any({ line => line.contains("Answer recorded") })
+            assert read_task_record(root, "ask-first")?.status is .Active
+        }
+    }
+}

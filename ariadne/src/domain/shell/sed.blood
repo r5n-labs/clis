@@ -1,0 +1,176 @@
+namespace ariadne
+
+/// The options of sed that take the next word as their value, without their hyphens.
+priv const SED_VALUED: str = "e f l expression file line-length"
+priv const SED_EXPRESSION_OPTION: str = "--expression"
+priv const SED_EXPRESSION_VALUE: str = "--expression="
+priv const SED_FILE_OPTION: str = "--file"
+priv const SED_IN_PLACE_OPTION: str = "--in-place"
+priv const SHELL_END_OF_OPTIONS: str = "--"
+
+/// Whether sed with `args` only prints: it changes no file in place, reads no script from a file, and
+/// every script is a substitution or prints lines.
+priv fn shell_sed_reads(args: [str]) -> bool {
+    if args.any({ arg => is_in_place_option(arg) || arg.starts_with(SED_FILE_OPTION) || holds_shell_flag(arg, 'f', false) }) { return false }
+    let scripts = shell_sed_scripts(args)
+    !scripts.is_empty() && scripts.all({ script => is_sed_substitution(script) || is_sed_print(script) })
+}
+
+/// `sedScripts`: the scripts that sed runs with `args`.
+priv fn shell_sed_scripts(args: [str]) -> Vec<str> {
+    let end = args.find_index({ arg => arg == SHELL_END_OF_OPTIONS }) ?? args.len
+    let scripts: Vec<str> = []
+    let i: u64 = 0
+    while i < end {
+        if args[i].starts_with(SED_EXPRESSION_VALUE) {
+            scripts.push(args[i][SED_EXPRESSION_VALUE.len()..].clone())
+        } else if is_sed_expression_option(args[i]) {
+            scripts.push(if i + 1 < end { args[i + 1].clone() } else { "" })
+            i += 1
+        }
+        i += 1
+    }
+    if args.any({ arg => is_sed_script_option(arg) }) { return scripts }
+    let operands = without_backup_suffix(shell_operands(args, SED_VALUED))
+    operands.truncate(1)
+    operands
+}
+
+/// `/^(?:-[a-zA-Z0-9]*[ef]|--expression|--file)/`: whether `arg` gives sed a script.
+priv fn is_sed_script_option(arg: str) -> bool {
+    arg.starts_with(SED_EXPRESSION_OPTION) || arg.starts_with(SED_FILE_OPTION) || holds_shell_flag(arg, 'e', false) || holds_shell_flag(arg, 'f', false)
+}
+
+/// `/^(?:-[a-z0-9E]*i|--in-place)/`: whether `arg` lets sed or perl change its files.
+priv fn is_in_place_option(arg: str) -> bool {
+    arg.starts_with(SED_IN_PLACE_OPTION) || holds_shell_flag(arg, 'i', true)
+}
+
+/// `withoutBackupSuffix`: `files` without a first word such as `.bak`, which sed on macOS takes for the
+/// ending of its copies.
+priv fn without_backup_suffix(files: [str]) -> Vec<str> {
+    if files.len > 1 && is_sed_backup_suffix(files[0]) { files[1..].to_vec() } else { files.to_vec() }
+}
+
+/// `operands`: the words of `args` that are no options and no values of the options `valued`, which
+/// are names with a space between them.
+priv fn shell_operands(args: [str], valued: str) -> Vec<str> {
+    let options = valued.split(" ")
+    let end = args.find_index({ arg => arg == SHELL_END_OF_OPTIONS }) ?? args.len
+    let found: Vec<str> = []
+    let i: u64 = 0
+    while i < end {
+        if !is_shell_option(args[i]) { found.push(args[i].clone()) } else if options.contains(shell_option_name(args[i])) { i += 1 }
+        i += 1
+    }
+    for arg in args[std.num.min(end + 1, args.len)..] { found.push(arg.clone()) }
+    found.retain({ word => !word.is_empty() })
+    found
+}
+
+/// The name of the option `arg`: what follows `--`, or the last letter of `-abc`.
+priv fn shell_option_name(arg: str) -> str {
+    if arg.starts_with("--") { return arg[2..].clone() }
+    for i in 1..arg.len() { if !is_shell_word_byte(arg.byte(i)) { return "" } }
+    if arg.len() > 1 { arg[arg.len() - 1..].clone() } else { "" }
+}
+
+/// Whether `arg` is `-` and letters and digits among which `flag` stands. With `lower` the letters in
+/// front of it are lower-case ones or `E`.
+priv fn holds_shell_flag(arg: str, flag: u8, lower: bool) -> bool {
+    if !arg.starts_with("-") { return false }
+    for i in 1..arg.len() {
+        let b = arg.byte(i)
+        if b == flag { return true }
+        if !is_digit(b) && !(if lower { is_lower_letter(b) || b == 'E' } else { is_letter(b) }) { return false }
+    }
+    false
+}
+
+/// `/^(?:-[a-zA-Z0-9]*e|--expression)$/`.
+priv fn is_sed_expression_option(arg: str) -> bool {
+    if arg == SED_EXPRESSION_OPTION { return true }
+    if !arg.starts_with("-") || !arg.ends_with("e") { return false }
+    for i in 1..arg.len() { if !is_letter(arg.byte(i)) && !is_digit(arg.byte(i)) { return false } }
+    true
+}
+
+/// `/^\.\w+$/`.
+priv fn is_sed_backup_suffix(word: str) -> bool {
+    if !word.starts_with(".") || word.len() < 2 { return false }
+    for i in 1..word.len() { if !is_shell_word_byte(word.byte(i)) { return false } }
+    true
+}
+
+/// Whether `script` is one substitution such as `s/a/b/g` that neither writes a file nor runs a command:
+/// `SED_SUBSTITUTION` of shell-writes.ts.
+priv fn is_sed_substitution(script: str) -> bool {
+    if !script.starts_with("s") || script.len() < 2 { return false }
+    let (mark, width) = char_at(script, 1)
+    if mark == '\\' || mark == '\n' || mark >= SUPPLEMENTARY { return false }
+    let .Some(middle) = sed_part_end(script, 1 + width, mark) else { return false }
+    let .Some(end) = sed_part_end(script, middle + width, mark) else { return false }
+    for i in end + width..script.len() { if !is_sed_flag(script.byte(i)) { return false } }
+    true
+}
+
+priv fn is_sed_flag(b: u8) -> bool {
+    match b {
+        'g' | 'p' | 'I' | 'i' | 'M' | 'm' => true,
+        _ => is_digit(b),
+    }
+}
+
+/// `sedParts`: the replacement of the substitution `script` and what stands behind it, or none when it is
+/// no substitution. A character above U+FFFF separates by its first half, and the other half starts the
+/// next part, as U+FFFD: what Node makes of it on the way to the disk.
+priv fn shell_sed_parts(script: str) -> Option<(str, str)> {
+    if !script.starts_with("s") || script.len() < 2 { return .None }
+    let (mark, width) = char_at(script, 1)
+    if mark == '\\' || mark == '\n' { return .None }
+    let .Some(middle) = sed_part_end(script, 1 + width, mark) else { return .None }
+    let .Some(end) = sed_part_end(script, middle + width, mark) else { return .None }
+    let half = if mark >= SUPPLEMENTARY { "\u{FFFD}" } else { "" }
+    .Some(("$half${script[middle + width..end]}", "$half${script[end + width..]}"))
+}
+
+/// Where the part of a substitution ends that starts at `from`: at the next character without a backslash
+/// that starts with the same UTF-16 unit as `mark`.
+priv fn sed_part_end(script: str, from: u64, mark: u32) -> Option<u64> {
+    let at = from
+    while at < script.len() {
+        let (c, width) = char_at(script, at)
+        if first_code_unit(c) == first_code_unit(mark) { return .Some(at) }
+        if c == '\n' { return .None }
+        at += width
+        if c != '\\' { continue }
+        if at == script.len() { return .None }
+        let (escaped, more) = char_at(script, at)
+        if is_shell_line_end(escaped) { return .None }
+        at += more
+    }
+    .None
+}
+
+/// Whether `script` only prints or deletes lines: `SED_PRINT` of shell-writes.ts.
+priv fn is_sed_print(script: str) -> bool {
+    let at: u64 = 0
+    if sed_address_end(script, 0) is .Some(first) {
+        at = first
+        if is_shell_byte(script, first, ',') {
+            let .Some(second) = sed_address_end(script, first + 1) else { return false }
+            at = second
+        }
+    }
+    at + 1 == script.len() && (script.byte(at) == 'p' || script.byte(at) == 'd' || script.byte(at) == '=')
+}
+
+/// Where the address of a line ends that starts at `from`: a number, `$` or `/pattern/`.
+priv fn sed_address_end(script: str, from: u64) -> Option<u64> {
+    let digits = shell_digits_end(script, from)
+    if digits > from { return .Some(digits) }
+    if is_shell_byte(script, from, '$') { return .Some(from + 1) }
+    if !is_shell_byte(script, from, '/') { return .None }
+    let .Some(end) = sed_part_end(script, from + 1, '/') else { return .None }
+    .Some(end + 1)
+}

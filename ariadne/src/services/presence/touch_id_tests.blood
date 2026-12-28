@@ -1,0 +1,238 @@
+namespace ariadne
+
+priv const RECORDED_HOME_FILES: u64 = 800
+priv const LIVE_HOME_FILES: u64 = 20_000
+priv const RECORDED_REASONS: u64 = 400
+priv const LIVE_REASONS: u64 = 20_000
+
+/// What the script of the dialog can print, and texts that it cannot.
+priv const TOUCH_ANSWERS: [str; 40] = [
+    "{\"ok\":true,\"code\":0}", "{\"ok\":true}", "{\"code\":-2,\"ok\":true}", "{\"ok\":true,\"code\":\"timeout\"}", " \n{\"ok\":true,\"code\":0}\n\n",
+    "{\"ok\":false,\"code\":-1}", "{\"ok\":false,\"code\":-2}", "{\"ok\":false,\"code\":-3}", "{\"ok\":false,\"code\":-4}", "{\"ok\":false,\"code\":-5}",
+    "{\"ok\":false,\"code\":-6}", "{\"ok\":false,\"code\":-7}", "{\"ok\":false,\"code\":-8}", "{\"ok\":false,\"code\":-9}", "{\"ok\":false,\"code\":-10}",
+    "{\"ok\":false,\"code\":-1004}", "{\"ok\":false,\"code\":-1003}", "{\"ok\":false,\"code\":0}", "{\"ok\":false,\"code\":1}", "{\"ok\":false,\"code\":-2.5}",
+    "{\"ok\":false,\"code\":-2.0}", "{\"ok\":false,\"code\":1e21}", "{\"ok\":false,\"code\":\"timeout\"}", "{\"ok\":false,\"code\":\"later\"}", "{\"ok\":false,\"code\":null}",
+    "{\"ok\":false}", "{\"ok\":false,\"ok\":true,\"code\":-2}", "{\"ok\":\"true\",\"code\":0}", "{\"ok\":1,\"code\":0}", "{\"ok\":null,\"code\":0}",
+    "{\"code\":0}", "{}", "[]", "[{\"ok\":true}]", "null", "true", "\"ok\"", "", "  \n", "{\"ok\":true,\"code\":0",
+]
+priv const TOUCH_COMPLAINTS: [str; 4] = ["", " \n", "execution error: Error: -1743\n", " a \n b "]
+priv const TOUCH_CODES: [u64; 4] = [0, 1, 143, 255]
+
+/// The stand-in for the program that opens the dialog: it writes down what it got.
+priv const DIALOG_STAND_IN: str = "#!/bin/sh\ndir=$$(dirname \"$$0\")\nfor word in \"$$@\"; do printf '%s\\n' \"$$word\"; done >\"$$dir/words\"\nenv >\"$$dir/env\"\nif read -r line; then echo \"$$line\"; else echo none; fi >\"$$dir/input\"\ncat \"$$dir/answer\"\n"
+/// One that never answers.
+priv const DEAF_DIALOG: str = "#!/bin/sh\nat=\"$$(dirname \"$$0\")/dialog.pid\"\necho $$$$ >\"$$at.new\"\nmv \"$$at.new\" \"$$at\"\nexec sleep 60\n"
+
+test "presence: every answer of the dialog means the same as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-touch")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("touch-id")?
+        for (title, complaints, codes) in [("said", TOUCH_COMPLAINTS[..1], TOUCH_CODES[..1]), ("failed", TOUCH_COMPLAINTS[..], TOUCH_CODES[..])] {
+            let (asked, given): (Vec<std.json.Value>, Vec<str>) = ([], [])
+            for answer_ in TOUCH_ANSWERS {
+                for complaint in complaints {
+                    for code in codes {
+                        asked.push(js_list([clikit.str_json(answer_), clikit.str_json(complaint), count_json(code)]))
+                        given.push(shown_outcome(touch_id_outcome(answer_, complaint, code)))
+                    }
+                }
+            }
+            let inputs: Vec<str> = []
+            for a in asked { inputs.push(compact_json(a)) }
+            if title == "said" {
+                assert_same_lines(title, inputs, answer(mut r, title, t.path(), "presence-outcomes", [given_json(t.path(), js_list(asked))?])?, given)
+            } else {
+                assert_same_digests(mut r, title, "presence-outcomes", t.path(), js_list(asked), inputs, given)?
+            }
+        }
+        for (title, seed, count) in [("reasons", 21u64, RECORDED_REASONS), ("more reasons", 22, live_rounds(LIVE_REASONS))] {
+            if title != "reasons" && !is_live(r) { continue }
+            let pieces: [str; 18] = [" ", "\n", "\n", "\t", "\r", "a", "approve the design stage of ari task one", "Größe", "😀", "👩‍👩‍👧", "\u{202e}", "\u{2028}", "\u{feff}", "\u{a0}", "\u{7}", "…", "\"'\\$$`", "x y  z"]
+            let reasons = thrown_texts(seed, count, pieces, 40)
+            for length in 195..204 {
+                let whole: str = repeated("x", length)
+                reasons.push("$whole😀")
+                reasons.push("${whole}é")
+                reasons.push(whole)
+            }
+            let given: Vec<str> = []
+            for reason in reasons { given.push(js_string(presence_reason(reason))) }
+            if is_live(r) && title != "reasons" {
+                assert_same_lines(title, reasons, reference_text(r, t.path(), "presence-reasons", [given_json(t.path(), texts_json(reasons))?])?, given)
+            } else {
+                assert_same_digests(mut r, title, "presence-reasons", t.path(), texts_json(reasons), reasons, given)?
+            }
+        }
+        close_recording(r)?
+    }
+}
+
+test "presence: each refusal has the tag, the words and the code of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-faults")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("presence-faults")?
+        let faults: [clikit.Fault; 9] = [
+            presence_unavailable(.None, "a cause", NOTHING_RECORDED, OTHER_METHODS),
+            presence_unavailable(.Some(.Key), "a cause", "it stayed", "a hint"),
+            presence_unavailable(.Some(.TouchId), "a cause", "it stayed", OTHER_METHODS),
+            presence_missing("a cause", NOTHING_RECORDED),
+            presence_missing("a cause", "it stayed"),
+            not_confirmed(.Key, "a cause", NOTHING_RECORDED),
+            not_confirmed(.TouchId, "a cause", "it stayed"),
+            agent_terminal("CLAUDECODE"),
+            needs_terminal(),
+        ]
+        let given: Vec<str> = []
+        for f in faults { given.push(compact_json(js_list([clikit.str_json(f.tag), clikit.str_json(f.message), clikit.str_json(f.hint), count_json(f.code.to_u64())]))) }
+        assert_same("faults", answer(mut r, "faults", t.path(), "presence-faults", [])?, std.text.join(given, "\n"))
+        close_recording(r)?
+    }
+}
+
+/// A Mac whose check whether there is Touch ID ends with `checked`.
+priv layer CheckedTouch(checked: TouchIdOutcome): Presence {
+    fn account_home() -> Option<str> fails { clikit.Fault } { .None }
+    fn touch_id(mode: TouchIdMode, reason: str) -> TouchIdOutcome fails { clikit.Fault } {
+        assert mode is .Check && reason.is_empty()
+        checked.clone()
+    }
+}
+
+test "presence: a check without a yes means that there is no Touch ID, whatever it says" {
+    for (said, problem) in [
+        ("{\"ok\":true,\"code\":0}", "none"), ("{\"ok\":false,\"code\":-1}", "the fingerprint was not recognised"),
+        ("{\"ok\":false,\"code\":-7}", "no fingerprint is enrolled"), ("", "/usr/bin/osascript did not report a result: it exited with code 0"),
+    ] {
+        provide { CheckedTouch(touch_id_outcome(said, "", 0)) } { assert (touch_id_problem()? ?? "none") == problem }
+    }
+}
+
+/// A file of the user with members that are right, wrong or missing.
+priv fn thrown_home_file(mut g: std.rand.Rng, file: str) -> str {
+    let choices: [(str, [str]); 6] = [
+        ("v", ["1", "1", "1", "1", "1", "1", "1.0", "2", "\"1\"", "null", "true"]),
+        ("method", ["\"key\"", "\"key\"", "\"key\"", "\"touch-id\"", "\"touch-id\"", "\"touch-id\"", "\"terminal\"", "\"toString\"", "null", "1", "[\"key\"]"]),
+        ("publicKey", ["null", "null", "null", "\"sk-ssh a\"", "\"sk-ssh a\"", "\"sk-ssh a\"", "\"\"", "5", "false", "{}"]),
+        ("requireVerified", ["true", "true", "false", "false", "null", "\"yes\"", "0"]),
+        ("setAt", ["\"now\"", "\"now\"", "\"now\"", "\"now\"", "\"\"", "\" \\n\"", "null", "3"]),
+        ("other", ["1"]),
+    ]
+    let members: Vec<str> = []
+    for (name, values) in choices {
+        let missing = match name {
+            "other" => g.below(12) != 0,
+            "requireVerified" => if file == "permission" { g.below(12) != 0 } else { g.below(12) == 0 },
+            _ => g.below(12) == 0,
+        }
+        if !missing { members.push("\"$name\":${values[g.below(values.len)]}") }
+    }
+    if g.below(3) == 0 && members.len() > 1 { members.push(members[0].clone()) }
+    let whole = "{${std.text.join(members, ", ")}}"
+    match g.below(30) {
+        0 => whole[..g.below(whole.len())].clone(),
+        1 => "[$whole]",
+        2 => "\u{feff}$whole",
+        3 => "$whole x",
+        4 => "null",
+        5 => "// chosen\n$whole",
+        _ => "$whole\n",
+    }
+}
+
+@timeout(ms: 1200000)
+test "presence: the files of the user are read and refused as in TypeScript" {
+    provide { std.sys.Host, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-files")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let (ours, theirs) = (std.path.join(real_path(t.path())?, "ours"), std.path.join(real_path(t.path())?, "theirs"))
+        std.sys.Fs.make_dir_all(theirs)?
+        let r = recording("presence-files")?
+        for (title, seed, count) in [("recorded", 31u64, RECORDED_HOME_FILES), ("live", 32, live_rounds(LIVE_HOME_FILES))] {
+            if title == "live" && !is_live(r) { continue }
+            let g = std.rand.seeded(seed)
+            let (asked, texts, given): (Vec<std.json.Value>, Vec<str>, Vec<str>) = ([], [], [])
+            for i in 0..count {
+                let file: str = if i % 2 == 0 { "permission" } else { "preference" }
+                let text = thrown_home_file(mut g, file)
+                asked.push(js_object([("file", clikit.str_json(file)), ("text", clikit.str_json(text))]))
+                provide { std.sys.Env.Fixed(fixture_env(ours, [])?) } {
+                    put(std.path.join(ours, ".ari/none"), "")?
+                    require_own_home(ours)?
+                    if file == "permission" {
+                        put(agent_permission_path()?, text)?
+                        given.push(compact_json(told_read(read_agent_permission()?, permission_json)).replace(ours, "<dir>"))
+                    } else {
+                        put(presence_preference_path()?, text)?
+                        given.push(compact_json(told_read(read_presence_preference()?, preference_json)).replace(ours, "<dir>"))
+                    }
+                }
+                texts.push(text)
+            }
+            assert_same_home_files(mut r, title, theirs, js_list(asked), texts, given)?
+        }
+        close_recording(r)?
+    }
+}
+
+/// `assert_same_digests` for a group that a recording keeps, and `assert_same_lines` for one that only a
+/// run which records compares.
+priv fn assert_same_home_files(mut r: Recording, title: str, dir: str, asked: std.json.Value, texts: [str], given: [str]) needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    if title == "live" {
+        assert_same_lines(title, texts, reference_text(r, dir, "presence-files", [given_json(dir, asked)?])?, given)
+        return
+    }
+    assert_same_digests(mut r, title, "presence-files", dir, asked, texts, given)?
+}
+
+/// A program in `dir` in place of the one that opens the dialog.
+priv fn dialog_in(dir: str, text: str) -> str needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
+    let path = std.path.join(dir, "osascript")
+    put(path, text)?
+    change_mode(path, 0o755)?
+    path
+}
+
+@timeout(ms: 600000)
+test "presence: the program of the dialog gets its words and three variables, and is ended when nobody answers" {
+    provide { std.sys.Host, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-dialog")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let program = dialog_in(dir, DIALOG_STAND_IN)?
+        put("$dir/answer", "{\"ok\":false,\"code\":-2}\n")?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("LANG", "C"), ("CLAUDECODE", "1"), ("SECRET", "kept")])?) } {
+            require_own_home(dir)?
+            let command = touch_id_command(.Check, "a \"reason\" of $$HOME")?
+            command.argv[0] = program.clone()
+            assert ask_touch_id(command)? == .Refused("the dialog was cancelled")
+            put("$dir/answer", "{\"ok\":true,\"code\":0}\n")?
+            assert ask_touch_id(command)? == .Confirmed
+            assert read_file("$dir/words")?.ends_with("\ncheck\na \"reason\" of $$HOME\n60000\n")
+            assert read_file("$dir/input")? == "none\n"
+            let names: Vec<str> = []
+            for line in read_file("$dir/env")?.trim_end().split("\n") {
+                let name = line.split("=")[0].clone()
+                if !["PWD", "OLDPWD", "SHLVL", "_"].any({ own => own == name }) { names.push(name) }
+            }
+            names.sort()
+            assert names == ["HOME", "LANG", "PATH"]
+            assert read_file("$dir/env")?.contains("PATH=/usr/bin:/bin\n") && read_file("$dir/env")?.contains("HOME=$dir\n")
+            let deaf = TouchIdCommand { argv: [dialog_in(dir, DEAF_DIALOG)?], vars: [("PATH", "/usr/bin:/bin")], limit_ms: 2_000 }
+            assert ask_touch_id(deaf)? == .Unavailable("/usr/bin/osascript did not report a result: it exited with code 143")
+            let pid = leading_integer(read_file("$dir/dialog.pid")?) ?? 0
+            assert pid > 1 && (try Groups.signal(pid.to_i32(), 0)) is .Err(_)
+        }
+        for sig in [std.os.SIGTERM, std.os.SIGHUP] {
+            let name = "helper-$sig"
+            std.sys.Fs.remove(std.path.join(dir, "dialog.pid")) ?? ()
+            start_background(dir, name, ["sh", "-c", "cd \"$$0\"; exec \"$$@\"", dir.clone(), "${package_root()?}/.build/helper", "presence", "dialog", program.clone()], [("HOME", .Some(dir.clone())), ("TMPDIR", .Some(dir.clone()))])?
+            assert appears(std.path.join(dir, "dialog.pid"), LOOKS_FOR_FILE)
+            let pid = leading_integer(read_file("$dir/dialog.pid")?) ?? 0
+            signal_background(dir, name, sig)?
+            assert background_exit(dir, name)? == 128 + sig.to_i64()
+            assert pid > 1 && (try Groups.signal(pid.to_i32(), 0)) is .Err(_)
+        }
+    }
+}

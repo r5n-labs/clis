@@ -1,0 +1,163 @@
+namespace ariadne
+
+/// Has git list a submodule that moved, whatever its configuration asks for.
+pub const MOVED_SUBMODULES: str = "--ignore-submodules=untracked"
+priv const DIFF_NAMES: [str; 5] = ["diff", "--name-only", "--no-renames", MOVED_SUBMODULES, "-z"]
+/// The first second of 1970, one later than the time that git takes for none.
+priv const OLDEST_INDEX_NS: i64 = 1_000_000_000
+priv const TAG_LENGTH: u64 = 2
+priv const REVEAL_FLAGS: [str; 2] = ["--no-assume-unchanged", "--no-skip-worktree"]
+priv const SYMLINK_HASH_PREFIX: str = "symlink:"
+/// How the names of ari's temporary directories begin: a copy of an index, a worktree of an earlier commit
+/// and the verdicts of a review.
+pub const INDEX_DIRECTORY_PREFIX: str = "ari-index-"
+pub const BASE_WORKTREE_PREFIX: str = "ari-base-"
+pub const VERDICTS_DIRECTORY_PREFIX: str = "ari-verdicts-"
+priv const REPOSITORY_TAG_LENGTH: u64 = 12
+
+/// `changedFilesSince`: the paths that differ between the commit `base` and the working tree or the
+/// index, untracked files included, sorted.
+priv fn changed_files_since(root: str, base: str) -> Vec<str> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let unstaged = with_temporary_index(without_hooks(), root) { index =>
+        reveal_paths(without_hooks(), root, hidden_files(GitRunner {}, root)?, index)?
+        run_git(root, diff_names([base.clone(), "--"]), GitOptions { vars: index_vars(index) })?
+    }?
+    let staged = run_git(root, diff_names(["--cached", base.clone(), "--"]), GitOptions {})?
+    let untracked = run_git(root, ["ls-files", "--others", "--exclude-standard", "-z"], GitOptions {})?
+    let paths = split_nul(unstaged.stdout)
+    for more in [staged.stdout, untracked.stdout] {
+        for path in split_nul(more) { paths.push(path.clone()) }
+    }
+    unique_sorted(paths)
+}
+
+/// `changedFilesBetween`: the paths that differ between two commits, sorted.
+priv fn changed_files_between(root: str, base: str, commit: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    unique_sorted(split_nul(run_git(root, diff_names([base.clone(), commit.clone(), "--"]), GitOptions {})?.stdout))
+}
+
+priv fn diff_names(more: [str]) -> Vec<str> {
+    let out = DIFF_NAMES.to_vec()
+    for word in more { out.push(word.clone()) }
+    out
+}
+
+/// `treeHash`: the hash of the tree that a commit of everything in the working tree would have, without
+/// the paths that `excludes` match. The index of the user stays as it is.
+priv fn tree_hash(root: str, excludes: [str]) -> str needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    tree_hash_by(without_hooks(), root, excludes)?
+}
+
+priv fn tree_hash_by(runner: GitRunner, root: str, excludes: [str]) -> str needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    with_temporary_index(runner, root) { index =>
+        reveal_paths(runner, root, hidden_files(runner, root)?, index)?
+        let added = run_git_by(runner, root, ["add", "--all", "--sparse", "--", "."], GitOptions { vars: index_vars(index), allowed: [SUCCESS, FATAL] })?
+        if added.exit_code != SUCCESS {
+            fail exit_fault("git cannot hash the working tree: ${git_errors(added.stderr)}", "Commit, remove or ignore those paths (an embedded repository needs a commit), then run the command again")
+        }
+        if excludes.len > 0 {
+            let words: Vec<str> = ["rm", "--cached", "-r", "-q", "--sparse", "--ignore-unmatch", "--"]
+            for glob in excludes { words.push(":(glob)$glob") }
+            let _ = run_git_by(runner, root, words, GitOptions { vars: index_vars(index) })?
+        }
+        js_trimmed(run_git_by(runner, root, ["write-tree"], GitOptions { vars: index_vars(index) })?.stdout)
+    }?
+}
+
+/// `fileHashes`: the hash of each file that `globs` match and git does not ignore. A path behind a
+/// symbolic link is none of them.
+priv fn file_hashes(root: str, globs: [str]) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
+    let out: Map<str, str> = Map.new()
+    if globs.len == 0 { return out }
+    let listed = run_git(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], GitOptions {})?
+    let wanted = globs_of(globs)
+    let links: Map<str, bool> = Map.new()
+    for path in unique_sorted(split_nul(listed.stdout)) {
+        if !any_glob_matches(wanted, path) || through_link(root, path, mut links)? { continue }
+        if path_hash(join_path(root, path))? is .Some(hash) { out.insert(path.clone(), hash.clone()) }
+    }
+    out
+}
+
+/// `sha256Path`: the hash of the file at `path`, or of what a link there names; `.None` for anything else.
+priv fn path_hash(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(found) = entry_at(path)? else { return .None }
+    match found.kind {
+        .Symlink => {
+            let target = std.sys.Fs.read_link(path) catch { e => fail file_fault("readlink", path, e) }
+            .Some("$SYMLINK_HASH_PREFIX${sha256_hex(std.bytes.of_str(target))}")
+        },
+        .File => .Some(sha256_hex(read_bytes(path)?)),
+        _ => .None,
+    }
+}
+
+/// `hiddenFiles`: the tracked paths whose changes git was told not to look for. Those that a sparse
+/// checkout leaves out count only when something stands there.
+priv fn hidden_files(runner: GitRunner, root: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let listed = run_git_by(runner, root, ["ls-files", "-v", "-z"], GitOptions {})?
+    let hidden: Vec<(bool, str)> = []
+    for line in split_nul(listed.stdout) {
+        if line.len() < TAG_LENGTH || line.byte(1) != 0x20 { continue }
+        let tag = line[..1]
+        let lower = line.byte(0) >= 0x61 && line.byte(0) <= 0x7a
+        if lower || tag == "S" { hidden.push((tag == "S" || tag == "s", line[TAG_LENGTH..].clone())) }
+    }
+    let sparse = hidden.any({ h => h.0 }) && is_sparse(runner, root)?
+    let out: Vec<str> = []
+    for (skipped, path) in hidden {
+        if !(sparse && skipped) || entry_at(join_path(root, path))?.is_some() { out.push(path.clone()) }
+    }
+    out
+}
+
+priv fn is_sparse(runner: GitRunner, root: str) -> bool needs { Programs } fails { clikit.Fault } {
+    js_trimmed(run_git_by(runner, root, ["config", "--type=bool", "core.sparseCheckout"], GitOptions { allowed: [SUCCESS, CONFIG_UNSET] })?.stdout) == "true"
+}
+
+/// `revealPaths`: has the index at `index` forget that the changes of `paths` are hidden.
+priv fn reveal_paths(runner: GitRunner, root: str, paths: [str], index: str) needs { Programs } fails { clikit.Fault } {
+    if paths.len == 0 { return }
+    let names = "${std.text.join(paths.to_vec(), "\0")}\0"
+    for flag in REVEAL_FLAGS {
+        let _ = run_git_by(runner, root, ["update-index", flag.clone(), "-z", "--stdin"], GitOptions { vars: index_vars(index), input: .Some(names.clone()) })?
+    }
+}
+
+priv fn index_vars(index: str) -> Vec<(str, Option<str>)> {
+    [("GIT_INDEX_FILE", .Some(index.clone()))]
+}
+
+/// `withTemporaryIndex`: hands `use` a copy of the index of `root`. The copy is old, so git compares the
+/// contents of every file, and it is gone afterwards.
+priv fn with_temporary_index<T>(runner: GitRunner, root: str, use: str -> T fails E) -> T needs { Programs, std.sys.Random } fails { clikit.Fault, E } {
+    let directory = make_temporary(index_directory_prefix(root))?
+    defer remove_temporary(directory)
+    let index = join_path(directory, "index")
+    let real = git_path_by(runner, root, "index")?
+    if exists_at(real) { copy_index(real, index)? }
+    use(index)?
+}
+
+priv fn copy_index(real: str, index: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let _ = std.sys.Fs.copy_file(real, index) catch { e => fail file_fault("copyfile", real, e) }
+    let old: std.sys.FileTime = .At { value: std.time.Timestamp { ns: OLDEST_INDEX_NS } }
+    std.sys.Fs.set_times(index, old, old) catch { e => fail file_fault("utime", index, e) }
+}
+
+/// `indexDirectoryPrefix`: names the repository, so that `ari doctor` can tell whose a left-over is.
+priv fn index_directory_prefix(root: str) -> str needs { std.sys.Fs } {
+    let place: str = real_path(root) ?? root.clone()
+    "$INDEX_DIRECTORY_PREFIX${sha256_hex(std.bytes.of_str(place))[..REPOSITORY_TAG_LENGTH]}-"
+}
+
+/// `uniqueSorted`: `paths` once each, in the order of JavaScript.
+priv fn unique_sorted(paths: [str]) -> Vec<str> {
+    let sorted = paths.to_vec()
+    sorted.sort_by { a, b => utf16_cmp(a, b) }
+    let out: Vec<str> = []
+    for path in sorted {
+        if out.is_empty() || out[out.len() - 1] != path { out.push(path.clone()) }
+    }
+    out
+}

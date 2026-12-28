@@ -1,0 +1,154 @@
+namespace ariadne
+
+/// `routes each stage to its agent and model` and `--agent and --model override the routing` of routing.test.ts.
+/// An agent for reviews may stand in the settings, but no run takes it for the task.
+priv const ROUTED_STORY: str = r#"
+["agents",{"builder":{"script":"echo \"builder $2 $3\"; echo done >src/done.txt","model":"steady","modelFlag":"--model"},"tester":{"command":["sh","-c","echo \"tester model=$2\"","tester","{prompt}","{model}"],"model":"unused"}},{"routing":{"default":"builder","stages":{"red":"tester:sharp"}}}]
+["trust"]
+["readied","Route it","route-it",{"pack":"tdd","checks":{"works":{"run":"test -f src/done.txt || { echo red; exit 1; }"}}}]
+["runAgent",{}]
+["remove","src/done.txt"]
+["commit"]
+["readied","Route it again","route-it-again",{"checks":{"works":{"run":"test -f src/done.txt || { echo red; exit 1; }"}}}]
+["runAgent",{"agent":"builder","model":"bold"}]
+["remove","src/done.txt"]
+["commit"]
+["readied","Another model","another-model",{"checks":{"works":{"run":"test -f src/done.txt || { echo red; exit 1; }"}}}]
+["runAgent",{"model":"loud"}]
+"#
+
+/// `refuses .. before it starts the task`, each with a task that is ready: no agent, no way to take a model,
+/// a model missing, the wrong role, no prompt, and a stage that no route covers. One route is wrong although
+/// the pack never gets to it.
+priv const UNROUTED_STORY: str = r#"
+["agents",{"plain":"true","slot":{"command":["sh","-c","true","slot","{prompt}","{model}"]},"judge":{"script":"true","roles":["review"]},"mute":{"command":["b"]}},{}]
+["trust"]
+["readied","Refuse it","refuse-it",{"pack":"tdd"}]
+["runAgent",{}]
+["runAgent",{"agent":"plain","model":"x"}]
+["runAgent",{"agent":"slot"}]
+["runAgent",{"agent":"judge"}]
+["runAgent",{"agent":"mute"}]
+["agents",{"plain":"true","mute":{"command":["b"]}},{"routing":{"default":"plain","stages":{"nowhere":"mute"}}}]
+["trust"]
+["runAgent",{}]
+["agents",{"plain":"true","judge":{"script":"true","roles":["review"]}},{"routing":{"default":null,"stages":{"green":"plain"}}}]
+["trust"]
+["runAgent",{}]
+["agents",{"plain":"true"},{"routing":{"default":null,"stages":{"red":"plain","green":"plain"}}}]
+["trust"]
+["runAgent",{}]
+["begin","refuse-it"]
+["runAgent",{"task":"refuse-it"}]
+"#
+
+/// Only the stages that are left have to have an agent.
+priv const LATER_STAGES_STORY: str = r#"
+["put",".ari/packs/pair.yaml","name: pair\nstages:\n  - name: first\n    instruction: Do the first part.\n    gates: [{ kind: scope }]\n  - name: second\n    instruction: Do the second part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n"]
+["agents",{"late":"echo done >src/done.txt"},{"routing":{"default":null,"stages":{"second":"late"}}}]
+["trust"]
+["readied","Go on later","go-on-later",{"pack":"pair"}]
+["runAgent",{}]
+["begin","go-on-later"]
+["runAgent",{}]
+["done"]
+["runAgent",{}]
+"#
+
+/// `gives an agent only the base environment`, and the variable that tells an agent of its run, which the
+/// settings cannot change. Of an agent that the settings know a format for, ari notes what it used.
+priv const ENVIRONMENT_STORY: str = r#"
+["vars",{"ARI_HIDDEN":"no","ARI_ALLOWED":"yes","ARI_RUN":"20260101T000000000Z"}]
+["agents",{"plain":"echo \"run=$ARI_RUN allowed=$ARI_ALLOWED hidden=$ARI_HIDDEN home=${HOME##*/}\""},{}]
+["trust"]
+["readied","Look around","look-around",{"checks":{"works":{"run":"true"}}}]
+["runAgent",{"agent":"plain"}]
+["agents",{"listed":{"script":"echo \"run=$ARI_RUN allowed=$ARI_ALLOWED hidden=$ARI_HIDDEN\"","env":["ARI_ALLOWED"]}},{}]
+["trust"]
+["readied","Look around again","look-around-again",{"checks":{"works":{"run":"true"}}}]
+["runAgent",{"agent":"listed","runId":"20260105T110000000Z"}]
+["agents",{"broad":{"script":"echo \"run=$ARI_RUN allowed=$ARI_ALLOWED hidden=$ARI_HIDDEN\"","inheritEnv":true}},{}]
+["trust"]
+["readied","Look at all","look-at-all",{"checks":{"works":{"run":"true"}}}]
+["runAgent",{"agent":"broad"}]
+["put",".git/told","{\"type\":\"result\",\"subtype\":\"success\",\"num_turns\":3,\"total_cost_usd\":0.5,\"session_id\":\"told-session\",\"usage\":{\"input_tokens\":5,\"output_tokens\":6}}\n"]
+["agents",{"told":"cat .git/told","other":"cat .git/told"},{"run":{"usage":{"told":"claude-json"}}}]
+["trust"]
+["readied","Tell the usage","tell-the-usage",{"checks":{"works":{"run":"true"}}}]
+["runAgent",{"agent":"told"}]
+["readied","Tell nothing","tell-nothing",{"checks":{"works":{"run":"true"}}}]
+["runAgent",{"agent":"other"}]
+"#
+
+test "run: each stage goes to its agent, and a run without one starts nothing, as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        compare_runs("run-routing", [("routed", ROUTED_STORY), ("unrouted", UNROUTED_STORY), ("later-stages", LATER_STAGES_STORY)])?
+    }
+}
+
+test "run: what an agent gets from the environment and from its settings, as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        compare_runs("run-environment", [("environment", ENVIRONMENT_STORY)])?
+    }
+}
+
+/// `RunResume`: what each kind of end of a run before this one leads to, with a failure that is the newest
+/// result, and with one of a stage that has been passed.
+priv const RESUMED_STORY: str = r#"
+["put",".ari/packs/pair.yaml","name: pair\nstages:\n  - name: first\n    instruction: Do the first part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n  - name: second\n    instruction: Do the second part.\n    gates: [{ kind: checks, select: all, expect: pass }]\n"]
+["agents",{"fake":"exit 2"},{"run":{"retries":0}}]
+["trust"]
+["readied","Go on","go-on",{"pack":"pair","budget":{"attempts":9},"checks":{"works":{"run":"test -f .git/fine || { echo not fine; exit 1; }"}}}]
+["runAgent",{"agent":"fake","resume":"recorded"}]
+["runAgent",{"agent":"fake","resume":"gone"}]
+["runAgent",{"agent":"fake","resume":"interrupted"}]
+["runAgent",{"agent":"fake","resume":"settle"}]
+["runAgent",{"agent":"fake","resume":"recorded"}]
+["runAgent",{"agent":"fake"}]
+["addNote","A note after the failure",false]
+["runAgent",{"agent":"fake","resume":"recorded"}]
+["sh","touch .git/fine"]
+["done"]
+["sh","rm .git/fine"]
+["runAgent",{"agent":"fake","resume":"recorded"}]
+["runPrompt","go-on",{"kind":"none"}]
+["sh","touch .git/fine"]
+["runAgent",{"agent":"fake","resume":"settle"}]
+"#
+
+/// A note of the caller that fails ends the run, and what came of the turn stands or not as in TypeScript. So
+/// does a program that does not exist.
+priv const HOOKS_STORY: str = r#"
+["agents",{"fake":"echo x >>src/tries.txt"},{"run":{"retries":0}}]
+["trust"]
+["readied","Note it","note-it",{"budget":{"attempts":9},"checks":{"works":{"run":"echo not fine; exit 1"}}}]
+["runAgent",{"agent":"fake","failsAt":"spawn"}]
+["runAgent",{"agent":"fake","failsAt":"exit"}]
+["runAgent",{"agent":"fake","failsAt":"settled"}]
+["agents",{"fake":"exit 2","lost":{"command":["no-such-agent-program","{prompt}"]}},{"run":{"retries":0}}]
+["trust"]
+["runAgent",{"agent":"fake","failsAt":"exit"}]
+["runAgent",{"agent":"lost"}]
+["runAgent",{"agent":"lost","hooks":false}]
+"#
+
+/// A plain run removes the files of old runs, a run of the queue leaves that to the queue. Two runs that begin
+/// in one millisecond have two ids.
+priv const RUN_FILES_STORY: str = r#"
+["agents",{"fake":"exit 2"},{"run":{"retries":0}}]
+["trust"]
+["readied","Keep files","keep-files",{}]
+["sh","mkdir -p .git/ari/run/turns .git/ari/run/logs; for n in 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do echo >.git/ari/run/turns/202601041000${n}000Z.jsonl; done; for n in 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do echo >.git/ari/run/turns/20260104T1000${n}000Z.jsonl; done"]
+["runAgent",{"agent":"fake","unattended":true,"runId":"20260104T100031000Z"}]
+["runFiles"]
+["runAgent",{"agent":"fake"}]
+["runFiles"]
+["runAgent",{"agent":"fake"}]
+["runFiles"]
+"#
+
+test "run: how a run goes on after another, what it tells its caller and which files it keeps, as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        compare_runs("run-resumed", [("resumed", RESUMED_STORY), ("hooks", HOOKS_STORY), ("files", RUN_FILES_STORY)])?
+    }
+}

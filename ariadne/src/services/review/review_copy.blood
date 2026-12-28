@@ -1,0 +1,38 @@
+namespace ariadne
+
+priv const SNAPSHOT_IDENTITY: [(str, str); 6] = [
+    ("GIT_AUTHOR_DATE", "@0 +0000"), ("GIT_AUTHOR_EMAIL", "ari@localhost"), ("GIT_AUTHOR_NAME", "ari"), ("GIT_COMMITTER_DATE", "@0 +0000"), ("GIT_COMMITTER_EMAIL", "ari@localhost"), ("GIT_COMMITTER_NAME", "ari"),
+]
+
+/// What a review looks at: the tree `tree` as a change of the commit `base` for the task `id`.
+priv struct ReviewedTree {
+    tree: str
+    base: str
+    id: str
+}
+
+/// `snapshotCommit`: a commit of `reviewed` on top of its base that no ref names. The same tree gives the
+/// same commit.
+priv fn review_snapshot(root: str, reviewed: ReviewedTree) -> str needs { Programs } fails { clikit.Fault } {
+    let vars: Vec<(str, Option<str>)> = []
+    for own in SNAPSHOT_IDENTITY { vars.push((own.0.clone(), .Some(own.1.clone()))) }
+    let made = run_git(root, ["commit-tree", "--no-gpg-sign", reviewed.tree.clone(), "-p", reviewed.base.clone(), "-m", "ari review snapshot of ${reviewed.id}"], GitOptions { vars })?
+    js_trimmed(made.stdout)
+}
+
+/// Hands `use` the review copy, a directory with the commit `snapshot`, in which nothing that changed since
+/// `base` configures the reviewer, with a repository of its own. Gives whether a file of the copy changed
+/// meanwhile; `use` keeps its own result. A signal does not end the clean-up, but it leaves no answer. Call
+/// `require_copy_outside` first.
+priv fn with_review_copy(root: str, base: str, snapshot: str, use: str -> () fails E) -> bool needs { Programs, FileMode, std.sys.Random } fails { clikit.Fault, E } {
+    let settings = copy_settings(root)?
+    let changed = with_base_worktree(root, snapshot, setting_arguments(settings)) { directory =>
+        let git = copy_git(settings, directory)
+        withhold_agent_config(git, directory, base, snapshot)?
+        let prepared = tree_hash_by(git, directory, [])?
+        with_isolated_repository(git, settings, directory, snapshot, use)?
+        tree_hash_by(git, directory, [])? != prepared
+    }?
+    stop_if_interrupted()?
+    changed
+}

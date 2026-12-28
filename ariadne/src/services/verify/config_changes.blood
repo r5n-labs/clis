@@ -1,0 +1,33 @@
+namespace ariadne
+
+/// `configChanges`: the files of ari's configuration that the commits of `window` change. For the list of
+/// allowed signers it says who came and who went.
+priv fn config_changes(root: str, window: VerifyWindow) -> Vec<ConfigChange> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<ConfigChange> = []
+    let .Some(fork) = range_fork(window) else { return out }
+    let paths: Vec<str> = []
+    for path in changed_ari_paths(root, window, fork)? {
+        if is_ari_config_path(path) && !paths.contains(path) { paths.push(path.clone()) }
+    }
+    paths.sort_by { a, b => utf16_cmp(a, b) }
+    for path in paths {
+        let details: Vec<str> = if path == ALLOWED_SIGNERS_PATH { signer_changes(signers_at(root, fork)? ?? "", signers_at(root, window.head)? ?? "") } else { [] }
+        out.push(ConfigChange { path: path.clone(), details })
+    }
+    out
+}
+
+/// `changedPaths`: the paths below `.ari` that `window` changes, or in local mode every path, also one that
+/// a person changed in a merge.
+priv fn changed_ari_paths(root: str, window: VerifyWindow, fork: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    if window.mode != .Local {
+        return split_nul(run_git(root, ["diff", "--name-only", "--no-renames", "-z", fork.clone(), window.head.clone(), "--", ARI_DIRECTORY], GitOptions {})?.stdout)
+    }
+    let revisions = range_revisions(window, fork)
+    let out: Vec<str> = []
+    for own in commit_paths(root, revisions, .Combined)? { out.push(own.path.clone()) }
+    let merges = merges_of(root, revisions)?.filter({ merge => merge.parents.len() == MERGE_PARENTS })
+    if merges.is_empty() || !remerge_support(root)?.supported { return out }
+    for merge in merges { out.append_move(remerge_paths(root, merge.commit)?) }
+    out
+}

@@ -52,15 +52,15 @@ priv fn failure_document(f: clikit.Fault) -> std.json.Value {
 /// Writes `f` for people on stderr with its control characters escaped and, in JSON mode, its
 /// document on stdout unless the command has written its own; returns the exit code. Nothing is
 /// written about a quiet one, such as a cancelled question.
-priv fn report_failure(f: clikit.Fault, json: bool) -> u8 needs { std.sys.Stdio } {
+priv fn report_failure(f: clikit.Fault, json: bool) -> u8 needs { std.sys.Stdio, std.sys.Env } {
     if f.quiet { return f.code }
     if json && !f.reported { let _ = clikit.write_stdout(json_text(failure_document(f))) }
-    clikit.write_fault(with_clean_text(f) { text => clikit.sanitise(text, true) })
+    clikit.write_fault(with_clean_text(f) { text => clikit.sanitise(text, true) }, json)
     f.code
 }
 
 /// Writes the result of a command, then the failure it ends with; returns the exit code.
-priv fn report_finished(done: Finished, json: bool) -> u8 needs { std.sys.Stdio } {
+priv fn report_finished(done: Finished, json: bool) -> u8 needs { std.sys.Stdio, std.sys.Env } {
     let code = clikit.report_outcome(done.outcome, json)
     match done.fault {
         .Some(f) => report_failure(clikit.Fault { reported: true, ..f.clone() }, json),

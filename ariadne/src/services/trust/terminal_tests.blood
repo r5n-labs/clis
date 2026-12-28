@@ -1,0 +1,101 @@
+namespace ariadne
+
+priv const TRUST_QUESTION: str = "? Trust these commands in"
+priv const TRUST_HIDING: str = "{\"agents\":{\"builder\":{\"command\":[\"builder\",\"a\\r\\u001b[2K\\u202eb\",\"{prompt}\"]}},\"regression\":{\"setup\":[\"first\\nsecond\"]}}"
+priv const TRUST_HIDING_SHOWN: [str; 4] = [
+    "Commands that ari would run for this repository\n",
+    "\nagents.builder.command: builder \"a\\r\\u001b[2K\\u202eb\" {prompt}\n  environment: the base set of variables only\n",
+    "\nregression.setup[0]: first\n    second\n",
+    "Trust these commands in ",
+]
+
+/// A repository with the configuration `config` in `<dir>/main`, for a user whose home is `<dir>/home`.
+/// Gives the real path of the repository.
+priv fn build_asked(dir: str, config: str) -> str needs { std.sys.Fs, Programs } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    put(std.path.join(dir, "main/.ari/config.json"), config)?
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } { build_fixture(dir, "git init -q main; mkdir -p home")? }
+    real_path(std.path.join(dir, "main"))?
+}
+
+/// Runs the helper program with `args` on a terminal, where the person makes `moves`.
+priv fn ask_person(dir: str, args: [str], moves: [clikit.Move]) -> clikit.Session needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let vars: Vec<str> = ["HOME=$dir/home", "PATH=${std.sys.Env.var("PATH") ?? ""}", "TMPDIR=$dir", "TERM=xterm"]
+    let argv: Vec<str> = ["${package_root()?}/.build/helper", "trust"]
+    for a in args { argv.push(a.clone()) }
+    clikit.run_on_terminal(clikit.Seat {}, dir, .Some(vars), argv, moves)?
+}
+
+/// The records that the user of `dir` has.
+priv fn trust_files(dir: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+    files_under(dir, "home")?
+}
+
+@timeout(ms: 600000)
+test "trust: a person sees the commands and trusts them with a yes, and with nothing else" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-asked")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = build_asked(dir, TRUST_HIDING)?
+        for keys in [clikit.ENTER, "n", clikit.ESCAPE, "\u{3}"] {
+            let asked = ask_person(dir, ["ask", root.clone()], [clikit.typed(TRUST_QUESTION, keys)])?
+            assert asked.code == 1 && asked.restored
+            assert asked.screen.contains("Cannot run an agent: nobody has trusted the commands in .ari on this machine")
+            assert !asked.screen.contains("the agent runs") && trust_files(dir)?.is_empty()
+        }
+        let ended = ask_person(dir, ["ask", root.clone()], [clikit.Move { wait: TRUST_QUESTION, signal: "TERM" }])?
+        assert ended.code == 143 && !ended.screen.contains("the agent runs") && trust_files(dir)?.is_empty()
+        let trusted = ask_person(dir, ["ask", root.clone()], [clikit.typed(TRUST_QUESTION, "y")])?
+        assert trusted.code == 0 && trusted.restored && trusted.screen.contains("the agent runs")
+        let seen = trusted.screen.replace("\r\n", "\n")
+        let from: u64 = 0
+        for part in TRUST_HIDING_SHOWN {
+            let at = seen[from..].find(part)?
+            from += at + part.len() - 1
+        }
+        assert trust_files(dir)?.len() == 5
+        let again = ask_person(dir, ["ask", root.clone()], [])?
+        assert again.code == 0 && again.screen.contains("the agent runs") && !again.screen.contains("Trust these commands")
+        put(std.path.join(dir, "main/.ari/config.json"), TRUST_BASE)?
+        let changed = ask_person(dir, ["ask", root.clone()], [clikit.typed(TRUST_QUESTION, "n")])?
+        assert changed.code == 1 && changed.screen.contains("the commands in .ari changed since you trusted them")
+    }
+}
+
+@timeout(ms: 600000)
+test "trust: commands that change while the question is open are not trusted" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-swapped")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = build_asked(dir, TRUST_BASE)?
+        let pack = "$root/.ari/packs/extra.yaml"
+        put(pack, TRUST_PACK_SCOPE.replace("\\n", "\n"))?
+        let asked = ask_person(dir, ["swap", root.clone(), pack.clone(), TRUST_PACK_CHANGED.replace("\\n", "\n")], [clikit.typed(TRUST_QUESTION, "y")])?
+        assert asked.code == 1 && !asked.screen.contains("the agent runs") && !asked.screen.contains("curl")
+        assert asked.screen.contains("The commands that ari would run changed while they were shown, so ari trusts none of them")
+        assert trust_files(dir)?.is_empty()
+        let broken = ask_person(dir, ["swap", root.clone(), "$root/none/extra.yaml", "x"], [])?
+        assert broken.code == 1 && !broken.screen.contains("the agent runs") && !broken.screen.contains("Cannot run an agent")
+        assert trust_files(dir)?.is_empty()
+    }
+}
+
+@timeout(ms: 600000)
+test "trust: a command with a document for its output asks nobody, and the command for trust shows it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-unasked")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = build_asked(dir, TRUST_BASE)?
+        let quiet = ask_person(dir, ["json", root.clone()], [])?
+        assert quiet.code == 1 && quiet.screen.contains("Cannot run an agent") && !quiet.screen.contains("agents.builder.command") && !quiet.screen.contains("Trust these commands")
+        let reported = ask_person(dir, ["report", root.clone()], [])?
+        assert reported.code == 1 && reported.screen.contains("Trust for $root: not trusted\r\n") && !reported.screen.contains("Trust these commands")
+        let refused = ask_person(dir, ["show", root.clone()], [clikit.typed(TRUST_QUESTION, "n")])?
+        assert refused.code == 1 && refused.screen.contains("Trust for $root: not trusted\r\n") && trust_files(dir)?.is_empty()
+        let trusted = ask_person(dir, ["show", root.clone()], [clikit.typed(TRUST_QUESTION, "y")])?
+        assert trusted.code == 0 && trusted.screen.contains("Trust for $root: trusted since ") && trusted.screen.contains("Trusted the commands above")
+        assert trust_files(dir)?.len() == 5
+    }
+}

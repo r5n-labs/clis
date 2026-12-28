@@ -1,0 +1,457 @@
+=== thrown
+["put",".ari/packs/own.yaml","name: own\nstages:\n  - name: first\n    instruction: Do the first half.\n    gates:\n      - { kind: criteria }\n      - { kind: checks, select: all, expect: fail }\n      - { kind: scope }\n  - name: second\n    instruction: Do the second half.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: invariants }\n      - { kind: locked }\n      - { kind: approval }\n"]
+ok nothing
+.ari/packs open directory
+.ari/packs/own.yaml open "name: own\nstages:\n  - name: first\n    instruction: Do the first half.\n    gates:\n      - { kind: criteria }\n      - { kind: checks, select: all, expect: fail }\n      - { kind: scope }\n  - name: second\n    instruction: Do the second half.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: invariants }\n      - { kind: locked }\n      - { kind: approval }\n"
+["createTask","one",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"one","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"one"},"contractPath":".ari/tasks/one.md","designs":[],"id":"one","task":["one","draft","57c9690c80d9"]}
+.ari/tasks open directory
+.ari/tasks/one.json open 57c9690c80d9 {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"one","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/one.md open "---\ntitle: \"one\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+.git/ari/locks open directory
+["put",".ari/tasks/one.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task one\"\nbudget: {\"attempts\":2}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"sdlc\"\nlock: [\"src/app.txt\"]\nscope: [\"docs/**\",\"src/done.txt\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/one.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\ntitle: \"The task one\"\nbudget: {\"attempts\":2}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"sdlc\"\nlock: [\"src/app.txt\"]\nscope: [\"docs/**\",\"src/done.txt\"]\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","one"]
+ok ["one","ready","53d49afea0cb"]
+.ari/tasks/one.json open 53d49afea0cb {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["createTask","two",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"two","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"two"},"contractPath":".ari/tasks/two.md","designs":[],"id":"two","task":["two","draft","b5bbb752cd6f"]}
+.ari/tasks/two.json open b5bbb752cd6f {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"two","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/two.md open "---\ntitle: \"two\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/two.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task two\"\nbudget: {\"attempts\":5}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"spec-driven\"\ninvariants: [\"test ! -e other\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/two.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task two\"\nbudget: {\"attempts\":5}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"spec-driven\"\ninvariants: [\"test ! -e other\"]\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","two"]
+ok ["two","ready","f9f0f0ba167c"]
+.ari/tasks/two.json open f9f0f0ba167c {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["createTask","three",{}]
+ok {"contract":{"body":"Describe the change, its constraints and how a reviewer can verify it.","budget":{"attempts":3},"checks":[],"criteria":[{"checks":[],"id":"AC-1","text":""}],"depends":[],"id":"three","invariants":[],"lock":[],"pack":"basic","scope":[],"title":"three"},"contractPath":".ari/tasks/three.md","designs":[],"id":"three","task":["three","draft","f3b84d36988a"]}
+.ari/tasks/three.json open f3b84d36988a {"approvals":[],"attempts":0,"base":null,"contractHash":null,"evidence":[],"gatesHash":null,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"}],"id":"three","journalStats":null,"knowledgeUsed":[],"lastFailure":null,"lockHashes":{},"notes":[],"question":null,"stage":0,"stageTestHashes":{},"status":"draft"}
+.ari/tasks/three.md open "---\ntitle: \"three\"\npack: \"basic\"\nscope: []\nlock: []\ndepends: []\ncriteria:\n  - id: \"AC-1\"\n    text: \"\"\n    checks: []\nchecks: {}\ninvariants: []\nbudget:\n  attempts: 3\n---\nDescribe the change, its constraints and how a reviewer can verify it.\n"
+["put",".ari/tasks/three.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task three\"\nbudget: {\"attempts\":2}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\ninvariants: [\"false\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/three.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task three\"\nbudget: {\"attempts\":2}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\ninvariants: [\"false\"]\n---\nA task used by the Ariadne service tests.\n"
+["readyTask","three"]
+ok ["three","ready","b983ff2b8232"]
+.ari/tasks/three.json open b983ff2b8232 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"}],"status":"ready"}
+["at","2026-01-05T11:00:00.000Z"]
+ok nothing
+["put",".ari/tasks/three.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task three\"\nbudget: {\"attempts\":5}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\ninvariants: [\"false\"]\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/three.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task three\"\nbudget: {\"attempts\":5}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\ninvariants: [\"false\"]\n---\nA task used by the Ariadne service tests.\n"
+["at","2026-01-05T11:00:07.000Z"]
+ok nothing
+["put",".ari/packs/own.yaml","name: own\nstages:\n  - name: first\n    instruction: Do the first half.\n    gates:\n      - { kind: criteria }\n      - { kind: checks, select: all, expect: fail }\n      - { kind: scope }\n  - name: second\n    instruction: Do the second half.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: invariants }\n      - { kind: locked }\n      - { kind: approval }\n"]
+ok nothing
+["at","2026-01-05T11:00:14.000Z"]
+ok nothing
+["sh","echo '{}' >.ari/config.json"]
+ok nothing
+["at","2026-01-05T11:00:21.000Z"]
+ok nothing
+["startTask","two"]
+ok {"instruction":"Specify the criteria and their checks in the contract, then ask a person to run ari approve two --contract and to approve it.","stage":"specify","task":["two","active","5507aee85734"]}
+.ari/tasks/two.json open 5507aee85734 {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d","gatesHash":"c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:00:21.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T11:00:21.000Z\",\n  \"task\": \"two\"\n}\n"
+["at","2026-01-05T11:00:28.000Z"]
+ok nothing
+["readyTask","two"]
+refused Exit "Cannot mark ready task \"two\": it is active, not draft" | "Run 'ari done' to finish the current stage"
+["at","2026-01-05T11:00:35.000Z"]
+ok nothing
+["sh","sed 's/do the second half/do it/; s/Do the first half/Begin/' .ari/packs/own.yaml >own.new && mv own.new .ari/packs/own.yaml"]
+ok nothing
+.ari/packs/own.yaml open "name: own\nstages:\n  - name: first\n    instruction: Begin.\n    gates:\n      - { kind: criteria }\n      - { kind: checks, select: all, expect: fail }\n      - { kind: scope }\n  - name: second\n    instruction: Do the second half.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: invariants }\n      - { kind: locked }\n      - { kind: approval }\n"
+["at","2026-01-05T11:00:42.000Z"]
+ok nothing
+["put","other/place.txt","Outside.\n"]
+ok nothing
+["at","2026-01-05T11:00:49.000Z"]
+ok nothing
+["sh","echo '{}' >.ari/config.json"]
+ok nothing
+["at","2026-01-05T11:00:56.000Z"]
+ok nothing
+["amendTask","three","Change 0",null,false]
+ok ["three","ready","6dd00f03f723"]
+.ari/tasks/three.json open 6dd00f03f723 {"contractHash":"104a4233e24050cc89a222ab73b4ea9c8f7b684d493030d09bdc99e0b376e836","gatesHash":"cd78f4ce96ea93ac749ff6b128e3b5d70e64dd3459e8cc2faba728c260e87ac5","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:00:56.000Z","by":null,"detail":"Change 0 (contract 104a4233e24050cc89a222ab73b4ea9c8f7b684d493030d09bdc99e0b376e836, gates cd78f4ce96ea93ac749ff6b128e3b5d70e64dd3459e8cc2faba728c260e87ac5, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"}]}
+["at","2026-01-05T11:01:03.000Z"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":0,"budget":5,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage specify has no approval; a human runs 'ari approve two'"}],"next":null,"outcome":"waiting","recorded":true,"stage":"specify","task":["two","active","1eb28a56cfaa"],"warnings":[]}
+.ari/tasks/two.json open 1eb28a56cfaa {"lastFailure":{"at":"2026-01-05T11:01:03.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage specify has no approval; a human runs 'ari approve two'"}],"stage":"specify","treeHash":"eafca912d52e24d5efacc774e97ace28be64ee13"}}
+.git/ari/journal private directory
+.git/ari/journal/two.jsonl private "{\"at\":\"2026-01-05T11:01:03.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"two\",\"type\":\"done\"}\n"
+["at","2026-01-05T11:01:10.000Z"]
+ok nothing
+["completeStage",null,true]
+ok {"attempts":0,"budget":5,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage specify has no approval; a human runs 'ari approve two'"}],"next":null,"outcome":"waiting","recorded":true,"stage":"specify","task":["two","active","c77d1e0ea311"],"warnings":[]}
+.ari/tasks/two.json open c77d1e0ea311 {"lastFailure":{"at":"2026-01-05T11:01:10.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage specify has no approval; a human runs 'ari approve two'"}],"stage":"specify","treeHash":"eafca912d52e24d5efacc774e97ace28be64ee13"}}
+.git/ari/journal/two.jsonl private "{\"at\":\"2026-01-05T11:01:03.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"two\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:01:10.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"two\",\"type\":\"done\"}\n"
+["at","2026-01-05T11:01:17.000Z"]
+ok nothing
+["completeStage",null,true]
+ok {"attempts":0,"budget":5,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage specify has no approval; a human runs 'ari approve two'"}],"next":null,"outcome":"waiting","recorded":true,"stage":"specify","task":["two","active","1e0f759f0e98"],"warnings":[]}
+.ari/tasks/two.json open 1e0f759f0e98 {"lastFailure":{"at":"2026-01-05T11:01:17.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage specify has no approval; a human runs 'ari approve two'"}],"stage":"specify","treeHash":"eafca912d52e24d5efacc774e97ace28be64ee13"}}
+.git/ari/journal/two.jsonl private "{\"at\":\"2026-01-05T11:01:03.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"two\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:01:10.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"two\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:01:17.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"two\",\"type\":\"done\"}\n"
+["at","2026-01-05T11:01:24.000Z"]
+ok nothing
+["blockTask","one","Which one?",false]
+refused Exit "Cannot block task \"one\": it is ready, not active" | "Run 'ari task one --start'"
+["at","2026-01-05T11:01:31.000Z"]
+ok nothing
+["begin","one"]
+ok nothing
+.ari/tasks/one.json open fb6d5d91b811 {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"3e27b7a2f0f5c95cde9c476c7cabfb58bd960f270b98d4b70db723a367ac4824","gatesHash":"894338bc84a77e5429dac88107b4a74a30cf433b82ac33eebc4846678e937852","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:01:31.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"lockHashes":{"src/app.txt":"2d27fbdf4e8ca207afbfa388ca9172fbcc6c70e534af2476b3b704f87debadcf"},"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T11:01:31.000Z\",\n  \"task\": \"one\"\n}\n"
+["at","2026-01-05T11:01:38.000Z"]
+ok nothing
+["startTask","one"]
+ok {"instruction":"Write the design to .ari/designs/one.md, then ask a human to approve it.","stage":"design","task":["one","active","fb6d5d91b811"]}
+["at","2026-01-05T11:01:45.000Z"]
+ok nothing
+["resolveTask","one","The answer 2",false]
+refused Exit "Cannot resolve task \"one\": it is active, not blocked" | "Run 'ari done' to finish the current stage"
+["at","2026-01-05T11:01:52.000Z"]
+ok nothing
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Write the design to .ari/designs/one.md, then ask a human to approve it.\",\"stage\":\"design\",\"task\":\"one\"}"
+["at","2026-01-05T11:01:59.000Z"]
+ok nothing
+["blockTask","two","Which one?",false]
+ok [["two","blocked","a53eb66044c5"],[]]
+.ari/tasks/two.json open a53eb66044c5 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:00:21.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:01:59.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"}],"question":"Which one?","status":"blocked"}
+["at","2026-01-05T11:02:06.000Z"]
+ok nothing
+["showTask","one"]
+ok {"active":true,"instruction":"Write the design to .ari/designs/one.md, then ask a human to approve it.","stage":"design","task":["one","active","fb6d5d91b811"]}
+["at","2026-01-05T11:02:13.000Z"]
+ok nothing
+["startTask","three"]
+refused Exit "Task \"one\" is already active in this worktree; one task runs per worktree" | "Finish it with 'ari done', or block it with 'ari task one --block <question>'"
+["at","2026-01-05T11:02:20.000Z"]
+ok nothing
+["approveStage","two","Ada",false]
+refused Exit "Cannot approve task \"two\": it is blocked, not active" | "A person answers it with 'ari approve two --answer <text>'"
+["at","2026-01-05T11:02:27.000Z"]
+ok nothing
+["completeStage",null,true]
+ok {"attempts":0,"budget":2,"gates":[{"checks":[],"details":[],"gate":"artifact","ok":false,"summary":".ari/designs/one.md does not exist"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage design has no approval; a human runs 'ari approve one'"}],"next":null,"outcome":"failed","recorded":false,"stage":"design","task":["one","active","fb6d5d91b811"],"warnings":[]}
+.git/ari/journal/one.jsonl private "{\"at\":\"2026-01-05T11:02:27.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"done\"}\n"
+["at","2026-01-05T11:02:34.000Z"]
+ok nothing
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Write the design to .ari/designs/one.md, then ask a human to approve it.\",\"stage\":\"design\",\"task\":\"one\"}"
+["at","2026-01-05T11:02:41.000Z"]
+ok nothing
+["next"]
+ok "{\"action\":\"continue\",\"commands\":[\"ari check\",\"ari done\"],\"instruction\":\"Write the design to .ari/designs/one.md, then ask a human to approve it.\",\"stage\":\"design\",\"task\":\"one\"}"
+["at","2026-01-05T11:02:48.000Z"]
+ok nothing
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[],"details":[],"gate":"artifact","ok":false,"summary":".ari/designs/one.md does not exist"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage design has no approval; a human runs 'ari approve one'"}],"gatesChanged":false,"ok":false,"stage":"design","task":["one","active","fb6d5d91b811"]}
+.git/ari/journal/one.jsonl private "{\"at\":\"2026-01-05T11:02:27.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:02:48.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"check\"}\n"
+["at","2026-01-05T11:02:55.000Z"]
+ok nothing
+["approveStage","two","Ada",false]
+refused Exit "Cannot approve task \"two\": it is blocked, not active" | "A person answers it with 'ari approve two --answer <text>'"
+["at","2026-01-05T11:03:02.000Z"]
+ok nothing
+["addNote","Note 3",false]
+ok ["one","active","d87a1aa43031"]
+.ari/tasks/one.json open d87a1aa43031 {"notes":[{"at":"2026-01-05T11:03:02.000Z","promoted":false,"text":"Note 3"}]}
+["at","2026-01-05T11:03:09.000Z"]
+ok nothing
+["startTask","one"]
+ok {"instruction":"Write the design to .ari/designs/one.md, then ask a human to approve it.","stage":"design","task":["one","active","d87a1aa43031"]}
+["at","2026-01-05T11:03:16.000Z"]
+ok nothing
+["addNote","Note 0",false]
+ok ["one","active","ff52c80ab88a"]
+.ari/tasks/one.json open ff52c80ab88a {"notes":[{"at":"2026-01-05T11:03:02.000Z","promoted":false,"text":"Note 3"},{"at":"2026-01-05T11:03:16.000Z","promoted":false,"text":"Note 0"}]}
+["at","2026-01-05T11:03:23.000Z"]
+ok nothing
+["completeStage",null,true]
+ok {"attempts":0,"budget":2,"gates":[{"checks":[],"details":[],"gate":"artifact","ok":false,"summary":".ari/designs/one.md does not exist"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage design has no approval; a human runs 'ari approve one'"}],"next":null,"outcome":"failed","recorded":false,"stage":"design","task":["one","active","ff52c80ab88a"],"warnings":[]}
+.git/ari/journal/one.jsonl private "{\"at\":\"2026-01-05T11:02:27.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:02:48.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T11:03:23.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"done\"}\n"
+["at","2026-01-05T11:03:30.000Z"]
+ok nothing
+["put","src/done.txt","done\n"]
+ok nothing
+["at","2026-01-05T11:03:37.000Z"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":1,"budget":2,"gates":[{"checks":[],"details":[],"gate":"artifact","ok":false,"summary":".ari/designs/one.md does not exist"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage design has no approval; a human runs 'ari approve one'"}],"next":null,"outcome":"failed","recorded":true,"stage":"design","task":["one","active","c00568cdff4b"],"warnings":[]}
+.ari/tasks/one.json open c00568cdff4b {"attempts":1,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:01:31.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:03:37.000Z","by":null,"detail":"attempt 1 of 2: artifact, approval","stage":"design","type":"failed"}],"lastFailure":{"at":"2026-01-05T11:03:37.000Z","gates":[{"checks":[],"details":[],"gate":"artifact","ok":false,"summary":".ari/designs/one.md does not exist"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage design has no approval; a human runs 'ari approve one'"}],"stage":"design","treeHash":"a42b15a08ffc8963374dba879104c98f76cbd2fc"}}
+.git/ari/journal/one.jsonl private "{\"at\":\"2026-01-05T11:02:27.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:02:48.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T11:03:23.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:03:37.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"a42b15a08ffc8963374dba879104c98f76cbd2fc\"},\"task\":\"one\",\"type\":\"done\"}\n"
+["at","2026-01-05T11:03:44.000Z"]
+ok nothing
+["listTasks",{}]
+ok {"invalid":[],"tasks":[["one","active","c00568cdff4b"],["three","ready","6dd00f03f723"],["two","blocked","a53eb66044c5"]]}
+["at","2026-01-05T11:03:51.000Z"]
+ok nothing
+["approveStage","two"," ",false]
+refused Exit "Cannot approve task \"two\": it is blocked, not active" | "A person answers it with 'ari approve two --answer <text>'"
+["at","2026-01-05T11:03:58.000Z"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":2,"budget":2,"gates":[{"checks":[],"details":[],"gate":"artifact","ok":false,"summary":".ari/designs/one.md does not exist"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage design has no approval; a human runs 'ari approve one'"}],"next":null,"outcome":"blocked","recorded":true,"stage":"design","task":["one","blocked","342cf1a7919a"],"warnings":[]}
+.ari/tasks/one.json open 342cf1a7919a {"attempts":2,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:01:31.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:03:37.000Z","by":null,"detail":"attempt 1 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:03:58.000Z","by":null,"detail":"attempt 2 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:03:58.000Z","by":null,"detail":"attempt budget exhausted","stage":"design","type":"blocked"}],"lastFailure":{"at":"2026-01-05T11:03:58.000Z","gates":[{"checks":[],"details":[],"gate":"artifact","ok":false,"summary":".ari/designs/one.md does not exist"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage design has no approval; a human runs 'ari approve one'"}],"stage":"design","treeHash":"a42b15a08ffc8963374dba879104c98f76cbd2fc"},"question":"attempt budget exhausted","status":"blocked"}
+.git/ari/journal/one.jsonl private "{\"at\":\"2026-01-05T11:02:27.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:02:48.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T11:03:23.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:03:37.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"a42b15a08ffc8963374dba879104c98f76cbd2fc\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:03:58.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"a42b15a08ffc8963374dba879104c98f76cbd2fc\"},\"task\":\"one\",\"type\":\"done\"}\n"
+["at","2026-01-05T11:04:05.000Z"]
+ok nothing
+["approveStage","two","Ada",false]
+refused Exit "Cannot approve task \"two\": it is blocked, not active" | "A person answers it with 'ari approve two --answer <text>'"
+["at","2026-01-05T11:04:12.000Z"]
+ok nothing
+["amendTask","two","Change 2","base",false]
+ok ["two","blocked","5b61b86d5468"]
+.ari/tasks/two.json open 5b61b86d5468 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:00:21.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:01:59.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"},{"at":"2026-01-05T11:04:12.000Z","by":null,"detail":"Change 2 (contract 944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"}]}
+["at","2026-01-05T11:04:19.000Z"]
+ok nothing
+["completeStage",null,true]
+refused Exit "Task \"one\" is blocked: attempt budget exhausted" | "A person answers it with 'ari approve one --answer <text>'"
+["at","2026-01-05T11:04:26.000Z"]
+ok nothing
+["begin","two"]
+refused Exit "Cannot start task \"two\": it is blocked, not ready" | "A person answers it with 'ari approve two --answer <text>'"
+["at","2026-01-05T11:04:33.000Z"]
+ok nothing
+["completeStage",null,true]
+refused Exit "Task \"one\" is blocked: attempt budget exhausted" | "A person answers it with 'ari approve one --answer <text>'"
+["at","2026-01-05T11:04:40.000Z"]
+ok nothing
+["sh","mkdir -p docs other src"]
+ok nothing
+["at","2026-01-05T11:04:47.000Z"]
+ok nothing
+["readyTask","two"]
+refused Exit "Cannot mark ready task \"two\": it is blocked, not draft" | "A person answers it with 'ari approve two --answer <text>'"
+["at","2026-01-05T11:04:54.000Z"]
+ok nothing
+["amendTask","two","Change 1",null,false]
+ok ["two","blocked","d71d9be5d3b4"]
+.ari/tasks/two.json open d71d9be5d3b4 {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:00:21.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:01:59.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"},{"at":"2026-01-05T11:04:12.000Z","by":null,"detail":"Change 2 (contract 944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T11:04:54.000Z","by":null,"detail":"Change 1 (contract 944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"}]}
+["at","2026-01-05T11:05:01.000Z"]
+ok nothing
+["completeStage",null,false]
+refused Exit "Task \"one\" is blocked: attempt budget exhausted" | "A person answers it with 'ari approve one --answer <text>'"
+["at","2026-01-05T11:05:08.000Z"]
+ok nothing
+["completeStage",null,false]
+refused Exit "Task \"one\" is blocked: attempt budget exhausted" | "A person answers it with 'ari approve one --answer <text>'"
+["at","2026-01-05T11:05:15.000Z"]
+ok nothing
+["put",".ari/tasks/three.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task three\"\nbudget: {\"attempts\":4}\nchecks: {\"works\":{\"run\":\"false\"}}\npack: \"basic\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/three.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task three\"\nbudget: {\"attempts\":4}\nchecks: {\"works\":{\"run\":\"false\"}}\npack: \"basic\"\n---\nA task used by the Ariadne service tests.\n"
+["at","2026-01-05T11:05:22.000Z"]
+ok nothing
+["completeStage",null,false]
+refused Exit "Task \"one\" is blocked: attempt budget exhausted" | "A person answers it with 'ari approve one --answer <text>'"
+["at","2026-01-05T11:05:29.000Z"]
+ok nothing
+["amendTask","two","Change 0",null,false]
+ok ["two","blocked","1e4a7d7e8b6e"]
+.ari/tasks/two.json open 1e4a7d7e8b6e {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:00:21.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:01:59.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"},{"at":"2026-01-05T11:04:12.000Z","by":null,"detail":"Change 2 (contract 944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T11:04:54.000Z","by":null,"detail":"Change 1 (contract 944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T11:05:29.000Z","by":null,"detail":"Change 0 (contract 944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"}]}
+["at","2026-01-05T11:05:36.000Z"]
+ok nothing
+["resolveTask","one","The answer 1",false]
+ok {"knowledgeId":"attempt-budget-exhausted-answer-the-answer","task":["one","active","e58eda0b4fcf"]}
+.ari/knowledge open directory
+.ari/knowledge/attempt-budget-exhausted-answer-the-answer.md open "---\nkind: \"decision\"\nscope: [\"docs/**\", \"src/done.txt\"]\nsources: [\"one\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nattempt budget exhausted\n\nAnswer: The answer 1\n"
+.ari/tasks/one.json open e58eda0b4fcf {"attempts":0,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:01:31.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:03:37.000Z","by":null,"detail":"attempt 1 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:03:58.000Z","by":null,"detail":"attempt 2 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:03:58.000Z","by":null,"detail":"attempt budget exhausted","stage":"design","type":"blocked"},{"at":"2026-01-05T11:05:36.000Z","by":null,"detail":"The answer 1","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T11:03:02.000Z","promoted":false,"text":"Note 3"},{"at":"2026-01-05T11:03:16.000Z","promoted":false,"text":"Note 0"},{"at":"2026-01-05T11:05:36.000Z","promoted":true,"text":"The answer 1"}],"question":null,"status":"active"}
+.git/ari/local private directory
+.git/ari/local/locks private directory
+["at","2026-01-05T11:05:43.000Z"]
+ok nothing
+["resolveTask","two","The answer 0",false]
+ok {"knowledgeId":"which-one-answer-the-answer-0","task":["two","active","5c29909cda2f"]}
+.ari/knowledge/which-one-answer-the-answer-0.md open "---\nkind: \"decision\"\nscope: [\"src/**\"]\nsources: [\"two\"]\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nWhich one?\n\nAnswer: The answer 0\n"
+.ari/tasks/two.json open 5c29909cda2f {"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:00:21.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:01:59.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"},{"at":"2026-01-05T11:04:12.000Z","by":null,"detail":"Change 2 (contract 944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T11:04:54.000Z","by":null,"detail":"Change 1 (contract 944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T11:05:29.000Z","by":null,"detail":"Change 0 (contract 944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T11:05:43.000Z","by":null,"detail":"The answer 0","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T11:05:43.000Z","promoted":true,"text":"The answer 0"}],"question":null,"status":"active"}
+["at","2026-01-05T11:05:50.000Z"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":1,"budget":2,"gates":[{"checks":[],"details":[],"gate":"artifact","ok":false,"summary":".ari/designs/one.md does not exist"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage design has no approval; a human runs 'ari approve one'"}],"next":null,"outcome":"failed","recorded":true,"stage":"design","task":["one","active","82d3b40a24f3"],"warnings":[]}
+.ari/tasks/one.json open 82d3b40a24f3 {"attempts":1,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:01:31.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:03:37.000Z","by":null,"detail":"attempt 1 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:03:58.000Z","by":null,"detail":"attempt 2 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:03:58.000Z","by":null,"detail":"attempt budget exhausted","stage":"design","type":"blocked"},{"at":"2026-01-05T11:05:36.000Z","by":null,"detail":"The answer 1","stage":null,"type":"resolved"},{"at":"2026-01-05T11:05:50.000Z","by":null,"detail":"attempt 1 of 2: artifact, approval","stage":"design","type":"failed"}],"lastFailure":{"at":"2026-01-05T11:05:50.000Z","gates":[{"checks":[],"details":[],"gate":"artifact","ok":false,"summary":".ari/designs/one.md does not exist"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage design has no approval; a human runs 'ari approve one'"}],"stage":"design","treeHash":"a545386b55cf63bf88113a694d25d3d311541b70"}}
+.git/ari/journal/one.jsonl private "{\"at\":\"2026-01-05T11:02:27.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:02:48.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T11:03:23.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:03:37.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"a42b15a08ffc8963374dba879104c98f76cbd2fc\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:03:58.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"a42b15a08ffc8963374dba879104c98f76cbd2fc\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:05:50.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"a545386b55cf63bf88113a694d25d3d311541b70\"},\"task\":\"one\",\"type\":\"done\"}\n"
+["at","2026-01-05T11:05:57.000Z"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":2,"budget":2,"gates":[{"checks":[],"details":[],"gate":"artifact","ok":false,"summary":".ari/designs/one.md does not exist"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage design has no approval; a human runs 'ari approve one'"}],"next":null,"outcome":"blocked","recorded":true,"stage":"design","task":["one","blocked","074abb83f413"],"warnings":[]}
+.ari/tasks/one.json open 074abb83f413 {"attempts":2,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:01:31.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:03:37.000Z","by":null,"detail":"attempt 1 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:03:58.000Z","by":null,"detail":"attempt 2 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:03:58.000Z","by":null,"detail":"attempt budget exhausted","stage":"design","type":"blocked"},{"at":"2026-01-05T11:05:36.000Z","by":null,"detail":"The answer 1","stage":null,"type":"resolved"},{"at":"2026-01-05T11:05:50.000Z","by":null,"detail":"attempt 1 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:05:57.000Z","by":null,"detail":"attempt 2 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:05:57.000Z","by":null,"detail":"attempt budget exhausted","stage":"design","type":"blocked"}],"lastFailure":{"at":"2026-01-05T11:05:57.000Z","gates":[{"checks":[],"details":[],"gate":"artifact","ok":false,"summary":".ari/designs/one.md does not exist"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage design has no approval; a human runs 'ari approve one'"}],"stage":"design","treeHash":"a545386b55cf63bf88113a694d25d3d311541b70"},"question":"attempt budget exhausted","status":"blocked"}
+.git/ari/journal/one.jsonl private "{\"at\":\"2026-01-05T11:02:27.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:02:48.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T11:03:23.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:03:37.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"a42b15a08ffc8963374dba879104c98f76cbd2fc\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:03:58.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"a42b15a08ffc8963374dba879104c98f76cbd2fc\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:05:50.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"a545386b55cf63bf88113a694d25d3d311541b70\"},\"task\":\"one\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:05:57.000Z\",\"detail\":{\"failing\":[\"artifact\",\"approval\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"design\",\"tree\":\"a545386b55cf63bf88113a694d25d3d311541b70\"},\"task\":\"one\",\"type\":\"done\"}\n"
+["at","2026-01-05T11:06:04.000Z"]
+ok nothing
+["listTasks",{}]
+ok {"invalid":[],"tasks":[["one","blocked","074abb83f413"],["three","ready","6dd00f03f723"],["two","active","5c29909cda2f"]]}
+["at","2026-01-05T11:06:11.000Z"]
+ok nothing
+["sh","rm -f .git/ari/active.json"]
+ok nothing
+gone .git/ari/active.json
+["at","2026-01-05T11:06:18.000Z"]
+ok nothing
+["completeStage",null,false]
+refused Exit "No task is active in this worktree" | "Run 'ari next' to see what to do"
+["at","2026-01-05T11:06:25.000Z"]
+ok nothing
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 197) >.ari/designs/two.md"]
+ok nothing
+.ari/designs open directory
+.ari/designs/two.md open "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+["at","2026-01-05T11:06:32.000Z"]
+ok nothing
+["startTask","three"]
+refused Exit "Task \"three\" cannot start with uncommitted changes outside .ari: other/place.txt, src/done.txt" | "Commit, stash or ignore them, then run 'ari task three --start'; the scope gate counts every change since the start commit"
+["at","2026-01-05T11:06:39.000Z"]
+ok nothing
+["startTask","two"]
+ok {"instruction":"Specify the criteria and their checks in the contract, then ask a person to run ari approve two --contract and to approve it.","stage":"specify","task":["two","active","5c29909cda2f"]}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T11:06:39.000Z\",\n  \"task\": \"two\"\n}\n"
+["at","2026-01-05T11:06:46.000Z"]
+ok nothing
+["readyTask","three"]
+refused Exit "Cannot mark ready task \"three\": it is ready, not draft" | "Run 'ari task three --start'"
+["at","2026-01-05T11:06:53.000Z"]
+ok nothing
+["approveStage","one"," ",false]
+refused Exit "Cannot approve task \"one\": it is blocked, not active" | "A person answers it with 'ari approve one --answer <text>'"
+["at","2026-01-05T11:07:00.000Z"]
+ok nothing
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage specify has no approval; a human runs 'ari approve two'"}],"gatesChanged":false,"ok":false,"stage":"specify","task":["two","active","5c29909cda2f"]}
+.git/ari/journal/two.jsonl private "{\"at\":\"2026-01-05T11:01:03.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"two\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:01:10.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"two\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:01:17.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"two\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:07:00.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"202b487b087b1662e29ff332b2273148e4488911\"},\"task\":\"two\",\"type\":\"check\"}\n"
+["at","2026-01-05T11:07:07.000Z"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":0,"budget":5,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage specify has no approval; a human runs 'ari approve two'"}],"next":null,"outcome":"waiting","recorded":true,"stage":"specify","task":["two","active","f345ef277990"],"warnings":[]}
+.ari/tasks/two.json open f345ef277990 {"lastFailure":{"at":"2026-01-05T11:07:07.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[],"details":[],"gate":"approval","ok":false,"summary":"stage specify has no approval; a human runs 'ari approve two'"}],"stage":"specify","treeHash":"202b487b087b1662e29ff332b2273148e4488911"}}
+.git/ari/journal/two.jsonl private "{\"at\":\"2026-01-05T11:01:03.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"two\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:01:10.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"two\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:01:17.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"eafca912d52e24d5efacc774e97ace28be64ee13\"},\"task\":\"two\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:07:00.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"202b487b087b1662e29ff332b2273148e4488911\"},\"task\":\"two\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T11:07:07.000Z\",\"detail\":{\"failing\":[\"approval\"],\"ok\":false,\"outcome\":\"waiting\",\"stage\":\"specify\",\"tree\":\"202b487b087b1662e29ff332b2273148e4488911\"},\"task\":\"two\",\"type\":\"done\"}\n"
+["at","2026-01-05T11:07:14.000Z"]
+ok nothing
+["resolveTask","one","The answer 1",false]
+ok {"knowledgeId":"attempt-budget-exhausted-answer-the-answer","task":["one","active","5e1d95f793f3"]}
+.ari/tasks/one.json open 5e1d95f793f3 {"attempts":0,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:01:31.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:03:37.000Z","by":null,"detail":"attempt 1 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:03:58.000Z","by":null,"detail":"attempt 2 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:03:58.000Z","by":null,"detail":"attempt budget exhausted","stage":"design","type":"blocked"},{"at":"2026-01-05T11:05:36.000Z","by":null,"detail":"The answer 1","stage":null,"type":"resolved"},{"at":"2026-01-05T11:05:50.000Z","by":null,"detail":"attempt 1 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:05:57.000Z","by":null,"detail":"attempt 2 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:05:57.000Z","by":null,"detail":"attempt budget exhausted","stage":"design","type":"blocked"},{"at":"2026-01-05T11:07:14.000Z","by":null,"detail":"The answer 1","stage":null,"type":"resolved"}],"notes":[{"at":"2026-01-05T11:03:02.000Z","promoted":false,"text":"Note 3"},{"at":"2026-01-05T11:03:16.000Z","promoted":false,"text":"Note 0"},{"at":"2026-01-05T11:05:36.000Z","promoted":true,"text":"The answer 1"},{"at":"2026-01-05T11:07:14.000Z","promoted":true,"text":"The answer 1"}],"question":null,"status":"active"}
+["at","2026-01-05T11:07:21.000Z"]
+ok nothing
+["put","src/done.txt","done\n"]
+ok nothing
+["at","2026-01-05T11:07:28.000Z"]
+ok nothing
+["sh","git config user.name 'Grace Example'"]
+ok nothing
+["at","2026-01-05T11:07:35.000Z"]
+ok nothing
+["next"]
+ok "{\"action\":\"wait\",\"commands\":[],\"instruction\":\"Stage specify of two waits for a person: ask a person to run 'ari approve two'.\",\"stage\":\"specify\",\"task\":\"two\"}"
+["at","2026-01-05T11:07:42.000Z"]
+ok nothing
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 207) >.ari/designs/three.md"]
+ok nothing
+.ari/designs/three.md open "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+["at","2026-01-05T11:07:49.000Z"]
+ok nothing
+["startTask","one"]
+refused Exit "Task \"two\" is already active in this worktree; one task runs per worktree" | "Finish it with 'ari done', or block it with 'ari task two --block <question>'"
+["at","2026-01-05T11:07:56.000Z"]
+ok nothing
+["put",".ari/packs/own.yaml","name: own\nstages:\n  - name: first\n    instruction: Do the first half.\n    gates:\n      - { kind: criteria }\n      - { kind: checks, select: all, expect: fail }\n      - { kind: scope }\n  - name: second\n    instruction: Do the second half.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: invariants }\n      - { kind: locked }\n      - { kind: approval }\n"]
+ok nothing
+.ari/packs/own.yaml open "name: own\nstages:\n  - name: first\n    instruction: Do the first half.\n    gates:\n      - { kind: criteria }\n      - { kind: checks, select: all, expect: fail }\n      - { kind: scope }\n  - name: second\n    instruction: Do the second half.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: invariants }\n      - { kind: locked }\n      - { kind: approval }\n"
+["at","2026-01-05T11:08:03.000Z"]
+ok nothing
+["resolveTask","two","The answer 0",false]
+refused Exit "Cannot resolve task \"two\": it is active, not blocked" | "Run 'ari done' to finish the current stage"
+["at","2026-01-05T11:08:10.000Z"]
+ok nothing
+["amendTask","three","Change 2","gone",false]
+refused Exit "Task \"three\" is ready; only an active or blocked task has a base to move" | "Run 'ari approve three --contract --reason <text>' without --onto"
+["at","2026-01-05T11:08:17.000Z"]
+ok nothing
+["put",".ari/tasks/two.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task two\"\nbudget: {\"attempts\":4}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/two.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task two\"\nbudget: {\"attempts\":4}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\n---\nA task used by the Ariadne service tests.\n"
+["at","2026-01-05T11:08:24.000Z"]
+ok nothing
+["completeStage",null,true]
+refused FrozenGatesChanged "The contract of \"two\" changed after it was frozen" | "Ask a person to accept the change ('ari approve two --contract --reason <text>')"
+["at","2026-01-05T11:08:31.000Z"]
+ok nothing
+["completeStage",null,false]
+refused FrozenGatesChanged "The contract of \"two\" changed after it was frozen" | "Ask a person to accept the change ('ari approve two --contract --reason <text>')"
+["at","2026-01-05T11:08:38.000Z"]
+ok nothing
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 194) >.ari/designs/three.md"]
+ok nothing
+.ari/designs/three.md open "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+["at","2026-01-05T11:08:45.000Z"]
+ok nothing
+["showTask","two"]
+ok {"active":true,"instruction":"Do the first half.","stage":"first","task":["two","active","f345ef277990"]}
+["at","2026-01-05T11:08:52.000Z"]
+ok nothing
+["completeStage",null,true]
+refused FrozenGatesChanged "The contract of \"two\" changed after it was frozen" | "Ask a person to accept the change ('ari approve two --contract --reason <text>')"
+["at","2026-01-05T11:08:59.000Z"]
+ok nothing
+["begin","two"]
+refused Exit "Cannot start task \"two\": it is active, not ready" | "Run 'ari done' to finish the current stage"
+["at","2026-01-05T11:09:06.000Z"]
+ok nothing
+["begin","three"]
+ok nothing
+.ari/tasks/three.json open 8fc24ba0946f {"base":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","contractHash":"53106e9a43feaf53c3bda0074da90b1cffdd1dee4aeeaf2ac3568525029387f9","gatesHash":"58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:00:56.000Z","by":null,"detail":"Change 0 (contract 104a4233e24050cc89a222ab73b4ea9c8f7b684d493030d09bdc99e0b376e836, gates cd78f4ce96ea93ac749ff6b128e3b5d70e64dd3459e8cc2faba728c260e87ac5, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T11:09:06.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"}],"status":"active"}
+.git/ari/active.json open "{\n  \"since\": \"2026-01-05T11:09:06.000Z\",\n  \"task\": \"three\"\n}\n"
+["at","2026-01-05T11:09:13.000Z"]
+ok nothing
+["put","src/app.txt","v1\n"]
+ok nothing
+["at","2026-01-05T11:09:20.000Z"]
+ok nothing
+["completeStage",null,false]
+ok {"attempts":1,"budget":4,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"false","durationMs":0,"exitCode":1,"expect":"pass","name":"works","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"summary":"0 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":["other/place.txt"],"gate":"scope","ok":false,"summary":"1 of 2 changed files outside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":null,"outcome":"failed","recorded":true,"stage":"implement","task":["three","active","932a4db8586c"],"warnings":[]}
+.ari/tasks/three.json open 932a4db8586c {"attempts":1,"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:00:56.000Z","by":null,"detail":"Change 0 (contract 104a4233e24050cc89a222ab73b4ea9c8f7b684d493030d09bdc99e0b376e836, gates cd78f4ce96ea93ac749ff6b128e3b5d70e64dd3459e8cc2faba728c260e87ac5, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T11:09:06.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:09:20.000Z","by":null,"detail":"attempt 1 of 4: checks, scope","stage":"implement","type":"failed"}],"lastFailure":{"at":"2026-01-05T11:09:20.000Z","gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"false","durationMs":0,"exitCode":1,"expect":"pass","name":"works","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"summary":"0 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":["other/place.txt"],"gate":"scope","ok":false,"summary":"1 of 2 changed files outside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"stage":"implement","treeHash":"6c29c72877bf90ca47e18d81e2e02700e3dc6a72"}}
+.git/ari/journal/three.jsonl private "{\"at\":\"2026-01-05T11:09:20.000Z\",\"detail\":{\"failing\":[\"checks\",\"scope\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"implement\",\"tree\":\"6c29c72877bf90ca47e18d81e2e02700e3dc6a72\"},\"task\":\"three\",\"type\":\"done\"}\n"
+["at","2026-01-05T11:09:27.000Z"]
+ok nothing
+["checkActive"]
+ok {"contractChanged":false,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"false","durationMs":0,"exitCode":1,"expect":"pass","name":"works","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"summary":"0 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":["other/place.txt"],"gate":"scope","ok":false,"summary":"1 of 2 changed files outside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"gatesChanged":false,"ok":false,"stage":"implement","task":["three","active","932a4db8586c"]}
+.git/ari/journal/three.jsonl private "{\"at\":\"2026-01-05T11:09:20.000Z\",\"detail\":{\"failing\":[\"checks\",\"scope\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"implement\",\"tree\":\"6c29c72877bf90ca47e18d81e2e02700e3dc6a72\"},\"task\":\"three\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:09:27.000Z\",\"detail\":{\"failing\":[\"checks\",\"scope\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"implement\",\"tree\":\"6c29c72877bf90ca47e18d81e2e02700e3dc6a72\"},\"task\":\"three\",\"type\":\"check\"}\n"
+["at","2026-01-05T11:09:34.000Z"]
+ok nothing
+["approveStage","one","Ada",false]
+ok ["one","active","6fe39e7af1db"]
+.ari/tasks/one.json open 6fe39e7af1db {"approvals":[{"artifactHashes":{},"at":"2026-01-05T11:09:34.000Z","by":"Ada","stage":"design","treeHash":"8cc70bd6278c75089770c8c89f6d02637f29240e"}],"history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:01:31.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:03:37.000Z","by":null,"detail":"attempt 1 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:03:58.000Z","by":null,"detail":"attempt 2 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:03:58.000Z","by":null,"detail":"attempt budget exhausted","stage":"design","type":"blocked"},{"at":"2026-01-05T11:05:36.000Z","by":null,"detail":"The answer 1","stage":null,"type":"resolved"},{"at":"2026-01-05T11:05:50.000Z","by":null,"detail":"attempt 1 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:05:57.000Z","by":null,"detail":"attempt 2 of 2: artifact, approval","stage":"design","type":"failed"},{"at":"2026-01-05T11:05:57.000Z","by":null,"detail":"attempt budget exhausted","stage":"design","type":"blocked"},{"at":"2026-01-05T11:07:14.000Z","by":null,"detail":"The answer 1","stage":null,"type":"resolved"},{"at":"2026-01-05T11:09:34.000Z","by":"Ada","detail":null,"stage":"design","type":"approved"}]}
+["at","2026-01-05T11:09:41.000Z"]
+ok nothing
+["readyTask","one"]
+refused Exit "Cannot mark ready task \"one\": it is active, not draft" | "Run 'ari done' to finish the current stage"
+["at","2026-01-05T11:09:48.000Z"]
+ok nothing
+["amendTask","one","Change 2","gone",false]
+refused Exit "\"gone\" does not name a commit" | "Pass a branch, tag or commit that this repository has"
+["at","2026-01-05T11:09:55.000Z"]
+ok nothing
+["completeStage",null,true]
+ok {"attempts":1,"budget":4,"gates":[{"checks":[],"details":[],"gate":"criteria","ok":true,"summary":"1 criterion bound to existing checks"},{"checks":[{"command":"false","durationMs":0,"exitCode":1,"expect":"pass","name":"works","ok":false,"outputSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","outputTail":"","timedOut":false}],"details":["works should pass but exited with 1"],"gate":"checks","ok":false,"summary":"0 of 1 check passed"},{"checks":[],"details":[],"gate":"invariants","ok":true,"summary":"0 of 0 invariants passed"},{"checks":[],"details":["other/place.txt"],"gate":"scope","ok":false,"summary":"1 of 2 changed files outside the scope"},{"checks":[],"details":[],"gate":"locked","ok":true,"summary":"0 locked files unchanged"}],"next":null,"outcome":"failed","recorded":false,"stage":"implement","task":["three","active","932a4db8586c"],"warnings":[]}
+.git/ari/journal/three.jsonl private "{\"at\":\"2026-01-05T11:09:20.000Z\",\"detail\":{\"failing\":[\"checks\",\"scope\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"implement\",\"tree\":\"6c29c72877bf90ca47e18d81e2e02700e3dc6a72\"},\"task\":\"three\",\"type\":\"done\"}\n{\"at\":\"2026-01-05T11:09:27.000Z\",\"detail\":{\"failing\":[\"checks\",\"scope\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"implement\",\"tree\":\"6c29c72877bf90ca47e18d81e2e02700e3dc6a72\"},\"task\":\"three\",\"type\":\"check\"}\n{\"at\":\"2026-01-05T11:09:55.000Z\",\"detail\":{\"failing\":[\"checks\",\"scope\"],\"ok\":false,\"outcome\":\"failed\",\"stage\":\"implement\",\"tree\":\"6c29c72877bf90ca47e18d81e2e02700e3dc6a72\"},\"task\":\"three\",\"type\":\"done\"}\n"
+["at","2026-01-05T11:10:02.000Z"]
+ok nothing
+["put",".ari/tasks/three.md","---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task three\"\nbudget: {\"attempts\":3}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\n---\nA task used by the Ariadne service tests.\n"]
+ok nothing
+.ari/tasks/three.md open "---\ncriteria: [{\"checks\":[\"works\"],\"id\":\"AC-1\",\"text\":\"The change is done\"}]\nscope: [\"src/**\"]\ntitle: \"The task three\"\nbudget: {\"attempts\":3}\nchecks: {\"works\":{\"run\":\"test -f src/done.txt\"}}\npack: \"own\"\n---\nA task used by the Ariadne service tests.\n"
+["at","2026-01-05T11:10:09.000Z"]
+ok nothing
+["readyTask","one"]
+refused Exit "Cannot mark ready task \"one\": it is active, not draft" | "Run 'ari done' to finish the current stage"
+["at","2026-01-05T11:10:16.000Z"]
+ok nothing
+["startTask","one"]
+refused Exit "Task \"three\" is already active in this worktree; one task runs per worktree" | "Finish it with 'ari done', or block it with 'ari task three --block <question>'"
+["at","2026-01-05T11:10:23.000Z"]
+ok nothing
+["amendTask","two","Change 0","base",false]
+ok ["two","active","224f859e169a"]
+.ari/tasks/two.json open 224f859e169a {"contractHash":"f5e877601a7ed765aca93454221004b2f8a63fee8f29a3a91b90b5a6e5f0bfc6","gatesHash":"cd78f4ce96ea93ac749ff6b128e3b5d70e64dd3459e8cc2faba728c260e87ac5","history":[{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"created"},{"at":"2026-01-05T10:00:00.000Z","by":null,"detail":null,"stage":null,"type":"ready"},{"at":"2026-01-05T11:00:21.000Z","by":null,"detail":"c9b6c8fe4d4ca26f31ceac7343ab21c9c333ec82","stage":null,"type":"started"},{"at":"2026-01-05T11:01:59.000Z","by":null,"detail":"Which one?","stage":null,"type":"blocked"},{"at":"2026-01-05T11:04:12.000Z","by":null,"detail":"Change 2 (contract 944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T11:04:54.000Z","by":null,"detail":"Change 1 (contract 944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T11:05:29.000Z","by":null,"detail":"Change 0 (contract 944a685330cb29142e3e6aea1b7c4471bbd4d06c096a0b3c135d39502f220a6d, gates c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"},{"at":"2026-01-05T11:05:43.000Z","by":null,"detail":"The answer 0","stage":null,"type":"resolved"},{"at":"2026-01-05T11:10:23.000Z","by":null,"detail":"Change 0 (contract f5e877601a7ed765aca93454221004b2f8a63fee8f29a3a91b90b5a6e5f0bfc6, gates cd78f4ce96ea93ac749ff6b128e3b5d70e64dd3459e8cc2faba728c260e87ac5, locks ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356, tests ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356)","stage":null,"type":"amended"}]}

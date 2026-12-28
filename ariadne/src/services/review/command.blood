@@ -1,0 +1,66 @@
+namespace ariadne
+
+/// `ReviewOptions`: what a person asked of `ari review`.
+priv struct ReviewOptions {
+    agent: Option<str> = .None
+    model: Option<str> = .None
+    task: Option<str> = .None
+    argus: Option<bool> = .None
+    argus_verdicts: Option<bool> = .None
+}
+
+/// `ReviewReport`: the outcome of the review of the task `task` at `stage`.
+priv struct ReviewReport {
+    task: str
+    stage: str
+    outcome: ReviewOutcome
+}
+
+/// `reviewTask`: has an agent review the change of a task, the active one unless `options` names another.
+priv fn review_task(root: str, options: ReviewOptions) -> ReviewReport needs { Workflow } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let agent = select_agent(config, AgentRequest { agent: options.agent.clone(), model: options.model.clone(), route: review_route(config), role: .Review })?
+    let id: str = if options.task is .Some(own) { own.clone() } else { task_to_review(root)? }
+    let view = show_task(root, id)?
+    let stage: str = if view.next is .Some(next) { next.stage.clone() } else { name_of(TASK_STATUSES, view.task.record.status) }
+    let contract_text = read_task(root, id, config)?.contract_text.clone()
+    let argus = argus_request(config, options)?
+    let ledger = ledger_from_environment(root, .Some(id.clone()))?
+    let target = ReviewTarget { root: root.clone(), config, task: view.task.clone(), contract_text, stage: stage.clone(), argus }
+    ReviewReport { task: id, stage, outcome: run_review(target, agent, mut ledger)? }
+}
+
+/// `argusRequest`: whether this review asks argus, and whether it may go on without an answer.
+priv fn argus_request(config: AriConfig, options: ReviewOptions) -> Option<ArgusRequest> fails { clikit.Fault } {
+    let explicit = options.argus == .Some(true)
+    let verdicts_explicit = options.argus_verdicts == .Some(true)
+    if options.argus == .Some(false) {
+        if verdicts_explicit { fail clikit.usage_error("--argus-verdicts needs argus evidence, and --no-argus leaves it out", "Pass only one of them") }
+        return .None
+    }
+    let .Some(settings) = config.review.argus else {
+        if !explicit && !verdicts_explicit { return .None }
+        let flag = if verdicts_explicit && !explicit { "--argus-verdicts" } else { "--argus" }
+        fail clikit.fault(
+            "ArgusNotConfigured",
+            "$flag needs review.argus in .ari/config.json",
+            "Add \"review\": { \"argus\": { \"config\": \"<path of the argus config>\" } } to .ari/config.json, or leave out $flag",
+        )
+    }
+    let argus = settings.clone()
+    argus.verdicts = options.argus_verdicts ?? settings.verdicts
+    .Some(ArgusRequest { argus, explicit, verdicts_explicit, tells: true })
+}
+
+priv fn review_route(config: AriConfig) -> Option<AgentRef> {
+    if config.routing.review is .Some(own) { return .Some(own.clone()) }
+    let .Some(agent) = config.review.agent else { return .None }
+    .Some(AgentRef { agent: agent.clone(), model: config.review.model.clone() })
+}
+
+priv fn task_to_review(root: str) -> str needs { Programs } fails { clikit.Fault } {
+    let .Some(pointer) = read_active(state_directory(root)?)? else {
+        fail clikit.fault("NoActiveTask", "No task is active in this worktree", "Pass --task <id>, or run 'ari next' to see what to do")
+    }
+    pointer.task.clone()
+}

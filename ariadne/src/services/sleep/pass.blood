@@ -1,0 +1,242 @@
+namespace ariadne
+
+/// What a pass did, or would do.
+@derive(std.Eq, std.Show)
+priv struct SleepReport {
+    pruned: Vec<PrunedJournal>
+    archived: Vec<Retirement>
+    active_bytes: u64
+    max_bytes: u64
+    /// What the active constraints and decisions hold when they alone are over the budget.
+    protected_bytes: Option<u64>
+    candidates: SleepCandidates
+    /// The id of the entry of the sleep ledger, none when nothing changed.
+    ledger: Option<str> = .None
+    warnings: Vec<str> = []
+}
+
+@derive(std.Eq, std.Show)
+priv struct SleepPreview {
+    report: SleepReport
+    changes: Vec<EntryChange>
+}
+
+/// `sleep`: puts the journals of done tasks into their records, and archives duplicates, entries that no
+/// recent task used, and what is over the budget.
+priv fn run_sleep_pass(root: str) -> SleepReport needs { Store } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let state = state_directory(root)?
+    let files = repository_files(root)?
+    let at = iso_now()
+    with_sleep_lock(state) { =>
+        let report = plan_pass(root, state, config, files)?
+        if !report.pruned.is_empty() || !report.archived.is_empty() {
+            let entry = write_ledger(state, at, LedgerWork { kind: .Pass, archived: planned_retirements(root, report.archived)?, pruned: report.pruned.clone() })?
+            carry_out_logged(entry, try {
+                for journal in report.pruned { prune_journal(root, state, journal.task)? }
+                commit_retirements(root, report.archived)?
+            })?
+            report.warnings = prune_ledger(state, entry.id)
+            report.ledger = .Some(entry.id.clone())
+        }
+        report
+    }?
+}
+
+/// `previewSleep`: what a pass would do now.
+priv fn preview_sleep_pass(root: str) -> SleepPreview needs { Programs } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let state = state_directory(root)?
+    let report = plan_pass(root, state, config, repository_files(root)?)?
+    let changes = entry_changes(root, report.archived, [])?
+    SleepPreview { report, changes }
+}
+
+/// `readSleepFacts`: what a pass would find. The candidates take longest, and `with_candidates` says whether
+/// they count.
+priv fn read_sleep_facts(root: str, with_candidates: bool) -> SleepFacts needs { Programs } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let state = state_directory(root)?
+    let listed = list_tasks(root, config)?.tasks
+    let entries = knowledge_by_id(root)?
+    let active = active_of(entries)
+    let candidates = if with_candidates { candidates_of(retirable_of(entries), listed, repository_files(root)?, config.knowledge.merge_similarity) } else { SleepCandidates {} }
+    let (tasks, pruned) = consolidate_journals(state, move listed)?
+    let journaled: Vec<str> = []
+    for journal in pruned { journaled.push(journal.task.clone()) }
+    let stale = deduplicate(mut entries).len() + decay(mut entries, tasks, config.knowledge.decay_after_tasks).len()
+    SleepFacts {
+        journaled,
+        active_bytes: text_bytes(active),
+        max_bytes: config.knowledge.max_bytes,
+        clusters: candidates.clusters.len(),
+        notes: candidates.notes.len(),
+        decisions: candidates.decisions.len(),
+        stale,
+    }
+}
+
+/// `sleepWhenPending`: runs a pass when one is due for more than candidates.
+priv fn sleep_when_pending(root: str) -> Option<SleepReport> needs { Store } fails { clikit.Fault } {
+    if sleep_due(read_sleep_facts(root, false)?).is_empty() { .None } else { .Some(run_sleep_pass(root)?) }
+}
+
+/// `runPass`: what a pass would do with the files as they are now.
+priv fn plan_pass(root: str, state: str, config: AriConfig, files: [str]) -> SleepReport needs { std.sys.Fs } fails { clikit.Fault } {
+    let (tasks, pruned) = consolidate_journals(state, move list_tasks(root, config)?.tasks)?
+    let entries = knowledge_by_id(root)?
+    let archived = deduplicate(mut entries)
+    archived.append_move(decay(mut entries, tasks, config.knowledge.decay_after_tasks))
+    let (over, protected_bytes) = enforce_budget(mut entries, tasks, config.knowledge.max_bytes)
+    archived.append_move(over)
+    SleepReport {
+        pruned,
+        archived,
+        active_bytes: text_bytes(active_of(entries)),
+        max_bytes: config.knowledge.max_bytes,
+        protected_bytes,
+        candidates: candidates_of(retirable_of(entries), tasks, files, config.knowledge.merge_similarity),
+    }
+}
+
+/// `consolidateJournals`: `listed` with the journals of done tasks counted in their records, and which these
+/// journals are.
+priv fn consolidate_journals(state: str, move listed: Vec<Task>) -> (Vec<Task>, Vec<PrunedJournal>) needs { std.sys.Fs } fails { clikit.Fault } {
+    let pruned: Vec<PrunedJournal> = []
+    for i in 0..listed.len() {
+        let id = listed[i].contract.id.clone()
+        if !(listed[i].record.status is .Done) || journal_tail(state, id, 1)?.is_empty() { continue }
+        let (record, events) = fold_journal(listed[i].record, state, id)?
+        listed[i].record = record
+        pruned.push(PrunedJournal { task: id, events })
+    }
+    (listed, pruned)
+}
+
+/// `pruneJournal`: writes the journal of the task `id` into its record and removes it.
+priv fn prune_journal(root: str, state: str, id: str) needs { Store } fails { clikit.Fault } {
+    let _ = update_record(root, state, id) { record => fold_journal(record, state, id)?.0 }?
+    remove_journal(state, id)?
+}
+
+/// `foldJournal`: `record` with the journal of the task `id` counted in it, and how many events that are.
+priv fn fold_journal(record: TaskRecord, state: str, id: str) -> (TaskRecord, u64) needs { std.sys.Fs } fails { clikit.Fault } {
+    let journal: Vec<JournalEvent> = []
+    each_journal_batch(state, id) { events => journal.append_move(events.to_vec()) }?
+    (with_journal_stats(with_knowledge_used(record, context_ids(journal)), journal), journal.len())
+}
+
+priv fn knowledge_by_id(root: str) -> Map<str, KnowledgeEntry> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Map<str, KnowledgeEntry> = Map.new()
+    for entry in list_knowledge(root)? { out.insert(entry.id.clone(), entry.clone()) }
+    out
+}
+
+/// The active ones of `entries`, in the order of their ids, as `list_knowledge` gave them.
+priv fn active_of(entries: Map<str, KnowledgeEntry>) -> Vec<KnowledgeEntry> {
+    let out: Vec<KnowledgeEntry> = []
+    for entry in entries.values_view() { if entry.status is .Active { out.push(entry.clone()) } }
+    out
+}
+
+/// `retirable`: the active ones whose files ari may change.
+priv fn retirable_of(entries: Map<str, KnowledgeEntry>) -> Vec<KnowledgeEntry> {
+    let out = active_of(entries)
+    out.retain { entry => is_changeable(entry.id) }
+    out
+}
+
+/// The same without the constraints and decisions, which only a person or a proposal archives.
+priv fn unprotected_of(entries: Map<str, KnowledgeEntry>) -> Vec<KnowledgeEntry> {
+    let out = retirable_of(entries)
+    out.retain { entry => !is_protected(entry.kind) }
+    out
+}
+
+priv fn text_bytes(entries: [KnowledgeEntry]) -> u64 {
+    let sum: u64 = 0
+    for entry in entries { sum += entry.text.len() }
+    sum
+}
+
+/// `byAge`: the oldest first.
+priv fn compare_age(left: KnowledgeEntry, right: KnowledgeEntry) -> std.Ordering {
+    let order = utf16_cmp(left.created, right.created)
+    if order == .Equal { utf16_cmp(left.id, right.id) } else { order }
+}
+
+/// Archives `entry` among `entries`.
+priv fn retire_among(mut entries: Map<str, KnowledgeEntry>, entry: KnowledgeEntry, superseded_by: Option<str>, reason: RetireReason) -> Retirement {
+    let after = archived_entry(entry, superseded_by)
+    entries.insert(entry.id.clone(), after.clone())
+    Retirement { after, reason }
+}
+
+/// `deduplicate`: archives each entry that says the same as an older one, for the same files.
+priv fn deduplicate(mut entries: Map<str, KnowledgeEntry>) -> Vec<Retirement> {
+    let oldest = unprotected_of(entries)
+    oldest.sort_by { a, b => compare_age(a, b) }
+    let kept: Vec<(KnowledgeEntry, str)> = []
+    let out: Vec<Retirement> = []
+    for entry in oldest {
+        let text = normalise_text(entry.text)
+        let original: Option<str> = .None
+        for (other, other_text) in kept {
+            if other.kind == entry.kind && other_text == text && same_scope(other.scope, entry.scope) {
+                original = .Some(other.id.clone())
+                break
+            }
+        }
+        if original.is_none() { kept.push((entry.clone(), text)) } else { out.push(retire_among(mut entries, entry, original, .Duplicate)) }
+    }
+    out
+}
+
+/// `decay`: archives what none of the last `window` tasks used that built a context, and what was there
+/// before the first of them started.
+priv fn decay(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], window: u64) -> Vec<Retirement> {
+    let recent = measured_tasks(tasks, window)
+    if recent.len() < window || recent.is_empty() { return [] }
+    let used: Set<str> = Set.new()
+    let oldest = date_of(recent[0].started)
+    for task in recent {
+        for id in credited_uses(task.used, entries) { used.insert(id.clone()) }
+        let started = date_of(task.started)
+        if utf16_cmp(started, oldest) == .Less { oldest = started }
+    }
+    let out: Vec<Retirement> = []
+    for entry in unprotected_of(entries) {
+        if !used.contains(entry.id) && utf16_cmp(entry.created, oldest) == .Less { out.push(retire_among(mut entries, entry, .None, .Decay)) }
+    }
+    out
+}
+
+/// `enforceBudget`: archives the least used entries, the oldest of them first, until the rest fits into
+/// `max_bytes`. When that cannot help it archives nothing, and gives what the constraints and decisions hold
+/// if they alone are too much.
+priv fn enforce_budget(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], max_bytes: u64) -> (Vec<Retirement>, Option<u64>) {
+    let active = active_of(entries)
+    let held = protected_bytes(active)
+    if held > max_bytes { return ([], .Some(held)) }
+    if kept_bytes(active) > max_bytes { return ([], .None) }
+    let uses: Map<str, u64> = Map.new()
+    for task in finished_tasks(tasks) {
+        for id in credited_uses(task.used, entries) {
+            let count = uses.lookup(id) ?? 0
+            uses.insert(id.clone(), count + 1)
+        }
+    }
+    let eligible = unprotected_of(entries)
+    eligible.sort_by { a, b =>
+        let (left, right): (u64, u64) = (uses.lookup(a.id) ?? 0, uses.lookup(b.id) ?? 0)
+        if left == right { compare_age(a, b) } else if left < right { .Less } else { .Greater }
+    }
+    let out: Vec<Retirement> = []
+    let bytes = text_bytes(active)
+    for entry in eligible {
+        if bytes <= max_bytes { break }
+        out.push(retire_among(mut entries, entry, .None, .Budget))
+        bytes -= entry.text.len()
+    }
+    (out, .None)
+}

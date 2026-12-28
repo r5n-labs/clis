@@ -13,7 +13,7 @@ const HINT_INDENT = "    ";
 const [pkg, ...extraArguments] = Bun.argv.slice(2);
 
 if (!pkg || extraArguments.length > 0) {
-  console.error("Exactly one package is required. Usage: bun ./prepare-publish.ts ./packages/ariadne");
+  console.error("Exactly one package is required. Usage: bun ./prepare-publish.ts ./packages/<name>");
   process.exit(1);
 }
 

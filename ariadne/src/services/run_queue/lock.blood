@@ -1,0 +1,170 @@
+namespace ariadne
+
+/// The form of the lock of a run.
+priv const RUN_LOCK_VERSION: u64 = 1
+priv const RUN_LOCK_KEYS: [str; 9] = ["version", "run", "pid", "host", "processSpace", "start", "root", "branch", "startedAt"]
+/// The lock for the moment in which a run takes over the lock of a dead one.
+priv const TAKE_OVER_LOCK: str = "lock"
+priv const SPACE_DIGITS: u64 = 64
+/// The tag of a failure for a lock that stands already. No one outside this file sees it.
+priv const LOCK_STANDS_TAG: str = "RunLockStands"
+
+/// `LockPlace`: where the numbers of processes mean what they say: the machine by its name, and by its
+/// start and process space when the system tells them.
+@derive(std.Eq, std.Show)
+priv struct LockPlace {
+    host: str
+    process_space: Option<str>
+}
+
+/// `RunLock`: the run that works in this repository, and the ari that does the work.
+@derive(std.Eq, std.Show)
+priv struct RunLock {
+    run: str
+    pid: u64
+    place: LockPlace
+    start: Option<str>
+    /// The checkout that it was started in.
+    root: str
+    branch: str
+    started_at: str
+}
+
+/// A run that asks for the lock: `RunLock` without its place, which ari fills in.
+@derive(std.Eq, std.Show)
+priv struct RunClaim {
+    run: str
+    pid: u64
+    start: Option<str>
+    root: str
+    branch: str
+    started_at: str
+}
+
+/// `TakenLock`: the lock that a run has now, and the one of a dead run that it replaced.
+@derive(std.Eq, std.Show)
+priv struct TakenLock {
+    lock: RunLock
+    took_over: Option<RunLock>
+}
+
+/// `readRunLock`: the lock of the run that works here, or none.
+priv fn read_run_lock(paths: RunPaths) -> Option<RunLock> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(text) = read_file_if_there(paths.lock)? else { return .None }
+    .Some(with_validation("run lock ${paths.lock}", state_file_hint(paths.lock), try read_run_lock_text(text, paths.lock))?)
+}
+
+priv fn read_run_lock_text(text: str, path: str) -> RunLock fails { ValidationError } {
+    let value = parse_js(text) catch { _ => fail invalid("$path is not valid JSON") }
+    let raw = read_object(.Some(value), "lock", RUN_LOCK_KEYS)?
+    require_version(raw, RUN_LOCK_VERSION)?
+    let branch = read_string(field(raw, "branch"), "branch")?
+    let host = read_string(field(raw, "host"), "host")?
+    let pid = read_positive_integer(field(raw, "pid"), "pid")?
+    let process_space: Option<str> = if field(raw, "processSpace").is_none() { .None } else { read_process_space(field(raw, "processSpace"))? }
+    let root = read_string(field(raw, "root"), "root")?
+    let run = read_string(field(raw, "run"), "run")?
+    let start = read_nullable_string(field(raw, "start"), "start")?
+    RunLock { run, pid, place: LockPlace { host, process_space }, start, root, branch, started_at: read_string(field(raw, "startedAt"), "startedAt")? }
+}
+
+priv fn read_process_space(v: Option<view std.json.Value>) -> Option<str> fails { ValidationError } {
+    let .Some(space) = read_nullable_string(v, "processSpace")? else { return .None }
+    let fits = space.len() == SPACE_DIGITS
+    for i in 0..space.len() { fits = fits && (is_digit(space.byte(i)) || space.byte(i) >= 'a' && space.byte(i) <= 'f') }
+    if !fits { fail invalid("processSpace must be null or a sha256 digest of 64 lowercase hex digits") }
+    .Some(space)
+}
+
+/// `refuseLiveLock`: fails with the tag `RunInProgress` while another run works here.
+priv fn refuse_live_lock(paths: RunPaths) needs { Programs } fails { clikit.Fault } {
+    let .Some(current) = read_run_lock(paths)? else { return }
+    let here = current_place()?
+    if lock_lives(current, here)? { fail run_in_progress(paths, current, here) }
+}
+
+/// `ownedHere`: whether the process numbers of `place` are those of `here`. A host may have got another
+/// name since, and two containers with one name are told apart by nothing else.
+priv fn owned_here(place: LockPlace, here: LockPlace) -> bool {
+    place.process_space.is_some() && place.process_space == here.process_space || place.host == here.host
+}
+
+/// `takeRunLock`: takes the lock for `claim`, also from a run that is dead. Fails with the tag
+/// `RunInProgress` while another run works here.
+priv fn take_run_lock(paths: RunPaths, claim: RunClaim) -> TakenLock needs { Store } fails { clikit.Fault } {
+    let here = current_place()?
+    let lock = placed_claim(claim, here)
+    if publish_run_lock(paths, lock)? { return TakenLock { lock, took_over: .None } }
+    with_lock(run_lock_path(paths, TAKE_OVER_LOCK), "the run lock") { =>
+        loop {
+            stop_if_interrupted()?
+            if read_run_lock(paths)? is .Some(current) {
+                if lock_lives(current, here)? { fail run_in_progress(paths, current, here) }
+                write_atomically(paths.lock, run_lock_text(lock))?
+                break TakenLock { lock: lock.clone(), took_over: .Some(current.clone()) }
+            }
+            if publish_run_lock(paths, lock)? { break TakenLock { lock: lock.clone(), took_over: .None } }
+        }
+    }?
+}
+
+/// `takeFreeRunLock`: takes the lock for `claim` when nobody has it. A dead run keeps it.
+priv fn take_free_run_lock(paths: RunPaths, claim: RunClaim) -> bool needs { Store } fails { clikit.Fault } {
+    publish_run_lock(paths, placed_claim(claim, current_place()?))?
+}
+
+/// `releaseRunLock`: gives the lock back when `run` has it. One that cannot be read stays.
+priv fn release_run_lock(paths: RunPaths, run: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    match (try read_run_lock(paths)) {
+        .Ok(lock) => if lock is .Some(own) && own.run == run { remove_file(paths.lock)? },
+        .Err(f) => if !is_exit(f) { fail f },
+    }
+}
+
+/// `currentPlace`.
+priv fn current_place() -> LockPlace needs { Programs } fails { clikit.Fault } {
+    let host = std.sys.Env.hostname() catch { e => fail plain_fault("Cannot tell the name of this machine: ${system_words(e.kind)}") }
+    LockPlace { host, process_space: process_space()? }
+}
+
+priv fn placed_claim(claim: RunClaim, here: LockPlace) -> RunLock {
+    RunLock { run: claim.run.clone(), pid: claim.pid, place: here.clone(), start: claim.start.clone(), root: claim.root.clone(), branch: claim.branch.clone(), started_at: claim.started_at.clone() }
+}
+
+/// Writes `lock` unless a lock stands already. `true` when it is written.
+priv fn publish_run_lock(paths: RunPaths, lock: RunLock) -> bool needs { std.sys.Fs, std.sys.Random } fails { clikit.Fault } {
+    let written = try write_exclusively(paths.lock, std.bytes.of_str(run_lock_text(lock)), clikit.fault(LOCK_STANDS_TAG, "", ""), .None)
+    let .Err(f) = written else { return true }
+    if f.tag != LOCK_STANDS_TAG { fail f.clone() }
+    false
+}
+
+priv fn run_lock_text(lock: RunLock) -> str {
+    stable_stringify(js_object([
+        ("version", count_json(RUN_LOCK_VERSION)),
+        ("run", clikit.str_json(lock.run)),
+        ("pid", count_json(lock.pid)),
+        ("host", clikit.str_json(lock.place.host)),
+        ("processSpace", clikit.opt_json(lock.place.process_space)),
+        ("start", clikit.opt_json(lock.start)),
+        ("root", clikit.str_json(lock.root)),
+        ("branch", clikit.str_json(lock.branch)),
+        ("startedAt", clikit.str_json(lock.started_at)),
+    ]))
+}
+
+/// Whether the ari that has `lock` may still run. On another machine nobody can tell.
+priv fn lock_lives(lock: RunLock, here: LockPlace) -> bool needs { Programs } fails { clikit.Fault } {
+    !owned_here(lock.place, here) || owner_alive(recorded_process(lock.pid, lock.start))?
+}
+
+/// The process with the number `pid` out of a file, which may hold one that no process can have.
+priv fn recorded_process(pid: u64, start: Option<str>) -> ProcessIdentity {
+    ProcessIdentity { pid: std.num.min(pid, std.i64.MAX.to_u64()).to_i64(), start: start.clone() }
+}
+
+priv fn run_in_progress(paths: RunPaths, lock: RunLock, here: LockPlace) -> clikit.Fault {
+    let busy = "Another ari run (pid ${lock.pid}, started ${lock.started_at}) is running tasks from ${lock.root}"
+    if owned_here(lock.place, here) { return clikit.fault("RunInProgress", busy, "Wait for it, or run 'ari run --report' to follow it") }
+    clikit.fault("RunInProgress", "$busy on host ${lock.place.host}", "If no ari run is running on ${lock.place.host}, delete ${paths.lock}")
+}

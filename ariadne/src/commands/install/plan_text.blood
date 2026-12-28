@@ -1,0 +1,136 @@
+namespace ariadne
+
+/// The rows of a plan that belong under one heading.
+priv struct PlanGroup {
+    name: str
+    lines: Vec<str>
+}
+
+/// `planText`: what an installation will do, before a person says yes.
+priv fn plan_text(rows: [TargetReport], state: InstallState, routing: Option<RoutingChoice>, colours: bool) -> str {
+    let groups: Vec<PlanGroup> = []
+    let skipped: Vec<str> = []
+    for row in rows {
+        if row.kind == .Routing || row.kind == .Signing { continue }
+        if row.action == .Skipped {
+            skipped.push("$INSTALL_INDENT${row_name(state, row)}")
+            for line in clikit.wrap_words(row.reason ?? "", INSTALL_WIDTH - 2 * INSTALL_INDENT.len()) { skipped.push("$INSTALL_INDENT$INSTALL_INDENT${tinted(colours, .Dim, line)}") }
+            continue
+        }
+        add_to_group(mut groups, plan_group(state, row), plan_line(row, colours))
+    }
+    let lines: Vec<str> = []
+    for group in groups {
+        lines.push(tinted(colours, .Bold, group.name))
+        for line in group.lines { lines.push(line.clone()) }
+    }
+    if routing is .Some(choice) { lines.append_move(routing_lines(rows, choice, colours)) }
+    lines.append_move(signing_lines(rows, colours))
+    if !skipped.is_empty() {
+        lines.push(tinted(colours, .Bold, "Skipped"))
+        lines.append_move(skipped)
+    }
+    fitted_text(lines)
+}
+
+priv fn add_to_group(mut groups: Vec<PlanGroup>, name: str, line: str) {
+    for i in 0..groups.len() {
+        if groups[i].name == name {
+            groups[i].lines.push(line.clone())
+            return
+        }
+    }
+    groups.push(PlanGroup { name: name.clone(), lines: [line.clone()] })
+}
+
+/// `groupName`.
+priv fn plan_group(state: InstallState, row: TargetReport) -> str {
+    if row.agent is .Some(agent) { return named_agent(state, agent) }
+    if row.kind == .Git { "Git hooks" } else { "Repository" }
+}
+
+priv fn plan_line(row: TargetReport, colours: bool) -> str {
+    let what = if row.action == .Failed { tinted(colours, .Red, row.reason ?? "") } else { tinted(colours, .Dim, plan_detail(row)) }
+    "$INSTALL_INDENT${action_word(row.action, true, colours)}${in_column(row.file, INSTALL_FILE_WIDTH)} $what"
+}
+
+/// `detailOf`.
+priv fn plan_detail(row: TargetReport) -> str {
+    match row.kind {
+        .Memory => "${row.key ?? ""} false",
+        .Config => if row.file == AGENTS_FILE { AGENTS_BLOCK_NAME.clone() } else { SETTINGS_NAME.clone() },
+        .Git => "git hook",
+        .Hooks => HOOKS_LABEL.clone(),
+        .Routing => ROUTING_TARGET.clone(),
+        .Signing => SIGNING_NAME.clone(),
+    }
+}
+
+priv fn rows_of(rows: [TargetReport], kind: TargetKind) -> Vec<TargetReport> {
+    rows.to_vec().filter({ row => row.kind == kind })
+}
+
+priv fn failed_row(rows: [TargetReport]) -> Option<TargetReport> {
+    for row in rows { if row.action == .Failed { return .Some(row.clone()) } }
+    .None
+}
+
+/// `label` in the column of the actions, and `text` beside it in as many lines as it needs.
+priv fn labelled(label: str, text: str, colour: Option<Colour>, colours: bool) -> Vec<str> {
+    let lines = clikit.wrap_words(text, INSTALL_WIDTH - INSTALL_INDENT.len() - INSTALL_ACTION_WIDTH)
+    for i in 0..lines.len() {
+        let shown = if colour is .Some(c) { tinted(colours, c, lines[i]) } else { lines[i].clone() }
+        lines[i] = if i == 0 { "$INSTALL_INDENT$label$shown" } else { "$INSTALL_INDENT${in_column("", INSTALL_ACTION_WIDTH)}$shown" }
+    }
+    lines
+}
+
+priv fn signing_lines(rows: [TargetReport], colours: bool) -> Vec<str> {
+    let changes = rows_of(rows, .Signing)
+    if changes.is_empty() { return [] }
+    let lines: Vec<str> = [tinted(colours, .Bold, "Decision signing")]
+    if failed_row(changes) is .Some(failed) {
+        lines.append_move(labelled(action_word(.Failed, true, colours), failed.reason ?? "", .Some(.Red), colours))
+        return lines
+    }
+    for row in changes {
+        if row.file != ALLOWED_SIGNERS_PATH { continue }
+        lines.push("$INSTALL_INDENT${in_column("signer", INSTALL_ACTION_WIDTH)}${escape_hidden(row.key ?? "")}")
+        lines.append_move(labelled(in_column("key", INSTALL_ACTION_WIDTH), escape_hidden(row.detail ?? ""), .None, colours))
+        break
+    }
+    for row in changes { lines.push("$INSTALL_INDENT${action_word(row.action, true, colours)}${row.file}") }
+    for line in clikit.wrap_words(SIGNING_UPGRADE, INSTALL_WIDTH - INSTALL_INDENT.len()) { lines.push("$INSTALL_INDENT${tinted(colours, .Dim, line)}") }
+    lines
+}
+
+priv fn routing_lines(rows: [TargetReport], routing: RoutingChoice, colours: bool) -> Vec<str> {
+    let changes = rows_of(rows, .Routing)
+    let lines: Vec<str> = [
+        "${tinted(colours, .Bold, "Routing")}  ${tinted(colours, .Dim, CONFIG_PATH)}",
+        "$INSTALL_INDENT${in_column("tasks", INSTALL_ACTION_WIDTH)}${describe_model(routing.task)}",
+        "$INSTALL_INDENT${in_column("reviews", INSTALL_ACTION_WIDTH)}${describe_model(routing.review)}",
+    ]
+    if failed_row(changes) is .Some(failed) {
+        lines.push("$INSTALL_INDENT${action_word(.Failed, true, colours)}${tinted(colours, .Red, failed.reason ?? "")}")
+        return lines
+    }
+    if changes.any({ row => row.action == .Pending }) {
+        lines.push("$INSTALL_INDENT${action_word(.Pending, true, colours)}$CONFIG_PATH")
+        return lines
+    }
+    let added = changed_keys(changes, "agents.")
+    let set = changed_keys(changes, "routing.")
+    set.append_move(changed_keys(changes, "review."))
+    if !added.is_empty() { lines.push("$INSTALL_INDENT${tinted(colours, .Green, in_column("add", INSTALL_ACTION_WIDTH))}${std.text.join(added, ", ")}") }
+    if !set.is_empty() { lines.push("$INSTALL_INDENT${tinted(colours, .Yellow, in_column("set", INSTALL_ACTION_WIDTH))}${std.text.join(set, ", ")}") }
+    if added.is_empty() && set.is_empty() { lines.push("$INSTALL_INDENT${action_word(.Unchanged, true, colours)}$CONFIG_PATH") }
+    lines
+}
+
+/// The settings below `prefix` that `changes` write.
+priv fn changed_keys(changes: [TargetReport], prefix: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in changes { if is_changed_action(row.action) && row.key is .Some(key) && key.starts_with(prefix) { out.push(key.clone()) } }
+    out
+}

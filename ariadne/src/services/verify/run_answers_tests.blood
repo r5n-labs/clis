@@ -1,0 +1,74 @@
+namespace ariadne
+
+priv const NO_JSON_FILE: str = " is not valid JSON ("
+priv const LIMIT_REACHED: str = "timed out after "
+
+/// The lines of the query `verify-run` for `places` below `dir`: what `ari verify` reports in each of the
+/// modes, and what it tells meanwhile.
+priv fn run_lines(dir: str, places: [LookedAt]) -> Vec<str> needs { Judging, UserPlaces } fails { clikit.Fault, std.sys.IoError } {
+    require_own_home(dir)?
+    let out: Vec<str> = []
+    let heard = std.path.join(dir, "heard")
+    for place in places {
+        for look in place.looks {
+            let head = "${place.name} ${std.text.join(look_words(look), " ")}"
+            put(heard, "")?
+            let ran: Result<VerifyReport, clikit.Fault> = provide { Progress.Kept(heard) } { try verify(std.path.join(dir, place.name), look) }
+            for message in read_file(heard)?.split("\n") { if !message.is_empty() { out.push("$head told: ${without_duration(message)}") } }
+            match ran {
+                .Ok(report) => {
+                    let whole = js_object([("failed", texts_json(report.failed)), ("mode", clikit.str_json(name_of(VERIFY_MODES, report.mode))), ("ref", clikit.opt_json(report.reference))])
+                    out.push("$head: ${compact_json(whole)}")
+                    for task in report.tasks { out.push("$head task: ${compact_json(task_verification_json(task))}") }
+                    for change in report.config_changes { out.push("$head configuration: ${compact_json(js_object([("details", texts_json(change.details)), ("path", clikit.str_json(change.path))]))}") }
+                    for path in report.uncovered { out.push("$head uncovered: ${compact_json(js_object([("commit", clikit.str_json(path.commit)), ("path", clikit.str_json(path.path))]))}") }
+                },
+                .Err(f) => out.push("$head: ${guard_line(.Err(f.clone()))}"),
+            }
+        }
+    }
+    out.map({ line => short_hashes(without_limits(without_file_words(with_own_parser_words(line.replace(dir, "<dir>"))))) })
+}
+
+/// `line` without what a JSON parser says about a file, which differs between the versions.
+priv fn without_file_words(line: str) -> str {
+    let .Ok(at) = try line.find(NO_JSON_FILE) else { return line.clone() }
+    let from = at + NO_JSON_FILE.len()
+    let end = line.find_from(")\"", from) ?? line.len()
+    "${line[..from]}<words>${line[end..]}"
+}
+
+/// `line` with `<time>` for the milliseconds after which a command that took too long was stopped.
+priv fn without_limits(line: str) -> str {
+    let parts = line.split(LIMIT_REACHED)
+    for i in 1..parts.len() {
+        let end: u64 = 0
+        while end < parts[i].len() && is_digit(parts[i].byte(end)) { end += 1 }
+        if end > 0 && parts[i][end..].starts_with(" ms") { parts[i] = "<time>${parts[i][end + 3..]}" }
+    }
+    std.text.join(parts, LIMIT_REACHED)
+}
+
+/// `message` with `after <time>` for the seconds that a command took.
+priv fn without_duration(message: str) -> str {
+    let .Ok(at) = try message.find("after ") else { return message.clone() }
+    let from = at + "after ".len()
+    let end = from
+    while end < message.len() && (is_digit(message.byte(end)) || message.byte(end) == '.') { end += 1 }
+    if end == from || !message[end..].starts_with(" s") { return message.clone() }
+    "${message[..from]}<time>${message[end + 2..]}"
+}
+
+/// Whether both versions report the same about `story`. It shows the first line that differs, so that one run
+/// names every story with a difference.
+priv fn is_same_report(story: str, told: str, given: [str]) -> bool needs { std.sys.Stdio } {
+    let theirs = told.split("\n")
+    if theirs == given.to_vec() { return true }
+    for i in 0..std.num.max(theirs.len(), given.len) {
+        let (left, right): (str, str) = (if i < theirs.len() { theirs[i].clone() } else { "nothing" }, if i < given.len { given[i].clone() } else { "nothing" })
+        if left == right { continue }
+        std.sys.Stdio.eprintln("$story, line ${i + 1}\n  TypeScript: $left\n  Blood:      $right")
+        break
+    }
+    false
+}

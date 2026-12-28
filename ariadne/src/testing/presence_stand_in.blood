@@ -1,0 +1,47 @@
+namespace ariadne
+
+/// Says what the person does whom the stand-in asks: `accept`, `cancel`, `hold` or `unavailable`.
+priv const STAND_IN_VARIABLE: str = "ARI_TEST_PRESENCE"
+/// A file that gets each reason that the dialog would have shown, in a line of JSON.
+priv const STAND_IN_REASONS: str = "ARI_TEST_PRESENCE_REASONS"
+/// The home of the account, when it is not the one of `HOME`.
+priv const STAND_IN_HOME: str = "ARI_TEST_ACCOUNT_HOME"
+priv const STAND_IN_ANSWERS: [str; 4] = ["accept", "cancel", "hold", "unavailable"]
+priv const STAND_IN_NONE: str = "the test has no Touch ID"
+priv const STAND_IN_CANCELLED: str = "the test cancelled the dialog"
+priv const STAND_IN_HOLDS: str = "[the test holds the Touch ID dialog open]"
+
+/// Stands in for this machine and the person at it in the tests and their program. It asks nobody, and it
+/// answers nothing at all unless the variable says what the person does.
+pub layer Presence.StandIn: Presence needs { Programs, std.sys.Stdio } {
+    fn account_home() -> Option<str> fails { clikit.Fault } {
+        let _ = stand_in_answer()?
+        let home = std.sys.Env.var(STAND_IN_HOME) ?? (std.sys.Env.var(HOME_VARIABLE) ?? "")
+        if home.is_empty() { .None } else { .Some(home) }
+    }
+    fn touch_id(mode: TouchIdMode, reason: str) -> TouchIdOutcome fails { clikit.Fault } {
+        let answer = stand_in_answer()?
+        if mode is .Check { return if answer == "unavailable" { .Unavailable(STAND_IN_NONE) } else { .Confirmed } }
+        if std.sys.Env.var(STAND_IN_REASONS) is .Some(path) { append_text(path, "${js_string(reason)}\n")? }
+        match answer {
+            "accept" => .Confirmed,
+            "hold" => held_answer()?,
+            "unavailable" => .Unavailable(STAND_IN_NONE),
+            _ => .Refused(STAND_IN_CANCELLED),
+        }
+    }
+}
+
+/// What the person does, or a failure when nobody has said it.
+priv fn stand_in_answer() -> str needs { std.sys.Env } fails { clikit.Fault } {
+    let named: str = std.sys.Env.var(STAND_IN_VARIABLE) ?? "undefined"
+    if !STAND_IN_ANSWERS.any({ answer => answer == named }) { fail plain_fault("$STAND_IN_VARIABLE must be one of ${std.text.join(STAND_IN_ANSWERS.to_vec(), ", ")}, not $named") }
+    named
+}
+
+/// Leaves the dialog open until a line comes in: `accept` confirms.
+priv fn held_answer() -> TouchIdOutcome needs { Programs, std.sys.Stdio } fails { clikit.Fault } {
+    std.sys.Stdio.eprintln(STAND_IN_HOLDS)
+    let ran = run_program(Program { argv: ["sh", "-c", "read -r line; [ \"$$line\" = accept ]"], shares_input: true })?
+    if exit_number(ran.exit) == SUCCESS { .Confirmed } else { .Refused(STAND_IN_CANCELLED) }
+}

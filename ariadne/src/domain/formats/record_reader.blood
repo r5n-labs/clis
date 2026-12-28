@@ -1,0 +1,158 @@
+namespace ariadne
+
+/// The kinds of gates in the order in which a refused record names them.
+priv const RECORDED_GATE_KINDS: [(str, GateKind); 11] = [
+    ("criteria", .Criteria), ("checks", .Checks), ("invariants", .Invariants), ("scope", .Scope), ("locked", .Locked), ("tests-unchanged", .TestsUnchanged),
+    ("regression", .Regression), ("artifact", .Artifact), ("approval", .Approval), ("review", .Review), ("command", .Command),
+]
+priv const RECORD_KEYS: [str; 18] = [
+    "approvals", "attempts", "base", "contractHash", "evidence", "gatesHash", "history", "id", "journalStats", "knowledgeUsed", "lastFailure", "lockHashes",
+    "notes", "question", "stage", "stageTestHashes", "status", "signatures",
+]
+/// The hexadecimal digits of a SHA-1 and of a SHA-256.
+priv const COMMIT_HASH_LENGTHS: [u64; 2] = [40, 64]
+priv const CHECK_EVIDENCE_KEYS: [str; 9] = ["command", "durationMs", "exitCode", "expect", "name", "ok", "outputSha256", "outputTail", "timedOut"]
+
+/// `parseRecord` of record-schema.ts: the record of the task `id` in the JSON value `v`.
+priv fn parse_record(id: str, v: std.json.Value) -> TaskRecord fails { clikit.Fault } {
+    with_validation("task record \"$id\"", "Restore .ari/tasks/$id.json from git; only ari writes it", try read_own_record(id, v))?
+}
+
+priv fn read_own_record(id: str, v: std.json.Value) -> TaskRecord fails { ValidationError } {
+    let record = read_record(.Some(v))?
+    if record.id != id { fail invalid("id is \"${record.id}\" but the file belongs to task \"$id\"") }
+    record
+}
+
+priv fn read_record(v: Option<view std.json.Value>) -> TaskRecord fails { ValidationError } {
+    let raw = read_object(v, "record", RECORD_KEYS)?
+    let approvals = read_list(field(raw, "approvals"), "approvals", read_approval)?
+    let attempts = read_non_negative_integer(field(raw, "attempts"), "attempts")?
+    let base = read_base(field(raw, "base"), "base")?
+    let contract_hash = read_nullable_string(field(raw, "contractHash"), "contractHash")?
+    let evidence = read_list(field(raw, "evidence"), "evidence", read_stage_evidence)?
+    let gates_hash: Option<str> = if field(raw, "gatesHash").is_none() { .None } else { read_nullable_string(field(raw, "gatesHash"), "gatesHash")? }
+    let history = read_list(field(raw, "history"), "history", read_history_event)?
+    let id = read_string(field(raw, "id"), "id")?
+    let journal_stats: Option<Map<str, u64>> = if is_null_member(raw, "journalStats") { .None } else {
+        .Some(map_of(read_map(field(raw, "journalStats"), "journalStats") { item, path, _ => read_non_negative_integer(item, path)? }?))
+    }
+    let knowledge_used = read_string_list(field(raw, "knowledgeUsed"), "knowledgeUsed")?
+    let last_failure: Option<FailedAttempt> = if is_null_member(raw, "lastFailure") { .None } else { .Some(read_failed_attempt(field(raw, "lastFailure"), "lastFailure")?) }
+    let lock_hashes = read_hashes(field(raw, "lockHashes"), "lockHashes")?
+    let notes = read_list(field(raw, "notes"), "notes", read_note)?
+    let question = read_nullable_string(field(raw, "question"), "question")?
+    let stage = read_non_negative_integer(field(raw, "stage"), "stage")?
+    let stage_test_hashes = read_hashes(field(raw, "stageTestHashes"), "stageTestHashes")?
+    let status = read_enum(TASK_STATUSES, field(raw, "status"), "status")?
+    let signatures: Option<Vec<SignatureEntry>> = .None
+    if field(raw, "signatures") is .Some(given) {
+        let entries = read_list(.Some(given), "signatures", read_signature)?
+        if !entries.is_empty() { signatures = .Some(entries) }
+    }
+    TaskRecord {
+        id, status, stage, base, contract_hash, gates_hash, lock_hashes, stage_test_hashes, attempts, approvals, evidence, last_failure, notes, knowledge_used, journal_stats, question,
+        history, signatures,
+    }
+}
+
+/// `readBase`: the commit that a task started at. git gets it as a revision, so an option of git or the name
+/// of a branch is refused.
+priv fn read_base(v: Option<view std.json.Value>, path: str) -> Option<str> fails { ValidationError } {
+    let base = read_nullable_string(v, path)?
+    if base is .Some(text) && !is_commit_hash(text) { fail invalid("$path must be a full commit hash or null, got ${js_string(text)}") }
+    base
+}
+
+/// `COMMIT_HASH`: `/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/`.
+priv fn is_commit_hash(text: str) -> bool {
+    if !COMMIT_HASH_LENGTHS.any({ length => length == text.len() }) { return false }
+    for i in 0..text.len() { if !is_digit(text.byte(i)) && (text.byte(i) < 'a' || text.byte(i) > 'f') { return false } }
+    true
+}
+
+/// Whether the member `key` is there and `null`; an absent one is refused by its reader.
+priv fn is_null_member(raw: std.json.Value, key: str) -> bool {
+    if field(raw, key) is .Some(value) { value.is_null() } else { false }
+}
+
+priv fn read_hashes(v: Option<view std.json.Value>, path: str) -> Map<str, str> fails { ValidationError } {
+    map_of(read_map(v, path) { item, place, _ => read_string(item, place)? }?)
+}
+
+priv fn read_signature(v: Option<view std.json.Value>, path: str) -> SignatureEntry fails { ValidationError } {
+    let raw = read_object(v, path, ["at", "kind", "payload", "signature", "signer"])?
+    let at = read_string(field(raw, "at"), child_path(path, "at"))?
+    let kind = read_enum(DECISION_KINDS, field(raw, "kind"), child_path(path, "kind"))?
+    let payload = read_string(field(raw, "payload"), child_path(path, "payload"))?
+    let signature = read_string(field(raw, "signature"), child_path(path, "signature"))?
+    SignatureEntry { at, kind, payload, signature, signer: read_string(field(raw, "signer"), child_path(path, "signer"))? }
+}
+
+priv fn read_approval(v: Option<view std.json.Value>, path: str) -> Approval fails { ValidationError } {
+    let raw = read_object(v, path, ["artifactHashes", "at", "by", "stage", "treeHash"])?
+    let artifact_hashes: Map<str, str> = if field(raw, "artifactHashes").is_none() { Map.new() } else { read_hashes(field(raw, "artifactHashes"), child_path(path, "artifactHashes"))? }
+    let at = read_string(field(raw, "at"), child_path(path, "at"))?
+    let by = read_string(field(raw, "by"), child_path(path, "by"))?
+    let stage = read_string(field(raw, "stage"), child_path(path, "stage"))?
+    let tree_hash: Option<str> = if field(raw, "treeHash").is_none() { .None } else { read_nullable_string(field(raw, "treeHash"), child_path(path, "treeHash"))? }
+    Approval { stage, at, by, state: ReviewedState { tree_hash, artifact_hashes } }
+}
+
+priv fn read_note(v: Option<view std.json.Value>, path: str) -> Note fails { ValidationError } {
+    let raw = read_object(v, path, ["at", "by", "promoted", "text"])?
+    let by: Option<NoteAuthor> = .None
+    if field(raw, "by") is .Some(given) { by = .Some(read_enum(NOTE_AUTHORS, .Some(given), child_path(path, "by"))?) }
+    let at = read_string(field(raw, "at"), child_path(path, "at"))?
+    let promoted = read_boolean(field(raw, "promoted"), child_path(path, "promoted"))?
+    Note { at, promoted, text: read_string(field(raw, "text"), child_path(path, "text"))?, by }
+}
+
+priv fn read_history_event(v: Option<view std.json.Value>, path: str) -> HistoryEvent fails { ValidationError } {
+    let raw = read_object(v, path, ["at", "by", "detail", "stage", "type"])?
+    let at = read_string(field(raw, "at"), child_path(path, "at"))?
+    let by = read_nullable_string(field(raw, "by"), child_path(path, "by"))?
+    let detail = read_nullable_string(field(raw, "detail"), child_path(path, "detail"))?
+    let stage = read_nullable_string(field(raw, "stage"), child_path(path, "stage"))?
+    HistoryEvent { at, type_: read_enum(HISTORY_TYPES, field(raw, "type"), child_path(path, "type"))?, stage, detail, by }
+}
+
+priv fn read_stage_evidence(v: Option<view std.json.Value>, path: str) -> StageEvidence fails { ValidationError } {
+    let raw = read_object(v, path, ["at", "gates", "stage", "testHashes", "treeHash"])?
+    let at = read_string(field(raw, "at"), child_path(path, "at"))?
+    let gates = read_list(field(raw, "gates"), child_path(path, "gates"), read_gate_result)?
+    let stage = read_string(field(raw, "stage"), child_path(path, "stage"))?
+    let test_hashes = read_hashes(field(raw, "testHashes"), child_path(path, "testHashes"))?
+    StageEvidence { stage, at, tree_hash: read_string(field(raw, "treeHash"), child_path(path, "treeHash"))?, gates, test_hashes }
+}
+
+priv fn read_failed_attempt(v: Option<view std.json.Value>, path: str) -> FailedAttempt fails { ValidationError } {
+    let raw = read_object(v, path, ["at", "gates", "stage", "treeHash"])?
+    let at = read_string(field(raw, "at"), child_path(path, "at"))?
+    let gates = read_list(field(raw, "gates"), child_path(path, "gates"), read_gate_result)?
+    let stage = read_string(field(raw, "stage"), child_path(path, "stage"))?
+    FailedAttempt { stage, at, tree_hash: read_string(field(raw, "treeHash"), child_path(path, "treeHash"))?, gates }
+}
+
+priv fn read_gate_result(v: Option<view std.json.Value>, path: str) -> GateResult fails { ValidationError } {
+    let raw = read_object(v, path, ["checks", "details", "gate", "ok", "summary"])?
+    let checks = read_list(field(raw, "checks"), child_path(path, "checks"), read_check_evidence)?
+    let details = read_string_list(field(raw, "details"), child_path(path, "details"))?
+    let gate = read_enum(RECORDED_GATE_KINDS, field(raw, "gate"), child_path(path, "gate"))?
+    let ok = read_boolean(field(raw, "ok"), child_path(path, "ok"))?
+    GateResult { gate, ok, summary: read_string(field(raw, "summary"), child_path(path, "summary"))?, details, checks }
+}
+
+priv fn read_check_evidence(v: Option<view std.json.Value>, path: str) -> CheckEvidence fails { ValidationError } {
+    let raw = read_object(v, path, CHECK_EVIDENCE_KEYS)?
+    let command = read_string(field(raw, "command"), child_path(path, "command"))?
+    let duration_ms = read_non_negative_integer(field(raw, "durationMs"), child_path(path, "durationMs"))?
+    let exit_code: Option<u64> = if is_null_member(raw, "exitCode") { .None } else { .Some(read_non_negative_integer(field(raw, "exitCode"), child_path(path, "exitCode"))?) }
+    let expect = read_enum(STAGE_EXPECTATIONS, field(raw, "expect"), child_path(path, "expect"))?
+    let name = read_string(field(raw, "name"), child_path(path, "name"))?
+    let ok = read_boolean(field(raw, "ok"), child_path(path, "ok"))?
+    let output_sha256 = read_string(field(raw, "outputSha256"), child_path(path, "outputSha256"))?
+    let output_tail = read_string(field(raw, "outputTail"), child_path(path, "outputTail"))?
+    let timed_out = read_boolean(field(raw, "timedOut"), child_path(path, "timedOut"))?
+    CheckEvidence { name, expect, ok, outcome: CommandOutcome { command, exit_code, timed_out, duration_ms, output_sha256, output_tail } }
+}

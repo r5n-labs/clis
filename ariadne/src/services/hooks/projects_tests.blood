@@ -1,0 +1,126 @@
+namespace ariadne
+
+/// What the query `hook-answers` gives for the paths of `args`, which one finder looks up one after another.
+priv fn governing_text(root: str, args: [std.json.Value]) -> str needs { UserPlaces } fails { clikit.Fault } {
+    let finder = ProjectFinder {}
+    let answers: Vec<std.json.Value> = []
+    for given in args {
+        let path = (given.as_str() ?? "").replace("<root>", root)
+        let roots: Vec<str> = []
+        for at in governing_projects(mut finder, path)? { roots.push(finder.projects[at].root.clone()) }
+        let innermost: Option<str> = .None
+        if project_at(mut finder, path)? is .Some(at) { innermost = .Some(finder.projects[at].root.clone()) }
+        answers.push(js_list([copied(given), clikit.opt_json(innermost), texts_json(roots)]))
+    }
+    let opened: Vec<std.json.Value> = []
+    for p in finder.projects {
+        let workspace = if p.workspace is .Some(w) { shown_workspace(w) } else { std.json.Value.Null }
+        opened.push(js_object([("fault", clikit.opt_json(p.fault)), ("gitDirectories", texts_json(p.git_directories)), ("root", clikit.str_json(p.root)), ("workspace", workspace)]))
+    }
+    compact_json(js_list([js_list(answers), js_list(opened)]))
+}
+
+/// The question for the projects that govern each of `paths`.
+priv fn governing(name: str, script: str, paths: [str]) -> GitScenario {
+    let question: Vec<std.json.Value> = [clikit.str_json("governing")]
+    for path in paths { question.push(clikit.str_json("<root>/$path")) }
+    GitScenario { name: name.clone(), script: script.clone(), questions: compact_json(js_list([js_list(question)])) }
+}
+
+/// The repositories of the TypeScript tests of projects.ts, and more.
+priv fn project_scenarios() -> Vec<GitScenario> {
+    let inner = "(mkdir -p inner/src inner/.ari; cd inner; git init -q; echo '{}' >.ari/config.json; echo a >src/a.txt)\n"
+    let active = "${task_script("work", "active", RECORDED_BASE, "[\"src/**\"]", "basic")}${pointer_script("work")}"
+    [
+        governing("plain", "$SEEDED$active", ["", "src/a.txt", "src", "not/yet/there.txt", "docs/../src/a.txt", "..notes/x", "../plain/src/a.txt", "../nowhere/x", ".git/config", ".ari/config.json"]),
+        governing("no-project", "git init -q; mkdir src; echo a >src/a.txt", ["src/a.txt", ""]),
+        governing("no-repository", "mkdir -p .ari src; echo '{}' >.ari/config.json", ["src/a.txt"]),
+        governing("nested", "$SEEDED$inner", ["inner/src/a.txt", "inner/new/b.txt", "inner", "src/a.txt"]),
+        governing("nested-ignored", "${SEEDED}echo inner/ >>.gitignore\n$inner", ["inner/src/a.txt", "inner", "src/a.txt"]),
+        governing("nested-without-ari", "${SEEDED}git init -q inner; mkdir inner/src", ["inner/src/a.txt", "inner/.git/x"]),
+        governing("nested-ignored-without-ari", "${SEEDED}git init -q ignored; mkdir ignored/src", ["ignored/src/a.txt"]),
+        governing("nested-broken", "$SEEDED${inner}echo broken >inner/.git/HEAD", ["inner/src/a.txt", "src/a.txt"]),
+        governing("nested-git-file", "${SEEDED}mkdir -p fake/src; echo 'gitdir: nowhere' >fake/.git", ["fake/src/a.txt"]),
+        governing("nested-empty-git", "${SEEDED}mkdir -p fake/.git fake/src", ["fake/src/a.txt"]),
+        governing("nested-empty-git-with-ari", "${SEEDED}mkdir -p fake/.git fake/src fake/.ari", ["fake/src/a.txt", "fake"]),
+        governing("outer-broken", "$SEEDED${inner}echo broken >.git/HEAD", ["inner/src/a.txt", "src/a.txt"]),
+        governing("three-deep", "$SEEDED${inner}(cd inner; mkdir -p inner/.ari; cd inner; git init -q; echo '{}' >.ari/config.json)", ["inner/inner/x", "inner/x", "x"]),
+        governing("worktrees", "$SEEDED${active}git add -A; git commit -qm work; git worktree add -q inside -b inside; git worktree add -q ../worktrees-beside -b beside; (cd inside\n${pointer_script("work")})", ["inside/src/a.txt", "../worktrees-beside/src/a.txt", "src/a.txt", "inside/.git"]),
+        governing("submodules", "$SEEDED$active${inner}(cd inner; git add -A; git commit -qm i); git init -q ../submodules-source; (cd ../submodules-source; mkdir .ari; echo '{}' >.ari/config.json; git add -A; git commit -qm s); git submodule --quiet add ../submodules-source module", ["module/x.txt", "module/.ari/config.json", "x"]),
+        governing("links", "$SEEDED${inner}ln -s inner/src through; ln -s ../links-target out; ln -s nowhere/yet dangling; ln -s loop-b loop-a; ln -s loop-a loop-b; mkdir ../links-target; ln -s \"$$PWD/src\" ../links-target/back", ["through/a.txt", "through", "out/x.txt", "out/back/a.txt", "out/back/new.txt", "dangling", "dangling/x", "loop-a", "loop-a/x", "../links-target/back/a.txt"]),
+        governing("broken-config", "${SEEDED}echo '{\"pack\":7}' >.ari/config.json", ["src/a.txt"]),
+        governing("broken-pointer", "$SEEDED${active}echo '{}' >.git/ari/active.json", ["src/a.txt"]),
+        governing("contract-gone", "$SEEDED${active}rm .ari/tasks/work.md", ["src/a.txt"]),
+        governing("drifted", "$SEEDED${active}echo more >>.ari/tasks/work.md", ["src/a.txt"]),
+        governing("moved-work-tree", "${SEEDED}git config core.worktree \"$$PWD/src\"", ["src/a.txt", "docs/d.md"]),
+        governing("bare", "git init -q --bare; mkdir .ari .git", ["x", "objects/x"]),
+        governing("without-config", "git init -q; mkdir .ari", ["x"]),
+        GitScenario {
+            name: "case-names",
+            script: "$SEEDED$active",
+            questions: "[]",
+            live: "[[\"governing\",\"<root>/SRC/a.txt\",\"<root>/Docs/new.txt\",\"<root>/../Case-Names/src/a.txt\",\"<root>/../Case-Names/new.txt\"]]",
+        },
+    ]
+}
+
+test "project: the projects that govern a path are those of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("project-answers")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-projects")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        assert_same_hook_answers(mut r, real_path(t.path())?, project_scenarios())?
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "project: a home directory that is a repository needs a configuration, and all it holds counts" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let r = recording("project-homes")?
+        let kept = GitScenario { name: "work", script: "git init -q ..; mkdir -p ../.ari; $SEEDED", questions: "[[\"holdsProject\",\"..\"],[\"holdsProject\",\"\"],[\"governing\",\"<root>/src/a.txt\",\"<root>/../x\"]]" }
+        for config in [false, true] {
+            let t = std.r#test.TempDir.with_prefix("ariadne-project-home")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let more = if config { "echo '{}' >../.ari/config.json" } else { "true" }
+            assert_same_hook_answers(mut r, real_path(t.path())?, [GitScenario { name: kept.name.clone(), script: "${kept.script}$more", questions: kept.questions.clone() }])?
+        }
+        close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "project: a path that names its file by numbers is refused, also behind a link" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-numbered")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let place = std.sys.Fs.stat(dir)?
+        let numbered = "/.vol/${place.dev}/${place.inode}"
+        std.sys.Fs.symlink(numbered, "$dir/link")?
+        let finder = ProjectFinder {}
+        for path in ["$numbered/src/a.txt", "/x/../.vol/1/2", "$dir/link/a.txt"] {
+            assert refused(try governing_projects(mut finder, path)).message == "ari cannot tell which file $path is"
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+priv const RELATION_PLACES:[str; 18] = ["/", "/a", "/a/", "/a/b", "/a/b/c", "/ab", "/a/..b", "/a/..", "/a/../b", "/a/./b", "/a//b", "/b/c", "/A/b", "/a/é", "/a/...", "/a/b ", "/..", "/a/b/../../c"]
+
+test "path: the way from one place to another is that of Node" {
+    provide { std.sys.Host } {
+        let r = recording("path-relations")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-relations")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let pairs: Vec<std.json.Value> = []
+        let inputs: Vec<str> = []
+        let given: Vec<str> = []
+        for from in RELATION_PLACES {
+            for to in RELATION_PLACES {
+                pairs.push(texts_json([from.clone(), to.clone()]))
+                inputs.push("$from $to")
+                given.push(compact_json(js_list([clikit.str_json(relative_path(from, to)), clikit.opt_json(inside(from, to))])))
+            }
+        }
+        assert_same_lines("relations", inputs, answer(mut r, "relations", t.path(), "path-relations", [given_json(t.path(), js_list(pairs))?])?, given)
+        close_recording(r)?
+    }
+}

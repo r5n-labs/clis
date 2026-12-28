@@ -1,0 +1,124 @@
+namespace ariadne
+
+/// The lines of three turns and a review of the task `a`, and of a turn of the task `b`. `@` is the
+/// directory of the logs.
+priv const TOTALS_LINES: [str; 11] = [
+    r#"{"v":1,"type":"launch","run":"r","task":"a","at":"t1","n":1,"role":"task","turn":null,"stage":"implement","agent":"worker","model":null,"command":["w","{prompt}"],"attempts":0,"cwd":"/w","log":"@/short.log"}"#,
+    r#"{"v":1,"type":"exit","run":"r","task":"a","at":"t2","n":1,"role":"task","pid":10,"pgid":10,"start":"s","durationMs":61000,"exitCode":0,"signal":null,"timedOut":false,"truncated":false,"interrupted":false,"outputBytes":3,"usage":{"parser":"claude-json","sessionId":"x","status":"finished","agentTurns":7,"tokens":{"input":11,"output":220,"cacheRead":440,"cacheWrite":33,"reasoning":null},"costUsd":0.12},"error":null}"#,
+    r#"{"v":1,"type":"launch","run":"r","task":"a","at":"t3","n":2,"role":"review","turn":1,"stage":"review","agent":"judge","model":"m-1","command":[],"attempts":1,"cwd":"","log":"@/long.log"}"#,
+    r#"{"v":1,"type":"exit","run":"r","task":"a","at":"t5","n":2,"role":"review","pid":4,"pgid":4,"start":null,"durationMs":1500,"exitCode":0,"signal":null,"timedOut":false,"truncated":false,"interrupted":false,"outputBytes":0,"usage":{"parser":"claude-json","sessionId":null,"status":"finished","agentTurns":1,"tokens":{"input":1000,"output":1000,"cacheRead":1000,"cacheWrite":1000,"reasoning":1000},"costUsd":9},"error":null}"#,
+    r#"{"v":1,"type":"launch","run":"r","task":"b","at":"t3","n":9,"role":"task","turn":null,"stage":"implement","agent":"worker","model":null,"command":["{prompt}"],"attempts":2,"cwd":"/b","log":"@/other.log"}"#,
+    r#"{"v":1,"type":"launch","run":"r","task":"a","at":"t4","n":4,"role":"task","turn":null,"stage":"implement","agent":"worker","model":null,"command":["w"],"attempts":3,"cwd":"/w","log":"@/gone.log"}"#,
+    r#"{"v":1,"type":"launch","run":"r","task":"a","at":"t4","n":3,"role":"task","turn":null,"stage":"implement","agent":"worker","model":null,"command":["w"],"attempts":3,"cwd":"/w","log":"@/empty.log"}"#,
+    r#"{"v":1,"type":"exit","run":"r","task":"a","at":"t5","n":4,"role":"task","pid":null,"pgid":null,"start":null,"durationMs":null,"exitCode":null,"signal":"SIGTERM","timedOut":true,"truncated":true,"interrupted":true,"outputBytes":0,"usage":{"parser":"codex-jsonl","sessionId":"y","status":"error","agentTurns":null,"tokens":{"input":5,"output":null,"cacheRead":null,"cacheWrite":null,"reasoning":2},"costUsd":0.005},"error":"it broke"}"#,
+    r#"{"v":1,"type":"settled","run":"r","task":"a","at":"t6","turn":1,"stage":"implement","outcome":"advanced","attempts":0,"tree":"abc","failing":["x","y"],"fault":null}"#,
+    r#"{"v":1,"type":"settled","run":"r","task":"a","at":"t7","turn":4,"stage":"review","outcome":"silent","attempts":4,"tree":null,"failing":[],"fault":2}"#,
+    r#"{"v":1,"type":"settled","run":"r","task":"b","at":"t7","turn":9,"stage":"review","outcome":"silent","attempts":4,"tree":null,"failing":[],"fault":1}"#,
+]
+priv const TOTALS_POOL: [str; 17] = [
+    "null", "0", "1", "2", "3", "4", "5", "59999", "3600000", "0.125", "0.375", "1.005", "9007199254740991", "\"task\"", "\"review\"", "\"a\"", "\"@/long.log\"",
+]
+priv const TOTALS_NAMES: [str; 4] = ["n", "fault", "usage", "tokens"]
+
+/// `count` turns files with the question whether the task is unavailable, and the totals of Blood.
+priv fn totals_cases(seed: u64, count: u64, directory: str) -> (std.json.Value, Vec<str>) needs { std.sys.Fs } fails { clikit.Fault, std.json.Bad, std.sys.IoError } {
+    let g = std.rand.seeded(seed)
+    let root = std.path.join(directory, "blood")
+    let paths = run_paths_under(root, root)
+    std.sys.Fs.make_dir_all(paths.turns)?
+    let logs = std.path.join(directory, "logs")
+    let lines = TOTALS_LINES.to_vec().map({ line => line.replace("@", logs) })
+    let changed = mangled_texts(seed, count, TOTALS_LINES.to_vec(), TOTALS_POOL, TOTALS_NAMES)?.map({ line => line.replace("@", logs) })
+    let asked: Vec<std.json.Value> = []
+    let given: Vec<str> = []
+    let again = lines.clone()
+    again.push(lines[5].replace("gone.log", "short.log"))
+    again.push(lines[8].clone())
+    let gone = lines.clone()
+    gone[9] = lines[9].replace("\"fault\":2", "\"fault\":4")
+    for i in 0..count {
+        let hex = if i < 2 { std.enc.hex_str(std.bytes.of_str(std.text.join(lines, "\n"))) } else if i == 2 { std.enc.hex_str(std.bytes.of_str(std.text.join(again, "\n"))) } else if i == 4 { std.enc.hex_str(std.bytes.of_str(std.text.join(gone, "\n"))) } else { thrown_ledger(mut g, lines, changed) }
+        let unavailable = i % 2 == 0
+        std.sys.Fs.write(turns_file(paths, CASE_RUN), std.enc.hex_decode_vec(hex) ?? [])?
+        let totals = task_totals(paths, CASE_RUN, "a", unavailable)?
+        totals.interrupted_log = interrupted_log(paths, CASE_RUN, "a")?
+        asked.push(js_list([clikit.str_json(hex), .Bool(unavailable)]))
+        given.push(compact_json(js_list([totals_json(totals), texts_json(totals_lines(totals))])).replace(directory, "<dir>"))
+    }
+    (js_list(asked), given)
+}
+
+test "ledger: the totals of a task are those of TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("ledger-totals")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-totals")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let directory = real_path(t.path())?
+        put(std.path.join(directory, "logs/short.log"), "one\ntwo\n")?
+        put(std.path.join(directory, "logs/empty.log"), "")?
+        put(std.path.join(directory, "logs/other.log"), "other")?
+        let long = ""
+        for i in 0..3000 { long.push("line $i ${std.text.repeat("é", i % 90)}\n") }
+        put(std.path.join(directory, "logs/long.log"), "${long}half")?
+        let kept = totals_cases(1, 60, directory)?
+        assert kept.1[0].contains("last lines of") && kept.1[0].contains("line 2999")
+        assert kept.1[4].contains("gone.log") && !kept.1[4].contains("last lines of")
+        assert_same_lines("totals", kept.1, answer(mut r, "totals", directory, "ledger-totals", [given_json(directory, kept.0)?])?, kept.1)
+        if is_live(r) {
+            let more = totals_cases(2, live_rounds(3000), directory)?
+            assert_same_lines("more totals", more.1, reference_text(r, directory, "ledger-totals", [given_json(directory, more.0)?])?, more.1)
+        }
+        close_recording(r)?
+    }
+}
+
+/// Costs near and at the places where JavaScript rounds.
+priv const TOTALS_COSTS: [f64; 22] = [
+    0.0, 5e-324, 0.004999, 0.005, 0.0050001, 0.015, 0.125, 0.375, 0.625, 0.875, 0.995, 0.999, 1.005, 1.125, 2.675, 10.235, 1234567.125, 281474976710655.875, 1125899906842623.9, 99999999999999999999.0,
+    999999999999999900000.0, 1e21,
+]
+
+/// `count` totals with every cost of the table and random ones, and their lines.
+priv fn totals_texts(seed: u64, count: u64) -> (std.json.Value, Vec<str>) {
+    let g = std.rand.seeded(seed)
+    let asked: Vec<std.json.Value> = []
+    let given: Vec<str> = []
+    for i in 0..count {
+        let cost: f64 = if i < TOTALS_COSTS.len() { TOTALS_COSTS[i] } else {
+            match g.below(3) {
+                0 => g.below(100_000).to_f64() / 8.0,
+                1 => g.below(1_000_000).to_f64() / 1000.0,
+                _ => g.below(1_000_000_000).to_f64() / 7.0,
+            }
+        }
+        let totals = LedgerTotals { turn_count: g.below(4), duration_ms: g.below(10_000_000).to_f64() * (if g.below(30) == 0 { 1e14 } else { 1.0 }), cost_usd: if g.below(9) == 0 { .None } else { .Some(cost) } }
+        if g.below(3) > 0 {
+            totals.tokens = .Some(UsageTokens {
+                input: if g.below(4) == 0 { .None } else { .Some(g.below(5000).to_f64()) },
+                output: if g.below(4) == 0 { .None } else { .Some(g.below(5000).to_f64() * 1e18) },
+                cache_read: if g.below(4) == 0 { .None } else { .Some(g.below(5000).to_f64()) },
+            })
+        }
+        if g.below(3) > 0 { totals.log = .Some("/l/a.log") }
+        if g.below(3) == 0 { totals.tail = .Some(if g.below(2) == 0 { "" } else { "one\n\ntwo" }) }
+        if g.below(3) == 0 { totals.interrupted_log = .Some("/l/b.log") }
+        asked.push(totals_json(totals))
+        given.push(compact_json(texts_json(totals_lines(totals))))
+    }
+    (js_list(asked), given)
+}
+
+test "ledger: the lines about the totals round and count as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("totals-lines")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-lines")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let kept = totals_texts(1, 120)
+        assert_same_lines("lines", kept.1, answer(mut r, "lines", t.path(), "totals-lines", [given_json(t.path(), kept.0)?])?, kept.1)
+        if is_live(r) {
+            let more = totals_texts(2, live_rounds(20_000))
+            assert_same_lines("more lines", more.1, reference_text(r, t.path(), "totals-lines", [given_json(t.path(), more.0)?])?, more.1)
+        }
+        close_recording(r)?
+    }
+}

@@ -1,0 +1,221 @@
+namespace ariadne
+
+priv const LOCK_POLL_MS: u64 = 20
+priv const LOCK_TIMEOUT_MS: u64 = 10_000
+/// How long a lock file may stand without the number of its holder.
+priv const UNWRITTEN_GRACE_MS: i64 = 1000
+/// How long the answer to who holds a lock counts.
+priv const START_RECHECK_NS: u64 = 1_000_000_000
+priv const NEW_FILE_MODE: u32 = 0o666
+priv const GUARD_INFIX: str = ".break-"
+priv const LOCK_KEY_LENGTH: u64 = 16
+
+/// A lock file as one look at it found it.
+priv struct SeenLock {
+    content: str
+    inode: u64
+    modified_ns: i64
+}
+
+/// The holder that a waiting ari last found alive, and when: asking costs a process. With `untouched_ms` the
+/// age of a lock decides instead of its holder.
+priv struct HolderJudge {
+    confirmed: str = ""
+    at_ns: u64 = 0
+    untouched_ms: Option<i64> = .None
+}
+
+/// `withRecordLock`: runs `use` while no other ari changes the task `id`.
+priv fn with_record_lock<T>(path: str, id: str, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
+    with_lock(path, "task \"$id\"", use)?
+}
+
+/// `withLock`: runs `use` while this process holds the lock file `path`, which stands for `subject`. The
+/// protocol is that of the TypeScript Ariadne, so both exclude each other. A second lock on the same path
+/// inside `use` never gets it.
+priv fn with_lock<T>(path: str, subject: str, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
+    with_checked_lock(path, subject, { => {} }, use)?
+}
+
+/// `with_lock` that runs `check` first, under the same lock, and `use` only when `check` does not fail.
+priv fn with_checked_lock<T>(path: str, subject: str, check: () -> () fails E, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
+    let .Some(owner) = take_lock(path, LOCK_TIMEOUT_MS)? else { fail exit_fault("Another ari process is still changing $subject", "Run the command again once it finishes; if no ari process is running, delete $path") }
+    errdefer give_back(path, owner)
+    check()?
+    let made = use()?
+    release_lock(path, owner)?
+    made
+}
+
+/// `withLockNow`: `with_lock` without waiting. It fails with `held` when another process has the lock, and
+/// with what `unusable` makes of the reason when the lock cannot be taken at all.
+priv fn with_lock_now<T>(path: str, held: clikit.Fault, unusable: str -> clikit.Fault, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
+    let taken = take_lock(path, 0) catch { f => fail if is_interruption(f) { f } else { unusable(f.message) } }
+    let .Some(owner) = taken else { fail held.clone() }
+    errdefer give_back(path, owner)
+    let made = use()?
+    release_lock(path, owner)?
+    made
+}
+
+/// Takes the lock file `path` and gives what this process wrote into it, or `.None` when another one
+/// still holds it after `timeout_ms`. An interrupted ari takes no lock, a free one neither: whether the
+/// steps below wait for anything differs from system to system.
+priv fn take_lock(path: str, timeout_ms: u64) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    stop_if_interrupted()?
+    make_dirs(dir_name(path), DIRECTORY_MODE)?
+    let owner = lock_owner()?
+    let judge = HolderJudge {}
+    let deadline = std.sys.Clock.now() / NS_PER_MS + timeout_ms
+    while !try_lock(path, owner, mut judge)? {
+        if std.sys.Clock.now() / NS_PER_MS > deadline { return .None }
+        pause(LOCK_POLL_MS)?
+    }
+    .Some(owner)
+}
+
+/// Removes the lock file, unless another process took it over meanwhile. It waits for nothing, so an
+/// interrupted ari gives its locks back.
+priv fn release_lock(path: str, owner: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let bytes = std.sys.Fs.read(path) catch { e => if is_absence(e.kind) { return } else { fail file_fault("open", path, e) } }
+    if std.text.from_utf8_lossy(bytes) == owner { remove_file(path)? }
+}
+
+/// `release_lock` on the way out of a failure, which is the one to report.
+priv fn give_back(path: str, owner: str) needs { std.sys.Fs } {
+    release_lock(path, owner) ?? ()
+}
+
+/// What this process writes into a lock file: its number and, when the system tells it, its start.
+priv fn lock_owner() -> str needs { Programs } fails { clikit.Fault } {
+    let pid = std.sys.Process.pid().to_i64()
+    if stable_start_token(pid)? is .Some(start) { "$pid\n$start" } else { "$pid" }
+}
+
+priv fn try_lock(path: str, owner: str, mut judge: HolderJudge) -> bool needs { Programs } fails { clikit.Fault } {
+    create_lock(path, owner)? || break_stale_lock(path, owner, mut judge)? && create_lock(path, owner)?
+}
+
+/// Creates the lock file `path` with the text `owner`; `false` when something stands there.
+priv fn create_lock(path: str, owner: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let opened = try std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, NEW_FILE_MODE)
+    let fd: std.os.Fd = match move opened {
+        .Ok(file) => move file,
+        .Err(e) => if e.kind is .Exists { return false } else { fail file_fault("open", path, e) },
+    }
+    let written = try std.sys.Fs.write_all(fd, std.bytes.of_str(owner))
+    std.sys.Fs.close_quiet(move fd)
+    if written is .Err(e) { fail plain_fault("${system_words(e.kind)}, write") }
+    true
+}
+
+/// Whether the lock file `path` was abandoned and is gone now. A guard named after that exact file lets
+/// one process at a time remove it, and only while it still is the file that was judged.
+priv fn break_stale_lock(path: str, owner: str, mut judge: HolderJudge) -> bool needs { Programs } fails { clikit.Fault } {
+    let .Some(judged) = seen_lock(path)? else { return false }
+    if !is_stale(judged, mut judge)? { return false }
+    let guard = "$path$GUARD_INFIX${lock_key(judged)}-"
+    let .Some(generation) = take_guard(guard, owner, mut judge)? else { return false }
+    let broken = try remove_judged(path, judged, mut judge)
+    if !(broken is .Ok(gone) && gone) {
+        remove_file("$guard$generation")?
+        return broken?
+    }
+    for passed in 0..generation + 1 { remove_file("$guard${generation - passed}")? }
+    remove_orphaned_guards(path)?
+    true
+}
+
+/// Creates the first guard that no live process holds and gives its number, or `.None` when one does.
+priv fn take_guard(guard: str, owner: str, mut judge: HolderJudge) -> Option<u64> needs { Programs } fails { clikit.Fault } {
+    loop (generation: u64 = 0) {
+        if create_lock("$guard$generation", owner)? { return .Some(generation) }
+        let .Some(holder) = seen_lock("$guard$generation")? else { return .None }
+        if !is_stale(holder, mut judge)? { return .None }
+        continue(generation + 1)
+    }
+}
+
+/// Removes the lock file `path` if it still is `judged`; `false` when that turns out to be held after all.
+priv fn remove_judged(path: str, judged: SeenLock, mut judge: HolderJudge) -> bool needs { Programs } fails { clikit.Fault } {
+    let .Some(current) = seen_lock(path)? else { return true }
+    if current.inode != judged.inode || current.modified_ns != judged.modified_ns || current.content != judged.content { return true }
+    if !is_stale(current, mut judge)? { return false }
+    remove_file(path)?
+    true
+}
+
+/// Removes the guards of lock files that no longer stand at `path`.
+priv fn remove_orphaned_guards(path: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let directory = dir_name(path)
+    let prefix = "${base_name(path, "")}$GUARD_INFIX"
+    let guards: Vec<str> = []
+    for name in names_in(directory)? {
+        if name.starts_with(prefix) { guards.push(name.clone()) }
+    }
+    if guards.is_empty() { return }
+    let current: Option<str> = if seen_lock(path)? is .Some(seen) { .Some(lock_key(seen)) } else { .None }
+    for name in guards {
+        let end: u64 = name.rfind("-") ?? 0
+        let key = if end > prefix.len() { name[prefix.len()..end].clone() } else { "" }
+        if current != .Some(key) { remove_file(join_path(directory, name))? }
+    }
+}
+
+/// The lock file at `path`, or `.None` when nothing stands there.
+priv fn seen_lock(path: str) -> Option<SeenLock> needs { std.sys.Fs } fails { clikit.Fault } {
+    let opened = try std.sys.Fs.open(path, .Read)
+    let fd: std.os.Fd = match move opened {
+        .Ok(file) => move file,
+        .Err(e) => if e.kind is .NotFound { return .None } else { fail file_fault("open", path, e) },
+    }
+    let seen = try {
+        let st = std.sys.Fs.stat_fd(fd)?
+        let bytes = std.bytes.Bytes.new()
+        while std.sys.Fs.read_some(fd, mut bytes)? > 0 {}
+        SeenLock { content: std.text.from_utf8_lossy(bytes.view_of()), inode: st.inode, modified_ns: st.modified.ns }
+    }
+    std.sys.Fs.close_quiet(move fd)
+    match move seen {
+        .Ok(lock) => .Some(lock),
+        .Err(e) => fail plain_fault("${system_words(e.kind)}, read"),
+    }
+}
+
+/// Whether the holder of `seen` is gone: its process ended, or the number now belongs to a later one. A
+/// file without a number is abandoned after a second.
+priv fn is_stale(seen: SeenLock, mut judge: HolderJudge) -> bool needs { Programs } fails { clikit.Fault } {
+    let age_ms = std.sys.Clock.wall().ns / NS_PER_MS.to_i64() - seen.modified_ns / NS_PER_MS.to_i64()
+    if judge.untouched_ms is .Some(limit) { return age_ms > limit }
+    let .Some(pid) = leading_integer(seen.content) else { return age_ms > UNWRITTEN_GRACE_MS }
+    if !process_alive(pid) { return true }
+    let first_end: u64 = seen.content.find("\n") ?? seen.content.len()
+    let recorded = if first_end < seen.content.len() { seen.content[first_end + 1..].clone() } else { "" }
+    if recorded.is_empty() || judge.confirmed == seen.content && std.sys.Clock.now() - judge.at_ns < START_RECHECK_NS { return false }
+    let current = stable_start_token(pid)?
+    let replaced = current is .Some(start) && start != recorded
+    if replaced { return true }
+    judge.confirmed = seen.content.clone()
+    judge.at_ns = std.sys.Clock.now()
+    false
+}
+
+/// The name of the guards of `seen`: the start of a SHA-256 over its inode, time and content.
+priv fn lock_key(seen: SeenLock) -> str {
+    sha256_hex(std.bytes.of_str("${seen.inode}:${seen.modified_ns}:${seen.content}"))[..LOCK_KEY_LENGTH].clone()
+}
+
+/// `Number.parseInt(text, 10)` as far as a process number needs it: larger ones stop at the largest.
+priv fn leading_integer(text: str) -> Option<i64> {
+    let at = space_end(text)
+    let negative = at < text.len() && text.byte(at) == 0x2d
+    if at < text.len() && (negative || text.byte(at) == 0x2b) { at += 1 }
+    let start = at
+    let value: i64 = 0
+    while at < text.len() && text.byte(at) >= 0x30 && text.byte(at) <= 0x39 {
+        value = std.i64.saturating_add(std.i64.saturating_mul(value, 10), (text.byte(at) - 0x30).to_i64())
+        at += 1
+    }
+    if at == start { return .None }
+    .Some(if negative { 0 - value } else { value })
+}

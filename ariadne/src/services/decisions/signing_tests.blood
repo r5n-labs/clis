@@ -1,0 +1,128 @@
+namespace ariadne
+
+priv const SIGNING_QUESTION: str = "touch the key: "
+/// A signing program that asks the person, and notes its number.
+priv const ASKING_SIGNER: str = "#!/bin/sh\necho $$$$ >\"$$(dirname \"$$0\")/signer.pid\"\nprintf 'touch the key: ' >&2\nread -r word\necho \"heard $$word\" >&2\n[ \"$$word\" = yes ] || exit 1\necho touched >\"$$7.sig\"\n"
+/// One that asks nobody, writes more than a pipe holds to both outputs, and ends its error output first.
+priv const LOUD_SIGNER: str = "#!/bin/sh\nhead -c 300000 /dev/zero | tr '\\0' o\nhead -c 200000 /dev/zero | tr '\\0' e >&2\nexec 2>&-\nsleep 0.3\necho touched >\"$$7.sig\"\n"
+
+/// One that leaves a process behind, which holds the standard output of the signer.
+priv const LEAVING_SIGNER: str = "#!/bin/sh\nsleep 20 2>&- &\necho $$! >\"$$(dirname \"$$0\")/left.pid\"\necho touched >\"$$7.sig\"\n"
+
+/// One that Ctrl-C ends before it ends ari.
+priv const EARLY_SIGNER: str = "#!/bin/sh\n(sleep 0.3; kill -INT \"$$PPID\") >/dev/null 2>&1 &\nexit 130\n"
+
+/// The stand-in `text` for a signing program in `dir`.
+priv fn signer_in(dir: str, text: str) -> str needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
+    let path = std.path.join(dir, "signer")
+    put(path, text)?
+    change_mode(path, 0o755)?
+    path
+}
+
+/// Runs the helper `sign` on a terminal, where the person makes `moves`.
+priv fn sign_at_terminal(dir: str, moves: [clikit.Move]) -> clikit.Session needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let vars: Vec<str> = ["HOME=$dir", "PATH=${std.sys.Env.var("PATH") ?? ""}", "TMPDIR=$dir", "TERM=xterm"]
+    clikit.run_on_terminal(clikit.Seat {}, dir, .Some(vars), ["${package_root()?}/.build/helper", "sign", "$dir/signer", "$dir/key"], moves)?
+}
+
+/// What signing and checking have left behind in `dir`.
+priv fn left_in(dir: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    (names_in(dir)?).filter({ name => name.starts_with(SIGN_DIRECTORY_PREFIX) || name.starts_with(VERIFY_DIRECTORY_PREFIX) })
+}
+
+/// Signs in `dir` as a person who says yes, who says no, whose ari gets a signal, and who presses Ctrl-C.
+priv fn sign_as_person(dir: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, FileMode, Groups } fails { clikit.Fault, std.sys.IoError } {
+    let signed = sign_at_terminal(dir, [clikit.typed(SIGNING_QUESTION, "yes\r")])?
+    assert signed.code == 0 && signed.restored
+    assert signed.screen.contains("heard yes") && signed.screen.contains("signed: touched")
+    assert left_in(dir)?.is_empty()
+    let refused = sign_at_terminal(dir, [clikit.typed(SIGNING_QUESTION, "no\r")])?
+    assert refused.code == 1 && refused.screen.contains("could not sign the decision: touch the key: heard no") && !refused.screen.contains("signed:")
+    assert left_in(dir)?.is_empty()
+    for (move_, code) in [(clikit.Move { wait: SIGNING_QUESTION, signal: "TERM" }, 143u64), (clikit.typed(SIGNING_QUESTION, "\u{3}"), 130)] {
+        let ended = sign_at_terminal(dir, [move_.clone()])?
+        assert ended.code == code && ended.restored && !ended.screen.contains("signed:")
+        assert left_in(dir)?.is_empty()
+        let pid = leading_integer(read_file("$dir/signer.pid")?) ?? 0
+        assert pid > 1 && (try Groups.signal(pid.to_i32(), 0)) is .Err(_)
+    }
+    let _ = signer_in(dir, EARLY_SIGNER)?
+    let late = sign_at_terminal(dir, [])?
+    assert late.code == 130 && !late.screen.contains("could not sign")
+    assert left_in(dir)?.is_empty()
+}
+
+@timeout(ms: 600000)
+test "decision: a person hears the signing program at once and answers it, and a signal leaves nothing behind" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-signer")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let _ = signer_in(dir, ASKING_SIGNER)?
+        sign_as_person(dir) catch {
+            clikit.Fault { message, .. } => {
+                std.sys.Stdio.eprintln("Signing as a person failed: $message")
+                fail plain_fault(message)
+            },
+            std.sys.IoError { kind, .. } => {
+                std.sys.Stdio.eprintln("Signing as a person failed: ${kind.message()}")
+                fail plain_fault(kind.message())
+            },
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "decision: all that the signing program says is passed on byte for byte, whatever it writes besides" {
+    provide { std.sys.Host, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-loud")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let program = signer_in(dir, LOUD_SIGNER)?
+        let setup = SigningSetup { program, program_scope: .None, principal: "", key_file: "$dir/key", key_scope: "", literal: false, public_key: "", key_type: "", fingerprint: "" }
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?), std.sys.Stdio.Capture } {
+            require_own_home(dir)?
+            assert sign_decision(setup, "text")? == "touched\n"
+            assert std.sys.Stdio.Capture.stderr_bytes().len() == 200_000
+            assert std.sys.Stdio.Capture.stdout_bytes().is_empty()
+        }
+        let _ = signer_in(dir, "#!/bin/sh\nprintf 'a\\377b\\n' >&2\nexit 2\n")?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?), std.sys.Stdio.Capture } {
+            require_own_home(dir)?
+            let failed = refused(try sign_decision(setup, "text"))
+            assert failed.message == "$dir/signer could not sign the decision: a\u{FFFD}b" && failed.tag == "DecisionSigningFailed"
+            assert std.sys.Stdio.Capture.stderr_bytes() == [0x61u8, 0xff, 0x62, 0x0a]
+        }
+        let _ = signer_in(dir, LEAVING_SIGNER)?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            assert sign_decision(setup, "text")? == "touched\n"
+        }
+        let left = leading_integer(read_file("$dir/left.pid")?) ?? 0
+        assert left > 1 && (try Groups.signal(left.to_i32(), 0)) is .Ok(_)
+        send_to_child(left.to_u32(), false, std.os.SIGTERM)
+        assert left_in(dir)?.is_empty()
+    }
+}
+
+/// An agent that holds a throwaway key, whose private file is gone, signs for the setting `key::`.
+priv const AGENT_SCRIPT: str = "ssh-keygen -q -t ed25519 -N '' -C person -f person\nssh-agent -D -a agent.sock >/dev/null 2>&1 &\nagent=$$!\ntrap 'kill \"$$agent\"' EXIT\nfor _ in $$(seq 100); do [ -S agent.sock ] && break; sleep 0.1; done\nexport SSH_AUTH_SOCK=agent.sock\nssh-add -q person 2>/dev/null\nmv person away\n\"$$HELPER\" sign ssh-keygen \"key::$$(cut -d' ' -f1,2 person.pub)\" signature\n"
+
+@timeout(ms: 600000)
+test "decision: a key that only an agent holds signs, and its signature is good" {
+    provide { std.sys.Host, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-agent")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("HELPER", "${package_root()?}/.build/helper")])?) } {
+            require_own_home(dir)?
+            build_fixture(dir, AGENT_SCRIPT)?
+            let query = MessageQuery { allowed_signers: "ari@example.test ${read_file("$dir/person.pub")?}", principal: "ari@example.test", namespace_name: DECISION_NAMESPACE, message: "text", signature: read_file("$dir/signature")?, signers_label: "", time: .None }
+            assert verify_message(query)?.ok
+            query.message = "other"
+            assert !verify_message(query)?.ok
+        }
+        assert left_in(dir)?.is_empty()
+    }
+}

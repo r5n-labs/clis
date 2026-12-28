@@ -1,0 +1,333 @@
+=== story
+["localDirectory"]
+ok "<root>/.git/ari/local"
+git <rev-parse> <--git-common-dir> |
+["localIds"]
+ok []
+["listLocalKnowledge"]
+ok []
+["readLocalKnowledgeLeniently"]
+ok {"entries":[],"unreadable":[]}
+["activeTextBytes"]
+ok 0
+["readLocalEntry","local:0123456789ab"]
+ok null
+["localFixHint","a/b.md"]
+ok "Fix or delete a/b.md; local entries are not in git"
+["localPath","local:0123456789ab"]
+ok "<root>/.git/ari/local/knowledge/0123456789ab.md"
+["writeLocalEntry","local:0123456789ab","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nThe VPN gateway for staging answers on gate.example.corp.\n"]
+ok nothing
+["writeLocalEntry","local:0123456789ab","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nOther.\n"]
+refused Error "Local knowledge entry <root>/.git/ari/local/knowledge/0123456789ab.md already exists" | ""
+["rewriteLocalEntry","local:0123456789ab","---\nkind: gotcha\nstatus: archived\ncreated: \"2026-01-06\"\n---\nChanged é.\n"]
+ok nothing
+["rewriteLocalEntry","local:0123456789ab-2","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nÜnïcode ✨ 🎉\n"]
+ok nothing
+["listLocalKnowledge"]
+ok [{"created":"2026-01-05","id":"local:0123456789ab-2","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Ünïcode ✨ 🎉"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Changed é."}]
+["activeTextBytes"]
+ok 18
+["requireLocalBudget",["é","🎉"],23]
+refused Exit "The local knowledge would hold 24 bytes of active text, over knowledge.maxBytes (23)" | "Archive local entries with 'ari memory <id> --archive'"
+["requireLocalBudget",["é","🎉"],24]
+ok nothing
+["writeLocalEntry","local:eeeeeeeeeeee","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nNew.\n"]
+ok nothing
+["withLocks"]
+ok 2
+["put",".git/ari/local/knowledge/0123456789ab-10.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789ab-10.md\n"]
+ok nothing
+["put",".git/ari/local/knowledge/ABCDEFABCDEF.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nABCDEFABCDEF.md\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789a.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789a.md\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789abc.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789abc.md\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ab-.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789ab-.md\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ab-2a.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789ab-2a.md\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ab.md.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789ab.md.md\n"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ab.txt","---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789ab.txt\n"]
+ok nothing
+["put",".git/ari/local/knowledge/x.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nx.md\n"]
+ok nothing
+["put",".git/ari/local/knowledge/.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\n.md\n"]
+ok nothing
+["put",".git/ari/local/knowledge/local:0123456789ab.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nlocal:0123456789ab.md\n"]
+ok nothing
+["put",".git/ari/local/knowledge/ffffffffffff.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nffffffffffff.md\n"]
+ok nothing
+["localIds"]
+ok ["local:0123456789ab-10","local:0123456789ab-2","local:0123456789ab","local:eeeeeeeeeeee","local:ffffffffffff"]
+["readLocalEntry","local:0123456789ab"]
+ok {"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Changed é."}
+["readLocalEntry","local:0123456789ab-2"]
+ok {"created":"2026-01-05","id":"local:0123456789ab-2","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Ünïcode ✨ 🎉"}
+["readLocalEntry","LOCAL:0123456789ab"]
+ok null
+["readLocalEntry","0123456789ab"]
+ok null
+["readLocalEntry","local:0123456789AB"]
+ok null
+["readLocalEntry","local:../../active"]
+ok null
+["readLocalEntry","local:"]
+ok null
+["readLocalEntry","builds-use-bun"]
+ok null
+["readLocalEntry","local:ffffffffffff"]
+ok {"created":"2026-01-05","id":"local:ffffffffffff","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"ffffffffffff.md"}
+["localIdFor","The VPN gateway for staging answers on gate.example.corp.",["y","z"]]
+ok ["local:378ce5e630c3","local:378ce5e630c3-2",4]
+["localIdFor","The VPN gateway for staging answers on gate.example.corp.",["local:0123456789ab","x"]]
+ok ["local:378ce5e630c3","local:378ce5e630c3-2",4]
+["localIdFor","  Text with space around \n",["y","z"]]
+ok ["local:8e16623ca7ba","local:8e16623ca7ba-2",4]
+["localIdFor","  Text with space around \n",["local:0123456789ab","x"]]
+ok ["local:8e16623ca7ba","local:8e16623ca7ba-2",4]
+["localIdFor","Ünïcode ✨ 🎉",["y","z"]]
+ok ["local:c42e8c4761ce","local:c42e8c4761ce-2",4]
+["localIdFor","Ünïcode ✨ 🎉",["local:0123456789ab","x"]]
+ok ["local:c42e8c4761ce","local:c42e8c4761ce-2",4]
+["localIdFor","",["y","z"]]
+ok ["local:e3b0c44298fc","local:e3b0c44298fc-2",4]
+["localIdFor","",["local:0123456789ab","x"]]
+ok ["local:e3b0c44298fc","local:e3b0c44298fc-2",4]
+["localIdFor","a\r\nb",["y","z"]]
+ok ["local:18745f36a05e","local:18745f36a05e-2",4]
+["localIdFor","a\r\nb",["local:0123456789ab","x"]]
+ok ["local:18745f36a05e","local:18745f36a05e-2",4]
+["localIdFor","Again.",["y","z"]]
+ok ["local:9646c1eccdd6","local:9646c1eccdd6-2",4]
+["localIdFor","Again.",["local:0123456789ab","x"]]
+ok ["local:9646c1eccdd6","local:9646c1eccdd6-2",4]
+["localIdFor","---",["y","z"]]
+ok ["local:cb3f91d54eee","local:cb3f91d54eee-2",4]
+["localIdFor","---",["local:0123456789ab","x"]]
+ok ["local:cb3f91d54eee","local:cb3f91d54eee-2",4]
+["localIdFor","Two\n\nparagraphs.",["y","z"]]
+ok ["local:8f011bd2ca7a","local:8f011bd2ca7a-2",4]
+["localIdFor","Two\n\nparagraphs.",["local:0123456789ab","x"]]
+ok ["local:8f011bd2ca7a","local:8f011bd2ca7a-2",4]
+["localIdFor","﻿Marked",["y","z"]]
+ok ["local:9a2e1f2d2519","local:9a2e1f2d2519-2",4]
+["localIdFor","﻿Marked",["local:0123456789ab","x"]]
+ok ["local:9a2e1f2d2519","local:9a2e1f2d2519-2",4]
+["localIdFor","The build cache answers on cache9.corp.internal.",["y","z"]]
+ok ["local:8991848705ca","local:8991848705ca-2",4]
+["localIdFor","The build cache answers on cache9.corp.internal.",["local:0123456789ab","x"]]
+ok ["local:8991848705ca","local:8991848705ca-2",4]
+["requireLocalBudget",["",""],60]
+ok nothing
+["requireLocalBudget",["",""],0]
+refused Exit "The local knowledge would hold 55 bytes of active text, over knowledge.maxBytes (0)" | "Archive local entries with 'ari memory <id> --archive'"
+["sh","git worktree add -q ../linked-$(basename \"$PWD\"); cd ../linked-$(basename \"$PWD\"); test -f .git"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ac.md","not an entry\n"]
+ok nothing
+["listLocalKnowledge"]
+refused Exit "Invalid knowledge entry \"local:0123456789ac\": the file must start with a \"---\" line that opens the front matter" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ac.md; local entries are not in git"
+["readLocalKnowledgeLeniently"]
+ok {"entries":[{"created":"2026-01-05","id":"local:0123456789ab-10","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"0123456789ab-10.md"},{"created":"2026-01-05","id":"local:0123456789ab-2","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Ünïcode ✨ 🎉"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Changed é."},{"created":"2026-01-05","id":"local:eeeeeeeeeeee","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"New."},{"created":"2026-01-05","id":"local:ffffffffffff","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"ffffffffffff.md"}],"unreadable":[{"id":"local:0123456789ac","path":"<root>/.git/ari/local/knowledge/0123456789ac.md","problem":"Invalid knowledge entry \"local:0123456789ac\": the file must start with a \"---\" line that opens the front matter","text":"not an entry\n"}]}
+["readLocalEntry","local:0123456789ac"]
+refused Exit "Invalid knowledge entry \"local:0123456789ac\": the file must start with a \"---\" line that opens the front matter" | "Fix or delete <root>/.git/ari/local/knowledge/0123456789ac.md; local entries are not in git"
+["sh","mv .git/ari/local/knowledge .git/ari/local/kept; echo x >.git/ari/local/knowledge"]
+ok nothing
+["readLocalEntry","builds-use-bun"]
+ok null
+["readLocalEntry","local:0123456789ab"]
+refused Error "ENOTDIR: not a directory, scandir '<root>/.git/ari/local/knowledge'" | ""
+["sh","rm .git/ari/local/knowledge; mv .git/ari/local/kept .git/ari/local/knowledge"]
+ok nothing
+.git/ari/local/knowledge private directory
+.git/ari/local/knowledge/.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n.md\n"
+.git/ari/local/knowledge/0123456789a.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789a.md\n"
+.git/ari/local/knowledge/0123456789ab-.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789ab-.md\n"
+.git/ari/local/knowledge/0123456789ab-10.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789ab-10.md\n"
+.git/ari/local/knowledge/0123456789ab-2.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nÜnïcode ✨ 🎉\n"
+.git/ari/local/knowledge/0123456789ab-2a.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789ab-2a.md\n"
+.git/ari/local/knowledge/0123456789ab.md private "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-06\"\n---\nChanged é.\n"
+.git/ari/local/knowledge/0123456789ab.md.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789ab.md.md\n"
+.git/ari/local/knowledge/0123456789ab.txt open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789ab.txt\n"
+.git/ari/local/knowledge/0123456789abc.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n0123456789abc.md\n"
+.git/ari/local/knowledge/0123456789ac.md open "not an entry\n"
+.git/ari/local/knowledge/ABCDEFABCDEF.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nABCDEFABCDEF.md\n"
+.git/ari/local/knowledge/eeeeeeeeeeee.md private "---\nkind: \"fact\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-05\"\n---\nNew.\n"
+.git/ari/local/knowledge/ffffffffffff.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nffffffffffff.md\n"
+.git/ari/local/knowledge/local:0123456789ab.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nlocal:0123456789ab.md\n"
+.git/ari/local/knowledge/x.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nx.md\n"
+.git/ari/local/locks private directory
+=== made
+["rewriteLocalEntry","local:0123456789ab","---\nkind: gotcha\nstatus: active\ncreated: \"2026-01-06\"\n---\na\r\nb"]
+ok nothing
+["activeTextBytes"]
+ok 3
+["listLocalKnowledge"]
+ok [{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"a\nb"}]
+["remove",".git/ari/local/knowledge/local:0123456789ab.md"]
+ok nothing
+["localIds"]
+ok ["local:0123456789ab"]
+["readLocalKnowledgeLeniently"]
+ok {"entries":[{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"a\nb"}],"unreadable":[]}
+["activeTextBytes"]
+ok 3
+["withLocks"]
+ok 2
+["localIds"]
+ok ["local:0123456789ab"]
+["rewriteLocalEntry","local:0123456789ab-2","---\nkind: gotcha\nstatus: active\ncreated: \"2026-01-06\"\n---\n  Text with space around \n"]
+ok nothing
+["activeTextBytes"]
+ok 25
+["localIdFor","﻿Marked",["local:0123456789ab"]]
+ok ["local:9a2e1f2d2519","local:9a2e1f2d2519-2",3]
+["localIds"]
+ok ["local:0123456789ab-2","local:0123456789ab"]
+["listLocalKnowledge"]
+ok [{"created":"2026-01-06","id":"local:0123456789ab-2","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Text with space around"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"a\nb"}]
+["put",".git/ari/local/knowledge/x.md","Ünïcode ✨ 🎉"]
+ok nothing
+["remove",".git/ari/local/knowledge/ABCDEFABCDEF.md"]
+ok nothing
+["readLocalEntry","LOCAL:0123456789ab"]
+ok null
+["listLocalKnowledge"]
+ok [{"created":"2026-01-06","id":"local:0123456789ab-2","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Text with space around"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"a\nb"}]
+["listLocalKnowledge"]
+ok [{"created":"2026-01-06","id":"local:0123456789ab-2","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Text with space around"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"a\nb"}]
+["writeLocalEntry","local:ffffffffffff","---\nkind: fact\ncreated: \"2026-01-05\"\n---\na\r\nb"]
+ok nothing
+["activeTextBytes"]
+ok 28
+["put",".git/ari/local/knowledge/0123456789abc.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nTwo\n\nparagraphs."]
+ok nothing
+["put",".git/ari/local/knowledge/local:0123456789ab.md","---\nkind: fact\ncreated: \"2026-01-05\"\n---\n﻿Marked"]
+ok nothing
+["rewriteLocalEntry","local:0123456789ab-2","---\nkind: gotcha\nstatus: active\ncreated: \"2026-01-06\"\n---\nAgain."]
+ok nothing
+["readLocalEntry","local:ffffffffffff"]
+ok {"created":"2026-01-05","id":"local:ffffffffffff","kind":"fact","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"a\nb"}
+["remove",".git/ari/local/knowledge/0123456789ab-10.md"]
+ok nothing
+["remove",".git/ari/local/knowledge/0123456789ab-10.md"]
+ok nothing
+["activeTextBytes"]
+ok 12
+["withLocks"]
+ok 2
+["writeLocalEntry","local:ffffffffffff","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nTwo\n\nparagraphs."]
+refused Error "Local knowledge entry <root>/.git/ari/local/knowledge/ffffffffffff.md already exists" | ""
+["rewriteLocalEntry","local:ffffffffffff","---\nkind: gotcha\nstatus: archived\ncreated: \"2026-01-06\"\n---\n﻿Marked"]
+ok nothing
+["writeLocalEntry","local:0123456789ab-2","---\nkind: fact\ncreated: \"2026-01-05\"\n---\n﻿Marked"]
+refused Error "Local knowledge entry <root>/.git/ari/local/knowledge/0123456789ab-2.md already exists" | ""
+["activeTextBytes"]
+ok 9
+["rewriteLocalEntry","local:0123456789ab","---\nkind: gotcha\nstatus: active\ncreated: \"2026-01-06\"\n---\nThe build cache answers on cache9.corp.internal."]
+ok nothing
+["remove",".git/ari/local/knowledge/0123456789ab.md.md"]
+ok nothing
+["localIds"]
+ok ["local:0123456789ab-2","local:0123456789ab","local:ffffffffffff"]
+["localIdFor","Again.",["local:0123456789ab"]]
+ok ["local:9646c1eccdd6","local:9646c1eccdd6-2",3]
+["withLocks"]
+ok 2
+["requireLocalBudget",[""],1]
+refused Exit "The local knowledge would hold 54 bytes of active text, over knowledge.maxBytes (1)" | "Archive local entries with 'ari memory <id> --archive'"
+["requireLocalBudget",[""],5]
+refused Exit "The local knowledge would hold 54 bytes of active text, over knowledge.maxBytes (5)" | "Archive local entries with 'ari memory <id> --archive'"
+["put",".git/ari/local/knowledge/0123456789a.md","Again."]
+ok nothing
+["rewriteLocalEntry","local:0123456789ab","---\nkind: gotcha\nstatus: active\ncreated: \"2026-01-06\"\n---\nThe build cache answers on cache9.corp.internal."]
+ok nothing
+["writeLocalEntry","local:0123456789ab-2","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nThe build cache answers on cache9.corp.internal."]
+refused Error "Local knowledge entry <root>/.git/ari/local/knowledge/0123456789ab-2.md already exists" | ""
+["requireLocalBudget",["The build cache answers on cache9.corp.internal."],31]
+refused Exit "The local knowledge would hold 102 bytes of active text, over knowledge.maxBytes (31)" | "Archive local entries with 'ari memory <id> --archive'"
+["writeLocalEntry","local:0123456789ab","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nÜnïcode ✨ 🎉"]
+refused Error "Local knowledge entry <root>/.git/ari/local/knowledge/0123456789ab.md already exists" | ""
+["withLocks"]
+ok 2
+["rewriteLocalEntry","local:0123456789ab-2","---\nkind: gotcha\nstatus: archived\ncreated: \"2026-01-06\"\n---\n﻿Marked"]
+ok nothing
+["rewriteLocalEntry","local:0123456789ab","---\nkind: gotcha\nstatus: active\ncreated: \"2026-01-06\"\n---\nThe VPN gateway for staging answers on gate.example.corp."]
+ok nothing
+["put",".git/ari/local/knowledge/local:0123456789ab.md","---"]
+ok nothing
+["put",".git/ari/local/knowledge/0123456789ab-2a.md","﻿Marked"]
+ok nothing
+["writeLocalEntry","local:ffffffffffff","---\nkind: fact\ncreated: \"2026-01-05\"\n---\n﻿Marked"]
+refused Error "Local knowledge entry <root>/.git/ari/local/knowledge/ffffffffffff.md already exists" | ""
+["withLocks"]
+ok 2
+["readLocalEntry","0123456789ab"]
+ok null
+["listLocalKnowledge"]
+ok [{"created":"2026-01-06","id":"local:0123456789ab-2","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Marked"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"The VPN gateway for staging answers on gate.example.corp."},{"created":"2026-01-06","id":"local:ffffffffffff","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Marked"}]
+["requireLocalBudget",["a\r\nb"],62]
+ok nothing
+["remove",".git/ari/local/knowledge/.md"]
+ok nothing
+["localIds"]
+ok ["local:0123456789ab-2","local:0123456789ab","local:ffffffffffff"]
+["withLocks"]
+ok 2
+["rewriteLocalEntry","local:0123456789ab","---\nkind: gotcha\nstatus: archived\ncreated: \"2026-01-06\"\n---\n  Text with space around \n"]
+ok nothing
+["remove",".git/ari/local/knowledge/0123456789ab-10.md"]
+ok nothing
+["rewriteLocalEntry","local:0123456789ab-2","---\nkind: gotcha\nstatus: active\ncreated: \"2026-01-06\"\n---\nThe build cache answers on cache9.corp.internal."]
+ok nothing
+["rewriteLocalEntry","local:ffffffffffff","---\nkind: gotcha\nstatus: archived\ncreated: \"2026-01-06\"\n---\n  Text with space around \n"]
+ok nothing
+["remove",".git/ari/local/knowledge/0123456789a.md"]
+ok nothing
+["localIds"]
+ok ["local:0123456789ab-2","local:0123456789ab","local:ffffffffffff"]
+["withLocks"]
+ok 2
+["rewriteLocalEntry","local:0123456789ab-2","---\nkind: gotcha\nstatus: active\ncreated: \"2026-01-06\"\n---\n﻿Marked"]
+ok nothing
+["activeTextBytes"]
+ok 6
+["rewriteLocalEntry","local:0123456789ab","---\nkind: gotcha\nstatus: archived\ncreated: \"2026-01-06\"\n---\n---"]
+ok nothing
+["readLocalKnowledgeLeniently"]
+ok {"entries":[{"created":"2026-01-06","id":"local:0123456789ab-2","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Marked"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"---"},{"created":"2026-01-06","id":"local:ffffffffffff","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Text with space around"}],"unreadable":[]}
+["requireLocalBudget",["Again."],34]
+ok nothing
+["writeLocalEntry","local:ffffffffffff","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nTwo\n\nparagraphs."]
+refused Error "Local knowledge entry <root>/.git/ari/local/knowledge/ffffffffffff.md already exists" | ""
+["readLocalEntry","0123456789ab"]
+ok null
+["localIdFor","The VPN gateway for staging answers on gate.example.corp.",["local:ffffffffffff"]]
+ok ["local:378ce5e630c3","local:378ce5e630c3-2",3]
+["writeLocalEntry","local:0123456789ab","---\nkind: fact\ncreated: \"2026-01-05\"\n---\nÜnïcode ✨ 🎉"]
+refused Error "Local knowledge entry <root>/.git/ari/local/knowledge/0123456789ab.md already exists" | ""
+["localIds"]
+ok ["local:0123456789ab-2","local:0123456789ab","local:ffffffffffff"]
+["put",".git/ari/local/knowledge/0123456789ab.txt","  Text with space around \n"]
+ok nothing
+["localIds"]
+ok ["local:0123456789ab-2","local:0123456789ab","local:ffffffffffff"]
+["listLocalKnowledge"]
+ok [{"created":"2026-01-06","id":"local:0123456789ab-2","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Marked"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"---"},{"created":"2026-01-06","id":"local:ffffffffffff","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Text with space around"}]
+["listLocalKnowledge"]
+ok [{"created":"2026-01-06","id":"local:0123456789ab-2","kind":"gotcha","scope":[],"sources":[],"status":"active","supersededBy":null,"supersedes":[],"text":"Marked"},{"created":"2026-01-06","id":"local:0123456789ab","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"---"},{"created":"2026-01-06","id":"local:ffffffffffff","kind":"gotcha","scope":[],"sources":[],"status":"archived","supersededBy":null,"supersedes":[],"text":"Text with space around"}]
+["put",".git/ari/local/knowledge/x.md","Two\n\nparagraphs."]
+ok nothing
+.git/ari/local/knowledge private directory
+.git/ari/local/knowledge/0123456789ab-2.md private "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"active\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-06\"\n---\nMarked\n"
+.git/ari/local/knowledge/0123456789ab-2a.md open "﻿Marked"
+.git/ari/local/knowledge/0123456789ab.md private "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-06\"\n---\n---\n"
+.git/ari/local/knowledge/0123456789ab.txt open "  Text with space around \n"
+.git/ari/local/knowledge/0123456789abc.md open "---\nkind: fact\ncreated: \"2026-01-05\"\n---\nTwo\n\nparagraphs."
+.git/ari/local/knowledge/ffffffffffff.md private "---\nkind: \"gotcha\"\nscope: []\nsources: []\nstatus: \"archived\"\nsupersedes: []\nsupersededBy: null\ncreated: \"2026-01-06\"\n---\nText with space around\n"
+.git/ari/local/knowledge/local:0123456789ab.md open "---"
+.git/ari/local/knowledge/x.md open "Two\n\nparagraphs."
+.git/ari/local/locks private directory

@@ -1,0 +1,76 @@
+namespace ariadne
+
+/// Starts a program from the directory that it runs in, and leaves its environment as it is.
+priv const LAUNCHER: str = "/usr/bin/env"
+priv const HEAD_BYTES: u64 = 512
+priv const SHEBANG: str = "#!"
+
+/// The environment and the arguments of a program, and the directory `cwd` that it runs in.
+priv struct Launch {
+    args: Vec<str>
+    cwd: str
+    /// `KEY=VALUE` words, all the variables that it gets.
+    vars: Vec<str>
+}
+
+/// Starts `program`, a path, as `l` and `options` say. What the system says against it names `program`.
+priv fn launch(program: str, move l: Launch, options: std.sys.SpawnOptions) -> std.sys.IoChild needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
+    let words = launch_words(program, l.cwd)
+    let cmd = std.sys.command(words[0])
+    for word in words[1..] { cmd.args.push(word.clone()) }
+    for word in l.args { cmd.args.push(word.clone()) }
+    cmd.cwd = l.cwd.clone()
+    cmd.env = .Some(l.vars.clone())
+    std.sys.spawn_io(cmd, options) catch { e => fail std.sys.io(e.kind, program) }
+}
+
+/// The words that start `program` in the directory `cwd`. Some versions of macOS look a relative path up
+/// from the directory of ari and others from `cwd`, so the system never gets one: `LAUNCHER` runs it
+/// from `cwd`, and it still sees the name that it was given. What the system refuses to run it gets with
+/// its whole path, so that the refusal is its own.
+priv fn launch_words(program: str, cwd: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
+    if cwd.is_empty() || !program.contains("/") || program.starts_with("/") { return [program.clone()] }
+    let place = "$cwd/$program"
+    if program.contains("=") || !can_start(place) || !can_start(LAUNCHER) { return [place] }
+    [LAUNCHER.clone(), "--", program.clone()]
+}
+
+/// Whether the system runs the file `path`, as far as its permissions and its first line tell.
+priv fn can_start(path: str) -> bool needs { std.sys.Fs, std.sys.Env } {
+    if !may_run(path) || is_text_without_shebang(path) { return false }
+    let .Some(reader) = shebang_reader(path) else { return true }
+    reader.starts_with("/") && may_run(reader)
+}
+
+priv fn may_run(path: str) -> bool needs { std.sys.Fs, std.sys.Env } {
+    std.sys.which_for(.Posix, path, .BinaryOnly).is_some()
+}
+
+/// Whether the file `path` is a text that does not say which program reads it. The system refuses to run
+/// it, and a shell would take it for a script.
+priv fn is_text_without_shebang(path: str) -> bool needs { std.sys.Fs } {
+    let .Some(head) = file_head(path) else { return false }
+    let bytes = head.view_of()
+    !bytes.starts_with(std.bytes.of_str(SHEBANG)) && !bytes.any({ b => b == 0 })
+}
+
+/// The program that the first line of the script `path` names, or `.None` when `path` is no script.
+priv fn shebang_reader(path: str) -> Option<str> needs { std.sys.Fs } {
+    let head = file_head(path)?
+    if !head.view_of().starts_with(std.bytes.of_str(SHEBANG)) { return .None }
+    let text = std.text.from_utf8_lossy(head.view_of())
+    let line: str = text[SHEBANG.len()..].clone().split("\n")[0].clone()
+    .Some(js_trimmed(line).replace("\t", " ").split(" ")[0].clone())
+}
+
+/// The first bytes of the file `path`, or `.None` when nobody can read them.
+priv fn file_head(path: str) -> Option<std.bytes.Bytes> needs { std.sys.Fs } {
+    let head = std.bytes.Bytes.new()
+    let read = try {
+        let fd = std.sys.Fs.open(path, .Read)?
+        let taken = try std.sys.Fs.read_at(fd, 0, HEAD_BYTES, mut head)
+        std.sys.Fs.close_quiet(move fd)
+        taken?
+    }
+    if read is .Err(_) { .None } else { .Some(move head) }
+}

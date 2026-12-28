@@ -1,0 +1,85 @@
+=== acts
+work paths []
+ok {"branch":"<dir>/work/.git/ari/run/branch.json","common":"<dir>/work/.git","lock":"<dir>/work/.git/ari/run/lock.json","locks":"<dir>/work/.git/ari/run/locks","logs":"<dir>/work/.git/ari/run/logs","mainCheckout":"<dir>/work","reports":"<dir>/work/.git/ari/run/reports","run":"<dir>/work/.git/ari/run","tasks":"<dir>/work/.git/ari/run/tasks","turns":"<dir>/work/.git/ari/run/turns","workers":"<dir>/work/.git/ari/run/workers"}
+linked paths []
+ok {"branch":"<dir>/work/.git/ari/run/branch.json","common":"<dir>/work/.git","lock":"<dir>/work/.git/ari/run/lock.json","locks":"<dir>/work/.git/ari/run/locks","logs":"<dir>/work/.git/ari/run/logs","mainCheckout":"<dir>/work","reports":"<dir>/work/.git/ari/run/reports","run":"<dir>/work/.git/ari/run","tasks":"<dir>/work/.git/ari/run/tasks","turns":"<dir>/work/.git/ari/run/turns","workers":"<dir>/work/.git/ari/run/workers"}
+work/sub paths []
+ok {"branch":"<dir>/work/.git/ari/run/branch.json","common":"<dir>/work/.git","lock":"<dir>/work/.git/ari/run/lock.json","locks":"<dir>/work/.git/ari/run/locks","logs":"<dir>/work/.git/ari/run/logs","mainCheckout":"<dir>/work","reports":"<dir>/work/.git/ari/run/reports","run":"<dir>/work/.git/ari/run","tasks":"<dir>/work/.git/ari/run/tasks","turns":"<dir>/work/.git/ari/run/turns","workers":"<dir>/work/.git/ari/run/workers"}
+bare.git paths []
+ok {"branch":"<dir>/bare.git/ari/run/branch.json","common":"<dir>/bare.git","lock":"<dir>/bare.git/ari/run/lock.json","locks":"<dir>/bare.git/ari/run/locks","logs":"<dir>/bare.git/ari/run/logs","mainCheckout":"<dir>/bare.git","reports":"<dir>/bare.git/ari/run/reports","run":"<dir>/bare.git/ari/run","tasks":"<dir>/bare.git/ari/run/tasks","turns":"<dir>/bare.git/ari/run/turns","workers":"<dir>/bare.git/ari/run/workers"}
+work revision ["main"]
+ok "96aa75a74cb8816a7e872372acd2fc2c79ba088b"
+work revision ["at-one"]
+ok "b479dab98c716c240af98f73b62164758d3d0263"
+work revision ["noted"]
+ok "b479dab98c716c240af98f73b62164758d3d0263"
+work revision ["nope"]
+ok null
+work revision ["--all"]
+ok null
+linked revision ["HEAD"]
+ok "c2cc6ffefcc25c400c2cb5a14c7f90f9f3cf06c9"
+work ancestor ["at-one","main"]
+ok true
+work ancestor ["main","at-one"]
+ok false
+work ancestor ["main","main"]
+ok true
+work ancestor ["side","main"]
+ok false
+work moveRef ["refs/ari/x","@main",""]
+ok true
+work moveRef ["refs/ari/x","@at-one",""]
+ok false
+work moveRef ["refs/ari/x","@at-one","@side"]
+ok false
+work moveRef ["refs/ari/x","@at-one","@main"]
+ok true
+work moveRef ["refs/ari/bad..name","@at-one",""]
+ok false
+work sh ["git for-each-ref --format='%(refname) %(objectname)'"]
+ok "refs/ari/x b479dab98c716c240af98f73b62164758d3d0263\nrefs/heads/main 96aa75a74cb8816a7e872372acd2fc2c79ba088b\nrefs/heads/side c2cc6ffefcc25c400c2cb5a14c7f90f9f3cf06c9\nrefs/tags/at-one b479dab98c716c240af98f73b62164758d3d0263\nrefs/tags/noted 43098f748d7e8c414dfb357fec6fb26ead6cf069\n"
+work deleteRef ["refs/ari/x","@main"]
+ok false
+work deleteRef ["refs/ari/x","@at-one"]
+ok true
+work deleteRef ["refs/ari/x","@at-one"]
+ok false
+work sh ["git for-each-ref --format='%(refname) %(objectname)' refs/ari"]
+ok ""
+work taskHead []
+ok "96aa75a74cb8816a7e872372acd2fc2c79ba088b"
+linked taskHead []
+ok "c2cc6ffefcc25c400c2cb5a14c7f90f9f3cf06c9"
+work taskStateDirectory []
+ok "<dir>/work/.git/ari"
+linked taskStateDirectory []
+ok "<dir>/work/.git/worktrees/linked/ari"
+work/sub taskStateDirectory []
+ok "<dir>/work/.git/ari"
+work taskGit [["hash-object","--stdin"],[0],"text é\n"]
+ok {"exitCode":0,"stderr":"","stdout":"f8a2ae57e1bf861069570545d8395f8991625ec7\n"}
+work taskGit [["diff","--no-index","--quiet","x.txt","/dev/null"],[0,1]]
+ok {"exitCode":1,"stderr":"","stdout":""}
+work taskGit [["stumble"],[0]]
+RunGitFailed git stumble failed in <dir>/work: git stumble failed in <dir>/work with exit code 3: fatal: made-up words | Fix the repository state there, then run 'ari run --all' again | git stumble failed in <dir>/work with exit code 3: fatal: made-up words
+work taskGit [["stumble","more words"],[0,3]]
+ok {"exitCode":3,"stderr":"fatal: made-up words\n","stdout":"said\n"}
+work taskGit [["mumble","a"],[0]]
+RunGitFailed git mumble failed in <dir>/work: git mumble a failed in <dir>/work with exit code 4: only said | Fix the repository state there, then run 'ari run --all' again | git mumble a failed in <dir>/work with exit code 4: only said
+work taskGit [["silence"],[0,1]]
+RunGitFailed git silence failed in <dir>/work: git silence failed in <dir>/work with exit code 5: no output | Fix the repository state there, then run 'ari run --all' again | git silence failed in <dir>/work with exit code 5: no output
+work revision ["stumble"]
+RunGitFailed git rev-parse failed in <dir>/work: git rev-parse --verify --quiet --end-of-options stumble^{commit} failed in <dir>/work with exit code 3: fatal: made-up words | Fix the repository state there, then run the command again | git rev-parse --verify --quiet --end-of-options stumble^{commit} failed in <dir>/work with exit code 3: fatal: made-up words
+work ancestor ["mumble","main"]
+RunGitFailed git merge-base failed in <dir>/work: git merge-base --is-ancestor mumble main failed in <dir>/work with exit code 4: only said | Fix the repository state there, then run the command again | git merge-base --is-ancestor mumble main failed in <dir>/work with exit code 4: only said
+work moveRef ["refs/ari/silence","@main",""]
+ git update-ref refs/ari/silence 96aa75a74cb8816a7e872372acd2fc2c79ba088b  failed in <dir>/work with exit code 5: no output |  | 
+work deleteRef ["refs/ari/stumble","@main"]
+ git update-ref -d refs/ari/stumble 96aa75a74cb8816a7e872372acd2fc2c79ba088b failed in <dir>/work with exit code 3: fatal: made-up words |  | 
+work checkedOutIn ["stumble"]
+ok null
+linked sh ["git symbolic-ref HEAD refs/tags/noted"]
+ok ""
+linked taskHead []
+ok "b479dab98c716c240af98f73b62164758d3d0263"

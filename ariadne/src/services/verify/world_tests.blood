@@ -1,0 +1,266 @@
+namespace ariadne
+
+/// 2026-01-05T10:00:00Z, when every `World` begins.
+priv const WORLD_START: u64 = 1_767_607_200
+priv const WORLD_FIRST_HOUR: u64 = 10
+priv const WORLD_AUTHOR: str = "Ari Tester <ari@example.test>"
+priv const WORLD_CHECK: str = "test -f src/done.txt"
+priv const WORLD_SEED: [(str, str); 4] = [(".ari/config.json", "{}\n"), ("config/prod.json", "{}\n"), ("docs/readme.md", "# Docs\n"), ("src/app.txt", "v1\n")]
+priv const NO_TREE: str = "0000000000000000000000000000000000000000"
+
+/// A commit with every file in it.
+priv struct WorldTip {
+    commit: str
+    files: Map<str, str>
+}
+
+/// A repository that a test makes. Nothing of it stands in the working tree before `check_out_world`; git
+/// gets every commit with all of its files at once, and all times are fixed, so every hash is the same in
+/// each run.
+priv struct World {
+    root: str
+    /// The branch that the next commit moves.
+    on: str = "main"
+    /// The files that the next commit holds.
+    files: Map<str, str> = Map.new()
+    branches: Map<str, WorldTip> = Map.new()
+    /// Every commit, the oldest first.
+    tips: Vec<WorldTip> = []
+    minutes: u64 = 0
+}
+
+/// What a contract of a test asks for.
+priv struct WorldContract {
+    title: str = "Finish the source"
+    pack: str = "basic"
+    scope: Vec<str> = ["src/**"]
+    lock: Vec<str> = []
+    run: str = WORLD_CHECK
+    criterion: str = "The change is done"
+    invariants: Vec<str> = []
+    /// What the check `works` has to do when it is not to pass.
+    expect: str = ""
+    /// Further checks and their commands. The second criterion names them, unless there is none.
+    more: Vec<(str, str)> = []
+    body: str = "Done.\n"
+}
+
+/// A repository at `root` with one commit, `WORLD_SEED` on `main`.
+priv fn new_world(root: str) -> World needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(root)?
+    run_git(root, ["init", "-q", "-b", "main"], GitOptions {})?
+    let w = World { root: root.clone() }
+    for (path, text) in WORLD_SEED { w.files.insert(path.clone(), text.clone()) }
+    commit_world(mut w, "seed", [])?
+    w
+}
+
+/// The time of the next thing that happens, a minute after the last one.
+priv fn world_time(mut w: World) -> str {
+    w.minutes += 1
+    "2026-01-05T${padded(WORLD_FIRST_HOUR + w.minutes / 60, 2)}:${padded(w.minutes % 60, 2)}:00.000Z"
+}
+
+/// The start of the text of a file that stands for a submodule; the commit follows.
+priv const SUBMODULE_AT: str = "submodule at "
+
+/// Commits the files of `w` on its branch, with the commits `merged` as further parents.
+priv fn commit_world(mut w: World, message: str, merged: [str]) -> str needs { Programs } fails { clikit.Fault } {
+    let when = "${WORLD_START + w.minutes * 60} +0000"
+    let stream: Vec<str> = ["commit refs/heads/${w.on}\nmark :1\nauthor $WORLD_AUTHOR $when\ncommitter $WORLD_AUTHOR $when\ndata ${message.len()}\n$message\n"]
+    if w.branches.get_view_str(w.on) is .Some(tip) { stream.push("from ${tip.commit}\n") }
+    for commit in merged { stream.push("merge $commit\n") }
+    stream.push("deleteall\n")
+    for i in 0..w.files.len() {
+        let text = w.files.values_view()[i].clone()
+        let path = w.files.keys_view()[i].clone()
+        stream.push(if text.starts_with(SUBMODULE_AT) { "M 160000 ${text[SUBMODULE_AT.len()..]} $path\n" } else { "M 100644 inline $path\ndata ${text.len()}\n$text\n" })
+    }
+    stream.push("\nget-mark :1\n")
+    let commit = js_trimmed(run_git(w.root, ["fast-import", "--quiet", "--force"], GitOptions { input: .Some(std.text.join(stream, "")) })?.stdout)
+    let tip = WorldTip { commit: commit.clone(), files: w.files.clone() }
+    w.branches.insert(w.on.clone(), tip.clone())
+    w.tips.push(tip)
+    commit
+}
+
+/// `commit_world` for a commit that no one names.
+priv fn save_world(mut w: World, message: str, merged: [str]) needs { Programs } fails { clikit.Fault } {
+    let _commit = commit_world(mut w, message, merged)?
+}
+
+priv fn write_in(mut w: World, path: str, text: str) {
+    w.files.insert(path.clone(), text.clone())
+}
+
+/// Goes on with the branch `name`, which begins at `from` when that is given.
+priv fn switch_world(mut w: World, name: str, from: Option<WorldTip>) fails { clikit.Fault } {
+    if from is .Some(tip) { w.branches.insert(name.clone(), tip.clone()) }
+    let .Some(tip) = w.branches.get_view_str(name) else { fail plain_fault("This world has no branch $name") }
+    w.files = tip.files.clone()
+    w.on = name.clone()
+}
+
+priv fn world_tip(w: World, name: str) -> WorldTip fails { clikit.Fault } {
+    let .Some(tip) = w.branches.get_view_str(name) else { fail plain_fault("This world has no branch $name") }
+    tip.to_owned()
+}
+
+/// Lets the remote `origin` hold the branch `name` as it is now.
+priv fn push_world(w: World, name: str) needs { Programs } fails { clikit.Fault } {
+    let _pushed = run_git(w.root, ["update-ref", "refs/remotes/origin/$name", world_tip(w, name)?.commit], GitOptions {})?
+}
+
+/// Puts the present branch into the working tree, then what the files of `w` have changed since its last
+/// commit.
+priv fn check_out_world(w: World) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    let tip = world_tip(w, w.on)?
+    run_git(w.root, ["update-ref", "refs/heads/${w.on}", tip.commit], GitOptions {})?
+    run_git(w.root, ["checkout", "-q", "-f", w.on.clone()], GitOptions {})?
+    for path in tip.files.keys_view() { if !w.files.contains(path) { remove_file(join_path(w.root, path))? } }
+    for i in 0..w.files.len() {
+        let (path, text) = (w.files.keys_view()[i].clone(), w.files.values_view()[i].clone())
+        if tip.files.lookup(path) != .Some(text.clone()) { put(join_path(w.root, path), text)? }
+    }
+}
+
+/// Makes `id` the active task of the working tree.
+priv fn activate_world(w: World, id: str) needs { Store } fails { clikit.Fault, std.sys.IoError } {
+    put(join_path(state_directory(w.root)?, ACTIVE_FILE), stable_stringify(active_pointer_json(ActivePointer { since: "2026-01-05T10:00:00.000Z", task: id.clone() })))?
+}
+
+priv fn world_contract_text(own: WorldContract) -> str {
+    let fields: Vec<str> = [
+        "title: ${yaml_string(own.title)}", "pack: ${yaml_string(own.pack)}", "scope: ${yaml_list(own.scope)}", "lock: ${yaml_list(own.lock)}", "criteria:",
+        "  - id: \"AC-1\"", "    text: ${yaml_string(own.criterion)}", "    checks: [\"works\"]",
+    ]
+    if !own.more.is_empty() { fields.append_move(["  - id: \"AC-2\"", "    text: \"The rest is done too\"", "    checks: ${yaml_list(own.more.map({ check => check.0.clone() }))}"]) }
+    fields.append_move(["checks:", "  works:", "    run: ${yaml_string(own.run)}"])
+    if !own.expect.is_empty() { fields.push("    expect: ${own.expect}") }
+    for (name, run) in own.more { fields.append_move(["  $name:", "    run: ${yaml_string(run)}"]) }
+    fields.push("invariants: ${yaml_list(own.invariants)}")
+    join_front_matter(fields, own.body)
+}
+
+priv fn world_file(w: World, path: str) -> str fails { clikit.Fault } {
+    let .Some(text) = w.files.lookup(path) else { fail exit_fault("This world has no file $path", "") }
+    text
+}
+
+priv fn world_config(w: World) -> AriConfig {
+    let text = w.files.lookup(CONFIG_PATH) ?? "{}"
+    parse_config(parse_js_loosely(text) ?? js_object([])) catch { clikit.Fault { .. } => AriConfig {} }
+}
+
+priv fn world_pack(w: World, name: str) -> Pack fails { clikit.Fault } {
+    let own: Vec<Pack> = []
+    if w.files.lookup(pack_file(name)) is .Some(text) { own.push(parse_pack(text, pack_file(name))?) }
+    resolve_pack(name, own)?
+}
+
+priv fn world_task(w: World, id: str) -> Contract fails { clikit.Fault } {
+    parse_contract(id, world_file(w, contract_file(id)?)?, world_config(w))?
+}
+
+priv fn world_record(w: World, id: str) -> TaskRecord fails { clikit.Fault } {
+    parse_record(id, parse_js_loosely(world_file(w, record_file(id)?)?) ?? .Null)?
+}
+
+priv fn keep_record(mut w: World, record: TaskRecord) fails { clikit.Fault } {
+    w.files.insert(record_file(record.id)?, stable_stringify(record_json(record)))
+}
+
+/// `ari task --new` and `--ready`.
+priv fn plan_in(mut w: World, id: str, own: WorldContract) fails { clikit.Fault } {
+    w.files.insert(contract_file(id)?, world_contract_text(own))
+    keep_record(mut w, mark_ready(new_record(id, world_time(mut w)), world_time(mut w))?)?
+}
+
+/// What a start of the task `id` would freeze now.
+priv fn frozen_in(w: World, id: str) -> FrozenHashes fails { clikit.Fault } {
+    let contract = world_task(w, id)?
+    let wanted = globs_of(contract.lock)
+    let locks: Map<str, str> = Map.new()
+    for path in unique_sorted(w.files.keys_view().to_vec()) { if any_glob_matches(wanted, path) { locks.insert(path.clone(), sha256_hex(std.bytes.of_str(world_file(w, path)?))) } }
+    FrozenHashes {
+        contract_hash: hash_contract(world_file(w, contract_file(id)?)?), gates_hash: .Some(gates_hash(world_pack(w, contract.pack)?, world_config(w))),
+        lock_hashes: locks, stage_test_hashes: Map.new(),
+    }
+}
+
+/// `ari task --start` on the last commit of the branch.
+priv fn start_in(mut w: World, id: str) fails { clikit.Fault } {
+    let base = world_tip(w, w.on)?.commit
+    keep_record(mut w, start_record(world_record(w, id)?, base, frozen_in(w, id)?, world_time(mut w))?)?
+}
+
+priv fn stage_in(pack: Pack, record: TaskRecord) -> Stage fails { clikit.Fault } {
+    if record.stage >= pack.stages.len() { fail exit_fault("The pack ${pack.name} has no stage ${record.stage}", "") }
+    pack.stages[record.stage].clone()
+}
+
+/// `ari done` for a stage whose gates all pass.
+priv fn pass_in(mut w: World, id: str) fails { clikit.Fault } {
+    let (record, contract) = (world_record(w, id)?, world_task(w, id)?)
+    let pack = world_pack(w, contract.pack)?
+    let stage = stage_in(pack, record)?
+    let gates: Vec<GateResult> = []
+    for gate in stage.gates { gates.push(passed_gate(gate, contract)) }
+    let evidence = StageEvidence { stage: stage.name, at: world_time(mut w), tree_hash: NO_TREE, gates, test_hashes: Map.new() }
+    keep_record(mut w, record_stage_success(record, evidence, pack.stages.len(), Map.new()) { text => text.clone() }?)?
+}
+
+/// What `gate` leaves in the evidence when it passes.
+priv fn passed_gate(gate: Gate, contract: Contract) -> GateResult {
+    let kind = gate_kind(gate)
+    let checks: Vec<CheckEvidence> = []
+    match gate {
+        .Checks { select, expect } => { for check in select_checks(contract, select) { checks.push(passed_check(check.name, check.run, expect)) } },
+        .Invariants => { for i in 0..contract.invariants.len() { checks.push(passed_check("invariants[$i]", contract.invariants[i], .Pass)) } },
+        _ => (),
+    }
+    GateResult { gate: kind, ok: true, summary: "the ${name_of(GATE_KINDS, kind)} gate passed", checks }
+}
+
+priv fn passed_check(name: str, command: str, expect: StageExpectation) -> CheckEvidence {
+    let code: u64 = if expect is .Pass { 0 } else { 1 }
+    let outcome = CommandOutcome { command: command.clone(), exit_code: .Some(code), timed_out: false, duration_ms: 1, output_sha256: repeated("0", DIGEST_DIGITS), output_tail: "" }
+    CheckEvidence { name: name.clone(), expect, ok: true, outcome }
+}
+
+/// Passes every stage that is left.
+priv fn finish_in(mut w: World, id: str) fails { clikit.Fault } {
+    while world_record(w, id)?.status is .Active { pass_in(mut w, id)? }
+}
+
+/// `ari approve --contract`: a person accepts the contract `own`, and with `moved` another base.
+priv fn accept_in(mut w: World, id: str, own: WorldContract, moved: Option<str>) fails { clikit.Fault } {
+    w.files.insert(contract_file(id)?, world_contract_text(own))
+    let amendment = Amendment { frozen: frozen_in(w, id)?, reason: "A person accepts it", stage: .None, base: moved.clone() }
+    keep_record(mut w, amend_record(world_record(w, id)?, amendment, world_time(mut w))?)?
+}
+
+priv fn note_in(mut w: World, id: str, text: str) fails { clikit.Fault } {
+    keep_record(mut w, add_note(world_record(w, id)?, text, world_time(mut w), .None)?)?
+}
+
+priv fn block_in(mut w: World, id: str) fails { clikit.Fault } {
+    keep_record(mut w, block_record(world_record(w, id)?, "Which version?", world_time(mut w), .None) { text => text.clone() }?)?
+}
+
+priv fn answer_in(mut w: World, id: str) fails { clikit.Fault } {
+    keep_record(mut w, resolve_record(world_record(w, id)?, "Version 2", world_time(mut w))?)?
+}
+
+/// `ari approve` for the present stage.
+priv fn approve_in(mut w: World, id: str) fails { clikit.Fault } {
+    let (record, contract) = (world_record(w, id)?, world_task(w, id)?)
+    let stage = stage_in(world_pack(w, contract.pack)?, record)?
+    let approved = ApprovedStage { stage: stage.name, by: "Ari Tester", state: ReviewedState { tree_hash: .Some(NO_TREE), artifact_hashes: Map.new() } }
+    keep_record(mut w, approve_record(record, approved, world_time(mut w))?)?
+}
+
+/// Takes both files of the task `id` away.
+priv fn drop_in(mut w: World, id: str) fails { clikit.Fault } {
+    for path in [record_file(id)?, contract_file(id)?] { let _gone = w.files.remove(path) }
+}

@@ -1,0 +1,135 @@
+namespace ariadne
+
+/// Where the prompt and the model stand in the command of an agent.
+priv const PROMPT_PLACEHOLDER: str = "{prompt}"
+priv const MODEL_PLACEHOLDER: str = "{model}"
+priv const AGENT_KEYS: [str; 8] = ["command", "reviewCommand", "model", "modelFlag", "env", "inheritEnv", "timeoutSeconds", "roles"]
+
+/// The roles of `agent`, the tasks alone when it names none.
+priv fn agent_roles(agent: AgentConfig) -> Vec<AgentRole> {
+    if agent.roles is .Some(roles) { roles.clone() } else { [.Task] }
+}
+
+priv fn has_role(agent: AgentConfig, role: AgentRole) -> bool {
+    agent_roles(agent).any({ own => own == role })
+}
+
+priv fn read_agents(v: Option<view std.json.Value>) -> Map<str, AgentConfig> fails { ValidationError } {
+    let entries = read_map(v, "agents") { item, path, _ => read_agent(item, path)? }?
+    for entry in entries { let _ = read_name(.Some(clikit.str_json(entry.0)), "agent name")? }
+    map_of(move entries)
+}
+
+priv fn read_agent(v: Option<view std.json.Value>, path: str) -> AgentConfig fails { ValidationError } {
+    let raw = read_object(v, path, AGENT_KEYS)?
+    let agent = AgentConfig { command: read_agent_command(field(raw, "command"), child_path(path, "command"))? }
+    if field(raw, "reviewCommand") is .Some(given) { agent.review_command = .Some(read_agent_command(.Some(given), child_path(path, "reviewCommand"))?) }
+    if field(raw, "model") is .Some(given) { agent.model = .Some(read_model_name(.Some(given), child_path(path, "model"))?) }
+    if field(raw, "modelFlag") is .Some(given) { agent.model_flag = .Some(read_flag(.Some(given), child_path(path, "modelFlag"))?) }
+    if field(raw, "env") is .Some(given) { agent.env = .Some(read_env_names(.Some(given), child_path(path, "env"))?) }
+    if field(raw, "inheritEnv") is .Some(given) { agent.inherit_env = .Some(read_boolean(.Some(given), child_path(path, "inheritEnv"))?) }
+    if agent.inherit_env == .Some(true) && agent.env.is_some() { fail invalid("${child_path(path, "inheritEnv")} and ${child_path(path, "env")} are alternatives; set only one of them") }
+    if field(raw, "timeoutSeconds") is .Some(given) { agent.timeout_seconds = .Some(read_positive_number(.Some(given), child_path(path, "timeoutSeconds"))?) }
+    if field(raw, "roles") is .Some(given) { agent.roles = .Some(read_roles(.Some(given), child_path(path, "roles"))?) }
+    agent
+}
+
+priv fn read_agent_command(v: Option<view std.json.Value>, path: str) -> Vec<str> fails { ValidationError } {
+    let command = read_list(v, path) { item, place => read_non_empty_string(item, place)? }?
+    if command.is_empty() { fail invalid("$path must not be empty") }
+    command
+}
+
+priv fn read_flag(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
+    let flag = read_string(v, path)?
+    if !flag.starts_with("-") || js_trimmed(flag) != flag || flag.len() < 2 { fail invalid("$path must be an option such as \"--model\"") }
+    flag
+}
+
+/// Names of environment variables, each once.
+priv fn read_env_names(v: Option<view std.json.Value>, path: str) -> Vec<str> fails { ValidationError } {
+    let names = read_list(v, path) { item, place => read_env_name(item, place)? }?
+    if first_repeated(names) is .Some(name) { fail invalid("$path repeats ${js_string(name)}") }
+    names
+}
+
+/// `/^[A-Za-z_][A-Za-z0-9_]*$/`.
+priv fn read_env_name(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
+    let name = read_string(v, path)?
+    let refused = name.is_empty() || is_digit(name.byte(0))
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if !is_letter(b) && !is_digit(b) && b != '_' { refused = true }
+    }
+    if refused { fail invalid("$path must be an environment variable name, not a value") }
+    name
+}
+
+priv fn read_roles(v: Option<view std.json.Value>, path: str) -> Vec<AgentRole> fails { ValidationError } {
+    let roles = read_list(v, path) { item, place => read_enum(AGENT_ROLES, item, place)? }?
+    let names: Vec<str> = []
+    for role in roles { names.push(name_of(AGENT_ROLES, role)) }
+    if first_repeated(names) is .Some(name) { fail invalid("$path repeats ${js_string(name)}") }
+    if roles.is_empty() { fail invalid("$path must name at least one role") }
+    roles
+}
+
+/// The first item that stands in `items` before.
+priv fn first_repeated(items: [str]) -> Option<str> {
+    for i in 0..items.len {
+        if items[..i].any({ one => one == items[i] }) { return .Some(items[i].clone()) }
+    }
+    .None
+}
+
+priv fn read_routing(v: Option<view std.json.Value>) -> Routing fails { ValidationError } {
+    let raw = read_object(v, "routing", ["default", "stages", "review"])?
+    let none: Option<AgentRef> = .None
+    let default = read_optional(field(raw, "default"), none.clone()) { given => read_agent_ref(given, "routing.default")? }?
+    let review = read_optional(field(raw, "review"), none) { given => read_agent_ref(given, "routing.review")? }?
+    let no_stages: Vec<(str, AgentRef)> = []
+    let stages = read_optional(field(raw, "stages"), no_stages) { given => read_map(given, "routing.stages") { item, path, _ => read_stage_ref(item, path)? }? }?
+    Routing { default, review, stages: map_of(move stages) }
+}
+
+/// `readAgentRef`: an agent as `name`, `name:model` or an object, and none for `null`.
+priv fn read_agent_ref(v: Option<view std.json.Value>, path: str) -> Option<AgentRef> fails { ValidationError } {
+    if v is .Some(value) {
+        if value.is_null() { return .None }
+        if value is .Str(text) { return .Some(parse_agent_ref(text, path)?) }
+    }
+    let raw = read_object(v, path, ["agent", "model"])?
+    let agent = read_name(field(raw, "agent"), child_path(path, "agent"))?
+    let no_model: Option<str> = .None
+    let model = read_optional(field(raw, "model"), no_model) { given => .Some(read_model_name(given, child_path(path, "model"))?) }?
+    .Some(AgentRef { agent, model })
+}
+
+priv fn parse_agent_ref(text: str, path: str) -> AgentRef fails { ValidationError } {
+    let .Ok(at) = try text.find(":") else { return AgentRef { agent: read_name(.Some(clikit.str_json(text)), path)? } }
+    let agent = read_name(.Some(clikit.str_json(text[..at].clone())), "$path (agent)")?
+    AgentRef { agent, model: .Some(read_model_name(.Some(clikit.str_json(text[at + 1..].clone())), "$path (model)")?) }
+}
+
+priv fn read_stage_ref(v: Option<view std.json.Value>, path: str) -> AgentRef fails { ValidationError } {
+    let .Some(found) = read_agent_ref(v, path)? else { fail invalid("$path must name an agent; leave the stage out to use routing.default") }
+    found
+}
+
+/// `checkAgentReferences`: refuses an agent that `config` names without defining it, or for a role that
+/// it does not have.
+priv fn check_agent_references(config: AriConfig) -> () fails { ValidationError } {
+    if config.routing.default is .Some(r) { check_agent_reference(config, "routing.default", r.agent, .Task)? }
+    for i in 0..config.routing.stages.len() {
+        check_agent_reference(config, child_path("routing.stages", config.routing.stages.keys_view()[i]), config.routing.stages.values_view()[i].agent, .Task)?
+    }
+    if config.routing.review is .Some(r) { check_agent_reference(config, "routing.review", r.agent, .Review)? }
+    if config.review.agent is .Some(name) { check_agent_reference(config, "review.agent", name, .Review)? }
+}
+
+priv fn check_agent_reference(config: AriConfig, path: str, name: str, role: AgentRole) -> () fails { ValidationError } {
+    let .Some(agent) = config.agents.get_view_str(name) else { fail invalid("$path names agent \"$name\", which agents does not define") }
+    if !has_role(agent, role) {
+        fail invalid("$path names agent \"$name\", whose roles do not include \"${name_of(AGENT_ROLES, role)}\"; add it to agents.$name.roles")
+    }
+}

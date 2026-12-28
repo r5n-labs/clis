@@ -1,0 +1,99 @@
+namespace ariadne
+
+priv const IMPORT_HISTORY_HINT: str = "Every 'ari memory --import --apply' writes an entry to the import ledger"
+priv const IMPORT_UNDO_HINT: str = "Nothing was changed. Undo the later sleep entry first with 'ari memory --sleep --undo', or restore the file from git"
+priv const LOCAL_UNDO_HINT: str = "Nothing was changed. Run 'ari memory <id> --unarchive' on an archived local entry, or delete its file; for a committed entry undo the later sleep entry first with 'ari memory --sleep --undo', or restore the file from git"
+
+/// What an undo of an import did, or would do.
+@derive(std.Eq, std.Show)
+priv struct UndoneImport {
+    undo: ImportUndo
+    /// The id of the entry of the import ledger, none for a preview.
+    ledger: Option<str> = .None
+}
+
+/// `undoImport`: removes the entries that the import `id` wrote, or the last one that was not taken back.
+priv fn undo_import(context: ImportContext, id: Option<str>) -> UndoneImport needs { Store } fails { clikit.Fault } {
+    let at = iso_now()
+    let state = state_directory(context.root)?
+    let local = context.local
+    with_import_lock(local) { =>
+        with_sleep_lock(state) { =>
+            with_knowledge_ids_lock(state) { =>
+                with_local_lock(local) { =>
+                    let undo = planned_import_undo(context, id)?
+                    for one in undo.removed { remove_file(imported_path(context, one.id, one.tier))? }
+                    let ledger = next_import_id(local, at)?
+                    write_import_record(local, .Undo { id: ledger.clone(), at: at.clone(), undo: undo.clone() })?
+                    UndoneImport { undo, ledger: .Some(ledger) }
+                }?
+            }?
+        }?
+    }?
+}
+
+/// `previewImportUndo`.
+priv fn preview_import_undo(context: ImportContext, id: Option<str>) -> UndoneImport needs { std.sys.Fs } fails { clikit.Fault } {
+    UndoneImport { undo: planned_import_undo(context, id)? }
+}
+
+/// `planUndo` of undo.ts: the entries that are still as the import wrote them, or a failure that names the
+/// others. An entry that is gone needs no undo, unless the import was made in another working tree.
+priv fn planned_import_undo(context: ImportContext, id: Option<str>) -> ImportUndo needs { std.sys.Fs } fails { clikit.Fault } {
+    let target = import_to_undo(read_import_ledger(context.local)?, id)?
+    let elsewhere = real_or_given(target.worktree) != real_or_given(context.root) && exists_at(target.worktree)
+    let problems: Vec<str> = []
+    let removed: Vec<ImportRemoved> = []
+    let local_changed = false
+    for one in target.created {
+        let path = imported_path(context, one.id, one.tier)
+        let .Some(current) = hash_of_file(path)? else {
+            if one.tier is .Committed && elsewhere { problems.push("${one.id} was written in ${target.worktree}; run the undo there") }
+            continue
+        }
+        if current == one.sha256 {
+            removed.push(ImportRemoved { id: one.id.clone(), tier: one.tier, sha256: one.sha256.clone() })
+            continue
+        }
+        problems.push("${if one.tier is .Local { "${one.id} ($path)" } else { entry_file(one.id) }} changed after the import created it")
+        if one.tier is .Local { local_changed = true }
+    }
+    if !problems.is_empty() { fail exit_fault("Cannot undo import ${target.id}; ${problems.len()} problem(s):\n${listed_lines(problems)}", if local_changed { LOCAL_UNDO_HINT } else { IMPORT_UNDO_HINT }) }
+    let reopened: Vec<str> = []
+    for file in target.files { reopened.push(file.sha256.clone()) }
+    ImportUndo { undoes: target.id.clone(), removed, reopened: unique_sorted(reopened) }
+}
+
+/// `chooseTarget` of undo.ts.
+priv fn import_to_undo(records: [ImportRecord], id: Option<str>) -> ImportEntry fails { clikit.Fault } {
+    let .Some(wanted) = id else {
+        let live = live_imports(records)
+        if live.is_empty() { fail exit_fault("The import ledger has no import that is not undone yet", IMPORT_HISTORY_HINT) }
+        return live[live.len() - 1].clone()
+    }
+    let known: Vec<str> = []
+    for record in records {
+        known.push(import_record_id(record))
+        if import_record_id(record) != wanted { continue }
+        let .Import(entry) = record else { fail exit_fault("Import ledger entry $wanted records an undo itself", "Run '$IMPORT_COMMAND --undo' to undo the latest import") }
+        if undone_imports(records).get_view(wanted) is .Some(by) { fail exit_fault("Import $wanted was already undone by $by", IMPORT_HISTORY_HINT) }
+        return entry.clone()
+    }
+    fail exit_fault("The import ledger has no entry \"$wanted\"", "Known entries: ${if known.is_empty() { "none yet" } else { std.text.join(known, ", ") }}")
+}
+
+priv fn imported_path(context: ImportContext, id: str, tier: ImportTier) -> str {
+    if tier is .Local { local_path(context.local, id) } else { knowledge_path(context.root, id) }
+}
+
+/// `canonical` of undo.ts.
+priv fn real_or_given(path: str) -> str needs { std.sys.Fs } {
+    real_path(path) ?? path.clone()
+}
+
+/// `done` as `ari memory --import --undo --json` writes it.
+priv fn undone_import_json(done: UndoneImport) -> std.json.Value {
+    let out = import_undo_members(done.undo)
+    out.push(if done.ledger is .Some(id) { ("ledger", clikit.str_json(id)) } else { ("dryRun", std.json.Value.Bool(true)) })
+    js_object(out)
+}

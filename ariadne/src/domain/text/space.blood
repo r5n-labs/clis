@@ -1,0 +1,64 @@
+namespace ariadne
+
+/// The ranges of JavaScript's white space, for `trim` and `\s`: first and last in turn.
+priv const JS_SPACES: [u32; 20] = [
+    0x9, 0xD, 0x20, 0x20, 0xA0, 0xA0, 0x1680, 0x1680, 0x2000, 0x200A, 0x2028, 0x2029, 0x202F, 0x202F, 0x205F, 0x205F, 0x3000, 0x3000, 0xFEFF, 0xFEFF,
+]
+
+/// Whether `c` is white space to JavaScript's `trim` and `\s`.
+priv fn is_js_space(c: u32) -> bool {
+    in_ranges(JS_SPACES, c)
+}
+
+/// Whether `s` holds nothing but JavaScript white space, so `s.trim()` is empty.
+priv fn is_js_blank(s: str) -> bool {
+    space_end(s) == s.len()
+}
+
+/// `/\s/.test(s)`: whether there is JavaScript white space in `s`.
+priv fn has_js_space(s: str) -> bool {
+    for c in s.chars() {
+        if is_js_space(c) { return true }
+    }
+    false
+}
+
+/// Where the white space at the start of `s` ends.
+priv fn space_end(s: str) -> u64 {
+    loop (at: u64 = 0) {
+        if at >= s.len() { break s.len() }
+        let (c, width) = char_at(s, at)
+        if !is_js_space(c) { break at }
+        continue(at + width)
+    }
+}
+
+/// `s.trim()`: `s` without the JavaScript white space at its ends.
+priv fn js_trimmed(s: str) -> str {
+    js_trimmed_end(s[space_end(s)..])
+}
+
+/// `s.trimEnd()`: `s` without the JavaScript white space at its end.
+priv fn js_trimmed_end(s: str) -> str {
+    let end = s.len()
+    while end > 0 {
+        let start = s.floor_char_boundary(end - 1)
+        let (c, _) = char_at(s, start)
+        if !is_js_space(c) { break }
+        end = start
+    }
+    s[..end].clone()
+}
+
+/// `s.replace(/\s+/g, " ")`: `s` with one space for each run of JavaScript white space.
+priv fn js_collapsed(s: str) -> str {
+    let out = std.text.with_capacity(s.len())
+    let in_space = false
+    for c in s.chars() {
+        let space = is_js_space(c)
+        if space && !in_space { out.push(" ") }
+        if !space { out.push_scalar(c) }
+        in_space = space
+    }
+    out
+}

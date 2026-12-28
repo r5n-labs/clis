@@ -11,6 +11,10 @@ concurrency:
 env:
   BUN_VERSION: "1.4.5"
 
+defaults:
+  run:
+    shell: bash
+
 permissions:
   actions: read
   contents: write
@@ -234,9 +238,6 @@ jobs:
       - uses: ./tools/github/setup
         with:
           bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Build
-        run: bun run build
 
       - name: Lint before release
         run: bun biome check

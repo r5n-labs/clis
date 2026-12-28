@@ -1,0 +1,130 @@
+namespace ariadne
+
+priv fn agent_ref_json(given: Option<AgentRef>) -> std.json.Value {
+    let .Some(r) = given else { return .Null }
+    js_object([("agent", clikit.str_json(r.agent)), ("model", clikit.opt_json(r.model))])
+}
+
+priv fn agent_config_json(agent: AgentConfig) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [("command", texts_json(agent.command))]
+    if agent.review_command is .Some(command) { out.push(("reviewCommand", texts_json(command))) }
+    if agent.model is .Some(model) { out.push(("model", clikit.str_json(model))) }
+    if agent.model_flag is .Some(flag) { out.push(("modelFlag", clikit.str_json(flag))) }
+    if agent.env is .Some(names) { out.push(("env", texts_json(names))) }
+    if agent.inherit_env is .Some(inherits) { out.push(("inheritEnv", std.json.Value.Bool(inherits))) }
+    if agent.timeout_seconds is .Some(seconds) { out.push(("timeoutSeconds", number_json(seconds))) }
+    if agent.roles is .Some(roles) {
+        let names: Vec<str> = []
+        for role in roles { names.push(name_of(AGENT_ROLES, role)) }
+        out.push(("roles", texts_json(names)))
+    }
+    js_object(move out)
+}
+
+priv fn routing_json(routing: Routing) -> std.json.Value {
+    let stages: Vec<(str, std.json.Value)> = []
+    for i in 0..routing.stages.len() { stages.push((routing.stages.keys_view()[i].clone(), agent_ref_json(.Some(routing.stages.values_view()[i].clone())))) }
+    js_object([("default", agent_ref_json(routing.default)), ("review", agent_ref_json(routing.review)), ("stages", js_object(move stages))])
+}
+
+priv fn run_settings_json(run: RunSettings) -> std.json.Value {
+    let usage: Vec<(str, std.json.Value)> = []
+    for i in 0..run.usage.len() { usage.push((run.usage.keys_view()[i].clone(), clikit.str_json(name_of(USAGE_PARSERS, run.usage.values_view()[i])))) }
+    let out: Vec<(str, std.json.Value)> = [
+        ("branch", clikit.str_json(run.branch)),
+        ("copy", texts_json(run.copy)),
+        ("retries", count_json(run.retries)),
+        ("retryDelaySeconds", count_json(run.retry_delay_seconds)),
+        ("setup", run_setup_json(run.setup)),
+        ("turnTimeoutSeconds", count_json(run.turn_timeout_seconds)),
+        ("usage", js_object(move usage)),
+        ("watchIntervalSeconds", count_json(run.watch_interval_seconds)),
+        ("workers", count_json(run.workers)),
+        ("worktrees", clikit.str_json(run.worktrees)),
+    ]
+    if run.notify is .Some(notify) { out.push(("notify", run_notify_json(notify))) }
+    js_object(move out)
+}
+
+priv fn run_setup_json(setup: [Vec<str>]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for argv in setup { out.push(texts_json(argv)) }
+    js_list(move out)
+}
+
+priv fn run_notify_json(notify: RunNotify) -> std.json.Value {
+    js_object([("command", texts_json(notify.command)), ("env", texts_json(notify.env)), ("timeoutSeconds", count_json(notify.timeout_seconds))])
+}
+
+priv fn review_argus_json(argus: ReviewArgus) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [
+        ("command", texts_json(argus.command)),
+        ("config", clikit.str_json(argus.config)),
+        ("limit", count_json(argus.limit)),
+        ("maxBytes", count_json(argus.max_bytes)),
+        ("mode", clikit.str_json(name_of(ARGUS_MODES, argus.mode))),
+    ]
+    if argus.timeout_seconds is .Some(seconds) { out.push(("timeoutSeconds", number_json(seconds))) }
+    if argus.verdicts { out.push(("verdicts", std.json.Value.Bool(true))) }
+    js_object(move out)
+}
+
+priv fn review_settings_json(review: ReviewSettings) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [("command", clikit.opt_json(review.command))]
+    if review.agent is .Some(agent) { out.push(("agent", clikit.str_json(agent))) }
+    if review.model is .Some(model) { out.push(("model", clikit.str_json(model))) }
+    if review.argus is .Some(argus) { out.push(("argus", review_argus_json(argus))) }
+    if review.timeout_seconds is .Some(seconds) { out.push(("timeoutSeconds", number_json(seconds))) }
+    js_object(move out)
+}
+
+priv fn regression_json(setup: [str]) -> std.json.Value {
+    js_object([("setup", texts_json(setup))])
+}
+
+priv fn context_settings_json(context: ContextSettings) -> std.json.Value {
+    js_object([("briefBytes", count_json(context.brief_bytes)), ("budget", count_json(context.budget)), ("journalTail", count_json(context.journal_tail))])
+}
+
+priv fn knowledge_settings_json(knowledge: KnowledgeSettings) -> std.json.Value {
+    js_object([
+        ("decayAfterTasks", count_json(knowledge.decay_after_tasks)),
+        ("duplicateSimilarity", number_json(knowledge.duplicate_similarity)),
+        ("maxBytes", count_json(knowledge.max_bytes)),
+        ("maxEntryBytes", count_json(knowledge.max_entry_bytes)),
+        ("mergeSimilarity", number_json(knowledge.merge_similarity)),
+        ("rehearsalTasks", count_json(knowledge.rehearsal_tasks)),
+        ("sleepOnStop", std.json.Value.Bool(knowledge.sleep_on_stop)),
+    ])
+}
+
+priv fn agents_json(agents: Map<str, AgentConfig>) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    for i in 0..agents.len() { out.push((agents.keys_view()[i].clone(), agent_config_json(agents.values_view()[i]))) }
+    js_object(move out)
+}
+
+/// `config` with the members in the order of `parseConfig`.
+priv fn config_json(config: AriConfig) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [
+        ("agents", agents_json(config.agents)),
+        ("checkTimeoutSeconds", number_json(config.check_timeout_seconds)),
+        ("context", context_settings_json(config.context)),
+        ("hooks", js_object([("brief", std.json.Value.Bool(config.hooks_brief))])),
+        ("knowledge", knowledge_settings_json(config.knowledge)),
+        ("pack", clikit.str_json(config.pack)),
+        ("regression", regression_json(config.regression_setup)),
+        ("requireTask", std.json.Value.Bool(config.require_task)),
+        ("review", review_settings_json(config.review)),
+        ("routing", routing_json(config.routing)),
+        ("run", run_settings_json(config.run)),
+        ("snapshots", js_object([("auto", std.json.Value.Bool(config.snapshots.auto)), ("keep", count_json(config.snapshots.keep))])),
+        ("testGlobs", texts_json(config.test_globs)),
+    ]
+    if config.signing is .Some(policy) { out.push(("decisions", signing_json(policy))) }
+    js_object(move out)
+}
+
+priv fn signing_json(policy: SigningPolicy) -> std.json.Value {
+    js_object([("signing", clikit.str_json(name_of(SIGNING_POLICIES, policy)))])
+}

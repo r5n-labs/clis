@@ -1,0 +1,77 @@
+namespace ariadne
+
+/// `updateJson` of cli-core for one change: the JSON object `text` with the text `value` under `key`. Every
+/// other member keeps its bytes. A new member comes last and looks like the first one.
+priv fn with_text_member(text: str, key: str, value: str) -> str fails { std.json.Bad } {
+    let at: u64 = 0
+    let root = scan_node(text, mut at)?
+    if root.entries.is_empty() { return "${text[..root.start]}${only_member(text, root, key, value)}${text[root.end..]}" }
+    let kept = last_entries(root)
+    let known: Option<JsonNode> = .None
+    for e in kept { if e.key == key { known = .Some(e.node.clone()) } }
+    if known is .Some(node) && node.scalar == .Str(value.clone()) { return text.clone() }
+    if known is .Some(node) && kept.len() == root.entries.len() {
+        return "${text[..node.start]}${js_string(value)}${text[node.end..]}"
+    }
+    let parts: Vec<str> = []
+    for e in kept { parts.push("${text[e.start..e.node.start]}${if e.key == key { js_string(value) } else { text[e.node.start..e.node.end].clone() }}") }
+    if known.is_none() { parts.push("${js_string(key)}${member_colon(text, root.entries[0])}${js_string(value)}") }
+    with_member_texts(text, root, parts)
+}
+
+/// `updateJson` of cli-core for the JSON object `text` without the member `key`. Every other member keeps its bytes.
+priv fn without_text_member(text: str, key: str) -> str fails { std.json.Bad } {
+    let at: u64 = 0
+    let root = scan_node(text, mut at)?
+    if !root.entries.any({ e => e.key == key }) { return text.clone() }
+    let parts: Vec<str> = []
+    for e in last_entries(root) { if e.key != key { parts.push(text[e.start..e.node.end].clone()) } }
+    if parts.is_empty() { "${text[..root.start]}{}${text[root.end..]}" } else { with_member_texts(text, root, parts) }
+}
+
+/// `text` with the members `parts` in the object at `root`, which has some, and between them what stands between its
+/// first two.
+priv fn with_member_texts(text: str, root: JsonNode, parts: Vec<str>) -> str {
+    let first = root.entries[0]
+    let last = root.entries[root.entries.len() - 1]
+    let leading = text[root.start + 1..first.start]
+    let separator: str = if root.entries.len() > 1 { text[first.node.end..root.entries[1].start].clone() } else { ",${if leading.contains("\n") { leading } else { inline_space(text, root) }}" }
+    "${text[..root.start + 1]}$leading${std.text.join(parts, separator)}${text[last.node.end..]}"
+}
+
+/// The entries of `root` that count: of several with one key the last, at the place of the first.
+priv fn last_entries(root: JsonNode) -> Vec<JsonEntry> {
+    let out: Vec<JsonEntry> = []
+    let places: Map<str, u64> = Map.new()
+    for e in root.entries {
+        if places.lookup(e.key) is .Some(at) {
+            out[at] = e.clone()
+            continue
+        }
+        places.insert(e.key.clone(), out.len())
+        out.push(e.clone())
+    }
+    out
+}
+
+/// The object at `root`, which is empty, with its first member: on lines of its own when it has some.
+priv fn only_member(text: str, root: JsonNode, key: str, value: str) -> str {
+    let made = js_object([(key.clone(), std.json.Value.Str(value.clone()))])
+    if text[root.start..root.end].contains("\n") { return laid_out(made, first_indent(text), "${if text.contains("\r\n") { "\r\n" } else { "\n" }}${last_indent(text[..root.start])}") }
+    let space = inline_space(text, root)
+    "{$space${js_string(key)}:$space${js_string(value)}$space}"
+}
+
+/// What stands between the members of an object on one line: a blank when `text` has one behind the
+/// bracket or behind a colon.
+priv fn inline_space(text: str, root: JsonNode) -> str {
+    let spaced = is_json_blank(text.byte(root.start + 1)) || root.entries.any({ e => member_colon(text, e).len() > 1 })
+    if spaced { " " } else { "" }
+}
+
+/// The colon of the member `e` with the blanks behind it.
+priv fn member_colon(text: str, e: JsonEntry) -> str {
+    let between = text[e.start..e.node.start]
+    let colon: u64 = between.rfind(":") ?? 0
+    between[colon..].clone()
+}

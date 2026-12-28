@@ -1,0 +1,119 @@
+namespace ariadne
+
+/// A commit that deletes the records of the tasks `ids` against one of its parents.
+priv struct RecordDeletion {
+    commit: str
+    parents: Vec<str>
+    ids: Vec<str>
+}
+
+/// The finished tasks that are missing: what is wrong, by task in the order in which it was found, and
+/// which incarnations have been named.
+priv struct LostTasks {
+    problems: Vec<(str, Vec<str>)> = []
+    named: Set<str> = Set.new()
+}
+
+/// `lostDoneTasks`: the done tasks whose record is gone, was replaced or is no longer done. `histories`
+/// holds what is known about those of the tasks `selected` that can be read.
+priv fn lost_done_tasks(context: VerifyContext, selected: [str], histories: Map<str, TaskHistory>) -> Vec<(str, Vec<str>)> needs { Reading } fails { clikit.Fault } {
+    let lost = LostTasks {}
+    let now: Map<str, WorkingRecord> = Map.new()
+    for deletion in (if context.window.ranged { record_deletions(context)? } else { [] }) {
+        for id in deletion.ids {
+            let record = known_record(context.root, id, mut now)?
+            if record is .Unreadable { continue }
+            for parent in deletion.parents {
+                let .Some(stored) = known_record_at(context.root, parent, id)? else { continue }
+                if stored.status != .Done || is_still_done(record, stored) { continue }
+                name_lost(mut lost, id, stored, "the record of done task $id was deleted in ${short_commit(deletion.commit)}; a done task stays in .ari/tasks")
+            }
+        }
+    }
+    for id in selected {
+        let record = known_record(context.root, id, mut now)?
+        if record is .Unreadable { continue }
+        for finish in finishes_of(context, histories, id)? {
+            if is_still_done(record, finish.record) { continue }
+            name_lost(mut lost, id, finish.record, "task $id was done at ${short_commit(finish.commit)} but is ${status_word(record, finish.record)} now; a done task is final")
+        }
+    }
+    lost.problems
+}
+
+/// Adds `problem` to the task `id`, unless one about the same incarnation is there.
+priv fn name_lost(mut lost: LostTasks, id: str, record: TaskRecord, problem: str) {
+    let key = incarnation_key(id, record)
+    if lost.named.contains(key) { return }
+    lost.named.insert(key)
+    if lost.problems.find_index({ own => own.0 == id }) is .Some(at) { lost.problems[at].1.push(problem.clone()) } else { lost.problems.push((id.clone(), [problem.clone()])) }
+}
+
+/// `working_record`, read once in a run.
+priv fn known_record(root: str, id: str, mut now: Map<str, WorkingRecord>) -> WorkingRecord needs { std.sys.Fs } fails { clikit.Fault } {
+    if now.get_view_str(id) is .Some(known) { return known.to_owned() }
+    let found = working_record(root, id)?
+    now.insert(id.clone(), found.clone())
+    found
+}
+
+/// `deletions`: the commits of the window that delete a record, the oldest first.
+priv fn record_deletions(context: VerifyContext) -> Vec<RecordDeletion> needs { Programs } fails { clikit.Fault } {
+    let head = context.window.head.clone()
+    let range = if context.window.fork is .Some(fork) { "$fork..$head" } else { head }
+    let commits: Vec<(CommitPath, Vec<str>)> = []
+    for own in deleted_paths(context.root, range, RECORD_GLOB)? {
+        if commits.find_index({ known => known.0.commit == own.commit }) is .Some(at) { commits[at].1.push(own.path.clone()) } else { commits.push((own.clone(), [own.path.clone()])) }
+    }
+    let out: Vec<RecordDeletion> = []
+    for (own, paths) in commits {
+        let ids = ids_of(paths, [RECORD_GLOB])
+        if !ids.is_empty() { out.push(RecordDeletion { commit: own.commit.clone(), parents: own.parents.clone(), ids }) }
+    }
+    out
+}
+
+/// `finishedIncarnations`: for every task that finished under `id` in the window or before its fork, the
+/// first commit in which it was done.
+priv fn finishes_of(context: VerifyContext, histories: Map<str, TaskHistory>, id: str) -> Vec<RecordVersion> needs { Reading } fails { clikit.Fault } {
+    let window = context.window.clone()
+    let versions: Vec<RecordVersion> = []
+    let fork_record: Option<TaskRecord> = .None
+    if histories.get_view_str(id) is .Some(history) {
+        versions = history.versions.clone()
+        fork_record = history.fork_record.clone()
+    } else {
+        versions = record_versions(context.root, id, window.head)?
+        if window.fork is .Some(fork) { fork_record = known_record_at(context.root, fork, id)? }
+    }
+    let out: Vec<RecordVersion> = []
+    if window.fork is .Some(fork) && fork_record is .Some(record) && record.status is .Done {
+        out.push(first_done(versions, record) ?? RecordVersion { commit: fork.clone(), record: record.clone() })
+    }
+    for version in versions {
+        if version.record.status != .Done || !in_range(window, version.commit) || out.any({ known => same_incarnation(known.record, version.record) }) { continue }
+        out.push(first_done(versions, version.record) ?? version.clone())
+    }
+    out
+}
+
+/// The first of `versions` in which the task of `record` was done.
+priv fn first_done(versions: [RecordVersion], record: TaskRecord) -> Option<RecordVersion> {
+    first_version(versions) { version => version.record.status is .Done && same_incarnation(version.record, record) }
+}
+
+/// `isStillDone`: whether `finished` is still in the working tree, and done.
+priv fn is_still_done(now: WorkingRecord, finished: TaskRecord) -> bool {
+    now is .Read(record) && record.status is .Done && same_incarnation(record, finished)
+}
+
+/// `statusWord`: what became of `finished`.
+priv fn status_word(now: WorkingRecord, finished: TaskRecord) -> str {
+    let .Read(record) = now else { return "deleted" }
+    if same_incarnation(record, finished) { name_of(TASK_STATUSES, record.status) } else { "replaced" }
+}
+
+/// `keyOf`.
+priv fn incarnation_key(id: str, record: TaskRecord) -> str {
+    if incarnation_of(record) is .Some(at) { "$id at $at" } else { id.clone() }
+}

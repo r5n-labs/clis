@@ -1,0 +1,45 @@
+namespace ariadne
+
+priv const FIXTURE_DATE: str = "2026-01-05T10:00:00Z"
+priv const FIXTURE_CONFIG: str = "[user]\n\tname = Ari Tester\n\temail = ari@example.test\n[init]\n\tdefaultBranch = main\n[commit]\n\tgpgsign = false\n[protocol \"file\"]\n\tallow = always\n[advice]\n\taddEmbeddedRepo = false\n"
+
+/// Makes `dir` the home of a user whose `git` on the search path writes every command to `git.log`
+/// before it runs it, and returns the environment of that user. Each command is one write, because
+/// TypeScript runs some of them at the same time.
+priv fn logged_git(dir: str) -> std.sys.EnvMap needs { std.sys.Fs, std.sys.Env, FileMode } fails { std.sys.IoError, std.Malformed, clikit.Fault } {
+    let .Some(git) = absolute_program("git") else { fail plain_fault("There is no git") }
+    let log = std.path.join(dir, "git.log")
+    let script = "#!/bin/sh\nline=$$(printf '%s' \"$$(pwd -P) git\"; printf ' <%s>' \"$$@\"; echo \" $${GIT_INDEX_FILE:+own index}|$${GIT_WORK_TREE-}\")\nprintf '%s\\n' \"$$line\" >>'$log'\nexec '$git' \"$$@\"\n"
+    put(std.path.join(dir, "bin/git"), script)?
+    change_mode(std.path.join(dir, "bin/git"), 0o755)?
+    put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+    fixture_env(dir, [("PATH", "$dir/bin:${std.sys.Env.var("PATH") ?? ""}")])?
+}
+
+/// Shows what the fault says that ends a test, because the runner names only its type.
+priv fn ends_with(message: str, hint: str) needs { std.sys.Stdio } fails { clikit.Fault } {
+    let f = clikit.fault("Error", message, hint)
+    std.sys.Stdio.eprintln("The test ends with: ${fault_text(f)}")
+    fail f
+}
+
+/// Runs the shell script `script`, which builds a fixture, in `directory`. It stops at the first command
+/// that fails, and every commit in it has the same date, so its name is the same in every run.
+priv fn build_fixture(directory: str, script: str) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(directory)?
+    let p = Program { argv: ["sh", "-euc", script.clone(), "sh"], cwd: directory.clone() }
+    p.vars = [("GIT_AUTHOR_DATE", .Some(FIXTURE_DATE.clone())), ("GIT_COMMITTER_DATE", .Some(FIXTURE_DATE.clone()))]
+    let ran = run_program(p)?
+    if exit_number(ran.exit) != SUCCESS { fail plain_fault("The fixture $directory failed: ${decoded(ran.stderr.view_of())}\n$script") }
+}
+
+/// The environment of a user whose home is `dir`: nothing of the one that runs the tests but `PATH`, and
+/// the variables `more`, which win.
+priv fn fixture_env(dir: str, more: [(str, str)]) -> std.sys.EnvMap needs { std.sys.Env } fails { std.Malformed } {
+    let vars: Vec<(str, str)> = []
+    for v in [("HOME", dir.clone()), ("PATH", std.sys.Env.var("PATH") ?? ""), ("TMPDIR", dir.clone()), ("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_CEILING_DIRECTORIES", dir.clone())] {
+        if !more.any({ m => m.0 == v.0 }) { vars.push(v.clone()) }
+    }
+    for m in more { vars.push(m.clone()) }
+    std.sys.EnvMap.from(vars)?
+}

@@ -1,0 +1,115 @@
+namespace ariadne
+
+/// The names in the directory of the repository `root` that git keeps for its worktrees.
+priv fn kept_worktrees(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let names = names_in(join_path(root, ".git/worktrees"))?
+    names.sort()
+    names
+}
+
+priv fn base_leftovers(directory: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    names_in(directory)?.filter({ name => name.starts_with(BASE_WORKTREE_PREFIX) })
+}
+
+test "regression: a base worktree hands on what its user gives, and is gone after a failure" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-worktree")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = std.path.join(dir, "repo")
+        provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+            build_fixture(root, "${BASE_FILES}echo head >src/app.txt; git commit -qam head; git worktree add -q -b side ../linked 2>/dev/null; mv ../linked ../moved")?
+            let seen = with_base_worktree(root, "base", []) { directory => (directory.clone(), read_file(join_path(directory, "src/app.txt"))?) }?
+            assert seen.1 == "v1\n" && seen.0.starts_with(join_path(dir, BASE_WORKTREE_PREFIX)) && !exists_at(seen.0)
+            let failed = refused(try with_base_worktree(root, "base", []) { directory => if exists_at(directory) { fail plain_fault("callback failed: $directory") } })
+            assert failed.message.starts_with("callback failed: ") && !exists_at(failed.message["callback failed: ".len()..])
+            let nothing: Result<(), clikit.Fault> = try with_base_worktree(root, "nothing", []) { _ => fail plain_fault("used") }
+            assert refused(nothing).message.contains(" nothing failed in $root: ")
+            let set = with_base_worktree(root, "base", ["-c", "core.symlinks=false"]) { directory => entry_at(join_path(directory, "held"))? }?
+            assert set is .Some(found) && found.kind is .File
+            assert kept_worktrees(root)? == ["linked"] && base_leftovers(dir)?.is_empty()
+            std.sys.Fs.rename(std.path.join(dir, "moved"), std.path.join(dir, "linked"))?
+            assert js_trimmed(run_git(std.path.join(dir, "linked"), ["rev-parse", "--abbrev-ref", "HEAD"], GitOptions {})?.stdout) == "side"
+        }
+    }
+}
+
+test "regression: a base worktree goes with directories that nobody may write to" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-locked")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = std.path.join(dir, "repo")
+        provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+            build_fixture(root, "${BASE_FILES}mkdir ../kept; echo x >../kept/x; chmod 555 ../kept")?
+            let script = "mkdir -p a/b; echo x >a/b/x; ln -s \"$$1\" a/out; chmod 555 a/b; chmod 555 a; mkdir none; chmod 0 none; rm -f .git"
+            with_base_worktree(root, "base", []) { directory =>
+                let ran = run_program(Program { argv: ["sh", "-euc", script.clone(), "sh", std.path.join(dir, "kept")], cwd: directory.clone() })?
+                assert exit_number(ran.exit) == SUCCESS
+            }?
+            assert base_leftovers(dir)?.is_empty() && kept_worktrees(root)?.is_empty()
+            let kept = std.sys.Fs.stat(std.path.join(dir, "kept"))?
+            assert (kept.mode & 0o777) == 0o555 && read_file(std.path.join(dir, "kept/x"))? == "x\n"
+            change_mode(std.path.join(dir, "kept"), 0o755)?
+        }
+    }
+}
+
+test "regression: what git keeps for a worktree it could not finish goes by hand" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-unfinished")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = std.path.join(dir, "repo")
+        provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+            build_fixture(root, "${BASE_FILES}for w in one two; do git worktree add -q --detach ../$$w 2>/dev/null; rm ../$$w/.git; done; mkdir .git/worktrees/odd")?
+            remove_base_worktree(root, BaseWorktree { directory: std.path.join(dir, "one") })?
+            assert kept_worktrees(root)? == ["odd", "two"] && !exists_at(std.path.join(dir, "one")) && exists_at(std.path.join(dir, "two"))
+            remove_base_worktree(root, BaseWorktree { directory: std.path.join(dir, "three"), admin: .Some(std.path.join(root, ".git/worktrees/two")) })?
+            assert kept_worktrees(root)? == ["odd", "two"]
+        }
+    }
+}
+
+/// A `git` that says when it begins to remove a worktree, and takes its time for it.
+priv const SLOW_REMOVAL: str = "case \"$$*\" in *'worktree remove'*) : >\"$$CONTROL/removing\"; sleep 0.6;; esac\n"
+/// A `git` that says when it has made a worktree, and does not end.
+priv const SLOW_ADDITION: str = "case \"$$*\" in *'worktree add'*) \"$$REAL_GIT\" \"$$@\"; : >\"$$CONTROL/started\"; sleep 60;; esac\n"
+
+/// Starts the regression gate of a check that waits, sends it `sig` once `<control>/started` is there and,
+/// with `again`, a second time while the worktree is removed. The gate has to end with the code of the
+/// signal and leave nothing.
+priv fn interrupt_regression(dir: str, name: str, sig: i32, shim: str, again: bool) needs { Programs, FileMode, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let home = std.path.join(dir, name)
+    let root = std.path.join(home, "repo")
+    provide { std.sys.Env.Fixed(logged_git(home)?) } {
+        build_fixture(root, "${BASE_FILES}git worktree add -q -b side ../linked 2>/dev/null; mv ../linked ../moved")?
+    }
+    let .Some(git) = absolute_program("git") else { fail plain_fault("There is no git") }
+    put(std.path.join(home, "bin/git"), "#!/bin/sh\nREAL_GIT='$git' CONTROL='$home'\n${shim}exec '$git' \"$$@\"\n")?
+    let check = "case \"$$PWD\" in *ari-base-*) echo $$$$ >'$home/pid'; : >'$home/started'; sleep 60;; esac; exit 1"
+    let vars: Vec<(str, Option<str>)> = [("HOME", .Some(home.clone())), ("TMPDIR", .Some(home.clone())), ("PATH", .Some("$home/bin:${std.sys.Env.var("PATH") ?? ""}"))]
+    start_background(home, "gate", ["${package_root()?}/.build/helper", "regression", root.clone(), "base", check], vars)?
+    assert appears(std.path.join(home, "started"), LOOKS_FOR_FILE)
+    assert base_leftovers(home)?.len() == 1 && kept_worktrees(root)?.len() == 2
+    signal_background(home, "gate", sig)?
+    if again {
+        assert appears(std.path.join(home, "removing"), LOOKS_FOR_FILE)
+        signal_background(home, "gate", sig)?
+    }
+    assert background_exit(home, "gate")? == 128 + sig.to_i64()
+    assert_same("$name: what the gate says", "", read_file(std.path.join(home, "gate.err"))?)
+    assert_same("$name: what is left", "linked", "${std.text.join(base_leftovers(home)?, "")}${std.text.join(kept_worktrees(root)?, " ")}")
+    if exists_at(std.path.join(home, "pid")) { assert ends_soon(std.path.join(home, "pid")) }
+}
+
+test "regression: a signal during a check, the checkout or the removal leaves no worktree" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-signals")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        for sig in [std.os.SIGHUP, std.os.SIGINT, std.os.SIGTERM] { interrupt_regression(dir, "check-$sig", sig, "", false)? }
+        interrupt_regression(dir, "removal", std.os.SIGTERM, SLOW_REMOVAL, true)?
+        interrupt_regression(dir, "checkout", std.os.SIGINT, SLOW_ADDITION, false)?
+    }
+}

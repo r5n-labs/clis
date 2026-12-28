@@ -1,0 +1,96 @@
+namespace ariadne
+
+/// `TaskCommits`: the commits in which a task started and finished.
+@derive(Eq)
+pub struct TaskCommits {
+    started: str
+    finished: str
+}
+
+/// The levels that the reader of JSON takes. The files of ari have fewer than ten.
+priv const JSON_LEVELS: u64 = 128
+
+/// `JSON.parse` of the file `name` of an earlier commit, `.None` for a text that is no JSON. One that only
+/// nests too deep for Blood is a failure: a caller that took it for absent would leave out what TypeScript
+/// reads there.
+priv fn stored_json(text: str, name: str) -> Option<std.json.Value> fails { clikit.Fault } {
+    match parse_js_loosely(text) {
+        .Some(value) => .Some(value),
+        .None => if json_levels(text) > JSON_LEVELS { fail plain_fault("$name nests deeper than $JSON_LEVELS levels, which ari cannot read") } else { .None },
+    }
+}
+
+/// How deep the lists and objects of `text` nest.
+priv fn json_levels(text: str) -> u64 {
+    let (depth, deepest): (u64, u64) = (0, 0)
+    let (quoted, escaped) = (false, false)
+    for byte in std.bytes.of_str(text) {
+        if quoted {
+            if escaped { escaped = false } else if byte == '\\' { escaped = true } else if byte == '"' { quoted = false }
+            continue
+        }
+        match byte {
+            '"' => quoted = true,
+            '[' | '{' => {
+                depth += 1
+                deepest = std.num.max(deepest, depth)
+            },
+            ']' | '}' => if depth > 0 { depth -= 1 },
+            _ => (),
+        }
+    }
+    deepest
+}
+
+/// `statusAt`: what the record of the task `id` in `commit` says about its status; `.None` without a
+/// record that can be read, and for `null`.
+priv fn status_at(root: str, commit: str, id: str) -> Option<std.json.Value> needs { Programs } fails { clikit.Fault } {
+    let file = record_file(id)?
+    let .Some(text) = file_at(root, commit, file)? else { return .None }
+    let .Some(record) = stored_json(text, "$file at $commit")? else { return .None }
+    let .Some(status) = field(record, "status") else { return .None }
+    if status is .Null { .None } else { .Some(copied(status)) }
+}
+
+/// `fileAt`: the text of `path` in `commit`, or `.None` when the commit or the file is missing.
+priv fn file_at(root: str, commit: str, path: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let shown = run_git(root, ["show", "$commit:$path"], GitOptions { allowed: [SUCCESS, FATAL] })?
+    if shown.exit_code == SUCCESS { .Some(shown.stdout) } else { .None }
+}
+
+/// `hasCommit`.
+priv fn has_commit(root: str, commit: str) -> bool needs { Programs } fails { clikit.Fault } {
+    commit_of(root, commit)?.is_some()
+}
+
+/// `parentOf`: the first parent of `commit`.
+priv fn parent_of(root: str, commit: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    commit_of(root, "$commit^")?
+}
+
+/// `isAncestor`: whether `commit` is `ancestor` or grew from it.
+priv fn is_ancestor(root: str, ancestor: str, commit: str) -> bool needs { Programs } fails { clikit.Fault } {
+    run_git(root, ["merge-base", "--is-ancestor", ancestor.clone(), commit.clone()], GitOptions { allowed: [SUCCESS, GIT_NO] })?.exit_code == SUCCESS
+}
+
+/// `commonAncestor`.
+priv fn common_ancestor(root: str, left: str, right: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let found = run_git(root, ["merge-base", left.clone(), right.clone()], GitOptions { allowed: [SUCCESS, GIT_NO] })?
+    if found.exit_code == SUCCESS { .Some(js_trimmed(found.stdout)) } else { .None }
+}
+
+/// `commitsBetween`: how many commits `to` has that `from` has not.
+priv fn commits_between(root: str, from: str, to: str) -> u64 needs { Programs } fails { clikit.Fault } {
+    let counted = js_trimmed(run_git(root, ["rev-list", "--count", "$from..$to"], GitOptions {})?.stdout)
+    std.num.parse_u64(counted) catch { _ => fail plain_fault("git rev-list --count wrote \"$counted\"") }
+}
+
+/// `isShallow`.
+priv fn is_shallow(root: str) -> bool needs { Programs } fails { clikit.Fault } {
+    js_trimmed(run_git(root, ["rev-parse", "--is-shallow-repository"], GitOptions {})?.stdout) == "true"
+}
+
+priv fn commit_of(root: str, revision: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let found = run_git(root, ["rev-parse", "--verify", "--quiet", "--end-of-options", "$revision^{commit}"], GitOptions { allowed: [SUCCESS, GIT_NO] })?
+    if found.exit_code == SUCCESS { .Some(js_trimmed(found.stdout)) } else { .None }
+}

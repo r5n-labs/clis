@@ -1,0 +1,53 @@
+namespace ariadne
+
+priv const RECORDED_COPIES: u64 = 10
+priv const LIVE_COPIES: u64 = 12
+priv const COPY_DIRECTORIES: [str; 13] = ["", "", "", "src/", ".claude/", ".claude/rules/", ".codex/", "docs/", "packages/app/", ".config/mise/", ".yarn/releases/", ".env.d/", "lib/.claude/rules/deep/"]
+priv const COPY_NAMES: [str; 19] = ["CLAUDE.md", "CLAUDE.md", "AGENTS.md", "GEMINI.md", "style.md", "notes.md", ".npmrc", "package.json", "mise.local.toml", "config.toml", ".gitattributes", ".env", ".env.local", ".mcp.json", "opencode.json", "yarn.cjs", "a b.txt", "é.md", "docs"]
+/// Names that stand for one of the others where a file system knows neither case nor normal forms.
+priv const CLASHING_DIRECTORIES: [str; 5] = ["", "Src/", ".Claude/", ".CLAUDE/Rules/", "DOCS/"]
+priv const CLASHING_NAMES: [str; 8] = ["claude.md", "Agents.MD", "PACKAGE.json", "e\u{301}.md", ".MCP.json", ".npmrc.ari-withheld", ".claude", "Style.md"]
+
+priv fn thrown_copy_place(mut g: std.rand.Rng, clashing: bool) -> str {
+    if clashing && g.below(4) == 0 { return "${CLASHING_DIRECTORIES[g.below(CLASHING_DIRECTORIES.len)]}${CLASHING_NAMES[g.below(CLASHING_NAMES.len)]}" }
+    "${COPY_DIRECTORIES[g.below(COPY_DIRECTORIES.len)]}${COPY_NAMES[g.below(COPY_NAMES.len)]}"
+}
+
+/// What the file `place` may hold, for `printf %b` between single quotes.
+priv fn thrown_content(mut g: std.rand.Rng, place: str, clashing: bool) -> str {
+    let name = last_segment(place)
+    if name == "package.json" { return ["{}", "{\"packageManager\":\"a\"}", "{\"packageManager\":\"b\"}", "{\"scripts\":{\"a\":\"b\"}}", "{", "{\"volta\":{\"node\":\"1\"}}"][g.below(6)].clone() }
+    if name == ATTRIBUTES_FILE { return ["*.md filter=seal\\n", "* -filter\\n", "notes.md filter=seal\\n.mcp.json filter=seal\\n", "# none\\n"][g.below(4)].clone() }
+    let out = "${["one", "two", "PLAIN"][g.below(3)]} "
+    for _ in 0..g.below(4) {
+        let up: str = if place.contains("/") && g.below(2) == 0 { "../" } else { "" }
+        out.push("@$up${thrown_copy_place(mut g, clashing).replace(" ", "\\\\\\\\ ")}${["\\n", " ", ". ", ", "][g.below(4)]}")
+    }
+    out
+}
+
+/// A command of `COPY_TOOLS` that makes something at a random place.
+priv fn thrown_making(mut g: std.rand.Rng, clashing: bool) -> str {
+    let place = thrown_copy_place(mut g, clashing)
+    match g.below(9) {
+        0 => "l '$place' '${["../", "", "nowhere/"][g.below(3)]}${thrown_copy_place(mut g, clashing)}'",
+        1 => "x '$place' '${thrown_content(mut g, place, clashing)}'",
+        2 => "w '$place/${COPY_NAMES[g.below(COPY_NAMES.len)]}' 'below'",
+        _ => "w '$place' '${thrown_content(mut g, place, clashing)}'",
+    }
+}
+
+/// `count` repositories with random files, links and changes to them. With `clashing` some names differ in
+/// case or normal form only, which not every file system tells apart.
+priv fn thrown_copies(seed: u64, count: u64, clashing: bool) -> Vec<CopyCourse> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<CopyCourse> = []
+    for i in 0..count {
+        let before: Vec<str> = []
+        for _ in 0..3 + g.below(12) { before.push(thrown_making(mut g, clashing)) }
+        let change: Vec<str> = []
+        for _ in 0..1 + g.below(10) { change.push(if g.below(5) == 0 { "rm -rf '${thrown_copy_place(mut g, clashing)}'" } else { thrown_making(mut g, clashing) }) }
+        out.push(CopyCourse { name: "thrown-$seed-$i", before: "$SEALED${std.text.join(before, "\n")}\n", change: "${std.text.join(change, "\n")}\n" })
+    }
+    out
+}

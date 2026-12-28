@@ -1,0 +1,142 @@
+namespace ariadne
+
+priv const IMPORT_INTERRUPTED: str = "ImportInterrupted"
+
+/// What a proposal wrote, or would write.
+@derive(std.Eq, std.Show)
+priv struct AppliedImport {
+    created: Vec<ImportCreated>
+    /// The hashes of the memories that became entries, and of those that nobody wants.
+    imported: Vec<str>
+    rejected: Vec<str>
+    /// The id of the entry of the import ledger, none for a preview.
+    ledger: Option<str> = .None
+}
+
+/// A proposal in which nothing is wrong, and the files that it was checked against.
+priv struct CheckedImport {
+    proposal: ImportProposal
+    sha256: str
+    files: Vec<DecidedMemory>
+    directory: str
+}
+
+/// `applyImport`: makes the entries that the proposal in `file` asks for. It is checked before ari waits for
+/// a lock, and once more under all three.
+priv fn apply_import(context: ImportContext, file: str, from: Option<str>) -> AppliedImport needs { Guard, Store, UserPlaces } fails { clikit.Fault } {
+    let (root, local) = (context.root.clone(), context.local.clone())
+    let config = read_ari_config(root)?
+    let state = state_directory(root)?
+    let path_problem = import_path_problem(root, file)?
+    let at = iso_now()
+    let committed = committed_texts(root, exemption_revision(root)?)?
+    let _ = checked_import(context, file, config, path_problem, from, local_tier_with(local, committed, true)?)?
+    with_import_lock(local) { =>
+        with_knowledge_ids_lock(state) { =>
+            with_local_lock(local) { =>
+                let checked = checked_import(context, file, config, path_problem, from, held_local_tier(local, committed, true)?)?
+                let entries = planned_import(context, checked.proposal, date_of(at))?
+                let out = import_view(entries, checked.proposal)
+                let id = next_import_id(local, at)?
+                write_import_record(local, .Import(ImportEntry {
+                    id: id.clone(),
+                    at: at.clone(),
+                    directory: checked.directory.clone(),
+                    worktree: root.clone(),
+                    proposal: checked.sha256.clone(),
+                    reason: checked.proposal.reason.clone(),
+                    files: decided_files(checked),
+                    created: out.created.clone(),
+                }))?
+                write_imported(root, local, entries) catch { f => fail import_interruption(id, f) }
+                out.ledger = .Some(id)
+                out
+            }?
+        }?
+    }?
+}
+
+/// `previewImport`: what the proposal in `file` would do now.
+priv fn preview_import(context: ImportContext, file: str, from: Option<str>) -> AppliedImport needs { Guard, UserPlaces } fails { clikit.Fault } {
+    let config = read_ari_config(context.root)?
+    let path_problem = import_path_problem(context.root, file)?
+    let at = iso_now()
+    let committed = committed_texts(context.root, exemption_revision(context.root)?)?
+    let checked = checked_import(context, file, config, path_problem, from, local_tier_with(context.local, committed, true)?)?
+    import_view(planned_import(context, checked.proposal, date_of(at))?, checked.proposal)
+}
+
+priv fn write_imported(root: str, local: str, entries: [(KnowledgeEntry, Vec<str>)]) needs { Store } fails { clikit.Fault } {
+    for (entry, _) in entries { if is_local_id(entry.id) { write_local_entry(local, entry)? } else { write_knowledge_entry(root, entry)? } }
+}
+
+priv fn import_interruption(id: str, f: clikit.Fault) -> clikit.Fault {
+    if is_interruption(f) { return f.clone() }
+    let causes: Vec<str> = [f.message.clone()]
+    causes.append_move(f.causes.clone())
+    clikit.Fault { tag: IMPORT_INTERRUPTED, message: "Import $id stopped half way: ${f.message}", hint: "Run '$IMPORT_COMMAND --undo $id' to reverse what it wrote, then run the command again", causes }
+}
+
+/// `check` of apply.ts: the proposal in `file`, or a failure with everything that is wrong with it.
+priv fn checked_import(context: ImportContext, file: str, config: AriConfig, path_problem: Option<str>, from: Option<str>, tier: LocalTier) -> CheckedImport needs { UserPlaces } fails { clikit.Fault } {
+    let read = read_import_proposal(file, config.knowledge.max_entry_bytes)?
+    let state = read_import_state(context, locate_claude_memory(context, from)?, false)?
+    let .Some(directory) = state.location.directory else {
+        fail exit_fault("ari found no Claude Code memory directory; it looked in ${std.text.join(state.location.looked, ", ")}", "Pass --from <dir> to name the directory")
+    }
+    let problems: Vec<str> = []
+    if path_problem is .Some(problem) { problems.push(problem.clone()) }
+    problems.append_move(read.problems.clone())
+    problems.append_move(import_problems(read.proposal, ImportFacts { directory: directory.clone(), files: state.files.clone(), committed: list_knowledge(context.root)?, max_bytes: config.knowledge.max_bytes }, tier)?)
+    if !problems.is_empty() { fail exit_fault("The import proposal has ${problems.len()} problem(s):\n${listed_lines(problems)}", IMPORT_PROPOSAL_HINT) }
+    CheckedImport { proposal: read.proposal.clone(), sha256: read.sha256.clone(), files: state.files.clone(), directory: directory.clone() }
+}
+
+/// `plan` of apply.ts: the new entries with their ids, each with the memories that it comes from.
+priv fn planned_import(context: ImportContext, proposal: ImportProposal, created: str) -> Vec<(KnowledgeEntry, Vec<str>)> needs { std.sys.Fs } fails { clikit.Fault } {
+    let (committed, local) = (knowledge_ids(context.root)?, local_ids(context.local)?)
+    let out: Vec<(KnowledgeEntry, Vec<str>)> = []
+    for one in proposal.entries {
+        let from = unique_texts(one.from)
+        let sources: Vec<str> = []
+        for hash in from { sources.push(claude_source(hash)) }
+        let id = if one.local { local_id_for(one.draft.text, mut local) } else { allocate_id(one.draft, mut committed) }
+        out.push((entry_from(one.draft, id, EntryOrigin { created: created.clone(), sources }), from))
+    }
+    out
+}
+
+/// `decidedFiles`: the files that the proposal decides about.
+priv fn decided_files(checked: CheckedImport) -> Vec<ImportedFile> {
+    let imported: Set<str> = Set.new()
+    for entry in checked.proposal.entries { for hash in entry.from { imported.insert(hash.clone()) } }
+    let out: Vec<ImportedFile> = []
+    for one in checked.files {
+        let .Some(sha256) = one.file.sha256 else { continue }
+        let taken = imported.contains(sha256)
+        if taken || checked.proposal.rejected.contains(sha256) { out.push(ImportedFile { name: one.file.name.clone(), sha256: sha256.clone(), imported: taken }) }
+    }
+    out
+}
+
+/// `viewOf` of apply.ts.
+priv fn import_view(entries: [(KnowledgeEntry, Vec<str>)], proposal: ImportProposal) -> AppliedImport {
+    let imported: Vec<str> = []
+    let created: Vec<ImportCreated> = []
+    for (entry, from) in entries {
+        imported.append_move(from.clone())
+        created.push(ImportCreated { id: entry.id.clone(), tier: if is_local_id(entry.id) { .Local } else { .Committed }, kind: entry.kind, sha256: entry_hash(entry), from: from.clone() })
+    }
+    AppliedImport { created, imported: unique_sorted(imported), rejected: unique_sorted(proposal.rejected) }
+}
+
+/// `applied` as `ari memory --import --apply --json` writes it.
+priv fn applied_import_json(applied: AppliedImport) -> std.json.Value {
+    let created: Vec<std.json.Value> = []
+    for one in applied.created {
+        created.push(js_object([("from", texts_json(one.from)), ("id", clikit.str_json(one.id)), ("kind", clikit.str_json(name_of(KNOWLEDGE_KINDS, one.kind))), ("tier", clikit.str_json(name_of(IMPORT_TIERS, one.tier)))]))
+    }
+    let out: Vec<(str, std.json.Value)> = [("created", js_list(created)), ("imported", texts_json(applied.imported)), ("rejected", texts_json(applied.rejected))]
+    out.push(if applied.ledger is .Some(id) { ("ledger", clikit.str_json(id)) } else { ("dryRun", std.json.Value.Bool(true)) })
+    js_object(out)
+}

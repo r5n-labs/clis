@@ -1,0 +1,89 @@
+namespace ariadne
+
+/// Writes `text` at `path`, making its directory first.
+priv fn put(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(std.path.parent(path) ?? "/")?
+    std.sys.Fs.write(path, std.bytes.of_str(text))?
+}
+
+/// The failure `r` holds, or one tagged `OK` when it holds none.
+priv fn refused<T>(r: Result<T, clikit.Fault>) -> clikit.Fault {
+    match r {
+        .Ok(_) => clikit.fault("OK", "", ""),
+        .Err(f) => f.clone(),
+    }
+}
+
+/// The exit code of `status`, or -1 for a process a signal ended.
+priv fn exit_code(status: std.sys.Exit) -> i64 {
+    match status {
+        .Code { code } => code.to_i64(),
+        _ => -1,
+    }
+}
+
+/// Whether ari could ask for the presence of a person when it gets `args`.
+priv fn asks_a_person(args: [str]) -> bool {
+    args.any({ word => word == "approve" || word.starts_with("--presence") })
+}
+
+/// Whether `args` open the menu of ari, which leads to every command. The parser of ari itself says so, without a
+/// single command, so this holds for each spelling that it accepts and whatever commands ari has.
+priv fn opens_menu(args: [str]) -> bool {
+    let commands: Vec<clikit.CommandDoc> = []
+    match (try read_request(args, commands)) {
+        .Ok(.Menu { .. }) => true,
+        _ => false,
+    }
+}
+
+/// The path of the released program for one call with `args`. It asks the real person at this machine, so a
+/// test never starts it with words that make it ask: `.build/helper` has the stand-in for them. For the menu there
+/// is `released_menu`. Every test that starts the program asks for the path here, again for each call.
+priv fn released_program(args: [str]) -> str needs { std.sys.Env } fails { clikit.Fault } {
+    let line = std.text.join(args.to_vec(), " ")
+    if asks_a_person(args) { fail clikit.fault("Error", "A test must not start 'ari $line', which can open a real dialog", "Start it through .build/helper, which has Presence.StandIn") }
+    if opens_menu(args) { fail clikit.fault("Error", "A test must not start 'ari $line', which opens the menu and with it every command", "Ask released_menu for the program, and name the lines that the test picks") }
+    built_program()?
+}
+
+priv fn built_program() -> str needs { std.sys.Env } fails { clikit.Fault } {
+    let .Some(program) = std.sys.Env.var("ARIADNE_BIN") else { fail clikit.fault("Error", "ARIADNE_BIN is not set", "Run the tests with scripts/test.sh, and ask for the program outside the environment of the fixture") }
+    program.clone()
+}
+
+/// Lines of the menu that no test picks, next to those that ask a person: without words they lead through an
+/// installation, which can change a home.
+priv const INSTALLING_LINES: [str; 2] = ["install", "uninstall"]
+
+/// The released program for a test that opens its menu, and the only lines that this test picks there.
+priv struct ReleasedMenu {
+    program: str
+    lines: Vec<str>
+}
+
+/// `released_program` for one call that opens the menu, where the test picks `lines` and nothing else. `menu_keys`
+/// gives the keys for them.
+priv fn released_menu(lines: [str]) -> ReleasedMenu needs { std.sys.Env } fails { clikit.Fault } {
+    for line in lines {
+        let words = line.split(" ")
+        if !asks_a_person(words) && !words.any({ word => INSTALLING_LINES.any({ own => own == word }) }) { continue }
+        fail clikit.fault("Error", "A test must not pick '$line' in the menu of the released program, which can open a real dialog or change a home", "Start the command through .build/helper, which has Presence.StandIn")
+    }
+    ReleasedMenu { program: built_program()?, lines: lines.to_vec() }
+}
+
+/// What the released program prints for `args` in `cwd`, as the query `cli` of `scripts/reference-cli.ts`
+/// writes it: with `<version>` for its own version, which every release changes.
+priv fn ari_transcript(args: [str], cwd: str) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let bin = released_program(args)?
+    let cmd = std.sys.command(bin)
+    for a in args {
+        cmd.args.push(a.clone())
+    }
+    cmd.cwd = cwd.clone()
+    let ran = std.sys.Process.run_status(cmd) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not run $bin: ${kind.message()}", ""),
+    }
+    "exit ${exit_code(ran.status)}\n${ran.stdout}--- stderr\n${ran.stderr}".replace(VERSION, "<version>")
+}

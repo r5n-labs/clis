@@ -1,0 +1,221 @@
+namespace ariadne
+
+priv const OLD_ENTRY: str = "builds-use-npm"
+priv const NEW_TEXT: str = "Builds use Bun, not npm."
+priv const NO_ENTRY: str = "not a knowledge entry\n"
+priv const ENTRY_DATE: str = "2026-01-01"
+/// Puts `src/a.ts` into the index as a merge that nobody has resolved, so that git lists it twice.
+priv const UNMERGED: str = "h=$$(git hash-object -w src/a.ts); git update-index --force-remove src/a.ts; for i in 1 2; do echo \"100644 $$h $$i\tsrc/a.ts\"; done | git update-index --index-info"
+
+/// A step of the query `memory` with any arguments.
+priv fn step(name: str, args: [std.json.Value]) -> std.json.Value {
+    let out: Vec<std.json.Value> = [clikit.str_json(name)]
+    for arg in args { out.push(copied(arg)) }
+    js_list(out)
+}
+
+/// A step that writes the entry `id` as ari would.
+priv fn stored(id: str, kind: KnowledgeKind, text: str, change: KnowledgeEntry -> KnowledgeEntry) -> std.json.Value {
+    let entry = change(KnowledgeEntry { id: id.clone(), kind, created: ENTRY_DATE, text: text.clone() })
+    told(["put", ".ari/knowledge/$id.md", serialise_entry(entry)])
+}
+
+priv fn plain_entry(id: str, kind: KnowledgeKind, text: str) -> std.json.Value {
+    stored(id, kind, text) { entry => entry.clone() }
+}
+
+/// A step that writes the archived entry `id`, whose successor is `next` when that is not empty.
+priv fn old_entry(id: str, next: str, text: str) -> std.json.Value {
+    stored(id, .Fact, text) { entry => archived_entry(entry, if next.is_empty() { .None } else { .Some(next.clone()) }) }
+}
+
+priv fn draft_step(name: str, kind: str, scope: [str], text: str) -> std.json.Value {
+    step(name, [js_object([("kind", clikit.str_json(kind)), ("scope", texts_json(scope)), ("text", clikit.str_json(text))])])
+}
+
+priv fn supersede_step(id: str, members: [(str, std.json.Value)], text: str, force: bool) -> std.json.Value {
+    let input: Vec<(str, std.json.Value)> = [("text", clikit.str_json(text))]
+    for m in members { input.push((m.0.clone(), copied(m.1))) }
+    step("supersedeEntry", [clikit.str_json(id), js_object(input), .Bool(force)])
+}
+
+priv fn archive_step(id: str, successor: str, force: bool) -> std.json.Value {
+    let asked: Vec<(str, std.json.Value)> = [("force", .Bool(force))]
+    if !successor.is_empty() { asked.push(("supersededBy", clikit.str_json(successor))) }
+    step("archiveKnowledge", [clikit.str_json(id), js_object(asked)])
+}
+
+/// A step that lists or searches the entries. `members` are those of the filter.
+priv fn list_step(query: str, all: bool, members: [(str, std.json.Value)]) -> std.json.Value {
+    let filter: Vec<(str, std.json.Value)> = []
+    for (key, none) in [("kinds", js_list([])), ("paths", js_list([])), ("task", std.json.Value.Null), ("tier", std.json.Value.Null)] {
+        let own: std.json.Value = copied(none)
+        for m in members { if m.0 == key { own = copied(m.1) } }
+        filter.push((key.clone(), move own))
+    }
+    let asked = js_object([("all", .Bool(all)), ("filter", js_object(filter))])
+    if query.is_empty() { step("listEntries", [asked]) } else { step("searchKnowledge", [clikit.str_json(query), asked]) }
+}
+
+/// A step that sets `knowledge.maxBytes` and `knowledge.maxEntryBytes`.
+priv fn budget_step(most: u64, entry: u64) -> std.json.Value {
+    told(["put", ".ari/config.json", "{\"knowledge\":{\"maxBytes\":$most,\"maxEntryBytes\":$entry}}"])
+}
+
+priv fn task_record(id: str, status: str, used: str) -> str {
+    GUARDED_RECORD.replace("\"id\":\"guarded\"", "\"id\":\"$id\"").replace("\"status\":\"active\"", "\"status\":\"$status\"").replace("\"knowledgeUsed\":[]", "\"knowledgeUsed\":$used")
+}
+
+/// Steps that write the task `id`.
+priv fn task_steps(id: str, status: str, used: str) -> Vec<std.json.Value> {
+    [told(["put", ".ari/tasks/$id.md", contract_of(contract_members("Task $id", ["src/**"], "Works"), "Goal.\n")]), told(["put", ".ari/tasks/$id.json", task_record(id, status, used)])]
+}
+
+/// What the tests of TypeScript check of notes, lists, searches and archived entries.
+priv fn notes_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = [
+        draft_step("addGlobalNote", "fact", [], "Same words"), draft_step("addGlobalNote", "fact", [], "Same words"), draft_step("addGlobalNote", "decision", [], "???"), draft_step("addGlobalNote", "decision", [], "  ???\n"),
+        told(["activeSources"]), told(["put", ".git/ari/active.json", "{\"since\":\"$FIRST_TIME\",\"task\":\"greeting\"}"]), told(["activeSources"]),
+    ]
+    story.append_move(task_steps("greeting", "active", "[]"))
+    story.append_move([
+        told(["activeSources"]), told(["at", "2026-02-28T23:59:59.999Z"]), draft_step("addGlobalNote", "constraint", ["src/{a,b}/**", "docs/**"], "Profile resolution stays synchronous"), draft_step("addGlobalNote", "gotcha", ["src/[a,b].ts"], " Zażółć gęślą jaźń: \u{1F600} stays\r\nas it is \n"),
+        draft_step("addLocalNote", "fact", ["src/**"], "The staging database answers on db7.corp.internal port 6432"), draft_step("addLocalNote", "decision", [], "The staging database answers on db7.corp.internal port 6432"), draft_step("addGlobalNote", "fact", [], "Reach db7.corp.internal"),
+        draft_step("addGlobalNote", "fact", ["db7.corp.internal/**"], "Harmless"), draft_step("addGlobalNote", "fact", [], "token=$TOKEN_SAMPLE"), draft_step("addGlobalNote", "fact", ["../outside"], "short"), draft_step("addGlobalNote", "fact", ["a\tb"], "short"), draft_step("addGlobalNote", "fact", [""], "short"), draft_step("addGlobalNote", "fact", [], " \n"), draft_step("addLocalNote", "fact", ["../outside"], "short"), draft_step("addLocalNote", "fact", [], ""),
+        list_step("", false, []), list_step("", true, []), list_step("staging", false, []),
+        plain_entry("profile-rule", .Constraint, "Profile resolution stays synchronous."), plain_entry("runner-fact", .Fact, "The runners are macOS machines."), old_entry("old-fact", "", "Profiles were resolved lazily."),
+        list_step("", false, []), list_step("", true, []), list_step("profile resolution", false, []), list_step("profiles", true, []), list_step("nothing shared", false, []), list_step("???", true, []),
+        told(["showKnowledge", "profile-rule"]), told(["showKnowledge", "missing"]), told(["showKnowledge", "local:0123456789ab"]),
+    ])
+    story.append_move(task_steps("first", "done", "[\"profile-rule\",\"runner-fact\",\"profile-rule\"]"))
+    story.append_move(task_steps("second", "done", "[\"profile-rule\"]"))
+    story.append_move(task_steps("third", "ready", "[\"profile-rule\"]"))
+    story.append_move([
+        told(["showKnowledge", "profile-rule"]), told(["showKnowledge", "runner-fact"]), told(["showKnowledge", "old-fact"]),
+        archive_step("profile-rule", "", false), archive_step("runner-fact", "", false), archive_step("profile-rule", "", true), archive_step("old-fact", "", false), archive_step("missing", "", true), archive_step("local:0123456789ab", "", true), list_step("", true, []), told(["protectedBytes"]), told(["keptBytes"]),
+        told(["put", "src/a.ts", "x"]), told(["put", "docs/a b.md", "x"]), told(["put", ".gitignore", "ignored/\n"]), told(["put", "ignored/x", "x"]), told(["sh", "git add src; echo y >src/a.ts"]), told(["repositoryFiles"]),
+        told(["sh", UNMERGED]), told(["repositoryFiles"]), told(["sh", "git add src"]),
+        list_step("", false, [("paths", texts_json(["src/**"]))]), list_step("", false, [("paths", texts_json(["docs/*"]))]), list_step("", false, [("task", clikit.str_json("greeting"))]), list_step("", true, [("kinds", texts_json(["decision", "fact"]))]), list_step("same", false, [("tier", clikit.str_json("committed"))]), list_step("", false, [("tier", clikit.str_json("local"))]),
+        plain_entry("garbled", .Fact, "x"), told(["put", ".ari/knowledge/garbled.md", NO_ENTRY]), draft_step("addGlobalNote", "fact", [], "One fact here."), draft_step("addGlobalNote", "pattern", [], "One pattern here."), draft_step("addGlobalNote", "gotcha", [], "One gotcha here."), draft_step("addGlobalNote", "constraint", [], "One rule here."),
+        list_step("", false, []), told(["showKnowledge", "garbled"]), told(["remove", ".ari/knowledge/garbled.md"]),
+        budget_step(100, 10), draft_step("addGlobalNote", "fact", [], "far too long for the limit"), draft_step("addLocalNote", "fact", [], "far too long for the limit"), draft_step("addGlobalNote", "fact", [], "Zażółć gę"), draft_step("addGlobalNote", "fact", [], " ten bytes "),
+        budget_step(40, 40), draft_step("addLocalNote", "fact", [], "Another local note."), draft_step("addGlobalNote", "decision", [], "This decision has forty bytes, or fewer."), draft_step("addGlobalNote", "constraint", [], "x"), draft_step("addGlobalNote", "fact", [], "This text may stand beside the budget."), told(["remove", ".git/ari/active.json"]), draft_step("addGlobalNote", "decision", [], "y"),
+        told(["put", ".ari/config.json", "{"]), draft_step("addGlobalNote", "fact", [], "x"), draft_step("addLocalNote", "fact", [], "x"), archive_step("same-words", "", false), list_step("", false, []), told(["requireAnyEntry", "local:0123456789ab"]), told(["remove", ".ari/config.json"]), draft_step("addGlobalNote", "fact", [], "x"),
+        told(["put", ".git/ari/active.json", "{"]), told(["activeSources"]), draft_step("addGlobalNote", "fact", [], "y"), draft_step("addLocalNote", "fact", [], "y"), told(["remove", ".git/ari/active.json"]),
+    ])
+    story
+}
+
+/// What the tests of TypeScript check of an entry that is archived in favour of another one.
+priv fn successor_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = []
+    for kind in [KnowledgeKind.Gotcha, .Constraint] {
+        story.append_move([
+            plain_entry("bun-reads-the-config", kind, "Bun reads the config of its working directory."), plain_entry("bun-resolves-the-preload", .Gotcha, "Bun resolves a relative preload elsewhere."),
+            old_entry("replaced", "replacement", "Bun ignores the preload."), plain_entry("replacement", .Fact, "Bun runs the preload of the working directory."), old_entry("retired", "", "Bun has no preload."), plain_entry("claude", .Fact, "Claude reviews every change."), old_entry("gone", "", "Bun reads no config at all."),
+            old_entry("earlier", "bun-reads-the-config", "Bun reads no preload."), old_entry("loop-a", "loop-b", "One."), old_entry("loop-b", "loop-a", "Two."), old_entry("dangling", "garbled", "Three."), told(["put", ".ari/knowledge/garbled.md", NO_ENTRY]), old_entry("lost", "missing", "Four."), old_entry("itself", "itself", "Five."), old_entry("far", "earlier", "Six."),
+        ])
+        for next in ["missing", "replaced", "retired", "claude", "gemini", "garbled", "earlier", "loop-a", "dangling", "lost", "itself", "far", "bun-reads-the-config"] { story.push(archive_step("bun-reads-the-config", next, true)) }
+        for id in ["replaced", "retired", "loop-a", "dangling", "lost", "itself", "far", "replacement", "missing"] { story.push(told(["activeSuccessor", id.clone()])) }
+        story.append_move([
+            archive_step("gone", "bun-resolves-the-preload", false), archive_step("claude", "", false), archive_step("claude", "", true), archive_step("garbled", "", false), plain_entry("bun-reads-the-config", kind, "Bun reads the config of its working directory."),
+            archive_step("bun-reads-the-config", "bun-resolves-the-preload", false), archive_step("bun-reads-the-config", "bun-resolves-the-preload", true), told(["requireChangeableEntry", "claude"]), told(["requireAnyEntry", "claude"]), told(["requireChangeableEntry", "gemini"]), told(["requireChangeableEntry", "garbled"]), told(["remove", ".ari/knowledge"]),
+        ])
+    }
+    for id in ["claude", "agents", "gemini", "readme", "CLAUDE", "x", ""] { story.push(told(["isChangeable", id.clone()])) }
+    story
+}
+
+/// What the tests of TypeScript check of a note that supersedes an entry, and of its entry in the ledger.
+priv fn supersede_story() -> Vec<std.json.Value> {
+    let rule = "Releases go through the release workflow only."
+    let story: Vec<std.json.Value> = task_steps("notes", "active", "[]")
+    story.append_move([
+        told(["put", ".git/ari/active.json", "{\"since\":\"$FIRST_TIME\",\"task\":\"notes\"}"]),
+        stored(OLD_ENTRY, .Constraint, "Builds use npm.") { entry => KnowledgeEntry { id: entry.id.clone(), kind: entry.kind, created: "2025-11-01", text: entry.text.clone(), scope: ["src/**"], sources: ["earlier-task"] } },
+        supersede_step(OLD_ENTRY, [], NEW_TEXT, false), supersede_step(OLD_ENTRY, [], NEW_TEXT, true), supersede_step(OLD_ENTRY, [], "Again.", true), told(["remove", ".git/ari/active.json"]),
+        stored("old-pattern", .Gotcha, "Builds use make.") { entry => KnowledgeEntry { id: entry.id.clone(), kind: entry.kind, created: "2025-11-01", text: entry.text.clone(), scope: ["src/**"], sources: ["claude-memory:x"] } },
+        supersede_step("old-pattern", [("kind", clikit.str_json("pattern")), ("scope", texts_json(["docs/**", "src/app.txt"]))], NEW_TEXT, false), list_step("", false, []), list_step("builds npm", false, []), list_step("", true, []),
+        plain_entry("claude", .Fact, "Claude reviews the change."), plain_entry("release-rule", .Constraint, rule), plain_entry("store-decision", .Decision, "Memory stays in plain files."), told(["put", ".ari/knowledge/agents.md", "# Agents\n"]),
+    ])
+    for id in ["missing", "claude", "agents", "gemini", "release-rule", "store-decision", "local:0123456789ab", ""] { story.push(supersede_step(id, [], NEW_TEXT, false)) }
+    story.append_move([
+        told(["remove", ".ari/knowledge/agents.md"]), old_entry("first", "second", "Builds use make."), old_entry("second", "third", "Builds use npm."), plain_entry("third", .Fact, "Builds use Bun."), old_entry("lone", "", "Builds use rake."), old_entry("dangling", "garbled", "Builds use ant."),
+        supersede_step("first", [], NEW_TEXT, false), supersede_step("lone", [], NEW_TEXT, true), told(["put", ".ari/knowledge/garbled.md", NO_ENTRY]), supersede_step("dangling", [], NEW_TEXT, false), supersede_step("garbled", [], NEW_TEXT, false), supersede_step("release-rule", [], "Releases are manual.", true), told(["remove", ".ari/knowledge"]),
+        budget_step(rule.len() + 16, rule.len() + 1), plain_entry("release-rule", .Constraint, rule), plain_entry("signed-tags", .Decision, "Tags are signed."), plain_entry("release-fact", .Fact, "Releases take ten minutes."),
+        supersede_step("release-rule", [], rule.replace("only.", "alone."), true), supersede_step("release-rule", [], rule.replace("only", "ONLY"), true), supersede_step("release-fact", [("kind", clikit.str_json("constraint"))], "Releases take five minutes.", false), supersede_step("release-fact", [], "Releases take a very long time, much longer than ten minutes.", false),
+        budget_step(24, 24), supersede_step("signed-tags", [], "Every tag is signed.", true), supersede_step("signed-tags", [], "Tags carry seal.", true), supersede_step("release-rule", [], "Releases go through CI.", true),
+        told(["remove", ".ari/config.json"]), told(["remove", ".ari/knowledge"]), told(["put", ".ari/config.json", "{}"]), plain_entry(OLD_ENTRY, .Fact, "Builds use npm."), draft_step("addLocalNote", "fact", [], STAGING_NOTE), supersede_step(OLD_ENTRY, [], STAGING_NOTE, false), supersede_step(OLD_ENTRY, [], "CI uses token=$TOKEN_SAMPLE", false), supersede_step(OLD_ENTRY, [("scope", texts_json(["deploy/build-7.corp.internal/**"]))], NEW_TEXT, false), supersede_step(OLD_ENTRY, [("scope", texts_json(["../x"]))], NEW_TEXT, false), supersede_step(OLD_ENTRY, [], " ", false),
+        stored("tabbed", .Fact, "Tabs.") { entry => KnowledgeEntry { id: entry.id.clone(), kind: entry.kind, created: ENTRY_DATE, text: entry.text.clone(), scope: ["src/\tapp/**"] } }, supersede_step("tabbed", [], NEW_TEXT, false), supersede_step("tabbed", [("scope", texts_json(["src/**"]))], NEW_TEXT, false),
+        told(["put", ".ari/knowledge/crlf.md", "---\r\nkind: fact\r\ncreated: \"2026-01-01\"\r\n---\r\nBuilds use ant.\r\n"]), supersede_step("crlf", [], "Builds use ant again.", false), told(["put", ".ari/knowledge/mark.md", "\u{FEFF}---\nkind: fact\ncreated: \"2026-01-01\"\n---\nBuilds use gulp.\n"]), supersede_step("mark", [], "Builds use gulp again.", false), told(["sh", "printf -- '---\\nkind: fact\\ncreated: \"2026-01-01\"\\n---\\nBuilds \\377 grunt.\\n' >.ari/knowledge/bytes.md"]), supersede_step("bytes", [], "Builds use grunt.", false),
+        told(["at", "2026-01-04T00:00:00.000Z"]), supersede_step("third", [], "x", false), supersede_step(OLD_ENTRY, [], "The clock went back.", false), told(["at", "2026-03-01T00:00:00.000Z"]), plain_entry("same", .Fact, "Same words."), supersede_step("same", [], "Same!", false), supersede_step("same-2", [], "Same?", false),
+    ])
+    story
+}
+
+/// The work of the kind `kind` that archives `archived`, as the ledger holds it.
+priv fn work_with(kind: str, archived: std.json.Value) -> std.json.Value {
+    js_object([
+        ("archived", js_list([copied(archived)])), ("created", js_list([])), ("forced", .Bool(true)), ("kind", clikit.str_json(kind)), ("promoted", js_list([js_object([("notes", js_list([count_json(3)])), ("task", clikit.str_json("t"))])])),
+        ("proposal", texts_object([("sha256", "abc")])), ("pruned", js_list([js_object([("events", count_json(4)), ("task", clikit.str_json("t"))])])), ("reason", .Null),
+    ])
+}
+
+/// The parts of notes and of the ledger that commands come upon only with odd input.
+priv fn parts_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = []
+    for list in [
+        "", " , ,, ", "a,b", " a , b ", "src/{a,b}/**, docs/**", "src/[a,b].ts,c", "a\\,b,c", "a\\", "{a,[b,c},d],e", "{a,[b,c]},d", "a},b", "{a\\},b},c", "[{,],},x", "a,{b,c", "\\\\,a", "\\{a,b}", "\u{1F600},\\\u{1F600},x", "a\u{A0},\u{3000}b\n,\t", "((a,b),c)",
+    ] { story.push(told(["splitGlobList", list.clone()])) }
+    for at in ["2026-01-05T10:00:00.000Z", "2026-01-05", "2026", "", "\u{1F600}23456789012"] { story.push(told(["dateOf", at.clone()])) }
+    let sources = [js_list([]), texts_json(["a"])]
+    for s in sources { story.push(step("budgetFor", [count_json(1000), copied(s)])) }
+    for (kind, scope, text, limit) in [
+        (clikit.str_json("fact"), texts_json(["a"]), clikit.str_json(" x "), 1u64), (clikit.str_json("rumour"), js_list([]), clikit.str_json("x"), 9u64), (std.json.Value.Null, js_list([]), clikit.str_json("x"), 9u64), (count_json(1), js_list([]), clikit.str_json("x"), 9u64), (clikit.str_json("fact"), clikit.str_json("a"), clikit.str_json("x"), 9u64),
+        (clikit.str_json("fact"), std.json.Value.Null, clikit.str_json("x"), 9u64), (clikit.str_json("fact"), js_list([count_json(1)]), clikit.str_json("x"), 9u64), (clikit.str_json("rumour"), clikit.str_json("a"), std.json.Value.Null, 9u64), (clikit.str_json("rumour"), clikit.str_json("a"), clikit.str_json(" \t\n"), 9u64), (clikit.str_json("rumour"), clikit.str_json("a"), clikit.str_json("ąęć"), 5u64), (clikit.str_json("rumour"), texts_json(["/a"]), clikit.str_json("ąęć"), 6u64), (clikit.str_json("pattern"), texts_json(["a", "a", "b/../c"]), clikit.str_json("x"), 9u64),
+    ] { story.push(step("readDraft", [js_object([("kind", copied(kind)), ("scope", copied(scope)), ("text", copied(text))]), clikit.str_json("entries[0]"), count_json(limit)])) }
+    for (text, taken) in [("Same words", ["same-words", "same-words-3"]), ("???", ["fact", "x"]), ("One two three four five six seven eight", ["x", "y"]), ("Zażółć \u{1F600} gęślą", ["zazolc-gesla", "x"])] {
+        story.push(step("allocateId", [js_object([("kind", clikit.str_json("fact")), ("scope", js_list([])), ("text", clikit.str_json(text))]), texts_json(taken)]))
+    }
+    let origin = js_object([("created", clikit.str_json("2020-02-02")), ("sources", texts_json(["a", "b"])), ("supersedes", texts_json(["c"]))])
+    for (kind, text, most) in [("decision", "Twelve bytes", 11u64), ("decision", "Eleven byte", 23u64), ("decision", "Eleven byte", 23u64), ("constraint", "x", 12u64), ("fact", "Anything", 0u64)] {
+        let draft = js_object([("kind", clikit.str_json(kind)), ("scope", texts_json(["a/**"])), ("text", clikit.str_json(text))])
+        story.push(step("createEntry", [copied(draft), copied(origin), js_object([("hint", clikit.str_json("The hint")), ("maxBytes", count_json(most))])]))
+        story.push(step("createEntry", [draft, copied(origin), .Null]))
+    }
+    let entry_text = "---\nkind: decision\nstatus: archived\nsupersededBy: next\ncreated: \"2026-01-05\"\n---\nText.\n"
+    let creation = js_object([("notes", js_list([count_json(0), count_json(2)])), ("origin", clikit.str_json("promotion")), ("replaces", js_list([])), ("task", clikit.str_json("greeting"))])
+    let archived = js_object([("id", clikit.str_json("a")), ("original", texts_object([("content", "x"), ("encoding", "utf8"), ("sha256", sha256_hex(std.bytes.of_str("x")))])), ("reason", clikit.str_json("decay")), ("sha256", clikit.str_json("s")), ("supersededBy", .Null)])
+    let nothing = js_object([("archived", js_list([])), ("created", js_list([])), ("forced", .Bool(false)), ("kind", clikit.str_json("pass")), ("promoted", js_list([])), ("proposal", .Null), ("pruned", js_list([js_object([("events", count_json(4)), ("task", clikit.str_json("t"))])])), ("reason", clikit.str_json("why"))])
+    let created = js_object([("id", clikit.str_json("a")), ("kind", clikit.str_json("fact")), ("notes", js_list([])), ("origin", clikit.str_json("promotion")), ("replaces", js_list([])), ("sha256", clikit.str_json("s")), ("task", .Null)])
+    let promoted = js_object([("notes", js_list([count_json(3)])), ("task", clikit.str_json("t"))])
+    for (part, item) in [("archived", copied(archived)), ("created", created), ("promoted", promoted)] {
+        let work: Vec<(str, std.json.Value)> = [("kind", clikit.str_json("apply"))]
+        for one in ["archived", "created", "promoted"] { work.push((one.clone(), if one == part { js_list([copied(item)]) } else { js_list([]) })) }
+        story.push(step("carryOutLogged", [js_object(work), clikit.str_json("It broke")]))
+    }
+    story.push(step("carryOutCauses", [copied(nothing), clikit.str_json("It broke"), clikit.str_json("The disk is full")]))
+    story.append_move([
+        step("plannedCreations", [clikit.str_json("a"), clikit.str_json(entry_text), creation]), told(["retire", "a", entry_text.clone(), "budget"]), plain_entry("a", .Fact, "Text."), told(["retire", "a", entry_text.clone(), "budget"]), told(["put", ".ari/knowledge/claude.md", "x"]), told(["retire", "claude", entry_text.clone(), "decay"]),
+        step("writeLedger", [clikit.str_json(FIRST_TIME), work_with("pass", archived)]), told(["sh", "ls -ld .git/ari/sleep | cut -c1-10 >.ari/knowledge/mode.txt"]), step("writeLedger", [clikit.str_json(FIRST_TIME), work_with("apply", archived)]), step("writeLedger", [clikit.str_json("2025-01-05T10:00:00.000Z"), copied(nothing)]), step("writeLedger", [clikit.str_json("2027-01-05T10:00:00.000Z"), copied(nothing)]),
+        step("carryOutLogged", [copied(nothing), .Null]), step("carryOutLogged", [copied(nothing), clikit.str_json("It broke")]), step("carryOutLogged", [work_with("apply", archived), clikit.str_json("It broke")]), step("carryOutLogged", [work_with("apply", archived), .Null]),
+        told(["put", ".git/ari/sleep/20260105T100000000Z-3.json", "x"]), step("writeLedger", [clikit.str_json(FIRST_TIME), copied(nothing)]), told(["put", ".git/ari/sleep/notes.txt", "x"]), told(["put", ".git/ari/sleep/x.json", "x"]), told(["pruneLedger", "20260105T100000000Z"]),
+        told(["sh", "for i in $$(seq 1 199); do echo x >.git/ari/sleep/20200101T000000000Z-$$i.json; done"]), told(["pruneLedger", "20200101T000000000Z-2"]), told(["pruneLedger", "20200101T000000000Z-2"]), 
+        told(["sh", "mkdir .git/ari/sleep/20190101T000000000Z.json; mkdir -p .git/ari/sleep/20190102T000000000Z.json/x"]), told(["pruneLedger", "20200101T000000000Z-2"]), plain_entry("pruned", .Fact, "Pruned."), supersede_step("pruned", [], "Kept.", false), told(["remove", ".git/ari/sleep"]), told(["pruneLedger", "x"]), told(["put", ".git/ari/sleep", "x"]), told(["pruneLedger", "x"]), step("writeLedger", [clikit.str_json(FIRST_TIME), copied(nothing)]), draft_step("addGlobalNote", "fact", [], "Old."), supersede_step("old", [], "New.", false),
+    ])
+    story
+}
+
+test "memory: notes, lists, archives and superseded entries are those of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("memory")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-memory")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_memory(mut r, "notes", dir, notes_story(), true)?
+        assert_same_memory(mut r, "successors", dir, successor_story(), true)?
+        assert_same_memory(mut r, "superseded", dir, supersede_story(), true)?
+        assert_same_memory(mut r, "parts", dir, parts_story(), true)?
+        close_recording(r)?
+    }
+}

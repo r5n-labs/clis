@@ -1,0 +1,260 @@
+namespace ariadne
+
+priv const KNOWLEDGE_ARCHIVED: str = "KnowledgeArchived"
+priv const INSTRUCTION_NAMED: str = "KnowledgeInstructionName"
+priv const EVERY_ENTRY_HINT: str = "Run 'ari memory --all' to see every entry"
+priv const SCORE_FACTOR: f64 = 10_000.0
+
+/// Which entries a list or a search holds.
+@derive(std.Eq, std.Show)
+priv struct ListOptions {
+    /// Also those that are archived.
+    all: bool = false
+    filter: EntryFilter = EntryFilter {}
+    /// The files of the repository, when `needs_files(filter)`.
+    files: Vec<str> = []
+}
+
+/// An entry and how well it answers a search, with four decimals.
+@derive(std.Eq, std.Show)
+priv struct KnowledgeMatch {
+    entry: KnowledgeEntry
+    score: f64
+}
+
+/// An entry and how many finished tasks used it.
+@derive(std.Eq, std.Show)
+priv struct KnowledgeView {
+    entry: KnowledgeEntry
+    uses: u64
+}
+
+@derive(std.Eq, std.Show)
+priv struct ArchiveOptions {
+    force: bool = false
+    superseded_by: Option<str> = .None
+}
+
+/// `createEntry`: writes a new entry for `draft` when `guard` lets its texts into a commit and, for a
+/// constraint or a decision, `budget` has room for it.
+priv fn create_entry(root: str, state: str, draft: EntryDraft, origin: EntryOrigin, guard: EntryGuard, budget: Option<KnowledgeBudget>) -> KnowledgeEntry needs { Guard, Store } fails { clikit.Fault } {
+    with_knowledge_ids_lock(state) { =>
+        with_guard(guard) { =>
+            require_protected_room(root, draft, budget, [])?
+            write_under_free_id(root, draft, origin)?
+        }?
+    }?
+}
+
+/// Writes the entry under the first id that no file has, also when another program takes one meanwhile.
+priv fn write_under_free_id(root: str, draft: EntryDraft, origin: EntryOrigin) -> KnowledgeEntry needs { Store } fails { clikit.Fault } {
+    let taken = knowledge_ids(root)?
+    loop {
+        let entry = entry_from(draft, allocate_id(draft, mut taken), origin)
+        match (try write_knowledge_entry(root, entry)) {
+            .Ok(_) => return entry,
+            .Err(f) => if !knowledge_ids(root)?.contains(entry.id) { fail f },
+        }
+    }
+}
+
+/// `addGlobalNote`: adds `input` to the knowledge of the repository.
+priv fn add_global_note(root: str, input: EntryDraft) -> KnowledgeEntry needs { Guard, Store } fails { clikit.Fault } {
+    let _ = read_ari_config(root)?
+    let state = state_directory(root)?
+    let guard = entry_guard(root, entry_texts(input.text, input.scope, "The entry", "The scope"), .None)?
+    let sources = active_sources(root, state)?
+    let config = read_ari_config(root)?
+    let draft = note_draft(config, input)?
+    let budget = budget_for(config.knowledge.max_bytes, sources)
+    create_entry(root, state, draft, EntryOrigin { created: date_of(iso_now()), sources }, guard, .Some(budget))?
+}
+
+/// `addLocalNote`: adds `input` to the local entries of the clone.
+priv fn add_local_note(root: str, input: EntryDraft) -> KnowledgeEntry needs { Store } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let state = state_directory(root)?
+    let local = local_directory(root)?
+    let draft = note_draft(config, input)?
+    let origin = EntryOrigin { created: date_of(iso_now()), sources: active_sources(root, state)? }
+    with_local_lock(local) { =>
+        let entries = list_local_knowledge(local)?
+        require_local_budget(entries, [draft.text.clone()], config.knowledge.max_bytes)?
+        let taken: Vec<str> = []
+        for entry in entries { taken.push(entry.id.clone()) }
+        let entry = entry_from(draft, local_id_for(draft.text, mut taken), origin)
+        write_local_entry(local, entry)?
+        entry
+    }?
+}
+
+/// `activeSources`: the active task as the source of an entry, or nothing when no task is active.
+priv fn active_sources(root: str, state: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(active) = read_active(state)? else { return [] }
+    if task_ids(root)?.contains(active.task) { [active.task.clone()] } else { [] }
+}
+
+/// `repositoryFiles`: the files that git tracks or would add, without those of ari.
+priv fn repository_files(root: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let listed = run_git(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], GitOptions {})?
+    outside_ari(unique_texts(split_nul(listed.stdout)))
+}
+
+/// `listEntries`: the entries of the repository, then the local ones.
+priv fn list_entries(root: str, local: str, options: ListOptions) -> Vec<KnowledgeEntry> needs { std.sys.Fs } fails { clikit.Fault } {
+    let _ = read_ari_config(root)?
+    let entries = list_knowledge(root)?
+    entries.append_move(list_local_knowledge(local)?)
+    if !options.all { entries.retain { entry => entry.status is .Active } }
+    filter_entries(entries, options.filter, options.files)
+}
+
+/// `searchKnowledge`: the entries that share a word with `query`, the best first.
+priv fn search_knowledge(root: str, local: str, query: str, options: ListOptions) -> Vec<KnowledgeMatch> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Vec<KnowledgeMatch> = []
+    for one in scored_entries(query, list_entries(root, local, options)?) {
+        if one.score > 0.0 { out.push(KnowledgeMatch { entry: one.entry.clone(), score: js_round(one.score * SCORE_FACTOR) / SCORE_FACTOR }) }
+    }
+    out
+}
+
+/// `entries` from the best to the worst answer to `query`.
+priv fn scored_entries(query: str, entries: [KnowledgeEntry]) -> Vec<KnowledgeMatch> {
+    let documents: Vec<RankDocument> = []
+    let places: Map<str, u64> = Map.new()
+    for i in 0..entries.len {
+        documents.push(RankDocument { id: entries[i].id.clone(), text: entries[i].text.clone() })
+        places.insert(entries[i].id.clone(), i)
+    }
+    let out: Vec<KnowledgeMatch> = []
+    for ranked in rank_bm25(query, documents) {
+        if places.get_cloned(ranked.id) is .Some(at) { out.push(KnowledgeMatch { entry: entries[at].clone(), score: ranked.score }) }
+    }
+    out
+}
+
+/// `showKnowledge`: the entry `id`, and how many of `tasks` used it.
+priv fn show_knowledge(root: str, local: str, id: str, tasks: [Task]) -> KnowledgeView needs { std.sys.Fs } fails { clikit.Fault } {
+    let entry = require_any_entry(root, local, id)?
+    let uses: u64 = 0
+    for task in tasks {
+        if !(task.record.status is .Done) { continue }
+        for used in task.record.knowledge_used { if used == id { uses += 1 } }
+    }
+    KnowledgeView { entry, uses }
+}
+
+/// `archiveKnowledge`: archives the entry `id`.
+priv fn archive_knowledge(root: str, local: str, id: str, options: ArchiveOptions) -> KnowledgeEntry needs { Store } fails { clikit.Fault } {
+    if is_local_id(id) {
+        return with_local_lock(local) { =>
+            let result = archived_on_purpose(require_any_entry(root, local, id)?, ArchiveOptions { force: options.force })?
+            rewrite_local_entry(local, result)?
+            result
+        }?
+    }
+    let _ = read_ari_config(root)?
+    with_sleep_lock(state_directory(root)?) { =>
+        let result = archived_on_purpose(require_entry(root, id)?, options)?
+        if result.superseded_by is .Some(successor) { require_successor(root, successor, id)? }
+        rewrite_entry(root, result)?
+        result
+    }?
+}
+
+/// `archivedEntry`: `entry` archived, unless it is already or needs `force`.
+priv fn archived_on_purpose(entry: KnowledgeEntry, options: ArchiveOptions) -> KnowledgeEntry fails { clikit.Fault } {
+    let id = entry.id
+    if entry.status is .Archived {
+        let message = "Knowledge entry \"$id\" is already archived"
+        if options.superseded_by.is_some() { fail clikit.fault(KNOWLEDGE_ARCHIVED, message, "Run 'ari memory $id --unarchive' first, then archive it with --superseded-by") }
+        fail exit_fault(message, "Run 'ari memory' to see the active entries")
+    }
+    if is_protected(entry.kind) && !options.force {
+        let kind = name_of(KNOWLEDGE_KINDS, entry.kind)
+        let link = if options.superseded_by is .Some(successor) { " --superseded-by $successor" } else { "" }
+        fail exit_fault("Knowledge entry \"$id\" is a $kind; $kind entries are archived only on purpose", "Run 'ari memory $id --archive --force$link' if it no longer holds")
+    }
+    archived_entry(entry, options.superseded_by)
+}
+
+/// Refuses `id` as the successor of `replaced` when it does not hold itself.
+priv fn require_successor(root: str, id: str, replaced: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let successor = require_changeable_entry(root, id)?
+    if successor.status is .Active { return }
+    let reached = active_successor(root, successor)?
+    let hint = if reached is .Some(holds) && holds != replaced {
+        "It is superseded by \"$holds\"; pass --superseded-by $holds to link the entry that holds now"
+    } else { "Run 'ari memory $id --unarchive' first, or archive \"$replaced\" without --superseded-by" }
+    fail clikit.fault(KNOWLEDGE_ARCHIVED, "Knowledge entry \"$id\" is archived, so it cannot supersede \"$replaced\"", hint)
+}
+
+/// `activeSuccessor`: the active entry that the successors of `entry` lead to.
+priv fn active_successor(root: str, entry: KnowledgeEntry) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let ids = knowledge_ids(root)?
+    let seen: Set<str> = Set.new()
+    seen.insert(entry.id.clone())
+    let next = entry.superseded_by.clone()
+    while next is .Some(id) {
+        if !ids.contains(id) || !seen.insert(id.clone()) { return .None }
+        let .Some(successor) = readable_entry(root, id)? else { return .None }
+        if successor.status is .Active { return .Some(successor.id.clone()) }
+        next = successor.superseded_by.clone()
+    }
+    .None
+}
+
+/// The entry `id`, or nothing when its file cannot be read or holds something else.
+priv fn readable_entry(root: str, id: str) -> Option<KnowledgeEntry> needs { std.sys.Fs } fails { clikit.Fault } {
+    match (try stored_entry(root, id)) {
+        .Ok(entry) => .Some(entry),
+        .Err(f) => if is_interruption(f) { fail f } else { .None },
+    }
+}
+
+/// `requireAnyEntry`: the entry `id`, of the repository or of this clone.
+priv fn require_any_entry(root: str, local: str, id: str) -> KnowledgeEntry needs { std.sys.Fs } fails { clikit.Fault } {
+    if !is_local_id(id) { return require_entry(root, id)? }
+    let _ = read_ari_config(root)?
+    if read_local_entry(local, id)? is .Some(entry) { entry } else { fail unknown_entry(id) }
+}
+
+/// `requireEntry`: the entry `id` of the repository.
+priv fn require_entry(root: str, id: str) -> KnowledgeEntry needs { std.sys.Fs } fails { clikit.Fault } {
+    require_listed(root, id)?
+    stored_entry(root, id)?
+}
+
+/// `requireChangeableEntry`: the same for an entry that ari is about to change or to link.
+priv fn require_changeable_entry(root: str, id: str) -> KnowledgeEntry needs { std.sys.Fs } fails { clikit.Fault } {
+    require_listed(root, id)?
+    require_changeable(id)?
+    stored_entry(root, id)?
+}
+
+priv fn require_listed(root: str, id: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let _ = read_ari_config(root)?
+    if !knowledge_ids(root)?.contains(id) { fail unknown_entry(id) }
+}
+
+priv fn unknown_entry(id: str) -> clikit.Fault {
+    exit_fault("Knowledge entry \"$id\" does not exist", EVERY_ENTRY_HINT)
+}
+
+priv fn stored_entry(root: str, id: str) -> KnowledgeEntry needs { std.sys.Fs } fails { clikit.Fault } {
+    parse_entry(id, read_file(knowledge_path(root, id))?)?
+}
+
+/// `requireChangeable`: refuses to change the entry `id` when agents load its file as instructions.
+priv fn require_changeable(id: str) fails { clikit.Fault } {
+    if is_changeable(id) { return }
+    let file = entry_file(id)
+    let message = "Knowledge entry \"$id\" lives in $file, a name that agent CLIs load as instructions, so ari leaves the file as it is"
+    fail clikit.fault(INSTRUCTION_NAMED, message, "Rename it to change it: 'git mv $file $KNOWLEDGE_PREFIX<new-id>.md', outside a task or in one whose scope lists $file")
+}
+
+/// `rewriteEntry`: writes `entry` over the file that it has.
+priv fn rewrite_entry(root: str, entry: KnowledgeEntry) needs { Store } fails { clikit.Fault } {
+    require_changeable(entry.id)?
+    write_atomically(knowledge_path(root, entry.id), std.bytes.of_str(serialise_entry(entry)))?
+}

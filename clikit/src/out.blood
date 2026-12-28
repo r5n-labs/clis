@@ -66,10 +66,23 @@ pub fn fault_json(f: Fault) -> std.json.Value {
     doc.finish()
 }
 
-/// Writes `f` for people on stderr: its message, its hint and each cause.
-pub fn write_fault(f: Fault) needs { std.sys.Stdio } {
-    write_stderr("error: ${f.message}")
-    if !f.hint.is_empty() { write_stderr("hint: ${f.hint}") }
+/// Whether a person reads `fd` on a terminal that shows colours.
+pub fn shows_colours(fd: i32) -> bool needs { std.sys.Stdio, std.sys.Env } {
+    std.sys.Stdio.is_tty(fd) && allows_colours()
+}
+
+/// Whether the environment leaves colours on.
+priv fn allows_colours() -> bool needs { std.sys.Env } {
+    let refused: str = std.sys.Env.var("NO_COLOR") ?? ""
+    refused.is_empty() && std.sys.Env.var("TERM") != .Some("dumb")
+}
+
+/// Writes `f` for people on stderr: its message, its hint and each cause. A terminal shows `error:` in
+/// red and the hint dimmed, unless `json` says that a program reads the answer.
+pub fn write_fault(f: Fault, json: bool) needs { std.sys.Stdio, std.sys.Env } {
+    let coloured = !json && shows_colours(STDERR)
+    write_stderr("${if coloured { "\u{1b}[31merror:\u{1b}[0m" } else { "error:" }} ${f.message}")
+    if !f.hint.is_empty() { write_stderr(if coloured { "\u{1b}[2mhint: ${f.hint}\u{1b}[0m" } else { "hint: ${f.hint}" }) }
     for cause in f.causes {
         write_stderr("caused by: $cause")
     }
@@ -77,10 +90,10 @@ pub fn write_fault(f: Fault) needs { std.sys.Stdio } {
 
 /// Writes `f` for people on stderr and, in JSON mode, its document on stdout unless the command
 /// already wrote one; returns its code. A `quiet` one is not written at all.
-pub fn report_fault(f: Fault, json: bool) -> u8 needs { std.sys.Stdio } {
+pub fn report_fault(f: Fault, json: bool) -> u8 needs { std.sys.Stdio, std.sys.Env } {
     if f.quiet { return f.code }
     if json && !f.reported { let _ = write_stdout(pretty(fault_json(f))) }
-    write_fault(f)
+    write_fault(f, json)
     f.code
 }
 

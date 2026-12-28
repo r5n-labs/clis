@@ -1,0 +1,70 @@
+=== path that an older task covers too
+path-that-an-older-task-covers-too base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+path-that-an-older-task-covers-too base main: {"failed":[],"mode":"base","ref":"main"}
+path-that-an-older-task-covers-too base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+path-that-an-older-task-covers-too base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+path-that-an-older-task-covers-too base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+path-that-an-older-task-covers-too base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+path-that-an-older-task-covers-too base 59d6430ec62d task: {"status":"active","task":"two","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+path-that-an-older-task-covers-too all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+path-that-an-older-task-covers-too all: {"failed":[],"mode":"all","ref":null}
+path-that-an-older-task-covers-too all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+path-that-an-older-task-covers-too local: {"failed":[],"mode":"local","ref":null}
+path-that-an-older-task-covers-too local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+=== ready task that claims a base
+ready-task-that-claims-a-base base main: {"failed":[],"mode":"base","ref":"main"}
+ready-task-that-claims-a-base base main task: {"status":"ready","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+ready-task-that-claims-a-base base main uncovered: {"commit":"cddf32307c77","path":"src/evil.txt"}
+ready-task-that-claims-a-base base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+ready-task-that-claims-a-base base 59d6430ec62d task: {"status":"ready","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+ready-task-that-claims-a-base base 59d6430ec62d uncovered: {"commit":"cddf32307c77","path":"src/evil.txt"}
+ready-task-that-claims-a-base all: {"failed":[],"mode":"all","ref":null}
+ready-task-that-claims-a-base local: {"failed":[],"mode":"local","ref":null}
+ready-task-that-claims-a-base local task: {"status":"ready","task":"one","attested":[],"gates":[],"ok":true,"problems":[],"stage":null}
+ready-task-that-claims-a-base local uncovered: {"commit":"cddf32307c77","path":"src/evil.txt"}
+=== started on a side branch too
+started-on-a-side-branch-too base main told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+started-on-a-side-branch-too base main told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+started-on-a-side-branch-too base main: {"failed":[],"mode":"base","ref":"main"}
+started-on-a-side-branch-too base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+started-on-a-side-branch-too base main task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+started-on-a-side-branch-too base main uncovered: {"commit":"92c8f6cd153e","path":"src/early.txt"}
+started-on-a-side-branch-too base 59d6430ec62d told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+started-on-a-side-branch-too base 59d6430ec62d told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+started-on-a-side-branch-too base 59d6430ec62d: {"failed":[],"mode":"base","ref":"59d6430ec62d"}
+started-on-a-side-branch-too base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+started-on-a-side-branch-too base 59d6430ec62d task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+started-on-a-side-branch-too base 59d6430ec62d uncovered: {"commit":"92c8f6cd153e","path":"src/early.txt"}
+started-on-a-side-branch-too all told: "two checks: works started (timeout 300 s): test -f docs/done.md"
+started-on-a-side-branch-too all told: "one checks: works started (timeout 300 s): test -f src/done.txt"
+started-on-a-side-branch-too all: {"failed":[],"mode":"all","ref":null}
+started-on-a-side-branch-too all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+started-on-a-side-branch-too all task: {"status":"done","task":"two","attested":[],"gates":[{"current":true,"details":[],"gate":"checks","ok":true,"recorded":true},{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+started-on-a-side-branch-too local: {"failed":[],"mode":"local","ref":null}
+started-on-a-side-branch-too local task: {"status":"done","task":"one","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+started-on-a-side-branch-too local task: {"status":"done","task":"two","attested":[{"gate":"checks","reason":"not re-run before the push; ari verify --base <ref> re-runs it","stage":"implement"}],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":true,"problems":[],"stage":"implement"}
+started-on-a-side-branch-too local uncovered: {"commit":"92c8f6cd153e","path":"src/early.txt"}
+=== made again and finished in one commit
+made-again-and-finished-in-one-commit base main: {"failed":["one"],"mode":"base","ref":"main"}
+made-again-and-finished-in-one-commit base main task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record rewrote history that e4563371a627 already held","the record changed base after e4563371a627 without an accepted change","the record changed contractHash after e4563371a627 without an accepted change","the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'","the checks evidence of stage \"implement\" ran works (\"test -d src\", expect pass), but the contract asks for works (\"test -f src/done.txt\", expect pass)","task one was done at e4563371a627 but is replaced now; a done task is final"],"stage":"implement"}
+made-again-and-finished-in-one-commit base 59d6430ec62d: {"failed":["one"],"mode":"base","ref":"59d6430ec62d"}
+made-again-and-finished-in-one-commit base 59d6430ec62d task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["task one was done at e4563371a627 but is replaced now; a done task is final"],"stage":"implement"}
+made-again-and-finished-in-one-commit base 59d6430ec62d uncovered: {"commit":"e4563371a627","path":"src/done.txt"}
+made-again-and-finished-in-one-commit all: {"failed":["one"],"mode":"all","ref":null}
+made-again-and-finished-in-one-commit all task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["task one was done at e4563371a627 but is replaced now; a done task is final"],"stage":"implement"}
+made-again-and-finished-in-one-commit local: {"failed":["one"],"mode":"local","ref":null}
+made-again-and-finished-in-one-commit local task: {"status":"done","task":"one","attested":[],"gates":[{"current":true,"details":[],"gate":"scope","ok":true,"recorded":true},{"current":true,"details":[],"gate":"locked","ok":true,"recorded":true}],"ok":false,"problems":["the record rewrote history that e4563371a627 already held","the record changed base after e4563371a627 without an accepted change","the record changed contractHash after e4563371a627 without an accepted change","the contract changed after the start or the last accepted change froze it; a done contract changes only when a person accepts a change of its checks, invariants or criteria with 'ari approve <id> --contract --reason <text>'","the checks evidence of stage \"implement\" ran works (\"test -d src\", expect pass), but the contract asks for works (\"test -f src/done.txt\", expect pass)","task one was done at e4563371a627 but is replaced now; a done task is final"],"stage":"implement"}
+=== design in a directory of the task
+design-in-a-directory-of-the-task base main: {"failed":["one"],"mode":"base","ref":"main"}
+design-in-a-directory-of-the-task base main task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: .ari/designs/two/plan.txt"],"stage":null}
+design-in-a-directory-of-the-task base main configuration: {"details":[],"path":".ari/packs/written.yaml"}
+design-in-a-directory-of-the-task base main uncovered: {"commit":"9d5eb1bbbd26","path":".ari/designs/two/plan.txt"}
+design-in-a-directory-of-the-task base 59d6430ec62d: {"failed":["one"],"mode":"base","ref":"59d6430ec62d"}
+design-in-a-directory-of-the-task base 59d6430ec62d task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: .ari/designs/two/plan.txt"],"stage":null}
+design-in-a-directory-of-the-task base 59d6430ec62d configuration: {"details":[],"path":".ari/packs/written.yaml"}
+design-in-a-directory-of-the-task base 59d6430ec62d uncovered: {"commit":"9d5eb1bbbd26","path":".ari/designs/two/plan.txt"}
+design-in-a-directory-of-the-task all: {"failed":[],"mode":"all","ref":null}
+design-in-a-directory-of-the-task local: {"failed":["one"],"mode":"local","ref":null}
+design-in-a-directory-of-the-task local task: {"status":"active","task":"one","attested":[],"gates":[],"ok":false,"problems":["outside the scope: .ari/designs/two/plan.txt"],"stage":null}
+design-in-a-directory-of-the-task local configuration: {"details":[],"path":".ari/packs/written.yaml"}
+design-in-a-directory-of-the-task local uncovered: {"commit":"9d5eb1bbbd26","path":".ari/designs/two/plan.txt"}

@@ -1,0 +1,254 @@
+namespace ariadne
+
+/// What the commands of a story need, on a terminal that only a scripted person uses.
+priv bundle Seated = { Guard, Store, UserPlaces, clikit.Console, std.os.Libc }
+
+priv const COMMAND_PLACES: [str; 9] = [".ari/designs", ".ari/knowledge", ".ari/tasks", "docs", ".git/ari/journal", ".git/ari/local", ".git/ari/locks", ".git/ari/sleep", ".git/ari/snapshots"]
+priv const JSON_FLAG: str = "--json"
+
+/// The options of `words` as the program reads them for `doc`, and the operands.
+priv fn command_words(doc: clikit.CommandDoc, words: [str]) -> (std.json.Value, Vec<str>) fails { clikit.Fault } {
+    let call = command_call(doc, words, words.any({ word => word == JSON_FLAG }))?
+    (copied(call.options), call.operands.clone())
+}
+
+/// What a caller sees of the command line `args[1..]` in the working tree that `args[0]` names: the exit
+/// code, stdout and stderr, or the failure that JSON mode writes.
+priv fn ari_answer(root: str, args: [std.json.Value]) -> std.json.Value needs { Seated } fails { clikit.Fault } {
+    let words: Vec<str> = []
+    for i in 1..args.len { words.push(args[i].as_str() ?? "") }
+    let json = words.contains(JSON_FLAG)
+    let is_terminal = args[0].get_view("tty") is .Some(.Bool(true))
+    let owners: Map<str, u32> = Map.new()
+    provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet, Presence.StandIn } {
+        let ran = if is_terminal { provide { ScriptedSeat([], root, SEAT_COLUMNS) } { try run_words(words) } } else { provide { JsonConsole } { try run_words(words) } }
+        let seen = clikit.captured(0)
+        match ran {
+            .Ok(outcome) => {
+                let out = if json { clikit.pretty(outcome.doc) } else if outcome.raw { outcome.text.clone() } else { "${outcome.text}\n" }
+                js_object([("code", count_json(outcome.code.to_u64())), ("err", clikit.str_json(seen.err)), ("out", clikit.str_json("${seen.out}$out"))])
+            },
+            .Err(f) => {
+                if f.tag == ERROR_TAG && f.message.starts_with("No ") { fail f.clone() }
+                let code = ("code", count_json(f.code.to_u64()))
+                if !json { return js_object([code, ("out", clikit.str_json(seen.out))]) }
+                let failure = js_object([("_tag", clikit.str_json(f.tag)), ("message", clikit.str_json(f.message)), ("hint", clikit.str_json(f.hint)), ("exitCode", count_json(f.code.to_u64())), ("causes", texts_json(f.causes))])
+                js_object([code, ("failure", failure)])
+            },
+        }
+    }
+}
+
+/// What a person sees who opens the browser in the working tree that `args[0]` names and answers with `args[1]`.
+priv fn browse_answer(root: str, args: [std.json.Value]) -> std.json.Value needs { Seated } {
+    let script: Vec<str> = []
+    for answer in items_of(args[1]) { script.push(compact_json(answer)) }
+    let owners: Map<str, u32> = Map.new()
+    provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet, Presence.StandIn } {
+        provide { ScriptedSeat(script, root, SEAT_COLUMNS) } {
+            let ran = try run_words(["memory", "--browse"])
+            let seen: Vec<std.json.Value> = []
+            for line in SeatControl.lines() { seen.push(parse_js(line) ?? .Null) }
+            let (code, out): (u8, str) = match ran { .Ok(outcome) => (outcome.code, outcome.text.clone()), .Err(f) => (f.code, "") }
+            js_object([("code", count_json(code.to_u64())), ("out", clikit.str_json("${clikit.captured(0).out}$out")), ("seen", js_list(seen))])
+        }
+    }
+}
+
+/// What Blood gives for the step `name` of the query `memory-commands`: the command line `ari`, the browser, or a step
+/// of the query `import`.
+priv fn command_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Seated } fails { clikit.Fault } {
+    if name == "doctor" { return .Some(doctor_act(root, args)?) }
+    if !["ari", "browse", "grantTrust", "trustState"].any({ own => own == name }) { return import_act(root, name, args)? }
+    let home = dir_name(root)
+    let more: Vec<(str, str)> = []
+    if args.len > 0 && args[0].get_view("env") is .Some(env) { for key in object_keys(env) { more.push((key.clone(), member_text(env, key))) } }
+    let fixed = fixture_env(home, more) catch { e => fail plain_fault("The command line has no environment") }
+    provide { std.sys.Env.Fixed(fixed) } {
+        if (try require_own_home(home)) is .Err(_) { fail plain_fault(HOME_REFUSAL) }
+        .Some(match name {
+            "browse" => browse_answer(root, args),
+            "grantTrust" => clikit.str_json(name_of(TRUST_STATES, grant_trust(root, read_ari_config(root)?, trust_now(root)?)?.state)),
+            "trustState" => clikit.str_json(name_of(TRUST_STATES, trust_now(root)?.state)),
+            _ => ari_answer(root, args)?,
+        })
+    }
+}
+
+/// Runs `steps` in the project `root` before a test that looks at something else, and says why one of them failed.
+priv fn prepared(root: str, steps: [std.json.Value]) needs { Seated } fails { clikit.Fault } {
+    for step in steps {
+        let words = items_of(step)
+        let done = try command_act(root, words[0].as_str() ?? "", words[1..].to_vec())
+        if done is .Err(f) {
+            std.sys.Stdio.eprintln("${compact_json(step)} failed: ${f.message}")
+            fail f.clone()
+        }
+    }
+}
+
+/// A step that runs the command line `words`.
+priv fn ran(words: [str]) -> std.json.Value {
+    ran_with([], words)
+}
+
+/// The same with the variables `env` in the environment.
+priv fn ran_with(env: [(str, str)], words: [str]) -> std.json.Value {
+    let args: Vec<std.json.Value> = [if env.len == 0 { js_object([]) } else { js_object([("env", texts_object(env))]) }]
+    for word in words { args.push(clikit.str_json(word)) }
+    step("ari", args)
+}
+
+/// The command line that does what the step `asked` does with a service, or `asked` itself when there is none.
+priv fn as_command(asked: std.json.Value, json: bool) -> std.json.Value {
+    let whole = items_of(asked)
+    let (name, args) = (whole[0].as_str() ?? "", whole[1..].to_vec())
+    let (a, b) = (text_at(args, 0), text_at(args, 1))
+    let line: Vec<str> = match name {
+        "addGlobalNote" => note_words("--global", args[0], []),
+        "addLocalNote" => note_words("--local", args[0], []),
+        "supersedeEntry" => {
+            let more: Vec<str> = ["--supersedes", a]
+            if args[2].as_bool() == .Some(true) { more.push("--force") }
+            note_words("--global", args[1], more)
+        },
+        "archiveKnowledge" => {
+            let words: Vec<str> = ["memory", a, "--archive"]
+            if args[1].get_view("force") is .Some(.Bool(true)) { words.push("--force") }
+            if member_or_none(args[1], "supersededBy") is .Some(next) { words.append_move(["--superseded-by", next]) }
+            words
+        },
+        "listEntries" => filter_words(["memory"], args[0]),
+        "searchKnowledge" => filter_words(["memory", "--search", a], args[1]),
+        "showKnowledge" => ["memory", a],
+        "notesListing" => ["memory", "--notes"],
+        "notesDocument" => ["memory", "--notes", a],
+        "restoreKnowledge" => ["memory", "--unarchive", a],
+        "sleep" => ["memory", "--sleep"],
+        "previewSleep" => ["memory", "--sleep", "--dry-run"],
+        "sleepWhenPending" => ["memory", "--sleep", "--if-due"],
+        "readSleepFacts" => ["memory", "--sleep", "--if-due", "--dry-run"],
+        "applyProposal" | "previewProposal" => {
+            let words: Vec<str> = ["memory", "--sleep", "--apply", a]
+            if args.len() > 1 && args[1].as_bool() == .Some(true) { words.push("--force") }
+            if name == "previewProposal" { words.push("--dry-run") }
+            words
+        },
+        "undoSleep" => with_id(["memory", "--sleep", "--undo"], a),
+        "previewUndo" => with_id(["memory", "--sleep", "--undo", "--dry-run"], a),
+        "saveSnapshot" => {
+            if !member_text(args[0], "trigger").is_empty() { return copied(asked) }
+            let words: Vec<str> = ["memory", "--snapshot"]
+            if member_or_none(args[0], "task") is .Some(task) { words.append_move(["--task", task]) }
+            if member_or_none(args[0], "reason") is .Some(reason) { words.append_move(["--reason", reason]) }
+            words
+        },
+        "listSnapshots" => if a.is_empty() { ["memory", "--snapshots"] } else { ["memory", "--snapshots", "--task", a] },
+        "showSnapshot" => ["memory", "--snapshots", a],
+        "restoreSnapshot" => {
+            let words: Vec<str> = ["memory", "--restore", a]
+            if args.len() > 1 && args[1].as_bool() == .Some(true) { words.push("--dry-run") }
+            words
+        },
+        "buildContext" => {
+            let words: Vec<str> = ["context"]
+            if member_or_none(args[0], "id") is .Some(id) { words.push(id) }
+            if args[0].get_view("budget") is .Some(budget) { words.append_move(["--budget", compact_json(budget)]) }
+            words
+        },
+        "importCandidates" => from_words(["memory", "--import"], args[0]),
+        "applyImport" => from_words(["memory", "--import", "--apply", b], args[0]),
+        "previewImport" => from_words(["memory", "--import", "--apply", b, "--dry-run"], args[0]),
+        "undoImport" => with_id(["memory", "--import", "--undo"], b),
+        "previewImportUndo" => with_id(["memory", "--import", "--undo", "--dry-run"], b),
+        _ => return copied(asked),
+    }
+    let place = if args.len() > 0 && args[0] is .Object { .. } { copied(args[0]) } else { js_object([]) }
+    let odd = line.any({ word => word.starts_with("-") && !is_option_word(word) })
+    if odd || member_or_none(place, "main").is_some() { return copied(asked) }
+    if json { line.push(JSON_FLAG.clone()) }
+    let surroundings: Vec<(str, std.json.Value)> = []
+    for key in ["env", "in"] { if place.get_view(key) is .Some(value) { surroundings.push((key.clone(), copied(value))) } }
+    let out: Vec<std.json.Value> = [js_object(surroundings)]
+    for word in line { out.push(clikit.str_json(word)) }
+    step("ari", out)
+}
+
+priv fn is_option_word(word: str) -> bool {
+    for doc in [note_command(), context_command(), memory_command()] { if doc.options.any({ option => option.flag == word }) { return true } }
+    false
+}
+
+/// The words of a note for `draft`, whose members may be missing.
+priv fn note_words(tier: str, draft: std.json.Value, more: [str]) -> Vec<str> {
+    let words: Vec<str> = ["note", tier.clone()]
+    if member_or_none(draft, "kind") is .Some(kind) { words.append_move(["--kind", kind]) }
+    let scope = member_texts(draft, "scope")
+    if !scope.is_empty() { words.append_move(["--scope", std.text.join(scope, ",")]) }
+    for word in more { words.push(word.clone()) }
+    words.push(member_text(draft, "text"))
+    words
+}
+
+/// `words` and the options for the members of `asked`, those of a list of entries.
+priv fn filter_words(words: [str], asked: std.json.Value) -> Vec<str> {
+    let out = words.to_vec()
+    if asked.get_view("all") is .Some(.Bool(true)) { out.push("--all") }
+    let .Some(filter) = asked.get_view("filter") else { return out }
+    let (kinds, paths) = (member_texts(filter, "kinds"), member_texts(filter, "paths"))
+    if !kinds.is_empty() { out.append_move(["--kind", std.text.join(kinds, ",")]) }
+    if !paths.is_empty() { out.append_move(["--path", std.text.join(paths, ",")]) }
+    if member_or_none(filter, "task") is .Some(task) { out.append_move(["--task", task]) }
+    if member_or_none(filter, "tier") is .Some(tier) { out.append_move(["--tier", tier]) }
+    out
+}
+
+priv fn from_words(words: [str], asked: std.json.Value) -> Vec<str> {
+    let out = words.to_vec()
+    if member_or_none(asked, "from") is .Some(from) { out.append_move(["--from", from]) }
+    out
+}
+
+priv fn with_id(words: [str], id: str) -> Vec<str> {
+    let out = words.to_vec()
+    if !id.is_empty() { out.push(id.clone()) }
+    out
+}
+
+/// `steps` through the commands, some for a person and some for a program.
+priv fn as_commands(steps: [std.json.Value]) -> Vec<std.json.Value> {
+    let g = std.rand.seeded(steps.len)
+    let out: Vec<std.json.Value> = []
+    for one in steps { out.push(as_command(one, g.below(2) == 0)) }
+    out
+}
+
+/// Runs `steps` of the query `memory-commands`, as `assert_same_steps` does.
+priv fn assert_same_commands(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    assert_same_command_steps(mut r, title, dir, steps, kept, StepQuery { name: "memory-commands", places: COMMAND_PLACES.to_vec(), sorted: true, named: true })?
+}
+
+/// Runs `steps` of a query that knows the step `ari`, as `assert_same_steps` does.
+priv fn assert_same_command_steps(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool, query: StepQuery) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let home = std.path.join(dir, title)
+    std.sys.Fs.make_dir_all(home)?
+    provide { std.sys.Env.Fixed(logged_git(home)?) } {
+        let root = new_projects(home)?
+        let lines: Vec<str> = []
+        let time = std.time.parse_rfc3339(FIRST_TIME)?
+        let before = files_in(root, query.places)?
+        for step in steps {
+            let words = step_words(root, step, query)?
+            let name = words[0].as_str() ?? ""
+            lines.push(compact_json(step))
+            if name == "at" {
+                time = std.time.parse_rfc3339(words[1].as_str() ?? "")?
+                lines.push("ok nothing")
+                continue
+            }
+            provide { StandingClock(time) } { lines.push(without_reasons(guard_line(try command_act(root, name, words[1..].to_vec())))) }
+            lines.append_move(step_traces(root, query, mut before)?)
+        }
+        assert_same_told(mut r, title, home, steps, kept, query, lines)?
+    }
+}

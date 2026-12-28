@@ -1,0 +1,188 @@
+namespace ariadne
+
+priv const RECORDED_ARGUS: u64 = 200
+priv const LIVE_ARGUS: u64 = 20_000
+priv const FIELD_PIECES: [str; 16] = ["src/a.ts", "a", "\"q\"", "é", " ", "\n", "\t", "\u{85}", "\u{7F}", "'", "x y", "\u{A0}", "a long part of a text that is repeated ", "\u{2028}", "\\", "."]
+priv const JSON_ODDITIES: [str; 9] = ["null", "1", "\"x\"", "[]", "{}", "true", "1e999", "-0", "[1]"]
+priv const ARGUS_PATHS: [str; 5] = ["src/a.ts", "src/b.ts", "é.md", "a\nb", "other"]
+priv const ARGUS_NUMBERS: [str; 14] = ["1", "2", "12", "0", "-3", "1.5", "1.0", "1e3", "0.5", "0.995", "0.125", "0.375", "1e21", "0.005"]
+
+/// `text`, or once in `rarity` something that does not belong there.
+priv fn mostly(mut g: std.rand.Rng, rarity: u64, text: str) -> str {
+    if g.below(rarity) == 0 { JSON_ODDITIES[g.below(JSON_ODDITIES.len)].clone() } else { text.clone() }
+}
+
+/// The JSON object of `members`, now and then without one of them.
+priv fn thrown_object(mut g: std.rand.Rng, rarity: u64, members: [(str, str)]) -> str {
+    let out: Vec<str> = []
+    for own in members {
+        if g.below(rarity) == 0 { continue }
+        out.push("${js_string(own.0)}:${mostly(mut g, rarity, own.1)}")
+    }
+    "{${std.text.join(out, ",")}}"
+}
+
+priv fn thrown_result(mut g: std.rand.Rng) -> str {
+    let answer = thrown_object(mut g, 60, [("choice", js_string(thrown(mut g, FIELD_PIECES, 3))), ("confidence", ARGUS_NUMBERS[g.below(ARGUS_NUMBERS.len)])])
+    let evaluation: str = if g.below(5) == 0 { "null" } else { thrown_object(mut g, 60, [("answer", answer), ("more", "1")]) }
+    thrown_object(mut g, 90, [
+        ("evaluation", evaluation), ("flagged", if g.below(4) == 0 { "false" } else { "true" }), ("line", ARGUS_NUMBERS[g.below(ARGUS_NUMBERS.len)]), ("path", js_string(ARGUS_PATHS[g.below(ARGUS_PATHS.len)])), ("question", js_string(["q1", "q2", "Q"][g.below(3)])),
+        ("reviewId", js_string("id${g.below(9)}")), ("status", js_string(["checked", "checked", "checked", "pending", "blocked", "new"][g.below(6)])), ("target", js_string(thrown(mut g, FIELD_PIECES, 2))),
+    ])
+}
+
+/// What argus may print: a report, its account of a failure or something else.
+priv fn thrown_output(mut g: std.rand.Rng) -> str {
+    if g.below(12) == 0 { return ["", "{", "[]", "null", "{}", "argus: no", "{\"error\":null}", "{\"error\":{\"message\":7}}", "{\"error\":{\"message\":\"\\ud83e\"}}"][g.below(8)].clone() }
+    if g.below(8) == 0 { return "{\"error\":{\"message\":${js_string(thrown(mut g, FIELD_PIECES, 20))}}}" }
+    let results: Vec<str> = []
+    for _ in 0..g.below(7) { results.push(thrown_result(mut g)) }
+    let skipped: Vec<str> = []
+    for _ in 0..g.below(4) { skipped.push(thrown_object(mut g, 60, [("path", js_string(ARGUS_PATHS[g.below(ARGUS_PATHS.len)])), ("reason", "\"r\"")])) }
+    let members: Vec<(str, str)> = [("results", "[${std.text.join(results, ",")}]"), ("root", "\"/r\""), ("version", "3")]
+    if g.below(2) == 0 { members.push(("skipped", "[${std.text.join(skipped, ",")}]")) }
+    if g.below(2) == 0 { members.push(("snapshotId", ["\"s\"", "null"][g.below(2)].clone())) }
+    if g.below(2) == 0 { members.push(("verdictFile", ["\"/v\"", "null"][g.below(2)].clone())) }
+    thrown_object(mut g, 60, members)
+}
+
+priv fn candidate_json(candidate: ArgusCandidate) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [
+        ("answer", clikit.str_json(candidate.answer)), ("confidence", number_json(candidate.confidence)), ("line", number_json(candidate.line)), ("path", clikit.str_json(candidate.path)), ("question", clikit.str_json(candidate.question)), ("reviewId", clikit.str_json(candidate.review_id)),
+        ("target", clikit.str_json(candidate.target)),
+    ]
+    if candidate.id is .Some(id) { members.push(("id", clikit.str_json(id))) }
+    js_object(members)
+}
+
+priv fn argus_candidates_json(candidates: [ArgusCandidate]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for candidate in candidates { out.push(candidate_json(candidate)) }
+    js_list(out)
+}
+
+priv fn argus_reading_json(reading: ArgusReading) -> std.json.Value {
+    match reading {
+        .Invalid => members_json([("kind", clikit.str_json("invalid"))]),
+        .Failure(message) => members_json([("kind", clikit.str_json("failure")), ("message", clikit.str_json(message))]),
+        .Report(report) => {
+            let counts = members_json([("blocked", count_json(report.counts.blocked)), ("checked", count_json(report.counts.checked)), ("pending", count_json(report.counts.pending))])
+            let snapshot: std.json.Value = if report.snapshot is .Some(kept) { members_json([("id", clikit.str_json(kept.id)), ("verdictFile", clikit.str_json(kept.verdict_file))]) } else { .Null }
+            members_json([("candidates", argus_candidates_json(report.candidates)), ("counts", counts), ("kind", clikit.str_json("report")), ("root", clikit.str_json(report.root)), ("skipped", texts_json(report.skipped)), ("snapshot", snapshot)])
+        },
+    }
+}
+
+test "review: what argus prints is read as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-argus")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("argus-outputs")?
+        let live: u64 = if is_live(r) { live_rounds(LIVE_ARGUS) } else { 0 }
+        let changed: Set<str> = Set.new()
+        for path in ARGUS_PATHS { if path != "other" { let _ = changed.insert(path.clone()) } }
+        for (title, seed, count) in [("thrown", 211u64, RECORDED_ARGUS), (LIVE_TITLE, 212, live)] {
+            let g = std.rand.seeded(seed)
+            let asked: Vec<std.json.Value> = []
+            let own: Vec<str> = []
+            for _ in 0..count {
+                let stdout = thrown_output(mut g)
+                let text = thrown(mut g, FIELD_PIECES, 8)
+                let limit = 3 + g.below(60)
+                asked.push(members_json([("changed", texts_json(changed.items_view())), ("limit", count_json(limit)), ("stdout", clikit.str_json(stdout)), ("text", clikit.str_json(text))]))
+                own.push(compact_json(list_json([argus_reading_json(read_argus_output(stdout, changed)), clikit.str_json(single_line(text, limit))])))
+            }
+            compare_lines(mut r, t.path(), title, "argus-outputs", asked, own)?
+        }
+        close_recording(r)?
+    }
+}
+
+test "review: a text is never cut inside a character" {
+    assert single_line("ab🦊cd", 6) == "ab🦊cd"
+    assert single_line("ab🦊cde", 6) == "ab..."
+    assert single_line("ab🦊cdef", 7) == "ab🦊..."
+}
+
+priv const ANSWER_IDS: [str; 5] = ["aaaaaaaa", "bbbbbbbb", "cccccccc", "dddddddd", ""]
+
+priv fn thrown_answers(mut g: std.rand.Rng) -> str {
+    let out: Vec<str> = []
+    for _ in 0..g.below(5) {
+        let members: Vec<(str, str)> = [("id", js_string(ANSWER_IDS[g.below(ANSWER_IDS.len)])), ("verdict", js_string(["confirmed", "false_positive", "deferred", "uncertain", "pass"][g.below(5)])), ("rationale", js_string(["because", " ", "é \"x\"", "why"][g.below(4)]))]
+        if g.below(15) == 0 { members.push(("more", "1")) }
+        out.push(mostly(mut g, 20, thrown_object(mut g, 20, members)))
+    }
+    mostly(mut g, 12, "[${std.text.join(out, ",")}]")
+}
+
+priv fn read_answers_json(read: ReadAnswers) -> std.json.Value {
+    let answers: Vec<std.json.Value> = []
+    for one in read.answers { answers.push(members_json([("rationale", clikit.str_json(one.rationale)), ("reviewId", clikit.str_json(one.review_id)), ("verdict", clikit.str_json(name_of(ARGUS_VERDICTS, one.verdict)))])) }
+    members_json([("answers", js_list(answers)), ("warnings", texts_json(read.warnings))])
+}
+
+test "review: the answers of a reviewer to argus are taken as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-answers")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("argus-answers")?
+        let live: u64 = if is_live(r) { live_rounds(LIVE_ARGUS) } else { 0 }
+        let offered: Map<str, str> = Map.new()
+        let pairs: Vec<std.json.Value> = []
+        for id in ["aaaaaaaa", "bbbbbbbb", "cccccccc"] {
+            offered.insert(id.clone(), "$id-whole")
+            pairs.push(texts_json([id.clone(), "$id-whole"]))
+        }
+        for (title, seed, count) in [("thrown", 213u64, RECORDED_ARGUS), (LIVE_TITLE, 214, live)] {
+            let g = std.rand.seeded(seed)
+            let asked: Vec<std.json.Value> = [members_json([("offered", js_list(pairs.clone()))])]
+            let own: Vec<str> = [compact_json(read_answers_json(read_answers(.None, offered)))]
+            for _ in 0..count {
+                let written = parse_js(thrown_answers(mut g))?
+                own.push(compact_json(read_answers_json(read_answers(.Some(written), offered))))
+                asked.push(members_json([("offered", js_list(pairs.clone())), ("written", written)]))
+            }
+            if count > 0 { compare_lines(mut r, t.path(), title, "argus-answers", asked, own)? }
+        }
+        close_recording(r)?
+    }
+}
+
+priv fn thrown_candidates(mut g: std.rand.Rng, most: u64) -> Vec<ArgusCandidate> {
+    let out: Vec<ArgusCandidate> = []
+    let answering = g.below(2) == 0
+    for i in 0..g.below(most + 1) {
+        let confidence: f64 = std.num.parse_f64(ARGUS_NUMBERS[g.below(ARGUS_NUMBERS.len)]) ?? 0.0
+        let candidate = ArgusCandidate { review_id: "id$i", path: thrown(mut g, FIELD_PIECES, 3), line: 1.0 + g.below(2_000).to_f64(), target: thrown(mut g, FIELD_PIECES, 2), question: thrown(mut g, FIELD_PIECES, 6), answer: thrown(mut g, FIELD_PIECES, 2), confidence: if g.below(3) == 0 { confidence } else { g.below(1_000_000).to_f64() / 999_983.0 - 0.1 } }
+        if answering { candidate.id = .Some("id0000$i") }
+        out.push(candidate)
+    }
+    out
+}
+
+priv fn section_json(section: Option<ArgusSection>) -> std.json.Value {
+    if section is .Some(own) { members_json([("included", count_json(own.included)), ("omitted", count_json(own.omitted)), ("text", clikit.str_json(own.text))]) } else { .Null }
+}
+
+test "review: the prompt lists the candidates of argus as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-section")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("argus-sections")?
+        let live: u64 = if is_live(r) { live_rounds(LIVE_ARGUS) } else { 0 }
+        for (title, seed, count) in [("thrown", 215u64, 40u64), (LIVE_TITLE, 216, live)] {
+            let g = std.rand.seeded(seed)
+            let asked: Vec<std.json.Value> = []
+            let own: Vec<str> = []
+            for _ in 0..count {
+                let candidates = thrown_candidates(mut g, 9)
+                let max_bytes = 300 + g.below(3_500)
+                asked.push(members_json([("candidates", argus_candidates_json(candidates)), ("maxBytes", count_json(max_bytes))]))
+                own.push(compact_json(section_json(argus_section(candidates, max_bytes))))
+            }
+            compare_lines(mut r, t.path(), title, "argus-sections", asked, own)?
+        }
+        close_recording(r)?
+    }
+}

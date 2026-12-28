@@ -1,0 +1,475 @@
+namespace ariadne
+
+priv const REGISTRY_MARK: str = "<registry>"
+/// The address of the registry with the name and the password of a user.
+priv const CREDENTIALS_MARK: str = "<credentials>"
+priv const TAGS_LEFT: str = "-/package/@r5n%2fariadne/dist-tags"
+priv const GOOD_TAGS: str = "{\"latest\":\"99.0.0\",\"next\":\"100.0.0-beta.1\"}"
+priv const MANY_WAITS: u64 = 1500
+/// The word that lets TypeScript wait for an answer as long as it takes.
+priv const PATIENT: str = "patient"
+
+/// `curl` on the search path of a fixture. It lets the real one go to 127.0.0.1 only, itself and through a
+/// proxy, or to a name that does not exist through a proxy there. Every other address goes to `refused`.
+/// With the file `patient` beside it curl has all the time that a busy machine may need.
+priv const CURL_GUARD: str = r#"#!/bin/sh
+for word in "$@"; do last=$word; done
+here=${0%/*}/..
+if [ -f "$here/patient" ]; then
+  for word in "$@"; do
+    shift
+    if [ "${before-}" = --max-time ]; then set -- "$@" 600; else set -- "$@" "$word"; fi
+    before=$word
+  done
+fi
+printf '%s\n' "$last" >>"$here/asked"
+stays() { case "$1" in '' | http://127.0.0.1:* | http://user:word@127.0.0.1:*) return 0 ;; esac; return 1; }
+if stays "${http_proxy-}" && stays "${https_proxy-}" && stays "${all_proxy-}"; then
+  case "$last" in
+  http://127.0.0.1:*) exec /usr/bin/curl "$@" ;;
+  http://registry.invalid/*) if [ -n "${http_proxy-}${all_proxy-}" ]; then exec /usr/bin/curl "$@"; fi ;;
+  esac
+fi
+printf '%s\n' "$last" >>"$here/refused"
+exit 7
+"#
+
+/// A registry on this machine with its answers, and the search path that has the guard for curl.
+priv struct RegistryStand {
+    dir: str
+    control: str
+    url: str
+    path: str
+}
+
+/// Starts the registry below `dir`, which knows all answers of `registry_replies`.
+priv fn start_registry(dir: str) -> RegistryStand needs { Programs, FileMode } fails { clikit.Fault, std.sys.IoError } {
+    let control = std.path.join(dir, "control")
+    for (name, bytes) in registry_replies() {
+        let file = std.path.join(control, "replies/$name")
+        std.sys.Fs.make_dir_all(dir_name(file))?
+        std.sys.Fs.write(file, bytes)?
+    }
+    start_background(control, "registry", ["${package_root()?}/.build/helper", "registry", control.clone()], [])?
+    if !appears(std.path.join(control, "port"), MANY_WAITS) { fail plain_fault("The registry of the test does not start") }
+    RegistryStand { dir: dir.clone(), url: "http://127.0.0.1:${read_file(std.path.join(control, "port"))?}/", control, path: guarded_path(dir)? }
+}
+
+/// The search path of a fixture: programs of its own come first, among them the guard for curl.
+priv fn guarded_path(dir: str) -> str needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
+    put_program(std.path.join(dir, "bin/curl"), CURL_GUARD)?
+    "${std.path.join(dir, "bin")}:/usr/bin:/bin"
+}
+
+priv fn put_program(path: str, text: str) needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
+    put(path, text)?
+    change_mode(path, 0o755)?
+}
+
+priv fn stop_registry(s: RegistryStand) needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault, std.sys.IoError } {
+    put(std.path.join(s.control, "stop"), "")?
+    assert background_exit(s.control, "registry")? == 0
+}
+
+/// The requests that the registry heard since the last look, with its address masked.
+priv fn heard_requests(s: RegistryStand) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = std.path.join(s.control, "requests")
+    let text = read_file_if_there(path)? ?? ""
+    remove_file(path)?
+    let lines = text.split("\n")
+    let _ = lines.pop() ?? ""
+    lines
+}
+
+/// The lines of the file `name` that the guard for curl writes.
+priv fn curl_notes(dir: str, name: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let lines = (read_file_if_there(std.path.join(dir, name))? ?? "").split("\n")
+    let _ = lines.pop() ?? ""
+    lines
+}
+
+priv fn reply_text(status: str, headers: [str], body: str) -> Vec<u8> {
+    let out = "HTTP/1.1 $status\r\n"
+    for h in headers { out.push("$h\r\n") }
+    std.bytes.of_str("${out}Content-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body")
+}
+
+/// A body of `size` bytes that names a release.
+priv fn padded_tags(size: u64) -> str {
+    let head = "{\"latest\":\"99.0.0\",\"pad\":\""
+    let out = head
+    while out.len() < size - 2 { out.push("x") }
+    "$out\"}"
+}
+
+priv fn registry_replies() -> Vec<(str, Vec<u8>)> {
+    let ok = "200 OK"
+    let broken = reply_text(ok, [], "{\"latest\":\"99.0.0\",\"x\":\"?\"}")
+    broken[broken.len() - 3] = 0xff
+    let out: Vec<(str, Vec<u8>)> = [
+        ("good", reply_text(ok, ["Content-Type: application/json"], GOOD_TAGS)),
+        ("same", reply_text(ok, [], "{\"latest\":\"0.17.1\"}")),
+        ("early", reply_text("100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\nLink: <x>\r\n\r\nHTTP/1.1 200 OK", [], GOOD_TAGS)),
+        ("error", reply_text("503 Service Unavailable", [], "{}")),
+        ("large-error", reply_text("503 Service Unavailable", [], padded_tags(MAX_BODY_BYTES + 1))),
+        ("html", reply_text(ok, [], "<html>not json</html>")),
+        ("no-version", reply_text(ok, [], "{\"latest\":\"not-a-version\"}")),
+        ("most", reply_text(ok, [], padded_tags(MAX_BODY_BYTES))),
+        ("too-much", reply_text(ok, [], padded_tags(MAX_BODY_BYTES + 1))),
+        ("created", reply_text("201 Created", [], GOOD_TAGS)),
+        ("empty", reply_text("204 No Content", [], "")),
+        ("bytes", broken),
+        ("marked", reply_text(ok, [], "\u{feff}$GOOD_TAGS")),
+        ("no-reason", reply_text("200", [], GOOD_TAGS)),
+        ("chunked", std.bytes.of_str("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n8\r\n{\"latest\r\n11\r\n\":\"99.0.0\",\"x\":\"\"\r\n1\r\n}\r\n0\r\n\r\n")),
+        ("no-length", std.bytes.of_str("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n$GOOD_TAGS")),
+        ("old", std.bytes.of_str("HTTP/1.0 200 OK\r\n\r\n$GOOD_TAGS")),
+        ("short", std.bytes.of_str("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n$GOOD_TAGS")),
+        ("junk", std.bytes.of_str("hello there\r\n\r\n")),
+        ("nowhere", reply_text("302 Found", [], GOOD_TAGS)),
+        ("unchanged", reply_text("304 Not Modified", [], "")),
+        ("away", reply_text("302 Found", ["Location: ftp://127.0.0.1/$TAGS_LEFT"], "")),
+        ("file", reply_text("302 Found", ["Location: file:///etc/hosts"], "")),
+        ("whole", reply_text("302 Found", ["Location: http://127.0.0.1:PORT/good/$TAGS_LEFT"], "elsewhere")),
+        ("lower", reply_text("302 Found", ["location: /good/$TAGS_LEFT"], "")),
+    ]
+    for status in [300u64, 301, 303, 305, 307, 308] { out.push(("s$status", reply_text("$status Somewhere", ["Location: /good/$TAGS_LEFT"], "elsewhere"))) }
+    out
+}
+
+/// One question to the registry: its address, the other variables, and what stood in ari's directory. With
+/// `blocked` a file stands in the place of that directory.
+priv struct CheckStory {
+    registry: str
+    vars: Vec<(str, str)> = []
+    cache: Option<str> = .None
+    current: str = "0.17.1"
+    blocked: bool = false
+    /// Leaves out what the registry hears: curl may already be on its way to a place that ari does not want.
+    unheard: bool = false
+}
+
+priv fn check_stories() -> Vec<CheckStory> {
+    let out: Vec<CheckStory> = []
+    for name in ["good", "same", "early", "error", "large-error", "missing", "html", "no-version", "most", "too-much", "created", "empty", "bytes", "marked", "no-reason", "chunked", "no-length", "old", "short", "junk", "nowhere", "unchanged", "away", "file", "whole", "lower", "s301", "s303", "s307", "s308", "hops-1", "hops-20", "silent", "closed", "endless"] {
+        out.push(CheckStory { registry: "$REGISTRY_MARK$name" })
+    }
+    let earlier = cache_text(STORY_TIMES[0], .Some(STORY_TIMES[0].clone()), "${REGISTRY_MARK}error/", .Some("1.0.0"), .Some("1.1.0-a"), .None, 0)
+    out.append_move([
+        CheckStory { registry: "${REGISTRY_MARK}error", cache: .Some(earlier.clone()) },
+        CheckStory { registry: "${REGISTRY_MARK}html", cache: .Some(earlier.clone()) },
+        CheckStory { registry: "${REGISTRY_MARK}good", cache: .Some(earlier) },
+        CheckStory { registry: "${REGISTRY_MARK}good", current: "0.17.0-beta.1" },
+        CheckStory { registry: "${REGISTRY_MARK}good", blocked: true },
+        CheckStory { registry: "${REGISTRY_MARK}error", blocked: true },
+        CheckStory { registry: "${REGISTRY_MARK}good", vars: [("ARI_UPDATE_CHECK", "0")] },
+        CheckStory { registry: "${REGISTRY_MARK}good", vars: [("NO_UPDATE_NOTIFIER", "1"), ("CI", "true"), ("ARI_RUN", "run-1")] },
+        CheckStory { registry: "no address" },
+        CheckStory { registry: "", vars: [("npm_config_registry", "${REGISTRY_MARK}good")] },
+        CheckStory { registry: "${CREDENTIALS_MARK}good/?token=x#frag" },
+        CheckStory { registry: "http://registry.invalid/good", vars: [("http_proxy", CREDENTIALS_MARK.clone())] },
+        CheckStory { registry: "http://registry.invalid/good", vars: [("http_proxy", REGISTRY_MARK.clone())] },
+        CheckStory { registry: "http://registry.invalid/good", vars: [("HTTP_PROXY", REGISTRY_MARK.clone())] },
+        CheckStory { registry: "http://registry.invalid/good", vars: [("all_proxy", REGISTRY_MARK.clone())] },
+        CheckStory { registry: "http://registry.invalid/good", vars: [("ALL_PROXY", REGISTRY_MARK.clone())] },
+        CheckStory { registry: "http://registry.invalid/good", vars: [("http_proxy", ""), ("HTTP_PROXY", REGISTRY_MARK.clone())] },
+        CheckStory { registry: "http://registry.invalid/good", vars: [("http_proxy", REGISTRY_MARK.clone()), ("HTTP_PROXY", "http://127.0.0.1:1")] },
+        CheckStory { registry: "${REGISTRY_MARK}good", vars: [("http_proxy", "http://127.0.0.1:1")] },
+        CheckStory { registry: "${REGISTRY_MARK}good", vars: [("http_proxy", "http://127.0.0.1:1"), ("no_proxy", "127.0.0.1")] },
+        CheckStory { registry: "${REGISTRY_MARK}good", vars: [("http_proxy", "http://127.0.0.1:1"), ("no_proxy", ""), ("NO_PROXY", "127.0.0.1")] },
+    ])
+    for name in ["s300", "s305"] { out.push(CheckStory { registry: "$REGISTRY_MARK$name", unheard: true }) }
+    out
+}
+
+/// `text` with the address of the registry, bare and with a name and a password.
+priv fn addressed(text: str, url: str) -> str {
+    text.replace(REGISTRY_MARK, url).replace(CREDENTIALS_MARK, url.replace("http://", "http://user:word@"))
+}
+
+priv fn check_story_json(s: CheckStory, url: str) -> std.json.Value {
+    js_object([
+        ("registry", clikit.str_json(addressed(s.registry, url))),
+        ("vars", js_object(s.vars.map({ v => (v.0.clone(), clikit.str_json(addressed(v.1, url))) }))),
+        ("cache", clikit.opt_json(s.cache)),
+        ("current", clikit.str_json(s.current)),
+        ("blocked", .Bool(s.blocked)),
+        ("unheard", .Bool(s.unheard)),
+    ])
+}
+
+/// `line` with marks for what no two runs share: the address, times, and why something failed.
+priv fn masked_check(line: str, home: str, url: str) -> str {
+    let out = line.replace(home, "<dir>/home").replace(url, REGISTRY_MARK)
+    for mark in ["could not be reached (", "update.json ("] {
+        let parts = out.split(mark)
+        for i in 1..parts.len() {
+            let .Ok(end) = try parts[i].replace(")\\\"", ")\"").find(")\"") else { continue }
+            parts[i] = "<why>${parts[i][end..]}"
+        }
+        out = std.text.join(parts, mark)
+    }
+    without_times(out)
+}
+
+/// The marks of a time that ari writes, `2027-01-15T12:00:00.000Z`, and where they stand in it.
+priv const TIME_MARKS: [(u64, u8); 7] = [(4, '-'), (7, '-'), (10, 'T'), (13, ':'), (16, ':'), (19, '.'), (23, 'Z')]
+priv const TIME_LENGTH: u64 = 24
+
+/// `text` with `<time>` in place of every time that ari writes.
+priv fn without_times(text: str) -> str {
+    let out = ""
+    let from: u64 = 0
+    for at in 0..text.len() {
+        if at < from || at + TIME_LENGTH > text.len() || !TIME_MARKS.all({ m => text.byte(at + m.0) == m.1 }) { continue }
+        out.push("${text[from..at]}<time>")
+        from = at + TIME_LENGTH
+    }
+    "$out${text[from..]}"
+}
+
+/// What `check_now` answers to `story`, what it keeps and what the registry hears.
+priv fn check_line(s: RegistryStand, home: str, story: CheckStory) -> str needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let vars: Vec<(str, str)> = [("PATH", s.path.clone()), (REGISTRY_VARIABLE.clone(), addressed(story.registry, s.url))]
+    for v in story.vars { vars.push((v.0.clone(), addressed(v.1, s.url))) }
+    provide { std.sys.Env.Fixed(fixture_env(home, vars)?) } {
+        require_own_home(s.dir)?
+        let state = user_state()?
+        require_inside(home, state)?
+        if story.blocked { put(state, "")? } else { std.sys.Fs.make_dir_all(state)? }
+        if story.cache is .Some(text) { put(update_cache_path()?, addressed(text, s.url))? }
+        let checked = check_now(story.current)?
+        let heard = heard_requests(s)?
+        let kept: std.json.Value = if story.blocked { .Null } else { clikit.str_json(read_file_if_there(update_cache_path()?)? ?? "") }
+        let told = js_list([clikit.opt_json(checked.latest), clikit.opt_json(checked.checked_at), clikit.opt_json(checked.reason), clikit.opt_json(checked.tags.latest), clikit.opt_json(checked.tags.next), clikit.opt_json(checked.warning)])
+        masked_check(compact_json(js_list([told, kept, if story.unheard { .Null } else { texts_json(heard) }])), home, s.url)
+    }
+}
+
+/// Compares every story with TypeScript. Those of `LIVE_TITLE` are not kept, and neither side has a limit of
+/// time for them: they count hops, however busy the machine is.
+priv fn compare_checks(mut r: Recording, title: str, s: RegistryStand, stories: [CheckStory]) needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let own: Vec<str> = []
+    let asked: Vec<std.json.Value> = []
+    let shown: Vec<str> = []
+    let patient = title == LIVE_TITLE
+    if patient { put(std.path.join(s.dir, "patient"), "")? }
+    for story in stories {
+        let home = std.path.join(s.dir, "home-$title-${own.len()}")
+        own.push(if patient { provide { StillClock(std.sys.Clock.now()) } { check_line(s, home, story)? } } else { check_line(s, home, story)? })
+        asked.push(check_story_json(story, s.url))
+        shown.push(compact_json(check_story_json(story, REGISTRY_MARK)))
+    }
+    let given: Vec<str> = [given_json(s.dir, js_list(asked))?, s.control.clone(), s.url.clone()]
+    if patient { given.push(PATIENT.clone()) }
+    let expected = if patient { reference_text(r, s.dir, "update-checks", given)? } else { answer(mut r, title, s.dir, "update-checks", given)? }
+    assert_same_lines(title, shown, expected, own)
+}
+
+test "update: a question to the registry gives what TypeScript makes of the same answers" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-registry")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let s = start_registry(dir)?
+        defer put(std.path.join(s.control, "stop"), "") ?? ()
+        let r = recording("update-checks")?
+        compare_checks(mut r, "stories", s, check_stories())?
+        close_recording(r)?
+        if is_live(r) { compare_checks(mut r, LIVE_TITLE, s, [CheckStory { registry: "${REGISTRY_MARK}hops-125" }, CheckStory { registry: "${REGISTRY_MARK}hops-126" }])? }
+        assert curl_notes(dir, "refused")?.is_empty()
+        stop_registry(s)?
+    }
+}
+
+/// Asks the registry at `address` as ari 0.17.1 with the variables `more` and the search path `path`.
+priv fn asked_check(dir: str, path: str, address: str, more: [(str, str)]) -> CheckResult needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let vars: Vec<(str, str)> = [("PATH", path.clone()), (REGISTRY_VARIABLE.clone(), address.clone())]
+    for v in more { vars.push(v.clone()) }
+    provide { std.sys.Env.Fixed(fixture_env(std.path.join(dir, "home"), vars)?) } {
+        empty_state(dir, std.path.join(dir, "home"))?
+        check_now("0.17.1")?
+    }
+}
+
+priv fn unreached(why: str) -> Option<str> {
+    .Some("the registry could not be reached ($why)")
+}
+
+test "update: a registry that fails says why in words of ari, and nobody else is asked" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-unreached")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let s = start_registry(dir)?
+        defer put(std.path.join(s.control, "stop"), "") ?? ()
+        let faults: [(str, str); 6] = [
+            ("silent", "The operation timed out."),
+            ("closed", "The connection ended without an answer."),
+            ("short", "The connection ended in the middle of the answer."),
+            ("junk", "The registry did not answer over HTTP."),
+            ("away", "The registry did not answer over HTTP."),
+            ("file", "The registry did not answer over HTTP."),
+        ]
+        for (name, why) in faults { assert asked_check(dir, s.path, "${s.url}$name", [])?.reason == unreached(why) }
+        stop_registry(s)?
+        remove_file(std.path.join(dir, "asked"))?
+        assert asked_check(dir, s.path, "${s.url}good", [])?.reason == unreached("Unable to connect. Is the computer able to access the url?")
+        assert curl_notes(dir, "asked")? == ["${s.url}good/$TAGS_LEFT"]
+        assert curl_notes(dir, "refused")?.is_empty()
+    }
+}
+
+test "update: without the stand-in for the registry the guard refuses the real one, and the check fails" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-no-stand-in")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let path = guarded_path(dir)?
+        for (address, more) in [("", [("CI", "")]), ("https://registry.npmjs.org/", [("https_proxy", "http://proxy.example:80")]), ("http://127.0.0.1.example.com:80/", [("http_proxy", "http://proxy.example:80")])] {
+            let checked = asked_check(dir, path, address, more)?
+            assert checked.latest.is_none() && checked.reason == unreached("Unable to connect. Is the computer able to access the url?")
+        }
+        let real = "https://registry.npmjs.org/$TAGS_LEFT"
+        assert curl_notes(dir, "refused")? == [real.clone(), real, "http://127.0.0.1.example.com/$TAGS_LEFT"]
+        assert curl_notes(dir, "asked")? == curl_notes(dir, "refused")?
+    }
+}
+
+/// A `curl` that notes its words and its variables, and then does `act`.
+priv fn noting_curl(act: str) -> str {
+    let head = r#"#!/bin/sh
+here=${0%/*}/..
+printf '%s\n' "$*" >>"$here/words"
+/usr/bin/env | /usr/bin/sed 's/=.*//' | /usr/bin/sort >"$here/variables"
+"#
+    "$head$act\n"
+}
+
+priv const CANNED_ANSWER: str = r#"printf 'HTTP/1.1 200 OK\r\n\r\n{"latest":"99.0.0"}'"#
+/// What a shell adds to the variables that it gets.
+priv const SHELL_VARIABLES: [str; 5] = ["PWD", "OLDPWD", "SHLVL", "_", "PATH"]
+
+test "update: curl gets the address, the limits and the proxies, and nothing else of the user" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-curl")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let bin = std.path.join(dir, "bin")
+        put_program(std.path.join(bin, "curl"), noting_curl(CANNED_ANSWER))?
+        let user: [(str, str); 12] = [
+            ("NPM_TOKEN", "secret"), ("CURL_HOME", dir.clone()), ("CURL_CA_BUNDLE", "/nowhere"), ("SSLKEYLOGFILE", std.path.join(dir, "keys")), ("HTTPS_PROXY", "http://user:word@proxy.invalid:1"), ("http_proxy", "http://proxy.invalid:2"), ("ALL_PROXY", ""), ("NO_PROXY", "a.invalid"), ("SSL_CERT_FILE", "/a"), ("SSL_CERT_DIR", "/b"), ("NODE_EXTRA_CA_CERTS", "/c"), ("npm_config_registry", "http://user:word@other.invalid"),
+        ]
+        let checked = asked_check(dir, bin, "http://name:password@registry.invalid/npm?token=1", user)?
+        assert checked.latest == .Some("99.0.0")
+        let words = curl_notes(dir, "words")?
+        assert words.len() == 1
+        assert words[0].starts_with("-q --silent --globoff --include --suppress-connect-headers --no-buffer --proto =http,https --proto-redir =http,https --location --max-redirs 126 --max-time ")
+        assert words[0].ends_with(" --user-agent ari-update-check -- http://registry.invalid/npm/$TAGS_LEFT")
+        let limit = words[0].split("--max-time ")[1].split(" ")[0].clone()
+        assert limit.len() == "3.001".len() && limit <= "3.001"
+        let seen = curl_notes(dir, "variables")?.filter({ name => !SHELL_VARIABLES.any({ own => own == name }) })
+        assert seen == ["SSL_CERT_DIR", "SSL_CERT_FILE", "http_proxy", "https_proxy", "no_proxy"]
+        for (ms, text) in [(3000u64, "3.000"), (250u64, "0.250"), (1u64, "0.001")] { assert curl_words("u", .None, ms).contains(text) }
+    }
+}
+
+test "update: certificates of the user count besides those of the machine" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-certificates")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let bin = std.path.join(dir, "bin")
+        let vouched = "case \"$$*\" in *\"--cacert /own.pem\"*) $CANNED_ANSWER ;; *) exit 60 ;; esac"
+        put_program(std.path.join(bin, "curl"), noting_curl(vouched))?
+        let address = "https://registry.invalid/"
+        assert asked_check(dir, bin, address, [("NODE_EXTRA_CA_CERTS", "/own.pem")])?.latest == .Some("99.0.0")
+        assert curl_notes(dir, "words")?.len() == 2
+        for (extra, tries) in [("", 1u64), ("/other.pem", 2u64)] {
+            remove_file(std.path.join(dir, "words"))?
+            assert asked_check(dir, bin, address, [("NODE_EXTRA_CA_CERTS", extra.clone())])?.reason == unreached("The certificate of the registry could not be verified.")
+            assert curl_notes(dir, "words")?.len() == tries
+        }
+    }
+}
+
+test "update: a curl that is missing, breaks or hangs leaves a reason, and no process" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-no-curl")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let bin = std.path.join(dir, "bin")
+        std.sys.Fs.make_dir_all(bin)?
+        let address = "http://registry.invalid/"
+        assert asked_check(dir, bin, address, [])?.reason == unreached("There is no curl on PATH.")
+        let acts: [(str, str); 6] = [
+            ("exit 99", "curl ended with the exit code 99."),
+            ("exit 0", "The registry did not answer over HTTP."),
+            ("printf 'HTTP/1.1 200 OK\\r\\n\\r\\n{\"latest\":\"99.0.0\"}'; exit 18", "The connection ended in the middle of the answer."),
+            ("printf 'HTTP/1.1 100 Continue\\r\\n\\r\\n'", "The registry did not answer over HTTP."),
+            ("kill -TERM $$$$; exec /bin/sleep 9", "curl ended with the exit code 143."),
+            ("exec /usr/bin/yes x", "The heads of the answer are too large."),
+        ]
+        for (act, why) in acts {
+            put_program(std.path.join(bin, "curl"), noting_curl(act))?
+            assert asked_check(dir, bin, address, [])?.reason == unreached(why)
+        }
+        put_program(std.path.join(bin, "curl"), noting_curl("echo $$$$ >\"$$here/pid\"; exec /bin/sleep 600"))?
+        let began = std.sys.Clock.now()
+        assert asked_check(dir, bin, address, [])?.reason == unreached("The operation timed out.")
+        assert std.sys.Clock.now() - began >= REGISTRY_TIMEOUT_MS * NS_PER_MS
+        assert !process_alive(leading_integer(read_file(std.path.join(dir, "pid"))?) ?? 1)
+    }
+}
+
+/// Hears a signal as soon as the file `path` is there.
+pub layer Interrupts.OnceThere(path: str): Interrupts needs { std.sys.Clock, std.sys.Fs } {
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        if exists_at(path) { return .Some(.Late) }
+        std.sys.Clock.sleep(std.time.Duration { ns: std.num.min(limit_ns, NS_PER_MS).to_i64() })
+        .None
+    }
+    fn hears_signals() -> bool { false }
+}
+
+/// Hears the signal of the terminal only after the program that it ended as well.
+priv layer Interrupts.AfterTheProgram: Interrupts needs { std.sys.Clock } {
+    fn wait(limit_ns: u64) -> Option<Interruption> {
+        if limit_ns == SIGNAL_GRACE_NS { return .Some(.Late) }
+        std.sys.Clock.sleep(std.time.Duration { ns: std.num.min(limit_ns, NS_PER_MS).to_i64() })
+        .None
+    }
+    fn hears_signals() -> bool { true }
+}
+
+test "update: a signal that ends curl first is no answer of the registry" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-shared-signal")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let bin = std.path.join(dir, "bin")
+        put_program(std.path.join(bin, "curl"), noting_curl("kill -TERM $$$$; exec /bin/sleep 600"))?
+        let env = fixture_env(std.path.join(dir, "home"), [("PATH", bin), (REGISTRY_VARIABLE.clone(), STORY_REGISTRY.clone())])?
+        provide { std.sys.Env.Fixed(env) } {
+            require_own_home(dir)?
+            provide { Interrupts.AfterTheProgram } { assert is_interruption(refused(try check_now("0.17.1"))) }
+            assert !exists_at(update_cache_path()?)
+        }
+    }
+}
+
+test "update: a signal ends the question and keeps the cache as it was" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-asking")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let bin = std.path.join(dir, "bin")
+        put_program(std.path.join(bin, "curl"), noting_curl("exec /bin/sleep 600"))?
+        let env = fixture_env(std.path.join(dir, "home"), [("PATH", bin), (REGISTRY_VARIABLE.clone(), STORY_REGISTRY.clone())])?
+        provide { std.sys.Env.Fixed(env) } {
+            require_own_home(dir)?
+            provide { Interrupts.OnceThere(std.path.join(dir, "words")) } { assert is_interruption(refused(try check_now("0.17.1"))) }
+            assert !exists_at(update_cache_path()?)
+        }
+    }
+}

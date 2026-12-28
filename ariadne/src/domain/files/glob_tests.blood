@@ -1,0 +1,180 @@
+namespace ariadne
+
+priv const RECORDED_GLOBS: u64 = 700
+priv const LIVE_GLOBS: u64 = 50_000
+priv const PATHS_PER_GLOB: u64 = 4
+priv const LIVE_GLOBS_ON_SHORT_PATHS: u64 = 4_000
+/// The characters in front of the bracket of a group.
+priv const GROUP_KINDS: str = "@?+*!"
+/// Pieces of patterns that people write, and of patterns whose stars could take more than Bun gives them.
+priv const COMMON_PIECES: [str; 22] = ["a", "b", "/", "*", "**", "**/", "/**/", "/**", "?", "ż", "a.ts", "*.ts", "[ab]", "[!a]", "[a-c]", ".", ",", "|", "\\*", "\\|", "(", "{a,b/**}"]
+priv const STAR_PIECES: [str; 16] = ["a", "b", "ab", "/", "*", "*", "**", "**/", "/**", "****/", "****/**/", "?", "[!a]", "[ab]", "[!/]", "[b/]"]
+
+/// Patterns that people write and patterns at the edge of each rule.
+priv const GLOB_PATTERNS: [str; 110] = [
+    "**/*.ts", "*.ts", "src/**", "src/**/*", "**", "*", "**/*", "**/node_modules/**", ".git", "dist/**", "a?c", "?", "a/*", "a/**/b", "**/a", "a/", "*/", "",
+    "[a-c].ts", "[!a-c].ts", "[^a-c].ts", "[]a]", "[a-]", "[\\]]", "[ż]", "[b-a]", "[", "[a", "a[/]b", "[!]a]",
+    "{a,b}.ts", "{a,{b,c}}.ts", "*.{ts,tsx}", "{src,test}/**/*.ts", "{src/**,test/**}", "{**/*.ts,b}", "src/{a,**}/x.ts", "{,a}.ts", "{a,b", "a{}b", "{b,[}]c}", "{a/,b/}**/*.ts",
+    "!*.ts", "!!a.ts", "\\*.ts", "\\!a", "a\\", "\\n", "ż?.ts", "ż*", "a**b", "**.ts", "***", "**/**", "a/**/**/b", "./a.ts", "/a", "a//b", "**/x/*",
+    "*[!a]*", "*a/b*", "{,*}**/**/", "{,}*[!a]*", "!(*.test).ts", "**/!(*.test).ts", "src/**/!(*.test|*.d).{ts,tsx}", "!(src)/**", "!(src|test)/**", "src/!(x)/y.ts", "a!(b)c", "!(a)b", "!()", "!(|a)", "!(!(a))", "!(*)",
+    "@(a|b)", "@(a|b).ts", "@(src|test)/**/*.ts", "@(a/b|c)/x.ts", "?(a)b", "a?(/x)/b", "+(a|b)", "*(a|b).ts", "*(a)*(b)", "+(ab|c)", "+(*/)a.ts", "@(**/)a.ts", "**@(a)", "@({a,b})", "{a@(,)b,x}", "@([|]|a)", "@(a\\|b)", "a|b", "(a)", "@(a", "@(a|{b)}", "!!(a)",
+    "@(ż|🦊)", "!(ż)", "+(🦊)", "a{**,b}/x",
+    "*[!a]*{a,b/**}", "****/**/{b,/c}", "****/**/{b,c/d}", "****/**/{[!a],b}", "*[!a]/{a,b}", "*[!a]/", "****/**/b{a,b}", "{,x}*[!a]/a", "****/**/!(a)b",
+]
+priv const GLOB_PATHS: [str; 71] = [
+    "a.ts", "b.ts", "d.ts", "src/a.ts", "src/x/y.ts", "test/a/b.ts", "src", "src/", ".git", ".git/config", "node_modules", "x/node_modules/y/z", "dist/a", "abc", "adc", "ac", "a/c", "ab", "a/b", "a/x/b", "a/x/y/b", "aXb", "aX/b", "a", "a/", "a//b",
+    "*.ts", "[", "[a", "{a,b", "]", "-", "./a.ts", "/a", "", "żó.ts", "ż", "ż🦊", "🦊", ".hidden.ts", "a.tsx", "src/x.ts", "a/x.ts", "!a", "a\\", "\n", "}c", "x/a/", "deep/x/a", "a.test.ts", "src/a.test.ts", "src/a.d.ts", "src/z/y.ts", "a/b/x.ts", "c/x.ts", "a|b", "(a)", "@(a", "a}", "b}",
+    "ab/x", "abc/x", "🦊🦊", "abaaa/b/bab", "b/b/aab/", "b//a", "b//", "aab", "aaba", "abb//b", "b/bb",
+]
+
+/// Patterns whose first group starts with a class, after stars that take a different number of segments.
+priv const CLASS_GLOBS: [str; 16] = [
+    "****/**/{[!a],b}", "****/**/{b,[!a]}", "****/**/{[a],b}", "****/**/{[!b],b}", "****/**/{[!a],b}c", "****/**/{[!a]b,b}", "****/**/**/{[!a],b}", "****/**/[!a]",
+    "***/**/{[!a],b}", "****/{[!a],b}", "**/{[!a],b}", "****/**/@([!a]|b)", "****/**/+([!a])", "****/**/*([ab]|a)", "****/**/a{[!a],b}", "****/**/{[!a],b}/{[!a],b}",
+]
+
+/// Every text of at most `most` of the characters `a`, `b` and `/`.
+priv fn short_paths(most: u64) -> Vec<str> {
+    let out: Vec<str> = [""]
+    let from: u64 = 0
+    for _ in 0..most {
+        let to = out.len()
+        for i in from..to {
+            for c in ["a", "b", "/"] { out.push("${out[i]}$c") }
+        }
+        from = to
+    }
+    out
+}
+
+/// A pattern of at most `most` of `pieces` and groups of them.
+priv fn thrown_pattern(mut g: std.rand.Rng, pieces: [str], most: u64, depth: u64) -> str {
+    let out = ""
+    for _ in 0..1 + g.below(most) {
+        if depth >= 3 || g.below(3) > 0 {
+            out.push(pieces[g.below(pieces.len)])
+            continue
+        }
+        let kind = g.below(GROUP_KINDS.len())
+        let branches: Vec<str> = []
+        for _ in 0..1 + g.below(3) { branches.push(thrown_pattern(mut g, pieces, 2, depth + 1)) }
+        out.push(if g.below(4) == 0 { "{${std.text.join(branches, ",")}}" } else { "${GROUP_KINDS[kind..kind + 1]}(${std.text.join(branches, "|")})" })
+    }
+    out
+}
+
+/// `count` patterns that ari can match, each with `PATHS_PER_GLOB` paths. Every other one is made of
+/// `STAR_PIECES` and has paths of few letters.
+priv fn thrown_globs(seed: u64, count: u64) -> Vec<(str, Vec<str>)> {
+    let parts: [str; 15] = ["a", "b", "/", "ż", ".", "ab", "a.ts", "🦊", "/a", "/b", "*", ",", "|", "(", ")"]
+    let few: [str; 9] = ["a", "b", "/", "ab", "ba", "/a", "/b", "a/", "aa"]
+    let g = std.rand.seeded(seed)
+    let out: Vec<(str, Vec<str>)> = []
+    for i in 0..count {
+        let paths: Vec<str> = []
+        let pattern = if i % 2 == 0 { thrown_pattern(mut g, STAR_PIECES, 4, 0) } else { thrown_pattern(mut g, COMMON_PIECES, 4, 0) }
+        for _ in 0..PATHS_PER_GLOB { paths.push(if i % 2 == 0 { thrown(mut g, few, 6) } else { thrown(mut g, parts, 5) }) }
+        if !is_doubtful(glob_parts(pattern, 0, pattern.len(), true, pattern.len()), false) { out.push((pattern, paths)) }
+    }
+    out
+}
+
+priv fn asked_globs(globs: [(str, Vec<str>)]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for own in globs { out.push(list_json([clikit.str_json(own.0), texts_json(own.1)])) }
+    list_json(out)
+}
+
+/// A line of `1` and `0` for each glob, as the query `glob-matches` writes them.
+priv fn glob_marks(globs: [(str, Vec<str>)]) -> Vec<str> {
+    let out: Vec<str> = []
+    for own in globs {
+        let line = ""
+        for path in own.1 { line.push(if matches_any(path, [own.0.clone()]) { "1" } else { "0" }) }
+        out.push(line)
+    }
+    out
+}
+
+priv fn shown_globs(globs: [(str, Vec<str>)]) -> Vec<str> {
+    let out: Vec<str> = []
+    for own in globs { out.push("${own.0} with ${std.text.join(own.1, " and ")}") }
+    out
+}
+
+test "glob: a pattern matches the paths that Bun.Glob matches" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-glob")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("glob-matches")?
+        let chosen: Vec<(str, Vec<str>)> = []
+        for pattern in GLOB_PATTERNS { chosen.push((pattern.clone(), GLOB_PATHS.to_vec())) }
+        assert_same_lines("chosen", shown_globs(chosen), answer(mut r, "chosen", t.path(), "glob-matches", [given_json(t.path(), asked_globs(chosen))?])?, glob_marks(chosen))
+        let classes: Vec<(str, Vec<str>)> = []
+        for pattern in CLASS_GLOBS { classes.push((pattern.clone(), short_paths(4))) }
+        assert_same_lines("classes", shown_globs(classes), answer(mut r, "classes", t.path(), "glob-matches", [given_json(t.path(), asked_globs(classes))?])?, glob_marks(classes))
+        let globs = thrown_globs(6, RECORDED_GLOBS)
+        assert_same_lines("thrown", shown_globs(globs), answer(mut r, "thrown", t.path(), "glob-matches", [given_json(t.path(), asked_globs(globs))?])?, glob_marks(globs))
+        if is_live(r) {
+            let more = thrown_globs(7, live_rounds(LIVE_GLOBS))
+            assert_same_lines("more", shown_globs(more), reference_text(r, t.path(), "glob-matches", [given_json(t.path(), asked_globs(more))?])?, glob_marks(more))
+            let all: Vec<(str, Vec<str>)> = []
+            for own in thrown_globs(8, 2 * live_rounds(LIVE_GLOBS_ON_SHORT_PATHS)) {
+                if all.len() % 2 == 0 || own.0.contains("**") { all.push((own.0.clone(), short_paths(4))) }
+            }
+            assert_same_lines("all", shown_globs(all), reference_text(r, t.path(), "glob-matches", [given_json(t.path(), asked_globs(all))?])?, glob_marks(all))
+        }
+        close_recording(r)?
+    }
+}
+
+/// Checks that the walks over `path`, which `pattern` does not match, stay near one step for each part and place.
+priv fn assert_few_steps(pattern: str, path: str) {
+    let g = glob_of(pattern)
+    let walk = glob_walk(g, path)
+    let _ = go_on(g, path, mut walk, g.head ?? g.start, 0)
+    walk.within = g.head.is_some()
+    assert !(go_on(g, path, mut walk, g.start, 0) is .Matches)
+    assert walk.steps < 4 * g.nodes.len() * path.len()
+}
+
+test "glob: a pattern looks at each place of a path a few times at most for each of its parts" {
+    let long = "${repeated("a", 200)}/${repeated("ab", 100)}b"
+    for pattern in ["*(*(*(a)|a)|a)c", "+(+(+(+(+(+(+(+(|a)|b)|)|d)|e)|)|g)|h)c", "!(!(!(!(*a)*)*)*)c", "+(+(a|aa)+(a|b)|a*)/c", "{a,{a,{a,a}*}*}*c", "*a*a*a*a*a*a*c", "**/*a/**/*a/**/*c"] { assert_few_steps(pattern, long) }
+    for pattern in ["**/a/**/a/**/a/**/a/**/c", "**/@(a|b)/**/!(b)/**/a/**/c"] { assert_few_steps(pattern, repeated("a/", 100)) }
+    let g = glob_of(repeated("{a,b}", 40))
+    assert glob_matches(g, repeated("b", 40)) && !glob_matches(g, repeated("a", 41))
+}
+
+priv const GLOB_PIECES: [str; 30] = ["a", "b.ts", "/", "//", "*", "**", "!", "./", "..", "../", "C:/", "c:\\", "\\", "[", "]", "{", "}", ",", " ", "\n", "\t", "\0", "\u{7F}", "\u{85}", "\u{2028}", "\u{200B}", "\u{202E}", "\u{E0001}", "\"", "ż"]
+
+test "glob: a pattern whose repeated negation can be empty is refused" {
+    for text in ["*(a|!())", "+(!(|a))", "*(!(*))", "+(!(*(a)))", "+(b|!(?(a)))", "*(@(!({,a})|b))", "src/*(!(+(|b))).ts"] { assert glob_problem(text) == .Some("repeats a !(..) that has an empty alternative, which ari cannot match") }
+    for text in ["!()", "!(|a)", "*(!(a))", "+(!(a|b*)|c)", "!(*(a))", "*(a|b)!(*)"] { assert glob_problem(text) == (if text.starts_with("!") { .Some("must not be negated with a leading !") } else { .None }) }
+}
+
+/// All that is said about the glob `text`, as the query `glob-problems` writes it.
+priv fn glob_problems(text: str) -> str {
+    let problems: Vec<std.json.Value> = [clikit.opt_json(glob_problem(text)), clikit.opt_json(file_glob_problem(text)), clikit.opt_json(written_glob_problem(text)), clikit.opt_json(written_file_glob_problem(text)), clikit.str_json(shown_glob(text))]
+    compact_json(list_json(problems))
+}
+
+test "glob: a pattern that ari refuses is refused with the words of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-glob")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("glob-problems")?
+        let texts: Vec<str> = ["", " ", "a", "src/**", "src/", "a//b", "/a", "C:/a", "C:a", "1:/a", "./a", ".a", "../a", "a/..", "a/../b", "a..b", "!a", "a!", "[a", "a]", "[!]]", "{a", "a}", "{a,[}]}", "\\{a", "a\\", "a\\\\", "[\\]", " a", "a\u{A0}", "a\nb", "\u{FEFF}a"]
+        for text in thrown_texts(8, 400, GLOB_PIECES, 5) { texts.push(text.clone()) }
+        let lines: Vec<str> = []
+        for text in texts { lines.push(glob_problems(text)) }
+        assert_same_lines("problems", texts, answer(mut r, "problems", t.path(), "glob-problems", [given_json(t.path(), texts_json(texts))?])?, lines)
+        if is_live(r) {
+            let more = thrown_texts(9, live_rounds(LIVE_GLOBS), GLOB_PIECES, 6)
+            let own: Vec<str> = []
+            for text in more { own.push(glob_problems(text)) }
+            assert_same_lines("more problems", more, reference_text(r, t.path(), "glob-problems", [given_json(t.path(), texts_json(more))?])?, own)
+        }
+        close_recording(r)?
+    }
+}

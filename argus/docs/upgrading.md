@@ -50,7 +50,7 @@ Nothing in `.argus/` has to be converted. Both versions read what the other wrot
 ### What else is different
 
 - Bun is not needed any more, neither to install Argus nor to run it.
-- Text output is plain: no colours or frames. A failure begins with `error:`, its advice with `hint:`. Scripts that read text should use `--json`.
+- Text output is plain: no frames, and no colours but those of a failure. A failure begins with `error:`, its advice with `hint:`. At a terminal the help breaks its lines between words, `error:` is red and the hint dimmed; a pipe, `--json`, `NO_COLOR` and `TERM=dumb` get no colours. Scripts that read text should use `--json`.
 - Questions and the menu are drawn on stderr, so `argus -i` and prompts need a terminal there too.
 - `NODE_TLS_REJECT_UNAUTHORIZED=0` no longer turns the check of certificates off, and a SOCKS proxy in `ALL_PROXY` is used instead of being passed over.
 - A signal during `argus run` first lets Argus save the answers that have arrived.
@@ -60,7 +60,7 @@ Nothing in `.argus/` has to be converted. Both versions read what the other wrot
 
 Each removed command exits with code 2, the `_tag` `RetiredCommand` and a hint that names its replacement; `argus --help --json` lists them under `retired`.
 
-Upgrade Argus and [Ariadne](https://github.com/r5n-labs/clis/blob/develop/packages/ariadne/README.md) together. An older Ariadne starts `argus check`, which Argus rejects since 0.7 with exit 2 and `RetiredCommand`, and the Ariadne release published with Argus 0.7 fails against Argus 0.6 on the unknown `run --dry-run` option.
+Upgrade Argus and [Ariadne](https://github.com/r5n-labs/clis/blob/develop/ariadne/README.md) together. An older Ariadne starts `argus check`, which Argus rejects since 0.7 with exit 2 and `RetiredCommand`, and the Ariadne release published with Argus 0.7 fails against Argus 0.6 on the unknown `run --dry-run` option.
 
 | 0.6 command | Now |
 | --- | --- |

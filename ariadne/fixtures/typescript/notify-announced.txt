@@ -1,0 +1,381 @@
+=== announced
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/d-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve d",
+        "cwd": "<home>/project/.ari-worktrees/d"
+      },
+      "branch": "ari/task/d",
+      "changed": false,
+      "commit": null,
+      "design": ".ari/designs/d.md",
+      "id": "d",
+      "outcome": "waiting",
+      "reason": "Stage design of d waits for a person: ask a person to run 'ari approve d'.",
+      "stage": "design",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/d"
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/e-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/e",
+      "changed": true,
+      "commit": "<hash 1>",
+      "design": null,
+      "id": "e",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 0,
+      "usageTurns": 0,
+      "action": null,
+      "branch": null,
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "s",
+      "outcome": "skipped",
+      "reason": "ari/task/s holds work that is not on ari/integration; merge or delete it",
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":{"command":"ari approve d","cwd":"<home>/project/.ari-worktrees/d"},"design":".ari/designs/d.md","id":"d","outcome":"waiting","reason":"Stage design of d waits for a person: ask a person to run 'ari approve d'.","stage":"design","worktree":"<home>/project/.ari-worktrees/d"}}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"e","outcome":"integrated","reason":null,"stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"s","outcome":"skipped","reason":"ari/task/s holds work that is not on ari/integration; merge or delete it","stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 1>","version":1,"summary":{"outcomes":{"integrated":1,"waiting":1,"blocked":0,"unavailable":0,"integration":0,"leftover":0,"skipped":1,"running":0},"reason":null,"state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "d": {
+      "action": {
+        "command": "ari approve d",
+        "cwd": "<home>/project/.ari-worktrees/d"
+      },
+      "outcome": "waiting",
+      "reason": "Stage design of d waits for a person: ask a person to run 'ari approve d'.",
+      "stage": "design"
+    },
+    "e": {
+      "action": null,
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null
+    },
+    "s": {
+      "action": null,
+      "outcome": "skipped",
+      "reason": "ari/task/s holds work that is not on ari/integration; merge or delete it",
+      "stage": null
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+e saw d
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 0,
+      "usageTurns": 0,
+      "action": null,
+      "branch": null,
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "s",
+      "outcome": "skipped",
+      "reason": "ari/task/s holds work that is not on ari/integration; merge or delete it",
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    },
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 0,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve d",
+        "cwd": "<home>/project/.ari-worktrees/d"
+      },
+      "branch": "ari/task/d",
+      "changed": false,
+      "commit": null,
+      "design": ".ari/designs/d.md",
+      "id": "d",
+      "outcome": "waiting",
+      "reason": "Stage design of d waits for a person: ask a person to run 'ari approve d'.",
+      "stage": "design",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/d"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":{"command":"ari approve d","cwd":"<home>/project/.ari-worktrees/d"},"design":".ari/designs/d.md","id":"d","outcome":"waiting","reason":"Stage design of d waits for a person: ask a person to run 'ari approve d'.","stage":"design","worktree":"<home>/project/.ari-worktrees/d"}}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"e","outcome":"integrated","reason":null,"stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 1>","version":1,"summary":null,"task":{"action":null,"design":null,"id":"s","outcome":"skipped","reason":"ari/task/s holds work that is not on ari/integration; merge or delete it","stage":null,"worktree":null}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 1>","version":1,"summary":{"outcomes":{"integrated":1,"waiting":1,"blocked":0,"unavailable":0,"integration":0,"leftover":0,"skipped":1,"running":0},"reason":null,"state":"finished"},"task":null}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 2>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":1,"blocked":0,"unavailable":0,"integration":0,"leftover":0,"skipped":1,"running":0},"reason":null,"state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "d": {
+      "action": {
+        "command": "ari approve d",
+        "cwd": "<home>/project/.ari-worktrees/d"
+      },
+      "outcome": "waiting",
+      "reason": "Stage design of d waits for a person: ask a person to run 'ari approve d'.",
+      "stage": "design"
+    },
+    "s": {
+      "action": null,
+      "outcome": "skipped",
+      "reason": "ari/task/s holds work that is not on ari/integration; merge or delete it",
+      "stage": null
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+-- .git/ari/run/logs/<run 1>/notify.log
+[ari] <time> task d waiting
+[ari] <time> task e integrated
+[ari] <time> task s skipped
+[ari] <time> run finished
+-- .git/ari/run/logs/<run 2>/notify.log
+[ari] <time> run finished
+-- modes
+0755 .
+0644 ./branch.json
+0755 ./locks
+0755 ./locks/tasks
+0700 ./logs
+0700 ./logs/<run 1>
+0600 ./logs/<run 1>/d-1.log
+0600 ./logs/<run 1>/e-1.log
+0600 ./logs/<run 1>/notify.log
+0700 ./logs/<run 2>
+0600 ./logs/<run 2>/notify.log
+0600 ./notify.json
+0700 ./reports
+0600 ./reports/<run 1>.json
+0600 ./reports/<run 2>.json
+0755 ./tasks
+0644 ./tasks/d.json
+0700 ./turns
+0600 ./turns/<run 1>.jsonl
+exit 0
+=== recovered
+$ ari run --all --json &
+. first
+= 137
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [
+    {
+      "detail": "took over the lock of run <run 1> (pid <process 1>)",
+      "id": null,
+      "kind": "lock"
+    },
+    {
+      "detail": "the agent group <process 2> ended before its run recorded how the turn ended",
+      "id": "g",
+      "kind": "agent-gone"
+    }
+  ],
+  "root": "<home>/project",
+  "run": "<run 2>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": "<home>/project/.git/ari/run/logs/<run 1>/g-1.log",
+      "log": null,
+      "tail": null,
+      "tokens": null,
+      "turnCount": 0,
+      "usageTurns": 0,
+      "action": {
+        "command": "ari approve g --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/g"
+      },
+      "branch": "ari/task/g",
+      "changed": false,
+      "commit": null,
+      "design": null,
+      "id": "g",
+      "outcome": "blocked",
+      "reason": "Which API?",
+      "stage": "implement",
+      "worker": null,
+      "worktree": "<home>/project/.ari-worktrees/g"
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 1
+-- events
+{"branch":"ari/integration","kind":"task","root":"<home>/project","run":"<run 2>","version":1,"summary":null,"task":{"action":{"command":"ari approve g --answer \"<answer>\"","cwd":"<home>/project/.ari-worktrees/g"},"design":null,"id":"g","outcome":"blocked","reason":"Which API?","stage":"implement","worktree":"<home>/project/.ari-worktrees/g"}}
+{"branch":"ari/integration","kind":"run","root":"<home>/project","run":"<run 2>","version":1,"summary":{"outcomes":{"integrated":0,"waiting":0,"blocked":1,"unavailable":0,"integration":0,"leftover":0,"skipped":0,"running":0},"reason":null,"state":"finished"},"task":null}
+-- waiting
+{
+  "delivered": {
+    "g": {
+      "action": {
+        "command": "ari approve g --answer \"<answer>\"",
+        "cwd": "<home>/project/.ari-worktrees/g"
+      },
+      "outcome": "blocked",
+      "reason": "Which API?",
+      "stage": "implement"
+    }
+  },
+  "pending": [],
+  "version": 1
+}
+exit 0
+=== unset
+$ ari run --all --json
+{
+  "branch": "ari/integration",
+  "diverged": false,
+  "drafts": [],
+  "endedAt": "<time>",
+  "kept": [],
+  "notOnBranch": [],
+  "reason": null,
+  "recovered": [],
+  "root": "<home>/project",
+  "run": "<run 1>",
+  "startedAt": "<time>",
+  "state": "finished",
+  "tasks": [
+    {
+      "costUsd": null,
+      "durationMs": 0,
+      "interruptedLog": null,
+      "log": "<home>/project/.git/ari/run/logs/<run 1>/a-1.log",
+      "tail": null,
+      "tokens": null,
+      "turnCount": 1,
+      "usageTurns": 0,
+      "action": null,
+      "branch": "ari/task/a",
+      "changed": true,
+      "commit": "<hash 1>",
+      "design": null,
+      "id": "a",
+      "outcome": "integrated",
+      "reason": null,
+      "stage": null,
+      "worker": null,
+      "worktree": null
+    }
+  ],
+  "tip": "<hash 1>",
+  "version": 1,
+  "waitingOn": [],
+  "warnings": [],
+  "workers": 1
+}
+= 0
+-- files
+./branch.json
+./logs/<run 1>/a-1.log
+./reports/<run 1>.json
+./turns/<run 1>.jsonl
+exit 0

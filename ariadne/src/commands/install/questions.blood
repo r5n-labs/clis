@@ -1,0 +1,213 @@
+namespace ariadne
+
+/// What the questions of an installation read and ask.
+pub bundle Asking = { UserPlaces, clikit.Console }
+
+/// With fewer agents than this there is nothing to route.
+priv const MINIMUM_ROUTING_AGENTS: u64 = 2
+priv const DEFAULT_MODEL_NAME: str = "CLI default"
+priv const CANDIDATE_NAME_WIDTH: u64 = 10
+/// The warnings after the agents were chosen, and those after everything was.
+priv const AGENT_WARNINGS: [WarningCode; 3] = [.AgentNotFound, .LegacyIntegrations, .AgentsMdSkipped]
+priv const CHOSEN_TARGET_WARNINGS: [WarningCode; 2] = [.HooksUntracked, .RunSetupUntrusted]
+
+/// `promptAnswers`: asks a person for everything that the options left open.
+priv fn ask_answers(state: InstallState, fixed: FlagAnswers, colours: bool) -> InstallAnswers needs { Asking } fails { clikit.Fault } {
+    if signing_only(fixed) {
+        let only = signing_only_answers(state, fixed)
+        warn_about(state, only, CHOSEN_TARGET_WARNINGS, colours)
+        return only
+    }
+    let init = needs_setup(state, fixed)
+    let pack = if state.initialised || fixed.pack.is_some() { fixed.pack.clone() } else { ask_pack(state, colours)? }
+    let agents = if fixed.agents is .Some(given) { given.clone() } else { ask_agents(state)? }
+    warn_about(state, InstallAnswers { init, agents: agents.clone() }, AGENT_WARNINGS, colours)
+    let targets = if fixed.kinds is .Some(kinds) { explicit_targets(agents, kinds) } else { ask_targets(state, agents, init, colours)? }
+    let ready = state.initialised || init
+    let routing: Option<RoutingChoice> = if fixed.routing is .Some(choice) { .Some(choice.clone()) } else { ask_routing(state, agents, ready, colours)? }
+    let signing: Option<SigningFound> = if fixed.signing.is_some() { .None } else { ask_signing(state, ready, colours)? }
+    let answers = InstallAnswers { init, pack, agents, targets, routing, signing, run_setup: fixed.run_setup.clone() }
+    warn_about(state, answers, CHOSEN_TARGET_WARNINGS, colours)
+    answers
+}
+
+/// `warn`: tells the person `message`, and `fix` below it.
+priv fn say_warning(message: str, fix: str, colours: bool) needs { clikit.Console } {
+    say_problem("warning:", .Yellow, message, fix, colours)
+}
+
+priv fn warn_about(state: InstallState, answers: InstallAnswers, codes: [WarningCode], colours: bool) needs { clikit.Console } {
+    for warning in install_warnings(state, answers) { if codes.any({ code => code == warning.code }) { say_warning(warning.message, warning.fix, colours) } }
+}
+
+/// `setupStep`: the pack of a project that has no settings yet, or `.None` for the one that ari takes anyway.
+priv fn ask_pack(state: InstallState, colours: bool) -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
+    say_warning("$CONFIG_PATH is missing, so ari is not set up in this repository", "Setting it up writes $CONFIG_PATH and a short block in AGENTS.md", colours)
+    let choices: Vec<clikit.Choice> = []
+    let initial: u64 = 0
+    for pack in state.packs {
+        if pack.name == DEFAULT_PACK { initial = choices.len() }
+        choices.push(clikit.Choice { label: pack.name.clone(), hint: pack.description.clone() })
+    }
+    let picked = clikit.ask_select(clikit.Select { message: "Default methodology pack for new tasks", choices, initial })?
+    let name = state.packs[picked].name.clone()
+    if name == DEFAULT_PACK { .None } else { .Some(name) }
+}
+
+/// `agentsStep`.
+priv fn ask_agents(state: InstallState) -> Vec<HookAgent> needs { clikit.Console } fails { clikit.Fault } {
+    let relevant = relevant_agents(state)
+    let choices: Vec<clikit.Choice> = []
+    let ticked: Vec<u64> = []
+    for info in state.agents {
+        if relevant.any({ agent => agent == info.agent }) { ticked.push(choices.len()) }
+        let found = if info.path.is_none() { "not on PATH" } else { shown_version(info) }
+        choices.push(clikit.Choice { label: info.label.clone(), hint: "$found · ${if info.support == .Verified { "hooks verified" } else { "hooks in part" }}" })
+    }
+    let out: Vec<HookAgent> = []
+    for i in clikit.ask_many(clikit.SelectMany { message: "Which agents do you use in this repository?", choices, ticked })? { out.push(state.agents[i].agent) }
+    out
+}
+
+/// `targetsStep`: the ids of what the person wants.
+priv fn ask_targets(state: InstallState, agents: [HookAgent], init: bool, colours: bool) -> Vec<str> needs { clikit.Console } fails { clikit.Fault } {
+    confirm_without_git_hooks(state, colours)?
+    let offered: Vec<TargetOption> = []
+    for option in target_options(state, agents, init) {
+        if option.skip.is_some() { continue }
+        if option.problem is .Some(problem) { say_warning(problem.message, problem.hint, colours) } else { offered.push(option.clone()) }
+    }
+    let managed: Vec<str> = if state.hook_manager.is_some() { [GIT_TARGET] } else { [] }
+    if offered.is_empty() {
+        say(tinted(colours, .Dim, "There is nothing to install for these agents."))
+        return managed
+    }
+    let covered = duplicate_drops(state, option_ids(offered))
+    let preselected = preselected_targets(state, agents, init)
+    let choices: Vec<clikit.Choice> = []
+    let ticked: Vec<u64> = []
+    for option in offered {
+        if preselected.contains(option.id) { ticked.push(choices.len()) }
+        choices.push(clikit.Choice { label: "${target_label(state, option.id)}${status_suffix(option)}", hint: drop_reason(covered, option.id) ?? option.file })
+    }
+    let chosen: Vec<str> = []
+    for i in clikit.ask_many(clikit.SelectMany { message: "What should ari install?", choices, ticked })? { chosen.push(offered[i].id.clone()) }
+    let kept = leave_out_duplicates(state, agents, init, chosen, colours)?
+    kept.append_move(managed)
+    kept
+}
+
+/// `gitManagerStep`: says what another manager of the hooks of git has to run, and asks whether to go on.
+priv fn confirm_without_git_hooks(state: InstallState, colours: bool) needs { clikit.Console } fails { clikit.Fault } {
+    let .Some(manager) = state.hook_manager else { return }
+    if manager.runs_ari { return }
+    say_warning("${manager.name} manages this repository's git hooks, so ari will not write .git/hooks", "Add these lines to it, or commits and pushes skip ari's checks", colours)
+    say_note("Git hook lines", std.text.join(manager.lines, "\n"))
+    if !clikit.ask_confirm(clikit.Confirm { message: "Continue without git hooks?" })? { fail clikit.cancelled() }
+}
+
+/// `leaveOutDuplicates`: `targets` without the hooks that another file runs already, unless the person keeps them.
+priv fn leave_out_duplicates(state: InstallState, agents: [HookAgent], init: bool, targets: Vec<str>, colours: bool) -> Vec<str> needs { clikit.Console } fails { clikit.Fault } {
+    let kept = targets.clone()
+    for warning in install_warnings(state, InstallAnswers { init, agents: agents.to_vec(), targets: targets.clone() }) {
+        if warning.code != .HooksTwice { continue }
+        say_warning(warning.message, warning.fix, colours)
+        if warning.drop.is_empty() { continue }
+        let names: Vec<str> = []
+        for id in warning.drop { names.push(target_label(state, id)) }
+        if clikit.ask_confirm(clikit.Confirm { message: "Leave out the ${std.text.join(names, " and ")}?" })? { kept = kept.filter({ id => !warning.drop.contains(id) }) }
+    }
+    kept
+}
+
+/// `routingStep`: which agent does the tasks and which one reviews them, or `.None` to leave the settings alone.
+priv fn ask_routing(state: InstallState, agents: [HookAgent], ready: bool, colours: bool) -> Option<RoutingChoice> needs { clikit.Console } fails { clikit.Fault } {
+    let candidates = routing_candidates(state, agents)
+    if !ready || candidates.len() < MINIMUM_ROUTING_AGENTS { return .None }
+    if state.routing.review_command.is_some() {
+        say(tinted(colours, .Dim, "Routing skipped: review.command runs the review gate, so ari leaves review.agent alone."))
+        return .None
+    }
+    let lines: Vec<str> = []
+    for candidate in candidates { lines.push(routing_agent_line(state, candidate, colours)) }
+    say_note("Agents for 'ari run' and 'ari review'", std.text.join(lines, "\n"))
+    if !clikit.ask_confirm(clikit.Confirm { message: "Run tasks and reviews on different agents or models?", initial: false })? { return .None }
+    let task = ask_agent("Which agent implements tasks?", candidates, if state.routing.task is .Some(asked) { .Some(asked.agent.clone()) } else { .None })?
+    let task_model = ask_model("Model for $task on tasks", model_of(state.routing.task, task), colours)?
+    let reviewing: Option<str> = if state.routing.review is .Some(asked) { .Some(asked.agent.clone()) } else { other_candidate(candidates, task) }
+    let review = ask_agent("Which agent reviews changes?", candidates, reviewing)?
+    let review_model = ask_model("Model for $review on reviews", model_of(state.routing.review, review), colours)?
+    .Some(RoutingChoice { task: AgentRef { agent: task, model: task_model }, review: AgentRef { agent: review, model: review_model } })
+}
+
+priv fn other_candidate(candidates: [RoutingCandidate], name: str) -> Option<str> {
+    for candidate in candidates { if candidate.name != name { return .Some(candidate.name.clone()) } }
+    .None
+}
+
+/// `pickAgent`: one of `candidates`, starting at `current`.
+priv fn ask_agent(message: str, candidates: [RoutingCandidate], current: Option<str>) -> str needs { clikit.Console } fails { clikit.Fault } {
+    let choices: Vec<clikit.Choice> = []
+    let initial: u64 = 0
+    for candidate in candidates {
+        if current is .Some(name) && name == candidate.name { initial = choices.len() }
+        choices.push(clikit.Choice { label: candidate.name.clone(), hint: if candidate.configured { "configured, ${roles_text(candidate.roles, " and ")}" } else { "preset" } })
+    }
+    candidates[clikit.ask_select(clikit.Select { message: message.clone(), choices, initial })?].name.clone()
+}
+
+/// `modelStep`: the model that the person types, or `.None` for the one that the program of the agent takes. A name that
+/// no agent could take is asked for again.
+priv fn ask_model(message: str, current: Option<str>, colours: bool) -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
+    let initial: str = if current is .Some(name) { name.clone() } else { "" }
+    loop {
+        let model = js_trimmed(clikit.ask_text(clikit.Text { message: message.clone(), initial: initial.clone(), placeholder: DEFAULT_MODEL_NAME })?)
+        if model.is_empty() { return .None }
+        if is_model_name(model) { return .Some(model) }
+        say_warning(model_name_problem("The model"), MODEL_NAME_HINT, colours)
+        initial = model
+    }
+}
+
+/// The model of `asked` when it is about `agent`.
+priv fn model_of(asked: Option<AgentRef>, agent: str) -> Option<str> {
+    if asked is .Some(found) && found.agent == agent { found.model.clone() } else { .None }
+}
+
+priv fn routing_agent_line(state: InstallState, candidate: RoutingCandidate, colours: bool) -> str {
+    let found = ""
+    for info in state.agents {
+        if name_of(HOOK_AGENTS, info.agent) != candidate.name { continue }
+        found = tinted(colours, .Dim, if info.path.is_none() { "  not on PATH" } else { "  ${shown_version(info)}" })
+    }
+    let roles = if candidate.configured { "configured: ${roles_text(candidate.roles, ", ")}" } else { "preset, not configured yet" }
+    let model = if candidate.model is .Some(name) { tinted(colours, .Dim, "  model $name") } else { "" }
+    let missing = std.u64.saturating_sub(CANDIDATE_NAME_WIDTH, utf16_len(candidate.name))
+    fit_line("${candidate.name}${std.text.repeat(" ", missing)}$roles$model$found")
+}
+
+/// `signingStep`: asks whether people have to sign their decisions, when git can sign here and nothing asks for it yet.
+priv fn ask_signing(state: InstallState, ready: bool, colours: bool) -> Option<SigningFound> needs { Asking } fails { clikit.Fault } {
+    if !ready || state.config_invalid || state.signing_required || inside_run() { return .None }
+    let found = signing_setup(state.root)?
+    let .Some(setup) = usable_signing(found, working_signers(state.root)?, wall_ms()) else { return .None }
+    say(tinted(colours, .Dim, signing_offer(setup)))
+    if clikit.ask_confirm(clikit.Confirm { message: SIGNING_SETUP_QUESTION, initial: false })? { .Some(found) } else { .None }
+}
+
+/// `targetLabel`: what a person reads for the target `id`.
+priv fn target_label(state: InstallState, id: str) -> str {
+    if id == GIT_TARGET { return "Git hooks" }
+    if id == AGENTS_MD_TARGET { return AGENTS_BLOCK_NAME.clone() }
+    for info in state.agents { if hooks_target(info.agent) == id { return "${info.label} $HOOKS_LABEL" } }
+    id.clone()
+}
+
+priv fn status_suffix(option: TargetOption) -> str {
+    let .Some(status) = option.status else { return "" }
+    match status {
+        .Missing => "",
+        .Outdated => " ↑",
+        .Current => if option.pending { " ↑" } else { " ✓" },
+    }
+}

@@ -1,0 +1,86 @@
+namespace ariadne
+
+/// `an answer whose run block a person replaced before the record lock` of workflow.test.ts, and the other
+/// operations whose task changes after ari looked at it. `.git/meddle` runs before the git command that
+/// `.git/meddle.when` names.
+priv const MEDDLED_STORY: str = r#"
+["put",".ari/config.json","{\"knowledge\":{\"maxEntryBytes\":40}}"]
+["sh","git add -A; git commit -qm limit"]
+["begun","Answer late","answer-late",{"budget":{"attempts":9}}]
+["blockTask","answer-late","Which cache should the task use?",true]
+["put",".git/meddle.when","ls-tree"]
+["put",".git/meddle","sed 's/\"by\": \"ari run\"/\"by\": null/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+["resolveTask","answer-late","Use the shared cache and keep every entry small",false]
+["showTask","answer-late"]
+["listEntries",{"all":true}]
+["resolveTask","answer-late","Use the shared cache and keep every entry small",false]
+["resolveTask","answer-late","Use the shared cache",false]
+["listEntries",{"all":true}]
+["blockTask","answer-late","Which cache should the task use?",false]
+["put",".git/meddle","sed 's/\"question\": \"Which cache/\"question\": \"Which store/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+["resolveTask","answer-late","Use the small one",false]
+["contract","answer-late",{"budget":{"attempts":9},"scope":["src/**","docs/\u2028x/**"]}]
+["blockTask","answer-late","Which cache should the task use?",true]
+["put",".git/meddle","sed 's/\"by\": \"ari run\"/\"by\": null/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+["resolveTask","answer-late","Use the shared cache",false]
+["showTask","answer-late"]
+["listEntries",{"all":true}]
+["resolveTask","answer-late","Use the shared cache",false]
+["contract","answer-late",{"budget":{"attempts":9}}]
+["put",".git/meddle","sed 's/\"status\": \"blocked\"/\"status\": \"active\"/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+["resolveTask","answer-late","Use the shared cache",false]
+["listEntries",{"all":true}]
+["put",".git/meddle","sed 's/\"status\": \"active\"/\"status\": \"ready\"/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+["blockTask","answer-late","Which one?",false]
+["put",".git/meddle","sed 's/\"status\": \"ready\"/\"status\": \"active\"/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+["amendTask","answer-late","While it starts",null,false]
+["put",".git/meddle","sed 's/\"status\": \"active\"/\"status\": \"draft\"/' .ari/tasks/answer-late.json >.git/next.json; cp .git/next.json .ari/tasks/answer-late.json"]
+["amendTask","answer-late","While it stops",null,false]
+"#
+
+/// A stage that ends while somebody approves it, and records that change while the gates run: what the gates
+/// judged counts, what they did not look at stays.
+priv const OVERTAKEN_STORY: str = r#"
+["begun","Approve late","approve-late",{"budget":{"attempts":9},"pack":"sdlc"}]
+["sh","mkdir -p .ari/designs; printf 'd%.0s' $(seq 200) >.ari/designs/approve-late.md"]
+["put",".git/meddle.when","write-tree"]
+["put",".git/meddle","sed 's/\"stage\": 0/\"stage\": 1/' .ari/tasks/approve-late.json >.git/next.json; cp .git/next.json .ari/tasks/approve-late.json"]
+["approveStage","approve-late","Ada",false]
+["remove",".git/ari/active.json"]
+["begun","Judge late","judge-late",{"budget":{"attempts":9},"checks":{"works":{"run":"sed 's/\"attempts\": 0/\"attempts\": 2/' .ari/tasks/judge-late.json >.git/next.json; cp .git/next.json .ari/tasks/judge-late.json"}}}]
+["done"]
+["showTask","judge-late"]
+["done"]
+["remove",".git/ari/active.json"]
+["begun","Keep it","keep-it",{"budget":{"attempts":9},"checks":{"works":{"run":"sed 's/\"knowledgeUsed\": \\[\\]/\"knowledgeUsed\": [\"some-fact\"]/' .ari/tasks/keep-it.json >.git/next.json; cp .git/next.json .ari/tasks/keep-it.json; exit 1"}}}]
+["appendJournal",{"at":"2026-01-05T10:01:30.000Z","detail":{"ids":["zeta-fact","some-fact"]},"task":"keep-it","type":"context"}]
+["done"]
+["showTask","keep-it"]
+["remove",".ari/tasks/keep-it.json"]
+["done"]
+"#
+
+/// Git fails once the record says that the task is done, when ari asks where the claim lock is: the task stays
+/// done, and the pointer that is left is a warning.
+priv const RELEASED_STORY: str = r#"
+["begun","Let go","let-go",{"budget":{"attempts":9}}]
+["sh","echo done >src/done.txt"]
+["put",".git/meddle.when","rev-parse --git-common-dir"]
+["put",".git/meddle","grep -q '\"status\": \"done\"' .ari/tasks/let-go.json && exit 3; mv .git/meddled .git/meddle"]
+["done"]
+["showTask","let-go"]
+["sh","test ! -f .git/meddle && test -f .git/meddled"]
+"#
+
+test "task: what others change while ari works is seen under the lock, as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("task-meddled")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-meddled")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_tasks(mut r, "meddled", dir, task_steps_of(MEDDLED_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "overtaken", dir, task_steps_of(OVERTAKEN_STORY)?, .Kept)?
+        assert_same_tasks(mut r, "released", dir, task_steps_of(RELEASED_STORY)?, .Kept)?
+        close_recording(r)?
+    }
+}

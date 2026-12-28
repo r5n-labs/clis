@@ -1,0 +1,13 @@
+Package {
+    name: "ariadne"
+    version: "0.18.2"
+    entry: "ariadne.main"
+    src: "src"
+    ffi: Ffi {}
+    deps: [
+        Dep { name: "clikit", source: .Path { path: "../clikit" }, allow_ffi: true }
+        Dep { name: "regex", source: .Blood }
+        Dep { name: "toml", source: .Blood }
+        Dep { name: "yaml", source: .Blood }
+    ]
+}

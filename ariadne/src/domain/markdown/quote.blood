@@ -1,0 +1,158 @@
+namespace ariadne
+
+priv const LOCAL_ID_PREFIX: str = "local:"
+priv const LOCAL_MARK: str = " (local: never copy into a committed file)"
+priv const IMPORTED_MARK: str = " (imported)"
+priv const HIDDEN_LOCAL_ID: str = "<local id>"
+/// The margins below an item of a list and below an item of a list in a list.
+priv const ITEM_MARGIN: str = "  "
+priv const NESTED_MARGIN: str = "    "
+priv const MIN_FENCE: u64 = 3
+priv const LOCAL_ID_DIGITS: u64 = 12
+priv const DIGEST_DIGITS: u64 = 64
+priv const MEMORY_MARK: str = "-memory:"
+priv const MAX_LIST_DIGITS: u64 = 9
+
+/// `code` of quote.ts: `text` as a code span of Markdown.
+priv fn code_span(text: str) -> str {
+    let fence = repeated("`", longest_backtick_run(text) + 1)
+    let padding = if text.starts_with("`") || text.ends_with("`") { " " } else { "" }
+    "$fence$padding$text$padding$fence"
+}
+
+/// `text` as a fenced block of Markdown, without the line ends at its end.
+priv fn fenced(text: str) -> str {
+    let fence = repeated("`", std.num.max(MIN_FENCE, longest_backtick_run(text) + 1))
+    let end = text.len()
+    while end > 0 && text.byte(end - 1) == '\n' { end -= 1 }
+    "$fence\n${text[..end]}\n$fence"
+}
+
+priv fn longest_backtick_run(text: str) -> u64 {
+    let longest: u64 = 0
+    let run: u64 = 0
+    for i in 0..text.len() {
+        run = if text.byte(i) == '`' { run + 1 } else { 0 }
+        if run > longest { longest = run }
+    }
+    longest
+}
+
+priv fn repeated(text: str, times: u64) -> str {
+    let out = std.text.with_capacity(text.len() * times)
+    for _ in 0..times { out.push(text) }
+    out
+}
+
+/// `indent` of quote.ts: `text` with `margin` in front of every line but the first.
+priv fn indented(text: str, margin: str) -> str {
+    text.replace("\n", "\n$margin")
+}
+
+/// `text` as a fenced block of its own below an item with `margin`.
+priv fn fenced_block(text: str, margin: str) -> str {
+    "\n$margin${indented(fenced(as_lines(text)), margin)}"
+}
+
+/// `text` behind a word: on the same line, or as a fenced block when it has several.
+priv fn quoted(text: str, margin: str) -> str {
+    if has_line_break(text) { fenced_block(text, margin) } else { " $text" }
+}
+
+/// `text` as the start of an item, as a code span when Markdown would read more into it.
+priv fn item_start(text: str) -> str {
+    if opens_block(text) { code_span(text) } else { text.clone() }
+}
+
+/// `text` as an item of a list, with `lead` in front of a fenced block.
+priv fn item_text(text: str, lead: str, margin: str) -> str {
+    if has_line_break(text) { " $lead:${fenced_block(text, margin)}" } else { " ${item_start(text)}" }
+}
+
+/// Whether Markdown reads the start of `text` as a list, a heading, a quote, a fence, a link or HTML.
+priv fn opens_block(text: str) -> bool {
+    if text.is_empty() || space_end(text) > 0 { return true }
+    match text.byte(0) {
+        '#' | '>' | '*' | '+' | '-' | '_' | '<' | '[' => return true,
+        _ => {},
+    }
+    if text.starts_with("```") || text.starts_with("~~~") { return true }
+    let digits: u64 = 0
+    while digits < text.len() && is_digit(text.byte(digits)) { digits += 1 }
+    if digits == 0 || digits > MAX_LIST_DIGITS || digits == text.len() { return false }
+    if text.byte(digits) != '.' && text.byte(digits) != ')' { return false }
+    digits + 1 == text.len() || space_end(text[digits + 1..]) > 0
+}
+
+/// Whether `source` names a text that was imported from an agent's memory.
+priv fn is_imported_source(source: str) -> bool {
+    let tail = MEMORY_MARK.len() + DIGEST_DIGITS
+    if source.len() <= tail || !is_ascii(source) { return false }
+    let head = source[..source.len() - tail]
+    if !source[head.len()..].starts_with(MEMORY_MARK) || !is_lower_letter(head.byte(0)) { return false }
+    for i in 0..head.len() {
+        let b = head.byte(i)
+        if !is_lower_letter(b) && !is_digit(b) && b != '-' { return false }
+    }
+    is_lower_hex(source[source.len() - DIGEST_DIGITS..])
+}
+
+/// Whether `text` holds nothing but the digits of a hexadecimal number in lower case.
+priv fn is_lower_hex(text: str) -> bool {
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if !is_digit(b) && (b < 'a' || b > 'f') { return false }
+    }
+    true
+}
+
+priv fn is_local_id(id: str) -> bool {
+    id.starts_with(LOCAL_ID_PREFIX)
+}
+
+/// `withoutLocalIds` of quote.ts: `text` with `<local id>` for every id of a local entry, in any case.
+priv fn without_local_ids(text: str) -> str {
+    let out = std.text.with_capacity(text.len())
+    let from: u64 = 0
+    let at: u64 = 0
+    while at < text.len() {
+        let end = local_id_end(text, at)
+        if end == at {
+            at += 1
+            continue
+        }
+        out.push(text[from..at])
+        out.push(HIDDEN_LOCAL_ID)
+        from = end
+        at = end
+    }
+    out.push(text[from..])
+    out
+}
+
+/// The end of the id of a local entry that starts at `at`, or `at` when none does:
+/// `/local:[0-9a-f]{12}(?:-\d+)?/i`.
+priv fn local_id_end(text: str, at: u64) -> u64 {
+    let digits = at + LOCAL_ID_PREFIX.len()
+    let end = digits + LOCAL_ID_DIGITS
+    if end > text.len() { return at }
+    for i in 0..LOCAL_ID_PREFIX.len() { if lower_byte(text.byte(at + i)) != LOCAL_ID_PREFIX.byte(i) { return at } }
+    for i in digits..end {
+        let b = lower_byte(text.byte(i))
+        if !is_digit(b) && (b < 'a' || b > 'f') { return at }
+    }
+    if end == text.len() || text.byte(end) != '-' { return end }
+    let after = end + 1
+    while after < text.len() && is_digit(text.byte(after)) { after += 1 }
+    if after == end + 1 { end } else { after }
+}
+
+priv fn lower_byte(b: u8) -> u8 {
+    if b >= 'A' && b <= 'Z' { b + ('a' - 'A') } else { b }
+}
+
+/// `entryMarks` of quote.ts: what stands behind the entry `id` with `sources`.
+priv fn entry_marks(id: str, sources: [str]) -> str {
+    let imported = if sources.any({ source => is_imported_source(source) }) { IMPORTED_MARK } else { "" }
+    "$imported${if is_local_id(id) { LOCAL_MARK } else { "" }}"
+}

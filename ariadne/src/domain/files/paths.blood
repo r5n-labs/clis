@@ -1,0 +1,65 @@
+namespace ariadne
+
+priv const SEPARATOR: str = "/"
+priv const SLASH: u8 = 0x2f
+/// How many paths a message names.
+priv const LISTED_PATHS: u64 = 10
+
+/// `path.posix.normalize`: a slash at the end stays, and an empty path is `.`.
+priv fn normal_path(path: str) -> str {
+    let flat = std.path.normalize(path)
+    if path.ends_with(SEPARATOR) && !flat.ends_with(SEPARATOR) { "$flat/" } else { flat }
+}
+
+/// `join(base, more)` of Node: `more` always continues `base`, also when it starts with a slash.
+priv fn join_path(base: str, more: str) -> str {
+    if base.is_empty() { return normal_path(more) }
+    normal_path(if more.is_empty() { base.clone() } else { "$base/$more" })
+}
+
+/// `resolve(base, path)` of Node for an absolute `base`: an absolute `path` stands for itself.
+priv fn resolve_path(base: str, path: str) -> str {
+    std.path.normalize(if path.starts_with(SEPARATOR) { path.clone() } else { "$base/$path" })
+}
+
+/// `relative(from, to)` of Node for absolute paths: empty when both are the same place.
+priv fn relative_path(from: str, to: str) -> str {
+    let found = std.path.relative(from, to)
+    if found == "." { "" } else { found }
+}
+
+/// `dirname`: like Node, it takes one slash away before the last name, so `a//b` gives `a/`.
+priv fn dir_name(path: str) -> str {
+    let at = path.len()
+    let named = false
+    while at > 1 {
+        at -= 1
+        if path.byte(at) != SLASH {
+            named = true
+            continue
+        }
+        if named { return if at == 1 && path.byte(0) == SLASH { "//" } else { path[..at].clone() } }
+    }
+    if path.starts_with(SEPARATOR) { SEPARATOR.clone() } else { "." }
+}
+
+/// `basename(path, extension)`: the last name of `path`, without `extension` unless that is all of the
+/// name. A path that is nothing but the extension has no name, and when `path` ends with slashes and the
+/// name is a part of the extension, Node leaves the slashes.
+priv fn base_name(path: str, extension: str) -> str {
+    let end = path.len()
+    while end > 0 && path.byte(end - 1) == SLASH { end -= 1 }
+    let start = end
+    while start > 0 && path.byte(start - 1) != SLASH { start -= 1 }
+    let name = path[start..end]
+    if extension.is_empty() || utf16_len(extension) > utf16_len(path) { return name.clone() }
+    if path == extension { return "" }
+    if name.len() < extension.len() && extension.ends_with(name) { return path[start..].clone() }
+    if name.len() > extension.len() && name.ends_with(extension) { name[..name.len() - extension.len()].clone() } else { name.clone() }
+}
+
+/// The first of `paths` for a message, and how many more there are.
+priv fn shown_paths(paths: [str]) -> str {
+    let shown = std.text.join(paths[..std.num.min(paths.len, LISTED_PATHS)].to_vec(), ", ")
+    if paths.len > LISTED_PATHS { "$shown and ${paths.len - LISTED_PATHS} more" } else { shown }
+}

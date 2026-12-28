@@ -1,0 +1,40 @@
+namespace ariadne
+
+priv const NARROW: u64 = 80
+
+priv fn typed_words(text: str) -> Vec<str> {
+    text.replace("\n", " ").split(" ").filter({ word => !word.is_empty() })
+}
+
+test "cli: a text that is fitted to the terminal keeps its words, its indents and its short lines" {
+    let g = std.rand.seeded(7)
+    for _ in 0..400 {
+        let columns = 20 + g.below(100)
+        let lines: Vec<str> = []
+        for _ in 0..1 + g.below(5) {
+            let line = std.text.repeat(" ", g.below(7))
+            for _ in 0..g.below(30) { line.push("${["a", "words", "`ari task`", "日本語", "a-long-id-of-a-task"][g.below(5)]} ") }
+            lines.push(line.trim_end().clone())
+        }
+        let text = std.text.join(lines, "\n")
+        let shown = fitted(text, columns)
+        assert typed_words(shown) == typed_words(text)
+        for row in shown.split("\n") { assert clikit.shown_cells(row) <= columns || !row.trim().contains(" ") }
+        for line in lines { if clikit.shown_cells(line) <= columns { assert shown.split("\n").any({ row => row == line }) } }
+    }
+    assert fitted("  one two three", 9) == "  one two\n  three"
+    assert fitted("create     a new hook   /home/hooks.json", 30) == "create     a new hook\n           /home/hooks.json"
+    assert fitted("  a first column that is long  and more", 20) == "  a first column\n  that is long  and\n  more"
+}
+
+test "installing: a problem stays beside its label in a narrow terminal" {
+    provide { std.sys.Host } { provide { CalmTty } { provide { clikit.Console.Live } { provide { ScriptedSeat([], "/", NARROW) } {
+        let text = ".claude/settings.json is untracked and not ignored by git, so formatters and linters that walk the repository will read it"
+        say_problem("warning:", .Yellow, text, "Commit .claude/settings.json, or add .claude/ to .gitignore", false)
+        let said = member_text(parse_js(SeatControl.lines()[0])?, "say")
+        let rows = said.split("\n")
+        assert rows.len() == 3 && rows[0].starts_with("warning: .claude") && typed_words(said).len() == typed_words(text).len() + 8
+        for row in rows { assert clikit.shown_cells(row) <= NARROW }
+        for row in rows[1..] { assert row.starts_with("         ") && !row.starts_with("          ") }
+    } } } }
+}

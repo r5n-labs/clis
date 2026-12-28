@@ -1,0 +1,1659 @@
+=== chosen
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok "a"
+ok {"a":1}
+ok [{"a":1},{"b":2}]
+ok ["a","b"]
+ok "a"
+ok ["a","b"]
+ok null
+ok {"a":1}
+ok {"a":1}
+ok "a"
+ok "a"
+refused "the text is not valid YAML"
+ok "1"
+ok "5"
+ok "x"
+ok 1
+ok "true"
+ok ""
+ok "x"
+ok ""
+ok "1"
+ok [1]
+ok "1"
+ok {"a":1}
+ok [1]
+ok [1]
+ok {"a":null,"b":null}
+ok "aGk="
+ok [{"a":1}]
+ok "null"
+ok "12"
+ok "2001-01-01"
+ok "1"
+refused "the text is not valid YAML"
+ok {"a":"","b":1}
+ok ["",1]
+ok ["",1]
+ok "a"
+ok 1
+ok {"a":1,"b":1}
+ok {"a":{"k":1},"b":{"k":1}}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "JSON.stringify cannot serialize cyclic structures."
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "JSON.stringify cannot serialize cyclic structures."
+ok {"a":1,"b":2,"c":2}
+ok {"a":null,"b":null}
+ok ["a","a"]
+refused "the text is not valid YAML"
+refused "JSON.stringify cannot serialize cyclic structures."
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":"1","b":"1"}
+ok {"a":"1","b":"1"}
+ok {"a":{"k":1,"m":2},"b":{"m":2,"k":3}}
+ok {"a":1,"b":2}
+ok {"a":1,"b":3,"c":1}
+ok {"<<":1,"a":2}
+ok {"<<":null}
+ok {}
+ok {"a":1,"b":3}
+ok {"a":1,"b":2}
+ok {"a":1}
+ok {"a":1}
+ok {"a":1}
+refused "the text defines \"<<\" twice"
+ok {"1":2,"2":3,"b":1}
+ok {"a":{"q":1},"b":{"q":1}}
+ok {}
+ok {"<<":""}
+refused "the text defines \"a\" twice"
+refused "the text defines \"a\" twice"
+ok {"0":"b","1":"a"}
+ok {"null":1}
+ok {"null":1}
+ok {"true":1}
+ok {"1":"a"}
+ok {"31":"a"}
+ok {"1000":"a"}
+ok {"Infinity":1}
+ok {"NaN":1}
+ok {"1":"a"}
+ok {"null":"a"}
+ok {"null":"a"}
+ok {"a":null}
+ok {"a":null}
+ok {"a":null,"b":1}
+ok [{"a":1}]
+ok [{"a":1},"b"]
+ok [{"a":null}]
+ok [{"null":"a"}]
+ok {"a":1}
+ok [1]
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok []
+ok {}
+ok []
+ok {"__proto__":1}
+ok {"__proto__":{"a":1}}
+ok {"0":"a"}
+ok {"1":"a"}
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok [{"a":"b"}]
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text is not valid YAML"
+ok {"0":4,"1":2,"a":1,"b":3}
+ok {"a":"b c"}
+ok {"a":"b c\nd"}
+ok {"a":"b c\nd"}
+ok {"a":"bc"}
+ok {"a":"b c"}
+ok {"a":"x\n y\n\nz\n"}
+ok {"a":"x"}
+ok {"a":"x\n\n"}
+ok {"a":"x y\nz\n w\nv\n"}
+ok {"a":"x y"}
+ok {"a":" x\n"}
+ok {"a":"","b":1}
+ok {"a":"x\n","b":1}
+ok {"a":"x\n y\nz\n"}
+ok {"a":"b"}
+ok {"a":"b"}
+ok {"a":"b#c"}
+ok {"a":"b"}
+refused "the text is not valid YAML"
+ok {"a":[1]}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "-a"
+ok [["a","b"]]
+ok [{"a":1,"b":2}]
+ok {"a":[1,2]}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":1}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":"éA\t\u001b\u0000   /"}
+refused "the text is not valid YAML"
+ok {"a":"🦊"}
+refused "the text is not valid YAML"
+ok {"a":"🦊"}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":"http://x"}
+ok "a:b"
+ok {"a":","}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":"?x"}
+refused "the text is not valid YAML"
+ok {"a":":x"}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":""}
+refused "the text is not valid YAML"
+ok {"a":"x\n"}
+ok {"a":"x\n"}
+refused "the text is not valid YAML"
+ok {"a":1}
+ok {"a:1":null}
+ok ["a:1"]
+ok {"a":1}
+ok {"a":1}
+ok {"a'b":1}
+ok {"a b":1}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":1}
+ok {" a":1}
+ok {"a":" "}
+ok {"a":"x\u0007"}
+ok {"a":"x\u0007"}
+ok {"a":"xy"}
+ok {"a":"x y"}
+ok {"a":1}
+ok {"a":"x ﻿"}
+ok {"a":"🦊"}
+ok {"a":["x y","z  w"]}
+ok {"a":["x y"]}
+ok {"a":["x"]}
+refused "the text is not valid YAML"
+ok {"a":[1]}
+ok {"a":["1#c"]}
+ok {"a":"1 2"}
+ok {"a":"null x"}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":"\n\nx\n"}
+refused "the text is not valid YAML"
+ok {"a":[1]}
+ok {"a":[]}
+ok {"a":[1,2]}
+refused "the text is not valid YAML"
+ok {"a":[[1],2]}
+ok {"a":[[1],2]}
+ok {"a":[[1]]}
+ok {"a":{"b":1}}
+ok {"a":{"b":1}}
+ok {"a":{"b":{"c":1}}}
+ok {"a":{"b":1},"c":2}
+ok {"a":{"b":[1]}}
+ok {"a":{"b":[1]}}
+ok {"a":{"b":[1]}}
+ok {"a":{"b":[1]}}
+refused "the text is not valid YAML"
+ok {"a":{"b":[1]}}
+ok [[1]]
+ok [[1],2]
+ok [{"a":[1]}]
+ok [{"a":[1]}]
+ok [{"a":[1]}]
+ok {"a":[1]}
+ok {"a":[1]}
+ok {"a":[1]}
+ok {"a":[1]}
+refused "the text is not valid YAML"
+ok {"a":["x"]}
+ok {"a":[{"x":1}]}
+ok {"a":[{"x":null}]}
+ok {"a":[{"x":1}]}
+ok {"a":["x"]}
+ok {"a":["x y"]}
+ok {"a":["x y"]}
+ok {"a":[null]}
+ok {"a":[""]}
+refused "the text is not valid YAML"
+ok {"a":{"x":null}}
+ok {"a":{"x":null}}
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok {"a":[[1]]}
+ok {"a":[[1]]}
+ok {"a":[[1]]}
+ok {"a":[[1]]}
+ok {"a":[1]}
+ok [1]
+ok [1]
+ok [[1]]
+refused "the text is not valid YAML"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok {"a":[1]}
+ok {"a":[1]}
+ok {"a":[1]}
+ok {"a":[1]}
+refused "the text is not valid YAML"
+ok [1,2]
+refused "the text is not valid YAML"
+ok {"a":["x ]"]}
+ok {"a":["x"],"b":[2]}
+ok {"a":{"b":{"c":[1]}}}
+ok {"a":{"b":{"c":[1]}}}
+ok {"m":2,"k":3,"z":1}
+ok {"a":0,"m":2,"k":3,"z":1,"q":5}
+ok {"z":1,"k":1}
+ok {"b":9,"a":1,"c":4,"d":1}
+refused "the text defines \"<<\" twice"
+ok {"b":2,"a":1}
+ok {"x":{"<<":5}}
+refused "the text defines \"<<\" twice"
+refused "the text defines \"<<\" twice"
+ok {"<<":true}
+ok {"<<":null,"a":1}
+ok {}
+ok {"a":1,"b":1}
+ok {"a":1}
+ok [{"a":1}]
+ok [{"<<":5}]
+ok {"a":1}
+ok {"<<":null}
+ok {"<<":null,"a":null}
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok {"a":1}
+ok {"a":{"b":1},"c":{"b":2,"d":1}}
+ok {"a":[{"b":1}],"c":{"b":1}}
+ok {"a":1,"c":{"<<":1}}
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok {"0":"b","1":"c"}
+refused "the text defines \"a\" twice"
+refused "the text defines \"a\" twice"
+ok {"1":"b"}
+ok {"null":"c"}
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok {"null":1}
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok [{"null":null}]
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text is not valid YAML"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok ["a",[{"a":1}]]
+ok {"Infinity":"a"}
+ok {"0.1":"a"}
+ok {"1":"a"}
+ok {"0.5":"a"}
+ok {"1e+21":"a"}
+ok {"1e-7":"a"}
+ok {"123456789012345680000":"a"}
+ok {"true":"a"}
+ok {"null":"a"}
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok {"1.0":"a"}
+ok {"":1}
+ok "1"
+ok [{"null":1}]
+ok {"a":[1,{"b":2,"c":["x","y"]}]}
+refused "the text defines \"run\" twice"
+refused "the text defines \"text\" twice"
+refused "the text defines \"scope\" twice"
+refused "the text defines \"scope\" twice"
+refused "the text defines \"unit\" twice"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok {"a":"b: 1\nb: 2\n"}
+refused "the text is not valid YAML"
+ok [{"a":1},{"a":2}]
+refused "the text defines \"a\" twice"
+refused "the text defines \"a\" twice"
+ok {"a":1,"b":"x"}
+ok {"a":"x: y","b":"a: 1"}
+refused "the text defines \"a\" twice"
+refused "the text defines \"a\" twice"
+ok {"a":{"b":1,"c":{"b":2}}}
+refused "the text defines \"b\" twice"
+ok {"a":[{"b":1},{"b":2}]}
+refused "the text defines \"b\" twice"
+refused "the text defines \"b\" twice"
+refused "the text defines \"b\" twice"
+refused "the text defines \"b\" twice"
+ok {"a":{"b":"x#y","c":1}}
+refused "the text is not valid YAML"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok [{"a":1},{"a":2}]
+ok [{"a":1},{"a":2}]
+ok [{"a":1},{"a":2}]
+ok {"a":1}
+ok {"---a":1}
+ok {"a":"x y: 1","y":2}
+ok {"a":"it's","b":"c"}
+ok {"a":{"b":1},"c":{"b":2}}
+refused "the text defines \"b\" twice"
+ok {"a":{"b":1},"c":1}
+ok {"a":"x","b":1}
+refused "the text is not valid YAML"
+ok {"a":["b",{"c":1,"d":2},{"c":1}]}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"url":"http://a.b/c#d"}
+ok {"a":"b:c"}
+refused "the text defines \"a\" twice"
+refused "the text defines \"ż\" twice"
+ok {"a ":1}
+ok {"a":"x\n\n\n","b":1}
+ok {"a":" x\n"}
+ok {"a":"x\n"}
+ok {"a":"x\n"}
+ok {"a":"\n\n"}
+ok {"a":null}
+ok {"a":"\t\n"}
+refused "the text is not valid YAML"
+ok {"1":2}
+ok {"a":{"1":2}}
+ok [{"a":null},"b"]
+refused "the text is not valid YAML"
+ok {"a":[{"b":1},"c"]}
+ok {"a":["b","c"]}
+ok ", a"
+ok {"a":", b"}
+ok {"﻿a":1}
+ok {"a":"﻿b"}
+ok {"a":"﻿b\n"}
+ok {"b":["{"]}
+ok {"a":{"b":[1,2]}}
+ok {"a":[{"b":{"c":1},"d":2}]}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":[{"b":[1],"c":"x","d":2}]}
+ok {"1.0":"a"}
+ok {"1.0":null}
+ok {"1.0":null}
+ok {"x":"a"}
+ok {"1.0":"a"}
+ok {"1":"a"}
+ok {"1.0":"a"}
+ok {"a":{"1":"a"}}
+ok {"a":{"1.0":"a"}}
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok [{"a":"x"},"b ? c"]
+refused "the text defines \"b\" twice"
+refused "the text defines \"a\" twice"
+refused "the text defines \"c\" twice"
+refused "the text defines \"a\" twice"
+ok {"a":"a","b":1}
+refused "the text is not valid YAML"
+ok "---? x"
+ok "---? ]<<"
+refused "the text defines \"---a\" twice"
+ok "a b"
+ok "a b"
+refused "the text defines \"a\" twice"
+ok "a"
+refused "the text defines \"a\" twice"
+refused "the text defines \"a\" twice"
+refused "the text defines \"a\" twice"
+ok {"a":"\n"}
+ok {"a":"\n\n"}
+ok {"a":"\n"}
+ok {"a":" x\n"}
+ok {"a":"\n"}
+ok {"a":"\n"}
+ok {"a":""}
+ok {"a":"# 2\n"}
+ok {"a+1":null}
+ok {"a":"1+\n"}
+ok "1p3"
+ok {"a":"1p3"}
+ok ["1p3"]
+ok "1p3"
+ok "1.5x3"
+ok {"a":"1.5x3"}
+ok ["1.5x3"]
+ok "1.5x3"
+ok null
+ok {"a":null}
+ok [null]
+ok "null"
+ok null
+ok {"a":null}
+ok [null]
+ok "Null"
+ok null
+ok {"a":null}
+ok [null]
+ok "NULL"
+ok "nULL"
+ok {"a":"nULL"}
+ok ["nULL"]
+ok "nULL"
+ok null
+ok {"a":null}
+ok [null]
+ok "~"
+ok true
+ok {"a":true}
+ok [true]
+ok "true"
+ok true
+ok {"a":true}
+ok [true]
+ok "True"
+ok true
+ok {"a":true}
+ok [true]
+ok "TRUE"
+ok "tRue"
+ok {"a":"tRue"}
+ok ["tRue"]
+ok "tRue"
+ok false
+ok {"a":false}
+ok [false]
+ok "false"
+ok false
+ok {"a":false}
+ok [false]
+ok "False"
+ok false
+ok {"a":false}
+ok [false]
+ok "FALSE"
+ok "yes"
+ok {"a":"yes"}
+ok ["yes"]
+ok "yes"
+ok "no"
+ok {"a":"no"}
+ok ["no"]
+ok "no"
+ok "on"
+ok {"a":"on"}
+ok ["on"]
+ok "on"
+ok "off"
+ok {"a":"off"}
+ok ["off"]
+ok "off"
+ok "Yes"
+ok {"a":"Yes"}
+ok ["Yes"]
+ok "Yes"
+ok "y"
+ok {"a":"y"}
+ok ["y"]
+ok "y"
+ok "n"
+ok {"a":"n"}
+ok ["n"]
+ok "n"
+ok 1
+ok {"a":1}
+ok [1]
+ok 1
+ok 1
+ok {"a":1}
+ok [1]
+ok 1
+ok 7
+ok {"a":7}
+ok [7]
+ok 7
+ok 1
+ok {"a":1}
+ok [1]
+ok 1
+ok -1
+ok {"a":-1}
+ok [-1]
+ok -1
+ok 1
+ok {"a":1}
+ok [1]
+ok 1
+ok 31
+ok {"a":31}
+ok [31]
+ok 31
+ok "0X1F"
+ok {"a":"0X1F"}
+ok ["0X1F"]
+ok "0X1F"
+ok "0xfg"
+ok {"a":"0xfg"}
+ok ["0xfg"]
+ok "0xfg"
+ok 15
+ok {"a":15}
+ok [15]
+ok 15
+ok "0O17"
+ok {"a":"0O17"}
+ok ["0O17"]
+ok "0O17"
+ok "0b11"
+ok {"a":"0b11"}
+ok ["0b11"]
+ok "0b11"
+ok "1_000"
+ok {"a":"1_000"}
+ok ["1_000"]
+ok "1_000"
+ok 1
+ok {"a":1}
+ok [1]
+ok 1
+ok 0.5
+ok {"a":0.5}
+ok [0.5]
+ok 0.5
+ok 0.5
+ok {"a":0.5}
+ok [0.5]
+ok 0.5
+ok -0.5
+ok {"a":-0.5}
+ok [-0.5]
+ok -0.5
+ok 1.5
+ok {"a":1.5}
+ok [1.5]
+ok 1.5
+ok 1000
+ok {"a":1000}
+ok [1000]
+ok 1000
+ok 1000
+ok {"a":1000}
+ok [1000]
+ok 1000
+ok 1000
+ok {"a":1000}
+ok [1000]
+ok 1000
+ok "1e"
+ok {"a":"1e"}
+ok ["1e"]
+ok "1e"
+ok "1e+"
+ok {"a":"1e+"}
+ok ["1e+"]
+ok "1e+"
+ok ".e1"
+ok {"a":".e1"}
+ok [".e1"]
+ok ".e1"
+ok "."
+ok {"a":"."}
+ok ["."]
+ok "."
+ok ".."
+ok {"a":".."}
+ok [".."]
+ok ".."
+ok [null]
+refused "the text is not valid YAML"
+ok [[null]]
+refused "the text is not valid YAML"
+ok "--"
+ok {"a":"--"}
+ok ["--"]
+ok "--"
+ok "+-1"
+ok {"a":"+-1"}
+ok ["+-1"]
+ok "+-1"
+ok "number Infinity"
+ok {"a":"number Infinity"}
+ok ["number Infinity"]
+ok "number Infinity"
+ok "number Infinity"
+ok {"a":"number Infinity"}
+ok ["number Infinity"]
+ok "number Infinity"
+ok "number Infinity"
+ok {"a":"number Infinity"}
+ok ["number Infinity"]
+ok "number Infinity"
+ok "number -Infinity"
+ok {"a":"number -Infinity"}
+ok ["number -Infinity"]
+ok "number -Infinity"
+ok "number Infinity"
+ok {"a":"number Infinity"}
+ok ["number Infinity"]
+ok "number Infinity"
+ok ".iNF"
+ok {"a":".iNF"}
+ok [".iNF"]
+ok ".iNF"
+ok "number NaN"
+ok {"a":"number NaN"}
+ok ["number NaN"]
+ok "number NaN"
+ok "number NaN"
+ok {"a":"number NaN"}
+ok ["number NaN"]
+ok "number NaN"
+ok "number NaN"
+ok {"a":"number NaN"}
+ok ["number NaN"]
+ok "number NaN"
+ok ".Nan"
+ok {"a":".Nan"}
+ok [".Nan"]
+ok ".Nan"
+ok "nan"
+ok {"a":"nan"}
+ok ["nan"]
+ok "nan"
+ok "inf"
+ok {"a":"inf"}
+ok ["inf"]
+ok "inf"
+ok "Infinity"
+ok {"a":"Infinity"}
+ok ["Infinity"]
+ok "Infinity"
+ok "NaN"
+ok {"a":"NaN"}
+ok ["NaN"]
+ok "NaN"
+ok 0
+ok {"a":0}
+ok [0]
+ok 0
+ok 0
+ok {"a":0}
+ok [0]
+ok 0
+ok 0
+ok {"a":0}
+ok [0]
+ok 0
+ok 0
+ok {"a":0}
+ok [0]
+ok 0
+ok 0
+ok {"a":0}
+ok [0]
+ok 0
+ok "1:30"
+ok {"a":"1:30"}
+ok ["1:30"]
+ok "1:30"
+ok "2024-01-01"
+ok {"a":"2024-01-01"}
+ok ["2024-01-01"]
+ok "2024-01-01"
+ok 12000
+ok {"a":12000}
+ok [12000]
+ok 12000
+ok "0x"
+ok {"a":"0x"}
+ok ["0x"]
+ok "0x"
+ok "0o"
+ok {"a":"0o"}
+ok ["0o"]
+ok "0o"
+ok "0o8"
+ok {"a":"0o8"}
+ok ["0o8"]
+ok "0o8"
+ok 1.2345678901234568e+29
+ok {"a":1.2345678901234568e+29}
+ok [1.2345678901234568e+29]
+ok 1.2345678901234568e+29
+ok 9007199254740992
+ok {"a":9007199254740992}
+ok [9007199254740992]
+ok 9007199254740992
+ok 1
+ok {"a":1}
+ok [1]
+ok 1
+ok "number Infinity"
+ok {"a":"number Infinity"}
+ok ["number Infinity"]
+ok "number Infinity"
+ok "number -Infinity"
+ok {"a":"number -Infinity"}
+ok ["number -Infinity"]
+ok "number -Infinity"
+ok "1.2.3"
+ok {"a":"1.2.3"}
+ok ["1.2.3"]
+ok "1.2.3"
+ok "1,2"
+ok {"a":"1,2"}
+ok ["1,2"]
+ok "1,2"
+ok "0x1FFFFFFFFFFFFFFFFF"
+ok {"a":"0x1FFFFFFFFFFFFFFFFF"}
+ok ["0x1FFFFFFFFFFFFFFFFF"]
+ok "0x1FFFFFFFFFFFFFFFFF"
+ok 18446744073709552000
+ok {"a":18446744073709552000}
+ok [18446744073709552000]
+ok 18446744073709552000
+ok -1
+ok {"a":-1}
+ok [-1]
+ok -1
+ok 1
+ok {"a":1}
+ok [1]
+ok 1
+ok -7
+ok {"a":-7}
+ok [-7]
+ok -7
+ok 10
+ok {"a":10}
+ok [10]
+ok 10
+ok 100
+ok {"a":100}
+ok [100]
+ok 100
+ok "<<"
+ok {"a":"<<"}
+ok ["<<"]
+ok "<<"
+ok "="
+ok {"a":"="}
+ok ["="]
+ok "="
+ok ""
+ok {"a":""}
+ok [""]
+refused "the text is not valid YAML"
+ok "1.5."
+ok {"a":"1.5."}
+ok ["1.5."]
+ok "1.5."
+ok 0.1
+ok {"a":0.1}
+ok [0.1]
+ok 0.1
+ok 0.5
+ok {"a":0.5}
+ok [0.5]
+ok 0.5
+ok 1e-7
+ok {"a":1e-7}
+ok [1e-7]
+ok 1e-7
+ok "number Infinity"
+ok {"a":"number Infinity"}
+ok ["number Infinity"]
+ok "number Infinity"
+ok ".5."
+ok {"a":".5."}
+ok [".5."]
+ok ".5."
+ok "5.."
+ok {"a":"5.."}
+ok ["5.."]
+ok "5.."
+ok "number Infinity"
+ok {"a":"number Infinity"}
+ok ["number Infinity"]
+ok "number Infinity"
+ok "number -Infinity"
+ok {"a":"number -Infinity"}
+ok ["number -Infinity"]
+ok "number -Infinity"
+ok "number -Infinity"
+ok {"a":"number -Infinity"}
+ok ["number -Infinity"]
+ok "number -Infinity"
+ok "number Infinity"
+ok {"a":"number Infinity"}
+ok ["number Infinity"]
+ok "number Infinity"
+ok ".infx"
+ok {"a":".infx"}
+ok [".infx"]
+ok ".infx"
+ok ["1p3"]
+ok ["1.5x3"]
+ok [null]
+ok [null]
+ok [null]
+ok ["nULL"]
+ok [null]
+ok [true]
+ok [true]
+ok [true]
+ok ["tRue"]
+ok [false]
+ok [false]
+ok [false]
+ok ["yes"]
+ok ["no"]
+ok ["on"]
+ok ["off"]
+ok ["Yes"]
+ok ["y"]
+ok ["n"]
+ok [1]
+ok [1]
+ok [7]
+ok [1]
+ok [-1]
+ok [1]
+ok [31]
+ok ["0X1F"]
+ok ["0xfg"]
+ok [15]
+ok ["0O17"]
+ok ["0b11"]
+ok ["1_000"]
+ok [1]
+ok [0.5]
+ok [0.5]
+ok [-0.5]
+ok [1.5]
+ok [1000]
+ok [1000]
+ok [1000]
+ok ["1e"]
+ok ["1e+"]
+ok [".e1"]
+ok ["."]
+ok [".."]
+refused "the text is not valid YAML"
+ok ["--"]
+ok ["+-1"]
+ok ["number Infinity"]
+ok ["number Infinity"]
+ok ["number Infinity"]
+ok ["number -Infinity"]
+ok ["number Infinity"]
+ok [".iNF"]
+ok ["number NaN"]
+ok ["number NaN"]
+ok ["number NaN"]
+ok [".Nan"]
+ok ["nan"]
+ok ["inf"]
+ok ["Infinity"]
+ok ["NaN"]
+ok [0]
+ok [0]
+ok [0]
+ok [0]
+ok [0]
+ok ["1:30"]
+ok ["2024-01-01"]
+ok [12000]
+ok ["0x"]
+ok ["0o"]
+ok ["0o8"]
+ok [1.2345678901234568e+29]
+ok [9007199254740992]
+ok [1]
+ok ["number Infinity"]
+ok ["number -Infinity"]
+ok ["1.2.3"]
+ok [1,2]
+ok ["0x1FFFFFFFFFFFFFFFFF"]
+ok [18446744073709552000]
+ok [-1]
+ok [1]
+ok [-7]
+ok [10]
+ok [100]
+ok ["<<"]
+ok ["="]
+refused "the text is not valid YAML"
+ok ["1.5."]
+ok [0.1]
+ok [0.5]
+ok [1e-7]
+ok ["number Infinity"]
+ok [".5."]
+ok ["5.."]
+ok ["number Infinity"]
+ok ["number -Infinity"]
+ok ["number -Infinity"]
+ok ["number Infinity"]
+ok [".infx"]
+ok {"a":1}
+ok {"a":31}
+ok {"a":"true"}
+ok {"a":"null"}
+ok {"a":"~"}
+ok {"a":"number Infinity"}
+ok {"a":"x"}
+ok {"a":null}
+ok {"a":"1"}
+ok {"a":"1\n"}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":1}
+ok {"a":31}
+ok {"a":"true"}
+ok {"a":"null"}
+ok {"a":"~"}
+ok {"a":"number Infinity"}
+ok {"a":"x"}
+ok {"a":null}
+ok {"a":"1"}
+ok {"a":"1\n"}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":"1"}
+ok {"a":"0x1F"}
+ok {"a":true}
+ok {"a":"null"}
+ok {"a":"~"}
+ok {"a":".inf"}
+ok {"a":"x"}
+ok {"a":null}
+ok {"a":"1"}
+ok {"a":"1\n"}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":"1"}
+ok {"a":"0x1F"}
+ok {"a":"true"}
+ok {"a":null}
+ok {"a":null}
+ok {"a":".inf"}
+ok {"a":"x"}
+ok {"a":null}
+ok {"a":"1"}
+ok {"a":"1\n"}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":"1"}
+ok {"a":"0x1F"}
+ok {"a":"true"}
+ok {"a":"null"}
+ok {"a":"~"}
+ok {"a":".inf"}
+ok {"a":"x"}
+ok {"a":""}
+ok {"a":"1"}
+ok {"a":"1\n"}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":"1"}
+ok {"a":"0x1F"}
+ok {"a":"true"}
+ok {"a":"null"}
+ok {"a":"~"}
+ok {"a":".inf"}
+ok {"a":"x"}
+ok {"a":null}
+ok {"a":"1"}
+ok {"a":"1\n"}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":"1"}
+ok {"a":"0x1F"}
+ok {"a":"true"}
+ok {"a":"null"}
+ok {"a":"~"}
+ok {"a":".inf"}
+ok {"a":"x"}
+ok {"a":null}
+ok {"a":"1"}
+ok {"a":"1\n"}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":"1"}
+ok {"a":"0x1F"}
+ok {"a":"true"}
+ok {"a":"null"}
+ok {"a":"~"}
+ok {"a":".inf"}
+ok {"a":"x"}
+ok {"a":""}
+ok {"a":"1"}
+ok {"a":"1\n"}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+ok {"a":[1]}
+ok {"a":{"a":1}}
+=== all
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "0o17 - !!int"
+refused "the text is not valid YAML"
+ok {"b":null}
+ok null
+refused "the text is not valid YAML"
+ok "\\u0041"
+refused "the text is not valid YAML"
+ok "a-b- <<🦊..."
+ok "False!!str |2"
+ok " ? - \t1?"
+ok "0x1F|2 \\n"
+ok "\\u0041true"
+refused "the text is not valid YAML"
+ok "\\n~].inf"
+ok "\\n]&x `007 }"
+ok ":*x? 'x'\\u0041"
+ok {"=0x1Fa:=b":null}
+ok "x"
+ok "\\"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "a-b&x ! {! "
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "\\u0041a-b.nan|2 &y -"
+ok "k: \n"
+ok "yes@"
+ok "yes"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {}
+ok 1
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "Falsea-b\\u0041"
+ok -0.5
+refused "the text is not valid YAML"
+ok "a"
+ok ".inf! {}\\n'x'- |"
+ok "a:- }"
+ok null
+refused "the text is not valid YAML"
+ok ",\n]`|- null"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "False-.INF"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok {"yes":null}
+refused "the text is not valid YAML"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+ok {"a":null}
+refused "the text is not valid YAML"
+=== tabs
+ok "x yx y"
+ok "x y"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+ok null
+refused "the text is not valid YAML"
+ok "\n\n|\na:a\n\t\n"
+ok "[\t\n'|\n'\n"
+refused "the text is not valid YAML"
+ok ""
+refused "the text is not valid YAML"
+ok "a\n> |"
+refused "the text is not valid YAML"
+ok "a|"
+ok null
+ok null
+ok ""
+ok null
+ok null
+ok "a:'\t,\n"
+ok ",,\t>"
+ok ",["
+refused "the text is not valid YAML"
+ok null
+ok "'\n  \tx y\t\"\t]\n"
+refused "the text is not valid YAML"
+ok null
+ok "x y\n,"
+ok {"a":null}
+refused "the text is not valid YAML"
+ok null
+ok "\n\n\n"
+refused "the text is not valid YAML"
+ok "x y'- \n"
+ok null
+refused "the text defines \"a\" twice"
+ok null
+ok ["a"]
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+ok null
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+ok "x y> >"
+ok "-  #,"
+ok "\n,'\n"
+ok "#,a:a"
+refused "the text is not valid YAML"
+ok null
+=== flows
+refused "the text is not valid YAML"
+ok ",],'q',\"q\"-#"
+refused "the text is not valid YAML"
+ok "1&x \"q\"&x 'q'"
+ok "1}},  1 [a-"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "a] - {#-"
+ok {"null":null}
+refused "the text is not valid YAML"
+ok ",-\nb"
+ok [null]
+ok ":*x[ ,&x"
+ok ""
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok ","
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "b, [{]{*x}[a"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok ":&x []{"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "-- *x]"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok ",, ]"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":null}
+ok ",[&x -!!str"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+ok null
+ok null
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+=== quotes
+refused "the text is not valid YAML"
+ok {"a":"\\\\\\\\\\"}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "a\\x41\\\\\""
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+ok ["\\\\ud83e\\udd8a"]
+ok "\\n''\" '\" \\n"
+ok null
+refused "the text is not valid YAML"
+ok "\\\"[["
+ok "\\ud83e\\udd8a [\\U0001F98A'\\n'"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "\\n\\\"\\\"#"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok ""
+ok "\\ \"''b\\ud83e\\udd8a'"
+ok "b\t\\U0001F98A- [[ b"
+ok "b,b\\u12]\\x41\\x41"
+ok null
+ok "\\u12 \""
+ok "\\n-"
+ok "\\\\\\ \"\\U0001F98A\\u12'\\U0001F98A"
+ok "\\ud83e\\udd8a\\ud83e\\udd8a\\ ,"
+ok "\\u12,"
+ok null
+ok null
+ok "\\u12\\n"
+ok {"\\\"\\u12a":"\\]\\n"}
+refused "the text is not valid YAML"
+ok "\\ud83e\\udd8a\\\n"
+ok "\\U0001F98Aa\\x41\\ud83e\\udd8a''"
+ok null
+refused "the text is not valid YAML"
+ok "b"
+ok "\\ \\ \\u12''- ''"
+refused "the text is not valid YAML"
+ok "\\ a ["
+ok ","
+refused "the text is not valid YAML"
+ok null
+ok null
+ok ["\\U0001F98Aa''"]
+ok null
+ok "\\U0001F98A"
+ok "\\\\\\\\\\ \"\t\"  \\U0001F98A"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+ok "\\U0001F98A\\u12\\ \\u12\\ \\ ]']"
+refused "the text is not valid YAML"
+ok "\\x41"
+refused "the text is not valid YAML"
+ok "a b''"
+ok "\\ud83e\\udd8a\\\",\""
+=== blocks
+refused "the text is not valid YAML"
+ok null
+ok "+y z\n-"
+ok "- -4>\n"
+ok null
+ok "#\n"
+ok "...# c-"
+ok "-1  "
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok ["1"]
+ok "- |\n"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":""}
+ok null
+ok "1x"
+ok null
+ok ""
+refused "the text is not valid YAML"
+ok {"y za":"1\n"}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"b":"---"}
+ok [null]
+ok " "
+ok {"a":""}
+ok ["y z1->"]
+ok "y z"
+ok [[{"4a":""}],null]
+ok null
+ok null
+ok null
+ok null
+ok ["------1... - y z"]
+ok "4---x - |"
+refused "the text is not valid YAML"
+ok "2+ |"
+ok null
+refused "the text is not valid YAML"
+ok {"xa":""," a":{"b":""},"a":"\n- \n  \n"}
+refused "the text is not valid YAML"
+ok "x --\n-"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "    +"
+ok 4
+ok null
+ok ""
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok [2]
+ok null
+ok [{"a":""}]
+refused "the text is not valid YAML"
+ok null
+=== ends
+ok "y"
+ok null
+ok "y"
+ok "y1 -"
+ok {"+a":{"b":""}}
+ok "x"
+refused "the text is not valid YAML"
+ok "x+"
+refused "the text is not valid YAML"
+ok null
+ok null
+ok null
+refused "the text is not valid YAML"
+ok "+"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+ok [""]
+ok null
+ok "+ 2"
+ok ["x -"]
+refused "the text is not valid YAML"
+ok null
+ok null
+refused "the text is not valid YAML"
+ok null
+ok "z z 2 y y"
+ok {"a":{"b":""}}
+refused "the text is not valid YAML"
+ok null
+ok ["+"]
+ok "x"
+ok "x- y+"
+ok 2
+ok null
+ok null
+ok "z -"
+ok "y\n+"
+refused "the text is not valid YAML"
+ok "+"
+refused "the text is not valid YAML"
+ok "x-     y- | +"
+ok {"a":""}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "+\n1 z"
+ok [""]
+ok "+ + - 1"
+ok null
+ok ["-\n"]
+ok null
+ok ["\nx\n"]
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "+"
+=== names
+ok {"null":null}
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":null}
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"m!!str '1'":[null]}
+refused "the text is not valid YAML"
+ok "3!t - *x!"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok ""
+refused "the text is not valid YAML"
+ok 0
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok ""
+ok {"null":{"a":null,"null":null}}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok ""
+ok {"null":null}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"k":"3!!str !!str &x ,"}
+refused "the text is not valid YAML"
+ok "m!!int ["
+refused "the text is not valid YAML"
+refused "the text writes a key with a tag, an anchor, an alias, a \"?\" or a collection; use plain keys"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":{"k":1,"m":2}}
+ok null
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+=== lines
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text defines \"e\" twice"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok "x"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok [null,{"q":"r"},{"a":1}]
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok {"a":null}
+refused "the text is not valid YAML"
+ok "more"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok null
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+=== trees
+ok {"b":[{"0":["a b c"],"b":1,"title":"a b c","<<":"a#b"},"http://x/y#z"],"scope":"x","x y":{}}
+refused "the text is not valid YAML"
+ok ["a:b","a b c"]
+ok [[null,"a b c","a b","a b"],{},{"1":{"title":"a b","q":"a b\n  c"},"title":{"b":1,"c":{},"d":["a\"b"]},"q":true},[[["a b\n  c",""]],"a: 1\n  b\n\nc\n",{"c":"a b\n  c","q":["a/**",["x, y"],"{"]},[{"b":"x-y"},"a b","a b"]]]
+ok ["a b","x, y",[[[null,"a b","x-y"],"x","a\"b"]]]
+ok ["a#b","x: y","a b c"]
+ok [{"b":"a b c","r s":"a b"},"a: 1\n  b\n\nc\n"]
+refused "the text defines \"x y\" twice"
+refused "the text is not valid YAML"
+ok {"title":"x, y"}
+refused "the text defines \"title\" twice"
+ok {"0":"a b","c":[],"q":"a: 1\n  b\n\nc\n","<<":"a b\n  c"}
+ok {"a":"a b c"}
+ok {"a":"a b c"}
+refused "the text defines \"r s\" twice"
+ok {"0":"a b\n  c","a":"a: 1\n  b\n\nc\n","scope":"a:b","x y":["a\"b",null]}
+ok {"b":{"a":"x, y","c":true}}
+ok {"b":"a: 1\n  b\n\nc\n","title":"a b","x y":"a: 1\n  b\n\nc # e: f\n"}
+refused "the text is not valid YAML"
+ok {"c":"a b\n  c","q":[]}
+ok [{"a":[[]]}]
+refused "the text defines \"title\" twice"
+refused "the text defines \"c\" twice"
+ok {"1":{"1":{"a":null,"c":"]","d":"a#b"},"title":{"b":{"b":null,"c":null,"d":"x, y"}},"r s":{"b":true,"r s":"a b\n  c"}},"a":"a b","q":null}
+refused "the text is not valid YAML"
+ok [{"0":[[],-1],"b":"a b c","r s":"http://x/y#z","ż":"a b"}]
+ok {"0":"a b c","title":"a b","scope":-1}
+refused "the text defines \"a\" twice"
+ok {"a":"a: 1\n  b\n\nc # e: f\n"}
+refused "the text is not valid YAML"
+refused "the text is not valid YAML"
+ok [{"b":"a b\n  c","q":{}},"a b","a b",{"c":null}]
+refused "the text is not valid YAML"
+ok {"b":"a b\n  c","title":"a b"}
+ok {"title":["x",{"1":{"title":"a b c","q":""},"b":[null,"http://x/y#z",[],"a b c"],"scope":{"0":"a b c","a":"a b c","title":"a: 1\n  b\n\nc\n"},"a":{"title":"a#b"}},"a b"]}
+refused "the text is not valid YAML"
+ok {"a":{},"scope":"a\nż"}
+ok {"b":"a\nż"}
+ok {"1":"a b\n  c","c":"a: 1\n  b\n\nc\n","q":"a b c","x y":"a: 1\n  b\n\nc\n"}
+ok {"c":"a b c","title":"a: 1\n  b\n\nc\n"}
+ok {"c":"a: 1\n  b\n\nc\n","scope":{"title":{"title":1,"r s":"a: 1\n  b\n\nc\n"},"q":"x: y"}}
+refused "the text defines \"b\" twice"
+refused "the text defines \"r s\" twice"
+refused "the text defines \"b\" twice"
+ok {"a":-1}
+ok {"c":"a b","r s":"a b\n  c"}
+ok ["a b"]
+ok ["a: 1\n  b\n\nc\n",[true,"a#b"]]
+ok {"title":{"a":"a b\n  c","title":"a#b"},"scope":{"b":"","c":"x, y","d":"a/**"}}
+ok {"a":"a:b"}
+ok {"title":{},"scope":"a: 1\n  b\n\nc\n","r s":[]}
+refused "the text is not valid YAML"
+refused "the text defines \"b\" twice"
+ok ["a b","a b c","a b\n  c"]
+ok [{"a":"x-y","c":null,"d":"a\"b"}]
+ok {"title":"a b c","q":"a b c","x y":{"b":[1],"c":"","d":null},"ż":{"0":"a b\n  c","c":{"a":"a: 1\n  b\n\nc\n","scope":true},"title":"http://x/y#z"}}
+ok {"b":null,"scope":"a b","x y":{}}
+refused "the text defines \"title\" twice"
+ok [{"a":"{","b":true}]
+ok [{"a":["x",""],"c":"x-y","d":null},null,"a b\n  c"]

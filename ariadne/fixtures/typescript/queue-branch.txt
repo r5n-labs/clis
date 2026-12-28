@@ -1,0 +1,115 @@
+=== acts
+work readBranchFile []
+ok null
+work requireUsableBranch ["ari/integration"]
+ok null
+work moveBranch ["ari/integration","@at-one","@at-two"]
+RunBranchUnusable ari/integration points at nothing, but ari last left it at 228d0d8391a8192f1e4ed1285b25ec99b6982e67 | Check the commits after 228d0d8391a8192f1e4ed1285b25ec99b6982e67 on ari/integration; move it back with 'git update-ref refs/heads/ari/integration 228d0d8391a8192f1e4ed1285b25ec99b6982e67', or keep them by deleting <dir>/work/.git/ari/run/branch.json | 
+work readBranchFile []
+ok {"branch":"ari/integration","next":"8cffc54156d2a5a092a5277bf8e03288ba064ac0","tip":"228d0d8391a8192f1e4ed1285b25ec99b6982e67","version":1}
+work applyStartRule ["ari/integration","@at-one","run-1"]
+ok {"backup":null,"diverged":false,"tip":"228d0d8391a8192f1e4ed1285b25ec99b6982e67"}
+work files [".git/ari"]
+ok ["run/ 755","run/branch.json 644 {\n  \"branch\": \"ari/integration\",\n  \"next\": null,\n  \"tip\": \"228d0d8391a8192f1e4ed1285b25ec99b6982e67\",\n  \"version\": 1\n}\n"]
+work applyStartRule ["ari/integration","@at-one","run-2"]
+ok {"backup":null,"diverged":false,"tip":"228d0d8391a8192f1e4ed1285b25ec99b6982e67"}
+work applyStartRule ["ari/integration","@at-two","run-3"]
+ok {"backup":null,"diverged":false,"tip":"8cffc54156d2a5a092a5277bf8e03288ba064ac0"}
+work readBranchFile []
+ok {"branch":"ari/integration","next":null,"tip":"8cffc54156d2a5a092a5277bf8e03288ba064ac0","version":1}
+work applyStartRule ["ari/integration","@at-one","run-4"]
+ok {"backup":null,"diverged":false,"tip":"8cffc54156d2a5a092a5277bf8e03288ba064ac0"}
+work applyStartRule ["ari/integration","@at-aside","run-5"]
+ok {"backup":"refs/ari/backup/run-5","diverged":false,"tip":"1dc952d82e6f0c499b76e73c01756f7d3c0f3181"}
+work sh ["git for-each-ref --format='%(refname) %(objectname)' refs/heads/ari refs/ari"]
+ok "refs/ari/backup/run-5 8cffc54156d2a5a092a5277bf8e03288ba064ac0\nrefs/heads/ari/integration 1dc952d82e6f0c499b76e73c01756f7d3c0f3181\n"
+work moveBranch ["ari/integration","@at-aside","@at-finished"]
+ok null
+work applyStartRule ["ari/integration","@at-aside","run-6"]
+ok {"backup":null,"diverged":true,"tip":"901bd7f452c3cdee82a702a618e0ff87e83c2892"}
+work readBranchFile []
+ok {"branch":"ari/integration","next":null,"tip":"901bd7f452c3cdee82a702a618e0ff87e83c2892","version":1}
+work applyStartRule ["ari/integration","@at-squashed","run-7"]
+ok {"backup":"refs/ari/backup/run-7","diverged":false,"tip":"7fd0bff4fea4e00316be2ad3ad608d4e4a865664"}
+work sh ["git for-each-ref --format='%(refname) %(objectname)' refs/heads/ari refs/ari"]
+ok "refs/ari/backup/run-5 8cffc54156d2a5a092a5277bf8e03288ba064ac0\nrefs/ari/backup/run-7 901bd7f452c3cdee82a702a618e0ff87e83c2892\nrefs/heads/ari/integration 7fd0bff4fea4e00316be2ad3ad608d4e4a865664\n"
+work readBranchFile []
+ok {"branch":"ari/integration","next":null,"tip":"7fd0bff4fea4e00316be2ad3ad608d4e4a865664","version":1}
+work moveBranch ["ari/integration","@at-one","@at-two"]
+RunBranchUnusable ari/integration points at 7fd0bff4fea4e00316be2ad3ad608d4e4a865664, but ari last left it at 228d0d8391a8192f1e4ed1285b25ec99b6982e67 | Check the commits after 228d0d8391a8192f1e4ed1285b25ec99b6982e67 on ari/integration; move it back with 'git update-ref refs/heads/ari/integration 228d0d8391a8192f1e4ed1285b25ec99b6982e67', or keep them by deleting <dir>/work/.git/ari/run/branch.json | 
+work readBranchFile []
+ok {"branch":"ari/integration","next":"8cffc54156d2a5a092a5277bf8e03288ba064ac0","tip":"228d0d8391a8192f1e4ed1285b25ec99b6982e67","version":1}
+work checkedOutIn ["main"]
+ok "<dir>/work"
+work checkedOutIn ["ari/integration"]
+ok null
+work checkedOutIn ["ari"]
+ok null
+work sh ["git worktree add -q ../other ari/integration"]
+ok ""
+work checkedOutIn ["ari/integration"]
+ok "<dir>/other"
+other checkedOutIn ["main"]
+ok "<dir>/work"
+work requireUsableBranch ["ari/integration"]
+RunBranchUnusable ari/integration is checked out in the worktree at <dir>/other; ari moves it only while no worktree has it | Check out another branch there, or set run.branch in .ari/config.json | 
+work sh ["git worktree remove ../other"]
+ok ""
+work writeBranchFile ["ari/integration","@at-squashed",null]
+ok null
+work requireUsableBranch ["ari/integration"]
+ok null
+work sh ["git update-ref refs/heads/ari/integration at-one"]
+ok ""
+work requireUsableBranch ["ari/integration"]
+RunBranchUnusable ari/integration points at 228d0d8391a8192f1e4ed1285b25ec99b6982e67, but ari last left it at 7fd0bff4fea4e00316be2ad3ad608d4e4a865664 | Check the commits after 7fd0bff4fea4e00316be2ad3ad608d4e4a865664 on ari/integration; move it back with 'git update-ref refs/heads/ari/integration 7fd0bff4fea4e00316be2ad3ad608d4e4a865664', or keep them by deleting <dir>/work/.git/ari/run/branch.json | 
+work requireUsableBranch ["ari/other"]
+ok null
+work writeBranchFile ["ari/integration","@at-squashed","@at-one"]
+ok null
+work requireUsableBranch ["ari/integration"]
+ok null
+work applyStartRule ["ari/integration","@at-one","run-8"]
+ok {"backup":null,"diverged":false,"tip":"228d0d8391a8192f1e4ed1285b25ec99b6982e67"}
+work readBranchFile []
+ok {"branch":"ari/integration","next":null,"tip":"228d0d8391a8192f1e4ed1285b25ec99b6982e67","version":1}
+work writeBranchFile ["ari/integration",null,null]
+ok null
+work requireUsableBranch ["ari/integration"]
+ok null
+work applyStartRule ["ari/integration","@at-one","run-9"]
+ok {"backup":null,"diverged":false,"tip":"228d0d8391a8192f1e4ed1285b25ec99b6982e67"}
+work readBranchFile []
+ok {"branch":"ari/integration","next":null,"tip":null,"version":1}
+work writeBranchFile ["another","@at-two","@at-one"]
+ok null
+work requireUsableBranch ["ari/integration"]
+ok null
+work applyStartRule ["ari/integration","@at-one","run-10"]
+ok {"backup":null,"diverged":false,"tip":"228d0d8391a8192f1e4ed1285b25ec99b6982e67"}
+work readBranchFile []
+ok {"branch":"ari/integration","next":null,"tip":"228d0d8391a8192f1e4ed1285b25ec99b6982e67","version":1}
+work writeBranchFile ["another","@at-two",null]
+ok null
+work sh ["git update-ref refs/heads/ari/integration at-finished"]
+ok ""
+work requireUsableBranch ["ari/integration"]
+ok null
+work applyStartRule ["ari/integration","@at-aside","run-11"]
+ok {"backup":null,"diverged":true,"tip":"901bd7f452c3cdee82a702a618e0ff87e83c2892"}
+work readBranchFile []
+ok {"branch":"ari/integration","next":null,"tip":"901bd7f452c3cdee82a702a618e0ff87e83c2892","version":1}
+work applyStartRule ["ari/late","@at-one","run-late"]
+ git update-ref refs/heads/ari/late 228d0d8391a8192f1e4ed1285b25ec99b6982e67  failed in <dir>/work with exit code 6: 14 words |  | 
+work put [".git/ari/run/branch.json","{"]
+ok null
+work requireUsableBranch ["ari/none"]
+Exit Invalid run branch file <dir>/work/.git/ari/run/branch.json: <dir>/work/.git/ari/run/branch.json is not valid JSON | Delete <dir>/work/.git/ari/run/branch.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work applyStartRule ["ari/integration","@at-one","run-12"]
+Exit Invalid run branch file <dir>/work/.git/ari/run/branch.json: <dir>/work/.git/ari/run/branch.json is not valid JSON | Delete <dir>/work/.git/ari/run/branch.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work put [".git/ari/run/branch.json",{"version":2}]
+ok null
+work readBranchFile []
+Exit Invalid run branch file <dir>/work/.git/ari/run/branch.json: version 2 is not supported | Delete <dir>/work/.git/ari/run/branch.json if no ari run is running; the next run rebuilds what it can from the worktrees and branches | 
+work sh ["git for-each-ref --format='%(refname) %(objectname)' refs/heads/ari refs/ari"]
+ok "refs/ari/backup/run-5 8cffc54156d2a5a092a5277bf8e03288ba064ac0\nrefs/ari/backup/run-7 901bd7f452c3cdee82a702a618e0ff87e83c2892\nrefs/heads/ari/integration 901bd7f452c3cdee82a702a618e0ff87e83c2892\n"

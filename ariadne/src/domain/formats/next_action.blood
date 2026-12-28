@@ -1,0 +1,56 @@
+namespace ariadne
+
+@derive(Copy, std.Eq, std.Show)
+priv enum NextActionKind {
+    Continue,
+    Wait,
+    Resolve,
+    Start,
+    Fix,
+    Ready,
+    New,
+}
+
+priv const NEXT_ACTION_KINDS: [(str, NextActionKind); 7] = [
+    ("continue", .Continue), ("wait", .Wait), ("resolve", .Resolve), ("start", .Start), ("fix", .Fix), ("ready", .Ready), ("new", .New),
+]
+
+/// The one thing to do next, what `ari next` prints.
+@derive(std.Eq, std.Show)
+priv struct NextAction {
+    action: NextActionKind
+    task: Option<str>
+    stage: Option<str>
+    instruction: str
+    commands: Vec<str>
+}
+
+/// `action` with the members in the order in which TypeScript makes them.
+priv fn next_action_json(action: NextAction) -> std.json.Value {
+    js_object([
+        ("action", clikit.str_json(name_of(NEXT_ACTION_KINDS, action.action))),
+        ("commands", texts_json(action.commands)),
+        ("instruction", clikit.str_json(action.instruction)),
+        ("stage", clikit.opt_json(action.stage)),
+        ("task", clikit.opt_json(action.task)),
+    ])
+}
+
+priv const NEW_TASK_COMMAND: str = "ari task --new \"<title>\""
+
+priv fn start_command(id: str) -> str {
+    "ari task $id --start"
+}
+
+priv fn block_command(id: str) -> str {
+    "ari task $id --block <question>"
+}
+
+/// The command that answers a blocked task; `answer` is `<text>` where a person has to put it in.
+priv fn answer_command(id: str, answer: str) -> str {
+    "ari approve $id --answer $answer"
+}
+
+priv fn accept_command(id: str) -> str {
+    "ari approve $id --contract --reason <text>"
+}

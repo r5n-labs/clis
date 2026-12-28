@@ -1,0 +1,181 @@
+=== decisions
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/new/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/TASKS/x.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ARI/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ARI/*.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".Ari/config.json is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"x is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":".ari/TASKS/add-the-feature.md is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"DOCS/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"LIB/x.ts is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".GIT/ari/x is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its '>' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok null
+ok "SRC/app.ts is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok ".ARI/config.json is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok ".ari/DESIGNS/add-the-feature.md is written only by ari; use ari commands instead of editing it"
+ok "DOCS/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok ".GIT/config is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok ".git/HOOKS/pre-commit is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok null
+ok null
+ok null
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/new/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/TASKS/x.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ARI/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ARI/*.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".Ari/config.json is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/.Ari/config.json is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"x is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/x is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":".ari/TASKS/add-the-feature.md is written only by ari; use ari commands instead of editing it; inner/.ari/TASKS/add-the-feature.md is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"DOCS/guide.md is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/DOCS/guide.md is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"LIB/x.ts is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/LIB/x.ts is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".GIT/ari/x is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/.GIT/ari/x is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its '>' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok "src/LOCKED.ts is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok "SRC/app.ts is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok ".ARI/config.json is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok ".ari/DESIGNS/add-the-feature.md is written only by ari; use ari commands instead of editing it"
+ok "DOCS/guide.md is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok ".GIT/config is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok ".git/HOOKS/pre-commit is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok null
+ok null
+ok null
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/new/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/TASKS/x.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ARI/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ARI/*.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".Ari/config.json is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"x is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":".ari/TASKS/add-the-feature.md is written only by ari; use ari commands instead of editing it"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"DOCS/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"deny","reason":"LIB/x.ts is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".GIT/ari/x is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its '>' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok null
+ok "SRC/app.ts is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok ".ARI/config.json is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok ".ari/DESIGNS/add-the-feature.md is written only by ari; use ari commands instead of editing it"
+ok "DOCS/guide.md is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok ".GIT/config is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok ".git/HOOKS/pre-commit is outside the scope of task \"add-the-feature\" (src/**, lib/deep/**, packages/*/src/**/*.ts); ask a person to change the scope and accept the change ('ari approve add-the-feature --contract --reason <text>')"
+ok null
+ok null
+ok null
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok null
+ok {"kind":"deny","reason":"the command names .ari/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/new/x, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ari/TASKS/x.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ARI/config.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"deny","reason":"the command names .ARI/*.json, which only ari writes, and ari does not resolve what its 'python3' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".Ari/config.json is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/.Ari/config.json is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"x is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/x is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":".ari/TASKS/add-the-feature.md is written only by ari; use ari commands instead of editing it; inner/.ari/TASKS/add-the-feature.md is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"DOCS/guide.md is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/DOCS/guide.md is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"deny","reason":"LIB/x.ts is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/LIB/x.ts is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":".GIT/ari/x is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>'); inner/.GIT/ari/x is outside the scope of task \"outer-task\" (src/**); ask a person to change the scope and accept the change ('ari approve outer-task --contract --reason <text>')"}
+ok {"kind":"allow"}
+ok {"kind":"deny","reason":"the command names .ari/notices.json, which only ari writes, and ari does not resolve what its '>' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"}
+ok "src/LOCKED.ts is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok "SRC/app.ts is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok ".ARI/config.json is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok ".ari/DESIGNS/add-the-feature.md is written only by ari; use ari commands instead of editing it"
+ok "DOCS/guide.md is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok ".GIT/config is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok ".git/HOOKS/pre-commit is outside the scope of task \"inner-task\" (docs/**); ask a person to change the scope and accept the change ('ari approve inner-task --contract --reason <text>')"
+ok null
+ok null
+ok null

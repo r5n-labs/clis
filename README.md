@@ -10,7 +10,7 @@ Release packages, run your own CI, compose environments, review code and keep co
 
 </div>
 
-Five command-line tools with no runtime dependencies. Ariadne is built with TypeScript and [Bun](https://bun.sh) and bundled into one executable file; Sisyphus, Hydra, Atlas and Argus are native binaries that need no Bun. All but Atlas have an interactive menu (`-i`). All have scriptable commands, a global `--json` mode that writes exactly one JSON document to stdout, and `--help --json` self-description for scripts and agents. Exit code 2 always means a usage error.
+Five command-line tools with no runtime dependencies. All are native binaries for macOS on Apple silicon and for Linux with glibc. All but Atlas have an interactive menu (`-i`). All have scriptable commands, a global `--json` mode that writes exactly one JSON document to stdout, and `--help --json` self-description for scripts and agents. Exit code 2 always means a usage error.
 
 ## Choose a tool
 
@@ -20,7 +20,7 @@ Five command-line tools with no runtime dependencies. Ariadne is built with Type
 | <img src="hydra/assets/logo.svg" width="48" alt="Hydra: three serpent heads"> | [**Hydra**](hydra) | Create and manage a fleet of self-hosted GitHub Actions runners. | [npm](https://www.npmjs.com/package/@r5n/hydra) |
 | <img src="atlas/assets/logo.svg" width="48" alt="Atlas: a globe held aloft"> | [**Atlas**](atlas) | Combine environment profiles and pass them to a command or dotenv file. | [npm](https://www.npmjs.com/package/@r5n/atlas) |
 | <img src="argus/assets/logo.svg" width="48" alt="Argus: a watchful eye"> | [**Argus**](argus) | Review code incrementally with configurable questions, cached model answers and independent verdicts. | [npm](https://www.npmjs.com/package/@r5n/argus) |
-| <img src="packages/ariadne/assets/logo.svg" width="48" alt="Ariadne: a thread through a labyrinth"> | [**Ariadne**](packages/ariadne) | Give coding agents task contracts, gates the CLI evaluates, and memory that stays small. Works with any agent that runs shell commands; hooks for Claude Code, Codex CLI and Gemini CLI, and in part Cursor and GitHub Copilot CLI. | [npm](https://www.npmjs.com/package/@r5n/ariadne) |
+| <img src="ariadne/assets/logo.svg" width="48" alt="Ariadne: a thread through a labyrinth"> | [**Ariadne**](ariadne) | Give coding agents task contracts, gates the CLI evaluates, and memory that stays small. Works with any agent that runs shell commands; hooks for Claude Code, Codex CLI and Gemini CLI, and in part Cursor and GitHub Copilot CLI. | [npm](https://www.npmjs.com/package/@r5n/ariadne) |
 
 ## Get started
 
@@ -50,15 +50,13 @@ bun ari --help
 
 | Task | Command |
 | --- | --- |
-| Run Ariadne from source | `bun ari` |
-| Build and test the CLIs written in Blood | `sh atlas/scripts/test.sh`, `sh sisyphus/scripts/test.sh`, `sh hydra/scripts/test.sh`, `sh argus/scripts/test.sh`; see the guides of [Atlas](atlas/AGENTS.md), [Sisyphus](sisyphus/AGENTS.md), [Hydra](hydra/AGENTS.md) and [Argus](argus/AGENTS.md) |
-| Run the published Sisyphus that releases this repository, or the published Argus that reviews it | `bun sis`, `bun argus` |
+| Build and test the CLIs written in Blood | `sh atlas/scripts/test.sh`, `sh sisyphus/scripts/test.sh`, `sh hydra/scripts/test.sh`, `sh argus/scripts/test.sh`, `sh ariadne/scripts/test.sh`; see the guides of [Atlas](atlas/AGENTS.md), [Sisyphus](sisyphus/AGENTS.md), [Hydra](hydra/AGENTS.md), [Argus](argus/AGENTS.md) and [Ariadne](ariadne/AGENTS.md) |
+| Run the published Sisyphus that releases this repository, Argus that reviews it or Ariadne that tracks its tasks | `bun sis`, `bun argus`, `bun ari` |
 | Run tests | `bun run test` |
 | Check formatting | `bun biome check` |
 | Apply formatting | `bun lint` |
 | Check file sizes | `bun run lint:size` |
 | Check types | `bun check` |
-| Build all CLIs | `bun run build` |
 
 [cli-core](packages/core) provides the shared command framework; [tools](tools) contains build and publishing utilities. Both are private and bundled into the CLIs. See [AGENTS.md](AGENTS.md) for repository conventions.
 

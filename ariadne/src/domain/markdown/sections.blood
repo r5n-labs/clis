@@ -1,0 +1,234 @@
+namespace ariadne
+
+/// A section of a document: its heading of the second level with the words of `heading_key`, the line
+/// of the heading, all of its lines as one text, and the lines that are not in fenced code.
+@derive(std.Eq, std.Show)
+priv struct MarkdownSection {
+    heading: str
+    key: str
+    line: u64
+    body: str
+    prose: Vec<str>
+}
+
+/// The sections of a document, and the line of an HTML comment that never ends.
+@derive(std.Eq, std.Show)
+priv struct MarkdownSections {
+    sections: Vec<MarkdownSection>
+    unclosed_comment: Option<u64>
+}
+
+/// The marks that open fenced code.
+@derive(std.Eq, Copy)
+priv struct Fence {
+    marker: u8
+    length: u64
+}
+
+/// A line without its comments.
+priv struct VisibleLine {
+    line: u64
+    text: str
+    fenced: bool
+}
+
+/// A line without its comments, whether a comment goes on behind it, and whether that one started here.
+priv struct StrippedLine {
+    text: str
+    inside: bool
+    fresh: bool
+}
+
+priv const COMMENT_OPEN: str = "<!--"
+priv const COMMENT_CLOSE: str = "-->"
+priv const SECTION_LEVEL: u64 = 2
+priv const MAX_HEADING_LEVEL: u64 = 6
+priv const MAX_MARGIN: u64 = 3
+
+/// `headingKey` of markdown-sections.ts: a heading without its case and its spacing.
+priv fn heading_key(text: str) -> str {
+    js_lower(js_trimmed(js_collapsed(text)))
+}
+
+/// `readSections` of markdown-sections.ts.
+priv fn read_sections(text: str) -> MarkdownSections {
+    let (visible, unclosed_comment) = visible_lines(normalise_line_endings(text).split("\n"))
+    let sections: Vec<MarkdownSection> = []
+    let bodies: Vec<Vec<str>> = []
+    let open = false
+    for own in visible {
+        let heading: Option<(u64, str)> = if own.fenced { .None } else { heading_of(own.text) }
+        if heading is .Some(found) && found.0 <= SECTION_LEVEL {
+            open = found.0 == SECTION_LEVEL
+            if open {
+                sections.push(MarkdownSection { heading: found.1.clone(), key: heading_key(found.1), line: own.line, body: "", prose: [] })
+                bodies.push([])
+            }
+            continue
+        }
+        if !open { continue }
+        let last = sections.len() - 1
+        bodies[last].push(own.text.clone())
+        if !own.fenced { sections[last].prose.push(own.text.clone()) }
+    }
+    for i in 0..sections.len() { sections[i].body = std.text.join(bodies[i], "\n") }
+    MarkdownSections { sections, unclosed_comment }
+}
+
+/// The level and the text of the heading `line`: `/^ {0,3}(#{1,6})(?:[ \t]+(.*))?$/`, without the
+/// hashes that close it.
+priv fn heading_of(line: str) -> Option<(u64, str)> {
+    let start = margin_end(line)
+    let end = run_end(line, start, '#')
+    let level = end - start
+    if level == 0 || level > MAX_HEADING_LEVEL { return .None }
+    let from = blank_end(line, end)
+    if from == end && end < line.len() { return .None }
+    let text = line[from..]
+    if has_dotless(text) { return .None }
+    .Some((level, js_trimmed(without_closing_hashes(text))))
+}
+
+/// `text` without the hashes at its end, when they are all of it or stand behind a space or tab.
+priv fn without_closing_hashes(text: str) -> view str {
+    let end = blank_start(text, text.len())
+    let hashes = end
+    while hashes > 0 && text.byte(hashes - 1) == '#' { hashes -= 1 }
+    if hashes == end { return text }
+    let start = blank_start(text, hashes)
+    if start == hashes && hashes > 0 { text } else { text[..start] }
+}
+
+/// The lines without comments, and the line where a comment starts that never ends.
+priv fn visible_lines(lines: [str]) -> (Vec<VisibleLine>, Option<u64>) {
+    let out: Vec<VisibleLine> = []
+    let fence: Option<Fence> = .None
+    let comment: Option<u64> = .None
+    for i in 0..lines.len {
+        let raw = lines[i]
+        let line = i + 1
+        if fence is .Some(open) {
+            if closes_fence(raw, open) { fence = .None }
+            out.push(VisibleLine { line, text: raw.clone(), fenced: true })
+            continue
+        }
+        let opening: Option<Fence> = if comment.is_none() { opening_fence(raw) } else { .None }
+        if opening.is_some() {
+            fence = opening
+            out.push(VisibleLine { line, text: raw.clone(), fenced: true })
+            continue
+        }
+        let stripped = without_comments(raw, comment.is_some())
+        if !stripped.inside { comment = .None } else if stripped.fresh { comment = .Some(line) }
+        out.push(VisibleLine { line, text: stripped.text, fenced: false })
+    }
+    (out, comment)
+}
+
+/// The fence that `line` opens: `/^ {0,3}(`{3,}|~{3,})(.*)$/`, where no backtick follows backticks.
+priv fn opening_fence(line: str) -> Option<Fence> {
+    let .Some(fence) = fence_at_start(line) else { return .None }
+    let rest = line[margin_end(line) + fence.length..]
+    if has_dotless(rest) || (fence.marker == '`' && rest.contains("`")) { .None } else { .Some(fence) }
+}
+
+/// Whether `line` ends the code that `fence` opened.
+priv fn closes_fence(line: str, fence: Fence) -> bool {
+    let .Some(own) = fence_at_start(line) else { return false }
+    let end = margin_end(line) + own.length
+    blank_end(line, end) == line.len() && own.marker == fence.marker && own.length >= fence.length
+}
+
+priv fn fence_at_start(line: str) -> Option<Fence> {
+    let start = margin_end(line)
+    if start == line.len() || (line.byte(start) != '`' && line.byte(start) != '~') { return .None }
+    let marker = line.byte(start)
+    let length = run_end(line, start, marker) - start
+    if length < MIN_FENCE { .None } else { .Some(Fence { marker, length }) }
+}
+
+/// The place behind at most three spaces at the start of `line`.
+priv fn margin_end(line: str) -> u64 {
+    let at: u64 = 0
+    while at < MAX_MARGIN && at < line.len() && line.byte(at) == ' ' { at += 1 }
+    at
+}
+
+/// The place behind the bytes `b` that start at `at`.
+priv fn run_end(text: str, at: u64, b: u8) -> u64 {
+    let end = at
+    while end < text.len() && text.byte(end) == b { end += 1 }
+    end
+}
+
+/// The place behind the spaces and tabs that start at `at`.
+priv fn blank_end(text: str, at: u64) -> u64 {
+    let end = at
+    while end < text.len() && is_blank_byte(text.byte(end)) { end += 1 }
+    end
+}
+
+/// The start of the spaces and tabs that end at `end`.
+priv fn blank_start(text: str, end: u64) -> u64 {
+    let at = end
+    while at > 0 && is_blank_byte(text.byte(at - 1)) { at -= 1 }
+    at
+}
+
+priv fn is_blank_byte(b: u8) -> bool {
+    b == ' ' || b == '\t'
+}
+
+/// Whether `text` holds a character that `.` of a JavaScript pattern does not match.
+priv fn has_dotless(text: str) -> bool {
+    for c in text.chars() { if c == '\n' || c == '\r' || is_line_separator(c) { return true } }
+    false
+}
+
+/// `line` without HTML comments. Code spans keep their marks. `starts_inside` says that a comment
+/// goes on from the line before.
+priv fn without_comments(line: str, starts_inside: bool) -> StrippedLine {
+    let out = StrippedLine { text: "", inside: starts_inside, fresh: false }
+    let at: u64 = 0
+    while at < line.len() {
+        if out.inside {
+            let .Ok(end) = try line.find_from(COMMENT_CLOSE, at) else { return out }
+            out.inside = false
+            at = end + COMMENT_CLOSE.len()
+            continue
+        }
+        if line[at..].starts_with(COMMENT_OPEN) {
+            out.inside = true
+            out.fresh = true
+            at += COMMENT_OPEN.len()
+            continue
+        }
+        let end = if line.byte(at) == '`' { code_span_end(line, at) } else { next_mark(line, at + 1) }
+        out.text.push(line[at..end])
+        at = end
+    }
+    out
+}
+
+/// The next place from `at` on where a comment or a code span can start.
+priv fn next_mark(line: str, at: u64) -> u64 {
+    let end = at
+    while end < line.len() && line.byte(end) != '`' && line.byte(end) != '<' { end += 1 }
+    end
+}
+
+/// The end of the code span that starts at `start`, or of its backticks when no equal run follows.
+priv fn code_span_end(line: str, start: u64) -> u64 {
+    let after = run_end(line, start, '`')
+    let at = after
+    while at < line.len() {
+        if line.byte(at) != '`' {
+            at += 1
+            continue
+        }
+        let end = run_end(line, at, '`')
+        if end - at == after - start { return end }
+        at = end
+    }
+    after
+}

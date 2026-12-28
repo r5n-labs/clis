@@ -1,0 +1,168 @@
+namespace ariadne
+
+priv const RECORDED_PACKS: u64 = 300
+priv const LIVE_PACKS: u64 = 30_000
+
+/// For each built-in pack the hash of its gates with the default configuration, as `packs.test.ts` pins
+/// it, and the hash of the whole pack as compact JSON.
+priv const PACK_HASHES: [(str, str, str); 8] = [
+    ("basic", "58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab", "f0134e216185041d1ccb80d08e6fef644af85adcc335f5189661e90bce82ce5e"),
+    ("sdlc", "894338bc84a77e5429dac88107b4a74a30cf433b82ac33eebc4846678e937852", "e503bfdd3d615ea5b53167391315fee1973115099c16689ab582014c3bec1712"),
+    ("tdd", "4a415be3a7823c6f86d8495e543506b0ff9fb5a4b871edf4086da2550fe66b86", "faf12b75b36b25fd1724880457a2a6229454d5a6234f5ee7ae0e01b41091d89f"),
+    ("bugfix", "1d9d6a85e2be25bbffe3937a291b6e5865109f9a02781cb7a0731a15d5d9aec9", "6108298da2333d2c51d5aadeae7b20b44e474a3ee227e5154b87a24b5bb4c594"),
+    ("spec-driven", "c9d63f0218e50c80cef1c4b4dabb2c124d0d4cefca998e1e36377b882173d77e", "29a0336dbe3ba414de8f668c6cee8b94fba32a498ef27aa799ceab263f2dad18"),
+    ("refactor", "9ed0eb3deb7f6164824e0d82d4af2aa2ea0034f9c49d1a88c33050bbaa4aa2ed", "50f713a389dc368bc505be446e865a83d3a2df189781120d68257bbb02e8743c"),
+    ("spike", "d1f153d23a0fe4b047abfbd79fa27f6ab41dd2026ae214c61e81be7de8878490", "272171d6ce9fcf3b2d7a3108ea85b0d54bb1df2b7111412d0f6e344878499222"),
+    ("feature", "38df9bc755f2487f973bcac75699df910efbc63d74a566d2052906b2f667c8eb", "06872f06a983a1c90a92bae5fb83f0a6a7a2afd79e13b2b1941ff24a73ce894d"),
+]
+
+test "pack: the built-in packs are the ones of TypeScript to the character" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-packs")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("built-in-packs")?
+        let lines: Vec<str> = []
+        let digests: Vec<str> = []
+        let packs = builtin_packs()
+        assert packs.len() == PACK_HASHES.len
+        for i in 0..packs.len() {
+            let text = compact_json(pack_json(packs[i]))
+            lines.push("${gates_hash(packs[i], AriConfig {})} $text")
+            digests.push(sha256_hex(std.bytes.of_str(text)))
+            assert packs[i].name == PACK_HASHES[i].0
+            assert gates_hash(packs[i], AriConfig {}) == PACK_HASHES[i].1
+            assert parse_pack(text, "pack")? == packs[i]
+        }
+        assert_same("packs", answer(mut r, "packs", t.path(), "built-in-packs", [])?, std.text.join(lines, "\n"))
+        let pinned: Vec<str> = []
+        for entry in PACK_HASHES { pinned.push(entry.2.clone()) }
+        assert_same("hashes of the packs", std.text.join(pinned, "\n"), std.text.join(digests, "\n"))
+        close_recording(r)?
+    }
+}
+
+priv const PACK_BASES: [str; 3] = [
+    "{\"name\":\"hotfix\",\"description\":\"Smallest fix\",\"stages\":[{\"name\":\"fix\",\"instruction\":\"Write it for {id}, {id}.\",\"gates\":[{\"kind\":\"regression\"},{\"kind\":\"checks\",\"select\":\"all\",\"expect\":\"pass\"},{\"kind\":\"tests-unchanged\"},{\"kind\":\"scope\"}]},{\"name\":\"next\",\"instruction\":\"b\",\"gates\":[{\"kind\":\"criteria\"},{\"kind\":\"invariants\"},{\"kind\":\"locked\"},{\"kind\":\"approval\"},{\"kind\":\"review\"},{\"kind\":\"command\",\"run\":\"true\"}]}]}",
+    "{\"name\":\"designed\",\"stages\":[{\"name\":\"design\",\"instruction\":\"a\",\"gates\":[{\"kind\":\"artifact\",\"path\":\".ari/designs/{id}.md\",\"minBytes\":10,\"sections\":[\"Decision\",\"  Acceptance criteria  \",\"Scope\"],\"traceable\":true}]}]}",
+    "{\"name\":\"docs\",\"stages\":[{\"name\":\"write\",\"instruction\":\"a\",\"gates\":[{\"kind\":\"artifact\",\"path\":\"docs/{id}.md\"},{\"kind\":\"checks\"},{\"kind\":\"checks\",\"select\":\"expect:fail\",\"expect\":\"fail\"}]}]}",
+]
+priv const PACK_POOL: [str; 45] = [
+    "null", "true", "false", "0", "-1", "1.5", "300", "\"\"", "\" \"", "\"a\"", "\"fix\"", "\"Hot Fix\"", "\"scope\"", "\"tests-unchanged\"", "\"command\"", "\"artifact\"", "\"checks\"", "\"vibes\"", "\"all\"", "\"criteria\"", "\"expect:regression\"",
+    "\"pass\"", "\"regression\"", "\"/a.md\"", "\"../a.md\"", "\"a/../b\"", "\"a..b\"", "\"Decision\"", "\" decision \"", "\"## Decision\"", "\"a\\nb\"", "\"ACCEPTANCE  criteria\"", "\"yes\"", "[]", "[\"Decision\"]", "[\"Acceptance criteria\"]", "{}",
+    "{\"kind\":\"scope\"}", "{\"kind\":\"tests-unchanged\"}", "{\"kind\":\"artifact\",\"path\":\"a.md\",\"traceable\":true}", "{\"kind\":\"command\"}", "{\"kind\":\"checks\",\"select\":null}", "{\"kind\":\"artifact\",\"path\":\"a.md\",\"sections\":[\"Ż\",\"ż\"]}",
+    "{\"name\":\"fix\",\"instruction\":\"c\",\"gates\":[{\"kind\":\"scope\"}]}", "{\"kind\":\"artifact\",\"path\":\"a.md\",\"minBytes\":null,\"sections\":null,\"traceable\":null}",
+]
+priv const PACK_NAMES: [str; 12] = ["name", "description", "stages", "instruction", "gates", "kind", "select", "expect", "path", "sections", "traceable", "run"]
+/// Packs that JSON cannot show.
+priv const PACK_YAMLS: [str; 6] = [
+    "name: hotfix\ndescription: Smallest safe fix with a regression proof\nstages:\n  - name: fix\n    instruction: Write a regression test, then the fix.\n    gates:\n      - { kind: regression }\n      - { kind: checks, select: all, expect: pass }\n      - { kind: scope }\n",
+    "name: [x", "- name: x", "", "name: x\nstages: [{name: a, instruction: b, gates: [{kind: artifact, path: a.md, traceable: yes}]}]", "name: x\nname: y\nstages: []",
+]
+
+/// Gates at the edge of each rule; `[]` stands for a stage without one.
+priv const GATE_EDGES: [str; 22] = [
+    "", "{kind: tests-unchanged}", "{kind: tests-unchanged}, {kind: scope}", "{kind: scope, run: x}", "{kind: checks, run: x}", "{kind: command, run: \"\\u00a0\"}", "{kind: command, run: x, path: y}", "{kind: artifact}", "{kind: artifact, path: /a.md}", "{kind: artifact, path: a/..}", "{kind: artifact, path: ..}",
+    "{kind: artifact, path: a..b}", "{kind: artifact, path: a, minBytes: 0}", "{kind: artifact, path: a, sections: []}", "{kind: artifact, path: a, sections: [\"\"]}", "{kind: artifact, path: a, sections: [\" x \", X]}", "{kind: artifact, path: a, sections: [\"a  b\", \"A b\"]}", "{kind: artifact, path: a, sections: [\"a\\nb\"]}",
+    "{kind: artifact, path: a, sections: [\"a\\rb\"]}", "{kind: artifact, path: a, sections: [\"# a\"]}", "{kind: artifact, path: a, sections: [\"acceptance criteria\"], traceable: true}", "{kind: artifact, path: a, sections: [Other], traceable: true}",
+]
+
+priv fn pack_lines(texts: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for text in texts { out.push(without_parser_words(fault_line(try { pack_json(parse_pack(text, "pack .ari/packs/x.yaml")?) }))) }
+    out
+}
+
+test "pack: the file of a pack is read or refused as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-pack")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("pack-texts")?
+        let texts: Vec<str> = PACK_YAMLS.to_vec()
+        for base in PACK_BASES { texts.push(base.clone()) }
+        for gates in GATE_EDGES { texts.push("name: x\nstages: [{name: a, instruction: b, gates: [$gates]}]") }
+        texts.append_move(mangled_texts(51, RECORDED_PACKS, PACK_BASES, PACK_POOL, PACK_NAMES)?)
+        assert_same_lines("packs", texts, without_parser_words(answer(mut r, "packs", t.path(), "pack-texts", [given_json(t.path(), texts_json(texts))?])?), pack_lines(texts))
+        if is_live(r) {
+            let more = mangled_texts(52, live_rounds(LIVE_PACKS), PACK_BASES, PACK_POOL, PACK_NAMES)?
+            assert_same_lines("more", more, without_parser_words(reference_text(r, t.path(), "pack-texts", [given_json(t.path(), texts_json(more))?])?), pack_lines(more))
+        }
+        close_recording(r)?
+    }
+}
+
+/// A pack `name` with one gate, as a file.
+priv fn small_pack(name: str) -> str {
+    "name: $name\ndescription: own $name\nstages: [{name: only, instruction: Do it, gates: [{kind: scope}]}]"
+}
+
+test "pack: the packs of a project stand beside the built-in ones or replace them" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-choices")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("pack-choices")?
+        let cases: Vec<(Vec<str>, str)> = [
+            ([], "tdd"), ([], "waterfall"), (["hotfix"], "tdd"), (["hotfix"], "hotfix"), (["tdd"], "tdd"), (["zeta", "tdd", "alpha"], "alpha"), (["zeta", "tdd", "alpha", "a-b", "a1"], "waterfall"), (["feature", "basic"], "basic"),
+        ]
+        let asked: Vec<std.json.Value> = []
+        let shown: Vec<str> = []
+        let own: Vec<str> = []
+        for entry in cases {
+            let texts: Vec<str> = []
+            let packs: Vec<Pack> = []
+            for name in entry.0 {
+                texts.push(small_pack(name))
+                packs.push(parse_pack(small_pack(name), "pack")?)
+            }
+            asked.push(js_list([texts_json(texts), clikit.str_json(entry.1)]))
+            shown.push("${std.text.join(entry.0, " ")} for ${entry.1}")
+            let names: Vec<str> = []
+            for pack in available_packs(packs) { names.push(pack.name.clone()) }
+            own.push("${std.text.join(names, " ")} | ${fault_line(try { pack_json(resolve_pack(entry.1, packs)?) })}")
+        }
+        assert_same_lines("choices", shown, answer(mut r, "choices", t.path(), "pack-choices", [given_json(t.path(), list_json(asked))?])?, own)
+        close_recording(r)?
+    }
+}
+
+test "pack: the hash of the gates is the one that TypeScript freezes" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-gates")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("gates-hashes")?
+        let codex = "\"agents\":{\"codex\":{\"command\":[\"codex\",\"exec\",\"{prompt}\"],\"roles\":[\"review\"]"
+        let texts: Vec<str> = CONFIG_BASES.to_vec()
+        for text in [
+            "{\"review\":{\"command\":\"bun run review\"}}", "{$codex}}}", "{$codex}},\"review\":{\"agent\":\"codex\"}}", "{$codex,\"env\":[\"OPENAI_API_KEY\"]}},\"review\":{\"agent\":\"codex\"}}", "{$codex,\"inheritEnv\":true}},\"review\":{\"agent\":\"codex\"}}",
+            "{$codex,\"inheritEnv\":false}},\"review\":{\"agent\":\"codex\"}}", "{$codex,\"timeoutSeconds\":60}},\"review\":{\"agent\":\"codex\",\"model\":\"gpt-5.5\"}}", "{\"review\":{\"timeoutSeconds\":9}}", "{\"review\":{\"argus\":{\"config\":\"a.json\"}}}",
+            "{\"review\":{\"argus\":{\"config\":\"a.json\",\"limit\":3,\"mode\":\"run\"}}}", "{\"review\":{\"argus\":{\"config\":\"a.json\",\"verdicts\":true}}}", "{\"review\":{\"argus\":{\"config\":\"a.json\",\"timeoutSeconds\":1e-7}}}", "{\"testGlobs\":[\"ż/**\",\"\\ud83e\\udd8a\"]}",
+            "{\"regression\":{\"setup\":[\"a \\\"b\\\"\\t\"]}}",
+        ] { texts.push(text.clone()) }
+        let own: Vec<str> = []
+        for text in texts {
+            let config = parse_config(parse_js(text)?)?
+            let hashes: Vec<str> = []
+            for pack in builtin_packs() { hashes.push(gates_hash(pack, config)) }
+            own.push(std.text.join(hashes, " "))
+        }
+        assert_same_lines("hashes", texts, answer(mut r, "hashes", t.path(), "gates-hashes", [given_json(t.path(), texts_json(texts))?])?, own)
+        close_recording(r)?
+    }
+    for (text, hash) in [
+        ("{\"review\":{\"command\":\"bun run review\"}}", "a139206ab258646d101b0cf59b178ba5f0e64b9d22dbd2b930831c3004bead99"),
+        ("{\"review\":{\"argus\":{\"config\":\"a.json\"}}}", "5e2a5c01234fe257b5407576725767dc42e68459ec0cb00464cb450371c5ec44"),
+        ("{\"knowledge\":{\"maxBytes\":5000}}", "58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab"),
+    ] { assert gates_hash(builtin_packs()[0], parse_config(parse_js(text)?)?) == hash }
+}
+
+test "pack: a stage and an artifact name the task" {
+    let pack = parse_pack(PACK_BASES[0], "pack")?
+    assert stage_instruction(pack.stages[0], "add-it") == "Write it for add-it, add-it."
+    assert artifact_file(".ari/designs/{id}.md", "add-it") == ".ari/designs/add-it.md"
+    let task = Task { contract: Contract { id: "add-it", title: "T", pack: "hotfix", scope: [] }, record: new_record("add-it", "") }
+    assert current_stage(task, pack)?.name == "fix"
+    task.record.stage = 1
+    assert current_stage(task, pack)?.name == "next"
+    task.record.stage = 2
+    let e = refused(try current_stage(task, pack))
+    assert e.message == "Task \"add-it\" is at stage 2, but pack \"hotfix\" has 2" && e.hint == "Restore the stages of pack \"hotfix\", or amend the task's pack"
+}

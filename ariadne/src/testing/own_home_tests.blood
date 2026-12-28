@@ -1,0 +1,51 @@
+namespace ariadne
+
+/// What `require_own_home` says about `dir` with the variables `vars` and no others.
+priv fn own_home_answer(dir: str, vars: [(str, str)]) -> Option<str> needs { UserPlaces } fails { std.Malformed } {
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.from(vars.to_vec())?) } {
+        if (try require_own_home(dir)) is .Err(f) { .Some(f.message.clone()) } else { .None }
+    }
+}
+
+test "path: a test that would reach a home outside its fixture is refused before it writes" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-own")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let base = real_path(t.path())?
+        let dir = std.path.join(base, "own")
+        std.sys.Fs.make_dir_all(dir)?
+        std.sys.Fs.symlink(base, "$dir/up")?
+        std.sys.Fs.symlink("$base/none", "$dir/dangling")?
+        std.sys.Fs.symlink("$dir/home", "$dir/within")?
+        for home in [dir.clone(), "$dir/", "$dir/home", "$dir/home/../beside", "$dir/within"] {
+            assert own_home_answer(dir, [("HOME", home.clone()), ("TMPDIR", dir.clone())])? == .None
+        }
+        for home in [base.clone(), "$base/own-too", "$dir/..", "$dir/../own-too", "$dir/up", "$dir/up/home", "$dir/dangling", "$dir/dangling/home", "/", "own"] {
+            assert own_home_answer(dir, [("HOME", home.clone()), ("TMPDIR", dir.clone())])? is .Some(_)
+        }
+        assert own_home_answer(dir, [("TMPDIR", dir.clone())])? is .Some(_)
+        assert own_home_answer(dir, [("HOME", ""), ("TMPDIR", dir.clone())])? is .Some(_)
+        assert own_home_answer(dir, [("HOME", dir.clone())])? == .Some("A test must not reach /tmp, which lies outside $dir")
+        for name in ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME", "GEMINI_CLI_HOME", "GIT_CONFIG_GLOBAL", "XDG_CONFIG_HOME"] {
+            assert own_home_answer(dir, [("HOME", dir.clone()), ("TMPDIR", dir.clone()), (name.clone(), "$dir/x")])? == .None
+            assert own_home_answer(dir, [("HOME", dir.clone()), ("TMPDIR", dir.clone()), (name.clone(), "$base/x")])? is .Some(_)
+        }
+        assert own_home_answer("/usr", [("HOME", "/usr"), ("TMPDIR", "/usr")])? == .Some("/usr is no temporary directory of a test")
+    }
+}
+
+/// Calls `use` with a home of its own around the call.
+priv fn with_home_around(dir: str, use: () -> Option<str>) -> Option<str> needs { std.sys.Env } fails { std.Malformed } {
+    provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } { use() }
+}
+
+test "path: a closure keeps the home of the place where it was written, and is refused with it" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-closure")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let told = with_home_around(dir) { => if (try require_own_home(dir)) is .Err(f) { .Some(f.message.clone()) } else { .None } }?
+        assert told is .Some(why) && why.starts_with("A test must not reach ")
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } { require_own_home(dir)? }
+    }
+}

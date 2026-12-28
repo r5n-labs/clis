@@ -1,0 +1,275 @@
+namespace ariadne
+
+/// A review copy of the tests. `before` makes the files of the commit `base`, `change` those of the working
+/// tree, and `reviewer` runs in the copy after `SHOW_COPY`.
+priv struct CopyCourse {
+    name: str
+    before: str = ""
+    change: str = ""
+    reviewer: str = ""
+    /// Variables of the environment, with `{root}` for the repository.
+    vars: Vec<(str, str)> = []
+}
+
+/// `w <path> <text>` writes a file, `l <path> <target>` a link, `x <path> <text>` a program, each in place of
+/// whatever stands there or on the way there.
+priv const COPY_TOOLS: str = r#"way() (
+  case "$1" in */*) up="${1%/*}" ;; *) exit 0 ;; esac; way "$up"; [ ! -d "$up" ] || [ -L "$up" ] || exit 0
+  gone "$up"; mkdir "$up"
+)
+gone() { if [ -e "$1" ] || [ -L "$1" ]; then rm -rf "$1"; fi; }
+w() { way "$1"; gone "$1"; printf '%b' "$2" >"$1"; }
+l() { way "$1"; gone "$1"; ln -s "$2" "$1"; }
+x() { w "$1" "$2"; chmod 755 "$1"; }
+"#
+/// The files of the copy, and the tree that git makes of them. The environment of an agent names no repository.
+priv const SHOW_COPY: str = r#"unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
+find . -name .git -prune -o -print | LC_ALL=C sort | while read -r f; do
+  if [ -L "$f" ]; then printf '%s -> %s\n' "$f" "$(readlink "$f")"; elif [ -f "$f" ]; then printf '%s: %s\n' "$f" "$(head -c 4000 "$f" | tr '\n\000' ' ~')"; else printf '%s/\n' "$f"; fi
+done
+GIT_INDEX_FILE=.git/probe git add --all --force -- . && GIT_INDEX_FILE=.git/probe git write-tree
+"#
+/// What is left after a review: worktrees, the state and the objects of the repository, and what stands
+/// beside it. Two settings are left out, because `git init` makes them from the file system.
+priv const COPY_AFTERMATH: str = r#"git worktree list --porcelain | sed 's/^HEAD .*/HEAD/'; ls .git/worktrees 2>/dev/null || :
+git -c core.hooksPath=/dev/null status --porcelain --untracked-files=all; git for-each-ref; git config --local --list | grep -vE '^core\.(ignorecase|precomposeunicode)=' | LC_ALL=C sort
+git cat-file --batch-all-objects --batch-check | LC_ALL=C sort
+cd ..; [ ! -f filters.txt ] || LC_ALL=C sort -u filters.txt
+find . -path ./repo -prune -o -print | LC_ALL=C sort
+"#
+priv const SEALED: str = "git config filter.seal.clean 'sed s/PLAIN/SEALED/'; git config filter.seal.smudge 'sed s/SEALED/PLAIN/'; git config filter.seal.required true\n"
+priv const LAUNCHER_PATHS: str = ".corepack.env .mise.toml .miserc.local.toml .miserc.toml .node-version .npmrc .nvmrc .pnpmfile.cjs .pnpmfile.mjs .python-version .ruby-version .tool-versions .yarnrc .yarnrc.yml bunfig.toml mise.toml pnpm-workspace.yaml rust-toolchain rust-toolchain.toml mise.local.toml .mise.ci.toml .rtx.toml .rtx.ci.toml .config/miserc.toml .config/mise/config.toml .config/mise/config.ci.toml .config/mise/conf.d/a.toml .mise/config.toml .mise/config.ci.toml .mise/conf.d/a.toml mise/config.toml mise/config.ci.toml mise/conf.d/a.toml .yarn/releases/yarn-4.cjs .yarn/plugins/a/b.cjs"
+priv const ORDINARY_PATHS: str = ".config/other.toml mise/notes.md .yarn/cache/package.zip toolchain.toml src/app.txt mise.toml.md .rtx.toml.x"
+
+priv fn each_path(paths: str, text: str) -> str {
+    "for p in $paths; do w \"$$p\" \"$text $$p\"; w \"packages/app/$$p\" \"$text $$p\"; done\n"
+}
+
+priv fn copy_courses() -> Vec<CopyCourse> {
+    [
+        CopyCourse {
+            name: "configuration",
+            before: "w .claude/settings.json '{}'; w src/app.txt v1; w tools/codex/config.toml probe; l .codex tools/codex; w .gemini/settings.json '{}'; w sub/.Claude/settings.json '{}'\n",
+            change: "w .agents/skills/probe/SKILL.md skill; w .claude/settings.local.json '{}'; w .mcp.json '{}'; w src/.claude/settings.json '{}'; w .env A=1; w src/app.txt v2; w .env.local B; w .ENV.Production C; w config/.env.development.local D; w .env.d/settings E; w .environment kept; l docs/.env.link ../src/app.txt; w .env.ari-withheld F\n",
+        },
+        CopyCourse {
+            name: "opencode",
+            before: "w .opencode/agents/reviewer.md r; w opencode.json '{}'; w packages/web/.OpenCode/opencode.json '{}'\n",
+            change: "w .opencode/plugins/probe.ts p; w src/OpenCode.JSONC '{}'\n",
+        },
+        CopyCourse {
+            name: "instructions",
+            before: "w AGENTS.md 'base rules'; w docs/AGENTS.md docs; w lib/GEMINI.md 'base gemini'; w notes.md 'base notes'; l CLAUDE.md notes.md; w kinds/AGENTS.md was; w kinds/GEMINI.md/a.txt in; w agents.OVERRIDE.md o\n",
+            change: "w AGENTS.md 'changed rules'; w src/CLAUDE.md new; rm lib/GEMINI.md; w notes.md changed; w kinds/AGENTS.md/inner.txt dir; w kinds/GEMINI.md flat; l docs/AGENTS.md ../notes.md; w CLAUDE.local.md mine\n",
+        },
+        CopyCourse {
+            name: "claude-directory",
+            before: "w .claude/AGENTS.md 'claude agents'; w .claude/CLAUDE.md 'claude rules\\n@standards.md\\n'; w .claude/standards.md 'base standards'; w .claude/rules/deep/testing.md testing; w .claude/rules/style.md 'base style'; w .claude/rules/plain.txt t; w .claude/settings.json '{}'; w lib/.claude/rules/lib.md lib; l .claude/rules/linked.md ../../README.md; w .claude/.codex/AGENTS.md no; w .claude/other/CLAUDE.md no; w .codex/AGENTS.md no; w .env.d/CLAUDE.md no; w .claude/gone.md g; w .claude/rules/gone.md 'base gone'\n",
+            change: "w .claude/rules/added.md added; w .claude/rules/style.md 'changed style'; w .claude/standards.md changed; rm .claude/rules/gone.md; w .claude/rules/deep/testing.md/x.md dir\n",
+        },
+        CopyCourse {
+            name: "sparse",
+            before: "w .mcp.json '{}'; w out/AGENTS.md 'base rules'; w src/app.txt v1\n",
+            change: "w out/AGENTS.md 'changed rules'; git add -A; git commit -qm change; git sparse-checkout set --no-cone /src/ /.mcp.json\n",
+        },
+        CopyCourse { name: "inside", before: "w CLAUDE.md rules\n", change: "mkdir scratch\n", vars: [("TMPDIR", "{root}/scratch")] },
+        CopyCourse { name: "at-root", before: "w CLAUDE.md rules\n", change: "mkdir scratch\n", vars: [("TMPDIR", "{root}")] },
+        CopyCourse { name: "beside", before: "w CLAUDE.md rules\n", change: "mkdir \"$$PWD-beside\"\n", vars: [("TMPDIR", "{root}-beside")] },
+        CopyCourse { name: "name-taken", before: "w .mcp.json '{}'; w .mcp.json.ari-withheld kept\n" },
+        CopyCourse {
+            name: "imports",
+            before: "w .claude/rules/api.md '@../../api.md\\n'; w AGENTS.md 'base agents\\n@docs/extra.md\\n'; w CLAUDE.md '@docs/rules.md and @docs/later.md\\n- see **@docs/gone.md** and @README.md.\\nWrite `read @src/span.txt first`.\\n```\\n@src/fenced.txt\\n```\\n'; w api.md 'base api'; w docs/extra.md 'base extra'; w docs/gone.md 'base gone'; w docs/more/nested.md 'base nested'; w docs/rules.md 'rules\\n@./more/nested.md\\n@../CLAUDE.md\\n'; w src/fenced.txt v1; w src/span.txt v1\n",
+            change: "w AGENTS.md 'changed agents\\n'; w README.md 'changed readme'; w api.md 'changed api'; w docs/extra.md 'changed extra'; w docs/later.md 'added later'; w docs/more/nested.md 'changed nested'; w src/fenced.txt v2; w src/span.txt v2; rm docs/gone.md\n",
+        },
+        CopyCourse {
+            name: "imported-configuration",
+            before: "w .claude/settings.json '{}'; w .env A=0; w .mcp.json '{}'; w CLAUDE.md '@.claude/settings.json @.env @.mcp.json @docs/page @AGENTS.md @.git/config @.. @docs/ @../beside\\n@.gitattributes @docs/.GitAttributes\\n'; w docs/page file; w AGENTS.md 'base rules'; w .gitattributes '# none'; w docs/.gitattributes '# none'; ln -s nowhere ../beside\n",
+            change: "w .claude/settings.json '{\"hooks\":{}}'; w .env A=1; w .mcp.json '{\"a\":1}'; w docs/page/new.md dir; w AGENTS.md changed; w .gitattributes '# changed'; w docs/.gitattributes '# changed'\n",
+        },
+        CopyCourse {
+            name: "imported-links",
+            before: "w CLAUDE.md '@linked/style.md\\n@STYLE.md\\n@chain/a/b.md\\n'; w src/styles/style.md 'base style'; l linked src/styles; l STYLE.md src/styles/style.md; w chain/a/b.md 'base b'\n",
+            change: "w src/styles/style.md 'changed style'; l chain/a ../src\n",
+        },
+        CopyCourse {
+            name: "import-names",
+            before: "long=$$(printf 'a%.0s' $$(seq 300)); w AGENTS.md \"contact @$$long\\n\"; w CLAUDE.md '@e\\0314\\0201.md @docs\\0000rules @a\\\\ b.md\\n'; w GEMINI.md '@/etc/x @~/y a@b.md\\n'; w 'a b.md' 'base ab'; w b.md 'base b'; printf 'base text' >\"$$(printf '\\303\\251.md')\"\n",
+            change: "w AGENTS.md 'changed rules'; printf 'changed text' >\"$$(printf '\\303\\251.md')\"; w 'a b.md' 'changed ab'; w b.md 'changed b'\n",
+        },
+        CopyCourse {
+            name: "sealed",
+            before: "$SEALED w .claude/.gitattributes 'CLAUDE.md filter=seal'; w .claude/CLAUDE.md 'claude=PLAIN\\n'; w .claude/rules/.gitattributes 'style.md filter=seal'; w .claude/rules/deep/style.md 'rule=PLAIN\\n'; w .env 'env=PLAIN\\n'; w .gitattributes '.env filter=seal\\n.mcp.json filter=seal\\n.codex/** filter=seal\\nnotes.md filter=seal\\n'; w .mcp.json 'mcp=PLAIN\\n'; w .codex/deep/config.toml 'nested=PLAIN\\n'; w CLAUDE.md '@notes.md\\n'; w notes.md 'base\\n'\n",
+            change: "w notes.md 'notes=PLAIN\\n'; w .claude/rules/deep/style.md 'rule=PLAIN more\\n'\n",
+        },
+        CopyCourse {
+            name: "filters",
+            before: "x scripts/seal.sh \"#!/bin/sh\\necho \\\"\\$$1 \\$$(pwd -P)\\\" >>\\\"\\$${FILTER_LOG:-/dev/null}\\\"\\ncat\\n\"; w src/app.txt 'v1\\n'; w src/data.dat 'd1\\n'; w src/note.lazy 'n1\\n'; w .gitattributes '*.txt filter=seal\\n*.dat filter=seal.two\\n'; mkdir -p .git/info; echo '*.lazy filter=lazy' >.git/info/attributes; for d in seal seal.two; do git config filter.$$d.clean './scripts/seal.sh clean'; git config filter.$$d.smudge './scripts/seal.sh smudge'; git config filter.$$d.required true; done\n",
+            change: "git config filter.lazy.process './scripts/seal.sh process'; git config filter.own.other x; w src/app.txt 'v2\\n'; w src/data.dat 'd2\\n'\n",
+            reviewer: "git add --renormalize .; git config --local --list | grep -vE '^core.(ignorecase|precomposeunicode)=' | LC_ALL=C sort\n",
+            vars: [("FILTER_LOG", "{root}/../filters.txt")],
+        },
+        CopyCourse { name: "filter-name", before: "git config filter.fine.clean cat; git config 'filter.a=b.clean' cat; git config 'filter.c=d.clean' cat\n" },
+        CopyCourse {
+            name: "named-worktree",
+            before: "w .claude/rules/style.md base; w .gitignore 'ignored.local\\n.mcp.json*\\n'; w CLAUDE.md '@docs/guide.md\\n'; w docs/guide.md 'base guide'; w .mcp.json '{}'; git add -f .mcp.json; git config core.worktree \"$$PWD\"; git config extensions.worktreeConfig true\n",
+            change: "w .claude/rules/style.md mine; w docs/guide.md 'my guide'; w ignored.local 'only mine'\n",
+            reviewer: "echo edited >>.mcp.json.ari-withheld\n",
+        },
+        CopyCourse {
+            name: "own-repository",
+            before: "git config core.splitIndex true; w src/app.txt v1\n",
+            change: "git branch trunk; git tag -a -m first v1; git remote add origin ../elsewhere; git update-ref refs/remotes/origin/main HEAD; git update-ref refs/notes/x HEAD; git update-index --split-index; w src/app.txt v2\n",
+            reviewer: "[ \"$$(git rev-parse --path-format=absolute --git-common-dir)\" = \"$$PWD/.git\" ]; git log -1 --format='%H %s %an %ae %at'; git diff --name-only trunk...HEAD; git for-each-ref; git status --short; git remote; git symbolic-ref -q HEAD || echo detached; git config ari.probe 1; git config filter.probe.clean 'touch ../../probed; cat'; mkdir -p .git/info; echo '* filter=probe' >.git/info/attributes; git -c user.name=p -c user.email=p@example.test commit -q --allow-empty -m probe; git switch -q -c probe; git tag probe\n",
+        },
+        CopyCourse {
+            name: "changed-copy",
+            before: "w .claude/settings.json '{}'\n",
+            reviewer: "mkdir -p .claude; git show HEAD:.claude/settings.json >.claude/settings.json\n",
+        },
+        CopyCourse {
+            name: "changed-link",
+            before: "w servers.json '{}'; l .mcp.json servers.json; w .gitignore '.mcp.json*'; git add -f .mcp.json\n",
+            reviewer: "ln -sfn README.md .mcp.json.ari-withheld\n",
+        },
+        CopyCourse {
+            name: "inherited",
+            before: "w AGENTS.md 'base rules'; w src/app.txt v1\n",
+            change: "w AGENTS.md 'changed rules'\n",
+            vars: [("GIT_DIR", "{root}/.git"), ("GIT_INDEX_FILE", "{root}/.git/index"), ("GIT_WORK_TREE", "{root}")],
+        },
+        CopyCourse {
+            name: "line-ends",
+            before: "w .gitattributes 'filtered.txt filter=local\\n'; git config filter.local.clean 'sed s/plain/stored/'; git config filter.local.smudge 'sed s/stored/plain/'; w filtered.txt 'plain\\n'; w kept.txt 'a\\nb\\n'; w CLAUDE.md '@kept.txt\\n'\n",
+            change: "git config core.autocrlf true; w filtered.txt 'plain\\nmore\\n'; w kept.txt 'a\\r\\nb\\r\\nc\\r\\n'\n",
+        },
+        CopyCourse {
+            name: "hooks",
+            before: "w AGENTS.md 'base rules'; w src/app.txt v1\n",
+            change: "w AGENTS.md changed; w .claude/settings.json '{}'; git config core.hooksPath .githooks; for h in post-checkout post-index-change reference-transaction; do x .githooks/$$h \"#!/bin/sh\\necho $$h >>\\\"\\$${HOOK_LOG:-/dev/null}\\\"\\n\"; done\n",
+            reviewer: "git add --all; git -c user.name=p -c user.email=p@example.test commit -q --allow-empty -m probe; git checkout -q -- .\n",
+            vars: [("HOOK_LOG", "{root}/../hooked")],
+        },
+        CopyCourse {
+            name: "nothing-to-restore",
+            before: "w CLAUDE.md 'See @guides/ and @.git\\n'; w guides/CLAUDE.md base; w guides/mise.toml base; w plain/AGENTS.md base; w src/app.txt v1; w .claude/.gitattributes '* -text'; w .claude/notes.txt base\n",
+            change: "rm -r guides plain; l guides src; w plain text; w src/app.txt v2; w .claude/notes.txt changed\n",
+        },
+        CopyCourse {
+            name: "attributes-stay",
+            before: "w CLAUDE.md base; w .claude/.gitattributes '* -text'; w .claude/notes.txt base; w src/app.txt v1\n",
+            change: "w CLAUDE.md changed; w src/app.txt v2\n",
+        },
+        CopyCourse {
+            name: "left-out",
+            before: "w .claude/.npmrc base; w sub/.codex/mise.toml base; w .env.d/CLAUDE.md base; w .env.d/.npmrc base; w .env.d/notes.md base; w CLAUDE.md '@.env.d/notes.md and @.env.d/CLAUDE.md\\n'\n",
+            change: "w .claude/.npmrc changed; w sub/.codex/mise.toml changed; w .env.d/CLAUDE.md changed; w .env.d/.npmrc changed; w .env.d/notes.md changed\n",
+        },
+        CopyCourse { name: "launchers", before: each_path(LAUNCHER_PATHS, "base"), change: each_path(LAUNCHER_PATHS, "changed") },
+        CopyCourse { name: "added-launchers", change: "${each_path(LAUNCHER_PATHS, "changed")}w src/app.txt a; l .nvmrc src/app.txt; l packages/app/.config/mise/config.toml ../../src\n" },
+        CopyCourse { name: "untouched-launchers", before: "${each_path(LAUNCHER_PATHS, "base")}${each_path(ORDINARY_PATHS, "base")}", change: each_path(ORDINARY_PATHS, "changed") },
+        CopyCourse {
+            name: "linked-launchers",
+            before: "w .yarn/releases/yarn.cjs base; w packages/app/.config/mise/config.toml base; w shared/readme.txt s; for p in a/.yarn b/.config c/.mise d/mise e/.yarn/plugins f/.nvmrc g/package.json h/other; do l $$p ../shared; done\n",
+            change: "w planted/yarn.cjs planted; w planted/config.toml planted; l .yarn/releases ../planted; l packages/app/.config/mise ../../../planted\n",
+        },
+        CopyCourse {
+            name: "manifests",
+            before: "w package.json '{\"packageManager\":\"yarn@4.1.0\"}'; w a/package.json '{\"devEngines\":{\"runtime\":{\"name\":\"node\",\"version\":\"22\"}}}'; w b/package.json '{\"volta\":{\"node\":\"22\"}}'; w c/Package.json '{\"packageManager\":\"pnpm@9.0.0\"}'; w d/package.json '{ not json'; w e/package.json '{}'; w f/package.json '{\"packageManager\":\"x\",\"scripts\":{}}'; w g/package.json '{}'; w h/package.json '{}'\n",
+            change: "w package.json '{\"packageManager\":\"yarn@4.2.0\"}'; w a/package.json '{\"devEngines\":{\"runtime\":{\"version\":\"22\",\"name\":\"node\"}},\"x\":1}'; w b/package.json '{}'; w c/Package.json '{\"packageManager\":\"pnpm@9.1.0\"}'; w d/package.json '{}'; w e/package.json '{ oops'; w f/package.json '{\"scripts\":{\"t\":\"x\"},\"packageManager\":\"x\"}'; w g/package.json/deep.txt dir; l h/package.json ../a/package.json; w i/package.json '{\"packageManager\":\"y\"}'; w j/package.json '{\"name\":\"y\"}'; w k/package.json '[]'\n",
+        },
+        CopyCourse {
+            name: "other-kinds",
+            before: "w AGENTS.md rules; w mise.toml base; w CLAUDE.md '@inner/file.md\\n'; w inner/file.md base; w shallow.txt s\n",
+            change: "git init -q ../nested; (cd ../nested; echo n >n.txt; git add -A; git commit -qm n); rm AGENTS.md; mv ../nested AGENTS.md; w mise.toml/x.md dir; x inner/file.md changed; git rev-parse base >.git/shallow\n",
+            reviewer: "cat .git/shallow; git rev-list --count HEAD\n",
+        },
+    ]
+}
+
+priv fn copy_course_json(course: CopyCourse, side: str) -> std.json.Value {
+    let vars: Vec<(str, std.json.Value)> = []
+    for own in course.vars { vars.push((own.0.clone(), clikit.str_json(own.1))) }
+    members_json([("base", clikit.str_json("base")), ("directory", clikit.str_json("$side/${course.name}/repo")), ("reviewer", clikit.str_json("$SHOW_COPY${course.reviewer}")), ("vars", js_object(vars))])
+}
+
+/// What Blood says for `course` in the directory `side`: what the reviewer saw, whether the copy changed,
+/// the git commands and what is left.
+priv fn copy_course_lines(dir: str, side: str, course: CopyCourse) -> Vec<str> needs { Programs, FileMode, std.sys.Random } fails { clikit.Fault, std.Malformed } {
+    let root = std.path.join(dir, "$side/${course.name}/repo")
+    let log = std.path.join(dir, "git.log")
+    std.sys.Fs.remove(log) ?? ()
+    let more: Vec<(str, str)> = [("PATH", std.sys.Env.var("PATH") ?? "")]
+    for own in course.vars { more.push((own.0.clone(), own.1.replace("{root}", root))) }
+    let lines: Vec<str> = ["# ${course.name}"]
+    provide { std.sys.Env.Fixed(fixture_env(dir, more)?) } {
+        match try reviewed_course(root, "$SHOW_COPY${course.reviewer}") {
+            .Ok(seen) => {
+                lines.push(seen.0.clone())
+                lines.push("changed ${seen.1}")
+            },
+            .Err(f) => lines.push("refused ${compact_json(texts_json([if f.tag == ERROR_TAG { "Error" } else { f.tag }, f.message, f.hint]))}"),
+        }
+    }
+    lines.push(std.sys.Fs.read_text(log) ?? "")
+    let after = run_program(Program { argv: ["sh", "-euc", COPY_AFTERMATH.clone(), "sh"], cwd: root })?
+    lines.push(decoded(after.stdout.view_of()))
+    lines
+}
+
+priv fn reviewed_course(root: str, reviewer: str) -> (str, bool) needs { Programs, FileMode, std.sys.Random } fails { clikit.Fault } {
+    require_copy_outside(root)?
+    let snapshot = review_snapshot(root, ReviewedTree { tree: tree_hash(root, [])?, base: "base", id: "task" })?
+    let seen = ""
+    let changed = with_review_copy(root, "base", snapshot) { directory =>
+        let ran = run_program(Program { argv: ["sh", "-euc", reviewer.clone(), "sh"], cwd: directory.clone() })?
+        seen = decoded(ran.stdout.view_of())
+    }?
+    (seen, changed)
+}
+
+/// Runs `courses` on both sides and compares them; `title` is `LIVE_TITLE` for those that are not kept.
+priv fn compare_copies(mut r: Recording, dir: str, title: str, courses: [CopyCourse]) needs { Programs, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault, std.Malformed, std.sys.IoError } {
+    let kept = title != LIVE_TITLE
+    if courses.len == 0 || !kept && !is_live(r) { return }
+    provide { std.sys.Env.Fixed(logged_git(dir)?) } {
+        let asked: Vec<std.json.Value> = []
+        for course in courses {
+            for side in ["typescript", "blood"] {
+                if side == "typescript" && !is_live(r) { continue }
+                build_fixture(std.path.join(dir, "$side/${course.name}/repo"), "${COPY_TOOLS}git init -q; w README.md r\n${course.before}git add -A; git commit -qm base; git tag base\n${course.change}")?
+            }
+            asked.push(copy_course_json(course, "typescript"))
+        }
+        let given = given_json(dir, list_json([js_list(asked), clikit.str_json(COPY_AFTERMATH)]))?
+        let expected = if kept { answer(mut r, title, dir, "review-copies", [given])? } else { reference_text(r, dir, "review-copies", [given])? }
+        let lines: Vec<str> = []
+        for course in courses { lines.append_move(copy_course_lines(dir, "blood", course)?) }
+        lines.push("left ${names_in(dir)?.filter({ name => name.starts_with(BASE_WORKTREE_PREFIX) || name.starts_with("ari-index-") }).len()}")
+        assert_same(title, expected, settled(std.text.join(lines, "\n").replace("$dir/blood", "<dir>").replace(dir, "<home>")))
+    }
+}
+
+test "review: a copy holds nothing of a change that would configure the reviewer, as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-copy")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("review-copies")?
+        let dir = real_path(t.path())?
+        compare_copies(mut r, dir, "courses", copy_courses())?
+        assert !exists_at(std.path.join(dir, "blood/hooks/hooked"))
+        close_recording(r)?
+    }
+}
+
+test "review: copies of random repositories are those of TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-copies")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("review-copies-made")?
+        let dir = real_path(t.path())?
+        let live: u64 = if is_live(r) { live_rounds(LIVE_COPIES) } else { 0 }
+        compare_copies(mut r, dir, "thrown", thrown_copies(301, RECORDED_COPIES, false))?
+        compare_copies(mut r, dir, LIVE_TITLE, thrown_copies(302 + live, live, true))?
+        close_recording(r)?
+    }
+}

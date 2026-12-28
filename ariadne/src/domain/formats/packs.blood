@@ -1,0 +1,159 @@
+namespace ariadne
+
+priv const PACK_HINT: str = "Fix the pack file; see the packs section of the Ariadne design"
+priv const TASK_ID_PLACEHOLDER: str = "{id}"
+priv const GATE_KEYS: [str; 8] = ["kind", "select", "expect", "path", "minBytes", "sections", "traceable", "run"]
+
+/// `parsePack` of packs.ts: the pack in the file `text`, which messages call `source`.
+priv fn parse_pack(text: str, source: str) -> Pack fails { clikit.Fault } {
+    with_validation(source, PACK_HINT, try read_pack(text))?
+}
+
+/// `availablePacks`: the built-in packs, each replaced by the pack of the project with its name, and the
+/// other packs of the project by name.
+priv fn available_packs(project_packs: [Pack]) -> Vec<Pack> {
+    let out = builtin_packs()
+    let builtins = out.len()
+    let extras: Vec<Pack> = []
+    for pack in project_packs {
+        if out[..builtins].find_index({ own => own.name == pack.name }) is .Some(at) { out[at] = pack.clone() } else { extras.push(pack.clone()) }
+    }
+    extras.sort_by { a, b => utf16_cmp(a.name, b.name) }
+    out.append_move(move extras)
+    out
+}
+
+/// `resolvePack`: the pack `name`.
+priv fn resolve_pack(name: str, project_packs: [Pack]) -> Pack fails { clikit.Fault } {
+    let packs = available_packs(project_packs)
+    let names: Vec<str> = []
+    for pack in packs {
+        if pack.name == name { return pack.clone() }
+        names.push(pack.name.clone())
+    }
+    fail clikit.fault("Exit", "Unknown pack \"$name\"", "Use one of ${std.text.join(names, ", ")}, or add .ari/packs/$name.yaml")
+}
+
+/// `gatesHash`: the hash of all that decides whether a stage passes. A record keeps it, so its bytes must
+/// never change.
+priv fn gates_hash(pack: Pack, config: AriConfig) -> str {
+    let stages: Vec<std.json.Value> = []
+    for stage in pack.stages { stages.push(js_object([("gates", gates_json(stage.gates)), ("name", clikit.str_json(stage.name))])) }
+    let judged = config.review.clone()
+    judged.timeout_seconds = .None
+    let judges: Vec<(str, std.json.Value)> = [
+        ("regression", regression_json(config.regression_setup)),
+        ("review", review_settings_json(judged)),
+        ("stages", js_list(move stages)),
+        ("testGlobs", texts_json(config.test_globs)),
+    ]
+    if config.review.agent is .Some(name) {
+        let reviewer: std.json.Value = if config.agents.get_view_str(name) is .Some(agent) { agent_config_json(agent) } else { .Null }
+        judges.push(("reviewer", move reviewer))
+    }
+    sha256_hex(std.bytes.of_str(stable_stringify(js_object(move judges))))
+}
+
+/// `stageInstruction`: what `stage` tells the agent that works on the task `id`.
+priv fn stage_instruction(stage: Stage, id: str) -> str {
+    stage.instruction.replace(TASK_ID_PLACEHOLDER, id)
+}
+
+/// `artifactFile`: the file that the `path` of an artifact gate names for the task `id`.
+priv fn artifact_file(path: str, id: str) -> str {
+    path.replace(TASK_ID_PLACEHOLDER, id)
+}
+
+/// `currentStage`: the stage in which `task` is.
+priv fn current_stage(task: Task, pack: Pack) -> Stage fails { clikit.Fault } {
+    if task.record.stage < pack.stages.len() { return pack.stages[task.record.stage].clone() }
+    fail clikit.fault("Exit", "Task \"${task.contract.id}\" is at stage ${task.record.stage}, but pack \"${pack.name}\" has ${pack.stages.len()}", "Restore the stages of pack \"${pack.name}\", or amend the task's pack")
+}
+
+priv fn read_pack(text: str) -> Pack fails { ValidationError } {
+    let value = parse_yaml(text, "the pack file")?
+    let raw = read_object(.Some(value), "pack", ["name", "description", "stages"])?
+    let stages = read_list(field(raw, "stages"), "stages", read_stage)?
+    if stages.is_empty() { fail invalid("stages must list at least one stage") }
+    for i in 0..stages.len() {
+        if stages[..i].any({ one => one.name == stages[i].name }) { fail invalid("stages[$i].name repeats \"${stages[i].name}\"") }
+    }
+    let description = read_optional_yaml(field(raw, "description"), "") { given => read_string(given, "description")? }?
+    Pack { name: read_name(field(raw, "name"), "name")?, description, stages }
+}
+
+priv fn read_stage(v: Option<view std.json.Value>, path: str) -> Stage fails { ValidationError } {
+    let raw = read_object(v, path, ["name", "instruction", "gates"])?
+    let gates_path = child_path(path, "gates")
+    let gates = read_list(field(raw, "gates"), gates_path, read_gate)?
+    if gates.is_empty() { fail invalid("$gates_path must list at least one gate") }
+    if gates.any({ gate => gate is .TestsUnchanged }) && !gates.any({ gate => gate is .Scope }) {
+        fail invalid("$gates_path has tests-unchanged without scope; tests-unchanged covers the test files inside the scope and relies on the scope gate for the rest")
+    }
+    let instruction = read_non_empty_string(field(raw, "instruction"), child_path(path, "instruction"))?
+    Stage { name: read_name(field(raw, "name"), child_path(path, "name"))?, instruction, gates }
+}
+
+priv fn read_gate(v: Option<view std.json.Value>, path: str) -> Gate fails { ValidationError } {
+    let raw = read_object(v, path, GATE_KEYS)?
+    let given: Option<view std.json.Value> = .Some(raw)
+    let kind = read_enum(GATE_KINDS, field(raw, "kind"), child_path(path, "kind"))?
+    match kind {
+        .Checks => {
+            let _ = read_object(given, path, ["kind", "select", "expect"])?
+            let select = read_optional_yaml(field(raw, "select"), CheckSelection.All) { item => read_enum(CHECK_SELECTIONS, item, child_path(path, "select"))? }?
+            let expect = read_optional_yaml(field(raw, "expect"), StageExpectation.Pass) { item => read_enum(STAGE_EXPECTATIONS, item, child_path(path, "expect"))? }?
+            return .Checks { select, expect }
+        },
+        .Artifact => return read_artifact_gate(given, path)?,
+        .Command => {
+            let _ = read_object(given, path, ["kind", "run"])?
+            return .Command { run: read_non_empty_string(field(raw, "run"), child_path(path, "run"))? }
+        },
+        _ => (),
+    }
+    let _ = read_object(given, path, ["kind"])?
+    match kind {
+        .Criteria => .Criteria,
+        .Invariants => .Invariants,
+        .Scope => .Scope,
+        .Locked => .Locked,
+        .TestsUnchanged => .TestsUnchanged,
+        .Regression => .Regression,
+        .Approval => .Approval,
+        _ => .Review,
+    }
+}
+
+priv fn read_artifact_gate(v: Option<view std.json.Value>, path: str) -> Gate fails { ValidationError } {
+    let raw = read_object(v, path, ["kind", "path", "minBytes", "sections", "traceable"])?
+    let file = read_non_empty_string(field(raw, "path"), child_path(path, "path"))?
+    if file.starts_with("/") || file.split("/").contains("..") { fail invalid("${child_path(path, "path")} must stay inside the repository") }
+    let sections: Option<Vec<str>> = .None
+    if !is_missing(field(raw, "sections")) { sections = .Some(read_section_names(field(raw, "sections"), child_path(path, "sections"))?) }
+    let traceable = read_optional_yaml(field(raw, "traceable"), false) { item => read_boolean(item, child_path(path, "traceable"))? }?
+    if traceable && !names_criteria(sections) {
+        fail invalid("${child_path(path, "traceable")} needs \"$ACCEPTANCE_CRITERIA_SECTION\" in ${child_path(path, "sections")}")
+    }
+    let min_bytes = read_optional_yaml(field(raw, "minBytes"), DEFAULT_ARTIFACT_MIN_BYTES) { item => read_non_negative_integer(item, child_path(path, "minBytes"))? }?
+    .Artifact { path: file, min_bytes, sections, traceable }
+}
+
+priv fn names_criteria(sections: Option<Vec<str>>) -> bool {
+    let .Some(names) = sections else { return false }
+    names.any({ name => heading_key(name) == heading_key(ACCEPTANCE_CRITERIA_SECTION) })
+}
+
+/// The headings that a document has to have, trimmed and each once.
+priv fn read_section_names(v: Option<view std.json.Value>, path: str) -> Vec<str> fails { ValidationError } {
+    let names = read_list(v, path) { item, place => {
+        let name = js_trimmed(read_non_empty_string(item, place)?)
+        if name.contains("\n") || name.contains("\r") || name.starts_with("#") { fail invalid("$place must be the text of a heading on one line, without leading hashes") }
+        name
+    } }?
+    if names.is_empty() { fail invalid("$path must list at least one section") }
+    for i in 0..names.len() {
+        if names[..i].any({ one => heading_key(one) == heading_key(names[i]) }) { fail invalid("${item_path(path, i)} repeats \"${names[i]}\"") }
+    }
+    names
+}

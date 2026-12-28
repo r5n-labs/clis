@@ -129,3 +129,10 @@ test "clikit: the JSON readers find fields and fall back to empty values" {
     assert strings_at(doc, "missing").is_empty()
     assert doc_of("") == std.json.Value.Null
 }
+
+/// Streams none of which is a terminal, for a test in one process.
+pub layer NoTerminal: std.sys.Tty {
+    fn winsize(_fd: std.os.Fd) -> std.sys.Winsize fails { std.sys.IoError } { fail std.sys.io(.Other { code: 25 }, "tty") }
+    fn raw_mode(_fd: std.os.Fd) -> std.sys.TtyMode fails { std.sys.IoError } { fail std.sys.io(.Other { code: 25 }, "tty") }
+    fn restore(_fd: std.os.Fd, _mode: std.sys.TtyMode) fails { std.sys.IoError } {}
+}

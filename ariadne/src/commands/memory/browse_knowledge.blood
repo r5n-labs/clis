@@ -1,0 +1,175 @@
+namespace ariadne
+
+/// What a choice below an entry does.
+priv enum EntryAction {
+    Back,
+    Archive,
+    Unarchive,
+    OpenTask(str),
+}
+
+/// `entryList`: the entries that the filter of `s` lets through, until the person goes back.
+priv fn browse_entries(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
+    while true {
+        let .Some(entries) = guarded(try chosen_entries(s))? else { return }
+        let choices: Vec<clikit.Choice> = [browse_choice("Filter", filter_summary(s.filter, s.all), false)]
+        for entry in entries { choices.push(entry_choice(entry, "")) }
+        choices.push(browse_choice("Back", "", false))
+        let .Some(at) = picked_at("Knowledge entries", choices, 0)? else { return }
+        if at == entries.len() + 1 { return }
+        if at == 0 { browse_filters(mut s)? } else { browse_entry(mut s, entries[at - 1].id)? }
+    }
+}
+
+/// `filteredEntries`.
+priv fn chosen_entries(s: BrowseSession) -> Vec<KnowledgeEntry> needs { Programs } fails { clikit.Fault } {
+    let entries = list_entries(s.root, s.local, list_options(s.root, s.all, s.filter)?)?
+    entries.sort_by { a, b => by_entry_order(a, b) }
+    entries
+}
+
+/// `searchView`: asks for words and shows the entries that answer them.
+priv fn browse_search(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
+    let words = answered_or_back(try clikit.ask_text(clikit.Text { message: "Search knowledge for" }))?
+    let query = js_trimmed(words ?? "")
+    if query.is_empty() { return }
+    while true {
+        let .Some(matches) = guarded(try searched_entries(s, query))? else { return }
+        if matches.is_empty() {
+            say(visible_text("No knowledge entry matches \"$query\""))
+            return
+        }
+        let choices: Vec<clikit.Choice> = []
+        for one in matches { choices.push(entry_choice(one.entry, "score ${js_number(one.score)}, ")) }
+        choices.push(browse_choice("Back", "", false))
+        let .Some(at) = picked_at("Matches for \"$query\"", choices, 0)? else { return }
+        if at == matches.len() { return }
+        browse_entry(mut s, matches[at].entry.id)?
+    }
+}
+
+priv fn searched_entries(s: BrowseSession, query: str) -> Vec<KnowledgeMatch> needs { Programs } fails { clikit.Fault } {
+    search_knowledge(s.root, s.local, query, list_options(s.root, s.all, s.filter)?)?
+}
+
+/// `entryView`: the entry `id` in full, and what a person can do with it.
+priv fn browse_entry(mut s: BrowseSession, id: str) needs { Browsing } fails { clikit.Fault } {
+    while true {
+        let .Some((view, known)) = guarded(try viewed_entry(s, id))? else { return }
+        let entry = view.entry.clone()
+        say_note(entry.id, render_entry(view))
+        let actions: Vec<EntryAction> = [.Back, if entry.status is .Active { .Archive } else { .Unarchive }]
+        for source in entry.sources { if known.contains(source) { actions.push(.OpenTask(source.clone())) } }
+        let choices: Vec<clikit.Choice> = []
+        for action in actions {
+            choices.push(browse_choice(match action { .Back => "Back", .Archive => "Archive", .Unarchive => "Unarchive", .OpenTask(task) => "Open task $task" }, "", false))
+        }
+        let .Some(at) = picked_at("Entry ${entry.id}", choices, 0)? else { return }
+        match actions[at] {
+            .Back => return,
+            .Archive => archive_from_browser(s, entry)?,
+            .Unarchive => {
+                if guarded(try restore_knowledge(s.root, s.local, entry.id))? is .Some(done) { say(visible_text(render_unarchived(done))) }
+            },
+            .OpenTask(task) => browse_task(mut s, task)?,
+        }
+    }
+}
+
+/// The entry `id`, and the ids of every task.
+priv fn viewed_entry(s: BrowseSession, id: str) -> (KnowledgeView, Vec<str>) needs { Programs } fails { clikit.Fault } {
+    let listing = tasks_matching(s.root, TaskFilter {})?
+    let known = task_ids(s.root)?
+    (show_knowledge(s.root, s.local, id, listing.tasks)?, known)
+}
+
+/// `archive`: archives `entry`, a constraint or a decision only after a yes.
+priv fn archive_from_browser(s: BrowseSession, entry: KnowledgeEntry) needs { Browsing } fails { clikit.Fault } {
+    let force = is_protected(entry.kind)
+    if force {
+        let message = "Archive the ${name_of(KNOWLEDGE_KINDS, entry.kind)} ${entry.id}? Constraints and decisions are archived only on purpose."
+        let sure = answered_or_back(try clikit.ask_confirm(clikit.Confirm { message: visible_text(message), initial: false }))?
+        if sure != .Some(true) { return }
+    }
+    let .Some(done) = guarded(try archive_knowledge(s.root, s.local, entry.id, ArchiveOptions { force }))? else { return }
+    say(visible_text(render_archived(done)))
+}
+
+/// `filters`: which entries the browser shows.
+priv fn browse_filters(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
+    while true {
+        let filter = s.filter.clone()
+        let choices: Vec<clikit.Choice> = [
+            browse_choice("Kinds", if filter.kinds.is_empty() { "all" } else { kind_list(filter.kinds) }, false),
+            browse_choice("Status", if s.all { "active and archived" } else { "active only" }, false),
+            browse_choice("Tier", if filter.tier is .Some(tier) { name_of(TIERS, tier) } else { "committed and local" }, false),
+            browse_choice("Task", filter.task ?? "any task", false),
+            browse_choice("Paths", if filter.paths.is_empty() { "all paths" } else { std.text.join(filter.paths, ", ") }, false),
+            browse_choice("Clear filters", filter_summary(filter, s.all), false),
+            browse_choice("Back", "", false),
+        ]
+        let .Some(at) = picked_at("Filter knowledge", choices, 0)? else { return }
+        match at {
+            0 => choose_kinds(mut s)?,
+            1 => choose_status(mut s)?,
+            2 => choose_tier(mut s)?,
+            3 => choose_task(mut s)?,
+            4 => choose_paths(mut s)?,
+            5 => {
+                s.filter = EntryFilter {}
+                s.all = false
+            },
+            _ => return,
+        }
+    }
+}
+
+priv fn choose_kinds(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
+    let choices: Vec<clikit.Choice> = []
+    let ticked: Vec<u64> = []
+    for i in 0..KNOWLEDGE_KINDS.len {
+        let (name, kind) = KNOWLEDGE_KINDS[i]
+        choices.push(browse_choice(name, "", false))
+        if s.filter.kinds.contains(kind) { ticked.push(i) }
+    }
+    let .Some(picked) = answered_or_back(try clikit.ask_many(clikit.SelectMany { message: "Kinds to show", choices, ticked }))? else { return }
+    s.filter.kinds = []
+    if picked.len() == KNOWLEDGE_KINDS.len { return }
+    for at in picked { s.filter.kinds.push(KNOWLEDGE_KINDS[at].1) }
+}
+
+priv fn choose_status(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
+    let choices: Vec<clikit.Choice> = [browse_choice("Active only", "", false), browse_choice("Active and archived", "", false)]
+    if picked_at("Entries to show", choices, if s.all { 1 } else { 0 })? is .Some(at) { s.all = at == 1 }
+}
+
+priv fn choose_tier(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
+    let tiers: Vec<Option<Tier>> = [.None, .Some(.Committed), .Some(.Local)]
+    let choices: Vec<clikit.Choice> = [browse_choice("Committed and local", "", false), browse_choice("Committed only", "", false), browse_choice("Local only", "", false)]
+    let initial: u64 = 0
+    for i in 0..tiers.len() { if tiers[i] == s.filter.tier { initial = i } }
+    if picked_at("Tier to show", choices, initial)? is .Some(at) { s.filter.tier = tiers[at] }
+}
+
+priv fn choose_task(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
+    let .Some(listing) = guarded(try task_notes_listing(s.root))? else { return }
+    let choices: Vec<clikit.Choice> = [browse_choice("Any task", "", false)]
+    let initial: u64 = 0
+    for row in listing.tasks {
+        let contract = row.task.contract
+        if s.filter.task == .Some(contract.id.clone()) { initial = choices.len() }
+        choices.push(browse_choice(contract.id, "${name_of(TASK_STATUSES, row.task.record.status)}, ${contract.title}", false))
+    }
+    let .Some(at) = picked_at("Entries from task", choices, initial)? else { return }
+    s.filter.task = if at == 0 { .None } else { .Some(listing.tasks[at - 1].task.contract.id.clone()) }
+}
+
+priv fn choose_paths(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
+    let question = clikit.Text { message: "Entries that apply to these paths", initial: std.text.join(s.filter.paths, ","), placeholder: "src/**,docs/*.md" }
+    let .Some(value) = answered_or_back(try clikit.ask_text(question))? else { return }
+    if is_js_blank(value) {
+        s.filter.paths = []
+        return
+    }
+    if guarded(try asked_paths(value))? is .Some(paths) { s.filter.paths = paths.clone() }
+}

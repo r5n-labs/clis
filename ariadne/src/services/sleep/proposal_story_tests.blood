@@ -1,0 +1,186 @@
+namespace ariadne
+
+priv const MERGED_TEXT: str = "Bun installs are fast and quick."
+priv const MERGED_ID: str = "bun-installs-are-fast-and-quick"
+priv const NOTE_TEXT: str = "Notes need a task."
+
+priv fn proposal_of(members: [(str, std.json.Value)]) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    for m in members { out.push((m.0.clone(), copied(m.1))) }
+    js_object(out)
+}
+
+priv fn proposed_entry(kind: str, text: str) -> std.json.Value {
+    texts_object([("kind", kind.clone()), ("text", text.clone())])
+}
+
+/// The member `merges` of a proposal, with one merge.
+priv fn merge_member(replace: [str], kind: str, text: str) -> (str, std.json.Value) {
+    ("merges", js_list([js_object([("entry", proposed_entry(kind, text)), ("replace", texts_json(replace))])]))
+}
+
+/// The member `promotions` of a proposal, with one promotion of `notes` for the files of `scope`.
+priv fn promotion_member(task: str, notes: [u64], kind: str, scope: [str], text: str) -> (str, std.json.Value) {
+    let entry = js_object([("kind", clikit.str_json(kind)), ("scope", texts_json(scope)), ("text", clikit.str_json(text))])
+    ("promotions", js_list([js_object([("entry", entry), ("notes", numbers_json(notes)), ("task", clikit.str_json(task))])]))
+}
+
+priv fn archive_member(ids: [str]) -> (str, std.json.Value) {
+    ("archive", texts_json(ids))
+}
+
+priv fn numbers_json(items: [u64]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for item in items { out.push(count_json(item)) }
+    js_list(out)
+}
+
+/// Steps that write `proposal`, look what it would do and then do it.
+priv fn proposal_steps(proposal: std.json.Value, force: bool) -> Vec<std.json.Value> {
+    [told(["put", "proposal.json", compact_json(proposal)]), step("previewProposal", [clikit.str_json("proposal.json"), .Bool(force)]), step("applyProposal", [clikit.str_json("proposal.json"), .Bool(force)])]
+}
+
+/// The proposal of the tests of TypeScript: a merge, an archived entry and a promoted note.
+priv fn whole_proposal(more: [(str, std.json.Value)]) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [merge_member(["fact-a", "fact-b"], "pattern", MERGED_TEXT), promotion_member("take-notes", [1], "gotcha", ["src/**"], NOTE_TEXT), archive_member(["fact-c"])]
+    for m in more { members.push((m.0.clone(), copied(m.1))) }
+    proposal_of(members)
+}
+
+priv fn sourced_entry(id: str, source: str, text: str) -> std.json.Value {
+    stored(id, .Fact, text) { entry => KnowledgeEntry { id: entry.id.clone(), kind: .Fact, created: ENTRY_DATE, text: entry.text.clone(), sources: [source.clone()] } }
+}
+
+/// Steps that write what this proposal is for. The file of `fact-a` has the line breaks of Windows.
+priv fn seed_steps() -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = [
+        sourced_entry("fact-a", "one", "Bun installs are fast."), sourced_entry("fact-b", "two", "Bun installs are quick."), plain_entry("fact-c", .Fact, "Stale fact."), plain_entry("rule", .Constraint, "Never publish by hand."),
+        told(["sh", "sed \"s/$$/$$(printf '\\r')/\" .ari/knowledge/fact-a.md >a.md; mv a.md .ari/knowledge/fact-a.md"]),
+    ]
+    out.append_move(past_steps(PastTask { id: "take-notes", notes: [Note { at: FIRST_TIME, text: "first note", promoted: false }, Note { at: FIRST_TIME, text: "second note", promoted: false }] }))
+    out
+}
+
+/// What the tests of TypeScript check of a proposal that fits.
+priv fn apply_story() -> Vec<std.json.Value> {
+    let story = seed_steps()
+    story.append_move(proposal_steps(whole_proposal([("reason", clikit.str_json("  Two tasks read the same install fact twice\n"))]), false))
+    story.append_move([told(["readLedger"]), step("applyProposal", [clikit.str_json("proposal.json"), .Bool(false)]), step("applyProposal", [clikit.str_json("proposal.json"), .Bool(true)])])
+    story.append_move(proposal_steps(proposal_of([]), false))
+    story.append_move(proposal_steps(proposal_of([archive_member([])]), true))
+    story.append_move([told(["sh", DROP_MEMORY])])
+    story.append_move(seed_steps())
+    story.append_move([plain_entry(MERGED_ID, .Fact, "Taken."), told(["put", ".ari/knowledge/$MERGED_ID-2.md", "x"])])
+    story.append_move(proposal_steps(whole_proposal([]), false))
+    story.append_move([told(["remove", ".ari/knowledge/$MERGED_ID-2.md"])])
+    let twice = js_object([("entry", proposed_entry("fact", MERGED_TEXT)), ("replace", texts_json(["fact-c"]))])
+    let again = js_object([("entry", proposed_entry("fact", MERGED_TEXT)), ("replace", texts_json(["fact-a", "fact-b"]))])
+    let both = js_object([("entry", proposed_entry("fact", MERGED_TEXT)), ("notes", numbers_json([1, 0])), ("task", clikit.str_json("take-notes"))])
+    story.append_move(proposal_steps(proposal_of([("merges", js_list([twice, again])), ("promotions", js_list([both]))]), false))
+    story.append_move([told(["readLedger"]), told(["sleep"])])
+    story
+}
+
+/// What is wrong with a proposal: its form, its names, its texts and its size.
+priv fn refused_story() -> Vec<std.json.Value> {
+    let story = seed_steps()
+    let ask = step("applyProposal", [clikit.str_json("proposal.json"), .Bool(false)])
+    story.append_move([copied(ask), step("previewProposal", [clikit.str_json("proposal.json"), .Bool(false)])])
+    let entry = "{\"kind\":\"fact\",\"text\":\"x\"}"
+    for text in [
+        "{", "[]", "7", "null", "\"x\"", "{\"extra\":true,\"archive\":[\"fact-a\"]}", "{\"archive\":\"fact-a\"}", "{\"archive\":[7]}", "{\"archive\":null,\"merges\":null,\"promotions\":null,\"reason\":null}", "{\"merges\":{}}", "{\"merges\":[7]}", "{\"merges\":[{}]}", "{\"merges\":[{\"entry\":$entry}]}", "{\"merges\":[{\"replace\":[\"fact-a\"]}]}",
+        "{\"merges\":[{\"entry\":$entry,\"replace\":\"fact-a\"}]}", "{\"merges\":[{\"entry\":$entry,\"replace\":[],\"more\":1}]}", "{\"merges\":[{\"entry\":{\"kind\":\"rumour\",\"text\":\"x\"},\"replace\":[\"fact-a\"]}]}", "{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\" \"},\"replace\":[\"fact-a\"]}]}", "{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\",\"id\":\"y\"},\"replace\":[\"fact-a\"]}]}",
+        "{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\",\"scope\":7},\"replace\":[\"fact-a\"]}]}", "{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\",\"scope\":[\"../x\"]},\"replace\":[\"fact-a\"]}]}", "{\"merges\":[{\"entry\":{\"kind\":\"fact\",\"text\":\"x\",\"scope\":null},\"replace\":[\"fact-a\",\"nobody\"]}]}", "{\"promotions\":[{\"entry\":$entry,\"notes\":[0]}]}",
+        "{\"promotions\":[{\"entry\":$entry,\"task\":\"take-notes\"}]}", "{\"promotions\":[{\"entry\":$entry,\"task\":7,\"notes\":[0]}]}", "{\"promotions\":[{\"entry\":$entry,\"task\":\"take-notes\",\"notes\":[-1]}]}", "{\"promotions\":[{\"entry\":$entry,\"task\":\"take-notes\",\"notes\":[0.5]}]}", "{\"promotions\":[{\"task\":\"take-notes\",\"notes\":7}]}", "{\"promotions\":[{\"entry\":$entry,\"task\":\"take-notes\",\"notes\":[],\"x\":1}]}",
+        "{\"reason\":\" \"}", "{\"reason\":7}", "{\"reason\":7,\"archive\":7,\"merges\":7}", "{\"merges\":[{\"entry\":7,\"replace\":7}],\"promotions\":7}",
+    ] { story.append_move([told(["put", "proposal.json", text.clone()]), copied(ask)]) }
+    story.push(told(["sh", "printf '{\"archive\":[\"fact-\\377\"]}' >proposal.json"]))
+    story.append_move([copied(ask), told(["sh", "rm proposal.json; mkdir proposal.json"]), copied(ask), told(["remove", "proposal.json"]), told(["remove", ".ari/knowledge/claude.md"]), plain_entry("claude", .Constraint, "Claude reviews the designs."), old_entry("old-fact", "", "Old."), old_entry("old-rule", "", "Old.")])
+    let entries: Vec<std.json.Value> = []
+    let picked: [(str, Vec<u64>); 6] = [("take-notes", [5, 0, 0]), ("take-notes", [0, 1]), ("take-notes", []), ("nobody", [0]), ("nobody", []), ("promoted", [0, 1, 1])]
+    for (task, notes) in picked { entries.push(js_object([("entry", proposed_entry("fact", "Promoted.")), ("notes", numbers_json(notes)), ("task", clikit.str_json(task))])) }
+    let merges: Vec<std.json.Value> = []
+    for replace in ["", "fact-a missing", "fact-a claude old-fact rule", "fact-b fact-b"] {
+        let ids: Vec<str> = if replace.is_empty() { [] } else { replace.split(" ") }
+        merges.push(js_object([("entry", proposed_entry("fact", "Merged.")), ("replace", texts_json(ids))]))
+    }
+    story.append_move(past_steps(PastTask { id: "promoted", status: "active", notes: [Note { at: FIRST_TIME, text: "one", promoted: true }, Note { at: FIRST_TIME, text: "two", promoted: false }] }))
+    let everything = proposal_of([("merges", js_list(merges)), ("promotions", js_list(entries)), archive_member(["rule", "fact-a", "missing", "claude", "old-rule", "rule"])])
+    story.append_move(proposal_steps(everything, false))
+    story.append_move(proposal_steps(everything, true))
+    story.append_move(proposal_steps(proposal_of([archive_member(["rule", "fact-a"])]), false))
+    story.append_move(proposal_steps(proposal_of([archive_member(["rule", "fact-a"])]), true))
+    story.append_move(proposal_steps(proposal_of([promotion_member("promoted", [1], "fact", [], "Promoted from a task that is active.")]), false))
+    story
+}
+
+/// Texts that may not get into a commit, and constraints and decisions that take too much room.
+priv fn guarded_proposal_story() -> Vec<std.json.Value> {
+    let story = seed_steps()
+    story.append_move(proposal_steps(proposal_of([merge_member(["fact-a"], "fact", "CI uses token=$TOKEN_SAMPLE here"), promotion_member("take-notes", [0], "fact", ["db7.corp.internal/**"], "Reach db7.corp.internal at 10.20.30.40")]), false))
+    story.append_move(proposal_steps(proposal_of([merge_member(["fact-a"], "fact", "See local:0123456789ab."), promotion_member("nobody", [0], "fact", ["src/**"], "Reach db7.corp.internal")]), true))
+    story.append_move([draft_step("addLocalNote", "fact", [], "The staging database restarts every night at two in the morning"), told(["at", "2026-01-06T10:00:00.000Z"])])
+    story.append_move(proposal_steps(proposal_of([merge_member(["fact-a"], "fact", "The staging database restarts every night at two in the morning"), promotion_member("take-notes", [0], "fact", [], "Remember that the staging database restarts every night at two in the morning, or so")]), false))
+    story.append_move([told(["put", "AGENTS.md", "The staging database restarts every night at two in the morning\n"]), told(["sh", "$COMMIT_ALL"])])
+    story.append_move(proposal_steps(proposal_of([merge_member(["fact-a"], "fact", "The staging database restarts every night at two in the morning")]), false))
+    story.append_move([told(["sh", DROP_MEMORY])])
+    story.append_move(seed_steps())
+    let promoted = "Notes need a task to hold them until they are promoted."
+    story.append_move([budget_step(60, 60)])
+    story.append_move(proposal_steps(proposal_of([promotion_member("take-notes", [0], "constraint", [], promoted)]), false))
+    story.append_move(proposal_steps(proposal_of([promotion_member("take-notes", [0], "constraint", [], promoted), archive_member(["rule"])]), true))
+    story.append_move(proposal_steps(proposal_of([promotion_member("take-notes", [1], "fact", [], "$promoted.")]), false))
+    story.append_move([plain_entry("big-decision", .Decision, "Every release needs a signed tag and a changelog."), plain_entry("rule", .Constraint, "Never publish by hand.")])
+    story.append_move(proposal_steps(proposal_of([merge_member(["big-decision"], "decision", "Every release needs a signed tag and notes.")]), false))
+    story.append_move(proposal_steps(proposal_of([merge_member(["big-decision"], "decision", "Every release needs a signed tag and notes.")]), true))
+    story.append_move(proposal_steps(proposal_of([merge_member(["rule"], "constraint", "Never publish a release by hand, ever.")]), true))
+    story.append_move([told(["sh", DROP_MEMORY])])
+    story.append_move(seed_steps())
+    story.append_move([budget_step(28, 28)])
+    story.append_move(proposal_steps(proposal_of([promotion_member("take-notes", [0], "decision", [], "Tag it.")]), false))
+    story.append_move([budget_step(29, 28)])
+    story.append_move(proposal_steps(proposal_of([promotion_member("take-notes", [0], "decision", [], "Tag it.")]), false))
+    story.append_move([told(["put", ".ari/config.json", "{"]), step("applyProposal", [clikit.str_json("proposal.json"), .Bool(false)]), told(["put", ".ari/config.json", "{}"])])
+    story.append_move([told(["put", ".git/ari/active.json", "["]), told(["put", ".ari/tasks/take-notes.json", "{"])])
+    story.append_move(proposal_steps(proposal_of([promotion_member("take-notes", [1], "fact", [], "The record of its task is damaged.")]), false))
+    story
+}
+
+/// The rehearsal against what recent tasks used.
+priv fn rehearsal_story() -> Vec<std.json.Value> {
+    let story: Vec<std.json.Value> = [
+        plain_entry("used-fact", .Fact, "Bun runs every script here."), plain_entry("quiet-fact", .Fact, "Lefthook formats staged files."), dated_entry("build-a", .Fact, "2025-12-20", BUN_FACT), dated_entry("build-b", .Fact, "2025-12-21", SAME_FACT), old_entry("lost-fact", "", "Lost."), old_entry("two-steps", "one-step", "Two."), old_entry("one-step", "quiet-fact", "One."),
+        old_entry("behind", "", "Behind."), stored("ahead", .Fact, "Ahead.") { entry => KnowledgeEntry { id: entry.id.clone(), kind: .Fact, created: ENTRY_DATE, text: entry.text.clone(), supersedes: ["behind"] } },
+    ]
+    story.append_move(past_steps(PastTask { id: "use-the-fact", used: ["used-fact", "lost-fact", "missing", "two-steps", "behind", "build-b"] }))
+    story.append_move(past_steps(PastTask { id: "use-it-too", used: ["used-fact"], done: "2025-12-03T10:00:00.000Z" }))
+    story.append_move(past_steps(PastTask { id: "read-nothing", done: "2025-12-09T10:00:00.000Z" }))
+    story.push(told(["sleep"]))
+    story.append_move(proposal_steps(proposal_of([archive_member(["used-fact", "quiet-fact", "build-a", "ahead"])]), false))
+    story.append_move([knowledge_step("\"rehearsalTasks\":1")])
+    story.append_move(proposal_steps(proposal_of([archive_member(["used-fact", "quiet-fact"])]), false))
+    let first = js_object([("entry", proposed_entry("fact", "Bun runs every script here, lefthook formats.")), ("replace", texts_json(["used-fact", "ahead"]))])
+    let second = js_object([("entry", proposed_entry("pattern", "Builds use Bun.")), ("replace", texts_json(["build-a"]))])
+    story.append_move([knowledge_step("\"rehearsalTasks\":5")])
+    story.append_move(proposal_steps(proposal_of([("merges", js_list([first, second]))]), false))
+    story.append_move(proposal_steps(proposal_of([archive_member(["builds-use-bun"])]), false))
+    story.append_move(proposal_steps(proposal_of([archive_member(["builds-use-bun"])]), true))
+    story.append_move(proposal_steps(proposal_of([archive_member(["bun-runs-every-script-here-lefthook"])]), false))
+    story.append_move([told(["readLedger"]), knowledge_step("\"rehearsalTasks\":0")])
+    story.append_move(proposal_steps(proposal_of([archive_member(["bun-runs-every-script-here-lefthook"])]), false))
+    story
+}
+
+test "sleep: a proposal is checked and carried out as in TypeScript" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("proposals")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        assert_same_sleep(mut r, "applied", dir, apply_story(), true)?
+        assert_same_sleep(mut r, "refused", dir, refused_story(), true)?
+        assert_same_sleep(mut r, "guarded", dir, guarded_proposal_story(), true)?
+        assert_same_sleep(mut r, "rehearsed", dir, rehearsal_story(), true)?
+        close_recording(r)?
+    }
+}

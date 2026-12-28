@@ -1,0 +1,161 @@
+namespace ariadne
+
+/// Lock files as they may stand there: the text, and how many milliseconds ago it was written. The
+/// number 99999999 is larger than any process number, and process 1 always runs.
+priv const LOCK_FILES: [(str, u64); 34] = [
+    ("", 0),
+    ("", 400),
+    ("", 1500),
+    ("abc", 100),
+    ("abc", 5000),
+    ("99999999", 0),
+    ("99999999\nThu Jan  1 00:00:00 1970", 0),
+    ("99999999\n", 0),
+    ("  99999999", 0),
+    ("\n99999999", 0),
+    ("+99999999", 0),
+    ("-99999999", 0),
+    ("99999999abc", 0),
+    ("- 99999999", 0),
+    ("- 99999999", 3000),
+    ("+-99999999", 3000),
+    ("1", 0),
+    ("1", 100_000),
+    ("1\n", 100_000),
+    ("1\nThu Jan  1 00:00:00 1970", 0),
+    ("1\n\n", 0),
+    ("1.99999999", 0),
+    ("0", 5000),
+    ("-0", 5000),
+    ("0\nThu Jan  1 00:00:00 1970", 5000),
+    ("0x99999999", 5000),
+    ("99999999999", 5000),
+    ("99999999999999999999999999", 5000),
+    ("-99999999999", 5000),
+    ("2147483647", 5000),
+    ("2147483648", 5000),
+    ("1e9", 5000),
+    ("99999999", 60_000),
+    ("99999999\nflock\n", 60_000),
+]
+
+/// What becomes of `files` when this process wants the lock at once: whether it gets it, and what stands
+/// in the directory afterwards. `orphans` stand beside each of them before.
+priv fn judged_lines(dir: str, files: [(str, u64)], orphans: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    let lines: Vec<str> = []
+    for i in 0..files.len {
+        let place = std.path.join(dir, "blood-$i")
+        let lock = std.path.join(place, "task.lock")
+        for name in orphans { put(std.path.join(place, name), "99999999")? }
+        put(lock, files[i].0)?
+        let written = std.time.Timestamp { ns: std.sys.Clock.wall().ns - files[i].1.to_i64() * 1_000_000 }
+        std.sys.Fs.set_times(lock, .Omit, .At { value: written })?
+        let got = try with_lock_now(lock, exit_fault("held", ""), { cause => exit_fault("unusable: $cause", "") }) { => std.sys.Fs.read_text(lock) ?? "" }
+        let said: str = match got {
+            .Ok(content) => if content == lock_owner()? { "taken" } else { "taken by $content" },
+            .Err(f) => f.message,
+        }
+        lines.push("$said ${compact_json(texts_json(names_in(place)?))}")
+    }
+    lines
+}
+
+test "lock: a lock file of another process is judged as in TypeScript" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let r = recording("lock-files")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-judged")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let files: Vec<std.json.Value> = []
+        let shown: Vec<str> = []
+        for f in LOCK_FILES {
+            files.push(js_list([clikit.str_json(f.0), count_json(f.1)]))
+            shown.push("${f.0} after ${f.1} ms")
+        }
+        let beside: [(str, Vec<str>); 2] = [("plain", ["other.lock"]), ("orphans", ["other.lock", "task.lock.break-0123456789abcdef-0", "task.lock.break-0123456789abcdef-1", "task.lock.break-x", "task.lock.breaking"])]
+        for (title, orphans) in beside {
+            let given = compact_json(js_list([js_list(files.clone()), texts_json(orphans)]))
+            let dir = std.path.join(t.path(), title)
+            std.sys.Fs.make_dir_all(dir)?
+            let expected = answer(mut r, title, dir, "lock-files", [given])?
+            assert_same_lines(title, shown, expected, judged_lines(dir, LOCK_FILES, orphans)?)
+        }
+        close_recording(r)?
+    }
+}
+
+test "lock: a lock that cannot be taken at all says why" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let r = recording("lock-failures")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-unusable")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path().clone()
+        put(std.path.join(dir, "file"), "")?
+        std.sys.Fs.make_dir_all(std.path.join(dir, "directory.lock"))?
+        let lines: Vec<str> = []
+        let places = ["file/task.lock", "file/deep/task.lock", "directory.lock", "deep/er/task.lock"]
+        for place in places {
+            let got = try with_lock_now(std.path.join(dir, place), exit_fault("held", ""), { cause => exit_fault("unusable: $cause", "") }) { => "taken" }
+            lines.push(if got is .Err(f) { f.message.replace(dir, "<dir>") } else { "taken" })
+        }
+        assert_same_lines("failures", places, answer(mut r, "failures", dir, "lock-failures", [compact_json(texts_json(places))])?, lines)
+        close_recording(r)?
+    }
+}
+
+test "lock: a guard of the lock file that stands is left to whoever holds it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-guards")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let lock = std.path.join(t.path(), "task.lock")
+        put(lock, "1")?
+        let .Some(seen) = seen_lock(lock)? else { fail plain_fault("There is no lock") }
+        let own = "task.lock$GUARD_INFIX${lock_key(seen)}-0"
+        for name in [own.clone(), "task.lock${GUARD_INFIX}0123456789abcdef-0"] { put(std.path.join(t.path(), name), "1")? }
+        remove_orphaned_guards(lock)?
+        let left = names_in(t.path())?
+        left.sort()
+        assert left == ["task.lock", own]
+    }
+}
+
+test "lock: a lock file that took the place of the judged one is left alone, abandoned or not" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-replaced")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let lock = std.path.join(t.path(), "task.lock")
+        put(lock, "99999999")?
+        let .Some(judged) = seen_lock(lock)? else { fail plain_fault("There is no lock") }
+        let judge = HolderJudge {}
+        for other in [SeenLock { content: "99999998", ..judged.clone() }, SeenLock { inode: judged.inode + 1, ..judged.clone() }, SeenLock { modified_ns: judged.modified_ns - 1, ..judged.clone() }] {
+            assert remove_judged(lock, other, mut judge)? && exists_at(lock)
+        }
+        assert remove_judged(lock, judged, mut judge)? && !exists_at(lock)
+        assert remove_judged(lock, judged, mut judge)?
+    }
+}
+
+test "lock: that a holder still runs is known for the text that was asked about, and for no other" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let seen = SeenLock { content: "1\nThu Jan  1 00:00:00 1970", inode: 1, modified_ns: std.sys.Clock.wall().ns }
+        let same = HolderJudge { confirmed: seen.content.clone(), at_ns: std.sys.Clock.now() }
+        assert !is_stale(seen, mut same)?
+        let other = HolderJudge { confirmed: "1\n", at_ns: std.sys.Clock.now() }
+        assert is_stale(seen, mut other)?
+    }
+}
+
+test "lock: a signal while a lock is taken is no reason to call the lock unusable" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-signalled")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let lock = std.path.join(t.path(), "task.lock")
+        provide { Interrupts.Until(0) } {
+            assert is_interruption(refused(try pause(LOCK_POLL_MS)))
+            if std.os.target() is .MacOs {
+                let f = refused(try with_lock_now(lock, exit_fault("held", ""), { cause => exit_fault("unusable: $cause", "") }) { => "taken" })
+                assert is_interruption(f)
+            }
+        }
+        assert !exists_at(lock)
+    }
+}

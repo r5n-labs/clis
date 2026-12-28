@@ -1,0 +1,88 @@
+=== outside
+uninstallFrom ["user","-","-","both",{"HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","-","-","apply",{"HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","claude","hooks,user-skill","apply",{"HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["project","-","-","both",{"HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","-","-","both",{"CLAUDE_CONFIG_DIR":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","-","-","apply",{"CLAUDE_CONFIG_DIR":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","claude","hooks,user-skill","apply",{"CLAUDE_CONFIG_DIR":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["project","-","-","both",{"CLAUDE_CONFIG_DIR":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","-","-","both",{"CODEX_HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","-","-","apply",{"CODEX_HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","claude","hooks,user-skill","apply",{"CODEX_HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["project","-","-","both",{"CODEX_HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","-","-","both",{"COPILOT_HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","-","-","apply",{"COPILOT_HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","claude","hooks,user-skill","apply",{"COPILOT_HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["project","-","-","both",{"COPILOT_HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","-","-","both",{"GEMINI_CLI_HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","-","-","apply",{"GEMINI_CLI_HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["user","claude","hooks,user-skill","apply",{"GEMINI_CLI_HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+uninstallFrom ["project","-","-","both",{"GEMINI_CLI_HOME":"<root>-outside"}]
+refused "A query must not reach <dir>-outside, which lies outside <dir>"
+makeDirectory ["files/home/.codex"]
+ok nothing
+link ["files/home/.ari","<root>-outside"]
+ok nothing
+uninstallFrom ["user","-","-","apply"]
+refused "A query must not reach <dir>/files/home/.ari, which lies outside <dir>"
+remove ["files/home/.ari"]
+ok nothing
+makeDirectory ["files/home/.codex"]
+ok nothing
+link ["files/home/.agents","<root>-outside"]
+ok nothing
+uninstallFrom ["user","-","-","apply"]
+refused "A query must not reach <dir>-outside/skills/ari/SKILL.md, which lies outside <dir>"
+remove ["files/home/.agents"]
+ok nothing
+makeDirectory ["files/home/.codex"]
+ok nothing
+link ["files/home/.claude","<root>-outside"]
+ok nothing
+uninstallFrom ["user","-","-","apply"]
+refused "A query must not reach <dir>-outside/settings.json, which lies outside <dir>"
+remove ["files/home/.claude"]
+ok nothing
+makeDirectory ["files/home/.codex"]
+ok nothing
+link ["files/home/.codex/hooks.json","<root>-outside"]
+ok nothing
+uninstallFrom ["user","-","-","apply"]
+refused "A query must not reach <dir>/files/home/.codex/hooks.json, which lies outside <dir>"
+remove ["files/home/.codex/hooks.json"]
+ok nothing
+putHere ["files/home/.ari/receipts/user-directories.json","[\"../beside\"]"]
+ok nothing
+uninstallFrom ["user","-","-","apply"]
+refused "A query must not reach ../beside, which lies outside <dir>"
+putHere ["files/home/.ari/receipts/user-directories.json","[\"<root>-outside/empty\"]"]
+ok nothing
+uninstallFrom ["user","-","-","apply"]
+refused "A query must not reach <dir>-outside/empty, which lies outside <dir>"
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-directories.json open "[\"<dir>-outside/empty\"]"
+files/home/.codex open directory
+files/project open directory
+files/state open directory

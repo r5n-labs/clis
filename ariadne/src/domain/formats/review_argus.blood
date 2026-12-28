@@ -1,0 +1,86 @@
+namespace ariadne
+
+priv const DEFAULT_ARGUS_LIMIT: u64 = 25
+priv const DEFAULT_ARGUS_BYTES: u64 = 6000
+priv const MAX_ARGUS_LIMIT: u64 = 1000
+priv const MAX_ARGUS_BYTES: u64 = 20_000
+priv const ARGUS_URL_VARIABLES: [str; 3] = ["TYPESAFE_API_URL", "CLEF_API_URL", "CLEF_FLASH_API_URL"]
+priv const ARGUS_CREDENTIAL_VARIABLES: [str; 6] = ["TYPESAFE_API_KEY", "CLEF_API_KEY", "CLEF_FLASH_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AUTH_TOKEN"]
+
+/// One call of argus.
+@derive(Copy, std.Eq, std.Show)
+priv enum ArgusStep {
+    Check,
+    Run,
+    Snapshot,
+    Import,
+}
+
+priv const ARGUS_STEPS: [(str, ArgusStep); 4] = [("check", .Check), ("run", .Run), ("snapshot", .Snapshot), ("import", .Import)]
+
+/// What the arguments of a call are made of.
+priv struct ArgusInvocation {
+    config_path: str
+    base: str
+    only: Option<str>
+    file: Option<str> = .None
+}
+
+priv fn read_review_argus(v: Option<view std.json.Value>) -> ReviewArgus fails { ValidationError } {
+    let raw = read_object(v, "review.argus", ["config", "command", "mode", "limit", "maxBytes", "timeoutSeconds", "verdicts"])?
+    let no_time: Option<f64> = .None
+    let timeout_seconds = read_optional(field(raw, "timeoutSeconds"), no_time) { given => .Some(read_positive_number(given, "review.argus.timeoutSeconds")?) }?
+    let verdicts = read_optional(field(raw, "verdicts"), false) { given => read_boolean(given, "review.argus.verdicts")? }?
+    let argus: Vec<str> = ["argus"]
+    let command = read_optional(field(raw, "command"), argus) { given => read_argus_command(given)? }?
+    let config = read_non_empty_string(required(field(raw, "config"), "review.argus.config")?, "review.argus.config")?
+    let limit = read_optional(field(raw, "limit"), DEFAULT_ARGUS_LIMIT) { given => read_bounded(given, "review.argus.limit", MAX_ARGUS_LIMIT)? }?
+    let max_bytes = read_optional(field(raw, "maxBytes"), DEFAULT_ARGUS_BYTES) { given => read_bounded(given, "review.argus.maxBytes", MAX_ARGUS_BYTES)? }?
+    let mode = read_optional(field(raw, "mode"), ArgusMode.Cached) { given => read_enum(ARGUS_MODES, given, "review.argus.mode")? }?
+    ReviewArgus { config, command, mode, limit, max_bytes, timeout_seconds, verdicts }
+}
+
+priv fn read_argus_command(v: Option<view std.json.Value>) -> Vec<str> fails { ValidationError } {
+    let command = read_list(v, "review.argus.command") { item, path => read_non_empty_string(item, path)? }?
+    if command.is_empty() { fail invalid("review.argus.command must list at least the program to start") }
+    command
+}
+
+/// A positive integer of at most `maximum`.
+priv fn read_bounded(v: Option<view std.json.Value>, path: str, maximum: u64) -> u64 fails { ValidationError } {
+    let n = read_positive_integer(v, path)?
+    if n > maximum { fail invalid("$path must be at most $maximum") }
+    n
+}
+
+priv fn argus_steps(argus: ReviewArgus) -> Vec<ArgusStep> {
+    let running = argus.mode is .Run
+    if !argus.verdicts { return [if running { .Run } else { .Check }] }
+    if running { [.Run, .Snapshot, .Import] } else { [.Snapshot, .Import] }
+}
+
+/// The variables that argus gets from the environment for `step`. Only a run asks a model.
+priv fn argus_step_variables(step: ArgusStep) -> Vec<str> {
+    let out = ARGUS_URL_VARIABLES.to_vec()
+    if step is .Run {
+        for name in ARGUS_CREDENTIAL_VARIABLES { out.push(name.clone()) }
+    }
+    out
+}
+
+priv fn argus_argv(argus: ReviewArgus, step: ArgusStep, call: ArgusInvocation) -> Vec<str> {
+    let out = argus.command.clone()
+    match step {
+        .Check => out.append_move(["run", "--dry-run"]),
+        .Run => out.append_move(["run"]),
+        .Snapshot => out.append_move(["report", "create"]),
+        .Import => out.append_move(["report", "verify", call.file.clone() ?? ""]),
+    }
+    out.append_move(["--config", call.config_path.clone(), "--base", call.base.clone()])
+    if step is .Run { out.append_move(["--limit", "${argus.limit}"]) }
+    if step is .Run || step is .Snapshot {
+        if call.only is .Some(only) { out.append_move(["--only", only.clone()]) }
+    }
+    out.push("--json")
+    out
+}

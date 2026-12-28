@@ -1,0 +1,32 @@
+namespace ariadne
+
+/// The end of a column in a line that has several.
+priv const COLUMN_END: str = "  "
+
+/// `text` for a terminal with `columns` cells in a row. A longer line breaks between words and goes on below its own
+/// indent, or below its second column. A word that no row can hold stays whole, so a person can copy it.
+priv fn fitted(text: str, columns: u64) -> str {
+    let out: Vec<str> = []
+    for line in text.split("\n") {
+        if clikit.shown_cells(line) <= columns {
+            out.push(line.clone())
+            continue
+        }
+        let indent = line.len() - line.trim_start().len()
+        let margin: str = line[..indent].clone()
+        let label = first_column(line[indent..], columns / 2)
+        let beside = indent + clikit.shown_cells(label)
+        let words: str = line[indent + label.len()..].clone()
+        let rows = clikit.wrap_words(words, columns - std.num.min(columns, beside))
+        for i in 0..rows.len() { out.push(if i == 0 { "$margin$label${rows[i]}" } else { "${std.text.repeat(" ", beside)}${rows[i]}" }) }
+    }
+    std.text.join(out, "\n")
+}
+
+/// The first column of `line` with the space behind it, or nothing when it has one column or the first takes more than
+/// `most` cells.
+priv fn first_column(line: str, most: u64) -> str {
+    let end: u64 = line.find(COLUMN_END) ?? line.len()
+    let next = line.len() - line[end..].trim_start().len()
+    if next == line.len() || clikit.shown_cells(line[..next]) > most { "" } else { line[..next].clone() }
+}

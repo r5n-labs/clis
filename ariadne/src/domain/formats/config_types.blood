@@ -1,0 +1,185 @@
+namespace ariadne
+
+@derive(Copy, std.Eq, std.Show)
+priv enum AgentRole {
+    Task,
+    Review,
+}
+
+priv const AGENT_ROLES: [(str, AgentRole); 2] = [("task", .Task), ("review", .Review)]
+
+@derive(std.Eq, std.Show)
+priv struct AgentRef {
+    agent: str
+    model: Option<str> = .None
+}
+
+@derive(std.Eq, std.Show)
+priv struct AgentConfig {
+    command: Vec<str>
+    review_command: Option<Vec<str>> = .None
+    model: Option<str> = .None
+    model_flag: Option<str> = .None
+    env: Option<Vec<str>> = .None
+    inherit_env: Option<bool> = .None
+    timeout_seconds: Option<f64> = .None
+    /// See `agent_roles`.
+    roles: Option<Vec<AgentRole>> = .None
+}
+
+/// Which agent takes which stage.
+@derive(std.Eq, std.Show)
+priv struct Routing {
+    default: Option<AgentRef> = .None
+    stages: Map<str, AgentRef> = Map.new()
+    review: Option<AgentRef> = .None
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum UsageParser {
+    ClaudeJson,
+    ClaudeStreamJson,
+    CodexJsonl,
+    GeminiJson,
+    GeminiStreamJson,
+}
+
+/// `USAGE_PARSERS`: the forms of the output in which an agent says what it used.
+priv const USAGE_PARSERS: [(str, UsageParser); 5] = [
+    ("claude-json", .ClaudeJson), ("claude-stream-json", .ClaudeStreamJson), ("codex-jsonl", .CodexJsonl), ("gemini-json", .GeminiJson), ("gemini-stream-json", .GeminiStreamJson),
+]
+
+@derive(Copy, std.Eq, std.Show)
+priv enum UsageStatus {
+    Finished,
+    TurnLimit,
+    BudgetLimit,
+    Error,
+    Unknown,
+}
+
+priv const USAGE_STATUSES: [(str, UsageStatus); 5] = [
+    ("finished", .Finished), ("turn-limit", .TurnLimit), ("budget-limit", .BudgetLimit), ("error", .Error), ("unknown", .Unknown),
+]
+
+/// The command that `ari run` tells when it needs a person.
+@derive(std.Eq, std.Show)
+priv struct RunNotify {
+    command: Vec<str>
+    env: Vec<str>
+    timeout_seconds: u64
+}
+
+/// The section `run`.
+@derive(std.Eq, std.Show)
+priv struct RunSettings {
+    turn_timeout_seconds: u64 = 3600
+    retries: u64 = 2
+    retry_delay_seconds: u64 = 60
+    branch: str = DEFAULT_RUN_BRANCH
+    worktrees: str = DEFAULT_RUN_WORKTREES
+    copy: Vec<str> = []
+    setup: Vec<Vec<str>> = []
+    usage: Map<str, UsageParser> = Map.new()
+    workers: u64 = 1
+    watch_interval_seconds: u64 = 60
+    notify: Option<RunNotify> = .None
+}
+
+/// The variable that turns the check for updates off when it is `0`.
+priv const CHECK_VARIABLE: str = "ARI_UPDATE_CHECK"
+priv const DEFAULT_RUN_BRANCH: str = "ari/integration"
+priv const DEFAULT_RUN_WORKTREES: str = ".ari-worktrees"
+
+@derive(Copy, std.Eq, std.Show)
+priv enum ArgusMode {
+    Cached,
+    Run,
+}
+
+priv const ARGUS_MODES: [(str, ArgusMode); 2] = [("cached", .Cached), ("run", .Run)]
+
+/// How the review asks argus, `review.argus`.
+@derive(std.Eq, std.Show)
+priv struct ReviewArgus {
+    config: str
+    command: Vec<str>
+    mode: ArgusMode
+    limit: u64
+    max_bytes: u64
+    timeout_seconds: Option<f64>
+    verdicts: bool
+}
+
+@derive(std.Eq, std.Show)
+priv struct ReviewSettings {
+    command: Option<str> = .None
+    agent: Option<str> = .None
+    model: Option<str> = .None
+    argus: Option<ReviewArgus> = .None
+    timeout_seconds: Option<f64> = .None
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv struct ContextSettings {
+    budget: u64 = 6000
+    journal_tail: u64 = 20
+    brief_bytes: u64 = 2000
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv struct KnowledgeSettings {
+    max_entry_bytes: u64 = 1200
+    max_bytes: u64 = 60_000
+    decay_after_tasks: u64 = 25
+    duplicate_similarity: f64 = 0.95
+    merge_similarity: f64 = 0.75
+    rehearsal_tasks: u64 = 10
+    sleep_on_stop: bool = false
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv struct SnapshotSettings {
+    auto: bool = true
+    keep: u64 = 25
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum SigningPolicy {
+    Off,
+    Required,
+}
+
+priv const SIGNING_POLICIES: [(str, SigningPolicy); 2] = [("off", .Off), ("required", .Required)]
+
+/// The settings of a repository, `.ari/config.json`. `AriConfig {}` holds the defaults.
+@derive(std.Eq, std.Show)
+priv struct AriConfig {
+    pack: str = "basic"
+    require_task: bool = false
+    check_timeout_seconds: f64 = 300.0
+    test_globs: Vec<str> = [
+        "**/*.test.*", "**/*.spec.*", "**/*_test.*", "**/*-test.{js,cjs,mjs,ts,cts,mts}", "**/test-*.{js,cjs,mjs,ts,cts,mts}", "**/test.{js,cjs,mjs,ts,cts,mts}",
+        "**/test_*.py", "**/test/**", "**/tests/**", "**/__tests__/**",
+    ]
+    /// `regression.setup`.
+    regression_setup: Vec<str> = []
+    review: ReviewSettings = ReviewSettings {}
+    context: ContextSettings = ContextSettings {}
+    /// `hooks.brief`.
+    hooks_brief: bool = true
+    knowledge: KnowledgeSettings = KnowledgeSettings {}
+    snapshots: SnapshotSettings = SnapshotSettings {}
+    run: RunSettings = RunSettings {}
+    agents: Map<str, AgentConfig> = Map.new()
+    routing: Routing = Routing {}
+    /// `decisions.signing`, none when the file has no `decisions`.
+    signing: Option<SigningPolicy> = .None
+}
+
+/// The part of the settings that `ari verify` reads, `VerifyPolicy`.
+@derive(Copy, std.Eq, std.Show)
+priv struct VerifyPolicy {
+    require_task: bool
+    signing: Option<SigningPolicy>
+}

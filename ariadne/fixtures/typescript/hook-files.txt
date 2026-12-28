@@ -1,0 +1,1403 @@
+=== agents
+plan ["claude"]
+ok {"added":{"autoMemoryEnabled":false},"hooks":"created","next":"{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  },\n  \"autoMemoryEnabled\": false\n}\n","settings":[{"action":"created","key":"autoMemoryEnabled"}]}
+pending ["claude"]
+ok true
+install ["claude"]
+ok {"action":"created","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"created","key":"autoMemoryEnabled"}]}
+installed ["claude"]
+ok true
+plan ["claude"]
+ok {"added":{},"hooks":"unchanged","next":"{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  },\n  \"autoMemoryEnabled\": false\n}\n","settings":[{"action":"unchanged","key":"autoMemoryEnabled"}]}
+install ["claude"]
+ok {"action":"unchanged","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"unchanged","key":"autoMemoryEnabled"}]}
+pending ["claude"]
+ok false
+userPath ["claude"]
+ok "<dir>/files/home/.claude/settings.json"
+userState ["claude"]
+ok false
+installUser ["claude"]
+ok "created"
+userState ["claude"]
+ok true
+installUser ["claude"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".claude/settings.json":{"installed":"{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  },\n  \"autoMemoryEnabled\": false\n}\n","original":null}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["claude","overlay",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+removeUser ["claude","overlay",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+removeAgent ["claude","canonical",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+removeUser ["claude","canonical",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+recordedKeys [".claude/settings.json"]
+ok {"autoMemoryEnabled":false}
+uninstall ["claude"]
+ok {"action":"removed","agent":"claude","file":".claude/settings.json"}
+removeUser ["claude","disk",true]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+installed ["claude"]
+ok false
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+install ["claude"]
+ok {"action":"created","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"created","key":"autoMemoryEnabled"}]}
+installUser ["claude"]
+ok "created"
+edit ["files/project/.claude/settings.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.claude/settings.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["claude","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2]\n}\n"}
+uninstall ["claude"]
+ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+removeUser ["claude","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2]\n}\n"}
+remove ["files/project/.claude/settings.json"]
+ok nothing
+remove ["files/home/.claude/settings.json"]
+ok nothing
+put ["files/project/.claude/settings.json","{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"]
+ok nothing
+put ["files/home/.claude/settings.json","{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"]
+ok nothing
+plan ["claude"]
+ok {"added":{"autoMemoryEnabled":false},"hooks":"updated","next":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }, // the end\n  \"autoMemoryEnabled\": false\n}\n","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+pending ["claude"]
+ok true
+install ["claude"]
+ok {"action":"updated","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+installed ["claude"]
+ok true
+plan ["claude"]
+ok {"added":{},"hooks":"unchanged","next":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }, // the end\n  \"autoMemoryEnabled\": false\n}\n","settings":[{"action":"unchanged","key":"autoMemoryEnabled"}]}
+install ["claude"]
+ok {"action":"unchanged","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"unchanged","key":"autoMemoryEnabled"}]}
+pending ["claude"]
+ok false
+userPath ["claude"]
+ok "<dir>/files/home/.claude/settings.json"
+userState ["claude"]
+ok false
+installUser ["claude"]
+ok "updated"
+userState ["claude"]
+ok true
+installUser ["claude"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".claude/settings.json":{"installed":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }, // the end\n  \"autoMemoryEnabled\": false\n}\n","original":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["claude","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeUser ["claude","overlay",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeAgent ["claude","canonical",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeUser ["claude","canonical",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+recordedKeys [".claude/settings.json"]
+ok {"autoMemoryEnabled":false}
+uninstall ["claude"]
+ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+removeUser ["claude","disk",true]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+installed ["claude"]
+ok false
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+install ["claude"]
+ok {"action":"updated","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+installUser ["claude"]
+ok "updated"
+edit ["files/project/.claude/settings.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.claude/settings.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["claude","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }\n    ]\n  } // the end\n}\n"}
+uninstall ["claude"]
+ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+removeUser ["claude","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+remove ["files/project/.claude/settings.json"]
+ok nothing
+remove ["files/home/.claude/settings.json"]
+ok nothing
+put ["files/project/.claude/settings.json","{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"]
+ok nothing
+put ["files/home/.claude/settings.json","{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"]
+ok nothing
+plan ["claude"]
+ok {"added":{"autoMemoryEnabled":false},"hooks":"updated","next":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": [],\r\n\t\t\"PreToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude before-edit\",\r\n\t\t\t\t\t\t\"onFailure\": \"block\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"Edit|Write|NotebookEdit\"\r\n\t\t\t},\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude before-shell\",\r\n\t\t\t\t\t\t\"onFailure\": \"block\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"Bash|PowerShell|Monitor\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PostToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude after-tool\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"Stop\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude stop\",\r\n\t\t\t\t\t\t\"timeout\": 120,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t]\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PreCompact\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude pre-compact\",\r\n\t\t\t\t\t\t\"timeout\": 120,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"manual|auto\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"SessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude session-start\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"startup|resume|clear|compact|fork\"\r\n\t\t\t}\r\n\t\t]\r\n\t},\r\n\t\"autoMemoryEnabled\": false\r\n}\r\n","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+pending ["claude"]
+ok true
+install ["claude"]
+ok {"action":"updated","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+installed ["claude"]
+ok true
+plan ["claude"]
+ok {"added":{},"hooks":"unchanged","next":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": [],\r\n\t\t\"PreToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude before-edit\",\r\n\t\t\t\t\t\t\"onFailure\": \"block\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"Edit|Write|NotebookEdit\"\r\n\t\t\t},\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude before-shell\",\r\n\t\t\t\t\t\t\"onFailure\": \"block\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"Bash|PowerShell|Monitor\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PostToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude after-tool\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"Stop\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude stop\",\r\n\t\t\t\t\t\t\"timeout\": 120,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t]\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PreCompact\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude pre-compact\",\r\n\t\t\t\t\t\t\"timeout\": 120,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"manual|auto\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"SessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude session-start\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"startup|resume|clear|compact|fork\"\r\n\t\t\t}\r\n\t\t]\r\n\t},\r\n\t\"autoMemoryEnabled\": false\r\n}\r\n","settings":[{"action":"unchanged","key":"autoMemoryEnabled"}]}
+install ["claude"]
+ok {"action":"unchanged","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"unchanged","key":"autoMemoryEnabled"}]}
+pending ["claude"]
+ok false
+userPath ["claude"]
+ok "<dir>/files/home/.claude/settings.json"
+userState ["claude"]
+ok false
+installUser ["claude"]
+ok "updated"
+userState ["claude"]
+ok true
+installUser ["claude"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".claude/settings.json":{"installed":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": [],\r\n\t\t\"PreToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude before-edit\",\r\n\t\t\t\t\t\t\"onFailure\": \"block\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"Edit|Write|NotebookEdit\"\r\n\t\t\t},\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude before-shell\",\r\n\t\t\t\t\t\t\"onFailure\": \"block\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"Bash|PowerShell|Monitor\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PostToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude after-tool\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"Stop\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude stop\",\r\n\t\t\t\t\t\t\"timeout\": 120,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t]\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PreCompact\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude pre-compact\",\r\n\t\t\t\t\t\t\"timeout\": 120,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"manual|auto\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"SessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook claude session-start\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"startup|resume|clear|compact|fork\"\r\n\t\t\t}\r\n\t\t]\r\n\t},\r\n\t\"autoMemoryEnabled\": false\r\n}\r\n","original":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["claude","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeUser ["claude","overlay",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeAgent ["claude","canonical",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeUser ["claude","canonical",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+recordedKeys [".claude/settings.json"]
+ok {"autoMemoryEnabled":false}
+uninstall ["claude"]
+ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+removeUser ["claude","disk",true]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+installed ["claude"]
+ok false
+uninstall ["claude"]
+ok {"action":"unchanged","agent":"claude","file":".claude/settings.json"}
+install ["claude"]
+ok {"action":"updated","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+installUser ["claude"]
+ok "updated"
+edit ["files/project/.claude/settings.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.claude/settings.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["claude","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+uninstall ["claude"]
+ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+removeUser ["claude","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+remove ["files/project/.claude/settings.json"]
+ok nothing
+remove ["files/home/.claude/settings.json"]
+ok nothing
+plan ["codex"]
+ok {"added":{},"hooks":"created","next":"{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-edit\",\n            \"statusMessage\": \"ari before-edit\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^apply_patch$\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-shell\",\n            \"statusMessage\": \"ari before-shell\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^Bash$\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex after-tool\",\n            \"statusMessage\": \"ari after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^(Bash|apply_patch)$\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex stop\",\n            \"statusMessage\": \"ari stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex pre-compact\",\n            \"statusMessage\": \"ari pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex session-start\",\n            \"statusMessage\": \"ari session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }\n}\n","settings":[]}
+pending ["codex"]
+ok false
+install ["codex"]
+ok {"action":"created","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+installed ["codex"]
+ok true
+plan ["codex"]
+ok {"added":{},"hooks":"unchanged","next":"{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-edit\",\n            \"statusMessage\": \"ari before-edit\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^apply_patch$\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-shell\",\n            \"statusMessage\": \"ari before-shell\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^Bash$\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex after-tool\",\n            \"statusMessage\": \"ari after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^(Bash|apply_patch)$\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex stop\",\n            \"statusMessage\": \"ari stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex pre-compact\",\n            \"statusMessage\": \"ari pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex session-start\",\n            \"statusMessage\": \"ari session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }\n}\n","settings":[]}
+install ["codex"]
+ok {"action":"unchanged","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+pending ["codex"]
+ok false
+userPath ["codex"]
+ok "<dir>/files/home/.codex/hooks.json"
+userState ["codex"]
+ok false
+installUser ["codex"]
+ok "created"
+userState ["codex"]
+ok true
+installUser ["codex"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".codex/hooks.json":{"installed":"{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-edit\",\n            \"statusMessage\": \"ari before-edit\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^apply_patch$\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-shell\",\n            \"statusMessage\": \"ari before-shell\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^Bash$\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex after-tool\",\n            \"statusMessage\": \"ari after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^(Bash|apply_patch)$\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex stop\",\n            \"statusMessage\": \"ari stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex pre-compact\",\n            \"statusMessage\": \"ari pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex session-start\",\n            \"statusMessage\": \"ari session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }\n}\n","original":null}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["codex","overlay",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+removeUser ["codex","overlay",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+removeAgent ["codex","canonical",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+removeUser ["codex","canonical",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+recordedKeys [".codex/hooks.json"]
+ok {}
+uninstall ["codex"]
+ok {"action":"removed","agent":"codex","file":".codex/hooks.json"}
+removeUser ["codex","disk",true]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+installed ["codex"]
+ok false
+uninstall ["codex"]
+ok {"action":"unchanged","agent":"codex","file":".codex/hooks.json"}
+install ["codex"]
+ok {"action":"created","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+installUser ["codex"]
+ok "created"
+edit ["files/project/.codex/hooks.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.codex/hooks.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["codex","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2]\n}\n"}
+uninstall ["codex"]
+ok {"action":"updated","agent":"codex","file":".codex/hooks.json"}
+removeUser ["codex","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2]\n}\n"}
+remove ["files/project/.codex/hooks.json"]
+ok nothing
+remove ["files/home/.codex/hooks.json"]
+ok nothing
+put ["files/project/.codex/hooks.json","{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"]
+ok nothing
+put ["files/home/.codex/hooks.json","{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"]
+ok nothing
+plan ["codex"]
+ok {"added":{},"hooks":"updated","next":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-edit\",\n            \"statusMessage\": \"ari before-edit\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^apply_patch$\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-shell\",\n            \"statusMessage\": \"ari before-shell\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^Bash$\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex after-tool\",\n            \"statusMessage\": \"ari after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^(Bash|apply_patch)$\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex stop\",\n            \"statusMessage\": \"ari stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex pre-compact\",\n            \"statusMessage\": \"ari pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex session-start\",\n            \"statusMessage\": \"ari session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  } // the end\n}\n","settings":[]}
+pending ["codex"]
+ok false
+install ["codex"]
+ok {"action":"updated","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+installed ["codex"]
+ok true
+plan ["codex"]
+ok {"added":{},"hooks":"unchanged","next":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-edit\",\n            \"statusMessage\": \"ari before-edit\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^apply_patch$\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-shell\",\n            \"statusMessage\": \"ari before-shell\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^Bash$\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex after-tool\",\n            \"statusMessage\": \"ari after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^(Bash|apply_patch)$\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex stop\",\n            \"statusMessage\": \"ari stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex pre-compact\",\n            \"statusMessage\": \"ari pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex session-start\",\n            \"statusMessage\": \"ari session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  } // the end\n}\n","settings":[]}
+install ["codex"]
+ok {"action":"unchanged","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+pending ["codex"]
+ok false
+userPath ["codex"]
+ok "<dir>/files/home/.codex/hooks.json"
+userState ["codex"]
+ok false
+installUser ["codex"]
+ok "updated"
+userState ["codex"]
+ok true
+installUser ["codex"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".codex/hooks.json":{"installed":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-edit\",\n            \"statusMessage\": \"ari before-edit\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^apply_patch$\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex before-shell\",\n            \"statusMessage\": \"ari before-shell\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^Bash$\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex after-tool\",\n            \"statusMessage\": \"ari after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"^(Bash|apply_patch)$\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex stop\",\n            \"statusMessage\": \"ari stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex pre-compact\",\n            \"statusMessage\": \"ari pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook codex session-start\",\n            \"statusMessage\": \"ari session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  } // the end\n}\n","original":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["codex","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeUser ["codex","overlay",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeAgent ["codex","canonical",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeUser ["codex","canonical",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+recordedKeys [".codex/hooks.json"]
+ok {}
+uninstall ["codex"]
+ok {"action":"updated","agent":"codex","file":".codex/hooks.json"}
+removeUser ["codex","disk",true]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+installed ["codex"]
+ok false
+uninstall ["codex"]
+ok {"action":"unchanged","agent":"codex","file":".codex/hooks.json"}
+install ["codex"]
+ok {"action":"updated","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+installUser ["codex"]
+ok "updated"
+edit ["files/project/.codex/hooks.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.codex/hooks.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["codex","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }\n    ]\n  } // the end\n}\n"}
+uninstall ["codex"]
+ok {"action":"updated","agent":"codex","file":".codex/hooks.json"}
+removeUser ["codex","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+remove ["files/project/.codex/hooks.json"]
+ok nothing
+remove ["files/home/.codex/hooks.json"]
+ok nothing
+put ["files/project/.codex/hooks.json","{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"]
+ok nothing
+put ["files/home/.codex/hooks.json","{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"]
+ok nothing
+plan ["codex"]
+ok {"added":{},"hooks":"updated","next":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": [],\r\n\t\t\"PreToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex before-edit\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari before-edit\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"^apply_patch$\"\r\n\t\t\t},\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex before-shell\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari before-shell\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"^Bash$\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PostToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex after-tool\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari after-tool\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"^(Bash|apply_patch)$\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"Stop\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex stop\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari stop\",\r\n\t\t\t\t\t\t\"timeout\": 120,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t]\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PreCompact\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex pre-compact\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari pre-compact\",\r\n\t\t\t\t\t\t\"timeout\": 120,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"manual|auto\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"SessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex session-start\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari session-start\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"startup|resume|clear|compact|fork\"\r\n\t\t\t}\r\n\t\t]\r\n\t}\r\n}\r\n","settings":[]}
+pending ["codex"]
+ok false
+install ["codex"]
+ok {"action":"updated","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+installed ["codex"]
+ok true
+plan ["codex"]
+ok {"added":{},"hooks":"unchanged","next":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": [],\r\n\t\t\"PreToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex before-edit\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari before-edit\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"^apply_patch$\"\r\n\t\t\t},\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex before-shell\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari before-shell\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"^Bash$\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PostToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex after-tool\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari after-tool\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"^(Bash|apply_patch)$\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"Stop\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex stop\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari stop\",\r\n\t\t\t\t\t\t\"timeout\": 120,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t]\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PreCompact\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex pre-compact\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari pre-compact\",\r\n\t\t\t\t\t\t\"timeout\": 120,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"manual|auto\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"SessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex session-start\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari session-start\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"startup|resume|clear|compact|fork\"\r\n\t\t\t}\r\n\t\t]\r\n\t}\r\n}\r\n","settings":[]}
+install ["codex"]
+ok {"action":"unchanged","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+pending ["codex"]
+ok false
+userPath ["codex"]
+ok "<dir>/files/home/.codex/hooks.json"
+userState ["codex"]
+ok false
+installUser ["codex"]
+ok "updated"
+userState ["codex"]
+ok true
+installUser ["codex"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".codex/hooks.json":{"installed":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": [],\r\n\t\t\"PreToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex before-edit\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari before-edit\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"^apply_patch$\"\r\n\t\t\t},\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex before-shell\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari before-shell\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"^Bash$\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PostToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex after-tool\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari after-tool\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"^(Bash|apply_patch)$\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"Stop\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex stop\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari stop\",\r\n\t\t\t\t\t\t\"timeout\": 120,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t]\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PreCompact\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex pre-compact\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari pre-compact\",\r\n\t\t\t\t\t\t\"timeout\": 120,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"manual|auto\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"SessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook codex session-start\",\r\n\t\t\t\t\t\t\"statusMessage\": \"ari session-start\",\r\n\t\t\t\t\t\t\"timeout\": 30,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"startup|resume|clear|compact|fork\"\r\n\t\t\t}\r\n\t\t]\r\n\t}\r\n}\r\n","original":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["codex","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeUser ["codex","overlay",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeAgent ["codex","canonical",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeUser ["codex","canonical",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+recordedKeys [".codex/hooks.json"]
+ok {}
+uninstall ["codex"]
+ok {"action":"updated","agent":"codex","file":".codex/hooks.json"}
+removeUser ["codex","disk",true]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+installed ["codex"]
+ok false
+uninstall ["codex"]
+ok {"action":"unchanged","agent":"codex","file":".codex/hooks.json"}
+install ["codex"]
+ok {"action":"updated","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+installUser ["codex"]
+ok "updated"
+edit ["files/project/.codex/hooks.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.codex/hooks.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["codex","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+uninstall ["codex"]
+ok {"action":"updated","agent":"codex","file":".codex/hooks.json"}
+removeUser ["codex","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+remove ["files/project/.codex/hooks.json"]
+ok nothing
+remove ["files/home/.codex/hooks.json"]
+ok nothing
+plan ["gemini"]
+ok {"added":{},"hooks":"created","next":"{\n  \"hooks\": {\n    \"BeforeTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-edit\",\n            \"name\": \"ari-before-edit\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-shell\",\n            \"name\": \"ari-before-shell\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"run_shell_command\"\n      }\n    ],\n    \"AfterTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini after-tool\",\n            \"name\": \"ari-after-tool\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace|run_shell_command\"\n      }\n    ],\n    \"AfterAgent\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini stop\",\n            \"name\": \"ari-stop\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"PreCompress\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini pre-compact\",\n            \"name\": \"ari-pre-compact\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini session-start\",\n            \"name\": \"ari-session-start\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ]\n  }\n}\n","settings":[]}
+pending ["gemini"]
+ok false
+install ["gemini"]
+ok {"action":"created","agent":"gemini","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".gemini/settings.json","settings":[]}
+installed ["gemini"]
+ok true
+plan ["gemini"]
+ok {"added":{},"hooks":"unchanged","next":"{\n  \"hooks\": {\n    \"BeforeTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-edit\",\n            \"name\": \"ari-before-edit\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-shell\",\n            \"name\": \"ari-before-shell\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"run_shell_command\"\n      }\n    ],\n    \"AfterTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini after-tool\",\n            \"name\": \"ari-after-tool\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace|run_shell_command\"\n      }\n    ],\n    \"AfterAgent\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini stop\",\n            \"name\": \"ari-stop\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"PreCompress\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini pre-compact\",\n            \"name\": \"ari-pre-compact\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini session-start\",\n            \"name\": \"ari-session-start\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ]\n  }\n}\n","settings":[]}
+install ["gemini"]
+ok {"action":"unchanged","agent":"gemini","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".gemini/settings.json","settings":[]}
+pending ["gemini"]
+ok false
+userPath ["gemini"]
+ok "<dir>/files/home/.gemini/settings.json"
+userState ["gemini"]
+ok false
+installUser ["gemini"]
+ok "created"
+userState ["gemini"]
+ok true
+installUser ["gemini"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".gemini/settings.json":{"installed":"{\n  \"hooks\": {\n    \"BeforeTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-edit\",\n            \"name\": \"ari-before-edit\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-shell\",\n            \"name\": \"ari-before-shell\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"run_shell_command\"\n      }\n    ],\n    \"AfterTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini after-tool\",\n            \"name\": \"ari-after-tool\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace|run_shell_command\"\n      }\n    ],\n    \"AfterAgent\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini stop\",\n            \"name\": \"ari-stop\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"PreCompress\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini pre-compact\",\n            \"name\": \"ari-pre-compact\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini session-start\",\n            \"name\": \"ari-session-start\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ]\n  }\n}\n","original":null}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["gemini","overlay",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+removeUser ["gemini","overlay",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+removeAgent ["gemini","canonical",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+removeUser ["gemini","canonical",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+recordedKeys [".gemini/settings.json"]
+ok {}
+uninstall ["gemini"]
+ok {"action":"removed","agent":"gemini","file":".gemini/settings.json"}
+removeUser ["gemini","disk",true]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+installed ["gemini"]
+ok false
+uninstall ["gemini"]
+ok {"action":"unchanged","agent":"gemini","file":".gemini/settings.json"}
+install ["gemini"]
+ok {"action":"created","agent":"gemini","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".gemini/settings.json","settings":[]}
+installUser ["gemini"]
+ok "created"
+edit ["files/project/.gemini/settings.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.gemini/settings.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["gemini","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2]\n}\n"}
+uninstall ["gemini"]
+ok {"action":"updated","agent":"gemini","file":".gemini/settings.json"}
+removeUser ["gemini","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2]\n}\n"}
+remove ["files/project/.gemini/settings.json"]
+ok nothing
+remove ["files/home/.gemini/settings.json"]
+ok nothing
+put ["files/project/.gemini/settings.json","{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"]
+ok nothing
+put ["files/home/.gemini/settings.json","{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"]
+ok nothing
+plan ["gemini"]
+ok {"added":{},"hooks":"updated","next":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }],\n    \"BeforeTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-edit\",\n            \"name\": \"ari-before-edit\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-shell\",\n            \"name\": \"ari-before-shell\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"run_shell_command\"\n      }\n    ],\n    \"AfterTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini after-tool\",\n            \"name\": \"ari-after-tool\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace|run_shell_command\"\n      }\n    ],\n    \"AfterAgent\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini stop\",\n            \"name\": \"ari-stop\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"PreCompress\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini pre-compact\",\n            \"name\": \"ari-pre-compact\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini session-start\",\n            \"name\": \"ari-session-start\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ]\n  } // the end\n}\n","settings":[]}
+pending ["gemini"]
+ok false
+install ["gemini"]
+ok {"action":"updated","agent":"gemini","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".gemini/settings.json","settings":[]}
+installed ["gemini"]
+ok true
+plan ["gemini"]
+ok {"added":{},"hooks":"unchanged","next":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }],\n    \"BeforeTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-edit\",\n            \"name\": \"ari-before-edit\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-shell\",\n            \"name\": \"ari-before-shell\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"run_shell_command\"\n      }\n    ],\n    \"AfterTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini after-tool\",\n            \"name\": \"ari-after-tool\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace|run_shell_command\"\n      }\n    ],\n    \"AfterAgent\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini stop\",\n            \"name\": \"ari-stop\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"PreCompress\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini pre-compact\",\n            \"name\": \"ari-pre-compact\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini session-start\",\n            \"name\": \"ari-session-start\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ]\n  } // the end\n}\n","settings":[]}
+install ["gemini"]
+ok {"action":"unchanged","agent":"gemini","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".gemini/settings.json","settings":[]}
+pending ["gemini"]
+ok false
+userPath ["gemini"]
+ok "<dir>/files/home/.gemini/settings.json"
+userState ["gemini"]
+ok false
+installUser ["gemini"]
+ok "updated"
+userState ["gemini"]
+ok true
+installUser ["gemini"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".gemini/settings.json":{"installed":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }],\n    \"BeforeTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-edit\",\n            \"name\": \"ari-before-edit\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-shell\",\n            \"name\": \"ari-before-shell\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"run_shell_command\"\n      }\n    ],\n    \"AfterTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini after-tool\",\n            \"name\": \"ari-after-tool\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace|run_shell_command\"\n      }\n    ],\n    \"AfterAgent\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini stop\",\n            \"name\": \"ari-stop\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"PreCompress\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini pre-compact\",\n            \"name\": \"ari-pre-compact\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini session-start\",\n            \"name\": \"ari-session-start\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ]\n  } // the end\n}\n","original":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["gemini","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeUser ["gemini","overlay",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeAgent ["gemini","canonical",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeUser ["gemini","canonical",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+recordedKeys [".gemini/settings.json"]
+ok {}
+uninstall ["gemini"]
+ok {"action":"updated","agent":"gemini","file":".gemini/settings.json"}
+removeUser ["gemini","disk",true]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+installed ["gemini"]
+ok false
+uninstall ["gemini"]
+ok {"action":"unchanged","agent":"gemini","file":".gemini/settings.json"}
+install ["gemini"]
+ok {"action":"updated","agent":"gemini","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".gemini/settings.json","settings":[]}
+installUser ["gemini"]
+ok "updated"
+edit ["files/project/.gemini/settings.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.gemini/settings.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["gemini","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+uninstall ["gemini"]
+ok {"action":"updated","agent":"gemini","file":".gemini/settings.json"}
+removeUser ["gemini","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+remove ["files/project/.gemini/settings.json"]
+ok nothing
+remove ["files/home/.gemini/settings.json"]
+ok nothing
+put ["files/project/.gemini/settings.json","{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"]
+ok nothing
+put ["files/home/.gemini/settings.json","{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"]
+ok nothing
+plan ["gemini"]
+ok {"added":{},"hooks":"updated","next":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": [],\r\n\t\t\"BeforeTool\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini before-edit\",\r\n\t\t\t\t\t\t\"name\": \"ari-before-edit\",\r\n\t\t\t\t\t\t\"timeout\": 30000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"write_file|replace\"\r\n\t\t\t},\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini before-shell\",\r\n\t\t\t\t\t\t\"name\": \"ari-before-shell\",\r\n\t\t\t\t\t\t\"timeout\": 30000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"run_shell_command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"AfterTool\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini after-tool\",\r\n\t\t\t\t\t\t\"name\": \"ari-after-tool\",\r\n\t\t\t\t\t\t\"timeout\": 30000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"write_file|replace|run_shell_command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"AfterAgent\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini stop\",\r\n\t\t\t\t\t\t\"name\": \"ari-stop\",\r\n\t\t\t\t\t\t\"timeout\": 120000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"*\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PreCompress\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini pre-compact\",\r\n\t\t\t\t\t\t\"name\": \"ari-pre-compact\",\r\n\t\t\t\t\t\t\"timeout\": 120000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"*\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"SessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini session-start\",\r\n\t\t\t\t\t\t\"name\": \"ari-session-start\",\r\n\t\t\t\t\t\t\"timeout\": 30000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"*\"\r\n\t\t\t}\r\n\t\t]\r\n\t}\r\n}\r\n","settings":[]}
+pending ["gemini"]
+ok false
+install ["gemini"]
+ok {"action":"updated","agent":"gemini","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".gemini/settings.json","settings":[]}
+installed ["gemini"]
+ok true
+plan ["gemini"]
+ok {"added":{},"hooks":"unchanged","next":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": [],\r\n\t\t\"BeforeTool\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini before-edit\",\r\n\t\t\t\t\t\t\"name\": \"ari-before-edit\",\r\n\t\t\t\t\t\t\"timeout\": 30000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"write_file|replace\"\r\n\t\t\t},\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini before-shell\",\r\n\t\t\t\t\t\t\"name\": \"ari-before-shell\",\r\n\t\t\t\t\t\t\"timeout\": 30000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"run_shell_command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"AfterTool\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini after-tool\",\r\n\t\t\t\t\t\t\"name\": \"ari-after-tool\",\r\n\t\t\t\t\t\t\"timeout\": 30000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"write_file|replace|run_shell_command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"AfterAgent\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini stop\",\r\n\t\t\t\t\t\t\"name\": \"ari-stop\",\r\n\t\t\t\t\t\t\"timeout\": 120000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"*\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PreCompress\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini pre-compact\",\r\n\t\t\t\t\t\t\"name\": \"ari-pre-compact\",\r\n\t\t\t\t\t\t\"timeout\": 120000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"*\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"SessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini session-start\",\r\n\t\t\t\t\t\t\"name\": \"ari-session-start\",\r\n\t\t\t\t\t\t\"timeout\": 30000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"*\"\r\n\t\t\t}\r\n\t\t]\r\n\t}\r\n}\r\n","settings":[]}
+install ["gemini"]
+ok {"action":"unchanged","agent":"gemini","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".gemini/settings.json","settings":[]}
+pending ["gemini"]
+ok false
+userPath ["gemini"]
+ok "<dir>/files/home/.gemini/settings.json"
+userState ["gemini"]
+ok false
+installUser ["gemini"]
+ok "updated"
+userState ["gemini"]
+ok true
+installUser ["gemini"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".gemini/settings.json":{"installed":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": [],\r\n\t\t\"BeforeTool\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini before-edit\",\r\n\t\t\t\t\t\t\"name\": \"ari-before-edit\",\r\n\t\t\t\t\t\t\"timeout\": 30000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"write_file|replace\"\r\n\t\t\t},\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini before-shell\",\r\n\t\t\t\t\t\t\"name\": \"ari-before-shell\",\r\n\t\t\t\t\t\t\"timeout\": 30000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"run_shell_command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"AfterTool\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini after-tool\",\r\n\t\t\t\t\t\t\"name\": \"ari-after-tool\",\r\n\t\t\t\t\t\t\"timeout\": 30000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"write_file|replace|run_shell_command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"AfterAgent\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini stop\",\r\n\t\t\t\t\t\t\"name\": \"ari-stop\",\r\n\t\t\t\t\t\t\"timeout\": 120000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"*\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"PreCompress\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini pre-compact\",\r\n\t\t\t\t\t\t\"name\": \"ari-pre-compact\",\r\n\t\t\t\t\t\t\"timeout\": 120000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"*\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"SessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"hooks\": [\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\t\"command\": \"ari hook gemini session-start\",\r\n\t\t\t\t\t\t\"name\": \"ari-session-start\",\r\n\t\t\t\t\t\t\"timeout\": 30000,\r\n\t\t\t\t\t\t\"type\": \"command\"\r\n\t\t\t\t\t}\r\n\t\t\t\t],\r\n\t\t\t\t\"matcher\": \"*\"\r\n\t\t\t}\r\n\t\t]\r\n\t}\r\n}\r\n","original":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["gemini","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeUser ["gemini","overlay",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeAgent ["gemini","canonical",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeUser ["gemini","canonical",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+recordedKeys [".gemini/settings.json"]
+ok {}
+uninstall ["gemini"]
+ok {"action":"updated","agent":"gemini","file":".gemini/settings.json"}
+removeUser ["gemini","disk",true]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+installed ["gemini"]
+ok false
+uninstall ["gemini"]
+ok {"action":"unchanged","agent":"gemini","file":".gemini/settings.json"}
+install ["gemini"]
+ok {"action":"updated","agent":"gemini","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".gemini/settings.json","settings":[]}
+installUser ["gemini"]
+ok "updated"
+edit ["files/project/.gemini/settings.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.gemini/settings.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["gemini","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+uninstall ["gemini"]
+ok {"action":"updated","agent":"gemini","file":".gemini/settings.json"}
+removeUser ["gemini","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+remove ["files/project/.gemini/settings.json"]
+ok nothing
+remove ["files/home/.gemini/settings.json"]
+ok nothing
+plan ["cursor"]
+ok {"added":{},"hooks":"created","next":"{\n  \"version\": 1,\n  \"hooks\": {\n    \"beforeShellExecution\": [\n      {\n        \"command\": \"ari hook cursor before-shell\",\n        \"failClosed\": true,\n        \"timeout\": 30\n      }\n    ],\n    \"afterFileEdit\": [\n      {\n        \"command\": \"ari hook cursor after-tool\",\n        \"timeout\": 30\n      }\n    ],\n    \"stop\": [\n      {\n        \"command\": \"ari hook cursor stop\",\n        \"timeout\": 120\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"command\": \"ari hook cursor pre-compact\",\n        \"timeout\": 120\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"command\": \"ari hook cursor session-start\",\n        \"timeout\": 30\n      }\n    ]\n  }\n}\n","settings":[]}
+pending ["cursor"]
+ok false
+install ["cursor"]
+ok {"action":"created","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+installed ["cursor"]
+ok true
+plan ["cursor"]
+ok {"added":{},"hooks":"unchanged","next":"{\n  \"version\": 1,\n  \"hooks\": {\n    \"beforeShellExecution\": [\n      {\n        \"command\": \"ari hook cursor before-shell\",\n        \"failClosed\": true,\n        \"timeout\": 30\n      }\n    ],\n    \"afterFileEdit\": [\n      {\n        \"command\": \"ari hook cursor after-tool\",\n        \"timeout\": 30\n      }\n    ],\n    \"stop\": [\n      {\n        \"command\": \"ari hook cursor stop\",\n        \"timeout\": 120\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"command\": \"ari hook cursor pre-compact\",\n        \"timeout\": 120\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"command\": \"ari hook cursor session-start\",\n        \"timeout\": 30\n      }\n    ]\n  }\n}\n","settings":[]}
+install ["cursor"]
+ok {"action":"unchanged","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+pending ["cursor"]
+ok false
+userPath ["cursor"]
+ok "<dir>/files/home/.cursor/hooks.json"
+userState ["cursor"]
+ok false
+installUser ["cursor"]
+ok "created"
+userState ["cursor"]
+ok true
+installUser ["cursor"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".cursor/hooks.json":{"installed":"{\n  \"version\": 1,\n  \"hooks\": {\n    \"beforeShellExecution\": [\n      {\n        \"command\": \"ari hook cursor before-shell\",\n        \"failClosed\": true,\n        \"timeout\": 30\n      }\n    ],\n    \"afterFileEdit\": [\n      {\n        \"command\": \"ari hook cursor after-tool\",\n        \"timeout\": 30\n      }\n    ],\n    \"stop\": [\n      {\n        \"command\": \"ari hook cursor stop\",\n        \"timeout\": 120\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"command\": \"ari hook cursor pre-compact\",\n        \"timeout\": 120\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"command\": \"ari hook cursor session-start\",\n        \"timeout\": 30\n      }\n    ]\n  }\n}\n","original":null}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["cursor","overlay",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+removeUser ["cursor","overlay",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+removeAgent ["cursor","canonical",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+removeUser ["cursor","canonical",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+recordedKeys [".cursor/hooks.json"]
+ok {}
+uninstall ["cursor"]
+ok {"action":"removed","agent":"cursor","file":".cursor/hooks.json"}
+removeUser ["cursor","disk",true]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+installed ["cursor"]
+ok false
+uninstall ["cursor"]
+ok {"action":"unchanged","agent":"cursor","file":".cursor/hooks.json"}
+install ["cursor"]
+ok {"action":"created","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+installUser ["cursor"]
+ok "created"
+edit ["files/project/.cursor/hooks.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.cursor/hooks.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["cursor","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  \"version\": 1\n}\n"}
+uninstall ["cursor"]
+ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
+removeUser ["cursor","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2],\n  \"version\": 1\n}\n"}
+remove ["files/project/.cursor/hooks.json"]
+ok nothing
+remove ["files/home/.cursor/hooks.json"]
+ok nothing
+put ["files/project/.cursor/hooks.json","{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"]
+ok nothing
+put ["files/home/.cursor/hooks.json","{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"]
+ok nothing
+plan ["cursor"]
+ok {"added":{},"hooks":"updated","next":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }],\n    \"beforeShellExecution\": [\n      {\n        \"command\": \"ari hook cursor before-shell\",\n        \"failClosed\": true,\n        \"timeout\": 30\n      }\n    ],\n    \"afterFileEdit\": [\n      {\n        \"command\": \"ari hook cursor after-tool\",\n        \"timeout\": 30\n      }\n    ],\n    \"stop\": [\n      {\n        \"command\": \"ari hook cursor stop\",\n        \"timeout\": 120\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"command\": \"ari hook cursor pre-compact\",\n        \"timeout\": 120\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"command\": \"ari hook cursor session-start\",\n        \"timeout\": 30\n      }\n    ]\n  }, // the end\n  \"version\": 1\n}\n","settings":[]}
+pending ["cursor"]
+ok false
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+installed ["cursor"]
+ok true
+plan ["cursor"]
+ok {"added":{},"hooks":"unchanged","next":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }],\n    \"beforeShellExecution\": [\n      {\n        \"command\": \"ari hook cursor before-shell\",\n        \"failClosed\": true,\n        \"timeout\": 30\n      }\n    ],\n    \"afterFileEdit\": [\n      {\n        \"command\": \"ari hook cursor after-tool\",\n        \"timeout\": 30\n      }\n    ],\n    \"stop\": [\n      {\n        \"command\": \"ari hook cursor stop\",\n        \"timeout\": 120\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"command\": \"ari hook cursor pre-compact\",\n        \"timeout\": 120\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"command\": \"ari hook cursor session-start\",\n        \"timeout\": 30\n      }\n    ]\n  }, // the end\n  \"version\": 1\n}\n","settings":[]}
+install ["cursor"]
+ok {"action":"unchanged","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+pending ["cursor"]
+ok false
+userPath ["cursor"]
+ok "<dir>/files/home/.cursor/hooks.json"
+userState ["cursor"]
+ok false
+installUser ["cursor"]
+ok "updated"
+userState ["cursor"]
+ok true
+installUser ["cursor"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".cursor/hooks.json":{"installed":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }],\n    \"beforeShellExecution\": [\n      {\n        \"command\": \"ari hook cursor before-shell\",\n        \"failClosed\": true,\n        \"timeout\": 30\n      }\n    ],\n    \"afterFileEdit\": [\n      {\n        \"command\": \"ari hook cursor after-tool\",\n        \"timeout\": 30\n      }\n    ],\n    \"stop\": [\n      {\n        \"command\": \"ari hook cursor stop\",\n        \"timeout\": 120\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"command\": \"ari hook cursor pre-compact\",\n        \"timeout\": 120\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"command\": \"ari hook cursor session-start\",\n        \"timeout\": 30\n      }\n    ]\n  }, // the end\n  \"version\": 1\n}\n","original":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["cursor","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeUser ["cursor","overlay",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeAgent ["cursor","canonical",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeUser ["cursor","canonical",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+recordedKeys [".cursor/hooks.json"]
+ok {}
+uninstall ["cursor"]
+ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
+removeUser ["cursor","disk",true]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+installed ["cursor"]
+ok false
+uninstall ["cursor"]
+ok {"action":"unchanged","agent":"cursor","file":".cursor/hooks.json"}
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+installUser ["cursor"]
+ok "updated"
+edit ["files/project/.cursor/hooks.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.cursor/hooks.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["cursor","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  }, // the end\n  \"version\": 1\n}\n"}
+uninstall ["cursor"]
+ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
+removeUser ["cursor","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  }, // the end\n  \"version\": 1\n}\n"}
+remove ["files/project/.cursor/hooks.json"]
+ok nothing
+remove ["files/home/.cursor/hooks.json"]
+ok nothing
+put ["files/project/.cursor/hooks.json","{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"]
+ok nothing
+put ["files/home/.cursor/hooks.json","{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"]
+ok nothing
+plan ["cursor"]
+ok {"added":{},"hooks":"updated","next":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" },\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor stop\",\r\n\t\t\t\t\"timeout\": 120\r\n\t\t\t}\r\n\t\t], // x\r\n\t\t\"sessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor session-start\",\r\n\t\t\t\t\"timeout\": 30\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"beforeShellExecution\": [\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor before-shell\",\r\n\t\t\t\t\"failClosed\": true,\r\n\t\t\t\t\"timeout\": 30\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"afterFileEdit\": [\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor after-tool\",\r\n\t\t\t\t\"timeout\": 30\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"preCompact\": [\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor pre-compact\",\r\n\t\t\t\t\"timeout\": 120\r\n\t\t\t}\r\n\t\t]\r\n\t},\r\n\t\"version\": 1\r\n}\r\n","settings":[]}
+pending ["cursor"]
+ok false
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+installed ["cursor"]
+ok true
+plan ["cursor"]
+ok {"added":{},"hooks":"unchanged","next":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" },\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor stop\",\r\n\t\t\t\t\"timeout\": 120\r\n\t\t\t}\r\n\t\t], // x\r\n\t\t\"sessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor session-start\",\r\n\t\t\t\t\"timeout\": 30\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"beforeShellExecution\": [\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor before-shell\",\r\n\t\t\t\t\"failClosed\": true,\r\n\t\t\t\t\"timeout\": 30\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"afterFileEdit\": [\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor after-tool\",\r\n\t\t\t\t\"timeout\": 30\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"preCompact\": [\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor pre-compact\",\r\n\t\t\t\t\"timeout\": 120\r\n\t\t\t}\r\n\t\t]\r\n\t},\r\n\t\"version\": 1\r\n}\r\n","settings":[]}
+install ["cursor"]
+ok {"action":"unchanged","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+pending ["cursor"]
+ok false
+userPath ["cursor"]
+ok "<dir>/files/home/.cursor/hooks.json"
+userState ["cursor"]
+ok false
+installUser ["cursor"]
+ok "updated"
+userState ["cursor"]
+ok true
+installUser ["cursor"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".cursor/hooks.json":{"installed":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" },\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor stop\",\r\n\t\t\t\t\"timeout\": 120\r\n\t\t\t}\r\n\t\t], // x\r\n\t\t\"sessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor session-start\",\r\n\t\t\t\t\"timeout\": 30\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"beforeShellExecution\": [\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor before-shell\",\r\n\t\t\t\t\"failClosed\": true,\r\n\t\t\t\t\"timeout\": 30\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"afterFileEdit\": [\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor after-tool\",\r\n\t\t\t\t\"timeout\": 30\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"preCompact\": [\r\n\t\t\t{\r\n\t\t\t\t\"command\": \"ari hook cursor pre-compact\",\r\n\t\t\t\t\"timeout\": 120\r\n\t\t\t}\r\n\t\t]\r\n\t},\r\n\t\"version\": 1\r\n}\r\n","original":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["cursor","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeUser ["cursor","overlay",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeAgent ["cursor","canonical",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeUser ["cursor","canonical",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+recordedKeys [".cursor/hooks.json"]
+ok {}
+uninstall ["cursor"]
+ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
+removeUser ["cursor","disk",true]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+installed ["cursor"]
+ok false
+uninstall ["cursor"]
+ok {"action":"unchanged","agent":"cursor","file":".cursor/hooks.json"}
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+installUser ["cursor"]
+ok "updated"
+edit ["files/project/.cursor/hooks.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.cursor/hooks.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["cursor","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }\r\n\t\t] // x\r\n\t},\r\n\t\"version\": 1\r\n}\r\n"}
+uninstall ["cursor"]
+ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
+removeUser ["cursor","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }] // x\r\n\t},\r\n\t\"version\": 1\r\n}\r\n"}
+remove ["files/project/.cursor/hooks.json"]
+ok nothing
+remove ["files/home/.cursor/hooks.json"]
+ok nothing
+plan ["copilot"]
+ok {"added":{},"hooks":"created","next":"{\n  \"version\": 1,\n  \"hooks\": {\n    \"preToolUse\": [\n      {\n        \"bash\": \"ari hook copilot before-shell\",\n        \"matcher\": \"bash|powershell\",\n        \"powershell\": \"ari hook copilot before-shell\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ],\n    \"agentStop\": [\n      {\n        \"bash\": \"ari hook copilot stop\",\n        \"powershell\": \"ari hook copilot stop\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"bash\": \"ari hook copilot pre-compact\",\n        \"powershell\": \"ari hook copilot pre-compact\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"bash\": \"ari hook copilot session-start\",\n        \"powershell\": \"ari hook copilot session-start\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ]\n  }\n}\n","settings":[]}
+pending ["copilot"]
+ok false
+install ["copilot"]
+ok {"action":"created","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+installed ["copilot"]
+ok true
+plan ["copilot"]
+ok {"added":{},"hooks":"unchanged","next":"{\n  \"version\": 1,\n  \"hooks\": {\n    \"preToolUse\": [\n      {\n        \"bash\": \"ari hook copilot before-shell\",\n        \"matcher\": \"bash|powershell\",\n        \"powershell\": \"ari hook copilot before-shell\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ],\n    \"agentStop\": [\n      {\n        \"bash\": \"ari hook copilot stop\",\n        \"powershell\": \"ari hook copilot stop\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"bash\": \"ari hook copilot pre-compact\",\n        \"powershell\": \"ari hook copilot pre-compact\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"bash\": \"ari hook copilot session-start\",\n        \"powershell\": \"ari hook copilot session-start\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ]\n  }\n}\n","settings":[]}
+install ["copilot"]
+ok {"action":"unchanged","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+pending ["copilot"]
+ok false
+userPath ["copilot"]
+ok "<dir>/files/home/.copilot/hooks/ari.json"
+userState ["copilot"]
+ok false
+installUser ["copilot"]
+ok "created"
+userState ["copilot"]
+ok true
+installUser ["copilot"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".github/hooks/ari.json":{"installed":"{\n  \"version\": 1,\n  \"hooks\": {\n    \"preToolUse\": [\n      {\n        \"bash\": \"ari hook copilot before-shell\",\n        \"matcher\": \"bash|powershell\",\n        \"powershell\": \"ari hook copilot before-shell\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ],\n    \"agentStop\": [\n      {\n        \"bash\": \"ari hook copilot stop\",\n        \"powershell\": \"ari hook copilot stop\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"bash\": \"ari hook copilot pre-compact\",\n        \"powershell\": \"ari hook copilot pre-compact\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"bash\": \"ari hook copilot session-start\",\n        \"powershell\": \"ari hook copilot session-start\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ]\n  }\n}\n","original":null}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["copilot","overlay",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+removeUser ["copilot","overlay",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+removeAgent ["copilot","canonical",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+removeUser ["copilot","canonical",false]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+recordedKeys [".github/hooks/ari.json"]
+ok {}
+uninstall ["copilot"]
+ok {"action":"removed","agent":"copilot","file":".github/hooks/ari.json"}
+removeUser ["copilot","disk",true]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+installed ["copilot"]
+ok false
+uninstall ["copilot"]
+ok {"action":"unchanged","agent":"copilot","file":".github/hooks/ari.json"}
+install ["copilot"]
+ok {"action":"created","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+installUser ["copilot"]
+ok "created"
+edit ["files/project/.github/hooks/ari.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.copilot/hooks/ari.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["copilot","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  \"version\": 1\n}\n"}
+uninstall ["copilot"]
+ok {"action":"updated","agent":"copilot","file":".github/hooks/ari.json"}
+removeUser ["copilot","links",true]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+remove ["files/project/.github/hooks/ari.json"]
+ok nothing
+remove ["files/home/.copilot/hooks/ari.json"]
+ok nothing
+put ["files/project/.github/hooks/ari.json","{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"]
+ok nothing
+put ["files/home/.copilot/hooks/ari.json","{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"]
+ok nothing
+plan ["copilot"]
+ok {"added":{},"hooks":"updated","next":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }],\n    \"preToolUse\": [\n      {\n        \"bash\": \"ari hook copilot before-shell\",\n        \"matcher\": \"bash|powershell\",\n        \"powershell\": \"ari hook copilot before-shell\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ],\n    \"agentStop\": [\n      {\n        \"bash\": \"ari hook copilot stop\",\n        \"powershell\": \"ari hook copilot stop\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"bash\": \"ari hook copilot pre-compact\",\n        \"powershell\": \"ari hook copilot pre-compact\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"bash\": \"ari hook copilot session-start\",\n        \"powershell\": \"ari hook copilot session-start\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ]\n  }, // the end\n  \"version\": 1\n}\n","settings":[]}
+pending ["copilot"]
+ok false
+install ["copilot"]
+ok {"action":"updated","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+installed ["copilot"]
+ok true
+plan ["copilot"]
+ok {"added":{},"hooks":"unchanged","next":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }],\n    \"preToolUse\": [\n      {\n        \"bash\": \"ari hook copilot before-shell\",\n        \"matcher\": \"bash|powershell\",\n        \"powershell\": \"ari hook copilot before-shell\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ],\n    \"agentStop\": [\n      {\n        \"bash\": \"ari hook copilot stop\",\n        \"powershell\": \"ari hook copilot stop\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"bash\": \"ari hook copilot pre-compact\",\n        \"powershell\": \"ari hook copilot pre-compact\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"bash\": \"ari hook copilot session-start\",\n        \"powershell\": \"ari hook copilot session-start\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ]\n  }, // the end\n  \"version\": 1\n}\n","settings":[]}
+install ["copilot"]
+ok {"action":"unchanged","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+pending ["copilot"]
+ok false
+userPath ["copilot"]
+ok "<dir>/files/home/.copilot/hooks/ari.json"
+userState ["copilot"]
+ok false
+installUser ["copilot"]
+ok "updated"
+userState ["copilot"]
+ok true
+installUser ["copilot"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".github/hooks/ari.json":{"installed":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }],\n    \"preToolUse\": [\n      {\n        \"bash\": \"ari hook copilot before-shell\",\n        \"matcher\": \"bash|powershell\",\n        \"powershell\": \"ari hook copilot before-shell\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ],\n    \"agentStop\": [\n      {\n        \"bash\": \"ari hook copilot stop\",\n        \"powershell\": \"ari hook copilot stop\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"bash\": \"ari hook copilot pre-compact\",\n        \"powershell\": \"ari hook copilot pre-compact\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"bash\": \"ari hook copilot session-start\",\n        \"powershell\": \"ari hook copilot session-start\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ]\n  }, // the end\n  \"version\": 1\n}\n","original":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["copilot","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeUser ["copilot","overlay",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeAgent ["copilot","canonical",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+removeUser ["copilot","canonical",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+recordedKeys [".github/hooks/ari.json"]
+ok {}
+uninstall ["copilot"]
+ok {"action":"updated","agent":"copilot","file":".github/hooks/ari.json"}
+removeUser ["copilot","disk",true]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"}
+installed ["copilot"]
+ok false
+uninstall ["copilot"]
+ok {"action":"unchanged","agent":"copilot","file":".github/hooks/ari.json"}
+install ["copilot"]
+ok {"action":"updated","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+installUser ["copilot"]
+ok "updated"
+edit ["files/project/.github/hooks/ari.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.copilot/hooks/ari.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["copilot","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  }, // the end\n  \"version\": 1\n}\n"}
+uninstall ["copilot"]
+ok {"action":"updated","agent":"copilot","file":".github/hooks/ari.json"}
+removeUser ["copilot","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2],\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  }, // the end\n  \"version\": 1\n}\n"}
+remove ["files/project/.github/hooks/ari.json"]
+ok nothing
+remove ["files/home/.copilot/hooks/ari.json"]
+ok nothing
+put ["files/project/.github/hooks/ari.json","{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"]
+ok nothing
+put ["files/home/.copilot/hooks/ari.json","{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"]
+ok nothing
+plan ["copilot"]
+ok {"added":{},"hooks":"updated","next":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"bash\": \"ari hook copilot session-start\",\r\n\t\t\t\t\"powershell\": \"ari hook copilot session-start\",\r\n\t\t\t\t\"timeoutSec\": 30,\r\n\t\t\t\t\"type\": \"command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"preToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"bash\": \"ari hook copilot before-shell\",\r\n\t\t\t\t\"matcher\": \"bash|powershell\",\r\n\t\t\t\t\"powershell\": \"ari hook copilot before-shell\",\r\n\t\t\t\t\"timeoutSec\": 30,\r\n\t\t\t\t\"type\": \"command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"agentStop\": [\r\n\t\t\t{\r\n\t\t\t\t\"bash\": \"ari hook copilot stop\",\r\n\t\t\t\t\"powershell\": \"ari hook copilot stop\",\r\n\t\t\t\t\"timeoutSec\": 120,\r\n\t\t\t\t\"type\": \"command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"preCompact\": [\r\n\t\t\t{\r\n\t\t\t\t\"bash\": \"ari hook copilot pre-compact\",\r\n\t\t\t\t\"powershell\": \"ari hook copilot pre-compact\",\r\n\t\t\t\t\"timeoutSec\": 120,\r\n\t\t\t\t\"type\": \"command\"\r\n\t\t\t}\r\n\t\t]\r\n\t},\r\n\t\"version\": 1\r\n}\r\n","settings":[]}
+pending ["copilot"]
+ok false
+install ["copilot"]
+ok {"action":"updated","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+installed ["copilot"]
+ok true
+plan ["copilot"]
+ok {"added":{},"hooks":"unchanged","next":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"bash\": \"ari hook copilot session-start\",\r\n\t\t\t\t\"powershell\": \"ari hook copilot session-start\",\r\n\t\t\t\t\"timeoutSec\": 30,\r\n\t\t\t\t\"type\": \"command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"preToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"bash\": \"ari hook copilot before-shell\",\r\n\t\t\t\t\"matcher\": \"bash|powershell\",\r\n\t\t\t\t\"powershell\": \"ari hook copilot before-shell\",\r\n\t\t\t\t\"timeoutSec\": 30,\r\n\t\t\t\t\"type\": \"command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"agentStop\": [\r\n\t\t\t{\r\n\t\t\t\t\"bash\": \"ari hook copilot stop\",\r\n\t\t\t\t\"powershell\": \"ari hook copilot stop\",\r\n\t\t\t\t\"timeoutSec\": 120,\r\n\t\t\t\t\"type\": \"command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"preCompact\": [\r\n\t\t\t{\r\n\t\t\t\t\"bash\": \"ari hook copilot pre-compact\",\r\n\t\t\t\t\"powershell\": \"ari hook copilot pre-compact\",\r\n\t\t\t\t\"timeoutSec\": 120,\r\n\t\t\t\t\"type\": \"command\"\r\n\t\t\t}\r\n\t\t]\r\n\t},\r\n\t\"version\": 1\r\n}\r\n","settings":[]}
+install ["copilot"]
+ok {"action":"unchanged","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+pending ["copilot"]
+ok false
+userPath ["copilot"]
+ok "<dir>/files/home/.copilot/hooks/ari.json"
+userState ["copilot"]
+ok false
+installUser ["copilot"]
+ok "updated"
+userState ["copilot"]
+ok true
+installUser ["copilot"]
+ok "unchanged"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".github/hooks/ari.json":{"installed":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": [\r\n\t\t\t{\r\n\t\t\t\t\"bash\": \"ari hook copilot session-start\",\r\n\t\t\t\t\"powershell\": \"ari hook copilot session-start\",\r\n\t\t\t\t\"timeoutSec\": 30,\r\n\t\t\t\t\"type\": \"command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"preToolUse\": [\r\n\t\t\t{\r\n\t\t\t\t\"bash\": \"ari hook copilot before-shell\",\r\n\t\t\t\t\"matcher\": \"bash|powershell\",\r\n\t\t\t\t\"powershell\": \"ari hook copilot before-shell\",\r\n\t\t\t\t\"timeoutSec\": 30,\r\n\t\t\t\t\"type\": \"command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"agentStop\": [\r\n\t\t\t{\r\n\t\t\t\t\"bash\": \"ari hook copilot stop\",\r\n\t\t\t\t\"powershell\": \"ari hook copilot stop\",\r\n\t\t\t\t\"timeoutSec\": 120,\r\n\t\t\t\t\"type\": \"command\"\r\n\t\t\t}\r\n\t\t],\r\n\t\t\"preCompact\": [\r\n\t\t\t{\r\n\t\t\t\t\"bash\": \"ari hook copilot pre-compact\",\r\n\t\t\t\t\"powershell\": \"ari hook copilot pre-compact\",\r\n\t\t\t\t\"timeoutSec\": 120,\r\n\t\t\t\t\"type\": \"command\"\r\n\t\t\t}\r\n\t\t]\r\n\t},\r\n\t\"version\": 1\r\n}\r\n","original":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}},"state":"readable"}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+removeAgent ["copilot","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeUser ["copilot","overlay",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeAgent ["copilot","canonical",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+removeUser ["copilot","canonical",false]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+recordedKeys [".github/hooks/ari.json"]
+ok {}
+uninstall ["copilot"]
+ok {"action":"updated","agent":"copilot","file":".github/hooks/ari.json"}
+removeUser ["copilot","disk",true]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"}
+installed ["copilot"]
+ok false
+uninstall ["copilot"]
+ok {"action":"unchanged","agent":"copilot","file":".github/hooks/ari.json"}
+install ["copilot"]
+ok {"action":"updated","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+installUser ["copilot"]
+ok "updated"
+edit ["files/project/.github/hooks/ari.json","{","{ \"later\": [1, 2],"]
+ok nothing
+edit ["files/home/.copilot/hooks/ari.json","{","{ \"later\": [1, 2],"]
+ok nothing
+removeAgent ["copilot","overlay",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }] // x\r\n\t},\r\n\t\"version\": 1\r\n}\r\n"}
+uninstall ["copilot"]
+ok {"action":"updated","agent":"copilot","file":".github/hooks/ari.json"}
+removeUser ["copilot","links",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ \"later\": [1, 2],\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }] // x\r\n\t},\r\n\t\"version\": 1\r\n}\r\n"}
+remove ["files/project/.github/hooks/ari.json"]
+ok nothing
+remove ["files/home/.copilot/hooks/ari.json"]
+ok nothing
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-hooks.json private "{}\n"
+files/home/.claude open directory
+files/home/.codex open directory
+files/home/.copilot open directory
+files/home/.copilot/hooks open directory
+files/home/.cursor open directory
+files/home/.gemini open directory
+files/project open directory
+files/project/.claude open directory
+files/project/.codex open directory
+files/project/.cursor open directory
+files/project/.gemini open directory
+files/project/.github open directory
+files/project/.github/hooks open directory
+files/state open directory
+files/state/hooks.json private "{}\n"
+files/state/settings-keys.json private "{}\n"
+=== thrown-0
+put ["files/project/.cursor/hooks.json","{\"model\":\"opus\",\"hooks\":{\n    \"Stop\":[\n      {\n        \"bash\":\"ARI_HOOK_SCOPE=user exec ari hook cursor old\",\n        \"type\": \"command\",\n        \"timeout\": 61.0\n      },\n      {\n        \"hooks\": [\n          {\"command\":\"./guard.sh\",\"timeout\": 75},\n          {\n            \"command\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\n            \"type\": \"command\"\n          },\n          {\"powershell\": \"ari hooks cursor stop\"}\n        ],\n        \"matcher\": \"Bash\"\n      }\n    ]\n  }}"]
+ok nothing
+removeUser ["cursor","links",true]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".cursor/hooks.json":{"installed":"{\"model\":\"opus\",\"hooks\":{\n    \"Stop\":[\n      {\n        \"bash\":\"ARI_HOOK_SCOPE=user exec ari hook cursor old\",\n        \"type\": \"command\",\n        \"timeout\": 61.0\n      },\n      {\n        \"hooks\": [\n          {\"command\":\"./guard.sh\",\"timeout\": 75},\n          {\n            \"command\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\n            \"type\": \"command\"\n          },\n          {\"powershell\": \"ari hooks cursor stop\"}\n        ],\n        \"matcher\": \"Bash\"\n      }\n    ],\n    \"beforeShellExecution\": [\n        {\n            \"command\": \"ari hook cursor before-shell\",\n            \"failClosed\": true,\n            \"timeout\": 30\n        }\n    ],\n    \"afterFileEdit\": [\n        {\n            \"command\": \"ari hook cursor after-tool\",\n            \"timeout\": 30\n        }\n    ],\n    \"stop\": [\n        {\n            \"command\": \"ari hook cursor stop\",\n            \"timeout\": 120\n        }\n    ],\n    \"preCompact\": [\n        {\n            \"command\": \"ari hook cursor pre-compact\",\n            \"timeout\": 120\n        }\n    ],\n    \"sessionStart\": [\n        {\n            \"command\": \"ari hook cursor session-start\",\n            \"timeout\": 30\n        }\n    ]\n},\n    \"version\": 1\n}","original":"{\"model\":\"opus\",\"hooks\":{\n    \"Stop\":[\n      {\n        \"bash\":\"ARI_HOOK_SCOPE=user exec ari hook cursor old\",\n        \"type\": \"command\",\n        \"timeout\": 61.0\n      },\n      {\n        \"hooks\": [\n          {\"command\":\"./guard.sh\",\"timeout\": 75},\n          {\n            \"command\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\n            \"type\": \"command\"\n          },\n          {\"powershell\": \"ari hooks cursor stop\"}\n        ],\n        \"matcher\": \"Bash\"\n      }\n    ]\n  }}"}},"state":"readable"}
+removeAgent ["cursor","disk",true]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\"model\":\"opus\",\"hooks\":{\n    \"Stop\":[\n      {\n        \"bash\":\"ARI_HOOK_SCOPE=user exec ari hook cursor old\",\n        \"type\": \"command\",\n        \"timeout\": 61.0\n      },\n      {\n        \"hooks\": [\n          {\"command\":\"./guard.sh\",\"timeout\": 75},\n          {\n            \"command\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\n            \"type\": \"command\"\n          },\n          {\"powershell\": \"ari hooks cursor stop\"}\n        ],\n        \"matcher\": \"Bash\"\n      }\n    ]\n  }}"}
+removeUser ["cursor","overlay",false]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+plan ["cursor"]
+ok {"added":{},"hooks":"unchanged","next":"{\"model\":\"opus\",\"hooks\":{\n    \"Stop\":[\n      {\n        \"bash\":\"ARI_HOOK_SCOPE=user exec ari hook cursor old\",\n        \"type\": \"command\",\n        \"timeout\": 61.0\n      },\n      {\n        \"hooks\": [\n          {\"command\":\"./guard.sh\",\"timeout\": 75},\n          {\n            \"command\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\n            \"type\": \"command\"\n          },\n          {\"powershell\": \"ari hooks cursor stop\"}\n        ],\n        \"matcher\": \"Bash\"\n      }\n    ],\n    \"beforeShellExecution\": [\n        {\n            \"command\": \"ari hook cursor before-shell\",\n            \"failClosed\": true,\n            \"timeout\": 30\n        }\n    ],\n    \"afterFileEdit\": [\n        {\n            \"command\": \"ari hook cursor after-tool\",\n            \"timeout\": 30\n        }\n    ],\n    \"stop\": [\n        {\n            \"command\": \"ari hook cursor stop\",\n            \"timeout\": 120\n        }\n    ],\n    \"preCompact\": [\n        {\n            \"command\": \"ari hook cursor pre-compact\",\n            \"timeout\": 120\n        }\n    ],\n    \"sessionStart\": [\n        {\n            \"command\": \"ari hook cursor session-start\",\n            \"timeout\": 30\n        }\n    ]\n},\n    \"version\": 1\n}","settings":[]}
+installUser ["cursor"]
+ok "created"
+install ["cursor"]
+ok {"action":"unchanged","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+userState ["cursor"]
+ok true
+install ["cursor"]
+ok {"action":"unchanged","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+removeUser ["cursor","canonical",true]
+ok {"removed":{"action":"removed","restored":null},"text":null}
+uninstall ["cursor"]
+ok {"action":"updated","agent":"cursor","file":".cursor/hooks.json"}
+installed ["cursor"]
+ok false
+removeUser ["cursor","overlay",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{\n  \"version\": 1\n}\n"}
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+installUser ["cursor"]
+ok "unchanged"
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+install ["cursor"]
+ok {"action":"unchanged","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+put ["files/project/.cursor/hooks.json","{  \n    \"model\":\t\"opus\" // d \"e\n,\n    \"version\"/*}*/: 1.0, // d \"e\n\n    \"hooks\": { // d \"e\n\n        \"Stop\": [\n            {\n                \"hooks\" : [ /* c, */ ]\n\n            }\n        ] \n    } \n}\n"]
+ok nothing
+put ["files/home/.cursor/hooks.json","{\n\t\"hooks\"/*}*/: { /* f\n g */},\n\t\"model\":\"opus\"\n}"]
+ok nothing
+installUser ["cursor"]
+ok "updated"
+plan ["cursor"]
+ok {"added":{},"hooks":"updated","next":"{  \n    \"model\":\t\"opus\" // d \"e\n,\n    \"version\"/*}*/: 1.0, // d \"e\n\n    \"hooks\": { // d \"e\n\n        \"Stop\": [\n            {\n                \"hooks\" : [ /* c, */ ]\n\n            }\n        ],\n        \"beforeShellExecution\": [\n            {\n                \"command\": \"ari hook cursor before-shell\",\n                \"failClosed\": true,\n                \"timeout\": 30\n            }\n        ],\n        \"afterFileEdit\": [\n            {\n                \"command\": \"ari hook cursor after-tool\",\n                \"timeout\": 30\n            }\n        ],\n        \"stop\": [\n            {\n                \"command\": \"ari hook cursor stop\",\n                \"timeout\": 120\n            }\n        ],\n        \"preCompact\": [\n            {\n                \"command\": \"ari hook cursor pre-compact\",\n                \"timeout\": 120\n            }\n        ],\n        \"sessionStart\": [\n            {\n                \"command\": \"ari hook cursor session-start\",\n                \"timeout\": 30\n            }\n        ]\n    } \n}\n","settings":[]}
+uninstall ["cursor"]
+ok {"action":"unchanged","agent":"cursor","file":".cursor/hooks.json"}
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+edit ["files/project/.cursor/hooks.json","\"timeout\"","\"timeOut\""]
+ok nothing
+removeUser ["cursor","disk",true]
+ok {"removed":{"action":"updated","restored":"original"},"text":"{\n\t\"hooks\"/*}*/: { /* f\n g */},\n\t\"model\":\"opus\"\n}"}
+removeAgent ["cursor","canonical",false]
+ok {"removed":{"hooks":{"action":"updated","restored":"entries"},"keys":"unchanged"},"text":"{  \n    \"model\":\t\"opus\" // d \"e\n,\n    \"version\"/*}*/: 1.0, // d \"e\n\n    \"hooks\": { // d \"e\n\n        \"Stop\": [\n            {\n                \"hooks\" : [ /* c, */ ]\n\n            }\n        ]\n    } \n}\n"}
+edit ["files/project/.cursor/hooks.json","session-start","session-stop"]
+ok nothing
+install ["cursor"]
+ok {"action":"updated","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+removeUser ["cursor","canonical",false]
+ok {"removed":{"action":"unchanged","restored":null},"text":"{\n\t\"hooks\"/*}*/: { /* f\n g */},\n\t\"model\":\"opus\"\n}"}
+put ["files/home/.cursor/hooks.json","{\n\"model\": \"\",/*}*/\n\"hooks\": {\n\"SessionStart\":  // d \"e\n[\n{\n\"command\": \" ari hook cursor stop\"/*}*/\n},\n{\n\"powershell\": \"echo // mine\",\n\"type\": \"command\",\n\"timeout\":30\n},\n{\"hooks\": [ // d \"e\n\n{\n\"command\" : \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\n\"timeout\": 17.0\n}/*}*/,\n{\n\"command\":\"./guard.sh\",\n\"type\":\"command\"\n}\n]}\n]\n}\n}\n"]
+ok nothing
+put ["files/home/.cursor/hooks.json","\"// no comment\""]
+ok nothing
+put ["files/home/.cursor/hooks.json","{\n\"hooks\": {},\n\"model\": \"opus\",\n\"b\": true\n}\n"]
+ok nothing
+put ["files/project/.cursor/hooks.json","{\"11\": \"\",\"model\" :  /* f\n g */\"opus\"}\n"]
+ok nothing
+removeAgent ["cursor","links",false]
+ok {"removed":{"hooks":{"action":"unchanged","restored":null},"keys":"unchanged"},"text":"{\"11\": \"\",\"model\" :  /* f\n g */\"opus\"}\n"}
+installUser ["cursor"]
+ok "updated"
+put ["files/home/.cursor/hooks.json","{ // d \"e\n\n\t\"model\": \"opus\" /* f\n g */,  \n\t\"hooks\": {\"Stop\":  // d \"e\n[\n\t\t\t{\n\t\t\t\t\"note\":\"echo // mine\",\n\t\t\t\t\"type\":  \"command\",\n\t\t\t\t\"timeout\": 54.0 // d \"e\n \n\t\t\t}\t,\n\t\t\t{\n\t\t\t\t\"powershell\"\n: \"ari hook cursor before-shell\" /* c, */ ,  \n\t\t\t\t\"type\": \"command\"\n\t\t\t}, \n\t\t\t{\n\t\t\t\t\"powershell\":   \" ari hook cursor stop\"\n,\n\t\t\t\t\"type\":  /* c, */ \"command\"/*}*/\n\t\t\t} \n\t\t] // d \"e\n, /* c, */ \"preToolUse\" // d \"e\n: \t[{\n\t\t\t\t\"hooks\"\t: \n[\n\t\t\t\t\t{\n\n\t\t\t\t\t\t\"command\"  : \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\" /* c, */ ,\n\t\t\t\t\t\t\"type\": \"command\"\n\t\t\t\t\t}\n,  \n\t\t\t\t\t{\n\n\t\t\t\t\t\t\"bash\"\n:   \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\n\t\t\t\t\t\t\"type\":  /* f\n g */\"command\"/*}*/\n\t\t\t\t\t}\n /* c, */ \n\t\t\t\t] \n\t\t\t},{\"hooks\": [ /* c, */ \n\t\t\t\t\t{ \n\t\t\t\t\t\t\"bash\":\n\"ari hook cursor\",/*}*/\n\t\t\t\t\t\t\"timeout\": 60.0\n\t\t\t\t\t}\n\t\t\t\t] },{\n\t\t\t\t\"matcher\": \n\"Bash\",\n\t\t\t\t\"hooks\": [\n\t\t\t\t\t{\n\t\t\t\t\t\t\"note\" // d \"e\n:\"ari hook cursor session-start\",\n\t\t\t\t\t\t\"type\": \"command\"\n,\n\t\t\t\t\t\t\"timeout\" :   17.0\n\t\t\t\t\t},\n\t\t\t\t\t{ // d \"e\n\n\t\t\t\t\t\t\"powershell\" : \"ari hook cursor\"/*}*/,\n\t\t\t\t\t\t\"type\": // d \"e\n\"command\"  /*}*/\n\t\t\t\t\t}\n\t\t\t\t]\n\t\t\t}]},\n\t\"version\": 0.0 /* c, */ \n}\n"]
+ok nothing
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{},"state":"readable"}
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-hooks.json private "{\"<dir>/files/home/.cursor/hooks.json\":{\"installed\":\"{\\n\\\"hooks\\\": {\\n  \\\"sessionStart\\\": [\\n    {\\n      \\\"command\\\": \\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start\\\",\\n      \\\"timeout\\\": 30\\n    }\\n  ]\\n},\\n\\\"model\\\": \\\"opus\\\",\\n\\\"b\\\": true,\\n  \\\"version\\\": 1\\n}\\n\",\"original\":\"{\\n\\\"hooks\\\": {},\\n\\\"model\\\": \\\"opus\\\",\\n\\\"b\\\": true\\n}\\n\"}}\n"
+files/home/.cursor open directory
+files/home/.cursor/hooks.json open "{ // d \"e\n\n\t\"model\": \"opus\" /* f\n g */,  \n\t\"hooks\": {\"Stop\":  // d \"e\n[\n\t\t\t{\n\t\t\t\t\"note\":\"echo // mine\",\n\t\t\t\t\"type\":  \"command\",\n\t\t\t\t\"timeout\": 54.0 // d \"e\n \n\t\t\t}\t,\n\t\t\t{\n\t\t\t\t\"powershell\"\n: \"ari hook cursor before-shell\" /* c, */ ,  \n\t\t\t\t\"type\": \"command\"\n\t\t\t}, \n\t\t\t{\n\t\t\t\t\"powershell\":   \" ari hook cursor stop\"\n,\n\t\t\t\t\"type\":  /* c, */ \"command\"/*}*/\n\t\t\t} \n\t\t] // d \"e\n, /* c, */ \"preToolUse\" // d \"e\n: \t[{\n\t\t\t\t\"hooks\"\t: \n[\n\t\t\t\t\t{\n\n\t\t\t\t\t\t\"command\"  : \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\" /* c, */ ,\n\t\t\t\t\t\t\"type\": \"command\"\n\t\t\t\t\t}\n,  \n\t\t\t\t\t{\n\n\t\t\t\t\t\t\"bash\"\n:   \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\n\t\t\t\t\t\t\"type\":  /* f\n g */\"command\"/*}*/\n\t\t\t\t\t}\n /* c, */ \n\t\t\t\t] \n\t\t\t},{\"hooks\": [ /* c, */ \n\t\t\t\t\t{ \n\t\t\t\t\t\t\"bash\":\n\"ari hook cursor\",/*}*/\n\t\t\t\t\t\t\"timeout\": 60.0\n\t\t\t\t\t}\n\t\t\t\t] },{\n\t\t\t\t\"matcher\": \n\"Bash\",\n\t\t\t\t\"hooks\": [\n\t\t\t\t\t{\n\t\t\t\t\t\t\"note\" // d \"e\n:\"ari hook cursor session-start\",\n\t\t\t\t\t\t\"type\": \"command\"\n,\n\t\t\t\t\t\t\"timeout\" :   17.0\n\t\t\t\t\t},\n\t\t\t\t\t{ // d \"e\n\n\t\t\t\t\t\t\"powershell\" : \"ari hook cursor\"/*}*/,\n\t\t\t\t\t\t\"type\": // d \"e\n\"command\"  /*}*/\n\t\t\t\t\t}\n\t\t\t\t]\n\t\t\t}]},\n\t\"version\": 0.0 /* c, */ \n}\n"
+files/project open directory
+files/project/.cursor open directory
+files/project/.cursor/hooks.json open "{\"11\": \"\",\"model\" :  /* f\n g */\"opus\"}\n"
+files/state open directory
+files/state/hooks.json private "{}\n"
+=== thrown-1
+put ["files/project/.claude/settings.json","{\"model\": \"opus\",\"hooks\": {\n                        \"sessionStart\": [\n                                    {\"hooks\": [{\n                                                                        \"command\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start'\",\n                                                                        \"timeout\":52\n                                                            },{\n                                                                        \"note\": \"ari hook claude session-start\"\n                                                            }]},\n                                    {\n                                                \"matcher\": \"Bash\",\n                                                \"hooks\": [{\n                                                                        \"command\":\"ARI_HOOK_SCOPE=user exec ari hook claude old\"\n                                                            },{\n                                                                        \"note\": \"ari hook claude\"\n                                                            }]\n                                    },\n                                    {\n                                                \"bash\": \"ari hooks claude stop\"\n                                    }\n                        ],\n                        \"Mine\": [\n                                    {\"hooks\": [\n                                                            {\n                                                                        \"powershell\": \" ari hook claude stop\",\n                                                                        \"timeout\": 29.0\n                                                            }\n                                                ],\"matcher\": \"Bash\"},\n                                    {\n                                                \"note\": \"ari hook other stop\",\n                                                \"timeout\": 66\n                                    },\n                                    {\"command\": \"ARI_HOOK_SCOPE=user exec ari hook claude old\",\"type\": \"command\"}\n                        ],\n                        \"preToolUse\":[\n                                    {\n                                                \"hooks\": [{\n                                                                        \"command\": \"ari hook claude gone-event\",\n                                                                        \"type\": \"command\"\n                                                            },{\n                                                                        \"command\":\"ARI_HOOK_SCOPE=user exec ari hook claude old\",\n                                                                        \"type\": \"command\",\n                                                                        \"timeout\":32\n                                                            }]\n                                    }\n                        ]\n            }}\n"]
+ok nothing
+put ["files/project/.claude/settings.json","{\n  \"model\": /* f\n g */\"opus\",\n  \"autoMemoryEnabled\": true,\n  \"hooks\": {\n    \"sessionStart\": [],\n    \"beforeShellExecution\":[{\n        \"hooks\": []\n      },{\"matcher\": \"Bash\",\"hooks\": [\n          {\"powershell\": \"./guard.sh\"}\n        ]},{\n        \"hooks\": [{\n            \"note\": \"ari hook other stop\",\n            \"type\"  : \"command\"\n          }]\n      }] /* c, */ ,\n    \"preToolUse\": [\n      {\n        \"matcher\": \"Bash\",\n        \"hooks\": [\n          {\n            \"command\": \t\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start\",\n            \"type\": \"command\",\n            \"timeout\": \t59\n          },\n          { \n            \"command\": \"ari hook claude session-start\",\t\n            \"type\":\"command\",\n            \"timeout\": 57\n          },\n          {\n            \"command\":\"\",\n            \"type\": \"command\",\n            \"timeout\":40.0\n          }\n        ]\n      }\n    ]\n  }\n}\n"]
+ok nothing
+removeUser ["claude","disk",true]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+edit ["files/home/.claude/settings.json","\"hooks\"","\"Hooks\""]
+ok nothing
+removeUser ["claude","canonical",false]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+uninstall ["claude"]
+ok {"action":"updated","agent":"claude","file":".claude/settings.json"}
+edit ["files/project/.codex/hooks.json","[","[ {\"command\":\"./x\"}, "]
+ok nothing
+removeUser ["codex","links",true]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+removeUser ["codex","canonical",false]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+removeUser ["codex","canonical",false]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+uninstall ["codex"]
+ok {"action":"unchanged","agent":"codex","file":".codex/hooks.json"}
+install ["claude"]
+ok {"action":"updated","agent":"claude","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".claude/settings.json","settings":[{"action":"skipped","key":"autoMemoryEnabled"}]}
+removeUser ["gemini","links",true]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+inspect ["user-hooks.json"]
+ok {"state":"absent"}
+uninstall ["gemini"]
+ok {"action":"unchanged","agent":"gemini","file":".gemini/settings.json"}
+pending ["gemini"]
+ok false
+install ["gemini"]
+ok {"action":"created","agent":"gemini","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".gemini/settings.json","settings":[]}
+put ["files/project/.gemini/settings.json","\"a\\\"b\\\\\""]
+ok nothing
+removeAgent ["gemini","disk",false]
+refused ".gemini/settings.json does not hold a JSON object" | "Fix .gemini/settings.json, then run the command again"
+edit ["files/project/.gemini/settings.json","false","true"]
+ok nothing
+edit ["files/project/.gemini/settings.json","autoMemoryEnabled","autoMemory"]
+ok nothing
+install ["gemini"]
+refused ".gemini/settings.json does not hold a JSON object" | "Fix .gemini/settings.json, then run the command again"
+edit ["files/project/.gemini/settings.json","[","[ {\"command\":\"./x\"}, "]
+ok nothing
+installUser ["gemini"]
+ok "created"
+removeAgent ["gemini","overlay",false]
+refused ".gemini/settings.json does not hold a JSON object" | "Fix .gemini/settings.json, then run the command again"
+installed ["gemini"]
+refused ".gemini/settings.json does not hold a JSON object" | "Fix .gemini/settings.json, then run the command again"
+install ["gemini"]
+refused ".gemini/settings.json does not hold a JSON object" | "Fix .gemini/settings.json, then run the command again"
+uninstall ["gemini"]
+refused ".gemini/settings.json does not hold a JSON object" | "Fix .gemini/settings.json, then run the command again"
+put ["files/project/.claude/settings.json","{\"hooks\":{},\"model\": \"opus\"}"]
+ok nothing
+removeUser ["claude","links",false]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+remove ["files/home/.claude/settings.json"]
+ok nothing
+plan ["claude"]
+ok {"added":{"autoMemoryEnabled":false},"hooks":"updated","next":"{\"hooks\":{\n  \"PreToolUse\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude before-edit\",\n          \"onFailure\": \"block\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Edit|Write|NotebookEdit\"\n    },\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude before-shell\",\n          \"onFailure\": \"block\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Bash|PowerShell|Monitor\"\n    }\n  ],\n  \"PostToolUse\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude after-tool\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n    }\n  ],\n  \"Stop\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude stop\",\n          \"timeout\": 120,\n          \"type\": \"command\"\n        }\n      ]\n    }\n  ],\n  \"PreCompact\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude pre-compact\",\n          \"timeout\": 120,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"manual|auto\"\n    }\n  ],\n  \"SessionStart\": [\n    {\n      \"hooks\": [\n        {\n          \"command\": \"ari hook claude session-start\",\n          \"timeout\": 30,\n          \"type\": \"command\"\n        }\n      ],\n      \"matcher\": \"startup|resume|clear|compact|fork\"\n    }\n  ]\n},\"model\": \"opus\",\n  \"autoMemoryEnabled\": false\n}","settings":[{"action":"updated","key":"autoMemoryEnabled"}]}
+put ["files/project/.claude/settings.json","﻿{\n    \"model\": \"opus\"\n}"]
+ok nothing
+install ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+installUser ["claude"]
+ok "created"
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{".claude/settings.json":{"installed":"{\n  \"model\": /* f\n g */\"opus\",\n  \"autoMemoryEnabled\": true,\n  \"hooks\": {\n    \"sessionStart\": [],\n    \"beforeShellExecution\":[{\n        \"hooks\": []\n      },{\"matcher\": \"Bash\",\"hooks\": [\n          {\"powershell\": \"./guard.sh\"}\n        ]},{\n        \"hooks\": [{\n            \"note\": \"ari hook other stop\",\n            \"type\"  : \"command\"\n          }]\n      }] /* c, */ ,\n    \"preToolUse\": [\n      {\n        \"matcher\": \"Bash\",\n        \"hooks\": [\n          {\n            \"command\": \t\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start\",\n            \"type\": \"command\",\n            \"timeout\": \t59\n          },\n          {\n            \"command\":\"\",\n            \"type\": \"command\",\n            \"timeout\":40.0\n          }\n        ]\n      }\n    ],\n    \"PreToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-edit\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude before-shell\",\n            \"onFailure\": \"block\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude after-tool\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\"\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude stop\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ]\n      }\n    ],\n    \"PreCompact\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude pre-compact\",\n            \"timeout\": 120,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"manual|auto\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }\n}\n","original":"{\n  \"model\": /* f\n g */\"opus\",\n  \"autoMemoryEnabled\": true,\n  \"hooks\": {\n    \"sessionStart\": [],\n    \"beforeShellExecution\":[{\n        \"hooks\": []\n      },{\"matcher\": \"Bash\",\"hooks\": [\n          {\"powershell\": \"./guard.sh\"}\n        ]},{\n        \"hooks\": [{\n            \"note\": \"ari hook other stop\",\n            \"type\"  : \"command\"\n          }]\n      }] /* c, */ ,\n    \"preToolUse\": [\n      {\n        \"matcher\": \"Bash\",\n        \"hooks\": [\n          {\n            \"command\": \t\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start\",\n            \"type\": \"command\",\n            \"timeout\": \t59\n          },\n          {\n            \"command\":\"\",\n            \"type\": \"command\",\n            \"timeout\":40.0\n          }\n        ]\n      }\n    ]\n  }\n}\n"},".gemini/settings.json":{"installed":"{\n  \"hooks\": {\n    \"BeforeTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-edit\",\n            \"name\": \"ari-before-edit\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace\"\n      },\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini before-shell\",\n            \"name\": \"ari-before-shell\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"run_shell_command\"\n      }\n    ],\n    \"AfterTool\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini after-tool\",\n            \"name\": \"ari-after-tool\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"write_file|replace|run_shell_command\"\n      }\n    ],\n    \"AfterAgent\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini stop\",\n            \"name\": \"ari-stop\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"PreCompress\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini pre-compact\",\n            \"name\": \"ari-pre-compact\",\n            \"timeout\": 120000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ],\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"ari hook gemini session-start\",\n            \"name\": \"ari-session-start\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ]\n  }\n}\n","original":null}},"state":"readable"}
+installUser ["claude"]
+ok "unchanged"
+plan ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+removeAgent ["claude","overlay",true]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+install ["claude"]
+refused ".claude/settings.json is not valid JSON (<reason>)" | "Fix .claude/settings.json, then run the command again"
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-hooks.json private "{\"<dir>/files/home/.gemini/settings.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook gemini session-start\\\",\\n            \\\"name\\\": \\\"ari-user-session-start\\\",\\n            \\\"timeout\\\": 30000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"*\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null},\"<dir>/files/home/.claude/settings.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null}}\n"
+files/home/.claude open directory
+files/home/.claude/settings.json open "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start\",\n            \"timeout\": 30,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"startup|resume|clear|compact|fork\"\n      }\n    ]\n  }\n}\n"
+files/home/.gemini open directory
+files/home/.gemini/settings.json open "{\n  \"hooks\": {\n    \"SessionStart\": [\n      {\n        \"hooks\": [\n          {\n            \"command\": \"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook gemini session-start\",\n            \"name\": \"ari-user-session-start\",\n            \"timeout\": 30000,\n            \"type\": \"command\"\n          }\n        ],\n        \"matcher\": \"*\"\n      }\n    ]\n  }\n}\n"
+files/project open directory
+files/project/.claude open directory
+files/project/.claude/settings.json open "﻿{\n    \"model\": \"opus\"\n}"
+files/project/.gemini open directory
+files/project/.gemini/settings.json open "\"a\\\"b\\\\\""
+files/state open directory
+files/state/hooks.json private "{\".claude/settings.json\":{\"installed\":\"{\\n  \\\"model\\\": /* f\\n g */\\\"opus\\\",\\n  \\\"autoMemoryEnabled\\\": true,\\n  \\\"hooks\\\": {\\n    \\\"sessionStart\\\": [],\\n    \\\"beforeShellExecution\\\":[{\\n        \\\"hooks\\\": []\\n      },{\\\"matcher\\\": \\\"Bash\\\",\\\"hooks\\\": [\\n          {\\\"powershell\\\": \\\"./guard.sh\\\"}\\n        ]},{\\n        \\\"hooks\\\": [{\\n            \\\"note\\\": \\\"ari hook other stop\\\",\\n            \\\"type\\\"  : \\\"command\\\"\\n          }]\\n      }] /* c, */ ,\\n    \\\"preToolUse\\\": [\\n      {\\n        \\\"matcher\\\": \\\"Bash\\\",\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\t\\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start\\\",\\n            \\\"type\\\": \\\"command\\\",\\n            \\\"timeout\\\": \\t59\\n          },\\n          {\\n            \\\"command\\\":\\\"\\\",\\n            \\\"type\\\": \\\"command\\\",\\n            \\\"timeout\\\":40.0\\n          }\\n        ]\\n      }\\n    ],\\n    \\\"PreToolUse\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude before-edit\\\",\\n            \\\"onFailure\\\": \\\"block\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Edit|Write|NotebookEdit\\\"\\n      },\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude before-shell\\\",\\n            \\\"onFailure\\\": \\\"block\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Bash|PowerShell|Monitor\\\"\\n      }\\n    ],\\n    \\\"PostToolUse\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude after-tool\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"Edit|Write|NotebookEdit|Bash|PowerShell|Monitor\\\"\\n      }\\n    ],\\n    \\\"Stop\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude stop\\\",\\n            \\\"timeout\\\": 120,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ]\\n      }\\n    ],\\n    \\\"PreCompact\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude pre-compact\\\",\\n            \\\"timeout\\\": 120,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"manual|auto\\\"\\n      }\\n    ],\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook claude session-start\\\",\\n            \\\"timeout\\\": 30,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"startup|resume|clear|compact|fork\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":\"{\\n  \\\"model\\\": /* f\\n g */\\\"opus\\\",\\n  \\\"autoMemoryEnabled\\\": true,\\n  \\\"hooks\\\": {\\n    \\\"sessionStart\\\": [],\\n    \\\"beforeShellExecution\\\":[{\\n        \\\"hooks\\\": []\\n      },{\\\"matcher\\\": \\\"Bash\\\",\\\"hooks\\\": [\\n          {\\\"powershell\\\": \\\"./guard.sh\\\"}\\n        ]},{\\n        \\\"hooks\\\": [{\\n            \\\"note\\\": \\\"ari hook other stop\\\",\\n            \\\"type\\\"  : \\\"command\\\"\\n          }]\\n      }] /* c, */ ,\\n    \\\"preToolUse\\\": [\\n      {\\n        \\\"matcher\\\": \\\"Bash\\\",\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\t\\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook claude session-start\\\",\\n            \\\"type\\\": \\\"command\\\",\\n            \\\"timeout\\\": \\t59\\n          },\\n          {\\n            \\\"command\\\":\\\"\\\",\\n            \\\"type\\\": \\\"command\\\",\\n            \\\"timeout\\\":40.0\\n          }\\n        ]\\n      }\\n    ]\\n  }\\n}\\n\"},\".gemini/settings.json\":{\"installed\":\"{\\n  \\\"hooks\\\": {\\n    \\\"BeforeTool\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook gemini before-edit\\\",\\n            \\\"name\\\": \\\"ari-before-edit\\\",\\n            \\\"timeout\\\": 30000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"write_file|replace\\\"\\n      },\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook gemini before-shell\\\",\\n            \\\"name\\\": \\\"ari-before-shell\\\",\\n            \\\"timeout\\\": 30000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"run_shell_command\\\"\\n      }\\n    ],\\n    \\\"AfterTool\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook gemini after-tool\\\",\\n            \\\"name\\\": \\\"ari-after-tool\\\",\\n            \\\"timeout\\\": 30000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"write_file|replace|run_shell_command\\\"\\n      }\\n    ],\\n    \\\"AfterAgent\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook gemini stop\\\",\\n            \\\"name\\\": \\\"ari-stop\\\",\\n            \\\"timeout\\\": 120000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"*\\\"\\n      }\\n    ],\\n    \\\"PreCompress\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook gemini pre-compact\\\",\\n            \\\"name\\\": \\\"ari-pre-compact\\\",\\n            \\\"timeout\\\": 120000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"*\\\"\\n      }\\n    ],\\n    \\\"SessionStart\\\": [\\n      {\\n        \\\"hooks\\\": [\\n          {\\n            \\\"command\\\": \\\"ari hook gemini session-start\\\",\\n            \\\"name\\\": \\\"ari-session-start\\\",\\n            \\\"timeout\\\": 30000,\\n            \\\"type\\\": \\\"command\\\"\\n          }\\n        ],\\n        \\\"matcher\\\": \\\"*\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null}}\n"
+=== thrown-2
+put ["files/home/.copilot/hooks/ari.json","{\n\t\"model\": \"opus\",\n\t\"hooks\": {\n\t\t\"beforeShellExecution\": [\n\t\t\t{\"matcher\": \"Bash\",\"hooks\": [\n\t\t\t\t\t{\n\t\t\t\t\t\t\"command\":\"ari hook copilot\"\n\t\t\t\t\t},\n\t\t\t\t\t{\"command\": \"\",\"timeout\": 39},\n\t\t\t\t\t{\n\t\t\t\t\t\t\"note\": \"\"\n\t\t\t\t\t}\n\t\t\t\t]},\n\t\t\t{\n\t\t\t\t\"powershell\": \"ari hook copilot gone-event\",\n\t\t\t\t\"type\": \"command\",\n\t\t\t\t\"timeout\":47\n\t\t\t}\n\t\t],\n\t\t\"__proto__\": [{\n\t\t\t\t\"hooks\": [],\n\t\t\t\t\"matcher\": \"Bash\"\n\t\t\t},{\"bash\": \"ari hook copilot session-start\",\"timeout\": 65}],\n\t\t\"SessionStart\": [{\n\t\t\t\t\"hooks\":[\n\t\t\t\t\t{\n\t\t\t\t\t\t\"note\": \"ari hook copilot session-start\",\n\t\t\t\t\t\t\"timeout\": 7.0\n\t\t\t\t\t},\n\t\t\t\t\t{\n\t\t\t\t\t\t\"powershell\": \"ari hook copilot gone-event\",\n\t\t\t\t\t\t\"type\":\"command\"\n\t\t\t\t\t},\n\t\t\t\t\t{\n\t\t\t\t\t\t\"command\": \"ari hook copilot stop\"\n\t\t\t\t\t}\n\t\t\t\t]\n\t\t\t},{\n\t\t\t\t\"bash\": \"echo // mine\",\n\t\t\t\t\"type\": \"command\"\n\t\t\t},{\n\t\t\t\t\"powershell\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook copilot session-start'\",\n\t\t\t\t\"type\": \"command\",\n\t\t\t\t\"timeout\": 85\n\t\t\t}]\n\t},\n\t\"a b\":{}\n}\n"]
+ok nothing
+install ["copilot"]
+ok {"action":"created","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+put ["files/home/.copilot/hooks/ari.json","{\n\"hooks\": {\n\"11\": \"\",\n\"Stop\": [{\n\"hooks\":[\n{\n\"command\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook copilot session-start'\"\n},\n{\n\"bash\": \"ari hooks copilot stop\",\n\"type\": \"command\"\n}\n]\n}],\n\"sessionStart\": []\n},\n\"model\": \"opus\"\t\n}"]
+ok nothing
+removeUser ["copilot","disk",true]
+ok {"removed":{"action":"unchanged","restored":null},"text":"{\n\"hooks\": {\n\"11\": \"\",\n\"Stop\": [{\n\"hooks\":[\n{\n\"command\": \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook copilot session-start'\"\n},\n{\n\"bash\": \"ari hooks copilot stop\",\n\"type\": \"command\"\n}\n]\n}],\n\"sessionStart\": []\n},\n\"model\": \"opus\"\t\n}"}
+plan ["copilot"]
+ok {"added":{},"hooks":"unchanged","next":"{\n  \"version\": 1,\n  \"hooks\": {\n    \"preToolUse\": [\n      {\n        \"bash\": \"ari hook copilot before-shell\",\n        \"matcher\": \"bash|powershell\",\n        \"powershell\": \"ari hook copilot before-shell\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ],\n    \"agentStop\": [\n      {\n        \"bash\": \"ari hook copilot stop\",\n        \"powershell\": \"ari hook copilot stop\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"bash\": \"ari hook copilot pre-compact\",\n        \"powershell\": \"ari hook copilot pre-compact\",\n        \"timeoutSec\": 120,\n        \"type\": \"command\"\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"bash\": \"ari hook copilot session-start\",\n        \"powershell\": \"ari hook copilot session-start\",\n        \"timeoutSec\": 30,\n        \"type\": \"command\"\n      }\n    ]\n  }\n}\n","settings":[]}
+install ["copilot"]
+ok {"action":"unchanged","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+uninstall ["copilot"]
+ok {"action":"removed","agent":"copilot","file":".github/hooks/ari.json"}
+installUser ["copilot"]
+refused "<dir>/files/home/.copilot/hooks/ari.json has a hooks.11 that is not a list" | "Fix <dir>/files/home/.copilot/hooks/ari.json"
+put ["files/project/.github/hooks/ari.json","{\r\n    \"model\": \"opus\",\r\n    \"hooks\": {},\r\n    \"/*\"  : 1\r\n}"]
+ok nothing
+put ["files/home/.copilot/hooks/ari.json","{ /* c, */ \"hooks\": {\n\t\t\"sessionStart\":[{\n\t\t\t\t\"command\":\"ARI_HOOK_SCOPE=user exec ari hook copilot old\"\n\t\t\t},{\n\t\t\t\t\"hooks\" : [],\n\t\t\t\t\"matcher\":\"Bash\"\n\t\t\t},{\"hooks\" // d \"e\n:[],\"matcher\": \"Bash\"}],\n\t\t\"SessionStart\": []\n\t},\"model\": \"opus\",\"version\": 1.0}"]
+ok nothing
+install ["copilot"]
+ok {"action":"updated","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+install ["copilot"]
+ok {"action":"unchanged","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+install ["copilot"]
+ok {"action":"unchanged","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+removeAgent ["copilot","canonical",true]
+ok {"removed":{"hooks":{"action":"updated","restored":"original"},"keys":"unchanged"},"text":"{\r\n    \"model\": \"opus\",\r\n    \"hooks\": {},\r\n    \"/*\"  : 1\r\n}"}
+edit ["files/home/.copilot/hooks/ari.json","before-shell","before-shell "]
+ok nothing
+removeUser ["copilot","canonical",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ /* c, */ \"hooks\": {\n\t\t\"sessionStart\":[{\n\t\t\t\t\"hooks\" : [],\n\t\t\t\t\"matcher\":\"Bash\"\n\t\t\t},{\"hooks\" // d \"e\n:[],\"matcher\": \"Bash\"}],\n\t\t\"SessionStart\": []\n\t},\"model\": \"opus\",\"version\": 1.0}"}
+edit ["files/home/.codex/hooks.json","\"timeout\"","\"timeOut\""]
+ok nothing
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{},"state":"readable"}
+put ["files/project/.codex/hooks.json","{ // d \"e\n\n    \"0\" /* f\n g */: \t-1.5,\n    \"model\"\t:  /* f\n g */\"opus\",\n    \"hooks\": {\t}\t\n}"]
+ok nothing
+put ["files/project/.codex/hooks.json","{\n  \"hooks\": {},\n  \"model\": [\n    1,\n    2\n  ],\n  \"autoMemoryEnabled\": true\n}"]
+ok nothing
+install ["codex"]
+ok {"action":"updated","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+edit ["files/home/.codex/hooks.json","\n","\r\n"]
+ok nothing
+remove ["files/project/.codex/hooks.json"]
+ok nothing
+installUser ["codex"]
+ok "created"
+install ["codex"]
+ok {"action":"created","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+removeAgent ["codex","canonical",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+put ["files/home/.codex/hooks.json","{\r\n\t\"model\": \"opus\",\r\n\t\"b\": [],\r\n\t\"hooks\": {\r\n\t\t\"a\":1\r\n\t}\r\n}"]
+ok nothing
+installed ["codex"]
+ok true
+removeUser ["codex","overlay",true]
+ok {"removed":{"action":"unchanged","restored":null},"text":"{\r\n\t\"model\": \"opus\",\r\n\t\"b\": [],\r\n\t\"hooks\": {\r\n\t\t\"a\":1\r\n\t}\r\n}"}
+install ["codex"]
+ok {"action":"unchanged","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+install ["codex"]
+ok {"action":"unchanged","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+removeUser ["codex","links",false]
+ok {"removed":{"action":"unchanged","restored":null},"text":"{\r\n\t\"model\": \"opus\",\r\n\t\"b\": [],\r\n\t\"hooks\": {\r\n\t\t\"a\":1\r\n\t}\r\n}"}
+put ["files/home/.codex/hooks.json","\"é\""]
+ok nothing
+installUser ["codex"]
+refused "<dir>/files/home/.codex/hooks.json does not hold a JSON object" | "Fix <dir>/files/home/.codex/hooks.json, then run the command again"
+install ["codex"]
+ok {"action":"unchanged","agent":"codex","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".codex/hooks.json","settings":[]}
+put ["files/project/.codex/hooks.json","{\"model\":\"opus\",\"hooks\": {},\"version\": 0}"]
+ok nothing
+uninstall ["codex"]
+ok {"action":"unchanged","agent":"codex","file":".codex/hooks.json"}
+install ["gemini"]
+ok {"action":"created","agent":"gemini","events":["before-edit","before-shell","after-tool","stop","pre-compact","session-start"],"file":".gemini/settings.json","settings":[]}
+uninstall ["gemini"]
+ok {"action":"removed","agent":"gemini","file":".gemini/settings.json"}
+removeUser ["gemini","overlay",true]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-hooks.json private "{}\n"
+files/home/.codex open directory
+files/home/.codex/hooks.json open "\"é\""
+files/home/.copilot open directory
+files/home/.copilot/hooks open directory
+files/home/.copilot/hooks/ari.json open "{ /* c, */ \"hooks\": {\n\t\t\"sessionStart\":[{\n\t\t\t\t\"command\":\"ARI_HOOK_SCOPE=user exec ari hook copilot old\"\n\t\t\t},{\n\t\t\t\t\"hooks\" : [],\n\t\t\t\t\"matcher\":\"Bash\"\n\t\t\t},{\"hooks\" // d \"e\n:[],\"matcher\": \"Bash\"}],\n\t\t\"SessionStart\": []\n\t},\"model\": \"opus\",\"version\": 1.0}"
+files/project open directory
+files/project/.codex open directory
+files/project/.codex/hooks.json open "{\"model\":\"opus\",\"hooks\": {},\"version\": 0}"
+files/project/.gemini open directory
+files/project/.github open directory
+files/project/.github/hooks open directory
+files/project/.github/hooks/ari.json open "{\r\n    \"model\": \"opus\",\r\n    \"hooks\": {\r\n        \"preToolUse\": [\r\n            {\r\n                \"bash\": \"ari hook copilot before-shell\",\r\n                \"matcher\": \"bash|powershell\",\r\n                \"powershell\": \"ari hook copilot before-shell\",\r\n                \"timeoutSec\": 30,\r\n                \"type\": \"command\"\r\n            }\r\n        ],\r\n        \"agentStop\": [\r\n            {\r\n                \"bash\": \"ari hook copilot stop\",\r\n                \"powershell\": \"ari hook copilot stop\",\r\n                \"timeoutSec\": 120,\r\n                \"type\": \"command\"\r\n            }\r\n        ],\r\n        \"preCompact\": [\r\n            {\r\n                \"bash\": \"ari hook copilot pre-compact\",\r\n                \"powershell\": \"ari hook copilot pre-compact\",\r\n                \"timeoutSec\": 120,\r\n                \"type\": \"command\"\r\n            }\r\n        ],\r\n        \"sessionStart\": [\r\n            {\r\n                \"bash\": \"ari hook copilot session-start\",\r\n                \"powershell\": \"ari hook copilot session-start\",\r\n                \"timeoutSec\": 30,\r\n                \"type\": \"command\"\r\n            }\r\n        ]\r\n    },\r\n    \"/*\"  : 1,\r\n    \"version\": 1\r\n}"
+files/state open directory
+files/state/hooks.json private "{}\n"
+=== thrown-3
+put ["files/project/.github/hooks/ari.json","{ \n  \"hooks\": {\"7\" /* c, */ :  // d \"e\n[ \n      {\n        \"command\" /* c, */ :\n\"\", /* c, */ \n        \"type\":  /* f\n g */\"command\",\n\n        \"timeout\"\t: /*}*/47.0\t\n      } // d \"e\n\n    ],\"Mine\"  : [{\"hooks\": [{\n\"command\"/*}*/: \t\" ari hook copilot stop\" /* c, */ }, // d \"e\n{ /* f\n g */\n            \"note\": \"ari hooks copilot stop\"  ,\n            \"type\": \"command\"\n          }]},{\"bash\": \"ari hook other stop\",\n\"type\": \"command\"} // d \"e\n]},\n  \"model\"/*}*/:\"opus\",\n  \"autoMemoryEnabled\": false\n,\n  \"version\": 0 // d \"e\n\n}"]
+ok nothing
+installUser ["copilot"]
+ok "created"
+edit ["files/project/.github/hooks/ari.json","session-start","session-stop"]
+ok nothing
+userState ["copilot"]
+ok true
+install ["copilot"]
+ok {"action":"updated","agent":"copilot","events":["before-shell","stop","pre-compact","session-start"],"file":".github/hooks/ari.json","settings":[]}
+userState ["copilot"]
+ok true
+uninstall ["copilot"]
+ok {"action":"updated","agent":"copilot","file":".github/hooks/ari.json"}
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{},"state":"readable"}
+put ["files/project/.github/hooks/ari.json","{\n\"model\": \"opus\"  ,\n\"version\": 1\n}\n"]
+ok nothing
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{},"state":"readable"}
+remove ["files/project/.github/hooks/ari.json"]
+ok nothing
+edit ["files/project/.github/hooks/ari.json","autoMemoryEnabled","autoMemory"]
+ok nothing
+remove ["files/home/.copilot/hooks/ari.json"]
+ok nothing
+removeUser ["copilot","links",false]
+ok {"removed":{"action":"unchanged","restored":null},"text":null}
+pending ["cursor"]
+ok false
+plan ["cursor"]
+ok {"added":{},"hooks":"created","next":"{\n  \"version\": 1,\n  \"hooks\": {\n    \"beforeShellExecution\": [\n      {\n        \"command\": \"ari hook cursor before-shell\",\n        \"failClosed\": true,\n        \"timeout\": 30\n      }\n    ],\n    \"afterFileEdit\": [\n      {\n        \"command\": \"ari hook cursor after-tool\",\n        \"timeout\": 30\n      }\n    ],\n    \"stop\": [\n      {\n        \"command\": \"ari hook cursor stop\",\n        \"timeout\": 120\n      }\n    ],\n    \"preCompact\": [\n      {\n        \"command\": \"ari hook cursor pre-compact\",\n        \"timeout\": 120\n      }\n    ],\n    \"sessionStart\": [\n      {\n        \"command\": \"ari hook cursor session-start\",\n        \"timeout\": 30\n      }\n    ]\n  }\n}\n","settings":[]}
+edit ["files/project/.cursor/hooks.json","autoMemoryEnabled","autoMemory"]
+ok nothing
+put ["files/home/.cursor/hooks.json","{\n\n    \"model\": \"opus\",\n    \"version\"/*}*/:2.0,\n    \"hooks\": {\"sessionStart\": [\n            {\n                \"hooks\": []\n            },\n            {\n                \"hooks\": [{\n                        \"command\": \"ari hook cursor session-start\",\n                        \"timeout\": 0 \n                    },{\n                        \"command\": \"ARI_HOOK_SCOPE=user exec ari hook cursor old\",\n                        \"type\": \"command\",\n                        \"timeout\": 75.0\n                    },{\n                        \"bash\":   \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\n                        \"type\":\"command\"\n                    }]\n            },\n            {\"command\": \"ARI_HOOK_SCOPE=user exec ari hook cursor old\"}\n        ]}\n}\n"]
+ok nothing
+edit ["files/home/.cursor/hooks.json","{","{ // mine\n"]
+ok nothing
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{},"state":"readable"}
+install ["cursor"]
+ok {"action":"created","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+remove ["files/project/.cursor/hooks.json"]
+ok nothing
+uninstall ["cursor"]
+ok {"action":"unchanged","agent":"cursor","file":".cursor/hooks.json"}
+installed ["cursor"]
+ok false
+edit ["files/project/.cursor/hooks.json","autoMemoryEnabled","autoMemory"]
+ok nothing
+removeUser ["cursor","overlay",false]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ // mine\n\n\n    \"model\": \"opus\",\n    \"version\"/*}*/:2.0,\n    \"hooks\": {\"sessionStart\": [\n            {\n                \"hooks\": []\n            },\n            {\n                \"hooks\": [{\n                        \"command\": \"ari hook cursor session-start\",\n                        \"timeout\": 0 \n                    },{\n                        \"command\": \"ARI_HOOK_SCOPE=user exec ari hook cursor old\",\n                        \"type\": \"command\",\n                        \"timeout\": 75.0\n                    },{\n                        \"bash\":   \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\n                        \"type\":\"command\"\n                    }]\n            }\n        ]}\n}\n"}
+edit ["files/project/.cursor/hooks.json","\"type\"","\"type\" /* t */ "]
+ok nothing
+removeUser ["cursor","canonical",true]
+ok {"removed":{"action":"updated","restored":"entries"},"text":"{ // mine\n\n\n    \"model\": \"opus\",\n    \"version\"/*}*/:2.0,\n    \"hooks\": {\"sessionStart\": [\n            {\n                \"hooks\": []\n            },\n            {\n                \"hooks\": [{\n                        \"command\": \"ari hook cursor session-start\",\n                        \"timeout\": 0 \n                    },{\n                        \"command\": \"ARI_HOOK_SCOPE=user exec ari hook cursor old\",\n                        \"type\": \"command\",\n                        \"timeout\": 75.0\n                    },{\n                        \"bash\":   \"sh -c 'command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook cursor session-start'\",\n                        \"type\":\"command\"\n                    }]\n            }\n        ]}\n}\n"}
+inspect ["hooks.json"]
+ok {"path":"<dir>/files/state/hooks.json","receipts":{},"state":"readable"}
+install ["cursor"]
+ok {"action":"created","agent":"cursor","events":["before-shell","after-tool","stop","pre-compact","session-start"],"file":".cursor/hooks.json","settings":[]}
+pending ["cursor"]
+ok false
+put ["files/home/.cursor/hooks.json","{\r\n    \"model\": \"opus\",\r\n    \"hooks\": {\"7\": [],\"PreToolUse\": [],\"Stop\": [\r\n            {\r\n                \"hooks\": [\r\n                    {\r\n                        \"bash\": \"ari hook cursor gone-event\",\r\n                        \"type\": \"command\"\r\n                    }\r\n                ]\r\n            }\r\n        ]}\r\n}"]
+ok nothing
+removeAgent ["cursor","disk",false]
+ok {"removed":{"hooks":{"action":"removed","restored":null},"keys":"unchanged"},"text":null}
+edit ["files/home/.cursor/hooks.json","}",""]
+ok nothing
+removeAgent ["cursor","disk",false]
+ok {"removed":{"hooks":{"action":"unchanged","restored":null},"keys":"unchanged"},"text":null}
+edit ["files/home/.cursor/hooks.json","{","{ // mine\n"]
+ok nothing
+removeUser ["cursor","overlay",true]
+refused "<dir>/files/home/.cursor/hooks.json is not valid JSON (<reason>)" | "Fix <dir>/files/home/.cursor/hooks.json, then run the command again"
+edit ["files/project/.cursor/hooks.json","{","{\"mine\": 1.0,"]
+ok nothing
+edit ["files/home/.cursor/hooks.json","\n","\r\n"]
+ok nothing
+remove ["files/project/.gemini/settings.json"]
+ok nothing
+files/home open directory
+files/home/.ari open directory
+files/home/.ari/receipts open directory
+files/home/.ari/receipts/user-hooks.json private "{\"<dir>/files/home/.copilot/hooks/ari.json\":{\"installed\":\"{\\n  \\\"version\\\": 1,\\n  \\\"hooks\\\": {\\n    \\\"sessionStart\\\": [\\n      {\\n        \\\"bash\\\": \\\"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook copilot session-start\\\",\\n        \\\"timeoutSec\\\": 30,\\n        \\\"type\\\": \\\"command\\\"\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null}}\n"
+files/home/.copilot open directory
+files/home/.copilot/hooks open directory
+files/home/.cursor open directory
+files/home/.cursor/hooks.json open "{ // mine\r\n\r\n    \"model\": \"opus\",\r\n    \"hooks\": {\"7\": [],\"PreToolUse\": [],\"Stop\": [\r\n            {\r\n                \"hooks\": [\r\n                    {\r\n                        \"bash\": \"ari hook cursor gone-event\",\r\n                        \"type\": \"command\"\r\n                    \r\n                ]\r\n            }\r\n        ]}\r\n}"
+files/project open directory
+files/project/.cursor open directory
+files/project/.github open directory
+files/project/.github/hooks open directory
+files/state open directory
+files/state/hooks.json private "{\".cursor/hooks.json\":{\"installed\":\"{\\n  \\\"version\\\": 1,\\n  \\\"hooks\\\": {\\n    \\\"beforeShellExecution\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor before-shell\\\",\\n        \\\"failClosed\\\": true,\\n        \\\"timeout\\\": 30\\n      }\\n    ],\\n    \\\"afterFileEdit\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor after-tool\\\",\\n        \\\"timeout\\\": 30\\n      }\\n    ],\\n    \\\"stop\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor stop\\\",\\n        \\\"timeout\\\": 120\\n      }\\n    ],\\n    \\\"preCompact\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor pre-compact\\\",\\n        \\\"timeout\\\": 120\\n      }\\n    ],\\n    \\\"sessionStart\\\": [\\n      {\\n        \\\"command\\\": \\\"ari hook cursor session-start\\\",\\n        \\\"timeout\\\": 30\\n      }\\n    ]\\n  }\\n}\\n\",\"original\":null}}\n"

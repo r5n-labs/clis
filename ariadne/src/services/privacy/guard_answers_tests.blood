@@ -1,0 +1,176 @@
+namespace ariadne
+
+priv const LOCAL_PLACE: str = ".git/ari/local"
+priv const LAST_GIT_SETTING: str = "<core.checkStat=default>"
+
+/// The pairs `[text, place]` of `v`.
+priv fn committables_of(v: std.json.Value) -> Vec<Committable> {
+    let out: Vec<Committable> = []
+    for pair in items_of(v) {
+        let words = texts_of(pair)
+        out.push(Committable { text: words[0].clone(), place: words[1].clone() })
+    }
+    out
+}
+
+/// The text at `at`, or nothing for `null`.
+priv fn given_text(args: [std.json.Value], at: u64) -> Option<str> {
+    if at < args.len && args[at] is .Str { value } { .Some(value.clone()) } else { .None }
+}
+
+priv fn entries_list(entries: [KnowledgeEntry]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for entry in entries { out.push(entry_json(entry)) }
+    js_list(out)
+}
+
+priv fn committed_json(committed: CommittedTexts) -> std.json.Value {
+    js_object([("paths", texts_json(committed.paths)), ("texts", texts_json(committed.texts))])
+}
+
+priv fn tier_json(tier: LocalTier) -> std.json.Value {
+    let sources: Vec<std.json.Value> = []
+    for source in tier.sources { sources.push(js_object([("id", clikit.str_json(source.id)), ("text", clikit.str_json(source.text))])) }
+    js_object([("committed", committed_json(tier.committed)), ("entries", entries_list(tier.entries)), ("sources", js_list(sources))])
+}
+
+/// What Blood gives for the step `name` of the query `guard` in the project `root`; `.None` when
+/// TypeScript returns nothing.
+priv fn guard_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Guard, Store } fails { clikit.Fault } {
+    let local = join_path(root, LOCAL_PLACE)
+    let (a, b) = (text_at(args, 0), text_at(args, 1))
+    match name {
+        "link" => std.sys.Fs.symlink(a, join_path(root, b)) catch { e => fail file_fault("symlink '$a' ->", join_path(root, b), e) },
+        "put" => {
+            make_dirs(dir_name(join_path(root, a)), DIRECTORY_MODE)?
+            write_in_place(join_path(root, a), b) catch { e => fail file_fault("open", a, e) }
+        },
+        "remove" => std.sys.Fs.remove_tree(join_path(root, a)) ?? (),
+        "requireCommittable" => require_committable(root, committables_of(args[0]), given_text(args, 1))?,
+        "requireLocalBudget" => require_local_budget(list_local_knowledge(local)?, texts_of(args[0]), args[1].as_u64() ?? 0)?,
+        "rewriteLocalEntry" => rewrite_local_entry(local, named_entry(a, b)?)?,
+        "sh" => {
+            build_fixture(root, a) catch { e => fail plain_fault("The step failed: $a") }
+            std.sys.Fs.remove(join_path(dir_name(root), "git.log")) ?? ()
+        },
+        "writeLocalEntry" => write_local_entry(local, named_entry(a, b)?)?,
+        _ => return .Some(guard_answer(root, local, name, args)?),
+    }
+    .None
+}
+
+priv fn named_entry(id: str, text: str) -> KnowledgeEntry fails { clikit.Fault } {
+    let entry = parse_entry("x", text)?
+    entry.id = id.clone()
+    entry
+}
+
+/// The steps that give something.
+priv fn guard_answer(root: str, local: str, name: str, args: [std.json.Value]) -> std.json.Value needs { Guard } fails { clikit.Fault } {
+    let (a, b) = (text_at(args, 0), text_at(args, 1))
+    match name {
+        "activeTextBytes" => count_json(active_text_bytes(list_local_knowledge(local)?)),
+        "changedAriFileProblems" => {
+            let found = changed_ari_file_problems(root, a, texts_of(args[1]), texts_of(args[2]))?
+            js_object([("local", count_json(found.local)), ("private", count_json(found.personal)), ("problems", texts_json(found.problems))])
+        },
+        "committableFileMessages" => texts_json(committable_file_messages(a, b, read_local_tier(root, .None)?)?),
+        "committableMessages" => texts_json(committable_messages(committables_of(args[0]), read_local_tier(root, .None)?)?),
+        "committedRedaction" => {
+            let redaction = committed_redaction(root, given_text(args, 0))?
+            let out: Vec<str> = []
+            for text in texts_of(args[1]) { out.push(redact_committed(redaction, text)?) }
+            texts_json(out)
+        },
+        "committedTexts" => committed_json(committed_texts(root, a)?),
+        "entryTexts" => {
+            let out: Vec<std.json.Value> = []
+            for given in entry_texts(a, texts_of(args[1]), text_at(args, 2), text_at(args, 3)) { out.push(texts_json([given.text.clone(), given.place.clone()])) }
+            js_list(out)
+        },
+        "exemptionRevision" => clikit.str_json(exemption_revision(root)?),
+        "fileCopyMessages" => texts_json(file_copy_messages(a, b, read_local_tier(root, .None)?)),
+        "keptCopyMessages" => {
+            let sources: Vec<LocalSource> = []
+            for kept in committables_of(args[1]) { sources.push(LocalSource { id: kept.text.clone(), text: kept.place.clone() }) }
+            texts_json(kept_copy_messages(committables_of(args[0]), kept_index(sources, read_local_tier(root, .None)?)?))
+        },
+        "listLocalKnowledge" => entries_list(list_local_knowledge(local)?),
+        "localCopyMessages" => texts_json(local_copy_messages(committables_of(args[0]), read_local_tier(root, .None)?)),
+        "localDirectory" => clikit.str_json(local_directory(root)?),
+        "localFixHint" => clikit.str_json(local_fix_hint(a)),
+        "localIdFor" => {
+            let taken = texts_of(args[1])
+            let (first, second) = (local_id_for(a, mut taken), local_id_for(a, mut taken))
+            js_list([clikit.str_json(first), clikit.str_json(second), count_json(unique_texts(taken).len())])
+        },
+        "localIds" => texts_json(local_ids(local)?),
+        "localPath" => clikit.str_json(local_path(local, a)),
+        "localTierWith" => tier_json(local_tier_with(local, committed_texts(root, HEAD_REVISION)?, args[0].as_bool() ?? false)?),
+        "privateDataProblems" => texts_json(private_data_problems(privacy_patterns(), committables_of(args[0]))?),
+        "readLocalEntry" => if read_local_entry(local, a)? is .Some(entry) { entry_json(entry) } else { .Null },
+        "readLocalKnowledgeLeniently" => {
+            let reading = read_local_leniently(local)?
+            let unreadable: Vec<std.json.Value> = []
+            for u in reading.unreadable { unreadable.push(js_object([("id", clikit.str_json(u.id)), ("path", clikit.str_json(u.path)), ("problem", clikit.str_json(u.problem)), ("text", clikit.str_json(u.text))])) }
+            js_object([("entries", entries_list(reading.entries)), ("unreadable", js_list(unreadable))])
+        },
+        "readLocalTier" => tier_json(read_local_tier(root, given_text(args, 0))?),
+        "withCommittable" => {
+            let path = text_at(args, 2)
+            let guard = entry_guard(root, committables_of(args[0]), given_text(args, 1))?
+            with_guard(guard) { => write_in_place(join_path(root, path), "written") catch { e => fail file_fault("open", path, e) } }?
+            clikit.str_json(path)
+        },
+        "withLocks" => count_json(with_import_lock(local) { => with_local_lock(local) { => names_in(join_path(local, LOCK_DIRECTORY))?.len() }? }?),
+        "withheldText" => {
+            let found = withheld_text(a, read_local_tier(root, .None)?)?
+            js_object([("text", clikit.str_json(found.text)), ("withheld", texts_json(found.withheld))])
+        },
+        _ => fail plain_fault("No step $name"),
+    }
+}
+
+/// The lines of the query `guard` for `steps`: each step, what Blood gives, what it writes to standard
+/// error and the git commands that it runs; then the files of the local entries.
+priv fn guard_lines(root: str, steps: [std.json.Value]) -> Vec<str> needs { Guard, Store } fails { clikit.Fault, std.sys.IoError, std.json.Bad } {
+    let log = join_path(dir_name(root), "git.log")
+    let lines: Vec<str> = []
+    for step in steps {
+        let words = items_of(parse_js(sample(compact_json(step)))?)
+        lines.push(compact_json(step))
+        provide { std.sys.Stdio.Capture } {
+            let answer = guard_line(try guard_act(root, words[0].as_str() ?? "", words[1..].to_vec()))
+            for said in clikit.captured(0).err.split("\n") { if !said.is_empty() { lines.push("stderr ${js_string("$said\n")}") } }
+            lines.push(answer)
+        }
+        for command in (std.sys.Fs.read_text(log) ?? "").split("\n") {
+            if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) { lines.push("git${halves.after}") }
+        }
+        std.sys.Fs.remove(log) ?? ()
+    }
+    if exists_at(join_path(root, LOCAL_PLACE)) { lines.append_move(files_under(root, LOCAL_PLACE)?) }
+    lines
+}
+
+priv fn guard_line(outcome: Result<Option<std.json.Value>, clikit.Fault>) -> str {
+    match outcome {
+        .Ok(value) => if value is .Some(v) { "ok ${js_trimmed_end(stable_line(v))}" } else { "ok nothing" },
+        .Err(f) => "refused ${f.tag} ${js_string(f.message)} | ${js_string(f.hint)}",
+    }
+}
+
+/// Runs `steps` in a new repository for each version, and compares everything that `guard_lines` gives.
+/// `kept` says whether the answers belong to the recording.
+priv fn assert_same_guard(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Guard, Store } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let home = std.path.join(dir, title)
+    let mine = std.path.join(home, "blood")
+    std.sys.Fs.make_dir_all(home)?
+    provide { std.sys.Env.Fixed(logged_git(home)?) } {
+        for root in [std.path.join(home, "typescript"), mine.clone()] { build_fixture(root, "git init -q; git commit -q --allow-empty -m first; git tag base")? }
+        std.sys.Fs.remove(std.path.join(home, "git.log"))?
+        let given = given_json(home, js_list(steps.to_vec()))?
+        let expected = if kept { answer(mut r, title, home, "guard", [given])? } else { reference_text(r, home, "guard", [given])? }
+        assert_same(title, expected, std.text.join(guard_lines(mine, steps)?, "\n").replace(mine, "<root>"))
+    }
+}

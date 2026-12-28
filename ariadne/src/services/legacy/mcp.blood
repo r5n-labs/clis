@@ -1,0 +1,99 @@
+namespace ariadne
+
+@derive(Copy, std.Eq, std.Show)
+priv enum LegacyFormat { Json, Toml }
+
+/// `LegacyMcpTarget`: where ari 0.7 told an agent of its MCP server, which exists no more.
+@derive(std.Eq, std.Show)
+priv struct LegacyMcpTarget {
+    agent: HookAgent
+    label: str
+    format: LegacyFormat
+    /// The file in a project.
+    project: str
+    /// The file in the home of a user, when there was one.
+    user: Option<str>
+}
+
+/// The receipts of ari 0.7 for these files.
+priv const MCP_RECEIPTS: str = "mcp.json"
+priv const CLAUDE_USER_MCP_REMOVAL: str = "claude mcp remove --scope user ari"
+priv const MCP_SERVER_NAME: str = "ari"
+priv const MCP_SERVER_COMMAND: str = "ari"
+priv const MCP_SERVER_ARGS: [str; 2] = ["mcp", "serve"]
+priv const MCP_SERVERS_KEY: str = "mcpServers"
+
+/// `LEGACY_MCP_TARGETS`.
+priv fn legacy_mcp_targets() -> Vec<LegacyMcpTarget> {
+    [
+        LegacyMcpTarget { agent: .Claude, label: "Claude Code", format: .Json, project: ".mcp.json", user: .None },
+        LegacyMcpTarget { agent: .Codex, label: "Codex CLI", format: .Toml, project: ".codex/config.toml", user: .Some(".codex/config.toml") },
+        LegacyMcpTarget { agent: .Gemini, label: "Gemini CLI", format: .Json, project: ".gemini/settings.json", user: .Some(".gemini/settings.json") },
+        LegacyMcpTarget { agent: .Cursor, label: "Cursor", format: .Json, project: ".cursor/mcp.json", user: .Some(".cursor/mcp.json") },
+    ]
+}
+
+/// `legacyMcpTarget`: `.None` for an agent that ari 0.7 did not know.
+priv fn legacy_mcp_target(agent: HookAgent) -> Option<LegacyMcpTarget> {
+    for target in legacy_mcp_targets() { if target.agent == agent { return .Some(target.clone()) } }
+    .None
+}
+
+/// The file of `target` in `scope`.
+priv fn legacy_mcp_path(target: LegacyMcpTarget, scope: InstallScope) -> Option<str> {
+    if scope == .User { target.user.clone() } else { .Some(target.project.clone()) }
+}
+
+/// `legacyMcpFile`: a file with the server of ari 0.7, which ari can only take away.
+priv struct LegacyMcpFile {
+    at: ManagedPlace
+    format: LegacyFormat
+}
+
+impl RemovableFile for LegacyMcpFile {
+    fn place(target: Self) -> ManagedPlace { target.at.clone() }
+    fn is_managed(target: Self, text: Option<str>) -> bool fails { clikit.Fault } {
+        if target.format == .Toml { return has_toml_block(text) }
+        let .Some(given) = text else { return false }
+        is_ari_server(member_value(json_members(mcp_servers(target.at.file, parse_json_object(target.at.file, given)?)?), MCP_SERVER_NAME))
+    }
+    fn without_ari(target: Self, text: str) -> Option<str> fails { clikit.Fault } {
+        if target.format == .Toml { return without_toml_block(target.at.file, text)? }
+        let settings = parse_json_object(target.at.file, text)?
+        let others = json_members(mcp_servers(target.at.file, settings)?).filter({ entry => entry.0 != MCP_SERVER_NAME })
+        let rest = json_members(settings).filter({ entry => entry.0 != MCP_SERVERS_KEY })
+        if !others.is_empty() { rest.push((MCP_SERVERS_KEY.clone(), js_object(others))) }
+        .Some(json_object_text(.Some(text.clone()), js_object(rest))?)
+    }
+}
+
+/// `legacyMcpFile`.
+priv fn legacy_mcp_file(target: LegacyMcpTarget, scope: ScopeBase) -> Option<LegacyMcpFile> {
+    let .Some(file) = legacy_mcp_path(target, scope.scope) else { return .None }
+    .Some(LegacyMcpFile { at: ManagedPlace { base: scope.base.clone(), file, receipts: scope.receipts.clone(), store: MCP_RECEIPTS.clone() }, format: target.format })
+}
+
+/// `holdsAriServer`: whether `settings` start the server of ari 0.7.
+priv fn holds_ari_server(settings: std.json.Value) -> bool {
+    let .Some(servers) = member_of(settings, MCP_SERVERS_KEY) else { return false }
+    is_ari_server(member_value(json_members(servers), MCP_SERVER_NAME))
+}
+
+/// `isAriServer`: whether `value` runs `ari mcp serve`, with whatever options.
+priv fn is_ari_server(value: Option<std.json.Value>) -> bool {
+    let .Some(server) = value else { return false }
+    let command = member_value(json_members(server), "command")
+    if !(command is .Some(name) && name == .Str(MCP_SERVER_COMMAND.clone())) { return false }
+    let args = list_items(member_value(json_members(server), "args") ?? .Null) ?? []
+    if args.len() < MCP_SERVER_ARGS.len { return false }
+    for i in 0..MCP_SERVER_ARGS.len { if args[i] != .Str(MCP_SERVER_ARGS[i].clone()) { return false } }
+    true
+}
+
+/// `serversOf`: the servers in the settings of `file`.
+priv fn mcp_servers(file: str, settings: std.json.Value) -> std.json.Value fails { clikit.Fault } {
+    let servers = member_value(json_members(settings), MCP_SERVERS_KEY) ?? .Null
+    if servers is .Null { return js_object([]) }
+    if !servers.is_object() { fail exit_fault("$file has a \"$MCP_SERVERS_KEY\" value that is not an object", "Fix $file") }
+    servers
+}

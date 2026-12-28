@@ -1,0 +1,196 @@
+namespace ariadne
+
+pub const LEDGER_VERSION: u64 = 1
+
+@derive(Copy, std.Eq, std.Show)
+priv enum LedgerKind {
+    /// The sleep pass archived entries.
+    Pass,
+    /// A proposal or a note changed entries.
+    Apply,
+}
+
+priv const LEDGER_KINDS: [(str, LedgerKind); 2] = [("pass", .Pass), ("apply", .Apply)]
+/// The kind of an entry that takes another one back.
+priv const UNDO_KIND: str = "undo"
+
+/// Why an entry was archived.
+@derive(Copy, std.Eq, std.Show)
+priv enum RetireReason {
+    Duplicate,
+    Decay,
+    Budget,
+    Merge,
+    Proposal,
+}
+
+priv const RETIRE_REASONS: [(str, RetireReason); 5] = [("duplicate", .Duplicate), ("decay", .Decay), ("budget", .Budget), ("merge", .Merge), ("proposal", .Proposal)]
+
+@derive(Copy, std.Eq, std.Show)
+priv enum CreationOrigin {
+    Merge,
+    Promotion,
+}
+
+priv const CREATION_ORIGINS: [(str, CreationOrigin); 2] = [("merge", .Merge), ("promotion", .Promotion)]
+
+/// The bytes of a file. They are written as text when they are UTF-8, and in base64 when not.
+@derive(std.Eq, std.Show)
+priv struct FileSnapshot {
+    bytes: Vec<u8>
+    /// The hash of the bytes, as it was written down with them.
+    sha256: str
+}
+
+/// An entry that was archived: its file before, and the hash of the file after.
+@derive(std.Eq, std.Show)
+priv struct LedgerArchived {
+    id: str
+    reason: RetireReason
+    superseded_by: Option<str>
+    original: FileSnapshot
+    sha256: str
+}
+
+/// An entry that was written, from the entries `replaces` or from the notes `notes` of `task`.
+@derive(std.Eq, std.Show)
+priv struct LedgerCreated {
+    id: str
+    kind: KnowledgeKind
+    origin: CreationOrigin
+    replaces: Vec<str> = []
+    task: Option<str> = .None
+    notes: Vec<u64> = []
+    sha256: str
+}
+
+@derive(std.Eq, std.Show)
+priv struct PrunedJournal {
+    task: str
+    events: u64
+}
+
+@derive(std.Eq, std.Show)
+priv struct PromotedNotes {
+    task: str
+    notes: Vec<u64>
+}
+
+/// What one command changes in the knowledge.
+@derive(std.Eq, std.Show)
+priv struct LedgerWork {
+    kind: LedgerKind
+    forced: bool = false
+    reason: Option<str> = .None
+    /// The hash of the proposal, none for a note that supersedes an entry.
+    proposal: Option<str> = .None
+    pruned: Vec<PrunedJournal> = []
+    archived: Vec<LedgerArchived> = []
+    created: Vec<LedgerCreated> = []
+    promoted: Vec<PromotedNotes> = []
+}
+
+/// An entry of the sleep ledger, `<state>/sleep/<id>.json`, for a change of the knowledge.
+@derive(std.Eq, std.Show)
+priv struct LedgerEntry {
+    id: str
+    at: str
+    work: LedgerWork
+}
+
+/// An entry of the knowledge, and the hash of its file.
+@derive(std.Eq, std.Show)
+priv struct LedgerFile {
+    id: str
+    sha256: str
+}
+
+/// What an undo changes in the knowledge.
+@derive(std.Eq, std.Show)
+priv struct LedgerUndo {
+    /// The id of the ledger entry that it takes back.
+    undoes: str
+    restored: Vec<LedgerFile> = []
+    removed: Vec<LedgerFile> = []
+    unpromoted: Vec<PromotedNotes> = []
+}
+
+/// What one file of the sleep ledger holds.
+@derive(std.Eq, std.Show)
+priv enum LedgerRecord {
+    Work(LedgerEntry),
+    Undo { id: str, at: str, undo: LedgerUndo },
+}
+
+priv fn ledger_record_id(record: LedgerRecord) -> str {
+    match record {
+        .Work(entry) => entry.id.clone(),
+        .Undo { id, .. } => id.clone(),
+    }
+}
+
+/// `snapshotOf`: `bytes` as they go into a ledger.
+priv fn snapshot_of(move bytes: Vec<u8>) -> FileSnapshot {
+    let sha256 = sha256_hex(bytes)
+    FileSnapshot { bytes, sha256 }
+}
+
+priv fn snapshot_json(snapshot: FileSnapshot) -> std.json.Value {
+    let text = try std.text.from_utf8(snapshot.bytes)
+    let (content, encoding) = if text is .Ok(own) { (own.clone(), "utf8") } else { (std.enc.base64_str(snapshot.bytes, .Standard), "base64") }
+    js_object([("content", clikit.str_json(content)), ("encoding", clikit.str_json(encoding)), ("sha256", clikit.str_json(snapshot.sha256))])
+}
+
+priv fn ledger_files_json(files: [LedgerFile]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for file in files { out.push(js_object([("id", clikit.str_json(file.id)), ("sha256", clikit.str_json(file.sha256))])) }
+    js_list(out)
+}
+
+priv fn promoted_json(promoted: [PromotedNotes]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for one in promoted { out.push(js_object([("notes", counts_list(one.notes)), ("task", clikit.str_json(one.task))])) }
+    js_list(out)
+}
+
+priv fn pruned_json(pruned: [PrunedJournal]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for one in pruned { out.push(js_object([("events", count_json(one.events)), ("task", clikit.str_json(one.task))])) }
+    js_list(out)
+}
+
+priv fn ledger_undo_json(id: str, at: str, undo: LedgerUndo) -> std.json.Value {
+    js_object([
+        ("at", clikit.str_json(at)), ("id", clikit.str_json(id)), ("kind", clikit.str_json(UNDO_KIND)), ("removed", ledger_files_json(undo.removed)), ("restored", ledger_files_json(undo.restored)),
+        ("undoes", clikit.str_json(undo.undoes)), ("unpromoted", promoted_json(undo.unpromoted)), ("version", count_json(LEDGER_VERSION)),
+    ])
+}
+
+priv fn counts_list(counts: [u64]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for n in counts { out.push(count_json(n)) }
+    js_list(out)
+}
+
+priv fn ledger_entry_json(entry: LedgerEntry) -> std.json.Value {
+    let work = entry.work
+    let archived: Vec<std.json.Value> = []
+    for one in work.archived {
+        archived.push(js_object([
+            ("id", clikit.str_json(one.id)), ("original", snapshot_json(one.original)), ("reason", clikit.str_json(name_of(RETIRE_REASONS, one.reason))),
+            ("sha256", clikit.str_json(one.sha256)), ("supersededBy", clikit.opt_json(one.superseded_by)),
+        ]))
+    }
+    let created: Vec<std.json.Value> = []
+    for one in work.created {
+        created.push(js_object([
+            ("id", clikit.str_json(one.id)), ("kind", clikit.str_json(name_of(KNOWLEDGE_KINDS, one.kind))), ("notes", counts_list(one.notes)), ("origin", clikit.str_json(name_of(CREATION_ORIGINS, one.origin))),
+            ("replaces", texts_json(one.replaces)), ("sha256", clikit.str_json(one.sha256)), ("task", clikit.opt_json(one.task)),
+        ]))
+    }
+    let proposal: std.json.Value = if work.proposal is .Some(hash) { js_object([("sha256", clikit.str_json(hash))]) } else { .Null }
+    js_object([
+        ("archived", js_list(archived)), ("at", clikit.str_json(entry.at)), ("created", js_list(created)), ("forced", std.json.Value.Bool(work.forced)), ("id", clikit.str_json(entry.id)),
+        ("kind", clikit.str_json(name_of(LEDGER_KINDS, work.kind))), ("promoted", promoted_json(work.promoted)), ("proposal", move proposal), ("pruned", pruned_json(work.pruned)), ("reason", clikit.opt_json(work.reason)), ("version", count_json(LEDGER_VERSION)),
+    ])
+}

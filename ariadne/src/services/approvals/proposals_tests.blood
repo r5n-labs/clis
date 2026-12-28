@@ -1,0 +1,253 @@
+namespace ariadne
+
+priv const RECORDED_PROPOSALS: u64 = 400
+priv const LIVE_PROPOSALS: u64 = 20_000
+priv const RECORDED_VIEWS: u64 = 200
+priv const LIVE_VIEWS: u64 = 20_000
+priv const ANSWER_PROPOSAL: str = r#"{"answer":"Plain text","author":"agent","basis":{"historyLength":2,"lastEventAt":"2026-12-22T10:00:00.000Z"},"kind":"answer","proposedAt":"2026-12-22T11:00:00.000Z","task":"add-the-thing","v":1,"worktree":"/work/main"}"#
+priv const CONTRACT_PROPOSAL: str = r#"{"author":"run","basis":{"historyLength":0,"lastEventAt":null},"kind":"contract","onto":"main","proposedAt":"2026-12-22T11:00:00.000Z","reason":"The loader needs a second file","task":"add-the-thing","v":1,"worktree":"/work/side"}"#
+/// What approvals-proposals.test.ts makes of the two: whether of the answer, the member and its value, none for a
+/// member that goes.
+priv const CHANGED_PROPOSALS: [(bool, str, str); 34] = [
+    (false, "onto", ""), (true, "extra", "1"), (true, "v", "2"), (true, "v", "1.0"), (true, "v", "\"1\""), (true, "v", ""), (true, "kind", "\"stage\""), (true, "author", "\"person\""),
+    (true, "task", "\"Not_An_Id\""), (true, "answer", ""), (true, "answer", "\"\""), (true, "answer", "\" \\n\""), (true, "answer", "\" Kept as it is \""), (true, "answer", "null"),
+    (true, "reason", "\"Why\""), (true, "reason", "null"), (true, "onto", "\"main\""), (false, "reason", ""), (false, "answer", "\"A\""), (false, "answer", "null"), (false, "onto", "\"\""),
+    (false, "onto", "null"), (true, "basis", "{\"historyLength\":1.5,\"lastEventAt\":null}"), (true, "basis", "{\"historyLength\":-1,\"lastEventAt\":null}"),
+    (true, "basis", "{\"extra\":1,\"historyLength\":2,\"lastEventAt\":null}"), (true, "basis", "{\"historyLength\":2}"), (true, "basis", "{\"lastEventAt\":null}"), (true, "basis", "null"),
+    (true, "basis", "[]"), (true, "worktree", ""), (true, "worktree", "7"), (true, "proposedAt", ""), (true, "proposedAt", "null"), (true, "task", ""),
+]
+priv const PROPOSAL_VALUES: [str; 20] = [
+    "null", "0", "1", "2", "1.0", "-1", "1.5", "1e2", "\"\"", "\" \"", "\"agent\"", "\"run\"", "\"answer\"", "\"contract\"", "\"stage\"", "\"add-the-thing\"", "\"2026-12-22T10:00:00.000Z\"", "{}", "[]", "true",
+]
+priv const PROPOSAL_NAMES: [str; 14] = ["v", "task", "kind", "worktree", "author", "answer", "reason", "onto", "basis", "proposedAt", "historyLength", "lastEventAt", "extra", "__proto__"]
+priv const PROPOSAL_TIMES: [str; 3] = ["2026-12-22T10:00:00.000Z", "2026-12-22T11:00:00.000Z", "2026-12-22T10:00:00.000Z"]
+/// Two of them have eight letters only as capitals, or as small ones.
+priv const CHOSEN_WORDS: [str; 7] = ["7K2M9QXA", "7k2m9qxa", "7K2M9QXſ", "7K2M9Qß", "7K2M9QXß", "", "7K2M9QX"]
+priv const CODE_PIECES: [str; 24] = [
+    "0", "7", "K", "k", "m", "Q", "X", "a", "z", "9", "I", "l", "O", "u", "ſ", "ß", "ı", "é", "Ａ", "🦊", " ", "-", ",", "7K2M9QXA",
+]
+
+/// The files of proposals of two tasks, and everything in their place that is none.
+priv const FILED_STORY: str = r#"
+["proposals"]
+["withdrawProposals","fix-it"]
+["begun","Fix it","fix-it",{}]
+["at","2026-01-05T10:01:00.000Z"]
+["blockTask","fix-it","Which cache?",false]
+["sh","rm -r .git/ari/locks"]
+["settleProposal","fix-it","answer"]
+["withdrawProposals","fix-it"]
+["writeProposal",{"author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:01:00.000Z"},"proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","answer":"Still true","kind":"answer"}]
+["writeProposal",{"author":"agent","basis":{"historyLength":4,"lastEventAt":"2026-01-05T10:00:00.000Z"},"proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","kind":"contract","reason":"The same length"}]
+["proposals"]
+["settleProposal","fix-it","answer"]
+["settleProposal","fix-it","contract"]
+["resolveTask","fix-it","The one on disk",false]
+["proposals"]
+["settleProposal","fix-it","answer"]
+["blockTask","fix-it","Which cache now?",false]
+["writeProposal",{"author":"agent","basis":{"historyLength":2,"lastEventAt":"2026-01-05T10:01:00.000Z"},"proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","answer":"The \"shared\" one\nand no other é","kind":"answer"}]
+["proposals"]
+["settleProposal","fix-it","answer"]
+["settleProposal","fix-it","contract"]
+["writeProposal",{"author":"run","basis":{"historyLength":1,"lastEventAt":"2026-01-05T10:01:00.000Z"},"proposedAt":"2026-01-05T10:02:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","kind":"contract","reason":"Wider","onto":"main"}]
+["writeProposal",{"author":"agent","basis":{"historyLength":2,"lastEventAt":null},"proposedAt":"2026-01-05T10:03:00.000Z","task":"another","v":1,"worktree":"/work/side","kind":"contract","reason":"Wider"}]
+["writeProposal",{"author":"agent","basis":{"historyLength":2,"lastEventAt":null},"proposedAt":"2026-01-05T10:03:00.000Z","task":"another","v":1,"worktree":"/work/side","answer":"No","kind":"answer"}]
+["proposals"]
+["sh","git worktree add -q -b side \"$PWD.d/other\" 2>/dev/null"]
+["in","other"]
+["proposals"]
+["withdrawProposals","another"]
+["in",null]
+["withdrawProposals","another"]
+["settleProposal","fix-it","contract"]
+["proposals"]
+["sh","chmod 755 .git/ari/proposals"]
+["writeProposal",{"author":"agent","basis":{"historyLength":7,"lastEventAt":null},"proposedAt":"2026-01-05T10:04:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","answer":"Another one","kind":"answer"}]
+["put",".git/ari/proposals/fix.answer.json","{"]
+["put",".git/ari/proposals/fix-a.answer.json","{\"v\":2}"]
+["put",".git/ari/proposals/fix.contract.txt","no proposal"]
+["put",".git/ari/proposals/.json",""]
+["sh","cd .git/ari/proposals; cp fix-it.answer.json fix-it.contract.json; cp fix-it.answer.json other.answer.json; cp fix-it.answer.json fix-it.answer; ln -s fix-it.answer.json linked.answer.json; mkdir folder.answer.json"]
+["proposals"]
+["sh","mv .git/ari/proposals .git/elsewhere; ln -s ../elsewhere .git/ari/proposals"]
+["sh","cd .git/ari/proposals; echo 1 >🦊.json; echo 1 >Ａ.json; echo 1 >B.json; echo 1 >a.json"]
+["proposals"]
+["sh","cd .git/ari/proposals; rm 🦊.json Ａ.json B.json a.json"]
+["sh","cd .git/ari/proposals; rm other.answer.json; size=$(wc -c <fix-it.answer.json); { cat fix-it.answer.json; printf '%*s' $((65536 - size)) ''; } >wide; mv wide fix-it.answer.json"]
+["proposals"]
+["sh","printf ' ' >>.git/ari/proposals/fix-it.answer.json"]
+["proposals"]
+["settleProposal","fix-it","answer"]
+["sh","printf '{' >.git/ari/proposals/fix-it.answer.json; rm .git/ari/proposals; mv .git/elsewhere .git/ari/proposals"]
+["sh","cd .git/ari/proposals; rm fix-it.contract.json; ln -s nowhere fix-it.contract.json"]
+["withdrawProposals","fix-it"]
+["sh","cd .git/ari/proposals; rm fix-it.contract.json; mkdir fix-it.contract.json"]
+["settleProposal","fix-it","contract"]
+["withdrawProposals","fix-it"]
+["withdrawProposals","../fix-it"]
+["withdrawProposals",""]
+["sh","rm -r .git/ari/proposals; echo file >.git/ari/proposals"]
+["proposals"]
+["withdrawProposals","fix-it"]
+["settleProposal","fix-it","answer"]
+["writeProposal",{"author":"agent","basis":{"historyLength":7,"lastEventAt":null},"proposedAt":"2026-01-05T10:04:00.000Z","task":"fix-it","v":1,"worktree":"/work/main","answer":"Another one","kind":"answer"}]
+"#
+
+/// A record whose history has an event at each of `times`.
+priv fn record_at_times(times: [str]) -> TaskRecord {
+    let out = new_record("add-the-thing", FIRST_TIME)
+    out.history = []
+    for at in times { out.history.push(HistoryEvent { at: at.clone(), type_: .Started }) }
+    out
+}
+
+/// What the query `decision-proposals` writes for one file and the times of a history.
+priv fn told_proposal(text: str, times: [str]) -> str fails { std.json.Bad } {
+    let record = record_at_times(times)
+    let value = parse_js(text)?
+    match (try parse_decision_proposal(value)) {
+        .Err(e) => outcome_line(.Err(e.clone())),
+        .Ok(proposal) => {
+            let basis = proposal_basis(record)
+            let shown = js_object([("historyLength", count_json(basis.history_length)), ("lastEventAt", clikit.opt_json(basis.last_event_at))])
+            let all = js_list([parse_js(serialise_proposal(proposal))?, shown, .Bool(is_stale_proposal(proposal, record))])
+            outcome_line(.Ok(parse_js(stable_line(all))?))
+        },
+    }
+}
+
+/// Compares what both versions make of `texts`, each with a history of up to three events.
+priv fn asked_proposals(mut g: std.rand.Rng, texts: [str]) -> (Vec<std.json.Value>, Vec<str>) fails { std.json.Bad } {
+    let (asked, told_ones): (Vec<std.json.Value>, Vec<str>) = ([], [])
+    for text in texts {
+        let times: Vec<str> = []
+        for _ in 0..g.below(4) { times.push(PROPOSAL_TIMES[g.below(PROPOSAL_TIMES.len)].clone()) }
+        asked.push(js_object([("text", clikit.str_json(text)), ("times", texts_json(times))]))
+        told_ones.push(told_proposal(text, times)?)
+    }
+    (asked, told_ones)
+}
+
+/// One of the two proposals with up to three changes.
+priv fn thrown_proposals(mut g: std.rand.Rng, count: u64) -> Vec<str> fails { std.json.Bad } {
+    let out: Vec<str> = []
+    for _ in 0..count {
+        let value = parse_js(if g.below(2) == 0 { ANSWER_PROPOSAL } else { CONTRACT_PROPOSAL })?
+        for _ in 0..g.below(4) { value = with_change(mut g, value, PROPOSAL_VALUES, PROPOSAL_NAMES)? }
+        out.push(compact_json(value))
+    }
+    out
+}
+
+/// The same number in other words, and numbers that are none of a proposal.
+priv const WRITTEN_NUMBERS: [(str, str); 6] = [
+    (r#""v":1"#, r#""v":1.0"#), (r#""v":1"#, r#""v":10e-1"#), (r#""v":1"#, r#""v":1.5"#), (r#""historyLength":2"#, r#""historyLength":2.0"#),
+    (r#""historyLength":2"#, r#""historyLength":0.2e1"#), (r#""historyLength":2"#, r#""historyLength":-0"#),
+]
+
+priv fn chosen_proposals() -> Vec<str> fails { std.json.Bad } {
+    let out: Vec<str> = [ANSWER_PROPOSAL.clone(), CONTRACT_PROPOSAL.clone(), "[$ANSWER_PROPOSAL]", "null", "\"text\""]
+    for (answer, member, value) in CHANGED_PROPOSALS {
+        let given: Option<std.json.Value> = if value.is_empty() { .None } else { .Some(parse_js(value)?) }
+        out.push(compact_json(altered(parse_js(if answer { ANSWER_PROPOSAL } else { CONTRACT_PROPOSAL })?, member, given)))
+    }
+    for (number, written) in WRITTEN_NUMBERS { out.push(ANSWER_PROPOSAL.replace(number, written)) }
+    out
+}
+
+@timeout(ms: 900000)
+test "approvals-proposals: a file of a proposal is read, refused and compared with the task as in TypeScript" {
+    provide { std.sys.Host, std.os.Libc } {
+        let r = recording("approvals-proposals")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-proposals")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let g = std.rand.seeded(211)
+        let chosen = chosen_proposals()?
+        let (asked, own) = asked_proposals(mut g, chosen)?
+        assert_same_lines("chosen", chosen, answer(mut r, "chosen", dir, "decision-proposals", [given_json(dir, js_list(asked))?])?, own)
+        let made = thrown_proposals(mut g, RECORDED_PROPOSALS)?
+        let (more, told_ones) = asked_proposals(mut g, made)?
+        assert_same_digests(mut r, "made", "decision-proposals", dir, js_list(more), made, told_ones)?
+        if is_live(r) {
+            let live = std.rand.seeded(212)
+            let many = thrown_proposals(mut live, live_rounds(LIVE_PROPOSALS))?
+            let (all, answers) = asked_proposals(mut live, many)?
+            assert_same_lines("live", many, reference_text(r, dir, "decision-proposals", [given_json(dir, js_list(all))?])?, answers)
+        }
+
+        let views: Vec<str> = [r#"{"kind":"answer","task":"add-the-thing","v":1}"#, r#"{"v":1,"task":"add-the-thing","kind":"answer"}"#, r#"{"kind":"answer","task":"add-the-other-thing","v":1}"#]
+        for seed in ["a", "b"] { views.push("{\"kind\":\"answer\",\"task\":\"add-the-thing\",\"v\":1,\"frozen\":{\"contract\":\"$seed\"}}") }
+        for _ in 0..RECORDED_VIEWS { views.push(thrown_json(mut g, 3)) }
+        assert_same_lines("codes", views, answer(mut r, "codes", dir, "decision-codes", [given_json(dir, texts_json(views))?])?, item_codes(views)?)
+        if is_live(r) {
+            let live = std.rand.seeded(213)
+            let many: Vec<str> = []
+            for _ in 0..live_rounds(LIVE_VIEWS) { many.push(thrown_json(mut live, 3)) }
+            assert_same_lines("live codes", many, reference_text(r, dir, "decision-codes", [given_json(dir, texts_json(many))?])?, item_codes(many)?)
+        }
+
+        let (lists, lines): (Vec<std.json.Value>, Vec<str>) = ([], [])
+        for i in 0..RECORDED_VIEWS {
+            let words: Vec<str> = if i == 0 { CHOSEN_WORDS.to_vec() } else { [] }
+            for _ in 0..1 + g.below(4) { words.push(thrown_code_word(mut g)) }
+            lists.push(texts_json(words))
+            let row: Vec<std.json.Value> = [clikit.str_json(accept_codes_command(words))]
+            for word in words { row.push(clikit.opt_json(read_item_code(word))) }
+            lines.push(compact_json(js_list(row)))
+        }
+        assert_same("given", answer(mut r, "given", dir, "given-codes", [given_json(dir, js_list(lists))?])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}
+
+priv fn item_codes(views: [str]) -> Vec<str> fails { std.json.Bad } {
+    let out: Vec<str> = []
+    for view in views { out.push(item_code(parse_js(view)?)) }
+    out
+}
+
+/// Mostly eight of the pieces, so that most words have the length of a code.
+priv fn thrown_code_word(mut g: std.rand.Rng) -> str {
+    if g.below(4) == 0 { return thrown(mut g, CODE_PIECES, 9) }
+    let out = ""
+    let good = g.below(2) == 0
+    for _ in 0..CODE_LENGTH { out.push(CODE_PIECES[g.below(if good { 10 } else { 22 })]) }
+    out
+}
+
+@timeout(ms: 600000)
+test "approvals-proposals: files of proposals are written, skipped, withdrawn and settled as in TypeScript" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let r = recording("approvals-filed")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-filed")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        assert_same_tasks(mut r, "filed", real_path(t.path())?, task_steps_of(FILED_STORY)?, .Kept)?
+        close_recording(r)?
+    }
+}
+
+/// TypeScript dies at the signal. A warning in its place would let the next decision of a batch go on.
+test "approvals-proposals: a signal while a proposal is settled is a signal, and no warning" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-settled")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            let record = record_at_times(PROPOSAL_TIMES[..1])
+            let proposal = parse_decision_proposal(parse_js(ANSWER_PROPOSAL)?)?
+            let path = write_proposal(root, proposal)?
+            let lock = common_git_path(root, PROPOSALS_LOCK)?
+            put(lock, lock_owner()?)?
+            let ended = provide { Interrupts.AtLocks(.None) } { try settle_proposal(root, record, .Answer) }
+            assert ended is .Err(f) && is_interruption(f)
+            assert exists_at(path)
+            std.sys.Fs.remove(lock)?
+            assert settle_proposal(root, record, .Answer)?.is_none() && !exists_at(path)
+        }
+    }
+}

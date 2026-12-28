@@ -1,0 +1,253 @@
+namespace ariadne
+
+/// From this length on a value without a digit counts as a secret, in UTF-16 units.
+priv const LONG_VALUE_UNITS: u64 = 12
+priv const LONG_BEARER_BYTES: u64 = 20
+priv const MIN_STATED_UNITS: u64 = 8
+priv const MAX_VERSION_DIGITS: u64 = 3
+/// What stands before the numbers that belong to a password as well.
+priv const PASSWORD_KEYWORDS: [str; 4] = ["password", "passwd", "pwd", "passphrase"]
+priv const YOUR_PLACEHOLDER: str = "your"
+priv const PLACEHOLDER_WORDS: [str; 14] = [
+    "changeme", "redacted", "example", "null", "none", "true", "false", "string", "number", "undefined", "password",
+    "pass", "secret", "token",
+]
+priv const PUBLIC_DEFAULTS: [str; 2] = ["postgres", "minioadmin"]
+priv const REFERENCE_PREFIXES: [str; 5] = ["process.env", "env.", "secrets.", "vars.", "os.environ"]
+priv const PATH_PREFIXES: [str; 4] = ["/", "~/", "./", "../"]
+priv const ALGORITHMS: [str; 56] = [
+    "aes128", "aes192", "aes256", "argon2", "argon2d", "argon2i", "argon2id", "base32", "base58", "base64", "base64url",
+    "bcrypt", "blake2b", "blake2s", "blake3", "chacha20", "crc32", "ed25519", "ed448", "es256", "es256k", "es384",
+    "es512", "hs256", "hs384", "hs512", "md5", "p256", "p384", "p521", "pbkdf2", "poly1305", "ps256", "ps384", "ps512",
+    "rs256", "rs384", "rs512", "rsa2048", "rsa3072", "rsa4096", "scrypt", "secp256k1", "secp256r1", "sha1", "sha224",
+    "sha256", "sha3", "sha384", "sha512", "utf16", "utf8", "x25519", "x448", "x509", "xchacha20",
+]
+priv const EXEMPT_IPV4_PREFIXES: [str; 4] = ["127.", "192.0.2.", "198.51.100.", "203.0.113."]
+priv const SERVICE_USERS: [str; 22] = [
+    "user", "username", "runner", "me", "you", "shared", "node", "bun", "ubuntu", "ec2-user", "vscode", "circleci",
+    "linuxbrew", "app", "git", "ci", "codespace", "gitpod", "coder", "vagrant", "pi", "jovyan",
+]
+priv const CLUSTER_LOCAL: str = "cluster.local"
+priv const RESERVED_DOMAINS: [str; 3] = ["example.com", "example.net", "example.org"]
+priv const RESERVED_TOP_LEVELS: [str; 4] = ["example", "test", "invalid", "localhost"]
+priv const CODE_MEMBER: str = r"\??\.[A-Za-z_$]+"
+priv const CODE_ACCESS: str = r#"\((?:[\w$.:'"?|<>[\]-]|,\s*)*\)|\[[\w$.'"-]*\]|<(?:[\w$.?|<>[\]]|,\s*)*>"#
+priv const TYPE_NAME: str = r"(?=[A-Za-z0-9]*[a-z])(?:[A-Z][a-z]*(?:[A-Z][a-z]*|\d+(?=[A-Z]))*|[a-z]+(?:[A-Z][a-z]*)+)"
+
+/// The patterns that tell a secret from a name, a type, a version or a stand-in for a value.
+priv struct ValuePatterns {
+    development: JsPattern
+    member_path: JsPattern
+    code_shape: JsPattern
+    variable: JsPattern
+    annotation: JsPattern
+    version: JsPattern
+    size: JsPattern
+    slug: JsPattern
+    loopback: JsPattern
+}
+
+priv fn value_patterns() -> ValuePatterns {
+    ValuePatterns {
+        development: js_pattern(r"^(?:test|dev|dummy|fake|mock|sample|demo|local)(?:[-_](?:[a-z]+|\d{1,4}))+$", ""),
+        member_path: js_pattern(r"^[A-Za-z_$]+(?:\??\.[A-Za-z_$]+)+$", ""),
+        code_shape: js_pattern("^[A-Za-z_$$]+(?:$CODE_MEMBER)*(?:$CODE_ACCESS)(?:$CODE_MEMBER|$CODE_ACCESS)*", ""),
+        variable: js_pattern(r"^[A-Z]+(?:_[A-Z]+)+$", ""),
+        annotation: js_pattern("^($TYPE_NAME(?:\\[\\])*(?:\\s*\\|\\s*(?:$TYPE_NAME|[a-z]+)(?:\\[\\])*)*)(\\s*(?:[|;,)>}`]|\\[\\]))?", ""),
+        version: js_pattern(r"^v?\d+(?:\.\d+)+$", ""),
+        size: js_pattern(r"^\d+-?(?:bits?|bytes?|chars?|characters|digits?)(?:-[a-z]+)*$", "i"),
+        slug: js_pattern(r"^[A-Za-z]+(?:[-_](?:[A-Za-z]+|\d+))+$", ""),
+        loopback: js_pattern(r"^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$", ""),
+    }
+}
+
+/// `isPlaceholder` of privacy-values.ts: whether `value` stands for a secret instead of being one.
+priv fn is_placeholder(p: ValuePatterns, value: str) -> bool fails { PatternStopped } {
+    if starts_a_placeholder(value) || is_masked(value) || is_one_of(js_lower(value), PLACEHOLDER_WORDS) { return true }
+    if starts_with_one_of(value, REFERENCE_PREFIXES) || is_your_placeholder(value) { return true }
+    is_development_value(p, value)? || js_test(p.member_path, value)? || js_test(p.variable, value)?
+}
+
+/// `/^[<${%*]/`.
+priv fn starts_a_placeholder(value: str) -> bool {
+    if value.is_empty() { return false }
+    match value.byte(0) {
+        '<' | '$' | '{' | '%' | '*' => true,
+        _ => false,
+    }
+}
+
+/// `/^[xX*]+$/`.
+priv fn is_masked(value: str) -> bool {
+    for i in 0..value.len() {
+        let b = value.byte(i)
+        if b != 'x' && b != 'X' && b != '*' { return false }
+    }
+    !value.is_empty()
+}
+
+/// `/^your[_-]/i`.
+priv fn is_your_placeholder(value: str) -> bool {
+    let end = YOUR_PLACEHOLDER.len()
+    if value.len() <= end { return false }
+    for i in 0..end { if lower_byte(value.byte(i)) != YOUR_PLACEHOLDER.byte(i) { return false } }
+    value.byte(end) == '_' || value.byte(end) == '-'
+}
+
+priv fn is_development_value(p: ValuePatterns, value: str) -> bool fails { PatternStopped } {
+    js_test(p.development, value)? || is_one_of(value, PUBLIC_DEFAULTS)
+}
+
+priv fn is_one_of(text: str, names: [str]) -> bool {
+    names.any { name => name == text }
+}
+
+priv fn starts_with_one_of(text: str, prefixes: [str]) -> bool {
+    prefixes.any { prefix => text.starts_with(prefix) }
+}
+
+/// `isNonValue`: whether `value`, which stands behind `keyword` at the byte `start` of `line`, is
+/// something else than a secret.
+priv fn is_non_value(p: ValuePatterns, value: str, keyword: str, line: str, start: u64) -> bool fails { PatternStopped } {
+    if is_placeholder(p, value)? || is_code(p, value, line, start)? || js_test(p.version, value)? { return true }
+    is_path_or_plain_url(value) || (is_plain_number(value) && !is_one_of(js_lower(keyword), PASSWORD_KEYWORDS))
+}
+
+/// `isSecretValue`: the same question for a value that must look like a secret as well.
+priv fn is_secret_value(p: ValuePatterns, value: str, keyword: str, line: str, start: u64) -> bool fails { PatternStopped } {
+    (has_digit(value) || utf16_len(value) >= LONG_VALUE_UNITS) && !is_non_value(p, value, keyword, line, start)?
+}
+
+/// `isStatedValue`: whether the word behind "the password is" can be a password.
+priv fn is_stated_value(p: ValuePatterns, value: str) -> bool fails { PatternStopped } {
+    if utf16_len(value) < MIN_STATED_UNITS || !has_letter(value) || !has_digit(value) { return false }
+    !js_test(p.version, value)? && !is_development_value(p, value)? && !is_descriptive(p, value)?
+}
+
+priv fn is_key_like(p: ValuePatterns, value: str) -> bool fails { PatternStopped } {
+    has_letter(value) && has_digit(value) && !value.starts_with("/") && !js_test(p.slug, value)?
+}
+
+priv fn is_bearer_value(value: str) -> bool {
+    has_digit(value) || value.len() >= LONG_BEARER_BYTES
+}
+
+priv fn is_loopback_host(p: ValuePatterns, host: str) -> bool fails { PatternStopped } {
+    let lower = js_lower(host)
+    lower == "localhost" || lower == "[::1]" || lower.ends_with(".localhost") || js_test(p.loopback, lower)?
+}
+
+priv fn is_exempt_ipv4(address: str) -> bool {
+    address == "0.0.0.0" || starts_with_one_of(address, EXEMPT_IPV4_PREFIXES)
+}
+
+/// `isExemptIpv6`, for an address in lower case.
+priv fn is_exempt_ipv6(address: str) -> bool {
+    address == "::" || address == "::1" || address.starts_with("2001:db8:") || address.starts_with("2001:0db8:")
+}
+
+/// `isExemptHomeUser`: whether the home directory of `user` belongs to no person.
+priv fn is_exempt_home_user(user: str) -> bool {
+    (starts_a_placeholder(user) && !user.starts_with("*")) || is_one_of(js_lower(user), SERVICE_USERS)
+}
+
+priv fn is_cluster_local(host: str) -> bool {
+    let lower = js_lower(host)
+    lower == CLUSTER_LOCAL || lower.ends_with(".$CLUSTER_LOCAL")
+}
+
+priv fn is_reserved_domain(domain: str) -> bool {
+    let lower = js_lower(domain)
+    RESERVED_DOMAINS.any({ name => lower == name || lower.ends_with(".$name") }) || is_one_of(last_label(lower), RESERVED_TOP_LEVELS)
+}
+
+/// The part of `host` behind its last full stop.
+priv fn last_label(host: str) -> str {
+    let from = host.len()
+    while from > 0 && host.byte(from - 1) != '.' { from -= 1 }
+    host[from..].clone()
+}
+
+/// `isCode`: whether what stands at `start` is an expression or a type, at least as long as `value`.
+priv fn is_code(p: ValuePatterns, value: str, line: str, start: u64) -> bool fails { PatternStopped } {
+    if start > 0 && (line.byte(start - 1) == '"' || line.byte(start - 1) == '\'') { return false }
+    let rest: view str = line[start..]
+    if js_match(p.code_shape, rest, 0)? is .Some(code) && whole_span(code).1 >= value.len() { return true }
+    is_annotation(p, value, rest)?
+}
+
+priv fn is_annotation(p: ValuePatterns, value: str, rest: str) -> bool fails { PatternStopped } {
+    let .Some(found) = js_match(p.annotation, rest, 0)? else { return false }
+    let type_: str = group_text(found, rest, 1) ?? ""
+    type_.len() >= value.len() && (found.spans[2].is_some() || type_.contains("|") || type_.contains("["))
+}
+
+/// `isDescriptive`: a size such as `32-bytes`, or words and numbers with the name of an algorithm or a
+/// version among them.
+priv fn is_descriptive(p: ValuePatterns, value: str) -> bool fails { PatternStopped } {
+    if js_test(p.size, value)? { return true }
+    let named = false
+    for piece in js_lower(value).split("-") {
+        let code = is_one_of(piece, ALGORITHMS) || is_version_code(piece)
+        if !code && !is_plain_number(piece) && !is_lower_word(piece) { return false }
+        named = named || code
+    }
+    named
+}
+
+/// `/^v\d{1,3}$/`.
+priv fn is_version_code(text: str) -> bool {
+    text.starts_with("v") && text.len() <= 1 + MAX_VERSION_DIGITS && is_plain_number(text[1..])
+}
+
+/// `/^\d+$/`.
+priv fn is_plain_number(text: str) -> bool {
+    for i in 0..text.len() { if !is_digit(text.byte(i)) { return false } }
+    !text.is_empty()
+}
+
+/// `/^[a-z]+$/`.
+priv fn is_lower_word(text: str) -> bool {
+    for i in 0..text.len() { if !is_lower_letter(text.byte(i)) { return false } }
+    !text.is_empty()
+}
+
+priv fn has_digit(text: str) -> bool {
+    for i in 0..text.len() { if is_digit(text.byte(i)) { return true } }
+    false
+}
+
+priv fn has_letter(text: str) -> bool {
+    for i in 0..text.len() { if is_letter(text.byte(i)) { return true } }
+    false
+}
+
+priv fn is_path_or_plain_url(value: str) -> bool {
+    if starts_with_one_of(value, PATH_PREFIXES) { return true }
+    let .Some(authority) = scheme_end(value) else { return false }
+    !has_user_info(value[authority..])
+}
+
+/// Where the scheme at the start of `text` ends, behind its `://`: `/^[a-z][a-z0-9+.-]*:\/\//i`.
+priv fn scheme_end(text: str) -> Option<u64> {
+    if text.is_empty() || !is_letter(text.byte(0)) { return .None }
+    let at: u64 = 1
+    while at < text.len() && is_scheme_byte(text.byte(at)) { at += 1 }
+    if text[at..].starts_with("://") { .Some(at + 3) } else { .None }
+}
+
+/// `/[a-z0-9+.-]/i`.
+priv fn is_scheme_byte(b: u8) -> bool {
+    is_letter(b) || is_digit(b) || b == '+' || b == '.' || b == '-'
+}
+
+/// `/^[^\s/@]*:[^\s/@]*@/`: whether `rest`, what follows a scheme, names a user and a password.
+priv fn has_user_info(rest: str) -> bool {
+    let colon = false
+    for c in rest.chars() {
+        if c == '@' { return colon }
+        if c == '/' || is_js_space(c) { return false }
+        colon = colon || c == ':'
+    }
+    false
+}

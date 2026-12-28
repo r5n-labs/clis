@@ -1,0 +1,209 @@
+namespace ariadne
+
+priv const RECORDED_CONFIGS: u64 = 400
+priv const LIVE_CONFIGS: u64 = 40_000
+
+/// Configurations with every member at least once.
+priv const CONFIG_BASES: [str; 5] = [
+    "{}",
+    "{\"$$schema\":\"./schema.json\",\"agents\":{\"claude\":{\"command\":[\"claude\",\"-p\",\"{prompt}\"],\"env\":[\"API_KEY\"],\"model\":\"opus\",\"modelFlag\":\"--model\"},\"codex\":{\"command\":[\"codex\",\"exec\"],\"reviewCommand\":[\"codex\",\"review\"],\"roles\":[\"task\",\"review\"],\"timeoutSeconds\":900}},\"routing\":{\"default\":\"claude\",\"review\":{\"agent\":\"codex\",\"model\":\"gpt-5.5\"},\"stages\":{\"red\":\"codex:o5:mini\",\"10\":\"claude\",\"9\":\"codex\"}},\"review\":{\"agent\":\"codex\",\"model\":\"o5\",\"timeoutSeconds\":60.5}}",
+    "{\"pack\":\"sdlc\",\"requireTask\":true,\"checkTimeoutSeconds\":45.5,\"testGlobs\":[\"spec/**\"],\"regression\":{\"setup\":[\"bun install\"]},\"context\":{\"budget\":2000,\"journalTail\":0,\"briefBytes\":500},\"knowledge\":{\"maxEntryBytes\":100,\"maxBytes\":9000,\"decayAfterTasks\":3,\"duplicateSimilarity\":0.9,\"mergeSimilarity\":0.5,\"rehearsalTasks\":0,\"sleepOnStop\":true},\"snapshots\":{\"auto\":false,\"keep\":3},\"hooks\":{\"brief\":false},\"decisions\":{\"signing\":\"required\"}}",
+    "{\"run\":{\"turnTimeoutSeconds\":60,\"retries\":0,\"retryDelaySeconds\":0,\"branch\":\"work/queue\",\"worktrees\":\"~/wt\",\"copy\":[\".env\",\"config/*.local\"],\"setup\":[[\"bun\",\"install\"]],\"usage\":{\"claude\":\"claude-json\"},\"workers\":8,\"watchIntervalSeconds\":5,\"notify\":{\"command\":[\"post\"],\"env\":[\"CHAT_TOKEN\"],\"timeoutSeconds\":60}},\"agents\":{\"claude\":{\"command\":[\"claude\"],\"inheritEnv\":true},\"r\":{\"command\":[\"r\"],\"inheritEnv\":false,\"env\":[],\"roles\":[\"review\"]}}}",
+    "{\"review\":{\"command\":\"bun run review\",\"agent\":null,\"argus\":{\"config\":\"a.json\",\"command\":[\"bun\",\"argus.js\"],\"mode\":\"run\",\"limit\":5,\"maxBytes\":2000,\"timeoutSeconds\":90,\"verdicts\":true}},\"decisions\":{\"signing\":\"off\"}}",
+]
+priv const CONFIG_POOL: [str; 62] = [
+    "null", "true", "false", "0", "1", "-1", "1.5", "0.99", "4", "5", "9", "10", "11", "60", "61", "3600", "3601", "1000", "1001", "20000", "20001", "70000", "\"\"", "\" \"", "\"a\"", "\"claude\"", "\"codex\"",
+    "\"r\"", "\"claude:opus\"", "\"codex:\"", "\"codex:a b\"", "\"Codex:x\"", "\"task\"", "\"review\"", "\"cached\"", "\"off\"", "\"codex-jsonl\"", "\"--model\"", "\"-\"", "\"--a \"", "\"HOME\"", "\"GIT_DIR\"", "\"A=b\"", "\"1A\"", "\"/a\"",
+    "\"src/\"", "\"ari/task\"", "\"a..b\"", "[]", "[\"a\"]", "[\"HOME\",\"HOME\"]", "[\"task\",\"task\"]", "[[]]", "[\"\"]", "{}", "{\"a\":1}", "{\"agent\":\"codex\"}", "{\"agent\":\"claude\",\"model\":\"m\"}", "{\"command\":[\"x\"]}",
+    "{\"signing\":\"required\"}", "{\"signing\":\"off\",\"keys\":1}", "{\"command\":[\"x\"],\"roles\":[\"review\"]}",
+]
+priv const CONFIG_NAMES: [str; 24] = [
+    "agent", "model", "command", "env", "inheritEnv", "roles", "extra", "claude", "codex", "Claude", "a b", "7", "timeoutSeconds", "review", "default", "stages", "notify", "usage", "argus", "agents", "routing", "decisions",
+    "toString", "signing",
+]
+
+/// The members of `v` that differ from those of `usual`.
+priv fn changed_members(v: std.json.Value, usual: std.json.Value) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    for key in object_keys(v) {
+        if field(v, key) is .Some(own) {
+            let before = if field(usual, key) is .Some(other) { compact_json(other) } else { "" }
+            if compact_json(own) != before { out.push((key.clone(), copied(own))) }
+        }
+    }
+    js_object(move out)
+}
+
+priv fn verify_policy_json(policy: VerifyPolicy) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [("requireTask", std.json.Value.Bool(policy.require_task))]
+    if policy.signing is .Some(signing) { out.push(("decisions", signing_json(signing))) }
+    js_object(move out)
+}
+
+/// `text` read as a configuration, as the query `config-values` writes it.
+priv fn config_line(text: str) -> str fails { std.json.Bad } {
+    let v = parse_js(text)?
+    let read = fault_line(try { changed_members(config_json(parse_config(v)?), config_json(AriConfig {})) })
+    let policy = fault_line(try { verify_policy_json(parse_verify_policy(v)?) })
+    "$read | ${compact_json(clikit.opt_json(config_problem(v)))} | $policy"
+}
+
+/// The cases of `config.test.ts` and `model-name.test.ts`.
+priv const CONFIG_TEXTS: [str; 64] = [
+    "[]", "null", "1", "{\"chekTimeoutSeconds\":10}", "{\"$$schema\":1}", "{\"testGlobs\":\"**/*.test.*\"}", "{\"testGlobs\":[\"src/checks/\"]}", "{\"testGlobs\":[]}", "{\"hooks\":{\"digest\":true}}", "{\"snapshots\":{\"retain\":3}}",
+    "{\"knowledge\":{\"mergeSimilarity\":0.99}}", "{\"knowledge\":{\"maxEntryBytes\":70000}}", "{\"knowledge\":{\"maxEntryBytes\":60000}}", "{\"knowledge\":{\"mergeSimilarity\":0.95}}", "{\"agents\":{\"claude\":{\"command\":[]}}}",
+    "{\"agents\":{\"Claude\":{\"command\":[\"claude\"]}}}", "{\"agents\":{\"claude\":{\"cmd\":[\"claude\"]}}}", "{\"agents\":{\"a\":{\"command\":[\"a\"],\"env\":[\"API_KEY=secret\"]}}}",
+    "{\"agents\":{\"a\":{\"command\":[\"a\"],\"env\":[\"HOME\"],\"inheritEnv\":true}}}", "{\"agents\":{\"a\":{\"command\":[\"a\"],\"env\":[\"HOME\"],\"inheritEnv\":false}}}", "{\"agents\":{\"a\":{\"command\":[\"a\"],\"roles\":[\"task\",\"deploy\"]}}}",
+    "{\"agents\":{\"a\":{\"command\":[\"a\"],\"roles\":[]}}}", "{\"agents\":{\"a\":{\"command\":[\"a\"],\"modelFlag\":\"model\"}}}", "{\"agents\":{\"a\":{\"command\":[\"a\"],\"reviewCommand\":[]}}}", "{\"routing\":{\"default\":\"codex\"}}",
+    "{\"agents\":{\"claude\":{\"command\":[\"claude\"]}},\"routing\":{\"review\":\"claude\"}}", "{\"agents\":{\"r\":{\"command\":[\"r\"],\"roles\":[\"review\"]}},\"routing\":{\"default\":\"r\"}}", "{\"routing\":{\"default\":\"Codex:x\"}}",
+    "{\"routing\":{\"default\":\"codex:\"}}", "{\"routing\":{\"stages\":{\"red\":null}}}", "{\"routing\":{\"stages\":{\"a b\":\"x\"}}}", "{\"routing\":{\"review\":{\"agent\":\"codex\",\"effort\":\"high\"}}}", "{\"routing\":{\"fallback\":\"codex\"}}",
+    "{\"routing\":{\"default\":null,\"review\":null,\"stages\":{}}}", "{\"agents\":{\"r\":{\"command\":[\"r\"],\"roles\":[\"review\"]}},\"review\":{\"agent\":\"r\",\"command\":\"bun run review\"}}", "{\"review\":{\"model\":\"gpt-5.5\"}}",
+    "{\"review\":{\"agent\":\"codex\"}}", "{\"agents\":{\"codex\":{\"command\":[\"codex\"]}},\"review\":{\"agent\":\"codex\"}}", "{\"review\":{\"agent\":null,\"model\":null,\"command\":\"true\"}}", "{\"run\":{\"retries\":11,\"branch\":\"a..b\"}}",
+    "{\"run\":{\"usage\":{\"ghost\":\"claude-json\"}}}", "{\"agents\":{\"r\":{\"command\":[\"r\"],\"roles\":[\"review\"]}},\"run\":{\"usage\":{\"r\":\"claude-json\"}}}", "{\"run\":{\"workers\":9}}", "{\"run\":{\"setup\":[[]]}}",
+    "{\"run\":{\"notify\":{}}}", "{\"run\":{\"notify\":{\"command\":[]}}}", "{\"run\":{\"notify\":{\"command\":[\"post\"],\"channel\":\"x\"}}}", "{\"run\":{\"notify\":{\"command\":[\"post\"],\"env\":[\"ARI_RUN\"]}}}",
+    "{\"run\":{\"notify\":{\"command\":[\"post\"],\"timeoutSeconds\":61}}}", "{\"run\":{\"notify\":{\"command\":[\"post\"]}}}", "{\"decisions\":\"required\"}", "{\"decisions\":[\"required\"]}", "{\"decisions\":null}", "{\"decisions\":{}}",
+    "{\"decisions\":{\"signing\":\"optional\"}}", "{\"review\":{\"argus\":{}}}", "{\"review\":{\"argus\":{\"config\":\"a\",\"command\":[]}}}", "{\"review\":{\"argus\":{\"config\":\"a\",\"verdicts\":false}}}", "{\"review\":{\"argus\":{\"config\":\"a\",\"mode\":\"always\"}}}",
+    "{\"review\":{\"argus\":{\"config\":\"a\",\"model\":\"x\"}}}", "{\"agents\":{\"claude\":{\"command\":[\"claude\"]}},\"routing\":{\"default\":\"claude:--yolo\"}}", "{\"agents\":{\"claude\":{\"command\":[\"claude\"]}},\"routing\":{\"stages\":{\"red\":\"claude: opus\"}}}",
+    "{\"later\":1,\"requireTask\":true,\"decisions\":{\"signing\":\"off\"}}", "{\"agents\":{\"constructor\":{\"command\":[\"a\"]}}}",
+]
+
+/// Members of a configuration, and values on both sides of each limit.
+priv const CONFIG_EDGES: [(str, str); 31] = [
+    ("checkTimeoutSeconds", "0 0.001 -1 1e400"), ("pack", "\"\" \"a_b\" \"A\" \"a.b\""), ("testGlobs", "[] [\"src/\"] [\"\"] [\"/a\"]"), ("regression.setup", "[\"\"] [\"\\u00a0\"] [1]"), ("context.budget", "0 1"), ("context.journalTail", "-1 0"), ("context.briefBytes", "0 1"),
+    ("knowledge.mergeSimilarity", "0 0.8 0.85 0.9 0.91 1 1.1 -0.1"), ("knowledge.duplicateSimilarity", "0 0.6 0.7 1 1.01"), ("knowledge.maxBytes", "1 1999 2000 2001 8000"), ("knowledge.maxEntryBytes", "0 64000 65535 65536 65537 131072 200000"), ("knowledge.rehearsalTasks", "0 -1"), ("snapshots.keep", "0 1"),
+    ("review.command", "\"\" \"\\u00a0\" \"x\" null"), ("review.argus", "{\"config\":\"\"} {\"config\":\"a\",\"limit\":0} {\"config\":\"a\",\"limit\":1000} {\"config\":\"a\",\"limit\":1001} {\"config\":\"a\",\"maxBytes\":20000} {\"config\":\"a\",\"maxBytes\":20001} {\"config\":\"a\",\"command\":[\"\"]}"),
+    ("run.retries", "0 10 11"), ("run.workers", "0 1 8 9"), ("run.watchIntervalSeconds", "4 5 3600 3601"), ("run.retryDelaySeconds", "0 -1"), ("run.turnTimeoutSeconds", "0 1"), ("run.copy", "[\"src/\"] [\"a\"] [\"/a\"]"), ("run.worktrees", "\"\" \"\\u00a0\" \"a\""), ("run.setup", "[[]] [[\"\"]] [[\"a\",\"b\"]]"),
+    ("run.notify", "{\"command\":[\"x\"],\"timeoutSeconds\":0} {\"command\":[\"x\"],\"timeoutSeconds\":60} {\"command\":[\"x\"],\"timeoutSeconds\":61} {\"command\":[\"\"]}"), ("run.branch", "\"a..b\" \"\" \"ari/task\""), ("run.usage", "{\"ghost\":\"claude-json\"} {\"ghost\":\"x\"}"),
+    ("agents.a", "{\"command\":[\"\"]} {\"command\":[\"a\"],\"modelFlag\":\"-\"} {\"command\":[\"a\"],\"modelFlag\":\"-m\"} {\"command\":[\"a\"],\"modelFlag\":\"-m\\u00a0\"} {\"command\":[\"a\"],\"modelFlag\":\"\\n-m\"} {\"command\":[\"a\"],\"timeoutSeconds\":0} {\"command\":[\"a\"],\"model\":\"-\"}"),
+    ("agents.a", "{\"command\":[\"a\"],\"env\":[\"A\",\"B\",\"A\"]} {\"command\":[\"a\"],\"env\":[\"1A\"]} {\"command\":[\"a\"],\"env\":[\"_1\",\"a_B9\"]} {\"command\":[\"a\"],\"env\":[\"\"]} {\"command\":[\"a\"],\"env\":[\"A-B\"]} {\"command\":[\"a\"],\"env\":[\"\\u017b\"]} {\"command\":[\"a\"],\"roles\":[\"task\",\"review\",\"task\"]}"),
+    ("routing.default", "\"ghost\" \"ghost:m\" \":m\" \"a:b:c\" \"\""), ("routing.stages.red", "\"ghost\" {\"agent\":\"ghost\"} {\"model\":\"m\"}"), ("decisions.signing", "null \"off\" \"\""),
+]
+
+/// The variables that a notifier must not name, and one that it may.
+priv const NOTIFY_VARIABLES: [str; 9] = ["ARI_RUN", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_WORK_TREE", "GIT_DIRS"]
+
+/// A configuration that holds `value` at `path`.
+priv fn config_with(path: str, value: str) -> str {
+    let out = value.clone()
+    let names = path.split(".")
+    names.reverse()
+    for name in names { out = "{${js_string(name)}:$out}" }
+    out
+}
+
+priv fn config_edges() -> Vec<str> {
+    let out: Vec<str> = ["{\"routing\":{\"default\":\"ghost\"},\"run\":{\"usage\":{\"ghost\":\"claude-json\"}}}", "{\"routing\":{\"default\":\"ghost\"},\"review\":{\"agent\":\"ghost\"}}"]
+    for edge in CONFIG_EDGES { for value in edge.1.split(" ") { out.push(config_with(edge.0, value)) } }
+    for name in NOTIFY_VARIABLES { out.push(config_with("run.notify", "{\"command\":[\"x\"],\"env\":[${js_string(name)}]}")) }
+    out
+}
+
+test "config: every value is read, defaulted or refused as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-config")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("config-values")?
+        let texts: Vec<str> = CONFIG_TEXTS.to_vec()
+        for base in CONFIG_BASES { texts.push(base.clone()) }
+        texts.append_move(config_edges())
+        texts.append_move(mangled_texts(31, RECORDED_CONFIGS, CONFIG_BASES, CONFIG_POOL, CONFIG_NAMES)?)
+        assert_same_lines("values", texts, answer(mut r, "values", t.path(), "config-values", [given_json(t.path(), texts_json(texts))?])?, config_lines(texts)?)
+        if is_live(r) {
+            let more = mangled_texts(32, live_rounds(LIVE_CONFIGS), CONFIG_BASES, CONFIG_POOL, CONFIG_NAMES)?
+            assert_same_lines("more", more, reference_text(r, t.path(), "config-values", [given_json(t.path(), texts_json(more))?])?, config_lines(more)?)
+        }
+        close_recording(r)?
+    }
+}
+
+priv fn config_lines(texts: [str]) -> Vec<str> fails { std.json.Bad } {
+    let out: Vec<str> = []
+    for text in texts { out.push(config_line(text)?) }
+    out
+}
+
+test "config: an agent with the name of a property that every JavaScript object has is not defined" {
+    let e = refused(try parse_config(parse_js("{\"routing\":{\"default\":\"constructor\"}}")?))
+    assert e.message == "Invalid config: routing.default names agent \"constructor\", which agents does not define"
+}
+
+priv const BRANCH_PIECES: [str; 30] = ["a", "b", "/", ".", "..", "@", "@{", "{", "-", ".lock", "lock", " ", "~", "^", ":", "?", "*", "[", "]", "\\", "\t", "\u{7F}", "\u{80}", "ż", "ari", "ari/task", "ari/task/", "task", "\n", "🦊"]
+priv const MODEL_PIECES: [str; 30] = ["a", "Z", "0", "9", ".", "_", ":", "/", "@", "+", "=", "[", "]", "#", "-", " ", ";", "'", "ż", "\n", "\u{202E}", "opus", "gpt-5.5", "anthropic/claude", "`", "{", "\\", "^", "\u{7}", "|"]
+
+test "config: names of branches and models are taken as in TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-names")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("config-names")?
+        let branches: Vec<str> = ["", "@", "-a", "a.", "a/", "/a", "a//b", ".a", "a/.b", "a.lock", "a.lock/b", "ari/task", "ari/task/x", "ari/tasks", "ari/integration", "a@{b", "a@b", "a..b", "a b", "work/queue"]
+        branches.append_move(thrown_texts(33, 600, BRANCH_PIECES, 4))
+        assert_same_lines("branches", branches, answer(mut r, "branches", t.path(), "branch-names", [given_json(t.path(), texts_json(branches))?])?, branch_lines(branches))
+        let models: Vec<str> = ["", "opus[1m]", "-m", ".hidden", "#variant", "5", repeated("m", 200), repeated("m", 201), "a+b=c_d", "openai/gpt-5#high"]
+        models.append_move(thrown_texts(34, 400, MODEL_PIECES, 4))
+        assert_same_lines("models", models, answer(mut r, "models", t.path(), "model-names", [given_json(t.path(), texts_json(models))?])?, model_lines(models))
+        if is_live(r) {
+            let names = thrown_texts(36, live_rounds(20_000), BRANCH_PIECES, 5)
+            assert_same_lines("more branches", names, reference_text(r, t.path(), "branch-names", [given_json(t.path(), texts_json(names))?])?, branch_lines(names))
+            let more = thrown_texts(35, live_rounds(20_000), MODEL_PIECES, 4)
+            assert_same_lines("more models", more, reference_text(r, t.path(), "model-names", [given_json(t.path(), texts_json(more))?])?, model_lines(more))
+        }
+        close_recording(r)?
+    }
+}
+
+priv fn branch_lines(names: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for name in names { out.push(compact_json(clikit.opt_json(branch_name_problem(name)))) }
+    out
+}
+
+priv fn model_lines(names: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for name in names { out.push("${is_model_name(name)}") }
+    out
+}
+
+/// `argus` and the call with the arguments and variables of each step, as the query `argus-calls` gives them.
+priv fn argus_line(argus: std.json.Value, call: ArgusInvocation) -> str fails { ValidationError } {
+    let read = read_review_argus(.Some(argus))?
+    let out: Vec<std.json.Value> = []
+    for step in argus_steps(read) { out.push(js_list([clikit.str_json(name_of(ARGUS_STEPS, step)), texts_json(argus_step_variables(step)), texts_json(argus_argv(read, step, call))])) }
+    compact_json(js_list(move out))
+}
+
+test "config: argus is called with the arguments and variables of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-argus")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("argus-calls")?
+        let asked: Vec<std.json.Value> = []
+        let shown: Vec<str> = []
+        let own: Vec<str> = []
+        for text in ["{\"config\":\"a\"}", "{\"config\":\"a\",\"mode\":\"run\",\"limit\":7,\"command\":[\"bun\",\"argus.js\"]}", "{\"config\":\"a\",\"verdicts\":true}", "{\"config\":\"a\",\"mode\":\"run\",\"verdicts\":true}"] {
+            for only in ["", "src/a.ts"] {
+                for file in ["", "report.json"] {
+                    let argus = parse_js(text)?
+                    let call = ArgusInvocation { config_path: "/c.json", base: "abc", only: if only.is_empty() { .None } else { .Some(only.clone()) }, file: if file.is_empty() { .None } else { .Some(file.clone()) } }
+                    let members: Vec<(str, std.json.Value)> = [("base", clikit.str_json(call.base)), ("configPath", clikit.str_json(call.config_path)), ("only", clikit.opt_json(call.only))]
+                    if call.file is .Some(path) { members.push(("file", clikit.str_json(path))) }
+                    asked.push(members_json([("argus", argus.clone()), ("call", members_json(members))]))
+                    shown.push("$text $only $file")
+                    own.push(argus_line(argus, call)?)
+                }
+            }
+        }
+        assert_same_lines("calls", shown, answer(mut r, "calls", t.path(), "argus-calls", [given_json(t.path(), list_json(asked))?])?, own)
+        close_recording(r)?
+    }
+}
+
+test "config: the commands and names that several parts of ari show are those of TypeScript" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-fixed")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("fixed-texts")?
+        let own: Vec<str> = [NEW_TASK_COMMAND.clone(), start_command("x"), block_command("x"), answer_command("x", "<text>"), accept_command("x"), CODE_ALPHABET.clone(), "$CODE_LENGTH", CHECK_VARIABLE.clone(), RUN_BLOCK_AUTHOR.clone()]
+        assert_same("texts", answer(mut r, "texts", t.path(), "fixed-texts", [])?, std.text.join(own, "\n"))
+        close_recording(r)?
+    }
+}

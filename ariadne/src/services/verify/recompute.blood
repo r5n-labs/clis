@@ -1,0 +1,281 @@
+namespace ariadne
+
+priv const NOT_TRUSTED_HERE: str = "the configuration is not trusted here; set ARI_TRUST_CONFIG=1 in CI to recompute it"
+priv const NO_REGRESSION_BASE: str = "the record holds no base commit to run the regression checks against"
+priv const NO_REGRESSION_CHECK: str = "the contract has no check with expect: regression"
+priv const IGNORE_FILE: str = ".gitignore"
+priv const REVIEW_PROGRAMS: [str; 2] = ["ari", "ariadne"]
+priv const COMMAND_LAUNCHERS: [str; 7] = ["env", "bun", "bunx", "npx", "run", "x", "exec"]
+
+/// `RecomputeInput`: a task and what its history says.
+priv struct RecomputeInput {
+    history: TaskHistory
+    /// The task with the values that its history froze.
+    task: Task
+    references: References
+    other_finishes: Vec<str>
+}
+
+/// `Recomputed`: what the gates of all stages say, and those that are left to judge.
+priv struct RecomputedGates {
+    findings: VerifyFindings = VerifyFindings {}
+    gates: Vec<PlannedGate> = []
+}
+
+/// `Walk`: the way through the evidence of a task.
+priv struct RecomputeWalk {
+    input: RecomputeInput
+    decisions: DecisionReview
+    out: RecomputedGates = RecomputedGates {}
+    /// The paths that the range changes, once a gate has asked for them.
+    range_files: Option<Vec<str>> = .None
+}
+
+/// `Located`: the definition of a recorded gate, and where it is from.
+priv struct LocatedGate {
+    gate: Gate
+    pair: ReferencePair
+}
+
+/// `recomputeTask`: judges the gates of every stage that git and the record can prove.
+priv fn recompute_task(mut context: VerifyContext, input: RecomputeInput, decisions: DecisionReview) -> RecomputedGates needs { Guard, UserPlaces, std.sys.Random, CommitAnswers } fails { clikit.Fault } {
+    let walk = RecomputeWalk { input: input.clone(), decisions: decisions.clone() }
+    let record = input.task.record
+    let criteria = false
+    for i in 0..record.evidence.len() {
+        let entry = record.evidence[i].clone()
+        let final_stage = record.status is .Done && i + 1 == record.evidence.len()
+        let seen: Vec<GateKind> = []
+        for gate in entry.gates {
+            let position = seen.clone().filter({ kind => kind == gate.gate }).len()
+            seen.push(gate.gate)
+            if !gate.ok { continue }
+            if gate.gate is .Criteria { criteria = true }
+            recompute_gate(mut context, mut walk, entry, gate, position, final_stage)?
+        }
+    }
+    if criteria { for problem in criteria_problems(input.task.contract) { walk.out.findings.problems.push("the record passed the criteria gate, but the contract fails it: $problem") } }
+    walk.out.findings.problems.append_move(approval_event_problems(record))
+    walk.out.findings.problems.append_move(omitted_gate_problems(input.task, input.references))
+    let signed = review_findings(walk.decisions)
+    add_findings(mut walk, signed)
+    walk.out
+}
+
+priv fn add_findings(mut walk: RecomputeWalk, findings: VerifyFindings) {
+    walk.out.findings.problems.append_move(findings.problems.clone())
+    walk.out.findings.attested.append_move(findings.attested.clone())
+}
+
+/// `attest`.
+priv fn attest_gate(mut walk: RecomputeWalk, gate: GateKind, stage: str, reason: str) {
+    walk.out.findings.attested.push(AttestedGate { gate: .Gate(gate), reason: reason.clone(), stage: stage.clone() })
+}
+
+/// `recomputeGate`. `position` counts the gates of the same kind in front of `gate`.
+priv fn recompute_gate(mut context: VerifyContext, mut walk: RecomputeWalk, entry: StageEvidence, gate: GateResult, position: u64, final_stage: bool) needs { Guard, UserPlaces, std.sys.Random, CommitAnswers } fails { clikit.Fault } {
+    let stage = entry.stage
+    match gate.gate {
+        .Approval => {
+            let found = person_findings(mut walk.decisions, entry, .Approval)
+            add_findings(mut walk, found)
+        },
+        .Review => {
+            let references = walk.input.references.clone()
+            let found = review_gate_findings(mut walk.decisions, entry, gate, references)
+            add_findings(mut walk, found)
+        },
+        .Artifact => recompute_artifact(mut context, mut walk, entry, gate, position)?,
+        .Regression => recompute_regression(mut context, mut walk, stage, gate)?,
+        .Command => recompute_command(context, mut walk, stage, gate, position)?,
+        .TestsUnchanged => attest_gate(mut walk, .TestsUnchanged, stage, "the test files at the start of stage \"$stage\" are not in git"),
+        .Checks => {
+            if final_stage { return }
+            for check in gate.checks { if check.expect is .Fail { attest_gate(mut walk, .Checks, stage, "${check.name} was expected to fail in stage \"$stage\"; HEAD is past that stage") } }
+        },
+        .Criteria | .Invariants | .Scope | .Locked => (),
+    }
+}
+
+/// `artifactGate`: the design that a stage asked for, as the judged commit has it.
+priv fn recompute_artifact(mut context: VerifyContext, mut walk: RecomputeWalk, entry: StageEvidence, recorded: GateResult, position: u64) needs { Guard, std.sys.Random, CommitAnswers } fails { clikit.Fault } {
+    let stage = entry.stage
+    let .Some(located) = located_gate(mut walk, stage, .Artifact, position) else { return }
+    let .Some(gate) = artifact_gate(located.gate) else { return }
+    let root = context.root.clone()
+    let contract = walk.input.task.contract.clone()
+    let path = artifact_file(gate.path, contract.id)
+    let local = context.window.mode is .Local
+    let file = if local { working_artifact(root, path)? } else { committed_artifact(root, commit_in(walk.input.history.finish) ?? context.window.head, path)? }
+    if file.is_none() && ignored_by_rules(root, path)? {
+        let changed = changed_ignore_files(context, mut walk, path)?
+        if changed.is_empty() {
+            attest_gate(mut walk, .Artifact, stage, "$path is ignored by git at ${short_commit(context.window.head)}")
+            return
+        }
+        let details: Vec<str> = []
+        for ignore in changed { details.push("$path is ignored only through $ignore, which changed in this range") }
+        walk.out.gates.push(settled_gate(recorded, GateOutcome { current: false, details }))
+        return
+    }
+    let tier: Option<LocalTier> = if local && is_structured(gate) { .Some(read_local_tier(root, walk.input.history.base.commit)?) } else { .None }
+    let input = ArtifactInput { gate: gate.clone(), contract, path, file }
+    let traced = judged_artifact(input, tier)?
+    let outcome = if traced.ok || !gate.traceable { traced } else { traced_when_passed(context, mut walk, entry, input, tier, traced)? }
+    let details: Vec<str> = []
+    if !outcome.ok {
+        details.push(outcome.summary.clone())
+        details.append_move(outcome.details.clone())
+    }
+    walk.out.gates.push(settled_gate(recorded, GateOutcome { current: outcome.ok, details }))
+}
+
+/// `artifactResult` with the private entries of this clone, when it has some.
+priv fn judged_artifact(input: ArtifactInput, tier: Option<LocalTier>) -> GateResult needs { std.sys.Fs } fails { clikit.Fault } {
+    artifact_result(input) { text => if tier is .Some(own) { committable_file_messages(input.path, text, own)? } else { [] } }?
+}
+
+/// `tracedWhenPassed`: `traced`, or the result against the contract under which the stage passed when only
+/// that one fits.
+priv fn traced_when_passed(context: VerifyContext, mut walk: RecomputeWalk, entry: StageEvidence, input: ArtifactInput, tier: Option<LocalTier>, traced: GateResult) -> GateResult needs { Reading } fails { clikit.Fault } {
+    let path = input.path
+    match contract_when_passed(context, walk.input.history, walk.input.task.record, entry.at)? {
+        .Unchanged => traced.clone(),
+        .Missing { accepted } => {
+            let out = traced.clone()
+            out.details.push("the record accepts a contract change at $accepted, after stage \"${entry.stage}\" passed, but git holds no earlier contract of the task to trace $path against")
+            out
+        },
+        .Found { accepted, contract, commit } => {
+            let earlier = input.clone()
+            earlier.contract = contract.clone()
+            let retried = judged_artifact(earlier, tier)?
+            if !retried.ok { return traced.clone() }
+            let source = "${contract_file(input.contract.id)?} at ${short_commit(commit)}"
+            attest_gate(mut walk, .Artifact, entry.stage, "the contract changed after stage \"${entry.stage}\" passed (accepted at $accepted); $path is traced against the criteria of $source")
+            retried
+        },
+    }
+}
+
+/// `artifactAt` for a commit.
+priv fn committed_artifact(root: str, commit: str, path: str) -> Option<ArtifactFile> needs { Reading } fails { clikit.Fault } {
+    let .Some(text) = known_file_at(root, commit, path)? else { return .None }
+    .Some(text_artifact(text))
+}
+
+/// `changedIgnoreFiles`: the ignore files above `path` that the range changes.
+priv fn changed_ignore_files(context: VerifyContext, mut walk: RecomputeWalk, path: str) -> Vec<str> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let window = context.window
+    let changed = if walk.range_files is .Some(known) { known.clone() } else { changed_files_since(context.root, window.fork.clone() ?? window.head)? }
+    walk.range_files = .Some(changed.clone())
+    ignore_files_on(path).filter({ ignore => changed.contains(ignore) })
+}
+
+/// `ignoreFilesOn`: the ignore files that can hide `path`.
+priv fn ignore_files_on(path: str) -> Vec<str> {
+    let out: Vec<str> = [IGNORE_FILE.clone()]
+    for i in 0..path.len() { if path.byte(i) == SLASH { out.push("${path[..i]}/$IGNORE_FILE") } }
+    out
+}
+
+/// `regressionGate`: plans the regression checks against the proven base.
+priv fn recompute_regression(mut context: VerifyContext, mut walk: RecomputeWalk, stage: str, recorded: GateResult) needs { UserPlaces, std.sys.Random, CommitAnswers } fails { clikit.Fault } {
+    let history = walk.input.history.clone()
+    let task = walk.input.task.clone()
+    if history.frozen.base.is_none() {
+        walk.out.gates.push(settled_gate(recorded, GateOutcome { current: false, details: [NO_REGRESSION_BASE.clone()] }))
+        return
+    }
+    let base = history.base
+    if base.missing is .Some(reason) { attest_gate(mut walk, .Regression, stage, reason) }
+    if base.older is .Some(reason) { attest_gate(mut walk, .Regression, stage, reason) }
+    let .Some(commit) = base.commit else { return }
+    let config = if chosen_pair(walk.input.references) is .Some(pair) { pair.config.clone() } else { context.config.clone() }
+    let setup = config.regression_setup.clone()
+    if !setup.is_empty() && !is_trusted(TrustContext { root: context.root.clone(), config: config.clone() }, setup)? {
+        attest_gate(mut walk, .Regression, stage, NOT_TRUSTED_HERE)
+        return
+    }
+    let changes = window_changes(context, history, task, walk.input.other_finishes)?
+    if changes.problem is .Some(problem) {
+        walk.out.gates.push(settled_gate(recorded, GateOutcome { current: false, details: [problem.clone()] }))
+        return
+    }
+    let against: Option<str> = if base.stand_in is .Some(own) { .Some("the regression checks ran against $own") } else { .None }
+    if context.window.mode is .Local && !task.contract.checks.any({ check => check.expect is .Regression }) {
+        let details: Vec<str> = [NO_REGRESSION_CHECK.clone()]
+        if against is .Some(reason) { details.push(reason.clone()) }
+        walk.out.gates.push(PlannedGate { recorded: recorded.clone(), work: .Decided(GateOutcome { current: false, details }), stage: stage.clone() })
+        return
+    }
+    let input = RegressionInput {
+        root: context.root.clone(), label: .Some("${task.contract.id} $REGRESSION_NAME"), contract: task.contract.clone(), config, base: commit.clone(), changed_files: changes.files.clone(),
+    }
+    walk.out.gates.push(PlannedGate { recorded: recorded.clone(), work: .Regression { input, against }, stage: stage.clone() })
+}
+
+/// `commandGate`: plans the command of a pack, unless it is a review or nobody trusts it here.
+priv fn recompute_command(context: VerifyContext, mut walk: RecomputeWalk, stage: str, recorded: GateResult, position: u64) needs { UserPlaces } fails { clikit.Fault } {
+    let .Some(located) = located_gate(mut walk, stage, .Command, position) else { return }
+    let .Command { run } = located.gate else { return }
+    if is_review_command(run) {
+        attest_gate(mut walk, .Command, stage, review_verdict(.Command(run.clone())))
+        return
+    }
+    let config = located.pair.config
+    let trust = TrustContext { root: context.root.clone(), config: config.clone() }
+    if !is_trusted(trust, [run.clone()])? {
+        attest_gate(mut walk, .Command, stage, NOT_TRUSTED_HERE)
+        return
+    }
+    let spec = CommandSpec { name: COMMAND_NAME, run: run.clone(), timeout_seconds: config.check_timeout_seconds }
+    walk.out.gates.push(PlannedGate { recorded: recorded.clone(), work: .Command { id: walk.input.task.contract.id.clone(), spec, trust }, stage: stage.clone() })
+}
+
+/// `isReviewCommand`: whether `run` starts the review of ari itself, whose verdict nobody can repeat.
+priv fn is_review_command(run: str) -> bool {
+    let words = space_separated(run)
+    for i in 0..words.len() {
+        let word = words[i]
+        if COMMAND_LAUNCHERS.any({ own => own == word }) || is_assignment(word) || word.starts_with("-") { continue }
+        let program = base_name(word, "")
+        return REVIEW_PROGRAMS.any({ own => own == program }) && i + 1 < words.len() && words[i + 1] == "review"
+    }
+    false
+}
+
+/// `text.trim().split(/\s+/)`.
+priv fn space_separated(text: str) -> Vec<str> {
+    let out: Vec<str> = [""]
+    for c in js_trimmed(text).chars() {
+        let last = out.len() - 1
+        if !is_js_space(c) { out[last].push_scalar(c) } else if !out[last].is_empty() { out.push("") }
+    }
+    out
+}
+
+/// `ASSIGNMENT`: whether `word` sets a variable for a command.
+priv fn is_assignment(word: str) -> bool {
+    let end = word.find("=") ?? 0
+    if end == 0 || is_digit(word.byte(0)) { return false }
+    for i in 0..end { if word.byte(i) != '_' && !is_digit(word.byte(i)) && !is_letter(word.byte(i)) { return false } }
+    true
+}
+
+/// `locate`: the definition of the gate `position` of its kind in the stage `stage`, or a problem when no
+/// pack that verify can read has it.
+priv fn located_gate(mut walk: RecomputeWalk, stage: str, kind: GateKind, position: u64) -> Option<LocatedGate> {
+    let references = walk.input.references.clone()
+    let reason = if chosen_pair(references) is .Some(pair) {
+        if pair_stage(pair, stage) is .Some(own) {
+            let gates = own.gates.clone().filter({ gate => gate_kind(gate) == kind })
+            if position < gates.len() { return .Some(LocatedGate { gate: gates[position].clone(), pair: pair.clone() }) }
+        }
+        "the pack \"${references.pack}\" at ${short_commit(pair.commit)} has no such gate"
+    } else {
+        "no commit that verify reads holds the pack \"${references.pack}\""
+    }
+    walk.out.findings.problems.push("the ${name_of(GATE_KINDS, kind)} gate of stage \"$stage\" cannot be recomputed: $reason")
+    .None
+}

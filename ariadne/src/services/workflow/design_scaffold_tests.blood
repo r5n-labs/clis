@@ -1,0 +1,74 @@
+namespace ariadne
+
+/// Shows the files of the directory: each with what it holds, or where it leads.
+priv const FILES_UNDER: str = "find . ! -type d | LC_ALL=C sort | while read -r f; do echo \"-- $$f $$(readlink \"$$f\")\"; test -L \"$$f\" || cat \"$$f\"; done"
+
+/// A project of the tests, made by `script`, in which the designs of `pack` are written.
+priv struct ScaffoldCase {
+    name: str
+    script: str = ":"
+    gates: Vec<str>
+    title: str = "Add  the\nthing"
+}
+
+priv const DESIGN_GATE: str = "{ kind: artifact, path: \".ari/designs/{id}.md\", sections: [Decision, Rollout] }"
+
+priv fn scaffold_cases() -> Vec<ScaffoldCase> {
+    [
+        ScaffoldCase { name: "fresh", gates: [DESIGN_GATE] },
+        ScaffoldCase { name: "there", script: "mkdir -p .ari/designs; echo mine >.ari/designs/a-task.md", gates: [DESIGN_GATE] },
+        ScaffoldCase { name: "dangling", script: "mkdir -p .ari/designs; ln -s nowhere .ari/designs/a-task.md", gates: [DESIGN_GATE] },
+        ScaffoldCase { name: "linked-directory", script: "mkdir -p .ari ../out-linked; ln -s ../../out-linked .ari/designs", gates: [DESIGN_GATE] },
+        ScaffoldCase { name: "linked-above", script: "mkdir -p ../out-above/designs; ln -s ../out-above .ari", gates: [DESIGN_GATE] },
+        ScaffoldCase { name: "file-on-the-way", script: "mkdir .ari; echo x >.ari/designs", gates: [DESIGN_GATE] },
+        ScaffoldCase { name: "several", gates: [DESIGN_GATE, "{ kind: artifact, path: \"docs/{id}/{id}.md\", sections: [Summary] }", DESIGN_GATE, "{ kind: artifact, path: \"notes/{id}.md\", minBytes: 3 }", "{ kind: scope }"] },
+        ScaffoldCase { name: "traced-only", gates: ["{ kind: artifact, path: \".ari/designs/{id}.md\", traceable: true }"] },
+        ScaffoldCase { name: "plain", gates: ["{ kind: scope }"] },
+        ScaffoldCase { name: "one-fails", script: "echo x >docs", gates: [DESIGN_GATE, "{ kind: artifact, path: \"docs/{id}.md\", sections: [Summary] }"] },
+    ]
+}
+
+/// The pack of `one`, each of whose gates stands in a stage of its own.
+priv fn scaffold_pack(one: ScaffoldCase) -> str {
+    let stages: Vec<str> = []
+    for i in 0..one.gates.len() { stages.push("  - name: stage-$i\n    instruction: Write.\n    gates:\n      - ${one.gates[i]}\n") }
+    "name: lean\ndescription: Designs\nstages:\n${std.text.join(stages, "")}"
+}
+
+test "design: the templates of a new task are written as in TypeScript and replace nothing" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-scaffold")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("design-scaffolds")?
+        let dir = real_path(t.path())?
+        let cases = scaffold_cases()
+        let asked: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        for one in cases {
+            for side in ["typescript", "blood"] { build_fixture(std.path.join(dir, "$side/${one.name}"), one.script)? }
+            asked.push(members_json([("directory", clikit.str_json("typescript/${one.name}")), ("id", clikit.str_json("a-task")), ("pack", clikit.str_json(scaffold_pack(one))), ("title", clikit.str_json(one.title))]))
+            let shown = try {
+                let out: Vec<std.json.Value> = []
+                for own in scaffold_designs(std.path.join(dir, "blood/${one.name}"), parse_pack(scaffold_pack(one), "pack")?, "a-task", one.title)? { out.push(js_object([("created", .Bool(own.created)), ("path", clikit.str_json(own.path))])) }
+                js_list(out)
+            }
+            lines.push(without_part(fault_line(shown).replace("$dir/blood", "<dir>"), "/.ari-", "<x>.tmp") { rest => (rest.find(".tmp") ?? 0) + 4 })
+        }
+        let expected = answer(mut r, "designs", dir, "design-scaffolds", [given_json(dir, js_list([js_list(asked), clikit.str_json(FILES_UNDER)]))?])?
+        let files = run_program(Program { argv: ["sh", "-c", FILES_UNDER, "sh"], cwd: std.path.join(dir, "blood") })?
+        assert_same("designs", expected, "${std.text.join(lines, "\n")}\n${decoded(files.stdout.view_of())}")
+        close_recording(r)?
+    }
+}
+
+test "design: an interrupted ari writes no template" {
+    provide { std.sys.Host, FileMode.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-scaffold-stop")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let one = scaffold_cases()[0].clone()
+        let pack = parse_pack(scaffold_pack(one), "pack")?
+        provide { Interrupts.Until(0) } { assert is_interruption(refused(try scaffold_designs(t.path(), pack, "a-task", one.title))) }
+        assert names_in(t.path())?.is_empty()
+        assert !scaffold_designs(t.path(), pack, "a-task", one.title)?.is_empty()
+    }
+}

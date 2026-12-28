@@ -1,0 +1,1451 @@
+=== answers
+plain gitHookManager []
+ok "null"
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+plain hookManagerFile []
+ok false
+
+plain gitHooksDirectory []
+ok ".git/hooks"
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+plain gitHooksInstalled []
+ok "false"
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+plain planGitHookRemoval []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+plain planGitHooks []
+ok "[{\"action\":\"created\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+plain installGitHooks []
+ok "[{\"action\":\"created\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+plain hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\" >&2\n  exit 1\nfi\nexec ari scope --staged\n","755"]
+
+plain hookFile [".git/hooks/pre-push"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\" >&2\n  exit 1\nfi\nexec ari verify\n","755"]
+
+plain gitHooksInstalled []
+ok "true"
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+plain planGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+plain installGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+plain planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+plain uninstallGitHooks []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+plain hookFile [".git/hooks/pre-commit"]
+ok null
+
+plain hookFile [".git/hooks/pre-push"]
+ok null
+
+plain uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/plain git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-directory-yet gitHookManager []
+ok "null"
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+no-directory-yet hookManagerFile []
+ok false
+
+no-directory-yet gitHooksDirectory []
+ok ".git/hooks"
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-directory-yet gitHooksInstalled []
+ok "false"
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-directory-yet planGitHookRemoval []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-directory-yet planGitHooks []
+ok "[{\"action\":\"created\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-directory-yet installGitHooks []
+ok "[{\"action\":\"created\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-directory-yet hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\" >&2\n  exit 1\nfi\nexec ari scope --staged\n","755"]
+
+no-directory-yet hookFile [".git/hooks/pre-push"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\" >&2\n  exit 1\nfi\nexec ari verify\n","755"]
+
+no-directory-yet gitHooksInstalled []
+ok "true"
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-directory-yet planGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-directory-yet installGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-directory-yet planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-directory-yet uninstallGitHooks []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-directory-yet hookFile [".git/hooks/pre-commit"]
+ok null
+
+no-directory-yet hookFile [".git/hooks/pre-push"]
+ok null
+
+no-directory-yet uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/no-directory-yet git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+old gitHookManager []
+ok "null"
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+old hookManagerFile []
+ok false
+
+old gitHooksDirectory []
+ok ".git/hooks"
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+old gitHooksInstalled []
+ok "false"
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+old planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+old planGitHooks []
+ok "[{\"action\":\"updated\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"updated\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+old installGitHooks []
+ok "[{\"action\":\"updated\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"updated\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+old hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\" >&2\n  exit 1\nfi\nexec ari scope --staged\n","755"]
+
+old hookFile [".git/hooks/pre-push"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\" >&2\n  exit 1\nfi\nexec ari verify\n","755"]
+
+old gitHooksInstalled []
+ok "true"
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+old planGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+old installGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+old planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+old uninstallGitHooks []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+old hookFile [".git/hooks/pre-commit"]
+ok null
+
+old hookFile [".git/hooks/pre-push"]
+ok null
+
+old uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+one-old gitHookManager []
+ok "null"
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+one-old hookManagerFile []
+ok false
+
+one-old gitHooksDirectory []
+ok ".git/hooks"
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+one-old gitHooksInstalled []
+ok "false"
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+one-old planGitHookRemoval []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+one-old planGitHooks []
+ok "[{\"action\":\"created\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"updated\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+one-old installGitHooks []
+ok "[{\"action\":\"created\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"updated\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+one-old hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\" >&2\n  exit 1\nfi\nexec ari scope --staged\n","755"]
+
+one-old hookFile [".git/hooks/pre-push"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\" >&2\n  exit 1\nfi\nexec ari verify\n","755"]
+
+one-old gitHooksInstalled []
+ok "true"
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+one-old planGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+one-old installGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+one-old planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+one-old uninstallGitHooks []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+one-old hookFile [".git/hooks/pre-commit"]
+ok null
+
+one-old hookFile [".git/hooks/pre-push"]
+ok null
+
+one-old uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/one-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign gitHookManager []
+ok "null"
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+foreign hookManagerFile []
+ok false
+
+foreign gitHooksDirectory []
+ok ".git/hooks"
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign gitHooksInstalled []
+ok "false"
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign planGitHookRemoval []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign planGitHooks []
+refused "Unmanaged git hooks already exist: pre-commit" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign installGitHooks []
+refused "Unmanaged git hooks already exist: pre-commit" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\nmake lint\n","644"]
+
+foreign hookFile [".git/hooks/pre-push"]
+ok null
+
+foreign gitHooksInstalled []
+ok "false"
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign planGitHooks []
+refused "Unmanaged git hooks already exist: pre-commit" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign installGitHooks []
+refused "Unmanaged git hooks already exist: pre-commit" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign planGitHookRemoval []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\nmake lint\n","644"]
+
+foreign hookFile [".git/hooks/pre-push"]
+ok null
+
+foreign uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+both-foreign gitHookManager []
+ok "null"
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+both-foreign hookManagerFile []
+ok false
+
+both-foreign gitHooksDirectory []
+ok ".git/hooks"
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+both-foreign gitHooksInstalled []
+ok "false"
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+both-foreign planGitHookRemoval []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+both-foreign planGitHooks []
+refused "Unmanaged git hooks already exist: pre-commit, pre-push" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+both-foreign installGitHooks []
+refused "Unmanaged git hooks already exist: pre-commit, pre-push" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+both-foreign hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\nmake lint\n","644"]
+
+both-foreign hookFile [".git/hooks/pre-push"]
+ok ["#!/bin/sh\nmake lint\n","644"]
+
+both-foreign gitHooksInstalled []
+ok "false"
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+both-foreign planGitHooks []
+refused "Unmanaged git hooks already exist: pre-commit, pre-push" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+both-foreign installGitHooks []
+refused "Unmanaged git hooks already exist: pre-commit, pre-push" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+both-foreign planGitHookRemoval []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+both-foreign uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+both-foreign hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\nmake lint\n","644"]
+
+both-foreign hookFile [".git/hooks/pre-push"]
+ok ["#!/bin/sh\nmake lint\n","644"]
+
+both-foreign uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/both-foreign git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign-and-old gitHookManager []
+ok "null"
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+foreign-and-old hookManagerFile []
+ok false
+
+foreign-and-old gitHooksDirectory []
+ok ".git/hooks"
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign-and-old gitHooksInstalled []
+ok "false"
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign-and-old planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign-and-old planGitHooks []
+refused "Unmanaged git hooks already exist: pre-push" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign-and-old installGitHooks []
+refused "Unmanaged git hooks already exist: pre-push" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign-and-old hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\n# ari:managed\nexec ari old\n","755"]
+
+foreign-and-old hookFile [".git/hooks/pre-push"]
+ok ["#!/bin/sh\nmake lint\n","755"]
+
+foreign-and-old gitHooksInstalled []
+ok "false"
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign-and-old planGitHooks []
+refused "Unmanaged git hooks already exist: pre-push" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign-and-old installGitHooks []
+refused "Unmanaged git hooks already exist: pre-push" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign-and-old planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign-and-old uninstallGitHooks []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+foreign-and-old hookFile [".git/hooks/pre-commit"]
+ok null
+
+foreign-and-old hookFile [".git/hooks/pre-push"]
+ok ["#!/bin/sh\nmake lint\n","755"]
+
+foreign-and-old uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/foreign-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+empty gitHookManager []
+ok "null"
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+empty hookManagerFile []
+ok false
+
+empty gitHooksDirectory []
+ok ".git/hooks"
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+empty gitHooksInstalled []
+ok "false"
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+empty planGitHookRemoval []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+empty planGitHooks []
+refused "Unmanaged git hooks already exist: pre-commit" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+empty installGitHooks []
+refused "Unmanaged git hooks already exist: pre-commit" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+empty hookFile [".git/hooks/pre-commit"]
+ok ["","644"]
+
+empty hookFile [".git/hooks/pre-push"]
+ok null
+
+empty gitHooksInstalled []
+ok "false"
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+empty planGitHooks []
+refused "Unmanaged git hooks already exist: pre-commit" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+empty installGitHooks []
+refused "Unmanaged git hooks already exist: pre-commit" | "Add the lines yourself: pre-commit: ari scope --staged; pre-push: ari verify"
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+empty planGitHookRemoval []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+empty uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+empty hookFile [".git/hooks/pre-commit"]
+ok ["","644"]
+
+empty hookFile [".git/hooks/pre-push"]
+ok null
+
+empty uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-text gitHookManager []
+ok "null"
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+no-text hookManagerFile []
+ok false
+
+no-text gitHooksDirectory []
+ok ".git/hooks"
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-text gitHooksInstalled []
+ok "false"
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-text planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-text planGitHooks []
+ok "[{\"action\":\"updated\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-text installGitHooks []
+ok "[{\"action\":\"updated\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-text hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\" >&2\n  exit 1\nfi\nexec ari scope --staged\n","755"]
+
+no-text hookFile [".git/hooks/pre-push"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\" >&2\n  exit 1\nfi\nexec ari verify\n","755"]
+
+no-text gitHooksInstalled []
+ok "true"
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-text planGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-text installGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-text planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-text uninstallGitHooks []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+no-text hookFile [".git/hooks/pre-commit"]
+ok null
+
+no-text hookFile [".git/hooks/pre-push"]
+ok null
+
+no-text uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/no-text git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+dangling gitHookManager []
+ok "null"
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+dangling hookManagerFile []
+ok false
+
+dangling gitHooksDirectory []
+ok ".git/hooks"
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+dangling gitHooksInstalled []
+ok "false"
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+dangling planGitHookRemoval []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+dangling planGitHooks []
+ok "[{\"action\":\"created\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+dangling installGitHooks []
+ok "[{\"action\":\"created\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+dangling hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\" >&2\n  exit 1\nfi\nexec ari scope --staged\n","755"]
+
+dangling hookFile [".git/hooks/pre-push"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\" >&2\n  exit 1\nfi\nexec ari verify\n","755"]
+
+dangling gitHooksInstalled []
+ok "true"
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+dangling planGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+dangling installGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+dangling planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+dangling uninstallGitHooks []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+dangling hookFile [".git/hooks/pre-commit"]
+ok null
+
+dangling hookFile [".git/hooks/pre-push"]
+ok null
+
+dangling uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked gitHookManager []
+ok "null"
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+linked hookManagerFile []
+ok false
+
+linked gitHooksDirectory []
+ok ".git/hooks"
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked gitHooksInstalled []
+ok "false"
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked planGitHooks []
+ok "[{\"action\":\"updated\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked installGitHooks []
+ok "[{\"action\":\"updated\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\" >&2\n  exit 1\nfi\nexec ari scope --staged\n","755"]
+
+linked hookFile [".git/hooks/pre-push"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\" >&2\n  exit 1\nfi\nexec ari verify\n","755"]
+
+linked gitHooksInstalled []
+ok "true"
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked planGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked installGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked uninstallGitHooks []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked hookFile [".git/hooks/pre-commit"]
+ok null
+
+linked hookFile [".git/hooks/pre-push"]
+ok null
+
+linked uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/linked git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+folder gitHookManager []
+ok "null"
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+folder hookManagerFile []
+ok false
+
+folder gitHooksDirectory []
+ok ".git/hooks"
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+folder gitHooksInstalled []
+refused "EISDIR: illegal operation on a directory, read"
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+folder planGitHookRemoval []
+refused "EISDIR: illegal operation on a directory, read"
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+folder planGitHooks []
+refused "EISDIR: illegal operation on a directory, read"
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+folder installGitHooks []
+refused "EISDIR: illegal operation on a directory, read"
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+folder hookFile [".git/hooks/pre-commit"]
+refused "EISDIR: illegal operation on a directory, read"
+
+folder hookFile [".git/hooks/pre-push"]
+ok null
+
+folder gitHooksInstalled []
+refused "EISDIR: illegal operation on a directory, read"
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+folder planGitHooks []
+refused "EISDIR: illegal operation on a directory, read"
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+folder installGitHooks []
+refused "EISDIR: illegal operation on a directory, read"
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+folder planGitHookRemoval []
+refused "EISDIR: illegal operation on a directory, read"
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+folder uninstallGitHooks []
+refused "EISDIR: illegal operation on a directory, read"
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+folder hookFile [".git/hooks/pre-commit"]
+refused "EISDIR: illegal operation on a directory, read"
+
+folder hookFile [".git/hooks/pre-push"]
+ok null
+
+folder uninstallGitHooks []
+refused "EISDIR: illegal operation on a directory, read"
+<dir>/folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: .githooks/pre-commit: ari scope --staged; .githooks/pre-push: ari verify\",\"lines\":[\".githooks/pre-commit: ari scope --staged\",\".githooks/pre-push: ari verify\"],\"name\":\"core.hooksPath (.githooks)\",\"runsAri\":false}"
+<dir>/hooks-path git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path hookManagerFile []
+ok false
+
+hooks-path planGitHooks []
+refused "This repository manages git hooks with core.hooksPath (.githooks); ari will not write hooks beside it" | "Add the lines yourself: .githooks/pre-commit: ari scope --staged; .githooks/pre-push: ari verify"
+<dir>/hooks-path git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path installGitHooks []
+refused "This repository manages git hooks with core.hooksPath (.githooks); ari will not write hooks beside it" | "Add the lines yourself: .githooks/pre-commit: ari scope --staged; .githooks/pre-push: ari verify"
+<dir>/hooks-path git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path hookFile [".git/hooks/pre-commit"]
+ok null
+
+hooks-path gitHooksInstalled []
+ok "false"
+<dir>/hooks-path git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".githooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".githooks/pre-push\"}]"
+<dir>/hooks-path git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-runs-ari gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: .githooks/pre-commit: ari scope --staged; .githooks/pre-push: ari verify\",\"lines\":[\".githooks/pre-commit: ari scope --staged\",\".githooks/pre-push: ari verify\"],\"name\":\"core.hooksPath (.githooks)\",\"runsAri\":true}"
+<dir>/hooks-path-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-runs-ari hookManagerFile []
+ok false
+
+hooks-path-runs-ari planGitHooks []
+refused "This repository manages git hooks with core.hooksPath (.githooks); ari will not write hooks beside it" | "Add the lines yourself: .githooks/pre-commit: ari scope --staged; .githooks/pre-push: ari verify"
+<dir>/hooks-path-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-runs-ari installGitHooks []
+refused "This repository manages git hooks with core.hooksPath (.githooks); ari will not write hooks beside it" | "Add the lines yourself: .githooks/pre-commit: ari scope --staged; .githooks/pre-push: ari verify"
+<dir>/hooks-path-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-runs-ari hookFile [".git/hooks/pre-commit"]
+ok null
+
+hooks-path-runs-ari gitHooksInstalled []
+ok "false"
+<dir>/hooks-path-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-runs-ari uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".githooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".githooks/pre-push\"}]"
+<dir>/hooks-path-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-runs-half gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: .githooks/pre-commit: ari scope --staged; .githooks/pre-push: ari verify\",\"lines\":[\".githooks/pre-commit: ari scope --staged\",\".githooks/pre-push: ari verify\"],\"name\":\"core.hooksPath (.githooks)\",\"runsAri\":false}"
+<dir>/hooks-path-runs-half git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-runs-half hookManagerFile []
+ok false
+
+hooks-path-runs-half planGitHooks []
+refused "This repository manages git hooks with core.hooksPath (.githooks); ari will not write hooks beside it" | "Add the lines yourself: .githooks/pre-commit: ari scope --staged; .githooks/pre-push: ari verify"
+<dir>/hooks-path-runs-half git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-runs-half installGitHooks []
+refused "This repository manages git hooks with core.hooksPath (.githooks); ari will not write hooks beside it" | "Add the lines yourself: .githooks/pre-commit: ari scope --staged; .githooks/pre-push: ari verify"
+<dir>/hooks-path-runs-half git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-runs-half hookFile [".git/hooks/pre-commit"]
+ok null
+
+hooks-path-runs-half gitHooksInstalled []
+ok "false"
+<dir>/hooks-path-runs-half git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-runs-half uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".githooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".githooks/pre-push\"}]"
+<dir>/hooks-path-runs-half git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-absolute gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: <dir>/hooks-path-absolute/shared hooks/pre-commit: ari scope --staged; <dir>/hooks-path-absolute/shared hooks/pre-push: ari verify\",\"lines\":[\"<dir>/hooks-path-absolute/shared hooks/pre-commit: ari scope --staged\",\"<dir>/hooks-path-absolute/shared hooks/pre-push: ari verify\"],\"name\":\"core.hooksPath (<dir>/hooks-path-absolute/shared hooks)\",\"runsAri\":true}"
+<dir>/hooks-path-absolute git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-absolute hookManagerFile []
+ok false
+
+hooks-path-absolute planGitHooks []
+refused "This repository manages git hooks with core.hooksPath (<dir>/hooks-path-absolute/shared hooks); ari will not write hooks beside it" | "Add the lines yourself: <dir>/hooks-path-absolute/shared hooks/pre-commit: ari scope --staged; <dir>/hooks-path-absolute/shared hooks/pre-push: ari verify"
+<dir>/hooks-path-absolute git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-absolute installGitHooks []
+refused "This repository manages git hooks with core.hooksPath (<dir>/hooks-path-absolute/shared hooks); ari will not write hooks beside it" | "Add the lines yourself: <dir>/hooks-path-absolute/shared hooks/pre-commit: ari scope --staged; <dir>/hooks-path-absolute/shared hooks/pre-push: ari verify"
+<dir>/hooks-path-absolute git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-absolute hookFile [".git/hooks/pre-commit"]
+ok null
+
+hooks-path-absolute gitHooksInstalled []
+ok "false"
+<dir>/hooks-path-absolute git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-absolute uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\"shared hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\"shared hooks/pre-push\"}]"
+<dir>/hooks-path-absolute git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-home gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: ~/none/pre-commit: ari scope --staged; ~/none/pre-push: ari verify\",\"lines\":[\"~/none/pre-commit: ari scope --staged\",\"~/none/pre-push: ari verify\"],\"name\":\"core.hooksPath (~/none)\",\"runsAri\":false}"
+<dir>/hooks-path-home git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-home hookManagerFile []
+ok false
+
+hooks-path-home planGitHooks []
+refused "This repository manages git hooks with core.hooksPath (~/none); ari will not write hooks beside it" | "Add the lines yourself: ~/none/pre-commit: ari scope --staged; ~/none/pre-push: ari verify"
+<dir>/hooks-path-home git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-home installGitHooks []
+refused "This repository manages git hooks with core.hooksPath (~/none); ari will not write hooks beside it" | "Add the lines yourself: ~/none/pre-commit: ari scope --staged; ~/none/pre-push: ari verify"
+<dir>/hooks-path-home git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-home hookFile [".git/hooks/pre-commit"]
+ok null
+
+hooks-path-home gitHooksInstalled []
+ok "false"
+<dir>/hooks-path-home git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-home uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\"../none/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\"../none/pre-push\"}]"
+<dir>/hooks-path-home git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-usual gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: .git/hooks/pre-commit: ari scope --staged; .git/hooks/pre-push: ari verify\",\"lines\":[\".git/hooks/pre-commit: ari scope --staged\",\".git/hooks/pre-push: ari verify\"],\"name\":\"core.hooksPath (.git/hooks)\",\"runsAri\":false}"
+<dir>/hooks-path-usual git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-usual hookManagerFile []
+ok false
+
+hooks-path-usual planGitHooks []
+refused "This repository manages git hooks with core.hooksPath (.git/hooks); ari will not write hooks beside it" | "Add the lines yourself: .git/hooks/pre-commit: ari scope --staged; .git/hooks/pre-push: ari verify"
+<dir>/hooks-path-usual git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-usual installGitHooks []
+refused "This repository manages git hooks with core.hooksPath (.git/hooks); ari will not write hooks beside it" | "Add the lines yourself: .git/hooks/pre-commit: ari scope --staged; .git/hooks/pre-push: ari verify"
+<dir>/hooks-path-usual git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-usual hookFile [".git/hooks/pre-commit"]
+ok null
+
+hooks-path-usual gitHooksInstalled []
+ok "false"
+<dir>/hooks-path-usual git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-usual uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/hooks-path-usual git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-and-lefthook gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: a/pre-commit: ari scope --staged; a/pre-push: ari verify\",\"lines\":[\"a/pre-commit: ari scope --staged\",\"a/pre-push: ari verify\"],\"name\":\"core.hooksPath (a)\",\"runsAri\":false}"
+<dir>/hooks-path-and-lefthook git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-and-lefthook hookManagerFile []
+ok true
+
+hooks-path-and-lefthook planGitHooks []
+refused "This repository manages git hooks with core.hooksPath (a); ari will not write hooks beside it" | "Add the lines yourself: a/pre-commit: ari scope --staged; a/pre-push: ari verify"
+<dir>/hooks-path-and-lefthook git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-and-lefthook installGitHooks []
+refused "This repository manages git hooks with core.hooksPath (a); ari will not write hooks beside it" | "Add the lines yourself: a/pre-commit: ari scope --staged; a/pre-push: ari verify"
+<dir>/hooks-path-and-lefthook git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+hooks-path-and-lefthook hookFile [".git/hooks/pre-commit"]
+ok null
+
+hooks-path-and-lefthook gitHooksInstalled []
+ok "false"
+<dir>/hooks-path-and-lefthook git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-and-lefthook uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\"a/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\"a/pre-push\"}]"
+<dir>/hooks-path-and-lefthook git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-yml gitHookManager []
+ok "{\"hint\":\"Add to lefthook.yml:\\npre-commit:\\n  commands:\\n    ari-pre-commit:\\n      run: ari scope --staged\\npre-push:\\n  commands:\\n    ari-pre-push:\\n      run: ari verify\",\"lines\":[\"pre-commit:\",\"  commands:\",\"    ari-pre-commit:\",\"      run: ari scope --staged\",\"pre-push:\",\"  commands:\",\"    ari-pre-push:\",\"      run: ari verify\"],\"name\":\"lefthook (lefthook.yml)\",\"runsAri\":false}"
+<dir>/lefthook-yml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-yml hookManagerFile []
+ok true
+
+lefthook-yml planGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.yml); ari will not write hooks beside it" | "Add to lefthook.yml:\npre-commit:\n  commands:\n    ari-pre-commit:\n      run: ari scope --staged\npre-push:\n  commands:\n    ari-pre-push:\n      run: ari verify"
+<dir>/lefthook-yml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-yml installGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.yml); ari will not write hooks beside it" | "Add to lefthook.yml:\npre-commit:\n  commands:\n    ari-pre-commit:\n      run: ari scope --staged\npre-push:\n  commands:\n    ari-pre-push:\n      run: ari verify"
+<dir>/lefthook-yml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-yml hookFile [".git/hooks/pre-commit"]
+ok null
+
+lefthook-yml gitHooksInstalled []
+ok "false"
+<dir>/lefthook-yml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-yml uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/lefthook-yml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-runs-ari gitHookManager []
+ok "{\"hint\":\"Add to lefthook.yml:\\npre-commit:\\n  commands:\\n    ari-pre-commit:\\n      run: ari scope --staged\\npre-push:\\n  commands:\\n    ari-pre-push:\\n      run: ari verify\",\"lines\":[\"pre-commit:\",\"  commands:\",\"    ari-pre-commit:\",\"      run: ari scope --staged\",\"pre-push:\",\"  commands:\",\"    ari-pre-push:\",\"      run: ari verify\"],\"name\":\"lefthook (lefthook.yml)\",\"runsAri\":true}"
+<dir>/lefthook-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-runs-ari hookManagerFile []
+ok true
+
+lefthook-runs-ari planGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.yml); ari will not write hooks beside it" | "Add to lefthook.yml:\npre-commit:\n  commands:\n    ari-pre-commit:\n      run: ari scope --staged\npre-push:\n  commands:\n    ari-pre-push:\n      run: ari verify"
+<dir>/lefthook-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-runs-ari installGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.yml); ari will not write hooks beside it" | "Add to lefthook.yml:\npre-commit:\n  commands:\n    ari-pre-commit:\n      run: ari scope --staged\npre-push:\n  commands:\n    ari-pre-push:\n      run: ari verify"
+<dir>/lefthook-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-runs-ari hookFile [".git/hooks/pre-commit"]
+ok null
+
+lefthook-runs-ari gitHooksInstalled []
+ok "false"
+<dir>/lefthook-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-runs-ari uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/lefthook-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-runs-half gitHookManager []
+ok "{\"hint\":\"Add to lefthook.yaml:\\npre-commit:\\n  commands:\\n    ari-pre-commit:\\n      run: ari scope --staged\\npre-push:\\n  commands:\\n    ari-pre-push:\\n      run: ari verify\",\"lines\":[\"pre-commit:\",\"  commands:\",\"    ari-pre-commit:\",\"      run: ari scope --staged\",\"pre-push:\",\"  commands:\",\"    ari-pre-push:\",\"      run: ari verify\"],\"name\":\"lefthook (lefthook.yaml)\",\"runsAri\":false}"
+<dir>/lefthook-runs-half git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-runs-half hookManagerFile []
+ok true
+
+lefthook-runs-half planGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.yaml); ari will not write hooks beside it" | "Add to lefthook.yaml:\npre-commit:\n  commands:\n    ari-pre-commit:\n      run: ari scope --staged\npre-push:\n  commands:\n    ari-pre-push:\n      run: ari verify"
+<dir>/lefthook-runs-half git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-runs-half installGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.yaml); ari will not write hooks beside it" | "Add to lefthook.yaml:\npre-commit:\n  commands:\n    ari-pre-commit:\n      run: ari scope --staged\npre-push:\n  commands:\n    ari-pre-push:\n      run: ari verify"
+<dir>/lefthook-runs-half git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-runs-half hookFile [".git/hooks/pre-commit"]
+ok null
+
+lefthook-runs-half gitHooksInstalled []
+ok "false"
+<dir>/lefthook-runs-half git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-runs-half uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/lefthook-runs-half git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-json gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: lefthook pre-commit: ari scope --staged; lefthook pre-push: ari verify\",\"lines\":[\"lefthook pre-commit: ari scope --staged\",\"lefthook pre-push: ari verify\"],\"name\":\"lefthook (lefthook.json)\",\"runsAri\":true}"
+<dir>/lefthook-json git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-json hookManagerFile []
+ok true
+
+lefthook-json planGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.json); ari will not write hooks beside it" | "Add the lines yourself: lefthook pre-commit: ari scope --staged; lefthook pre-push: ari verify"
+<dir>/lefthook-json git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-json installGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.json); ari will not write hooks beside it" | "Add the lines yourself: lefthook pre-commit: ari scope --staged; lefthook pre-push: ari verify"
+<dir>/lefthook-json git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-json hookFile [".git/hooks/pre-commit"]
+ok null
+
+lefthook-json gitHooksInstalled []
+ok "false"
+<dir>/lefthook-json git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-json uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/lefthook-json git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-toml gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: lefthook pre-commit: ari scope --staged; lefthook pre-push: ari verify\",\"lines\":[\"lefthook pre-commit: ari scope --staged\",\"lefthook pre-push: ari verify\"],\"name\":\"lefthook (lefthook.toml)\",\"runsAri\":false}"
+<dir>/lefthook-toml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-toml hookManagerFile []
+ok true
+
+lefthook-toml planGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.toml); ari will not write hooks beside it" | "Add the lines yourself: lefthook pre-commit: ari scope --staged; lefthook pre-push: ari verify"
+<dir>/lefthook-toml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-toml installGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.toml); ari will not write hooks beside it" | "Add the lines yourself: lefthook pre-commit: ari scope --staged; lefthook pre-push: ari verify"
+<dir>/lefthook-toml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-toml hookFile [".git/hooks/pre-commit"]
+ok null
+
+lefthook-toml gitHooksInstalled []
+ok "false"
+<dir>/lefthook-toml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-toml uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/lefthook-toml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-hidden gitHookManager []
+ok "{\"hint\":\"Add to .lefthook.yml:\\npre-commit:\\n  commands:\\n    ari-pre-commit:\\n      run: ari scope --staged\\npre-push:\\n  commands:\\n    ari-pre-push:\\n      run: ari verify\",\"lines\":[\"pre-commit:\",\"  commands:\",\"    ari-pre-commit:\",\"      run: ari scope --staged\",\"pre-push:\",\"  commands:\",\"    ari-pre-push:\",\"      run: ari verify\"],\"name\":\"lefthook (.lefthook.yml)\",\"runsAri\":false}"
+<dir>/lefthook-hidden git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-hidden hookManagerFile []
+ok true
+
+lefthook-hidden planGitHooks []
+refused "This repository manages git hooks with lefthook (.lefthook.yml); ari will not write hooks beside it" | "Add to .lefthook.yml:\npre-commit:\n  commands:\n    ari-pre-commit:\n      run: ari scope --staged\npre-push:\n  commands:\n    ari-pre-push:\n      run: ari verify"
+<dir>/lefthook-hidden git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-hidden installGitHooks []
+refused "This repository manages git hooks with lefthook (.lefthook.yml); ari will not write hooks beside it" | "Add to .lefthook.yml:\npre-commit:\n  commands:\n    ari-pre-commit:\n      run: ari scope --staged\npre-push:\n  commands:\n    ari-pre-push:\n      run: ari verify"
+<dir>/lefthook-hidden git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-hidden hookFile [".git/hooks/pre-commit"]
+ok null
+
+lefthook-hidden gitHooksInstalled []
+ok "false"
+<dir>/lefthook-hidden git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-hidden uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/lefthook-hidden git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-hidden-toml gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: lefthook pre-commit: ari scope --staged; lefthook pre-push: ari verify\",\"lines\":[\"lefthook pre-commit: ari scope --staged\",\"lefthook pre-push: ari verify\"],\"name\":\"lefthook (.lefthook.toml)\",\"runsAri\":false}"
+<dir>/lefthook-hidden-toml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-hidden-toml hookManagerFile []
+ok true
+
+lefthook-hidden-toml planGitHooks []
+refused "This repository manages git hooks with lefthook (.lefthook.toml); ari will not write hooks beside it" | "Add the lines yourself: lefthook pre-commit: ari scope --staged; lefthook pre-push: ari verify"
+<dir>/lefthook-hidden-toml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-hidden-toml installGitHooks []
+refused "This repository manages git hooks with lefthook (.lefthook.toml); ari will not write hooks beside it" | "Add the lines yourself: lefthook pre-commit: ari scope --staged; lefthook pre-push: ari verify"
+<dir>/lefthook-hidden-toml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-hidden-toml hookFile [".git/hooks/pre-commit"]
+ok null
+
+lefthook-hidden-toml gitHooksInstalled []
+ok "false"
+<dir>/lefthook-hidden-toml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-hidden-toml uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/lefthook-hidden-toml git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-two gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: lefthook pre-commit: ari scope --staged; lefthook pre-push: ari verify\",\"lines\":[\"lefthook pre-commit: ari scope --staged\",\"lefthook pre-push: ari verify\"],\"name\":\"lefthook (lefthook.toml)\",\"runsAri\":true}"
+<dir>/lefthook-two git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-two hookManagerFile []
+ok true
+
+lefthook-two planGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.toml); ari will not write hooks beside it" | "Add the lines yourself: lefthook pre-commit: ari scope --staged; lefthook pre-push: ari verify"
+<dir>/lefthook-two git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-two installGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.toml); ari will not write hooks beside it" | "Add the lines yourself: lefthook pre-commit: ari scope --staged; lefthook pre-push: ari verify"
+<dir>/lefthook-two git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-two hookFile [".git/hooks/pre-commit"]
+ok null
+
+lefthook-two gitHooksInstalled []
+ok "false"
+<dir>/lefthook-two git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-two uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/lefthook-two git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-folder gitHookManager []
+ok "{\"hint\":\"Add to lefthook.yml:\\npre-commit:\\n  commands:\\n    ari-pre-commit:\\n      run: ari scope --staged\\npre-push:\\n  commands:\\n    ari-pre-push:\\n      run: ari verify\",\"lines\":[\"pre-commit:\",\"  commands:\",\"    ari-pre-commit:\",\"      run: ari scope --staged\",\"pre-push:\",\"  commands:\",\"    ari-pre-push:\",\"      run: ari verify\"],\"name\":\"lefthook (lefthook.yml)\",\"runsAri\":false}"
+<dir>/lefthook-folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-folder hookManagerFile []
+ok true
+
+lefthook-folder planGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.yml); ari will not write hooks beside it" | "Add to lefthook.yml:\npre-commit:\n  commands:\n    ari-pre-commit:\n      run: ari scope --staged\npre-push:\n  commands:\n    ari-pre-push:\n      run: ari verify"
+<dir>/lefthook-folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-folder installGitHooks []
+refused "This repository manages git hooks with lefthook (lefthook.yml); ari will not write hooks beside it" | "Add to lefthook.yml:\npre-commit:\n  commands:\n    ari-pre-commit:\n      run: ari scope --staged\npre-push:\n  commands:\n    ari-pre-push:\n      run: ari verify"
+<dir>/lefthook-folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-folder hookFile [".git/hooks/pre-commit"]
+ok null
+
+lefthook-folder gitHooksInstalled []
+ok "false"
+<dir>/lefthook-folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-folder uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/lefthook-folder git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-dangling gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify\",\"lines\":[\".husky/pre-commit: ari scope --staged\",\".husky/pre-push: ari verify\"],\"name\":\"husky\",\"runsAri\":false}"
+<dir>/lefthook-dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-dangling hookManagerFile []
+ok true
+
+lefthook-dangling planGitHooks []
+refused "This repository manages git hooks with husky; ari will not write hooks beside it" | "Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify"
+<dir>/lefthook-dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-dangling installGitHooks []
+refused "This repository manages git hooks with husky; ari will not write hooks beside it" | "Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify"
+<dir>/lefthook-dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+lefthook-dangling hookFile [".git/hooks/pre-commit"]
+ok null
+
+lefthook-dangling gitHooksInstalled []
+ok "false"
+<dir>/lefthook-dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+lefthook-dangling uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/lefthook-dangling git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+husky gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify\",\"lines\":[\".husky/pre-commit: ari scope --staged\",\".husky/pre-push: ari verify\"],\"name\":\"husky\",\"runsAri\":false}"
+<dir>/husky git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+husky hookManagerFile []
+ok true
+
+husky planGitHooks []
+refused "This repository manages git hooks with husky; ari will not write hooks beside it" | "Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify"
+<dir>/husky git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+husky installGitHooks []
+refused "This repository manages git hooks with husky; ari will not write hooks beside it" | "Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify"
+<dir>/husky git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+husky hookFile [".git/hooks/pre-commit"]
+ok null
+
+husky gitHooksInstalled []
+ok "false"
+<dir>/husky git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+husky uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/husky git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+husky-runs-ari gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify\",\"lines\":[\".husky/pre-commit: ari scope --staged\",\".husky/pre-push: ari verify\"],\"name\":\"husky\",\"runsAri\":true}"
+<dir>/husky-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+husky-runs-ari hookManagerFile []
+ok true
+
+husky-runs-ari planGitHooks []
+refused "This repository manages git hooks with husky; ari will not write hooks beside it" | "Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify"
+<dir>/husky-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+husky-runs-ari installGitHooks []
+refused "This repository manages git hooks with husky; ari will not write hooks beside it" | "Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify"
+<dir>/husky-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+husky-runs-ari hookFile [".git/hooks/pre-commit"]
+ok null
+
+husky-runs-ari gitHooksInstalled []
+ok "false"
+<dir>/husky-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+husky-runs-ari uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/husky-runs-ari git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+husky-folders gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify\",\"lines\":[\".husky/pre-commit: ari scope --staged\",\".husky/pre-push: ari verify\"],\"name\":\"husky\",\"runsAri\":false}"
+<dir>/husky-folders git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+husky-folders hookManagerFile []
+ok true
+
+husky-folders planGitHooks []
+refused "This repository manages git hooks with husky; ari will not write hooks beside it" | "Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify"
+<dir>/husky-folders git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+husky-folders installGitHooks []
+refused "This repository manages git hooks with husky; ari will not write hooks beside it" | "Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify"
+<dir>/husky-folders git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+husky-folders hookFile [".git/hooks/pre-commit"]
+ok null
+
+husky-folders gitHooksInstalled []
+ok "false"
+<dir>/husky-folders git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+husky-folders uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/husky-folders git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+husky-and-old gitHookManager []
+ok "{\"hint\":\"Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify\",\"lines\":[\".husky/pre-commit: ari scope --staged\",\".husky/pre-push: ari verify\"],\"name\":\"husky\",\"runsAri\":false}"
+<dir>/husky-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+husky-and-old hookManagerFile []
+ok true
+
+husky-and-old planGitHooks []
+refused "This repository manages git hooks with husky; ari will not write hooks beside it" | "Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify"
+<dir>/husky-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+husky-and-old installGitHooks []
+refused "This repository manages git hooks with husky; ari will not write hooks beside it" | "Add the lines yourself: .husky/pre-commit: ari scope --staged; .husky/pre-push: ari verify"
+<dir>/husky-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+husky-and-old hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\n# ari:managed\nexec ari old\n","755"]
+
+husky-and-old gitHooksInstalled []
+ok "false"
+<dir>/husky-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+husky-and-old uninstallGitHooks []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/husky-and-old git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+own-without-permission gitHookManager []
+ok "null"
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+own-without-permission hookManagerFile []
+ok false
+
+own-without-permission gitHooksDirectory []
+ok ".git/hooks"
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+own-without-permission gitHooksInstalled []
+ok "false"
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+own-without-permission planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+own-without-permission planGitHooks []
+ok "[{\"action\":\"updated\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+own-without-permission installGitHooks []
+ok "[{\"action\":\"updated\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+own-without-permission hookFile [".git/hooks/pre-commit"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\" >&2\n  exit 1\nfi\nexec ari scope --staged\n","755"]
+
+own-without-permission hookFile [".git/hooks/pre-push"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\" >&2\n  exit 1\nfi\nexec ari verify\n","755"]
+
+own-without-permission gitHooksInstalled []
+ok "true"
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+own-without-permission planGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+own-without-permission installGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+own-without-permission planGitHookRemoval []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+own-without-permission uninstallGitHooks []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+own-without-permission hookFile [".git/hooks/pre-commit"]
+ok null
+
+own-without-permission hookFile [".git/hooks/pre-push"]
+ok null
+
+own-without-permission uninstallGitHooks []
+ok "[{\"action\":\"unchanged\",\"hook\":\"pre-commit\",\"path\":\".git/hooks/pre-commit\"},{\"action\":\"unchanged\",\"hook\":\"pre-push\",\"path\":\".git/hooks/pre-push\"}]"
+<dir>/own-without-permission git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+hooks-path-empty gitHookManager []
+ok "null"
+<dir>/hooks-path-empty git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+
+main-tree gitHooksDirectory []
+ok ".git/hooks"
+<dir>/main-tree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked-tree gitHooksDirectory []
+ok "../main-tree/.git/hooks"
+<dir>/linked-tree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked-tree planGitHooks []
+ok "[{\"action\":\"created\",\"hook\":\"pre-commit\",\"path\":\"../main-tree/.git/hooks/pre-commit\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-commit\\\" >&2\\n  exit 1\\nfi\\nexec ari scope --staged\\n\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\"../main-tree/.git/hooks/pre-push\",\"script\":\"#!/bin/sh\\n# ari:managed\\nif ! command -v ari >/dev/null 2>&1; then\\n  echo \\\"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\\\" >&2\\n  exit 1\\nfi\\nexec ari verify\\n\"}]"
+<dir>/linked-tree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/linked-tree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked-tree installGitHooks []
+ok "[{\"action\":\"created\",\"hook\":\"pre-commit\",\"path\":\"../main-tree/.git/hooks/pre-commit\"},{\"action\":\"created\",\"hook\":\"pre-push\",\"path\":\"../main-tree/.git/hooks/pre-push\"}]"
+<dir>/linked-tree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <config> <--get> <core.hooksPath> |
+<dir>/linked-tree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked-tree hookFile ["../main-tree/.git/hooks/pre-push"]
+ok ["#!/bin/sh\n# ari:managed\nif ! command -v ari >/dev/null 2>&1; then\n  echo \"ari is not on PATH; install @r5n/ariadne or remove .git/hooks/pre-push\" >&2\n  exit 1\nfi\nexec ari verify\n","755"]
+
+linked-tree gitHooksInstalled []
+ok "true"
+<dir>/linked-tree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+
+linked-tree uninstallGitHooks []
+ok "[{\"action\":\"removed\",\"hook\":\"pre-commit\",\"path\":\"../main-tree/.git/hooks/pre-commit\"},{\"action\":\"removed\",\"hook\":\"pre-push\",\"path\":\"../main-tree/.git/hooks/pre-push\"}]"
+<dir>/linked-tree git <--no-optional-locks> <--no-replace-objects> <-c> <core.fsmonitor=false> <-c> <core.untrackedCache=false> <-c> <core.trustctime=true> <-c> <core.checkStat=default> <rev-parse> <--git-path> <hooks> |
+

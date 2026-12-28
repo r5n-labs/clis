@@ -44,7 +44,7 @@ The folders named above exist from their first file: atlas's `services/` and `pl
 
 ```blood
 Workspace {
-    members: ["clikit", "atlas", "sisyphus", "hydra", "argus"]
+    members: ["clikit", "atlas", "sisyphus", "hydra", "argus", "ariadne"]
     toolchain: "0.0.25"
 }
 ```

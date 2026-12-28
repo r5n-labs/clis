@@ -1,0 +1,70 @@
+namespace ariadne
+
+/// The variables that every program of a repository gets when ari has them, `BASE_ENVIRONMENT`.
+priv const BASE_ENVIRONMENT: [str; 15] = [
+    "HOME", "PATH", "USER", "LOGNAME", "SHELL", "TERM", "TMPDIR", "TZ", "LANG", "LC_ALL", "LC_CTYPE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME",
+]
+/// The search path of a program that is given none.
+priv const DEFAULT_PATH: str = "/usr/bin:/bin"
+
+/// `minimalEnvironment`: the base variables and those that `names` lists, as far as ari has them, and
+/// nothing else. What tells git which repository to use never gets through, nor does the mark of a run;
+/// neither do the names that every object of JavaScript has.
+priv fn minimal_environment(names: [str]) -> Vec<(str, str)> needs { std.sys.Env } {
+    let own = own_environment()
+    let out: Vec<(str, str)> = []
+    let wanted = BASE_ENVIRONMENT.to_vec()
+    for name in names { wanted.push(name.clone()) }
+    for name in wanted {
+        if is_withheld(name) || RESERVED_NAMES.any({ one => one == name }) || out.any({ v => v.0 == name }) { continue }
+        if value_in(own, name) is .Some(value) { out.push((name.clone(), value.clone())) }
+    }
+    out
+}
+
+/// `agentEnvironment`: what the agent `agent` gets.
+priv fn agent_environment(agent: AgentConfig) -> Vec<(str, str)> needs { std.sys.Env } {
+    if agent.inherit_env != .Some(true) { return minimal_environment(agent.env ?? []) }
+    own_environment().filter({ v => !is_withheld(v.0) })
+}
+
+/// Whether the variable `name` says where ari itself works, which no other program may take over.
+priv fn is_withheld(name: str) -> bool {
+    name == RUN_VARIABLE || LOCATION_VARIABLES.any({ one => one == name })
+}
+
+/// `vars` with `name` set to `value`.
+priv fn with_variable(vars: [(str, str)], name: str, value: str) -> Vec<(str, str)> {
+    let out = vars.to_vec().filter({ v => v.0 != name })
+    out.push((name.clone(), value.clone()))
+    out
+}
+
+/// `withAbsolutePath`: `vars` with only the absolute entries of the search path.
+priv fn with_absolute_path(vars: [(str, str)]) -> Vec<(str, str)> {
+    if value_in(vars, PATH_VARIABLE) is .Some(path) { with_variable(vars, PATH_VARIABLE, absolute_entries(path)) } else { vars.to_vec() }
+}
+
+/// The value of `name` in `vars`.
+priv fn value_in(vars: [(str, str)], name: str) -> Option<str> {
+    for v in vars { if v.0 == name { return .Some(v.1.clone()) } }
+    .None
+}
+
+/// Where the program `name` stands for a child with the search path `path` and the directory `cwd`:
+/// `Bun.which`. A name with a slash is a path from `cwd`, and so is a relative entry of the search path.
+priv fn program_in(path: str, cwd: str, name: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    if name.contains("/") { return executable_at(if name.starts_with("/") { name.clone() } else { "$cwd/$name" }) }
+    if name.is_empty() { return .None }
+    for entry in path.split(":") {
+        if entry.is_empty() { continue }
+        let found = executable_at(if entry.starts_with("/") { "$entry/$name" } else { "$cwd/$entry/$name" })
+        if found.is_some() { return found }
+    }
+    .None
+}
+
+/// `path` when it leads to a file that may be run.
+priv fn executable_at(path: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    if may_run(path) { .Some(path.clone()) } else { .None }
+}

@@ -1,0 +1,150 @@
+namespace ariadne
+
+/// The word of a step for every agent, or for every kind.
+priv const EVERYTHING: str = "-"
+
+/// What Blood gives for the step `name` of the query `managed` that `uninstallActs` of the reference knows.
+priv fn uninstall_step(root: str, name: str, args: [std.json.Value]) -> std.json.Value needs { Store, clikit.Sys } fails { clikit.Fault } {
+    let env = removal_env(root, if args.len > 4 { args[4].clone() } else { .Null })?
+    provide { std.sys.Env.Fixed(env), std.sys.Stdio.Capture } {
+        require_installation_inside(root)?
+        uninstall_answer(join_path(root, TEST_PROJECT), name, args)?
+    }
+}
+
+/// The environment of a step below `root`: its own home, its own programs before those of the system, since a
+/// project needs `git`, and the variables `given` over them.
+priv fn removal_env(root: str, given: std.json.Value) -> std.sys.EnvMap needs { std.sys.Env } fails { clikit.Fault } {
+    let vars: Vec<(str, str)> = []
+    for (variable, value) in json_members(given) { vars.push((variable.clone(), (value.as_str() ?? "").replace("<root>", root))) }
+    for (variable, value) in [("HOME", join_path(root, TEST_HOME)), ("PATH", "${join_path(root, TEST_PROGRAMS)}:${std.sys.Env.var("PATH") ?? ""}")] {
+        if !vars.any({ v => v.0 == variable }) { vars.push((variable.clone(), value.clone())) }
+    }
+    fixture_env(root, vars) catch { _ => fail plain_fault("No environment for a removal") }
+}
+
+/// Writes `text` into the file `path` of a story, with the directory of the story for each `<root>` in it: ari
+/// remembers whole paths.
+priv fn put_rooted(root: str, path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let place = join_path(root, path)
+    require_inside(root, place)?
+    make_dirs(dir_name(place), DIRECTORY_MODE)?
+    put_text(place, text.replace("<root>", root))
+}
+
+priv fn uninstall_answer(project: str, name: str, args: [std.json.Value]) -> std.json.Value needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault } {
+    let first = text_at(args, 0)
+    if name == "installGitHooksHere" { return js_list(install_git_hooks(project)?.map({ hook => git_hook_json(hook) })) }
+    if name == "installHere" { return installed_json(install_agent_hooks(project, hook_adapter(first)?, state_directory(project)?)?) }
+    let scope = require_scope(.Some(first))?
+    if name == "keptBy" { return js_list(kept_by_uninstall(scope).map({ thing => js_object([("how", clikit.str_json(thing.how)), ("what", clikit.str_json(thing.what))]) })) }
+    let selection = UninstallSelection { agents: chosen_agents(text_at(args, 1))?, kinds: chosen_kinds(text_at(args, 2)), scope }
+    require_scope_fits(selection)?
+    let base = scope_base(scope, project)?
+    let plan = plan_uninstall(selection, base)?
+    let mode = text_at(args, 3)
+    let rows: Vec<std.json.Value> = []
+    if mode != "apply" { rows.push(uninstall_rows_json(execute_uninstall(plan, base, .Preview)?)) }
+    if mode != "preview" { rows.push(uninstall_rows_json(execute_uninstall(plan, base, .Apply)?)) }
+    js_object([("clearsState", .Bool(plan.clears_state)), ("rows", js_list(rows)), ("targets", js_list(plan.targets.map({ target => uninstall_target_json(target) })))])
+}
+
+priv fn chosen_agents(words: str) -> Option<Vec<HookAgent>> fails { clikit.Fault } {
+    if words == EVERYTHING { return .None }
+    let out: Vec<HookAgent> = []
+    for name in words.split(",") { out.push(hook_adapter(name)?.agent) }
+    .Some(out)
+}
+
+priv fn chosen_kinds(words: str) -> Option<Vec<UninstallKind>> {
+    if words == EVERYTHING { return .None }
+    let out: Vec<UninstallKind> = []
+    for name in words.split(",") { if value_named(UNINSTALL_KINDS, name) is .Some(kind) { out.push(kind) } }
+    .Some(out)
+}
+
+priv fn git_hook_json(hook: GitHookFile) -> std.json.Value {
+    js_object([("action", action_json(hook.action)), ("hook", clikit.str_json(hook.hook)), ("path", clikit.str_json(hook.path))])
+}
+
+priv fn uninstall_rows_json(rows: [UninstallRow]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for row in rows { out.push(parse_js_loosely(stable_line(uninstall_row_json(row))) ?? .Null) }
+    js_list(out)
+}
+
+priv fn uninstall_target_json(target: UninstallTarget) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [
+        ("agent", if target.agent is .Some(agent) { clikit.str_json(name_of(HOOK_AGENTS, agent)) } else { .Null }),
+        ("kind", clikit.str_json(name_of(UNINSTALL_KINDS, target.kind))),
+        ("scope", clikit.str_json(name_of(INSTALL_SCOPES, target.scope))),
+        ("skip", clikit.opt_json(target.skip)),
+    ]
+    if target.skill is .Some(skill) { members.push(("skill", clikit.str_json(name_of(USER_SKILLS, skill)))) }
+    js_object(members)
+}
+
+/// The steps in `text`, where `["old",<scope>,<parts>]` stands for all the files that ari 0.7 wrote there with their
+/// receipts: `mcp`, `skills` or both.
+priv fn removal_steps(text: str) -> Vec<std.json.Value> fails { std.json.Bad } {
+    let out: Vec<std.json.Value> = []
+    for step in steps_in(text)? {
+        let words = items_of(step)
+        if text_at(words, 0) != "old" {
+            out.push(copied(step))
+            continue
+        }
+        let parts = text_at(words, 2)
+        if parts.contains("mcp") { out.append_move(old_servers(text_at(words, 1))) }
+        if parts.contains("skills") { out.append_move(old_skills(text_at(words, 1))) }
+    }
+    out
+}
+
+/// The directory of `scope` in the tree of a story, and the one with its receipts.
+priv fn old_places(scope: str) -> (str, str) {
+    if scope == "user" { (TEST_HOME.clone(), "$TEST_HOME/.ari/receipts") } else { (TEST_PROJECT.clone(), "$TEST_PROJECT/.git/ari") }
+}
+
+/// Every skill of ari 0.7, and its receipt.
+priv fn old_skills(scope: str) -> Vec<std.json.Value> {
+    let (base, receipts) = old_places(scope)
+    let out: Vec<std.json.Value> = []
+    let known: Vec<(str, std.json.Value)> = []
+    for target in legacy_skill_targets() {
+        for name in legacy_skill_names(target.agent) {
+            let path = legacy_skill_path(target, name)
+            let text = "# $name\n$SKILL_MARKER\n"
+            out.push(text_step("put", "$base/$path", text))
+            known.push((path, old_receipt(text, .None)))
+        }
+    }
+    out.push(text_step("put", "$receipts/$SKILLS_RECEIPTS", "${compact_json(js_object(known))}\n"))
+    out
+}
+
+/// The server of ari 0.7 in the settings of every agent, and what stood there before.
+priv fn old_servers(scope: str) -> Vec<std.json.Value> {
+    let (base, receipts) = old_places(scope)
+    let server = "\"ari\": { \"command\": \"ari\", \"args\": [\"mcp\", \"serve\"] }"
+    let docs = "\"docs\": { \"command\": \"docs-server\", \"args\": [\"--stdio\"] }"
+    let block = "# ari:begin managed by 'ari mcp install'; 'ari mcp uninstall' removes it\n[mcp_servers.ari]\ncommand = \"ari\"\nargs = [\"mcp\", \"serve\"]\ntool_timeout_sec = 900\n# ari:end\n"
+    let files: Vec<(str, str, Option<str>)> = [
+        (".codex/config.toml", if scope == "user" { "model = \"o3\"\n\n$block" } else { block }, if scope == "user" { .Some("model = \"o3\"\n") } else { .None }),
+        (".gemini/settings.json", "{\n  \"theme\": \"Dracula\",\n  \"mcpServers\": {\n    $server\n  }\n}\n", .Some("{\n  \"theme\": \"Dracula\"\n}\n")),
+        (".cursor/mcp.json", "{\n  \"mcpServers\": {\n    $server\n  }\n}\n", .None),
+    ]
+    if scope != "user" { files.push((".mcp.json", "{\n  \"mcpServers\": {\n    $docs,\n    $server\n  }\n}\n", .Some("{\n  \"mcpServers\": {\n    $docs\n  }\n}\n"))) }
+    let out: Vec<std.json.Value> = []
+    let known: Vec<(str, std.json.Value)> = []
+    for (file, text, original) in files {
+        out.push(text_step("put", "$base/$file", text))
+        known.push((file.clone(), old_receipt(text, original)))
+    }
+    out.push(text_step("put", "$receipts/$MCP_RECEIPTS", "${compact_json(js_object(known))}\n"))
+    out
+}
+
+priv fn old_receipt(installed: str, original: Option<str>) -> std.json.Value {
+    js_object([("installed", clikit.str_json(installed)), ("original", clikit.opt_json(original))])
+}

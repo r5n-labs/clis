@@ -1,0 +1,99 @@
+namespace ariadne
+
+@derive(Copy, std.Eq, std.Show)
+priv enum DoctorStatus { Ok, Warn, Fail }
+
+priv const DOCTOR_STATUSES: [(str, DoctorStatus); 3] = [("ok", .Ok), ("warn", .Warn), ("fail", .Fail)]
+
+/// One line of `ari doctor`.
+@derive(std.Eq, std.Show)
+priv struct DoctorCheck {
+    name: str
+    status: DoctorStatus
+    detail: str
+    hint: Option<str> = .None
+}
+
+/// A check that `ari doctor` left out, and why.
+@derive(std.Eq, std.Show)
+priv struct DoctorSkip {
+    name: str
+    reason: str
+}
+
+/// How many checks ended in each way.
+@derive(Copy, std.Eq, std.Show)
+priv struct DoctorCounts {
+    ok: u64
+    warn: u64
+    failed: u64
+}
+
+/// `InstallCheck` of install/types.ts: what an installation says about one of its parts.
+@derive(std.Eq, std.Show)
+priv struct InstallCheck {
+    name: str
+    ok: bool
+    detail: str
+    hint: Option<str> = .None
+}
+
+/// `pass` of doctor/result.ts.
+priv fn doctor_pass(name: str, detail: str) -> DoctorCheck {
+    DoctorCheck { name: name.clone(), status: .Ok, detail: detail.clone() }
+}
+
+/// `warn` of doctor/result.ts.
+priv fn doctor_warn(name: str, detail: str, hint: str) -> DoctorCheck {
+    DoctorCheck { name: name.clone(), status: .Warn, detail: detail.clone(), hint: .Some(hint.clone()) }
+}
+
+/// `fail` of doctor/result.ts.
+priv fn doctor_fail(name: str, detail: str, hint: str) -> DoctorCheck {
+    DoctorCheck { name: name.clone(), status: .Fail, detail: detail.clone(), hint: .Some(hint.clone()) }
+}
+
+/// `fromInstallCheck`.
+priv fn doctor_check_of(check: InstallCheck, fallback_hint: str) -> DoctorCheck {
+    if check.ok { return doctor_pass(check.name, check.detail) }
+    doctor_fail(check.name, check.detail, check.hint ?? fallback_hint.clone())
+}
+
+/// `countChecks`.
+priv fn doctor_counts(checks: [DoctorCheck]) -> DoctorCounts {
+    let counts = DoctorCounts { ok: 0, warn: 0, failed: 0 }
+    for check in checks {
+        match check.status {
+            .Ok => { counts.ok += 1 },
+            .Warn => { counts.warn += 1 },
+            .Fail => { counts.failed += 1 },
+        }
+    }
+    counts
+}
+
+/// The document of `check`, its members in the order in which TypeScript writes them.
+priv fn doctor_check_json(check: DoctorCheck) -> std.json.Value {
+    js_object([
+        ("detail", clikit.str_json(check.detail)),
+        ("hint", clikit.opt_json(check.hint)),
+        ("name", clikit.str_json(check.name)),
+        ("status", clikit.str_json(name_of(DOCTOR_STATUSES, check.status))),
+    ])
+}
+
+/// `check` as a report of an installation prints it.
+priv fn install_check_json(check: InstallCheck) -> std.json.Value {
+    js_object([("detail", clikit.str_json(check.detail)), ("hint", clikit.opt_json(check.hint)), ("name", clikit.str_json(check.name)), ("ok", .Bool(check.ok))])
+}
+
+/// `quote` of doctor/result.ts: `text` as one word of a shell.
+priv fn shell_quoted(text: str) -> str {
+    "'${text.replace("'", "'\\''")}'"
+}
+
+/// The way out that a failure names in `hint`, and then another look with ari doctor.
+priv fn then_doctor_again(hint: str) -> str {
+    let step = if hint.is_empty() { "Fix it by hand" } else { hint.strip_suffix(".") ?? hint }
+    "$step, then run 'ari doctor' again"
+}

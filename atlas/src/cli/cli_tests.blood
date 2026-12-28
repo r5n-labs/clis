@@ -274,7 +274,7 @@ priv layer FailingStdout(kind: std.sys.IoKind): std.sys.Stdio needs { std.sys.St
 priv fn exec_failing_stdout(kind: std.sys.IoKind, args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), std.sys.Random.Fixed, clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         std.sys.Fs.make_dir_all(MEM_WORK) ?? ()
-        provide { std.sys.Process.Test, std.sys.Signals.Test, NoGroups } {
+        provide { clikit.NoTerminal, std.sys.Process.Test, std.sys.Signals.Test, NoGroups } {
             provide { FailingStdout(kind) } { exec(args) }
         }
     }

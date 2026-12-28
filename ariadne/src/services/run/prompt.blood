@@ -1,0 +1,87 @@
+namespace ariadne
+
+/// `StageAttempt`: what the gates of a stage said, as far as the next turn needs it.
+@derive(std.Eq, std.Show)
+priv struct StageAttempt {
+    outcome: CompletionOutcome
+    stage: str
+    gates: Vec<GateResult>
+    attempts: u64
+    budget: u64
+    /// What a person was asked, for a task that is blocked.
+    question: Option<str>
+}
+
+/// `PromptLead`: why the agent gets one more turn.
+@derive(std.Eq, std.Show)
+priv enum PromptLead {
+    /// The stage is new.
+    Nothing,
+    /// Its gates failed.
+    Failure(StageAttempt),
+    /// The last turn left nothing behind, for this cause.
+    Silent(str),
+    /// A person wrote notes while the stage waited.
+    Notes(Vec<Note>),
+    /// The last turn ended before ari looked at its work.
+    Interrupted,
+}
+
+priv const INTERRUPTED_LINE: str = "The previous turn of this stage was interrupted before ari checked it; its changes are still in this worktree, so review them before you go on."
+priv const PROMPT_DETAILS_SHOWN: u64 = 20
+priv const PROMPT_SECTION_BREAK: str = "\n\n"
+priv const PROMPT_NOTE_LEAD: str = "note"
+
+/// `unattendedBlock`: the rules for an agent whom nobody watches.
+priv fn unattended_block(id: str) -> str {
+    std.text.join([
+        "This run is unattended: no person reads this session or answers questions in it.",
+        "- Work only inside the scope of task \"$id\". Under .ari/, edit only the task's design, and its contract only when the stage asks for it.",
+        "- If you need a decision, or a contract change that the stage does not ask for, run 'ari task $id --block \"<question>\"', file the answer that you suggest with 'ari propose $id --answer \"<text>\"', or the reason for the change with 'ari propose $id --contract --reason \"<text>\"', put the one command that it prints into your final message for the person, and stop.",
+        "- When the stage needs a person's approval, finish its work and stop; ari tells the person.",
+        "- Only people decide: never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.",
+        "- Do not push, merge, rebase or switch branches; ari handles the task's branch.",
+        "- When the stage's work is complete, stop. Ariadne then runs 'ari done' and sends you any failures.",
+    ], "\n")
+}
+
+/// `runPrompt`: what the agent is told for the next turn of the task `id`.
+priv fn run_prompt(root: str, id: str, lead: PromptLead) -> str needs { Programs, FileMode } fails { clikit.Fault } {
+    let view = show_task(root, id)?
+    let context = build_context(root, ContextOptions { id: .Some(id.clone()) })?.text
+    let (stage, instruction) = if view.next is .Some(own) { (own.stage.clone(), own.instruction.clone()) } else { ("none", "") }
+    let parts: Vec<str> = [context, js_trimmed("Current stage: $stage. $instruction").clone()]
+    if lead_text(lead) is .Some(text) { parts.push(text.clone()) }
+    parts.push(unattended_block(id))
+    std.text.join(parts, PROMPT_SECTION_BREAK)
+}
+
+/// `leadText`.
+priv fn lead_text(lead: PromptLead) -> Option<str> {
+    match lead {
+        .Nothing => .None,
+        .Failure(attempt) => .Some(failure_report(attempt)),
+        .Interrupted => .Some(INTERRUPTED_LINE.clone()),
+        .Silent(cause) => .Some("The previous turn ended without a result: $cause. Nothing was recorded."),
+        .Notes(notes) => {
+            let lines: Vec<str> = ["## Notes since the stage waited"]
+            for note in notes { lines.push("-${item_text(note.text, PROMPT_NOTE_LEAD, ITEM_MARGIN)}") }
+            .Some(std.text.join(lines, "\n"))
+        },
+    }
+}
+
+/// `failureReport`: the gates that failed, some of their details and the output of their checks.
+priv fn failure_report(failure: StageAttempt) -> str {
+    let lines: Vec<str> = ["'ari done' failed (attempt ${failure.attempts} of ${failure.budget}):"]
+    for gate in failure.gates {
+        if gate.ok { continue }
+        lines.push(summary_line(gate))
+        for detail in gate.details[..std.num.min(gate.details.len(), PROMPT_DETAILS_SHOWN)] { lines.push(detail_line(detail)) }
+        for check in gate.checks {
+            if check.ok || check.outcome.output_tail.is_empty() { continue }
+            lines.push("  - ${item_start(one_line(check.name))} output:${fenced_block(check.outcome.output_tail, NESTED_MARGIN)}")
+        }
+    }
+    std.text.join(lines, "\n")
+}

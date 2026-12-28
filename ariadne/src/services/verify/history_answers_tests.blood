@@ -1,0 +1,277 @@
+namespace ariadne
+
+priv const VIEW_DIGITS: u64 = 12
+priv const PARSER_REFUSAL: str = "JSON Parse error: "
+/// The digits of the shortest hash that `short_hashes` cuts.
+priv const COMMIT_DIGITS: u64 = 40
+
+/// A repository in the directory `name`, and how a test looks at it.
+priv struct LookedAt {
+    name: str
+    looks: Vec<VerifyMode>
+}
+
+priv fn look_words(look: VerifyMode) -> Vec<str> {
+    match look {
+        .All => ["all"],
+        .Local => ["local"],
+        .Base(reference) => ["base", reference.clone()],
+    }
+}
+
+priv fn looked_at_json(places: [LookedAt]) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for place in places {
+        let looks: Vec<std.json.Value> = []
+        for look in place.looks { looks.push(texts_json(look_words(look))) }
+        out.push(js_object([("directory", clikit.str_json(place.name)), ("looks", js_list(looks))]))
+    }
+    js_list(out)
+}
+
+/// The lines of the query `verify-history` for `places` below `dir`.
+priv fn history_lines(dir: str, places: [LookedAt]) -> Vec<str> needs { Store, std.sys.Random, CommitAnswers } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for place in places {
+        for look in place.looks {
+            for line in look_lines(std.path.join(dir, place.name), look)? { out.push(short_hashes(with_own_parser_words("${place.name} ${std.text.join(look_words(look), " ")}: ${line.replace(dir, "<dir>")}"))) }
+        }
+    }
+    out
+}
+
+/// `line` without the words of the JSON parser, which differ between the versions.
+priv fn with_own_parser_words(line: str) -> str {
+    let .Ok(at) = try line.find(PARSER_REFUSAL) else { return line.clone() }
+    let from = at + PARSER_REFUSAL.len()
+    let end = line.find_from("\" | ", from) ?? line.len()
+    "${line[..from]}<words>${line[end..]}"
+}
+
+/// `text` with the first digits only of each hash in it.
+priv fn short_hashes(text: str) -> str {
+    let out: Vec<str> = []
+    let (kept, at): (u64, u64) = (0, 0)
+    while at < text.len() {
+        let end = at
+        while end < text.len() && is_hex_digit(text.byte(end)) { end += 1 }
+        if end - at >= COMMIT_DIGITS {
+            out.push(text[kept..at + VIEW_DIGITS].clone())
+            kept = end
+        }
+        at = end + 1
+    }
+    out.push(text[kept..].clone())
+    std.text.join(out, "")
+}
+
+/// Everything that the commits up to the head of `root` say, a line for each question.
+priv fn look_lines(root: str, look: VerifyMode) -> Vec<str> needs { Store, std.sys.Random, CommitAnswers } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    let head = head_commit(root)?
+    begin_reading(root)
+    let opened = try window_of(root, look, head)
+    let .Ok(window) = opened else {
+        if opened is .Err(f) { out.push("window: ${guard_line(.Err(f.clone()))}") }
+        return out
+    }
+    let source = PolicySource { command: "ari verify" }
+    if look is .Base(name) { source = PolicySource { command: "ari verify --base $name", reference: .Some(name.clone()) } }
+    out.push("window: ${guard_line(.Ok(.Some(window_view(window))))}")
+    out.push("policy: ${guard_line(try policy_view(root, window, source))}")
+    out.push("signers: ${guard_line(try signers_view(root, window))}")
+    out.push("places: ${guard_line(try places_view(root, window))}")
+    out.push("configuration: ${guard_line(try changes_view(root, window))}")
+    let settings = try read_ari_config(root)
+    let .Ok(config) = settings else {
+        if settings is .Err(f) { out.push("settings: ${guard_line(.Err(f.clone()))}") }
+        return out
+    }
+    out.push("settings: ok nothing")
+    let listed = try list_project_packs(root)
+    let .Ok(packs) = listed else {
+        if listed is .Err(f) { out.push("packs: ${guard_line(.Err(f.clone()))}") }
+        return out
+    }
+    out.push("packs: ok nothing")
+    let context = VerifyContext { root: root.clone(), config: config.clone(), packs: available_packs(packs), window: window.clone(), signing: SigningSource { required: false, label: "HEAD", signers: .None, timed: true } }
+    let stored: Vec<(str, StoredTask)> = []
+    let readable: Map<str, Task> = Map.new()
+    for id in task_ids(root)? {
+        let read = try read_task(root, id, config)
+        if read is .Ok(own) {
+            stored.push((id.clone(), own.clone()))
+            readable.insert(id.clone(), own.task.clone())
+        }
+    }
+    let selection = try selected_ids(root, window, readable)
+    let selected: Vec<str> = if selection is .Ok(ids) { ids.clone() } else { [] }
+    out.push("selected: ${guard_line(if selection is .Err(f) { .Err(f.clone()) } else { .Ok(.Some(texts_json(selected))) })}")
+    let histories: Map<str, TaskHistory> = Map.new()
+    for (id, own) in stored {
+        let read = try task_history(root, window, own.task.record)
+        let .Ok(history) = read else {
+            if read is .Err(f) { out.push("$id read: ${guard_line(.Err(f.clone()))}") }
+            continue
+        }
+        out.push("$id read: ok nothing")
+        for (label, answer) in task_views(mut context, history, own) { out.push("$id $label: ${guard_line(answer)}") }
+        if selected.contains(id) { histories.insert(id.clone(), history.clone()) }
+    }
+    out.push("lost: ${guard_line(try lost_view(context, selected, histories))}")
+    out
+}
+
+priv fn view_digest(v: std.json.Value) -> std.json.Value {
+    let digest = sha256_hex(std.bytes.of_str(stable_stringify(v)))
+    .Str(utf16_prefix(digest, VIEW_DIGITS).to_owned())
+}
+
+priv fn window_view(window: VerifyWindow) -> std.json.Value {
+    let commits: std.json.Value = .Null
+    if window.commits is .Some(own) {
+        let listed: Vec<str> = []
+        for commit in own.items_view() { listed.push(commit.clone()) }
+        listed.sort_by { a, b => utf16_cmp(a, b) }
+        commits = texts_json(listed)
+    }
+    js_object([
+        ("mode", clikit.str_json(name_of(VERIFY_MODES, window.mode))), ("head", clikit.str_json(window.head)), ("fork", optional_json(window.fork)),
+        ("ranged", .Bool(window.ranged)), ("target", optional_json(window.target)), ("commits", commits), ("policy", texts_json(window.policy)),
+    ])
+}
+
+priv fn policy_view(root: str, window: VerifyWindow, source: PolicySource) -> Option<std.json.Value> needs { Reading } fails { clikit.Fault } {
+    let policy = range_policy(root, window.policy, source)?
+    .Some(js_object([("label", clikit.str_json(policy.label)), ("requireTask", .Bool(policy.require_task)), ("signing", .Bool(policy.signing))]))
+}
+
+priv fn signers_view(root: str, window: VerifyWindow) -> Option<std.json.Value> needs { Programs } fails { clikit.Fault } {
+    .Some(optional_json(range_signers(root, window.policy)?))
+}
+
+priv fn places_view(root: str, window: VerifyWindow) -> Option<std.json.Value> needs { Programs } fails { clikit.Fault } {
+    let places = start_positions(root, window)?
+    let commits: Vec<str> = places.keys_view().to_vec()
+    commits.sort_by { a, b => utf16_cmp(a, b) }
+    let out: Vec<std.json.Value> = []
+    for commit in commits { out.push(js_list([clikit.str_json(commit), count_json(places.lookup(commit) ?? 0)])) }
+    .Some(js_list(out))
+}
+
+priv fn changes_view(root: str, window: VerifyWindow) -> Option<std.json.Value> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<std.json.Value> = []
+    for change in config_changes(root, window)? { out.push(js_object([("path", clikit.str_json(change.path)), ("details", texts_json(change.details))])) }
+    .Some(js_list(out))
+}
+
+priv fn lost_view(context: VerifyContext, selected: [str], histories: Map<str, TaskHistory>) -> Option<std.json.Value> needs { Reading } fails { clikit.Fault } {
+    let out: Vec<std.json.Value> = []
+    for (id, problems) in lost_done_tasks(context, selected, histories)? { out.push(js_list([clikit.str_json(id), texts_json(problems)])) }
+    .Some(js_list(out))
+}
+
+priv fn version_view(version: Option<RecordVersion>) -> std.json.Value {
+    let .Some(own) = version else { return .Null }
+    js_list([clikit.str_json(own.commit), view_digest(record_json(own.record))])
+}
+
+priv fn accepted_view(values: AmendedValues) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [("contractHash", clikit.str_json(values.contract_hash)), ("locksDigest", clikit.str_json(values.locks_digest))]
+    if values.gates_hash is .Some(own) { members.push(("gatesHash", optional_json(own))) }
+    members.push(("base", if values.base is .Some(moved) { js_object([("from", optional_json(moved.from)), ("to", clikit.str_json(moved.to))]) } else { .Null }))
+    js_object(members)
+}
+
+priv fn frozen_view(frozen: FrozenValues) -> std.json.Value {
+    js_object([
+        ("base", optional_json(frozen.base)), ("contractHash", optional_json(frozen.contract_hash)), ("gatesHash", optional_json(frozen.gates_hash)),
+        ("lockHashes", hashes_json(frozen.lock_hashes)), ("locksDigest", clikit.str_json(frozen.locks_digest)), ("amended", .Bool(frozen.amended)),
+        ("acceptedContracts", texts_json(frozen.accepted_contracts)),
+    ])
+}
+
+priv fn history_view(history: TaskHistory) -> std.json.Value {
+    let versions: Vec<std.json.Value> = []
+    for version in history.versions { versions.push(version_view(.Some(version.clone()))) }
+    let finished: Vec<std.json.Value> = []
+    for change in history.finished { finished.push(js_object([("at", clikit.str_json(change.at)), ("values", accepted_view(change.values))])) }
+    let base = history.base.clone()
+    let commits: std.json.Value = .Null
+    if history.commits is .Some(own) { commits = js_object([("started", clikit.str_json(own.started)), ("finished", clikit.str_json(own.finished))]) }
+    js_object([
+        ("versions", js_list(versions)), ("forkRecord", if history.fork_record is .Some(record) { view_digest(record_json(record)) } else { .Null }),
+        ("authority", version_view(history.authority)), ("started", version_view(history.started)), ("finish", version_view(history.finish)),
+        ("settled", version_view(history.settled)), ("finished", js_list(finished)), ("commits", commits), ("frozen", frozen_view(history.frozen)),
+        ("preFinish", frozen_view(history.pre_finish)), ("settledFrozen", frozen_view(history.settled_frozen)),
+        ("base", js_object([
+            ("commit", optional_json(base.commit)), ("missing", optional_json(base.missing)), ("standIn", optional_json(base.stand_in)),
+            ("older", optional_json(base.older)),
+        ])),
+    ])
+}
+
+/// The answers about one task, each with its question.
+priv fn task_views(mut context: VerifyContext, history: TaskHistory, own: StoredTask) -> Vec<(str, Result<Option<std.json.Value>, clikit.Fault>)> needs { Reading } {
+    let record = own.task.record.clone()
+    let out: Vec<(str, Result<Option<std.json.Value>, clikit.Fault>)> = []
+    out.push(("history", .Ok(.Some(history_view(history)))))
+    out.push(("problems", try problems_view(context, history, own)))
+    out.push(("notes only", .Ok(.Some(.Bool(is_notes_only(context.window, history, record, own.contract_text))))))
+    out.push(("pushed squash", try squash_view(context, history)))
+    out.push(("gates", try references_view(mut context, history, own.task)))
+    let today = StoredGates { packs: context.packs.clone(), config: context.config.clone() }
+    out.push(("today's gates", try finished_view(mut context, history, own.task, .Some(today))))
+    out.push(("stored gates", try finished_view(mut context, history, own.task, .None)))
+    out.push(("artifacts", try artifacts_view(mut context, own.task)))
+    let times: Vec<str> = []
+    for entry in record.evidence { times.push(entry.at.clone()) }
+    for approval in record.approvals { times.push(approval.at.clone()) }
+    for at in times { out.push(("contract at $at", try stage_view(context, history, record, at))) }
+    out
+}
+
+priv fn problems_view(context: VerifyContext, history: TaskHistory, own: StoredTask) -> Option<std.json.Value> needs { Reading } fails { clikit.Fault } {
+    .Some(texts_json(continuity_problems(context, history, own.task.record, own.task.contract, own.contract_text)?))
+}
+
+priv fn squash_view(context: VerifyContext, history: TaskHistory) -> Option<std.json.Value> needs { Reading } fails { clikit.Fault } {
+    .Some(.Bool(is_pushed_squash(context.root, context.window, history.commits)?))
+}
+
+priv fn pair_view(pair: Option<ReferencePair>) -> std.json.Value {
+    let .Some(own) = pair else { return .Null }
+    texts_json([own.commit.clone(), gates_hash(own.pack, own.config)])
+}
+
+priv fn references_view(mut context: VerifyContext, history: TaskHistory, task: Task) -> Option<std.json.Value> needs { Reading } fails { clikit.Fault } {
+    let found = reference_gates(mut context, history, task)?
+    let pairs: Vec<std.json.Value> = []
+    for pair in found.pairs { pairs.push(pair_view(.Some(pair.clone()))) }
+    .Some(js_object([
+        ("pack", clikit.str_json(found.pack)), ("pairs", js_list(pairs)), ("exact", pair_view(found.exact)), ("fallback", pair_view(found.fallback)),
+        ("fork", if found.fork is .Some(config) { view_digest(config_json(config)) } else { .Null }),
+    ]))
+}
+
+priv fn finished_view(mut context: VerifyContext, history: TaskHistory, task: Task, today: Option<StoredGates>) -> Option<std.json.Value> needs { Reading } fails { clikit.Fault } {
+    let commits = [commit_in(history.authority), commit_in(history.started), commit_in(history.finish)]
+    let stored = gates_of_each(mut context, commits, task.contract.pack)?
+    let found = finished_gates(task, today, stored)
+    .Some(js_list([.Bool(found.exact), if found.pack is .Some(pack) { view_digest(pack_json(pack)) } else { .Null }]))
+}
+
+priv fn artifacts_view(mut context: VerifyContext, task: Task) -> Option<std.json.Value> needs { Reading } fails { clikit.Fault } {
+    let head = context.window.head.clone()
+    .Some(texts_json(artifacts_at(mut context, head, task.contract.pack, task.contract.id)?))
+}
+
+priv fn stage_view(context: VerifyContext, history: TaskHistory, record: TaskRecord, at: str) -> Option<std.json.Value> needs { Reading } fails { clikit.Fault } {
+    .Some(match contract_when_passed(context, history, record, at)? {
+        .Unchanged => js_object([("kind", clikit.str_json("unchanged"))]),
+        .Missing { accepted } => js_object([("kind", clikit.str_json("missing")), ("accepted", clikit.str_json(accepted))]),
+        .Found { accepted, contract, commit } => js_object([
+            ("kind", clikit.str_json("found")), ("accepted", clikit.str_json(accepted)), ("commit", clikit.str_json(commit)), ("contract", view_digest(contract_json(contract))),
+        ]),
+    })
+}

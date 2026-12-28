@@ -1,0 +1,232 @@
+namespace ariadne
+
+priv const RECORDED_LINES: u64 = 900
+priv const LIVE_LINES: u64 = 60_000
+/// The longest of the lines that a live run makes of every combination of `SHELL_SIGNS`, and one more
+/// when it is asked for more than the usual rounds.
+priv const LIVE_COMBINATION: u64 = 3
+/// One character of every kind that the reader of commands tells apart.
+priv const SHELL_SIGNS: [str; 23] = ["a", "2", "\\", "'", "\"", "$$", "(", ")", "<", ">", "&", "|", ";", "#", "\n", " ", "\t", "\r", "-", "~", "{", "`", "*"]
+/// What command lines are made of, and what stands close to it.
+priv const SHELL_PIECES: [str; 97] = [
+    "a", "b.txt", "echo", "cat", "rm", "-rf", "x=1", "2", "10", "~", "~/x", "/", ".ari", "{a,b}", "{", "}", "*", "?", "[a]", "ż", "🧵", "\u{A0}", "\u{2028}", "\u{3000}", "\u{FEFF}", "\u{85}", "\0",
+    " ", " ", " ", " ", "\t", "\r", "\n", "\n", "\\\n", "\\", "\\\\", "\\ ", "\\🧵", "\\$$", "\\\"", "\\'", "\\`", "\\\r",
+    "'", "'", "\"", "\"", "'a b'", "\"a b\"", "$$'a\\'b'", "$$\"a\"", "'$$x'", "\"$$x\"", "\"\\$$x\"", "$$", "$$x", "$${x}", "$$(", "$$((", "((", "))", "(", ")", "`", "`ls`", "$$(ls)", "\"$$(ls)\"",
+    ";", ";;", "&", "&&", "|", "||", "|&", "<", ">", ">>", ">|", "<>", "&>", "2>&1", ">&-", "<&3-", ">&", "<(", ">(", "<<<", "<<EOF", "<<-EOF", "<<'EOF'", "<<", "EOF", "\nEOF\n", "#", " # c",
+]
+/// Here-documents in every form, and the forms that are almost one.
+priv const HEREDOC_LINES: [str; 44] = [
+    "cat <<EOF\nbody\nEOF\nls", "cat <<EOF\nbody\nEOF", "cat <<EOF\nbody", "cat <<EOF", "cat <<EOF\n", "cat <<EOF\nEOF\n", "cat <<-EOF\n\tbody\n\t\tEOF\nls", "cat <<EOF\n\tEOF\nEOF\n", "cat <<- EOF\nx\nEOF\n", "cat << \t EOF\nx\nEOF\n",
+    "cat <<'E F'\n$$x\nE F\nls", "cat <<\"EOF\"\n`x`\nEOF\n", "cat <<E\\OF\n$$(x)\nEOF\n", "cat <<E'O'\"F\"\n\\$$x\nEOF\n", "cat <<''\nbody\n\nls", "cat <<A <<B\n1\nA\n2\nB\nls", "cat <<A; cat <<B\n1\nA\n2\nB\nls", "cat <<A\n1\nA\ncat <<B\n2\nB\n", "cat <<A && rm x\n1\nA\nrm y", "cat <<A > out\n1\nA\n",
+    "cat <<-\nx\n-\n", "cat <<- ;x\n-\n", "cat <<-;x", "cat <<-;x\n\t-\n-\nls", "cat <<-EOF\n\tbody\n\t\t", "cat <<-EOF\n\t", "cat <<-\n\ta\n\t-\nb\n-\nls", "cat <<;x", "cat <<(x)", "cat << <x", "cat <<<x", "cat <<< 'a b' c", "cat 3<<EOF\nx\nEOF\n", "cat <<EOF\r\nx\r\nEOF\r\n", "cat <<EOF#x\ny\nEOF#x\n", "cat <<'EOF\nx\nEOF\n", "cat <<$$x\ny\n$$x\nls", "cat <<\\\nEOF\nx\nEOF\n", "cat <<\\\u{2028}\nx\n\u{2028}\n",
+    "(cat <<EOF)\nx\nEOF\n", "<<EOF\nx\nEOF\n", "<<EOF;<<EOF\nx\nEOF\ny\nEOF\n", "cat <<EOF # c\nx\nEOF\n", "cat <<\"a\\\"b\"\nx\na\\b\n",
+]
+/// Texts between double quotes that hold `$(cat <<MARK .. MARK)`, which may hold quotes.
+priv const CAT_LINES: [str; 51] = [
+    "$$(cat <<EOF\na \"b\" c\nEOF\n)", "$$(cat <<'EOF'\n$$x \"b\" `c`\nEOF\n)", "$$(cat <<\"EOF\"\n$$x\nEOF\n)", "$$(cat <<-EOF\n\t\"\n\tEOF\n)", "$$(cat << 'EOF'\n$$x\nEOF\n )", "$$(cat <<'EOF'\n$$x\nEOF\n\n\u{A0}\u{FEFF}\t)", "$$(cat <<'EOF'\n$$x\nEOF)", "$$(cat <<'EOF'\n$$x\nEOF \n)", "$$(cat <<'EOF'\n$$x\n  EOF\n)", "$$(cat <<'EOF'\nEOF\n)", "$$(cat <<'EOF'\n\nEOF\n)",
+    "$$(cat <<EOF\n\"\nEO\n)", "$$(cat <<EOF\n\"\nE\n)\nEOF\n)", "$$(cat <<EOF\n\"\nE\n)x\nEO\n)", "$$(cat <<EOF x\n\"\nEOF\n)", "$$(cat <<'EOF' x\n$$x\nEOF\n)", "$$(cat <<'EOF\n$$x\nEOF\n)", "$$(cat <<'EOF\"\n$$x\nEOF\n)", "$$(cat <<EOF'\n$$x\nEOF\n)", "$$(cat <<'E F'\n$$x\nE F\n)", "$$(cat <<''\n$$x\n\n)", "$$(cat <<'ż'\n$$x\nż\n)", "$$(cat  <<'EOF'\n$$x\nEOF\n)", "$$(cat <<'EOF'\n$$x\nEOFF\nEOF\n)",
+    "\\$$(cat <<'EOF'\n$$x\nEOF\n)", "\\$$(cat <<'EOF'\n$$x\nEOF\n)x", "$$$$(cat <<'EOF'\n$$x\nEOF\n)(", "$$\\x(", "$$\\🧵(", "$$\\\\(", "\\\\$$x", "\\`", "\\\\`", "$$(cat <<'A'\n1\nA\n)$$(cat <<'B'\n`2`\nB\n)", "$$(cat <<'A'\n1\nA\n)`", "a\\\nb\\qc\\\"d", "$$(cat <<-'EOF'\n\t$$x\n\tEOF\n)", "$$(cat <<EOF\nEOF\nEOF\n)",
+    "$$(cat <<EOF", "$$(cat <<'EOF", "$$(cat <<'EOF'", "$$(cat <<EOF\n", "$$(cat <<EOF\na\nEOF", "$$(cat <<EOF\na\nEOF\n", "$$(cat <<", "$$(cat <<-", "$$(cat << ", "$$(cat <<'", "$$(cat <", "\\🧵\\ż\\🧵\\", "\\a🧵\\\"ż",
+]
+priv const SHELL_LINES: [str; 49] = [
+    "", " ", "\n", ";", "ls", "ls -la  /tmp\tx", "a && b || c; d & e | f |& g", "a;;b", "(cd x && ls)", "`ls`", "a `b c` d", "$$(a)", "$$((1 + 2))", "((x = (1) + 2))", "((x = ((1))))", "((x\n))", "(( ))", "(()", "echo a#b #c\nd", "echo `#x`", "a;#x\nb", "a&#x", "a(#x", "a<#x", "'a'#b", "\\#a #b",
+    "a > b 2>c 3>>d &>e >|f >&g <h <>i 4<j", "a2>b", "a 2>&1 >&2x >& 3 <&- >&-x 1>&2-", "a>b>c", "a >'b c' \"d e\"", "> x", "a <(b) >(c) 2>(d)", "~ a~ \"\"~ ~/x \\~", "'' \"\" a''b", "'a", "\"a", "\"a\\", "a\\", "a\\\nb", "'a\\'b", "\u{A0}a\u{2028}b\u{3000}c d", "{\u{2028}a} {a {} a{", "x=1 y+=2 cmd", "a {b\u{2028}c", "a {\u{2028}b", "a {\u{2029}", "a {", "a {\r",
+]
+
+priv fn shell_command_json(c: ShellCommand) -> std.json.Value {
+    members_json([("before", clikit.str_json(c.before)), ("documents", texts_json(c.documents)), ("expanded", texts_json(c.expanded)), ("inputs", texts_json(c.inputs)), ("literal", .Bool(c.literal)), ("outputs", texts_json(c.outputs)), ("separators", texts_json(c.separators)), ("verbatim", texts_json(c.verbatim)), ("words", texts_json(c.words))])
+}
+
+/// The commands of each text, as the query `shell-commands` writes them.
+priv fn shell_command_lines(texts: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for text in texts {
+        let commands: Vec<std.json.Value> = []
+        for command in shell_commands(text) { commands.push(shell_command_json(command)) }
+        out.push(compact_json(list_json(move commands)))
+    }
+    out
+}
+
+/// The chosen command lines, and the ones for text between double quotes also in them.
+priv fn chosen_shell_lines() -> Vec<str> {
+    let out: Vec<str> = []
+    for line in SHELL_LINES { out.push(line.clone()) }
+    for line in HEREDOC_LINES { out.push(line.clone()) }
+    for line in CAT_LINES { out.append_move([line.clone(), "echo \"$line\" x", "echo \"a $line", "git commit -m \"$line\" && rm \"$line\"", "cat <<EOF\n$line\nEOF\n", "cat <<'EOF'\n$line\nEOF\n"]) }
+    for first in SHELL_SIGNS { for second in SHELL_SIGNS { out.push("a $first$second x") } }
+    out
+}
+
+/// Every text of `size` of `SHELL_SIGNS`.
+priv fn shell_combinations(size: u64) -> Vec<str> {
+    let out: Vec<str> = [""]
+    for _ in 0..size {
+        let longer: Vec<str> = []
+        for start in out { for sign in SHELL_SIGNS { longer.push("$start$sign") } }
+        out = longer
+    }
+    out
+}
+
+/// A command line of whole constructs, some of them inside others, with a mistake now and then.
+priv fn thrown_shell(mut g: std.rand.Rng, depth: u64) -> str {
+    let out = ""
+    for _ in 0..1 + g.below(3) {
+        let inner: str = if depth == 0 { thrown(mut g, SHELL_PIECES, 3) } else { thrown_shell(mut g, depth - 1) }
+        out.push(match g.below(14) {
+            0 => "$$($inner)",
+            1 => "\"$inner\"",
+            2 => "'$inner'",
+            3 => "`$inner`",
+            4 => "($inner)",
+            5 => "\"$$(cat <<'EOF'\n$inner\nEOF\n)\"",
+            6 => "cat <<EOF\n$inner\nEOF\n",
+            7 => "cat <<-'E F' >out\n\t$inner\n\tE F\n",
+            8 => "bash -c \"$inner\"",
+            9 => "$$'$inner'",
+            10 => "\"$$(cat <<EOF\n$inner\nEOF\n)\"",
+            11 => "(($inner))",
+            12 => "<<<\"$inner\" ",
+            _ => inner,
+        })
+        out.push(if g.below(12) == 0 { thrown(mut g, SHELL_SIGNS, 1) } else { [" ", "; ", " && ", " | ", "\n", ""][g.below(6)].clone() })
+    }
+    out
+}
+
+priv fn thrown_shell_lines(seed: u64, count: u64) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for i in 0..count { out.push(match i % 3 { 0 => thrown_shell(mut g, 1 + g.below(2)), 1 => thrown(mut g, SHELL_PIECES, 14), _ => thrown(mut g, SHELL_SIGNS, 12) }) }
+    out
+}
+
+test "shell: a command line gives the commands and words that TypeScript gives" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-shell")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("shell-commands")?
+        let chosen = chosen_shell_lines()
+        assert_same_lines("chosen", chosen, answer(mut r, "chosen", t.path(), "shell-commands", [given_json(t.path(), texts_json(chosen))?])?, shell_command_lines(chosen))
+        let thrown = thrown_shell_lines(91, RECORDED_LINES)
+        assert_same_digests(mut r, "thrown", "shell-commands", t.path(), texts_json(thrown), thrown, shell_command_lines(thrown))?
+        if is_live(r) {
+            let more = thrown_shell_lines(92, live_rounds(LIVE_LINES))
+            assert_same_lines("more", more, reference_text(r, t.path(), "shell-commands", [given_json(t.path(), texts_json(more))?])?, shell_command_lines(more))
+            let longest = if live_rounds(LIVE_LINES) > LIVE_LINES { LIVE_COMBINATION + 1 } else { LIVE_COMBINATION }
+            for size in 0..=longest {
+                let all = shell_combinations(size)
+                assert_same_lines("combinations", all, reference_text(r, t.path(), "shell-commands", [given_json(t.path(), texts_json(all))?])?, shell_command_lines(all))
+            }
+        }
+        close_recording(r)?
+    }
+}
+
+/// The words and documents of every command in each text, as the query `shell-every` writes them.
+priv fn every_command_lines(texts: [str]) -> Vec<str> needs { Interrupts } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for text in texts {
+        let commands: Vec<std.json.Value> = []
+        for command in shell_every_command(text)? { commands.push(list_json([texts_json(command.words), texts_json(command.documents)])) }
+        out.push(compact_json(list_json(move commands)))
+    }
+    out
+}
+
+test "shell: the commands inside words, inputs and documents follow the one that holds them" {
+    provide { std.sys.Host, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-every")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("shell-every")?
+        let texts: Vec<str> = ["bash -c 'a; b' 'c d' && e", "bash -c \"bash -c 'a && b' ; c\"", "bash <<EOF\na b\nbash <<X\nc d\nX\nEOF\ne", "x < 'a b' > 'c d'", "sh <<< 'a b'", "a 'b\tc' 'd\ne' 'f\rg' 'h\u{A0}i'"]
+        texts.append_move(thrown_shell_lines(93, 300))
+        assert_same_lines("every", texts, answer(mut r, "every", t.path(), "shell-every", [given_json(t.path(), texts_json(texts))?])?, every_command_lines(texts)?)
+        if is_live(r) {
+            let more = thrown_shell_lines(94, live_rounds(LIVE_LINES) / 2)
+            assert_same_lines("more", more, reference_text(r, t.path(), "shell-every", [given_json(t.path(), texts_json(more))?])?, every_command_lines(more)?)
+        }
+        close_recording(r)?
+    }
+}
+
+priv const BRACE_PIECES: [str; 38] = [
+    "{", "{", "{", "}", "}", "}", ",", ",", "..", "..", "a", "b", "Z", "z", "1", "3", "9", "10", "64", "65", "-1", "-", "0", "01", "$$", "$${", "{a,b}", "{1..3}", "{a..e..2}", "{,}", "ż", "🧵", ".", " ", "9007199254740991", "9007199254740992", "-9007199254740990", "99999999999999999999",
+]
+priv const BRACE_WORDS: [str; 61] = [
+    "", "a", "{}", "{a}", "{a,b}", "x{a,b}y", "{a,b}{c,d}", "{a,{b,c}}", "{{a,b},c}", "{a,b", "a,b}", "{a,b}}", "{{a,b}", "$${a,b}", "$${a}{b,c}", "x$${a,{b,c}}", "{,}", "{,a}", "{a,,b}", "{a,b,}", "{a\\,b}", "{1..3}", "{3..1}", "{1..1}", "{-2..2}", "{2..-2}", "{1..9..3}", "{9..1..3}", "{1..9..-3}", "{1..3..0}", "{1..3..-0}", "{01..03}", "{-0..0}",
+    "{1..64}", "{1..65}", "{64..1}", "{65..1}", "{1..128..2}", "{1..129..2}", "{a..e}", "{e..a}", "{a..a}", "{Z..a}", "{A..z}", "{a..z..5}", "{a..1}", "{1..a}", "{a..bc}", "{1..}", "{..1}", "{1...3}", "{1..2..3..4}", "{1..3..}", "{ż..a}", "{{1..3}}", "{a,{1..3},b}",
+    "x{1..3}", "{3..-3..2}", "{a..e..2}", "{1..2}{7..7}", "{a..e..99999999999999999999}",
+]
+/// Sequences with numbers that a double cannot count one by one, and with the largest ones that it can.
+priv const LARGE_BRACE_WORDS: [str; 22] = [
+    "{1..99999999999999999999}", "{9007199254740990..9007199254740991}", "{9007199254740991..9007199254740990}", "{9007199254740991..9007199254740991}", "{9007199254740992..9007199254740992}", "{9007199254740991..9007199254740992}", "{9007199254740992..9007199254740991}", "{9007199254740992..9007199254740994}", "{9007199254740993..9007199254740999..2}",
+    "{99999999999999999999..99999999999999999999}", "{-99999999999999999999..-99999999999999999999}", "{99999999999999999999..99999999999999999999..1000000}", "{999999999999999999999999..999999999999999999999999..999999999999999999999999}", "{1..3..99999999999999999999}", "{3..1..99999999999999999999}", "{-99999999999999999999..1}", "{-9007199254740991..-9007199254740989}", "{-9007199254740992..-9007199254740991}",
+    "{-9007199254740991..9007199254740991..9007199254740991}", "{-9007199254740991..9007199254740991..300000000000001}", "{0..9007199254740991..4503599627370497}", "{9007199254740991..0..142971416741920}",
+]
+/// What stands around each of them, where `@` is the sequence.
+priv const LARGE_BRACE_PLACES: [str; 6] = ["@", "{a,b}/@", "@/{a,b}", "{a,@}", "{1..65}@", "@{1..3}@"]
+
+/// Words in braces that a double cannot count, or that hold very many pairs of braces.
+priv fn long_brace_words() -> Vec<str> {
+    let nines = repeated("9", 400)
+    let out: Vec<str> = ["{1..$nines}", "{$nines..1}", "{-$nines..1}", "{$nines..$nines}", "{-$nines..-$nines}", "{1..3..$nines}", "{3..1..-$nines}", repeated("{a,b}", 6), repeated("{a,b}", 7), repeated("{1..1}", 50), "${repeated("{", 50)}a,b${repeated("}", 50)}", "{${repeated("a,", 63)}a}", "{${repeated("a,", 64)}a}"]
+    for word in LARGE_BRACE_WORDS { for place in LARGE_BRACE_PLACES { out.push(place.replace("@", word)) } }
+    out
+}
+
+priv fn brace_lines(words: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in words { out.push(compact_json(texts_json(shell_brace_words(word)))) }
+    out
+}
+
+test "shell: braces stand for the words that TypeScript gives" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-braces")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("shell-braces")?
+        let words: Vec<str> = []
+        for word in BRACE_WORDS { words.push(word.clone()) }
+        words.append_move(long_brace_words())
+        words.append_move(thrown_texts(95, 700, BRACE_PIECES, 10))
+        assert_same_lines("braces", words, answer(mut r, "braces", t.path(), "shell-braces", [given_json(t.path(), texts_json(words))?])?, brace_lines(words))
+        if is_live(r) {
+            let more = thrown_texts(96, live_rounds(LIVE_LINES), BRACE_PIECES, 14)
+            assert_same_lines("more", more, reference_text(r, t.path(), "shell-braces", [given_json(t.path(), texts_json(more))?])?, brace_lines(more))
+        }
+        close_recording(r)?
+    }
+}
+
+test "shell: a command line of more than a thousand levels is refused, not read in part" {
+    provide { std.sys.Host, Interrupts.Unheard } {
+        let deepest = repeated("bash <<X\n", 1000)
+        let every = shell_every_command(deepest)?
+        assert every.len() == 1000 && every[999].words == ["bash"]
+        assert shell_every_command("${deepest}a")?.len() == 1000
+        let refusal = refused(try shell_every_command("$deepest a"))
+        assert refusal.tag == ERROR_TAG && refusal.message == "More than 1,000 commands stand inside each other"
+        for text in ["ls; bash <<X\n$deepest", repeated("bash <<X\n", 30_000)] { assert refused(try shell_every_command(text)).message == refusal.message }
+    }
+}
+
+test "shell: the reading of nested commands ends when the time for it is over" {
+    provide { std.sys.Host, Interrupts.Unheard } {
+        provide { Interrupts.Until(std.sys.Clock.now()) } { assert refused(try shell_every_command("a 'b c'")).tag == LATE_TAG }
+        provide { Interrupts.Until(std.sys.Clock.now() + 60_000_000_000) } { assert shell_every_command("a 'b c'")?.len() == 2 }
+    }
+}
+
+test "shell: long and deep command lines are read to their end" {
+    assert shell_commands(repeated("bash <<X\n", 3000)).len() == 1
+    let quoted = "rm x"
+    for _ in 0..12 { quoted = "sh -c \"${quoted.replace("\\", "\\\\").replace("\"", "\\\"")}\"" }
+    let inner = provide { std.sys.Host, Interrupts.Unheard } { shell_every_command(quoted)? }
+    assert inner.len() == 13 && inner[12].words == ["rm", "x"]
+    for text in [repeated("a;", 30_000), repeated("$$(", 30_000), repeated("\"$$(cat <<A\n", 3000), repeated("((a", 30_000), repeated("<<A ", 30_000), repeated("\\", 30_001), repeated("'", 30_001), "\"${repeated("$$(cat <<A\n", 30_000)}", "\"${repeated("$$(cat <<'A'\n", 30_000)}", "\"${repeated("$$(cat <<ABCDEFGHIJ\nA\n", 30_000)}", "\"${repeated("$$(cat <<A ", 30_000)}"] { assert !shell_commands(text).is_empty() }
+    let last = shell_commands("${repeated("echo \"a b\" 'c' > d; ", 10_000)}rm x")
+    assert last.len() == 10_001 && last[10_000].words == ["rm", "x"]
+    for word in [repeated("{a,b}", 10_000), repeated("{", 30_000), repeated("{1..1}", 30_000), "${repeated("{", 30_000)}${repeated("}", 30_000)}", "${repeated("{a,", 10_000)}${repeated("}", 10_000)}"] { assert shell_brace_words(word).len() == 1 }
+}

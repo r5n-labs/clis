@@ -1,0 +1,71 @@
+namespace ariadne
+
+/// What asking a person for their trust takes.
+pub bundle TrustPrompt = { TrustStore, clikit.Console, std.sys.Stdio }
+
+priv const TRUST_TITLE: str = "Commands that ari would run for this repository"
+priv const FURTHER_LINE: str = "\n    "
+
+/// `TrustContext`: the checkout whose commands are about to run, and its configuration.
+@derive(std.Eq, std.Show)
+priv struct TrustContext {
+    root: str
+    config: AriConfig
+}
+
+/// `requireTrustedConfig`: returns only when the user trusts the commands of the repository, and asks them
+/// when a person is at the terminal. Otherwise it fails with the tag `ConfigNotTrusted` and `Cannot <action>`.
+/// Whoever starts a command of the configuration or of a pack calls this first.
+priv fn require_trusted_config(context: TrustContext, action: str) needs { TrustPrompt } fails { clikit.Fault } {
+    if trusted_by_environment() { return }
+    let status = trust_status(context.root, context.config)?
+    if !needs_trust(status) { return }
+    if clikit.can_ask(false) && ask_to_trust(status.root, status.commands)? {
+        let _ = grant_trust(context.root, context.config, status)?
+        return
+    }
+    let reason = if status.state is .Changed { "the commands in .ari changed since you trusted them" } else { "nobody has trusted the commands in .ari on this machine" }
+    fail clikit.fault(
+        "ConfigNotTrusted",
+        "Cannot $action: $reason",
+        "A person reviews them with 'ari approve --config' and trusts them with 'ari approve --config --yes', or set $TRUST_VARIABLE=1 where the repository is already trusted, such as in CI",
+    )
+}
+
+/// `isTrusted`: whether ari may run each of `commands` now, without asking.
+priv fn is_trusted(context: TrustContext, commands: [str]) -> bool needs { UserPlaces } fails { clikit.Fault } {
+    if trusted_by_environment() { return true }
+    let status = trust_status(context.root, context.config)?
+    if needs_trust(status) { return false }
+    for command in commands {
+        if !status.commands.any({ trusted => trusted.command == command }) { return false }
+    }
+    true
+}
+
+/// `commandLines`: `commands` as a person reads them, with every hidden character shown.
+priv fn trust_command_lines(commands: [TrustedCommand]) -> Vec<str> {
+    let out: Vec<str> = []
+    for own in commands {
+        out.push(shown_line("${own.source}: ${own.command}"))
+        if own.model is .Some(model) { out.push(shown_line("  model: $model")) }
+        if own.environment is .Some(environment) { out.push(shown_line("  environment: $environment")) }
+    }
+    out
+}
+
+priv fn shown_line(line: str) -> str {
+    escape_hidden(line).replace("\n", FURTHER_LINE)
+}
+
+/// `askToTrust`: shows `commands` and asks whether the user trusts them in `root`. A cancelled question is
+/// a no, and so is one whose commands could not be shown.
+priv fn ask_to_trust(root: str, commands: [TrustedCommand]) -> bool needs { clikit.Console, std.sys.Stdio } fails { clikit.Fault } {
+    let shown = clikit.write_stdout("$TRUST_TITLE\n${std.text.join(trust_command_lines(commands), "\n")}\n")
+    if shown != 0 { return false }
+    let answer = try clikit.ask_confirm(clikit.Confirm { message: "Trust these commands in $root?", initial: false })
+    match answer {
+        .Ok(yes) => yes,
+        .Err(f) => if f.tag == clikit.CANCEL_TAG { false } else { fail f },
+    }
+}

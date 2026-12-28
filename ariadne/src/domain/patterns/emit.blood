@@ -1,0 +1,281 @@
+namespace ariadne
+
+/// Where a rewritten text and its patterns hold the UTF-16 unit of half a character: this far above
+/// the unit itself. See `matching.blood`.
+priv const HALF_SHIFT: u32 = 0x100000
+
+/// What a part of a pattern can match, reckoned before anything is written.
+priv struct PartFacts {
+    /// The fewest characters it takes.
+    least: u64
+    /// The most characters it takes, unless there is no end to them.
+    most: Option<u64>
+    /// The groups that are set whenever it has matched.
+    sure: Vec<u64>
+    /// Whether it tries to match nothing only after everything else. Of no use for a part with a
+    /// group, which `write_repeat` refuses before it asks.
+    empty_last: bool = true
+}
+
+/// Where the engine finds a group of the pattern.
+priv struct GroupPlace {
+    /// The number of the engine's group; 0 for a group that can never take part.
+    index: u64 = 0
+    /// Empty groups of the engine at the start of each loop around the group. JavaScript forgets the
+    /// groups of a loop with each turn and the engine keeps them, so the group counts only when it
+    /// starts at or after each of these.
+    turns: Vec<u64> = []
+}
+
+/// Writes a pattern in the syntax of `regex.compile_pcre`.
+priv struct PatternWriter {
+    source: str
+    flags: PatternFlags
+    facts: Vec<PartFacts>
+    out: str = ""
+    engine_groups: u64 = 0
+    places: Vec<GroupPlace> = []
+    /// For each group, how many assertions stand around it.
+    looks: Vec<u64> = []
+    look_depth: u64 = 0
+    behind: bool = false
+}
+
+priv fn untranslated_part(w: PatternWriter, why: str) -> PatternRefused {
+    PatternRefused.Untranslated { source: w.source.clone(), why: why.clone() }
+}
+
+priv fn facts_of(tree: PatternTree) -> Vec<PartFacts> {
+    let out: Vec<PartFacts> = []
+    for node in tree.nodes { out.push(part_facts(node, out)) }
+    out
+}
+
+/// The facts of `node`; `below` holds those of the parts before it, its own parts among them.
+priv fn part_facts(node: PatternNode, below: Vec<PartFacts>) -> PartFacts {
+    match node {
+        .Chars { .. } => PartFacts { least: 1, most: .Some(1), sure: [] },
+        .TextStart | .TextEnd | .LineStart | .LineEnd | .WordEdge { .. } => PartFacts { least: 0, most: .Some(0), sure: [] },
+        .Same { .. } => PartFacts { least: 0, most: .None, sure: [] },
+        .Look { negated, body, .. } => PartFacts { least: 0, most: .Some(0), sure: if negated { [] } else { below[body].sure.clone() } },
+        .Group { index, body } => {
+            let sure = below[body].sure.clone()
+            sure.push(index)
+            PartFacts { least: below[body].least, most: below[body].most, sure }
+        },
+        .Series { items } => {
+            let all = PartFacts { least: 0, most: .Some(0), sure: [] }
+            for item in items {
+                all.least += below[item].least
+                all.most = sum_of_ends(all.most, below[item].most)
+                all.sure.append_copy(below[item].sure)
+                all.empty_last = all.empty_last && below[item].empty_last
+            }
+            all
+        },
+        .Choice { arms } => {
+            let first = below[arms[0]]
+            let any = PartFacts { least: first.least, most: first.most, sure: first.sure.clone() }
+            any.empty_last = below[arms[arms.len() - 1]].empty_last && !arms[..arms.len() - 1].any { arm => below[arm].least == 0 }
+            for arm in arms[1..] {
+                let facts = below[arm]
+                any.least = std.num.min(any.least, facts.least)
+                any.most = later_end(any.most, facts.most)
+                any.sure = any.sure.filter { group => facts.sure.contains(group) }
+            }
+            any
+        },
+        .Repeat { body, least, most, lazy } => {
+            let once = below[body]
+            let end: Option<u64> = match (once.most, most) {
+                (.Some(own), .Some(times)) => .Some(own * times),
+                (.Some(own), .None) => if own == 0 { .Some(0) } else { .None },
+                (.None, .Some(times)) => if times == 0 { .Some(0) } else { .None },
+                _ => .None,
+            }
+            PartFacts { least: once.least * least, most: end, sure: if least == 0 { [] } else { once.sure.clone() }, empty_last: end == .Some(0) || (once.empty_last && !(lazy && least == 0)) }
+        },
+    }
+}
+
+priv fn sum_of_ends(a: Option<u64>, b: Option<u64>) -> Option<u64> {
+    match (a, b) {
+        (.Some(x), .Some(y)) => .Some(x + y),
+        _ => .None,
+    }
+}
+
+priv fn later_end(a: Option<u64>, b: Option<u64>) -> Option<u64> {
+    match (a, b) {
+        (.Some(x), .Some(y)) => .Some(std.num.max(x, y)),
+        _ => .None,
+    }
+}
+
+/// The pattern of `tree` for the engine and the places of its groups, the whole match first.
+priv fn written_pattern(source: str, flags: PatternFlags, tree: PatternTree) -> (str, Vec<GroupPlace>) fails { PatternRefused } {
+    let w = PatternWriter { source: source.clone(), flags, facts: facts_of(tree) }
+    for _ in 0..tree.groups + 1 {
+        w.places.push(GroupPlace {})
+        w.looks.push(0)
+    }
+    let known: Vec<u64> = []
+    if flags.sticky { w.out.push("\\G(?:") }
+    write_part(mut w, tree, tree.root, known)?
+    if flags.sticky { w.out.push(")") }
+    (w.out, w.places)
+}
+
+/// Writes the part `at` and whatever it holds. `known` are the groups that are set by now.
+priv fn write_part(mut w: PatternWriter, tree: PatternTree, at: u64, known: [u64]) fails { PatternRefused } {
+    match tree.nodes[at] {
+        .Chars { ranges } => write_chars(mut w, ranges),
+        .TextStart => w.out.push("\\A"),
+        .TextEnd => w.out.push("\\z"),
+        .LineStart => write_look(mut w, "(?<!", other_ranges(LINE_END_RANGES, LAST_CODE_POINT)),
+        .LineEnd => write_look(mut w, "(?!", other_ranges(LINE_END_RANGES, LAST_CODE_POINT)),
+        .WordEdge { negated } => {
+            w.out.push("(?:")
+            write_look(mut w, "(?<=", WORD_RANGES)
+            write_look(mut w, if negated { "(?=" } else { "(?!" }, WORD_RANGES)
+            w.out.push("|")
+            write_look(mut w, "(?<!", WORD_RANGES)
+            write_look(mut w, if negated { "(?!" } else { "(?=" }, WORD_RANGES)
+            w.out.push(")")
+        },
+        .Group { index, body } => {
+            if w.behind { fail untranslated_part(w, "a group inside a lookbehind, which JavaScript fills from its end") }
+            w.engine_groups += 1
+            w.places[index].index = w.engine_groups
+            w.looks[index] = w.look_depth
+            w.out.push("(")
+            write_part(mut w, tree, body, known)?
+            w.out.push(")")
+        },
+        .Series { items } => {
+            let set = known.to_vec()
+            for item in items {
+                write_part(mut w, tree, item, set)?
+                set.append_copy(w.facts[item].sure)
+            }
+        },
+        .Choice { arms } => {
+            w.out.push("(?:")
+            for i in 0..arms.len() {
+                if i > 0 { w.out.push("|") }
+                write_part(mut w, tree, arms[i], known)?
+            }
+            w.out.push(")")
+        },
+        .Repeat { body, least, most, lazy } => write_repeat(mut w, tree, body, least, most, lazy, known)?,
+        .Look { behind, negated, body } => {
+            if behind && w.facts[body].most.is_none() { fail untranslated_part(w, "a lookbehind without a longest match") }
+            let outer = w.behind
+            if behind { w.behind = true }
+            w.look_depth += 1
+            w.out.push(if behind { if negated { "(?<!" } else { "(?<=" } } else if negated { "(?!" } else { "(?=" })
+            write_part(mut w, tree, body, known)?
+            w.out.push(")")
+            w.look_depth -= 1
+            w.behind = outer
+        },
+        .Same { group } => {
+            if w.flags.fold { fail untranslated_part(w, "a reference to a group under the flag i") }
+            if w.behind { fail untranslated_part(w, "a reference to a group inside a lookbehind") }
+            if !known.to_vec().contains(group) { fail untranslated_part(w, "a reference to a group that may not be set there") }
+            w.out.push("\\g{${w.places[group].index}}")
+        },
+    }
+}
+
+/// Writes one character of `ranges`.
+priv fn write_chars(mut w: PatternWriter, ranges: [u32]) {
+    let shown = engine_ranges(ranges, w.flags.whole)
+    if shown.is_empty() {
+        w.out.push("(?!)")
+        return
+    }
+    if shown.len() == 2 && shown[0] == shown[1] {
+        push_code(mut w.out, shown[0])
+        return
+    }
+    w.out.push("[")
+    for i in 0..shown.len() / 2 {
+        push_code(mut w.out, shown[2 * i])
+        if shown[2 * i + 1] == shown[2 * i] { continue }
+        w.out.push("-")
+        push_code(mut w.out, shown[2 * i + 1])
+    }
+    w.out.push("]")
+}
+
+/// Writes an assertion about one character.
+priv fn write_look(mut w: PatternWriter, opened: str, ranges: [u32]) {
+    w.out.push(opened)
+    write_chars(mut w, ranges)
+    w.out.push(")")
+}
+
+priv fn push_code(mut out: str, c: u32) {
+    out.push("\\x{")
+    std.text.push_hex_u64(mut out, c.to_u64(), 1)
+    out.push("}")
+}
+
+/// `ranges` as the engine sees them: half a character stands `HALF_SHIFT` higher, where a rewritten
+/// text holds it. Under the flag `u` no text is rewritten and none holds a half, so the halves go.
+priv fn engine_ranges(ranges: [u32], whole: bool) -> Vec<u32> {
+    let halves = (HIGH_SURROGATE_BASE, LOW_SURROGATE_BASE + LOW_SURROGATE_BITS)
+    let out: Vec<u32> = []
+    let moved: Vec<u32> = []
+    for i in 0..ranges.len / 2 {
+        let (first, last) = (ranges[2 * i], ranges[2 * i + 1])
+        if first < halves.0 { out.append_copy([first, std.num.min(last, halves.0 - 1)]) }
+        if last > halves.1 { out.append_copy([std.num.max(first, halves.1 + 1), last]) }
+        if !whole && first <= halves.1 && last >= halves.0 { moved.append_copy([std.num.max(first, halves.0) + HALF_SHIFT, std.num.min(last, halves.1) + HALF_SHIFT]) }
+    }
+    out.append_copy(moved)
+    merged_ranges(out)
+}
+
+/// Writes `body` with what repeats it. JavaScript takes back a turn that matched nothing and tries the
+/// other ways of `body`; the engine keeps it, which is the same only when no other way is left and
+/// `body` has no group.
+priv fn write_repeat(mut w: PatternWriter, tree: PatternTree, body: u64, least: u64, most: Option<u64>, lazy: bool, known: [u64]) fails { PatternRefused } {
+    if most == .Some(0) { return }
+    let (first, end) = tree.spans[body]
+    let once = most == .Some(1)
+    let fixed = most == .Some(least)
+    let empty = w.facts[body].least == 0
+    if empty && !fixed && (!once || first < end || !(lazy || w.facts[body].empty_last)) { fail untranslated_part(w, "a repeated part that can match nothing") }
+    let unsure: Vec<u64> = []
+    for group in first + 1..end + 1 {
+        if !once && !w.facts[body].sure.contains(group) { unsure.push(group) }
+    }
+    w.out.push("(?:")
+    if !unsure.is_empty() {
+        w.engine_groups += 1
+        w.out.push("()")
+        for group in unsure { w.places[group].turns.push(w.engine_groups) }
+    }
+    write_part(mut w, tree, body, known)?
+    w.out.push(")")
+    for group in unsure {
+        if w.looks[group] > w.look_depth { fail untranslated_part(w, "a group of an assertion in a loop that may leave it unset") }
+        if group_may_be_empty(w, tree, group) { fail untranslated_part(w, "a group in a loop that may be empty or unset") }
+    }
+    match most {
+        .None => w.out.push(if least == 0 { "*" } else if least == 1 { "+" } else { "{$least,}" }),
+        .Some(limit) => w.out.push(if fixed { "{$least}" } else if once { "?" } else { "{$least,$limit}" }),
+    }
+    if lazy && !fixed { w.out.push("?") }
+}
+
+priv fn group_may_be_empty(w: PatternWriter, tree: PatternTree, group: u64) -> bool {
+    for i in 0..tree.nodes.len() {
+        if tree.nodes[i] is .Group { index, .. } {
+            if index == group { return w.facts[i].least == 0 }
+        }
+    }
+    true
+}

@@ -1,0 +1,208 @@
+namespace ariadne
+
+priv const LIVE_REQUESTS: u64 = 20_000
+priv const RECORDED_REQUESTS: u64 = 1_000
+/// Each option that is not a mode, with a value that ari takes.
+priv const OTHER_OPTIONS: [(str, str); 13] = [
+    ("all", ""), ("apply", "p.json"), ("dryRun", ""), ("force", ""), ("from", "dir"), ("ifDue", ""), ("kind", "fact"), ("path", "src/**"), ("reason", "why"), ("supersededBy", "next"), ("task", "some-task"), ("tier", "local"), ("undo", ""),
+]
+/// Requests whose answer depends on a value, in parts between semicolons: the mode, the options with their
+/// values, and behind `>` the operands.
+priv const CHOSEN_REQUESTS: [str; 58] = [
+    ";kind=constraint,decision", ";kind= fact ,\u{a0}gotcha", ";kind=", ";kind=fact,,pattern", ";kind=Fact", ";kind=facts,x", "search;kind=constructor;>a", ";path=src/**, docs/*.md", ";path=", ";path= , ", ";path=src/{a,b}.ts,x",
+    ";path=ok,../up,/abs", ";path=a[", "search;path={a;>x", ";task=Some Task", ";task=", ";task=a--b", "search;task=-a;>x", ";tier=Local", ";tier=", ";tier=committed", ";kind=x;path=;task=X;tier=x", ";path=;task=X;tier=x", ";task=X;tier=x",
+    ";kind=x;from=d", ";kind=fact;supersededBy=", "search;>profile;>resolution;>of;>é", "search;>;> ", ";>one;>two;>three", ";>", "archive;supersededBy=;>a", "archive;supersededBy=\u{2003}\n;>a", "archive;supersededBy=a;>a",
+    "archive;supersededBy=local:0123456789ab;>a", "archive;supersededBy=b;>local:0123456789ab", "archive;supersededBy=local:0123456789ab;>local:ba9876543210", "archive;supersededBy=local:0123456789ab;>local:0123456789ab",
+    "archive;supersededBy= b ;force=;>a", "archive;supersededBy=a ;>a", "snapshot;reason=", "snapshot;reason=\u{feff} \t", "snapshot;reason= x ;task=Any Task", "snapshot;reason=;>20261202T101530123Z", "snapshot;>it's", "sleep;apply=", "sleep;apply= \u{a0}",
+    "sleep;apply=;ifDue=", "sleep;apply=p;force=;ifDue=;undo=", "sleep;undo=;>it's", "sleep;>it's", "import;apply=", "import;apply= ;dryRun=;from=", "import;force=;all=;ifDue=", "import;reason=;task=;>a;>b", "import;>it's", "import;undo=;apply=;from=;>a;>b",
+    "notes;>Not A Task", "restore;> ",
+]
+priv const REQUEST_VALUES: [str; 22] = [
+    "", " ", "a", "b", "a-b", "A", "local:0123456789ab", "local:ba9876543210", "fact", "fact,decision", "gotcha, x", "committed", "local", "src/**", "src/**,docs/*.md", "../a", "a[", "{a,b}", "\u{a0}", "é", "it's", "--all",
+]
+priv const NO_VALUE_OPTIONS: [str; 5] = ["all", "dryRun", "force", "ifDue", "undo"]
+
+priv fn memory_request_json(asked: MemoryRequest) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    let yes: fn(bool) -> std.json.Value = { value => std.json.Value.Bool(value) }
+    match asked {
+        .List { all, filter } => { out = [("kind", clikit.str_json("list")), ("all", yes(all)), ("filter", filter_json(filter))] },
+        .Show { id } => { out = [("kind", clikit.str_json("show")), ("id", clikit.str_json(id))] },
+        .Search { query, all, filter } => { out = [("kind", clikit.str_json("search")), ("query", clikit.str_json(query)), ("all", yes(all)), ("filter", filter_json(filter))] },
+        .Notes { id } => {
+            out.push(("kind", clikit.str_json("notes")))
+            push_text(mut out, "id", id)
+        },
+        .Browse => { out.push(("kind", clikit.str_json("browse"))) },
+        .Archive { id, force, superseded_by } => {
+            out = [("kind", clikit.str_json("archive")), ("id", clikit.str_json(id)), ("force", yes(force))]
+            push_text(mut out, "supersededBy", superseded_by)
+        },
+        .Unarchive { id } => { out = [("kind", clikit.str_json("unarchive")), ("id", clikit.str_json(id))] },
+        .Snapshot { reason, task } => {
+            out.push(("kind", clikit.str_json("snapshot")))
+            push_text(mut out, "reason", reason)
+            push_text(mut out, "task", task)
+        },
+        .Snapshots { task } => {
+            out.push(("kind", clikit.str_json("snapshots")))
+            push_text(mut out, "task", task)
+        },
+        .SnapshotView { id } => { out = [("kind", clikit.str_json("snapshot-view")), ("id", clikit.str_json(id))] },
+        .Restore { id, dry_run } => { out = [("kind", clikit.str_json("restore")), ("id", clikit.str_json(id)), ("dryRun", yes(dry_run))] },
+        .Sleep(sleep) => {
+            let options: Vec<(str, std.json.Value)> = [("dryRun", yes(sleep.dry_run)), ("force", yes(sleep.force)), ("ifDue", yes(sleep.if_due)), ("undo", yes(sleep.undo))]
+            push_text(mut options, "apply", sleep.apply)
+            out = [("kind", clikit.str_json("sleep")), ("options", js_object(options))]
+            push_text(mut out, "ledger", sleep.ledger)
+        },
+        .Import(wanted) => { out = [("kind", clikit.str_json("import")), ("request", import_request_json(wanted))] },
+    }
+    js_object(out)
+}
+
+priv fn import_request_json(wanted: ImportRequest) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    match wanted {
+        .Candidates { from } => {
+            out.push(("action", clikit.str_json("candidates")))
+            push_text(mut out, "from", from)
+        },
+        .Apply { file, from, dry_run } => {
+            out = [("action", clikit.str_json("apply")), ("file", clikit.str_json(file)), ("dryRun", std.json.Value.Bool(dry_run))]
+            push_text(mut out, "from", from)
+        },
+        .Undo { ledger, dry_run } => {
+            out = [("action", clikit.str_json("undo")), ("dryRun", std.json.Value.Bool(dry_run))]
+            push_text(mut out, "ledger", ledger)
+        },
+    }
+    js_object(out)
+}
+
+priv fn push_text(mut members: Vec<(str, std.json.Value)>, name: str, value: Option<str>) {
+    if value is .Some(text) { members.push((name.clone(), clikit.str_json(text))) }
+}
+
+priv fn filter_json(filter: EntryFilter) -> std.json.Value {
+    let kinds: Vec<str> = []
+    for kind in filter.kinds { kinds.push(name_of(KNOWLEDGE_KINDS, kind)) }
+    let tier: Option<str> = if filter.tier is .Some(asked) { .Some(name_of(TIERS, asked)) } else { .None }
+    js_object([("kinds", texts_json(kinds)), ("paths", texts_json(filter.paths)), ("task", clikit.opt_json(filter.task)), ("tier", clikit.opt_json(tier))])
+}
+
+/// A line for a refused command line, with everything that a caller can read.
+priv fn refusal_line(f: clikit.Fault) -> str {
+    "exit ${f.code} ${f.tag} ${js_string(f.message)} | ${js_string(f.hint)}"
+}
+
+/// A question to `memory_request`: the modes, the other options with their values, and the operands.
+priv fn asked_request(modes: [str], options: [(str, str)], operands: [str], json: bool) -> std.json.Value {
+    let flags: Vec<(str, std.json.Value)> = []
+    for mode in modes { if !mode.is_empty() { flags.push((mode.clone(), std.json.Value.Bool(true))) } }
+    for (name, value) in options { flags.push((name.clone(), if NO_VALUE_OPTIONS.any({ switch => switch == name }) { std.json.Value.Bool(true) } else { clikit.str_json(value) })) }
+    js_object([("flags", js_object(flags)), ("json", std.json.Value.Bool(json)), ("operands", texts_json(operands.to_vec()))])
+}
+
+priv fn mode_names() -> Vec<str> {
+    let out: Vec<str> = [""]
+    for (name, _) in MEMORY_MODES { out.push(name.clone()) }
+    out
+}
+
+/// Every set of `OTHER_OPTIONS` of at most `most` options, behind `mode`, with none, one and two operands.
+priv fn every_request(mode: str, most: u32) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for set in 0..(1u64 << OTHER_OPTIONS.len) {
+        let options: Vec<(str, str)> = []
+        for i in 0..OTHER_OPTIONS.len { if (set >> i) & 1 == 1 { options.push(OTHER_OPTIONS[i].clone()) } }
+        if options.len() > most.to_u64() { continue }
+        for operands in 0u64..3 { out.push(asked_request([mode.clone()], options, ["first", "second"][..operands].to_vec(), false)) }
+    }
+    out
+}
+
+/// The request that one of `CHOSEN_REQUESTS` writes.
+priv fn chosen_request(line: str) -> std.json.Value {
+    let parts = line.split(";")
+    let options: Vec<(str, str)> = []
+    let operands: Vec<str> = []
+    for i in 1..parts.len() {
+        let part = parts[i].clone()
+        if part.starts_with(">") {
+            operands.push(part[1..].clone())
+            continue
+        }
+        let at = part.find("=") ?? part.len()
+        let name = part[..at].clone()
+        let value = part[at + 1..].clone()
+        options.push((name, value))
+    }
+    asked_request([parts[0].clone()], options, operands, false)
+}
+
+/// `count` requests with odd values: mostly one mode, seldom two.
+priv fn thrown_requests(seed: u64, count: u64) -> Vec<std.json.Value> {
+    let g = std.rand.seeded(seed)
+    let names = mode_names()
+    let out: Vec<std.json.Value> = []
+    for _ in 0..count {
+        let modes: Vec<str> = [names[g.below(names.len())].clone()]
+        if g.below(12) == 0 { modes.push(names[g.below(names.len())].clone()) }
+        let options: Vec<(str, str)> = []
+        let rarity = 3 + g.below(12)
+        for (name, value) in OTHER_OPTIONS { if g.below(rarity) == 0 { options.push((name.clone(), if g.below(3) == 0 { value.clone() } else { REQUEST_VALUES[g.below(REQUEST_VALUES.len)].clone() })) } }
+        let operands: Vec<str> = []
+        for _ in 0..[0u64, 0, 1, 1, 1, 2, 3][g.below(7)] { operands.push(REQUEST_VALUES[g.below(REQUEST_VALUES.len)].clone()) }
+        out.push(asked_request(modes, options, operands, g.below(6) == 0))
+    }
+    out
+}
+
+/// What Blood answers to each of `asked`, and the text of each.
+priv fn request_answers(asked: [std.json.Value]) -> (Vec<str>, Vec<str>) {
+    let inputs: Vec<str> = []
+    let given: Vec<str> = []
+    for one in asked {
+        inputs.push(compact_json(one))
+        let flags = if field(one, "flags") is .Some(found) { asked_flags(found) } else { MemoryFlags {} }
+        let operands = if field(one, "operands") is .Some(found) { texts_of(found) } else { [] }
+        given.push(match (try memory_request(flags, operands, field(one, "json") is .Some(.Bool(true)))) {
+            .Ok(request) => "ok ${js_trimmed_end(stable_line(memory_request_json(request)))}",
+            .Err(f) => refusal_line(f),
+        })
+    }
+    (inputs, given)
+}
+
+test "command: the options and operands of ari memory ask for the same as in TypeScript" {
+    provide { std.sys.Host } {
+        let r = recording("memory-requests")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-requests")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let chosen: Vec<std.json.Value> = []
+        for line in CHOSEN_REQUESTS { chosen.push(chosen_request(line)) }
+        for json in [false, true] { chosen.push(asked_request(["browse"], [], [], json)) }
+        chosen.push(asked_request(["browse"], [("kind", "fact")], ["a"], true))
+        let (inputs, given) = request_answers(chosen)
+        assert_same_lines("chosen", inputs, answer(mut r, "chosen", t.path(), "memory-requests", [given_json(t.path(), js_list(chosen.clone()))?])?, given)
+        let names = mode_names()
+        let pairs: Vec<std.json.Value> = []
+        for i in 1..names.len() { for j in 1..names.len() { if i != j { pairs.push(asked_request([names[i].clone(), names[j].clone()], [], [], false)) } } }
+        let few: Vec<std.json.Value> = []
+        for name in names { few.append_move(every_request(name, 2)) }
+        for (title, asked) in [("two modes", pairs), ("few options", few), ("thrown", thrown_requests(1, RECORDED_REQUESTS))] {
+            let (inputs, given) = request_answers(asked)
+            assert_same_digests(mut r, title, "memory-requests", t.path(), js_list(asked.clone()), inputs, given)?
+        }
+        if is_live(r) {
+            let more: Vec<(str, Vec<std.json.Value>)> = [("more", thrown_requests(2, live_rounds(LIVE_REQUESTS)))]
+            for name in names { more.push(("every option of '$name'", every_request(name, 13))) }
+            for (title, asked) in more {
+                let (inputs, given) = request_answers(asked)
+                assert_same_lines(title, inputs, reference_text(r, t.path(), "memory-requests", [given_json(t.path(), js_list(asked.clone()))?])?, given)
+            }
+        }
+        close_recording(r)?
+    }
+}

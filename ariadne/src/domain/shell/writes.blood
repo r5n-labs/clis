@@ -1,0 +1,131 @@
+namespace ariadne
+
+priv const SHELL_TRANSFERS: [str; 3] = ["cp", "ln", "mv"]
+/// The options of `cp`, `ln` and `mv` that take the next word as their value, without their hyphens.
+priv const TRANSFER_VALUED: str = "S suffix"
+priv const TARGET_DIRECTORY_OPTION: str = "--target-directory"
+priv const TARGET_DIRECTORY_VALUE: str = "--target-directory="
+priv const COPY_LINK_OPTIONS: [str; 2] = ["--link", "--symbolic-link"]
+priv const GIT_WORK_TREE_ASSIGNMENT: str = "GIT_WORK_TREE="
+priv const GIT_DIR_ASSIGNMENT: str = "GIT_DIR="
+
+/// Which working tree a git command changes, `GitTree` of shell-writes.ts: the one that an option or a
+/// variable in front of it names, and whether the git directory is named as well.
+@derive(std.Eq, std.Show)
+priv struct ShellGitTree {
+    work_tree: Option<str>
+    git_directory: bool
+}
+
+/// The files that `cp`, `ln` or `mv` takes, and where it puts them, or none when it has one file only.
+@derive(std.Eq, std.Show)
+priv struct ShellTransfer {
+    into: Option<str>
+    sources: Vec<str>
+}
+
+/// `prefixAssignments`: the assignments in front of the program of `command`.
+priv fn shell_prefix_assignments(command: ShellCommand) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in command.words {
+        if is_shell_assignment(word) { out.push(word.clone()) } else if !shell_among(SHELL_PREFIXES, word) { break }
+    }
+    out
+}
+
+/// `gitTree`: the working tree of `call`, which `command` makes. An option wins over a variable, and the
+/// last variable over the ones before it.
+priv fn shell_git_tree(command: ShellCommand, call: ShellGitCall) -> ShellGitTree {
+    let out = ShellGitTree { work_tree: .None, git_directory: call.git_directory }
+    for word in shell_prefix_assignments(command) {
+        if word.starts_with(GIT_DIR_ASSIGNMENT) { out.git_directory = true }
+        if word.starts_with(GIT_WORK_TREE_ASSIGNMENT) { out.work_tree = .Some(word[GIT_WORK_TREE_ASSIGNMENT.len()..].clone()) }
+    }
+    if call.work_tree.is_some() { out.work_tree = call.work_tree.clone() }
+    out
+}
+
+/// `isDirectoryCommand`: whether `command` is `cd`, `pushd` or `popd`.
+priv fn is_shell_directory_command(command: ShellCommand) -> bool {
+    let words = shell_simple_words(command)
+    !words.is_empty() && shell_among(SHELL_DIRECTORY_PROGRAMS, words[0])
+}
+
+/// `copySources`: the files that `cp` with `args` only reads, none when it may link to them.
+priv fn shell_copy_sources(args: [str]) -> Vec<str> {
+    if args.any({ arg => names_target_directory(arg, false) || shell_among(COPY_LINK_OPTIONS, arg) || is_copy_link_cluster(arg) }) { return [] }
+    let files = shell_operands(args, TRANSFER_VALUED)
+    let _ = files.try_pop()
+    files
+}
+
+/// `transferredPaths`: the paths that `cp`, `ln` or `mv` with `args` writes when its last word is a
+/// directory.
+priv fn shell_transferred_paths(args: [str]) -> Vec<str> {
+    let transfer = shell_transfer(args, false)
+    let .Some(into) = transfer.into else { return [] }
+    let out: Vec<str> = []
+    for source in transfer.sources { out.push(join_path(into, base_name(source, ""))) }
+    out
+}
+
+/// What `cp`, `ln` or `mv` with `args` takes. With `whole` only the full name of the option
+/// `--target-directory` counts, as the guard of the home directory reads it.
+priv fn shell_transfer(args: [str], whole: bool) -> ShellTransfer {
+    let named = shell_target_directory(args, whole)
+    let sources = shell_operands(args, TRANSFER_VALUED)
+    if named is .Some(directory) {
+        sources.retain({ file => file != directory })
+        return ShellTransfer { into: named, sources }
+    }
+    let single = sources.len() < 2
+    let last = sources.try_pop()
+    ShellTransfer { into: if single { .None } else { last }, sources }
+}
+
+/// `targetDirectory`: the directory that `args` name in front of the files.
+priv fn shell_target_directory(args: [str], whole: bool) -> Option<str> {
+    for i in 0..args.len {
+        if args[i].starts_with(TARGET_DIRECTORY_VALUE) { return .Some(args[i][TARGET_DIRECTORY_VALUE.len()..].clone()) }
+        if names_target_directory(args[i], whole) { return if i + 1 < args.len { .Some(args[i + 1].clone()) } else { .None } }
+    }
+    .None
+}
+
+/// `/^(?:-[a-zA-Z]*t$|--target-directory)/`, with `whole` nothing behind the long name.
+priv fn names_target_directory(arg: str, whole: bool) -> bool {
+    if arg == TARGET_DIRECTORY_OPTION || (!whole && arg.starts_with(TARGET_DIRECTORY_OPTION)) { return true }
+    is_letter_cluster(arg) && arg.ends_with("t")
+}
+
+/// `/^-[a-zA-Z]*[ls][a-zA-Z]*$/`.
+priv fn is_copy_link_cluster(arg: str) -> bool {
+    is_letter_cluster(arg) && (arg.contains("l") || arg.contains("s"))
+}
+
+/// Whether `arg` is a hyphen and letters, or a hyphen alone.
+priv fn is_letter_cluster(arg: str) -> bool {
+    if !arg.starts_with("-") { return false }
+    for i in 1..arg.len() { if !is_letter(arg.byte(i)) { return false } }
+    true
+}
+
+/// Whether `arg` starts with a hyphen and letters among which `flag` stands.
+priv fn holds_letter_flag(arg: str, flag: u8) -> bool {
+    if !arg.starts_with("-") { return false }
+    for i in 1..arg.len() {
+        if arg.byte(i) == flag { return true }
+        if !is_letter(arg.byte(i)) { return false }
+    }
+    false
+}
+
+/// `inPlaceFiles`: the files that sed or perl with `args` changes in place, or none when it changes none.
+/// `valued` are the options that take a value; with `scripted` an option gives the script, so the first
+/// word is a file as well.
+priv fn shell_in_place_files(args: [str], valued: str, scripted: bool) -> Option<Vec<str>> {
+    if !args.any({ arg => is_in_place_option(arg) }) { return .None }
+    let files = without_backup_suffix(shell_operands(args, valued))
+    if !scripted && !files.is_empty() { return .Some(files[1..].to_vec()) }
+    .Some(files)
+}

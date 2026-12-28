@@ -1,0 +1,84 @@
+namespace ariadne
+
+/// `ReplayReport`: the checks of done tasks, run again because their scope changed since a commit.
+@derive(std.Eq, std.Show)
+priv struct ReplayReport {
+    /// The reference that somebody named, and the commit that it means.
+    since: str
+    commit: str
+    /// How many files changed, without ari's own.
+    changed: u64
+    tasks: Vec<ReplayedTask> = []
+    regressed: Vec<str> = []
+}
+
+/// `ReplayedTask`.
+@derive(std.Eq, std.Show)
+priv struct ReplayedTask {
+    task: str
+    ok: bool
+    checks: Vec<CheckRun> = []
+    /// The knowledge that came from the task.
+    knowledge: Vec<str> = []
+}
+
+/// `DEFAULT_REPLAY_SINCE`.
+priv const DEFAULT_REPLAY_SINCE: str = "HEAD~1"
+
+/// `replay`: runs the checks of the done tasks whose scope changed since the reference `since`.
+priv fn replay(root: str, since: str) -> ReplayReport needs { Gates } fails { clikit.Fault } {
+    let config = read_ari_config(root)?
+    let commit = resolve_commit(root, since)?
+    let changed = outside_ari(changed_files_since(root, commit)?)
+    let affected = list_tasks(root, config)?.tasks.filter({ task => task.record.status is .Done && changed.any({ path => matches_any(path, task.contract.scope) }) })
+    let entries = list_knowledge(root)?
+    let report = ReplayReport { since: since.clone(), commit, changed: changed.len() }
+    for task in affected {
+        let id = task.contract.id.clone()
+        let checks = replayed_checks(root, task)?
+        let ok = checks.all({ check => check.ok })
+        if !ok { report.regressed.push(id.clone()) }
+        let knowledge: Vec<str> = []
+        for entry in entries { if entry.sources.any({ source => source == id }) { knowledge.push(entry.id.clone()) } }
+        report.tasks.push(ReplayedTask { task: id, ok, checks, knowledge })
+    }
+    report
+}
+
+/// `rerunChecks`.
+priv fn replayed_checks(root: str, task: Task) -> Vec<CheckRun> needs { Gates } fails { clikit.Fault } {
+    let out: Vec<CheckRun> = []
+    for spec in command_specs(task.contract.checks) {
+        for evidence in run_specs([spec.clone()], final_expectation(task, spec.name), root, .Some("${task.contract.id} ${name_of(GATE_KINDS, .Checks)}"))? { out.push(check_run(evidence)) }
+    }
+    out
+}
+
+/// `finalExpectation`: what the last gates of `task` required of its check `name`, or else what the contract
+/// says, where a check for a regression has to pass by now.
+priv fn final_expectation(task: Task, name: str) -> StageExpectation {
+    let found: Option<StageExpectation> = .None
+    let stages = task.record.evidence.len()
+    if stages > 0 {
+        for gate in task.record.evidence[stages - 1].gates {
+            for check in gate.checks { if check.name == name { found = .Some(check.expect) } }
+        }
+    }
+    if found is .Some(expect) { return expect }
+    if task.contract.checks.any({ check => check.name == name && check.expect is .Fail }) { .Fail } else { .Pass }
+}
+
+/// The document of `ari verify --replay --json`, with its members in the order in which TypeScript writes
+/// them.
+priv fn replay_report_json(report: ReplayReport) -> std.json.Value {
+    let tasks: Vec<std.json.Value> = []
+    for task in report.tasks {
+        let checks: Vec<std.json.Value> = []
+        for check in task.checks { checks.push(check_run_json(check)) }
+        tasks.push(js_object([("checks", js_list(move checks)), ("knowledge", texts_json(task.knowledge)), ("ok", .Bool(task.ok)), ("task", clikit.str_json(task.task))]))
+    }
+    js_object([
+        ("changed", count_json(report.changed)), ("commit", clikit.str_json(report.commit)), ("regressed", texts_json(report.regressed)), ("since", clikit.str_json(report.since)),
+        ("tasks", js_list(move tasks)),
+    ])
+}

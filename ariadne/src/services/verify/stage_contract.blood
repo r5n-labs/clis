@@ -1,0 +1,103 @@
+namespace ariadne
+
+priv const EVENT_TIME_UNREADABLE: str = "VerifyTimeUnreadable"
+
+/// `StageContract`: the contract that a stage passed under.
+priv enum StageContract {
+    /// It is the present one.
+    Unchanged,
+    /// Git does not hold it. `accepted` is the time of the change that replaced it.
+    Missing { accepted: str },
+    Found { accepted: str, contract: Contract, commit: str },
+}
+
+/// A contract in the commit that holds it.
+priv struct ContractInCommit {
+    commit: str
+    contract: Contract
+}
+
+priv struct AcceptedContract {
+    at: str
+    contract_hash: str
+}
+
+/// `contractWhenPassed`: the contract of the task at the time `passed_at`, when a stage of it passed.
+priv fn contract_when_passed(context: VerifyContext, history: TaskHistory, record: TaskRecord, passed_at: str) -> StageContract needs { Reading } fails { clikit.Fault } {
+    let changes = accepted_contracts(record)
+    let (earlier, later): (Option<str>, Vec<AcceptedContract>) = (.None, [])
+    for change in changes {
+        match event_order(change.at, passed_at)? {
+            .Some(.Greater) => later.push(change.clone()),
+            .Some(_) => { earlier = .Some(change.contract_hash.clone()) },
+            .None => (),
+        }
+    }
+    if later.is_empty() { return .Unchanged }
+    let accepted = later[0].at.clone()
+    let before: Option<str> = if earlier is .Some(hash) { .Some(hash.clone()) } else { start_hash(history, record) }
+    let current = history.frozen.contract_hash.clone()
+    if before == current { return .Unchanged }
+    let tip = context.window.head.clone()
+    if before.is_none() { tip = amendment_holder(history, record, later[0]) ?? tip }
+    let found = stored_contract(context, record.id, tip) { hash =>
+        if before is .Some(own) { hash == own } else { current != .Some(hash.clone()) && !later.any({ change => change.contract_hash == hash }) }
+    }?
+    if found is .Some(own) { .Found { accepted, contract: own.contract.clone(), commit: own.commit.clone() } } else { .Missing { accepted } }
+}
+
+/// How the times `a` and `b` of two events follow each other, `.None` when one of them is no time. Every
+/// time of ari is written alike, so their texts are in the order of the times. `Date.parse` also reads
+/// other forms, some in the zone of the machine; such a time is refused.
+priv fn event_order(a: str, b: str) -> Option<std.Ordering> fails { clikit.Fault } {
+    if !is_event_time(a)? || !is_event_time(b)? { return .None }
+    .Some(utf16_cmp(a, b))
+}
+
+/// Whether `at` is a time. A text without a digit is none in either version.
+priv fn is_event_time(at: str) -> bool fails { clikit.Fault } {
+    if is_written_time(at) { return true }
+    for i in 0..at.len() { if is_digit(at.byte(i)) { fail clikit.fault(EVENT_TIME_UNREADABLE, "ari cannot tell which time ${js_string(at)} in the record is", "Restore the record from git; ari writes times such as 2026-01-05T10:00:00.000Z") } }
+    false
+}
+
+/// `acceptedChanges`: the changes of the contract since the task last started.
+priv fn accepted_contracts(record: TaskRecord) -> Vec<AcceptedContract> {
+    let out: Vec<AcceptedContract> = []
+    for event in record.history {
+        if event.type_ is .Started { out = [] }
+        if amended_values(event) is .Some(values) { out.push(AcceptedContract { at: event.at.clone(), contract_hash: values.contract_hash.clone() }) }
+    }
+    out
+}
+
+/// `startHash`: the hash of the contract with which the task started.
+priv fn start_hash(history: TaskHistory, record: TaskRecord) -> Option<str> {
+    for version in history.versions {
+        if same_incarnation(version.record, record) && version.record.base.is_some() && accepted_contracts(version.record).is_empty() { return version.record.contract_hash.clone() }
+    }
+    .None
+}
+
+/// `holderOf`: the first commit whose record holds `change`.
+priv fn amendment_holder(history: TaskHistory, record: TaskRecord, change: AcceptedContract) -> Option<str> {
+    for version in history.versions {
+        if same_incarnation(version.record, record) && version.record.history.any({ event => event.type_ is .Amended && event.at == change.at }) { return .Some(version.commit.clone()) }
+    }
+    .None
+}
+
+/// `storedContract`: the newest contract of the task `id` up to the commit `tip` whose hash `accepts` takes.
+/// A version with another hash is not parsed, so what this version cannot read there stops nothing.
+priv fn stored_contract(context: VerifyContext, id: str, tip: str, accepts: str -> bool) -> Option<ContractInCommit> needs { Reading } fails { clikit.Fault } {
+    let file = contract_file(id)?
+    let args: Vec<str> = ["log", "--full-history", "--topo-order", "--format=%H", tip.clone(), "--", file.clone()]
+    for commit in run_git(context.root, args, GitOptions {})?.stdout.split("\n") {
+        if commit.is_empty() { continue }
+        let .Some(text) = known_file_at(context.root, commit, file)? else { continue }
+        if !accepts(hash_contract(text)) { continue }
+        let .Some(stored) = known_contract_at(context.root, commit, id, context.config)? else { continue }
+        if stored.contract is .Some(contract) { return .Some(ContractInCommit { commit: commit.clone(), contract: contract.clone() }) }
+    }
+    .None
+}

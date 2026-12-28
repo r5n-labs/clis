@@ -76,13 +76,13 @@ priv fn refuse_retired(words: [str]) fails { clikit.Fault } {
     if clikit.retired_match(info, words) is .Some(r) { fail clikit.retired_fault(info, r) }
 }
 
-priv fn show_root_help(json: bool, all: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, clikit.Sys } {
+priv fn show_root_help(json: bool, all: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Tty, clikit.Sys } {
     let suggestions = suggest_for()
-    clikit.write_stdout(if json { pretty_json(root_document(suggestions)) } else { "${root_help(suggestions, all)}\n" })
+    if json { clikit.write_stdout(pretty_json(root_document(suggestions))) } else { clikit.write_page("${root_help(suggestions, all)}\n") }
 }
 
-priv fn show_command_help(command: CommandSpec, json: bool, all: bool) -> u8 needs { std.sys.Stdio } {
-    clikit.write_stdout(if json { pretty_json(command_document(command)) } else { "${command_help(command, all)}\n" })
+priv fn show_command_help(command: CommandSpec, json: bool, all: bool) -> u8 needs { std.sys.Stdio, std.sys.Tty } {
+    if json { clikit.write_stdout(pretty_json(command_document(command))) } else { clikit.write_page("${command_help(command, all)}\n") }
 }
 
 /// Parses the `words` of `command` and runs it.
@@ -95,7 +95,7 @@ priv fn run_command_line(command: CommandSpec, words: [str], json: bool) -> clik
     let takes = command.positionals.len()
     let variadic = command.positionals.any(|p| p.variadic)
     if !variadic && read.operands.len() > takes { fail clikit.usage_error("Unexpected argument: ${read.operands[takes]}", hint) }
-    if !command.runs { return clikit.Outcome { doc: .Null, text: command_help(command, false) } }
+    if !command.runs { return clikit.Outcome { doc: .Null, text: clikit.shown_page(command_help(command, false)) } }
     refuse_missing(command, read, hint)?
     let interactive = command.prompts && read.operands.is_empty() && clikit.can_ask(json)
     dispatch(Call { command: command.clone(), words: read, json, interactive })?

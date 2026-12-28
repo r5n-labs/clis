@@ -1,0 +1,109 @@
+namespace ariadne
+
+/// The place of the start time in `/proc/<pid>/stat`, counted from the field after the name.
+priv const STAT_START_FIELD: u64 = 19
+/// The place of the number of the parent there, counted in the same way.
+priv const STAT_PARENT_FIELD: u64 = 1
+priv const STOP_POLL_MS: u64 = 50
+priv const STOP_GRACE_MS: u64 = 5000
+
+/// A process. Its start tells it from a later one with the same number; `.None` when nobody could tell.
+@derive(std.Eq)
+pub struct ProcessIdentity {
+    pid: i64
+    start: Option<str>
+}
+
+/// The first process of a group and the number of that group.
+@derive(std.Eq)
+pub struct GroupIdentity {
+    pid: i64
+    pgid: i64
+    start: Option<str>
+}
+
+/// What is left of a group that ari recorded.
+@derive(Copy, Eq)
+pub enum GroupState {
+    /// Its first process still runs.
+    Ours,
+    /// A later process has the number.
+    Reused,
+    /// Its first process is gone or cannot be told from a later one, and something still runs.
+    Members,
+    Empty,
+}
+
+/// `startToken`: when the process `pid` started, in the words of the system and the time zone of ari, or
+/// `.None` for a process that is gone.
+priv fn start_token(pid: i64) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    if proc_start_token(pid) is .Some(token) { return .Some(token.clone()) }
+    ps_start_token(pid, [("LC_ALL", .Some("C"))])?
+}
+
+/// `stableStartToken`: `start_token` in universal time, so that every ari gives the same one.
+priv fn stable_start_token(pid: i64) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    if proc_start_token(pid) is .Some(token) { return .Some(token.clone()) }
+    ps_start_token(pid, [("LC_ALL", .Some("C")), ("TZ", .Some("UTC"))])?
+}
+
+/// `currentProcess`.
+priv fn current_process() -> ProcessIdentity needs { Programs } fails { clikit.Fault } {
+    let pid = std.sys.Process.pid().to_i64()
+    ProcessIdentity { pid, start: start_token(pid)? }
+}
+
+/// `process.ppid`: the process that started ari, or the one that took ari over after its end. None when the system
+/// does not tell.
+priv fn parent_pid() -> Option<i64> needs { Programs } fails { clikit.Fault } {
+    let pid = std.sys.Process.pid()
+    let told = proc_stat_field(pid.to_i64(), STAT_PARENT_FIELD)
+    if told.is_none() { told = output_of(Program { argv: ["ps", "-o", "ppid=", "-p", "$pid"], vars: [("LC_ALL", .Some("C"))] })? }
+    let parent: Option<i64> = try js_trimmed(told ?? "").parse_i64()
+    parent
+}
+
+/// `ownerAlive`: whether `owner` still runs.
+priv fn owner_alive(owner: ProcessIdentity) -> bool needs { Programs } fails { clikit.Fault } {
+    if !process_alive(owner.pid) { return false }
+    owner.start.is_none() || start_token(owner.pid)? == owner.start
+}
+
+/// `groupState`.
+priv fn group_state(group: GroupIdentity) -> GroupState needs { Programs } fails { clikit.Fault } {
+    if !process_alive(group.pid) { return if group_alive(group.pgid) { .Members } else { .Empty } }
+    let token = start_token(group.pid)?
+    if token.is_none() || group.start.is_none() { return .Members }
+    if token == group.start { .Ours } else { .Reused }
+}
+
+/// `stopProvenGroup`: ends `group` when its first process is the recorded one: it is told to end and has
+/// five seconds for it, then it is killed. `false` when nothing was done.
+priv fn stop_proven_group(group: GroupIdentity) -> bool needs { Programs } fails { clikit.Fault } {
+    if group.start.is_none() || !is_group(group.pgid) || group_state(group)? != .Ours { return false }
+    signal_group(group.pgid, std.os.SIGTERM)?
+    let deadline = std.sys.Clock.now() + STOP_GRACE_MS * NS_PER_MS
+    while group_alive(group.pgid) && std.sys.Clock.now() < deadline { pause(STOP_POLL_MS)? }
+    signal_group(group.pgid, std.sys.SIGKILL)?
+    while group_alive(group.pgid) { pause(STOP_POLL_MS)? }
+    true
+}
+
+priv fn proc_start_token(pid: i64) -> Option<str> needs { std.sys.Fs } {
+    proc_stat_field(pid, STAT_START_FIELD)
+}
+
+/// The field `n` of what Linux tells about the process `pid`, counted from the one after its name.
+priv fn proc_stat_field(pid: i64, n: u64) -> Option<str> needs { std.sys.Fs } {
+    let stat = read_file("/proc/$pid/stat") ?? ""
+    let end: u64 = stat.rfind(")") ?? stat.len()
+    if end + 2 > stat.len() { return .None }
+    let fields = stat[end + 2..].clone().split(" ")
+    fields.get_cloned(n)
+}
+
+priv fn ps_start_token(pid: i64, vars: Vec<(str, Option<str>)>) -> Option<str> needs { Programs } fails { clikit.Fault } {
+    let said = output_of(Program { argv: ["ps", "-o", "lstart=", "-p", "$pid"], vars: vars.clone() })?
+    let token = js_trimmed(said ?? "")
+    if token.is_empty() { .None } else { .Some(token) }
+}

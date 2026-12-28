@@ -1,0 +1,66 @@
+namespace ariadne
+
+/// Settings in Latin-1: `é` is one byte, which is no UTF-8.
+priv const LATIN_SETTINGS: [u8; 12] = ['{', '"', 'a', '"', ':', '"', 0xe9, '"', '}', '\r', '\n', ' ']
+
+/// Asserts that `f` is the refusal of the settings file `file`, whose bytes are not UTF-8.
+priv fn assert_no_utf8(f: clikit.Fault, file: str) {
+    assert f.message == "$file is not UTF-8 text"
+    assert f.hint == "Save $file as UTF-8, then run the command again"
+    assert f.tag == EXIT_TAG && f.code == 1
+}
+
+test "managed: a settings file that is not UTF-8 is refused and stays byte for byte" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-bytes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = real_path(t.path())?
+        let state = join_path(root, "state")
+        provide { std.sys.Env.Fixed(fixture_env(root, [("HOME", join_path(root, TEST_HOME))])?) } {
+            require_user_files_inside(root)?
+            for (_, agent) in HOOK_AGENTS {
+                let adapter = adapter_of(agent)
+                let user = user_hooks_file(agent)?
+                let own = join_path(root, adapter.file)
+                for path in [own.clone(), user.file.clone()] {
+                    std.sys.Fs.make_dir_all(dir_name(path))?
+                    std.sys.Fs.write(path, LATIN_SETTINGS.to_vec())?
+                }
+                for view in [disk_view(), overlay_view()] {
+                    let seen = view.clone()
+                    assert_no_utf8(refused(try remove_agent_hooks(root, adapter, state, mut seen, true)), adapter.file)
+                    assert_no_utf8(refused(try remove_managed_file(user, mut seen, true)), user.file)
+                }
+                assert_no_utf8(refused(try install_agent_hooks(root, adapter, state)), adapter.file)
+                assert_no_utf8(refused(try agent_hooks_installed(root, adapter)), adapter.file)
+                assert_no_utf8(refused(try install_managed_file(user)), user.file)
+                assert_no_utf8(refused(try managed_state(user)), user.file)
+                for path in [own, user.file.clone()] { assert std.sys.Fs.read(path)? == LATIN_SETTINGS.to_vec() }
+            }
+            assert !exists_at(state) && !exists_at(user_receipts()?)
+        }
+    }
+}
+
+test "settings: only bytes that are not UTF-8 are refused" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-utf8")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path().clone()
+        for file in [AGENTS_FILE, CONFIG_PATH, "x.json"] {
+            std.sys.Fs.make_dir_all(dir_name(join_path(root, file)))?
+            std.sys.Fs.write(join_path(root, file), LATIN_SETTINGS.to_vec())?
+        }
+        assert_no_utf8(refused(try upsert_agents_block(root)), AGENTS_FILE)
+        assert_no_utf8(refused(try initialise_config(root, .Some("strict"), .None)), CONFIG_PATH)
+        assert_no_utf8(refused(try write_settings(root, "x.json", "{}")), "x.json")
+        assert_no_utf8(refused(try write_json_object(root, "x.json", js_object([]))), "x.json")
+        for file in [AGENTS_FILE, CONFIG_PATH, "x.json"] { assert std.sys.Fs.read(join_path(root, file))? == LATIN_SETTINGS.to_vec() }
+        put(join_path(root, "y.json"), "{ \"a\": 1, \"b\": \"\u{fffd}\" }")?
+        assert write_json_object(root, "y.json", parse_js("{\"a\":2,\"b\":\"\u{fffd}\"}")?)? == .Updated
+        assert settings_text(root, "y.json")? == .Some("{ \"a\": 2, \"b\": \"\u{fffd}\" }")
+        put(join_path(root, AGENTS_FILE), "\u{feff}# Rules\r\n")?
+        assert upsert_agents_block(root)? == .Updated
+        assert settings_text(root, AGENTS_FILE)? is .Some(text) && text.starts_with("\u{feff}# Rules\r\n")
+    }
+}

@@ -1,0 +1,9 @@
+=== acts
+work pruneRunFiles ["20260128T000000000Z"]
+ok null
+work sh ["cd .git/ari/run; find turns logs workers | sort"]
+ok "turns\nturns/20260101T000000000Z.jsonl\nturns/20260102T000000000Z.jsonl\nturns/20260103T000000000Z.jsonl\nturns/20260104T000000000Z.jsonl\nturns/20260105T000000000Z.jsonl\nturns/20260106T000000000Z.jsonl\nturns/20260107T000000000Z.jsonl\nturns/20260108T000000000Z.jsonl\nturns/20260109T000000000Z.jsonl\nturns/20260110T000000000Z.jsonl\nturns/20260111T000000000Z.jsonl\nturns/20260112T000000000Z.jsonl\nturns/20260113T000000000Z.jsonl\nturns/20260114T000000000Z.jsonl\nturns/20260115T000000000Z.jsonl\nturns/20260116T000000000Z.jsonl\nturns/20260117T000000000Z.jsonl\nturns/20260118T000000000Z.jsonl\nturns/20260119T000000000Z.jsonl\n"
+work pruneRunFiles ["20260128T000000000Z"]
+ok null
+work sh ["cd .git/ari/run; find turns logs workers | sort"]
+ok "turns\nturns/20260101T000000000Z.jsonl\nturns/20260102T000000000Z.jsonl\nturns/20260103T000000000Z.jsonl\nturns/20260104T000000000Z.jsonl\nturns/20260105T000000000Z.jsonl\nturns/20260106T000000000Z.jsonl\nturns/20260107T000000000Z.jsonl\nturns/20260108T000000000Z.jsonl\nturns/20260109T000000000Z.jsonl\nturns/20260110T000000000Z.jsonl\nturns/20260111T000000000Z.jsonl\nturns/20260112T000000000Z.jsonl\nturns/20260113T000000000Z.jsonl\nturns/20260114T000000000Z.jsonl\nturns/20260115T000000000Z.jsonl\nturns/20260116T000000000Z.jsonl\nturns/20260117T000000000Z.jsonl\nturns/20260118T000000000Z.jsonl\nturns/20260119T000000000Z.jsonl\n"

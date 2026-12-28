@@ -1,0 +1,114 @@
+namespace ariadne
+
+priv const RECORDED_CONTEXT_STEPS: u64 = 90
+priv const LIVE_CONTEXT_STEPS: u64 = 900
+priv const CONTEXT_IDS: [str; 12] = ["app-rule", "app", "z", "builds-use-bun", "a-rule-with-an-identifier-that-is-long-enough-to-matter", "another-rule-with-an-identifier-that-is-longer-than-the-first-one", "r1", "r2", "r3", "r4", "r5", "r10"]
+priv const CONTEXT_TASKS: [str; 3] = ["guarded", "second", "third"]
+priv const CONTEXT_WORDS: [str; 30] = [
+    "app ", "parser ", "first line", "version ", "Builds ", "use ", "Bun", "greeting ", "it's ", "don't ", ". ", ", ", "\n", "\n\n", "```\n", "~~~\n", "   ```js\n", "    ```", "## Contract", "- ", "> ", "<!--", "`", "\u{2028}", "\r\n", "żółć ", "\u{1F600}", "\t", "docs/a.md", "1. ",
+]
+priv const CONTEXT_TIMES: [str; 6] = ["2026-01-05T10:00:00.000Z", "2026-01-04T10:00:00.000Z", "2026-01-05T10:00:00.000Z", "## Contract", "x\n- y", ""]
+priv const FAILED_GATES: [GateKind; 5] = [.Checks, .Scope, .Review, .Command, .Artifact]
+priv const CONTEXT_STATUSES: [TaskStatus; 5] = [.Active, .Active, .Done, .Ready, .Blocked]
+
+priv fn thrown_time(mut g: std.rand.Rng) -> str {
+    CONTEXT_TIMES[g.below(CONTEXT_TIMES.len)].clone()
+}
+
+priv fn thrown_context_entry(mut g: std.rand.Rng, id: str) -> KnowledgeEntry {
+    let entry = thrown_entry(mut g, id)
+    entry.scope = []
+    for _ in 0..g.below(3) { entry.scope.push(MEMORY_SCOPES[g.below(5)].clone()) }
+    entry.text = "${["App", "The parser", "Builds"][g.below(3)]} ${thrown(mut g, CONTEXT_WORDS, 9)}"
+    if g.below(4) == 0 { entry.sources = ["claude-memory:${repeated("a", 64)}"] }
+    if g.below(3) > 0 { entry.status = .Active }
+    entry
+}
+
+priv fn thrown_contract(mut g: std.rand.Rng) -> str {
+    let members: Vec<(str, std.json.Value)> = [("title", clikit.str_json("Change ${thrown(mut g, CONTEXT_WORDS, 3)}"))]
+    members.push(("scope", texts_json(["src/**", MEMORY_SCOPES[g.below(4)]])))
+    if g.below(2) == 0 { members.push(("lock", texts_json([MEMORY_SCOPES[g.below(4)]]))) }
+    if g.below(3) == 0 { members.push(("invariants", texts_json(["true ${thrown(mut g, CONTEXT_WORDS, 2)}"]))) }
+    members.push(("checks", js_object([("works", texts_object([("run", "test ${thrown(mut g, CONTEXT_WORDS, 2)}")]))])))
+    let criteria: Vec<std.json.Value> = []
+    for i in 0..g.below(4) {
+        let text = "Works ${thrown(mut g, CONTEXT_WORDS, 4)}"
+        let checks = if g.below(3) == 0 { js_list([]) } else { texts_json(["works"]) }
+        criteria.push(js_object([("id", clikit.str_json("AC-${i + 1}")), ("text", clikit.str_json(text)), ("checks", checks)]))
+    }
+    members.push(("criteria", js_list(criteria)))
+    contract_of(members, thrown(mut g, CONTEXT_WORDS, 40))
+}
+
+priv fn thrown_failure(mut g: std.rand.Rng) -> FailedAttempt {
+    let gates: Vec<GateResult> = []
+    for _ in 0..1 + g.below(3) {
+        let details: Vec<str> = []
+        for _ in 0..g.below(4) { details.push(thrown(mut g, CONTEXT_WORDS, 5)) }
+        let checks: Vec<CheckEvidence> = []
+        for _ in 0..g.below(3) { checks.push(ended_check("works ${thrown(mut g, CONTEXT_WORDS, 1)}", thrown(mut g, CONTEXT_WORDS, 25), g.below(4) == 0)) }
+        gates.push(GateResult { gate: FAILED_GATES[g.below(FAILED_GATES.len)], ok: g.below(4) == 0, summary: thrown(mut g, CONTEXT_WORDS, 5), details, checks })
+    }
+    FailedAttempt { stage: "implement ${thrown(mut g, CONTEXT_WORDS, 1)}", at: thrown_time(mut g), tree_hash: "x", gates }
+}
+
+priv fn thrown_record(mut g: std.rand.Rng, id: str) -> str {
+    let failure: Option<FailedAttempt> = if g.below(3) == 0 { .None } else { .Some(thrown_failure(mut g)) }
+    let notes: Vec<Note> = []
+    for _ in 0..g.below(5) { notes.push(Note { at: thrown_time(mut g), text: thrown(mut g, CONTEXT_WORDS, 8), promoted: g.below(2) == 0 }) }
+    let status = CONTEXT_STATUSES[g.below(CONTEXT_STATUSES.len)]
+    let question: Option<str> = if status is .Blocked { .Some("Which ${thrown(mut g, CONTEXT_WORDS, 4)}") } else { .None }
+    record_with(id) { record =>
+        let out = record.clone()
+        out.last_failure = failure.clone()
+        out.notes = notes.clone()
+        out.status = status
+        out.question = question.clone()
+        out
+    }
+}
+
+/// `count` steps that change a project and read the context of its tasks at different budgets.
+priv fn thrown_context_steps(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for id in CONTEXT_TASKS { out.append_move(context_task(id, thrown_contract(mut g), thrown_record(mut g, id))) }
+    for id in CONTEXT_IDS { out.push(told(["put", ".ari/knowledge/$id.md", serialise_entry(thrown_context_entry(mut g, id))])) }
+    for i in 0..count {
+        let id = CONTEXT_IDS[g.below(CONTEXT_IDS.len)].clone()
+        let task = CONTEXT_TASKS[g.below(CONTEXT_TASKS.len)].clone()
+        let budget = [g.below(900), 100 + g.below(400), 600 + g.below(1500)][g.below(3)]
+        out.push(match g.below(20) {
+            0 | 1 => told(["put", ".ari/knowledge/$id.md", serialise_entry(thrown_context_entry(mut g, id))]),
+            2 => told(["put", "$LOCAL_PLACE/knowledge/0123456789a${g.below(3)}.md", serialise_entry(thrown_context_entry(mut g, id))]),
+            3 => told(["put", MEMORY_FILES[g.below(MEMORY_FILES.len)].clone(), "x"]),
+            4 => told(["remove", if g.below(4) == 0 { "src" } else { ".ari/knowledge/$id.md" }]),
+            5 | 6 => told(["put", ".ari/tasks/$task.md", thrown_contract(mut g)]),
+            7 | 8 => told(["put", ".ari/tasks/$task.json", thrown_record(mut g, task)]),
+            9 => told(["put", ".git/ari/journal/$task.jsonl", "${journal_lines(task, g.below(6))}${shell_line(task, thrown_time(mut g), thrown(mut g, CONTEXT_WORDS, 6))}\n"]),
+            10 => told(["put", ".ari/config.json", "{\"context\":{\"budget\":${1 + budget},\"journalTail\":${g.below(5)}}}"]),
+            11 => told(["put", ".git/ari/active.json", "{\"since\":\"x\",\"task\":\"$task\"}"]),
+            12 => step("buildContext", [js_object([])]),
+            13 | 14 => step("contextSweep", [js_object([("commandOutput", .Bool(g.below(2) == 0)), ("id", clikit.str_json(task))]), count_json(1 + budget), count_json(60 + budget), count_json(7 + i % 13)]),
+            _ => context_step(task, 1 + budget),
+        })
+    }
+    out
+}
+
+test "context: made-up tasks and knowledge give the context that TypeScript gives" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let r = recording("context-made")?
+        let t = std.r#test.TempDir.with_prefix("ariadne-context")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let g = std.rand.seeded(21)
+        assert_same_memory(mut r, "made", dir, thrown_context_steps(mut g, RECORDED_CONTEXT_STEPS), true)?
+        if is_live(r) {
+            let rounds = live_rounds(LIVE_CONTEXT_STEPS)
+            let more = std.rand.seeded(rounds + 1)
+            assert_same_memory(mut r, "more", dir, thrown_context_steps(mut more, rounds), false)?
+        }
+        close_recording(r)?
+    }
+}

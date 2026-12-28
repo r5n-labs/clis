@@ -1,0 +1,92 @@
+namespace ariadne
+
+priv const JSON_INDENT: str = "  "
+
+/// How a document is laid out: on one line or indented by two spaces, with the keys of its objects
+/// as they stand or sorted.
+@derive(Copy)
+priv struct JsonLayout {
+    indented: bool
+    sorted: bool
+}
+
+/// `JSON.stringify(v)`.
+priv fn compact_json(v: std.json.Value) -> str {
+    json_text(v, JsonLayout { indented: false, sorted: false })
+}
+
+/// `stableStringify` of json.ts: `v` indented, the keys of every object sorted by UTF-16 code units
+/// behind the ones that look like an array index, and a line end. The hashes of records, gates and
+/// trust cover these bytes.
+priv fn stable_stringify(v: std.json.Value) -> str {
+    "${json_text(v, JsonLayout { indented: true, sorted: true })}\n"
+}
+
+/// `stableLine` of json.ts: the same on one line.
+priv fn stable_line(v: std.json.Value) -> str {
+    "${json_text(v, JsonLayout { indented: false, sorted: true })}\n"
+}
+
+priv fn json_text(v: std.json.Value, layout: JsonLayout) -> str {
+    let out = ""
+    push_json(mut out, v, layout, 0)
+    out
+}
+
+/// Appends `v` at the nesting `depth`.
+priv fn push_json(mut out: str, v: std.json.Value, layout: JsonLayout, depth: u64) {
+    match v {
+        .Null => out.push("null"),
+        .Bool(b) => out.push(if b { "true" } else { "false" }),
+        .Number(n) => out.push(json_number(n.text)),
+        .Str(s) => push_js_string(mut out, s),
+        .List { items } => {
+            if items.len() == 0 { return out.push("[]") }
+            out.push("[")
+            for i in 0..items.len() {
+                push_entry_start(mut out, layout, i, depth)
+                push_json(mut out, items[i], layout, depth + 1)
+            }
+            push_line(mut out, layout, depth)
+            out.push("]")
+        },
+        .Object { keys, values } => {
+            if keys.len() == 0 { return out.push("{}") }
+            out.push("{")
+            let order = if layout.sorted { stable_key_order(keys.view_of()) } else { js_key_order(keys.view_of()) }
+            for i in 0..order.len() {
+                push_entry_start(mut out, layout, i, depth)
+                push_js_string(mut out, keys[order[i]])
+                out.push(if layout.indented { ": " } else { ":" })
+                push_json(mut out, values[order[i]], layout, depth + 1)
+            }
+            push_line(mut out, layout, depth)
+            out.push("}")
+        },
+    }
+}
+
+/// What stands before the entry `i` of a list or an object at `depth`.
+priv fn push_entry_start(mut out: str, layout: JsonLayout, i: u64, depth: u64) {
+    if i > 0 { out.push(",") }
+    push_line(mut out, layout, depth + 1)
+}
+
+priv fn push_line(mut out: str, layout: JsonLayout, depth: u64) {
+    if !layout.indented { return }
+    out.push("\n")
+    for _ in 0..depth { out.push(JSON_INDENT) }
+}
+
+/// The places of `keys` in the order in which JavaScript lists the members of an object that is
+/// built from its sorted entries.
+priv fn stable_key_order(keys: [str]) -> Vec<u64> {
+    let sorted: Vec<u64> = []
+    for i in 0..keys.len { sorted.push(i) }
+    sorted.sort_by { a, b => utf16_cmp(keys[a], keys[b]) }
+    let names: Vec<str> = []
+    for i in sorted { names.push(keys[i].clone()) }
+    let out: Vec<u64> = []
+    for i in js_key_order(names) { out.push(sorted[i]) }
+    out
+}

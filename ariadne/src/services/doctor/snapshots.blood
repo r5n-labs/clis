@@ -1,0 +1,47 @@
+namespace ariadne
+
+priv const SNAPSHOTS_CHECK: str = "snapshots"
+
+/// A problem, and the command that repairs it.
+priv struct SnapshotFinding {
+    detail: str
+    fix: str
+}
+
+/// `checkSnapshots`: whether the snapshots of this working tree can be read, are as ari wrote them, and can get
+/// another one.
+priv fn check_snapshots(root: str) -> DoctorCheck needs { Programs } fails { clikit.Fault } {
+    let state = state_directory(root)?
+    let history = read_snapshots(state)?
+    let findings: Vec<SnapshotFinding> = []
+    for one in history.unreadable { findings.push(SnapshotFinding { detail: "${one.id} cannot be read (${one.problem})", fix: "rm ${shell_quoted(snapshot_path(state, one.id))}" }) }
+    let tasks: Vec<str> = []
+    for entry in history.entries {
+        if !tasks.contains(entry.task) { tasks.push(entry.task.clone()) }
+        let problems = integrity_problems(entry)
+        if !problems.is_empty() { findings.push(SnapshotFinding { detail: "${entry.id} is not intact (${std.text.join(problems, "; ")})", fix: "rm ${shell_quoted(snapshot_path(state, entry.id))}" }) }
+    }
+    let place = nearest_existing(snapshot_directory(state))
+    if !may_write(place)? { findings.push(SnapshotFinding { detail: "$place is not writable, so automatic snapshots can only warn", fix: "chmod u+w ${shell_quoted(place)}" }) }
+    if findings.is_empty() { return doctor_pass(SNAPSHOTS_CHECK, snapshots_text(history.entries.len(), tasks.len())) }
+    let details: Vec<str> = []
+    let fixes: Vec<str> = []
+    for finding in findings {
+        details.push(finding.detail.clone())
+        fixes.push(finding.fix.clone())
+    }
+    doctor_warn(SNAPSHOTS_CHECK, std.text.join(details, "; "), std.text.join(fixes, " && "))
+}
+
+/// `summary`.
+priv fn snapshots_text(entries: u64, tasks: u64) -> str {
+    if entries == 0 { return "no snapshots yet; the directory can be written" }
+    "$entries ${if entries == 1 { "entry" } else { "entries" }} for $tasks ${if tasks == 1 { "task" } else { "tasks" }}, all intact; the directory can be written"
+}
+
+/// `nearestExisting`: `path`, or the first directory above it that exists.
+priv fn nearest_existing(path: str) -> str needs { std.sys.Fs } {
+    let current = path.clone()
+    while !exists_at(current) && dir_name(current) != current { current = dir_name(current) }
+    current
+}

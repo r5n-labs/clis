@@ -1,0 +1,22 @@
+namespace ariadne
+
+priv fn doctor_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "doctor",
+        description: "Check the setup without changing anything: ari, configuration, trust, integrations, tasks and memory",
+        examples: ["ari doctor", "ari doctor --json"],
+        tier: ADVANCED_TIER,
+    }
+}
+
+/// `ari doctor`: looks at the setup of the user and of the repository around the working directory. It ends with 1
+/// when a check fails.
+priv fn run_doctor_command() -> clikit.Outcome needs { UserPlaces, std.sys.Stdio } fails { clikit.Fault } {
+    let cwd = clikit.Sys.cwd() catch { e => fail file_fault("getcwd", "", e) }
+    let report = run_doctor(cwd, VERSION)?
+    clikit.Outcome {
+        doc: doctor_report_json(report),
+        text: render_doctor(report.checks, report.skipped, colour_supported()),
+        code: if doctor_counts(report.checks).failed == 0 { 0 } else { 1 },
+    }
+}

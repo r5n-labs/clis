@@ -1,0 +1,99 @@
+namespace ariadne
+
+/// A permission as ari writes it, with which agents may start the approval dialog.
+priv const VALID_PERMISSION: str = "{\"v\":1,\"method\":\"touch-id\",\"publicKey\":null,\"setAt\":\"2026-01-05T10:00:00.000Z\"}\n"
+/// Homes with a file `agent-approvals.json`: what it holds, its mode and the mode of the directory `.ari`.
+priv const PERMISSION_HOMES: [(str, str, str, str); 8] = [
+    ("valid", VALID_PERMISSION, "600", "700"), ("closed-file", VALID_PERMISSION, "000", "700"), ("closed-directory", VALID_PERMISSION, "600", "000"), ("listed-only", VALID_PERMISSION, "600", "400"),
+    ("cut", "{\"v\":1,\"method\":\"touch-id\"", "600", "700"), ("empty", "", "600", "700"), ("later", "{\"v\":2,\"method\":\"touch-id\",\"publicKey\":null,\"setAt\":\"2026-01-05T10:00:00.000Z\"}", "600", "700"), ("without-method", "{\"v\":1,\"publicKey\":null,\"setAt\":\"2026-01-05T10:00:00.000Z\"}", "600", "700"),
+]
+/// Homes in which that name is a directory or a link: to the files of the first two homes, to nothing and
+/// to itself.
+priv const LINKED_PERMISSIONS: str = "mkdir -p none/.ari directory/.ari/agent-approvals.json borrowed/.ari borrowed-closed/.ari nowhere/.ari loop/.ari plain; ln -s ../../valid/.ari/agent-approvals.json borrowed/.ari/agent-approvals.json; ln -s ../../closed-file/.ari/agent-approvals.json borrowed-closed/.ari/agent-approvals.json; ln -s gone nowhere/.ari/agent-approvals.json; ln -s agent-approvals.json loop/.ari/agent-approvals.json"
+priv const LINKED_HOMES: [str; 7] = ["none", "directory", "borrowed", "borrowed-closed", "nowhere", "loop", "gone"]
+/// Lines that ask for the permission, to start the dialog or for the reason against it, and lines that do
+/// not.
+priv const PERMISSION_LINES: [str; 12] = [
+    "ari approve", "ari approve --json", "ari approve --accept 7K2M9QXA", "ari approve --accept 7K2M9QX", "ari approve; ls", "ls && ari approve", "bash -c 'ari approve'", "echo 'ari approve'", "HOME=<dir>/valid ari approve", "ari approve >x", "ls", "ari memory --restore 1",
+]
+
+/// A machine that starts no program, so nothing says where the account of the user has its home: the right
+/// to start one is the only part of the service that `..` does not pass on.
+priv layer NoPrograms: std.sys.Process needs { std.sys.Process } {
+    ..
+}
+
+/// Lets the owner read the homes below `deep` again, so that the fixture can be removed.
+priv fn open_homes(deep: str) needs { Programs } {
+    for (home, _, _, _) in PERMISSION_HOMES {
+        let _ = try close_place("$deep/$home/.ari", "700")
+        let _ = try close_place("$deep/$home/.ari/agent-approvals.json", "600")
+    }
+}
+
+test "policy: the permission of a person lets agents start the dialog, and only one that ari can read" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy-permission")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let deep = "$dir$PLACES_LEVELS"
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+            build_fixture(deep, LINKED_PERMISSIONS)?
+            build_fixture("$deep/work", policy_repository(POLICY_TASK, "active", "[\"src/**\"]", "basic", ""))?
+            for (home, text, _, _) in PERMISSION_HOMES { put("$deep/$home/.ari/agent-approvals.json", text)? }
+        }
+        defer open_homes(deep)
+        for (home, _, file, directory) in PERMISSION_HOMES {
+            close_place("$deep/$home/.ari/agent-approvals.json", file)?
+            close_place("$deep/$home/.ari", directory)?
+        }
+        if (try read_bytes("$deep/closed-file/.ari/agent-approvals.json")).is_ok() { return }
+        let homes: Vec<str> = PERMISSION_HOMES.to_vec().map({ own => own.0.clone() })
+        homes.append_cloned(LINKED_HOMES.to_vec())
+        let groups = case_groups(homes, ["work", "plain"], PERMISSION_LINES, [])
+        for g in case_groups(["valid", "borrowed", "none"], ["work", "plain"], PERMISSION_LINES, []) { groups.push(PolicyGroup { home: g.home.clone(), questions: g.questions.clone(), run: true }) }
+        assert_same_cases("policy-permission", dir, groups)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "policy: the permission does not count when the system refuses to read it, whatever its reason" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy-refused")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            require_own_home(dir)?
+            put("$dir/.gitconfig", FIXTURE_CONFIG)?
+            put("$dir/.ari/agent-approvals.json", VALID_PERMISSION)?
+            build_fixture("$dir/work", policy_repository(POLICY_TASK, "active", "[\"src/**\"]", "basic", ""))?
+            let asked = "ari approve --accept 7K2M9QXA"
+            let finder = ProjectFinder {}
+            assert shell_decision(mut finder, asked, "$dir/work")? is .Allow
+            for code in [std.os.EPERM, std.os.EACCES] {
+                provide { RefusingFiles("$dir/.ari/agent-approvals.json", code) } {
+                    let again = ProjectFinder {}
+                    assert shell_decision(mut again, asked, "$dir/work")? is .Deny { .. }
+                    assert read_agent_permission()? is .Invalid(_)
+                }
+            }
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "policy: the permission is refused with a failure when ari cannot tell the home directory" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-policy-homeless")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("HOME", "")])?), NoPrograms } {
+            assert account_home()?.is_none()
+            let finder = ProjectFinder {}
+            for line in ["ari approve", "ari approve --json", "ari approve --accept 7K2M9QXA", "ari approve --accept bad", "ls; ari approve", "bash -c 'ari approve'"] {
+                assert_same(line, "Ari cannot tell the home directory of this user", refused(try shell_decision(mut finder, line, dir)).message)
+            }
+            for line in ["ls", "cat x | grep y", "echo approve"] { assert shell_decision(mut finder, line, dir)? is .Allow }
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}

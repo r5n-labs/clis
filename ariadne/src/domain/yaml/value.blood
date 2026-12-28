@@ -1,0 +1,272 @@
+namespace ariadne
+
+priv const MAX_YAML_DEPTH: u64 = 128
+/// The nodes that a text may hold, each alias counted with all that it stands for.
+priv const MAX_YAML_NODES: u64 = 100_000
+/// The brackets that may stand too far to the left in one text.
+priv const MAX_LOOSE_MARKS: u64 = 1_000
+priv const LOOSE_FLOW_LINE: str = "flow continuation line not indented enough"
+priv const CORE_TAG: str = "tag:yaml.org,2002:"
+priv const MERGE_KEY: str = "<<"
+
+/// A YAML text while its values are read, and the nodes that it may still hold.
+priv struct YamlReader {
+    doc: yaml.Doc
+    left: u64
+    /// Whether a line of the text starts with a tab.
+    has_tabs: bool
+}
+
+/// The members of a mapping in the order in which they came, with the places of their names.
+priv struct YamlMembers {
+    pairs: Vec<(str, std.json.Value)>
+    places: Map<str, u64>
+}
+
+/// What `Bun.YAML.parse(text)` gives, in JavaScript's shape: the document, a list of them when there
+/// are several, and null when there is none.
+priv fn yaml_value(text: str) -> std.json.Value fails { ValidationError } {
+    if text.contains("\n\u{FEFF}") { fail invalid("a line that starts with a byte order mark") }
+    if starts_with_end(text) { fail invalid("a \"...\" line before the first document") }
+    let doc = parsed_yaml(text)?
+    if has_unclear_end(doc, text) { fail invalid("blanks in the last line behind an empty block scalar") }
+    let count = doc.doc_count()
+    let r = YamlReader { doc: move doc, left: MAX_YAML_NODES, has_tabs: "\n$text".contains("\n\t") }
+    if count == 1 { return yaml_document(mut r, 0)? }
+    let out: Vec<std.json.Value> = []
+    for i in 0..count { out.push(yaml_document(mut r, i)?) }
+    if out.is_empty() { .Null } else { js_list(move out) }
+}
+
+/// The nodes of `text`. Bun ends the last line of a block scalar also where the text ends, so a line
+/// break is added there, and it lets a bracket or a comma of a flow collection stand anywhere in its line,
+/// where the package wants it further to the right than the mapping around it.
+priv fn parsed_yaml(text: str) -> yaml.Doc fails { ValidationError } {
+    let own = if run_end(text, last_line(text), ' ') == text.len() { text.clone() } else { "$text\n" }
+    let options = yaml.Options.default()
+    options.max_depth = MAX_YAML_DEPTH
+    options.max_nodes = MAX_YAML_NODES
+    options.validate_aliases = true
+    for _ in 0..MAX_LOOSE_MARKS {
+        let at: u64 = 0
+        try {
+            return yaml.parse_all_with(own, options)?
+        } catch {
+            yaml.Error { kind, line, col, offset, msg } => {
+                let loose = kind == .InvalidIndent && msg == LOOSE_FLOW_LINE && is_loose_mark(own, offset)
+                if !loose { fail invalid("$msg at line $line, column $col") }
+                at = offset
+            },
+        }
+        own = "${own[..at]} ${own[at..]}"
+    }
+    fail invalid("too many lines start with a bracket or a comma left of the mapping around them")
+}
+
+/// Where the last line of `text` starts.
+priv fn last_line(text: str) -> u64 {
+    let at = text.len()
+    while at > 0 && text.byte(at - 1) != '\n' { at -= 1 }
+    at
+}
+
+/// Whether `text` ends in an empty block scalar that keeps its line breaks and names its indentation, with
+/// blanks in the last line: Bun counts one more line break then.
+priv fn has_unclear_end(doc: yaml.Doc, text: str) -> bool {
+    if doc.node_count() == 0 || last_line(text) == text.len() { return false }
+    let last = yaml.NodeId { idx: (doc.node_count() - 1).to_u32() }
+    if !is_block_scalar(doc, last) || !js_trimmed(doc.as_str(last) ?? "").is_empty() { return false }
+    let header = js_trimmed_end(text)
+    let line = header[last_line(header)..].clone()
+    line.contains("+") && std.bytes.of_str(line).any({ b => is_digit(b) })
+}
+
+/// Whether the first line of `text` that is not blank or a comment ends a document, which Bun counts
+/// as one more document.
+priv fn starts_with_end(text: str) -> bool {
+    for line in text.split("\n") { if !is_blank_yaml(js_trimmed(line)) { return line.starts_with("...") && starts_document(line) } }
+    false
+}
+
+/// Whether a bracket stands at `at` or a comma, which Bun wants behind a scalar that is not empty.
+priv fn is_loose_mark(text: str, at: u64) -> bool {
+    if at >= text.len() { return false }
+    let b = text.byte(at)
+    if b == ']' || b == '}' { return true }
+    let before = js_trimmed_end(text[..at])
+    b == ',' && !before.ends_with(":") && !before.ends_with("]") && !before.ends_with("}") && !before[last_line(before)..].contains(" #")
+}
+
+priv fn yaml_document(mut r: YamlReader, i: u64) -> std.json.Value fails { ValidationError } {
+    let .Some(root) = r.doc.doc_root(i) else { return .Null }
+    if r.has_tabs && is_block_scalar(r.doc, root) { fail invalid("a line that starts with a tab in a text without indentation") }
+    yaml_node(mut r, root)?
+}
+
+priv fn is_block_scalar(doc: yaml.Doc, id: yaml.NodeId) -> bool {
+    let style = doc.scalar_style(id)
+    style == .Literal || style == .Folded
+}
+
+/// The value of the node `id`.
+priv fn yaml_node(mut r: YamlReader, id: yaml.NodeId) -> std.json.Value fails { ValidationError } {
+    if r.left == 0 { fail invalid("more than $MAX_YAML_NODES values") }
+    r.left -= 1
+    match r.doc.kind(id) {
+        .Scalar | .Doc => yaml_scalar(r.doc, id)?,
+        .Alias => {
+            let .Some(target) = r.doc.resolve(id) else { fail invalid("an alias without its anchor") }
+            if target.idx < id.idx && id.idx < r.doc.subtree_end(target) { fail invalid("an alias inside the value that it stands for") }
+            yaml_node(mut r, target)?
+        },
+        .Seq => {
+            let items: Vec<std.json.Value> = []
+            let next = r.doc.first_child(id)
+            while next is .Some(item) {
+                items.push(yaml_node(mut r, item)?)
+                next = r.doc.next_child(id, item)
+            }
+            js_list(move items)
+        },
+        .Map => yaml_mapping(mut r, id)?,
+    }
+}
+
+/// The object of the mapping `id`. A later key takes the place of an equal one. The members that `<<`
+/// brings in are those that are not there yet, from the last to the first, as Bun adds them.
+priv fn yaml_mapping(mut r: YamlReader, id: yaml.NodeId) -> std.json.Value fails { ValidationError } {
+    let members = YamlMembers { pairs: [], places: Map.new() }
+    let next = r.doc.first_child(id)
+    if next is .Some(first) && shares_tag(r.doc, id, first) { fail invalid("a tag in front of a mapping whose first key is not a plain word") }
+    while next is .Some(key_id) {
+        let .Some(value_id) = r.doc.next_child(id, key_id) else { break }
+        next = r.doc.next_child(id, value_id)
+        let key = key_text(yaml_node(mut r, key_id)?)
+        let value = yaml_node(mut r, value_id)?
+        if key != MERGE_KEY {
+            put_member(mut members, key, move value, true)
+            continue
+        }
+        match move value {
+            .Object { keys, values } => merge_members(mut members, keys.view_of(), values.view_of()),
+            .List { items } => { for item in items.view_of() { if item is .Object { keys, values } { merge_members(mut members, keys.view_of(), values.view_of()) } } },
+            scalar => put_member(mut members, key, move scalar, true),
+        }
+    }
+    js_object(std.mem.take(mut members.pairs))
+}
+
+/// Whether the tag of the mapping `id` changes its key `first`: Bun gives the tag of a mapping in lines
+/// to its first key as well.
+priv fn shares_tag(doc: yaml.Doc, id: yaml.NodeId, first: yaml.NodeId) -> bool {
+    if doc.tag(id).is_none() || doc.is_flow(id) || doc.kind(first) != .Scalar { return false }
+    doc.scalar_style(first) == .Plain && !(plain_scalar(doc.as_str(first) ?? "") is .Str(_))
+}
+
+priv fn merge_members(mut members: YamlMembers, keys: [str], values: [std.json.Value]) {
+    for back in 1..=keys.len { put_member(mut members, keys[keys.len - back], copied(values[keys.len - back]), false) }
+}
+
+/// Adds a member; one with the same name stays unless `replaces`.
+priv fn put_member(mut members: YamlMembers, name: str, move value: std.json.Value, replaces: bool) {
+    match members.places.lookup(name) {
+        .Some(at) => { if replaces { members.pairs[at].1 = move value } },
+        .None => {
+            members.places.insert(name.clone(), members.pairs.len())
+            members.pairs.push((name.clone(), move value))
+        },
+    }
+}
+
+/// `String(v)` for the key `v` of a mapping.
+priv fn key_text(v: std.json.Value) -> str {
+    match v {
+        .Str(text) => text.clone(),
+        .Number(n) => n.text.clone(),
+        .Bool(b) => if b { "true" } else { "false" },
+        .Null => "null",
+        .Object { .. } => "[object Object]",
+        .List { items } => {
+            let parts: Vec<str> = []
+            for item in items.view_of() { parts.push(if item.is_null() { "" } else { key_text(item) }) }
+            std.text.join(parts, ",")
+        },
+    }
+}
+
+/// The value of the scalar `id`. A tag keeps a plain text from being a number, true or null, unless it
+/// is the tag of just that. Bun reads a lone `!` in lines and not in brackets, so it is refused.
+priv fn yaml_scalar(doc: yaml.Doc, id: yaml.NodeId) -> std.json.Value fails { ValidationError } {
+    let text = doc.as_str(id) ?? ""
+    if doc.scalar_style(id) != .Plain { return clikit.str_json(text) }
+    let value = plain_scalar(text)
+    let .Some(tag) = doc.tag(id) else { return value }
+    let name = std.text.from_utf8_slice(tag) ?? ""
+    if text.is_empty() && name == "!" { fail invalid("a \"!\" without a value") }
+    if text.is_empty() { return if name == "${CORE_TAG}str" { clikit.str_json("") } else { .Null } }
+    let own = match value {
+        .Number(_) => name == "${CORE_TAG}int" || name == "${CORE_TAG}float",
+        .Bool(_) => name == "${CORE_TAG}bool",
+        .Null => name == "${CORE_TAG}null",
+        _ => true,
+    }
+    if own { value } else { clikit.str_json(text) }
+}
+
+/// The value of a scalar without quotes, by the core schema of YAML 1.2.
+priv fn plain_scalar(text: str) -> std.json.Value {
+    match text {
+        "" | "~" | "null" | "Null" | "NULL" => .Null,
+        "true" | "True" | "TRUE" => .Bool(true),
+        "false" | "False" | "FALSE" => .Bool(false),
+        ".nan" | ".NaN" | ".NAN" => number_json(std.f64.NAN),
+        _ => match yaml_number(text) {
+            .Some(x) => number_json(x),
+            .None => clikit.str_json(text),
+        },
+    }
+}
+
+/// The number that `text` writes: decimal, `0x` or `0o` with an optional sign, or an infinity.
+priv fn yaml_number(text: str) -> Option<f64> {
+    let signed = text.starts_with("-") || text.starts_with("+")
+    let .Some(size) = yaml_size(if signed { text[1..] } else { text[..] }) else { return .None }
+    .Some(if text.starts_with("-") { -size } else { size })
+}
+
+priv fn yaml_size(digits: str) -> Option<f64> {
+    if digits == ".inf" || digits == ".Inf" || digits == ".INF" { return .Some(std.f64.INFINITY) }
+    if digits.starts_with("0x") { return radix_number(digits[2..], 16) }
+    if digits.starts_with("0o") { return radix_number(digits[2..], 8) }
+    if is_yaml_decimal(digits) { .Some(js_number_value(digits)) } else { .None }
+}
+
+/// The integer of `digits` in `radix`, none when a digit is wrong, there is none, or 64 bits are too few.
+priv fn radix_number(digits: str, radix: u64) -> Option<f64> {
+    if digits.is_empty() { return .None }
+    let n: u64 = 0
+    for i in 0..digits.len() {
+        let b = lower_byte(digits.byte(i))
+        let digit = if is_digit(b) { (b - '0').to_u64() } else if b >= 'a' && b <= 'f' { (b - 'a').to_u64() + 10 } else { radix }
+        if digit >= radix || n > (std.u64.MAX - digit) / radix { return .None }
+        n = n * radix + digit
+    }
+    .Some(n.to_f64())
+}
+
+/// `[0-9]*` and `.` with `[0-9]*` with at least one digit, then an exponent.
+priv fn is_yaml_decimal(text: str) -> bool {
+    let whole = digits_end(text, 0)
+    let end = if whole < text.len() && text.byte(whole) == '.' { digits_end(text, whole + 1) } else { whole }
+    if end == 0 || (end == 1 && whole == 0) { return false }
+    if end == text.len() { return true }
+    if lower_byte(text.byte(end)) != 'e' { return false }
+    let from = if end + 1 < text.len() && (text.byte(end + 1) == '-' || text.byte(end + 1) == '+') { end + 2 } else { end + 1 }
+    from < text.len() && digits_end(text, from) == text.len()
+}
+
+priv fn digits_end(text: str, start: u64) -> u64 {
+    let at = start
+    while at < text.len() && is_digit(text.byte(at)) { at += 1 }
+    at
+}

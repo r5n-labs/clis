@@ -1,0 +1,752 @@
+namespace ariadne
+
+priv const DOCS_SCOPE: str = "docs/**"
+priv const LOCKED_BY_WORLD: str = "config/prod.json"
+priv const GATED_PACK: str = "name: gated\ndescription: Build, then ship\nstages:\n  - name: build\n    instruction: Build the change.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: artifact, path: \".ari/designs/{id}.md\" }\n      - { kind: scope }\n  - name: ship\n    instruction: Ship the change.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: scope }\n"
+priv const RULES_OF_WORLD: str = "{\"requireTask\":true,\"decisions\":{\"signing\":\"required\"}}\n"
+
+/// The stories of `tell_history`, each a repository of its own.
+priv const HISTORY_STORIES: [str; 78] = [
+    "finished", "forged after the push", "erased", "erased and made again", "erased and restored", "without ari", "deleted by a merge", "renamed",
+    "reopened", "reopened in the working tree", "deleted in the working tree", "claimed as new", "kept active by a merge", "rebased", "merged main",
+    "older base", "made-up base", "accepted base", "accepted base outside the range", "accepted then changed", "accepted after the finish", "scope accepted after the finish",
+    "forged after an accepted finish", "signature dropped", "contract of an earlier stage", "contract that git never held", "contract changed", "contract of a draft",
+    "rules", "rules on one side", "signers", "pack changed", "pack broken", "settings broken at the start", "notes only", "squash that is pushed", "merged work of others", "own task merged",
+    "two done sides", "octopus", "broken versions", "hashes dropped", "start rewritten", "times that are none", "blocked",
+    "gates changed after the finish", "locks changed after the finish", "finish without a contract", "finish without its contract", "finish with another base", "blocked after the finish",
+    "finish without a contract in one commit", "finish without its contract in one commit",
+    "rules broken at the base", "rules broken before the push", "no common history", "joined histories", "every task gone",
+    "rules that are no JSON", "references that are none", "shallow",
+    "never had a base", "accepted with the finish", "base moved after the finish", "older base accepted", "accepted after the finish and changed", "crossed merges", "accepted with other gates", "contract committed before a person accepted it",
+    "signature added after an accepted finish", "started in the working tree with another contract", "contract forged after an accepted finish",
+    "accepted after somebody rewrote the finish", "accepted after another event behind the finish", "accepted after two finishes",
+    "signature replaced after the finish", "deleted before it finished", "erased long ago and dropped again",
+]
+
+priv fn base_looks(names: [str]) -> Vec<VerifyMode> {
+    let out: Vec<VerifyMode> = []
+    for name in names { out.push(.Base(name.clone())) }
+    out.push(.All)
+    out.push(.Local)
+    out
+}
+
+/// The task `one`, started on `main` and finished in the commit that this gives.
+priv fn finished_one(mut w: World, own: WorldContract) -> str needs { Programs } fails { clikit.Fault } {
+    plan_in(mut w, "one", own)?
+    start_in(mut w, "one")?
+    finish_in(mut w, "one")?
+    write_in(mut w, "src/done.txt", "done\n")
+    commit_world(mut w, "finish one", [])?
+}
+
+/// The files of `w` with those of `other` that it has not or has as in `before`.
+priv fn merge_files(mut w: World, before: WorldTip, other: WorldTip) {
+    let paths: Vec<str> = other.files.keys_view().to_vec()
+    paths.append_move(before.files.keys_view().to_vec())
+    for path in unique_sorted(paths) {
+        let (old, theirs) = (before.files.lookup(path), other.files.lookup(path))
+        if old == theirs || w.files.lookup(path) != old { continue }
+        if theirs is .Some(text) { write_in(mut w, path, text) } else { let _gone = w.files.remove(path) }
+    }
+}
+
+/// Makes the history `name` in `w`, puts its last branch into the working tree and gives the ways to look
+/// at it. The commits it names are tags.
+priv fn tell_history(mut w: World, name: str) -> Vec<VerifyMode> needs { Store } fails { clikit.Fault, std.sys.IoError } {
+    let seed = world_tip(w, "main")?
+    let looks = base_looks([seed.commit.clone()])
+    match name {
+        "finished" => looks.push(.Base(finished_one(mut w, WorldContract {})?)),
+        "forged after the push" => {
+            looks.push(.Base(finished_one(mut w, WorldContract {})?))
+            push_world(w, "main")?
+            let record = world_record(w, "one")?
+            write_in(mut w, ".ari/tasks/one.md", world_contract_text(WorldContract { run: "true", scope: ["**"] }))
+            record.contract_hash = .Some(hash_contract(world_file(w, ".ari/tasks/one.md")?))
+            record.evidence[0].at = "2026-12-01T00:00:00.000Z"
+            keep_record(mut w, record)?
+            save_world(mut w, "forge", [])?
+        },
+        "erased" => {
+            looks.push(.Base(finished_one(mut w, WorldContract { lock: [LOCKED_BY_WORLD] })?))
+            drop_in(mut w, "one")?
+            write_in(mut w, LOCKED_BY_WORLD, "{\"tampered\":true}\n")
+            save_world(mut w, "erase", [])?
+        },
+        "erased and made again" => {
+            looks.push(.Base(finished_one(mut w, WorldContract {})?))
+            drop_in(mut w, "one")?
+            save_world(mut w, "erase", [])?
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            save_world(mut w, "start again", [])?
+        },
+        "erased and restored" => {
+            looks.push(.Base(finished_one(mut w, WorldContract {})?))
+            let kept = w.files.clone()
+            drop_in(mut w, "one")?
+            looks.push(.Base(commit_world(mut w, "erase", [])?))
+            w.files = kept
+            save_world(mut w, "restore", [])?
+        },
+        "without ari" => {
+            looks.push(.Base(finished_one(mut w, WorldContract {})?))
+            for path in w.files.keys_view().to_vec() { if path.starts_with(".ari/") { let _gone = w.files.remove(path) } }
+            save_world(mut w, "remove ari", [])?
+        },
+        "deleted by a merge" => {
+            finished_one(mut w, WorldContract {})?
+            switch_world(mut w, "side", .Some(seed.clone()))?
+            write_in(mut w, "other/side.txt", "side\n")
+            let side = commit_world(mut w, "side work", [])?
+            switch_world(mut w, "main", .None)?
+            write_in(mut w, "other/side.txt", "side\n")
+            drop_in(mut w, "one")?
+            save_world(mut w, "merge side", [side])?
+        },
+        "renamed" => {
+            finished_one(mut w, WorldContract {})?
+            let (contract, record) = (world_file(w, ".ari/tasks/one.md")?, world_file(w, ".ari/tasks/one.json")?)
+            drop_in(mut w, "one")?
+            write_in(mut w, ".ari/tasks/renamed-task.md", contract)
+            write_in(mut w, ".ari/tasks/renamed-task.json", record)
+            save_world(mut w, "rename", [])?
+        },
+        "reopened" => {
+            looks.push(.Base(finished_one(mut w, WorldContract {})?))
+            let record = world_record(w, "one")?
+            record.status = .Active
+            keep_record(mut w, record)?
+            save_world(mut w, "reopen", [])?
+        },
+        "accepted with other gates" => {
+            plan_in(mut w, "one", WorldContract { pack: "sdlc" })?
+            start_in(mut w, "one")?
+            looks.push(.Base(commit_world(mut w, "start one", [])?))
+            write_in(mut w, CONFIG_PATH, "{\"review\":{\"command\":\"sh tools/review.sh\"}}\n")
+            save_world(mut w, "review by a command", [])?
+            accept_in(mut w, "one", WorldContract { pack: "sdlc", more: [("more", "test -f src/app.txt")] }, .None)?
+            looks.push(.Base(commit_world(mut w, "accept the gates", [])?))
+            finish_in(mut w, "one")?
+            write_in(mut w, "src/done.txt", "done\n")
+            save_world(mut w, "finish one", [])?
+        },
+        "contract committed before a person accepted it" => {
+            let wider = WorldContract { more: [("more", "test -f src/app.txt")] }
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            write_in(mut w, contract_file("one")?, world_contract_text(wider))
+            looks.push(.Base(commit_world(mut w, "start one with another contract", [])?))
+            accept_in(mut w, "one", wider, .None)?
+            save_world(mut w, "accept it", [])?
+            finish_in(mut w, "one")?
+            write_in(mut w, "src/done.txt", "done\n")
+            save_world(mut w, "finish one", [])?
+        },
+        "signature added after an accepted finish" => {
+            accepted_finish(mut w, name)?
+            looks.push(.Base(world_tip(w, "main")?.commit))
+            let entry = SignatureEntry { kind: .Contract, at: "2026-01-05T10:00:00.000Z", signer: "SHA256:own", payload: "", signature: "" }
+            keep_record(mut w, with_signature(world_record(w, "one")?, entry))?
+            save_world(mut w, "sign it later", [])?
+        },
+        "started in the working tree with another contract" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            write_in(mut w, contract_file("one")?, world_contract_text(WorldContract { run: "true" }))
+        },
+        "contract forged after an accepted finish" => {
+            accepted_finish(mut w, name)?
+            looks.push(.Base(world_tip(w, "main")?.commit))
+            let text = world_contract_text(WorldContract { run: "true", scope: ["**"] })
+            write_in(mut w, contract_file("one")?, text)
+            let record = world_record(w, "one")?
+            record.contract_hash = .Some(hash_contract(text))
+            keep_record(mut w, record)?
+            save_world(mut w, "forge the contract", [])?
+        },
+        "accepted after another event behind the finish" | "accepted after two finishes" => {
+            finished_one(mut w, WorldContract {})?
+            let record = world_record(w, "one")?
+            let event = HistoryEvent { at: world_time(mut w), type_: .Approved, stage: .Some("implement"), by: .Some("Ari Tester"), detail: .None }
+            if name == "accepted after two finishes" { event.type_ = .Done }
+            record.history.push(event)
+            keep_record(mut w, record)?
+            looks.push(.Base(commit_world(mut w, "one more event", [])?))
+            accept_in(mut w, "one", WorldContract { run: "true" }, .None)?
+            save_world(mut w, "accept a change", [])?
+        },
+        "signature replaced after the finish" => {
+            finished_one(mut w, WorldContract {})?
+            for signer in ["SHA256:first", "SHA256:second"] {
+                let record = world_record(w, "one")?
+                record.signatures = .None
+                keep_record(mut w, with_signature(record, SignatureEntry { kind: .Contract, at: "2026-01-05T10:00:00.000Z", signer: signer.clone(), payload: "", signature: "" }))?
+                looks.push(.Base(commit_world(mut w, "sign it as $signer", [])?))
+                accept_in(mut w, "one", WorldContract { run: "echo $signer" }, .None)?
+            }
+            save_world(mut w, "accept a change", [])?
+        },
+        "deleted before it finished" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            looks.push(.Base(commit_world(mut w, "start one", [])?))
+            push_world(w, "main")?
+            drop_in(mut w, "one")?
+            save_world(mut w, "drop it", [])?
+        },
+        "erased long ago and dropped again" => {
+            finished_one(mut w, WorldContract {})?
+            drop_in(mut w, "one")?
+            looks.push(.Base(commit_world(mut w, "erase", [])?))
+            push_world(w, "main")?
+            plan_in(mut w, "one", WorldContract {})?
+            save_world(mut w, "plan it again", [])?
+            drop_in(mut w, "one")?
+            save_world(mut w, "drop it again", [])?
+        },
+        "accepted after somebody rewrote the finish" => {
+            looks.push(.Base(finished_one(mut w, WorldContract {})?))
+            let record = world_record(w, "one")?
+            record.history[0].at = "2026-01-04T00:00:00.000Z"
+            keep_record(mut w, record)?
+            accept_in(mut w, "one", WorldContract { run: "true" }, .None)?
+            looks.push(.Base(commit_world(mut w, "accept a change", [])?))
+            accept_in(mut w, "one", WorldContract { run: "test -d src" }, .None)?
+            save_world(mut w, "accept another one", [])?
+        },
+        "reopened in the working tree" => {
+            finished_one(mut w, WorldContract {})?
+            push_world(w, "main")?
+            let record = world_record(w, "one")?
+            record.status = .Active
+            keep_record(mut w, record)?
+        },
+        "deleted in the working tree" => {
+            finished_one(mut w, WorldContract {})?
+            plan_in(mut w, "two", WorldContract {})?
+            save_world(mut w, "plan two", [])?
+            drop_in(mut w, "one")?
+        },
+        "claimed as new" => {
+            looks.push(.Base(finished_one(mut w, WorldContract {})?))
+            let record = world_record(w, "one")?
+            record.history[0].at = "2026-11-30T00:00:00.000Z"
+            keep_record(mut w, record)?
+            save_world(mut w, "claim", [])?
+        },
+        "kept active by a merge" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            let started = world_tip(w, "main")?
+            switch_world(mut w, "side", .Some(started))?
+            finish_in(mut w, "one")?
+            let side = commit_world(mut w, "finish one", [])?
+            switch_world(mut w, "main", .None)?
+            note_in(mut w, "one", "Noted on main")?
+            save_world(mut w, "note", [])?
+            save_world(mut w, "merge side", [side])?
+        },
+        "rebased" => {
+            switch_world(mut w, "feature", .Some(seed.clone()))?
+            write_in(mut w, "src/first.txt", "first\n")
+            save_world(mut w, "earlier work", [])?
+            plan_in(mut w, "one", WorldContract { lock: [LOCKED_BY_WORLD] })?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            let task = [world_file(w, ".ari/tasks/one.md")?, world_file(w, ".ari/tasks/one.json")?]
+            switch_world(mut w, "main", .None)?
+            write_in(mut w, "docs/upstream.md", "upstream\n")
+            save_world(mut w, "upstream work", [])?
+            let upstream = world_tip(w, "main")?
+            switch_world(mut w, "feature", .Some(upstream))?
+            write_in(mut w, "src/first.txt", "first\n")
+            save_world(mut w, "earlier work", [])?
+            write_in(mut w, ".ari/tasks/one.md", task[0].clone())
+            write_in(mut w, ".ari/tasks/one.json", task[1].clone())
+            save_world(mut w, "start one", [])?
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+            looks.push(.Base("main"))
+        },
+        "merged main" => {
+            switch_world(mut w, "feature", .Some(seed.clone()))?
+            finished_one(mut w, WorldContract {})?
+            switch_world(mut w, "main", .None)?
+            write_in(mut w, "docs/upstream.md", "upstream\n")
+            let upstream = commit_world(mut w, "upstream work", [])?
+            switch_world(mut w, "feature", .None)?
+            plan_in(mut w, "two", WorldContract { scope: [DOCS_SCOPE], lock: ["src/**"] })?
+            start_in(mut w, "two")?
+            save_world(mut w, "start two", [])?
+            write_in(mut w, "docs/upstream.md", "upstream\n")
+            save_world(mut w, "merge main", [upstream])?
+            finish_in(mut w, "two")?
+            save_world(mut w, "finish two", [])?
+            looks.push(.Base("main"))
+        },
+        "older base" => {
+            write_in(mut w, "src/more.txt", "more\n")
+            looks.push(.Base(commit_world(mut w, "more", [])?))
+            write_in(mut w, "src/more.txt", "even more\n")
+            save_world(mut w, "even more", [])?
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.base = .Some(seed.commit.clone())
+            keep_record(mut w, record)?
+            save_world(mut w, "start one", [])?
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+        },
+        "made-up base" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.base = .Some(repeated("a", 40))
+            keep_record(mut w, record)?
+            save_world(mut w, "start one", [])?
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+        },
+        "accepted base" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            write_in(mut w, "docs/other.md", "other\n")
+            let other = commit_world(mut w, "other work", [])?
+            accept_in(mut w, "one", WorldContract { run: "true" }, .Some(other.clone()))?
+            save_world(mut w, "move the base", [])?
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+            looks.push(.Base(other))
+        },
+        "never had a base" | "accepted with the finish" | "base moved after the finish" | "older base accepted" | "accepted after the finish and changed" => accepted_base(mut w, name, mut looks)?,
+        "crossed merges" => {
+            switch_world(mut w, "feature", .Some(seed.clone()))?
+            write_in(mut w, "src/feature.txt", "feature\n")
+            let ours = commit_world(mut w, "work on the feature", [])?
+            let feature = world_tip(w, "feature")?
+            switch_world(mut w, "main", .None)?
+            write_in(mut w, "docs/upstream.md", "upstream\n")
+            let theirs = commit_world(mut w, "upstream work", [])?
+            let main = world_tip(w, "main")?
+            merge_files(mut w, seed, feature)
+            save_world(mut w, "merge the feature", [ours.clone()])?
+            switch_world(mut w, "feature", .None)?
+            merge_files(mut w, seed, main)
+            save_world(mut w, "merge main", [theirs.clone()])?
+            for (id, base) in [("one", ours), ("two", theirs), ("three", seed.commit.clone())] {
+                plan_in(mut w, id, WorldContract {})?
+                start_in(mut w, id)?
+                let record = world_record(w, id)?
+                record.base = .Some(base.clone())
+                keep_record(mut w, record)?
+            }
+            save_world(mut w, "start three", [])?
+            for id in ["one", "two", "three"] { finish_in(mut w, id)? }
+            save_world(mut w, "finish three", [])?
+            looks.push(.Base("main"))
+        },
+        "accepted base outside the range" => {
+            switch_world(mut w, "other", .Some(seed.clone()))?
+            write_in(mut w, "docs/other.md", "other\n")
+            let other = commit_world(mut w, "other work", [])?
+            switch_world(mut w, "main", .None)?
+            write_in(mut w, "docs/upstream.md", "upstream\n")
+            looks.push(.Base(commit_world(mut w, "upstream work", [])?))
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            accept_in(mut w, "one", WorldContract {}, .Some(other.clone()))?
+            save_world(mut w, "move the base", [])?
+            accept_in(mut w, "one", WorldContract {}, .Some(seed.commit.clone()))?
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+            looks.push(.Base(other))
+        },
+        "accepted then changed" => {
+            plan_in(mut w, "one", WorldContract { lock: [LOCKED_BY_WORLD] })?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            accept_in(mut w, "one", WorldContract { criterion: "Another one" }, .None)?
+            save_world(mut w, "accept", [])?
+            let record = world_record(w, "one")?
+            record.gates_hash = .Some(repeated("7", DIGEST_DIGITS))
+            record.lock_hashes.insert("src/app.txt", repeated("1", DIGEST_DIGITS))
+            record.base = .Some(repeated("b", 40))
+            record.contract_hash = .None
+            keep_record(mut w, record)?
+            save_world(mut w, "forge", [])?
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+        },
+        "accepted after the finish" | "scope accepted after the finish" | "forged after an accepted finish" | "signature dropped" | "gates changed after the finish" | "locks changed after the finish"
+        | "finish without a contract" | "finish without its contract" | "finish with another base" | "finish without a contract in one commit" | "finish without its contract in one commit" => accepted_finish(mut w, name)?,
+        "contract of an earlier stage" => {
+            plan_in(mut w, "one", WorldContract { pack: "sdlc" })?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            approve_in(mut w, "one")?
+            pass_in(mut w, "one")?
+            save_world(mut w, "design", [])?
+            accept_in(mut w, "one", WorldContract { pack: "sdlc", run: "true" }, .None)?
+            save_world(mut w, "accept", [])?
+            pass_in(mut w, "one")?
+            accept_in(mut w, "one", WorldContract { pack: "sdlc", run: "true", invariants: ["true"] }, .None)?
+            pass_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+        },
+        "contract that git never held" => {
+            plan_in(mut w, "one", WorldContract { pack: "sdlc" })?
+            start_in(mut w, "one")?
+            pass_in(mut w, "one")?
+            accept_in(mut w, "one", WorldContract { pack: "sdlc", run: "true" }, .None)?
+            finish_in(mut w, "one")?
+            save_world(mut w, "all at once", [])?
+        },
+        "contract changed" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            write_in(mut w, ".ari/tasks/one.md", world_contract_text(WorldContract { run: "true" }))
+            looks.push(.Base(commit_world(mut w, "weaken the check", [])?))
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+        },
+        "contract of a draft" => {
+            plan_in(mut w, "one", WorldContract {})?
+            plan_in(mut w, "two", WorldContract {})?
+            start_in(mut w, "two")?
+            looks.push(.Base(commit_world(mut w, "plan one", [])?))
+            write_in(mut w, ".ari/tasks/one.md", world_contract_text(WorldContract { run: "true" }))
+            write_in(mut w, ".ari/tasks/two.md", world_contract_text(WorldContract { run: "true" }))
+            save_world(mut w, "change both", [])?
+        },
+        "rules" => {
+            write_in(mut w, CONFIG_PATH, RULES_OF_WORLD)
+            looks.push(.Base(commit_world(mut w, "set rules", [])?))
+            push_world(w, "main")?
+            write_in(mut w, CONFIG_PATH, "{\"agents\":{\"local\":{\"command\":[\"a\",\"{prompt}\"],\"model\":\"gpt 5 mini\"}},\"requireTask\":true}\n")
+            looks.push(.Base(commit_world(mut w, "a model that no ari takes", [])?))
+            write_in(mut w, CONFIG_PATH, "{}\n")
+            write_in(mut w, "src/stray.txt", "stray\n")
+            save_world(mut w, "drop the rules", [])?
+        },
+        "rules on one side" => {
+            switch_world(mut w, "other", .Some(seed.clone()))?
+            write_in(mut w, CONFIG_PATH, RULES_OF_WORLD)
+            let other = commit_world(mut w, "set rules", [])?
+            switch_world(mut w, "main", .None)?
+            write_in(mut w, "docs/upstream.md", "upstream\n")
+            save_world(mut w, "upstream work", [])?
+            for branch in ["main", "other"] { push_world(w, branch)? }
+            write_in(mut w, CONFIG_PATH, RULES_OF_WORLD)
+            save_world(mut w, "merge other", [other])?
+            write_in(mut w, "src/more.txt", "more\n")
+            save_world(mut w, "more", [])?
+        },
+        "signers" => {
+            let line = "ice@example.test ${SIGNER_KEYS[0]}"
+            write_in(mut w, ALLOWED_SIGNERS_PATH, line)
+            looks.push(.Base(commit_world(mut w, "one signer", [])?))
+            push_world(w, "main")?
+            write_in(mut w, ALLOWED_SIGNERS_PATH, "# nobody\n")
+            write_in(mut w, ".ari/agent-approvals.json", "{}\n")
+            save_world(mut w, "no signer", [])?
+        },
+        "pack changed" | "pack broken" | "settings broken at the start" => {
+            write_in(mut w, ".ari/packs/gated.yaml", GATED_PACK)
+            looks.push(.Base(commit_world(mut w, "add a pack", [])?))
+            plan_in(mut w, "one", WorldContract { pack: "gated" })?
+            start_in(mut w, "one")?
+            if name == "settings broken at the start" { write_in(mut w, CONFIG_PATH, "{\"checkTimeoutSeconds\":-1}\n") }
+            save_world(mut w, "start one", [])?
+            write_in(mut w, CONFIG_PATH, "{}\n")
+            write_in(mut w, ".ari/packs/gated.yaml", if name == "pack broken" { "stages: [" } else { GATED_PACK.replace("kind: scope", "kind: locked") })
+            save_world(mut w, "change the pack", [])?
+            write_in(mut w, ".ari/packs/gated.yaml", GATED_PACK)
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+            if name == "pack changed" { write_in(mut w, ".ari/packs/gated.yaml", GATED_PACK.replace("kind: scope", "kind: invariants")) }
+            save_world(mut w, "afterwards", [])?
+        },
+        "notes only" => {
+            looks.push(.Base(finished_one(mut w, WorldContract {})?))
+            push_world(w, "main")?
+            note_in(mut w, "one", "Learnt later")?
+            let record = with_knowledge_used(world_record(w, "one")?, ["a-fact"])
+            keep_record(mut w, record)?
+            save_world(mut w, "note", [])?
+        },
+        "squash that is pushed" | "merged work of others" | "own task merged" => merged_squash(mut w, name)?,
+        "two done sides" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            looks.push(.Base(commit_world(mut w, "start one", [])?))
+            let started = world_tip(w, "main")?
+            switch_world(mut w, "side", .Some(started))?
+            finish_in(mut w, "one")?
+            let side = commit_world(mut w, "finish one here", [])?
+            switch_world(mut w, "main", .None)?
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one there", [])?
+            push_world(w, "side")?
+            save_world(mut w, "merge side", [side])?
+        },
+        "octopus" => {
+            let sides: Vec<str> = []
+            for side in ["a", "b"] {
+                switch_world(mut w, side, .Some(seed.clone()))?
+                write_in(mut w, ".ari/packs/$side.yaml", GATED_PACK.replace("gated", side))
+                sides.push(commit_world(mut w, "side $side", [])?)
+            }
+            switch_world(mut w, "main", .None)?
+            push_world(w, "main")?
+            write_in(mut w, CONFIG_PATH, "{\"requireTask\":true}\n")
+            save_world(mut w, "merge both", sides)?
+            write_in(mut w, ".ari/packs/b.yaml", GATED_PACK.replace("gated", "b"))
+            save_world(mut w, "merge one with a change", [sides[1].clone()])?
+        },
+        "broken versions" => {
+            finished_one(mut w, WorldContract {})?
+            let kept = world_file(w, ".ari/tasks/one.json")?
+            for text in ["{", "{}", "[]", kept.replace("\"done\"", "\"finished\""), "null"] {
+                write_in(mut w, ".ari/tasks/one.json", text)
+                looks.push(.Base(commit_world(mut w, "break it", [])?))
+            }
+            write_in(mut w, ".ari/tasks/one.json", kept)
+            save_world(mut w, "repair it", [])?
+            write_in(mut w, ".ari/tasks/one.json", "{")
+        },
+        "hashes dropped" => {
+            plan_in(mut w, "one", WorldContract { lock: [LOCKED_BY_WORLD] })?
+            start_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.contract_hash = .None
+            record.gates_hash = .None
+            keep_record(mut w, record)?
+            looks.push(.Base(commit_world(mut w, "start one", [])?))
+            finish_in(mut w, "one")?
+            save_world(mut w, "finish one", [])?
+            let done = world_record(w, "one")?
+            done.lock_hashes = Map.new()
+            done.base = .None
+            keep_record(mut w, done)?
+            save_world(mut w, "drop more", [])?
+        },
+        "start rewritten" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            looks.push(.Base(commit_world(mut w, "start one", [])?))
+            finish_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            record.history[2].detail = .Some("elsewhere")
+            record.history = without_item(record.history, 1)
+            keep_record(mut w, record)?
+            save_world(mut w, "finish one", [])?
+        },
+        "times that are none" => {
+            plan_in(mut w, "one", WorldContract { pack: "sdlc" })?
+            start_in(mut w, "one")?
+            pass_in(mut w, "one")?
+            save_world(mut w, "start one", [])?
+            accept_in(mut w, "one", WorldContract { pack: "sdlc", run: "true" }, .None)?
+            accept_in(mut w, "one", WorldContract { pack: "sdlc", run: "false" }, .None)?
+            finish_in(mut w, "one")?
+            let record = world_record(w, "one")?
+            let last = record.history.len() - 3
+            record.history[last].at = "yesterday"
+            record.evidence[1].at = "later"
+            keep_record(mut w, record)?
+            save_world(mut w, "finish one", [])?
+        },
+        "blocked" => {
+            plan_in(mut w, "one", WorldContract {})?
+            start_in(mut w, "one")?
+            block_in(mut w, "one")?
+            looks.push(.Base(commit_world(mut w, "block one", [])?))
+            answer_in(mut w, "one")?
+            save_world(mut w, "answer", [])?
+            block_in(mut w, "one")?
+            save_world(mut w, "block it again", [])?
+        },
+        "blocked after the finish" => {
+            looks.push(.Base(finished_one(mut w, WorldContract {})?))
+            let record = world_record(w, "one")?
+            record.status = .Blocked
+            keep_record(mut w, record)?
+            save_world(mut w, "block it", [])?
+        },
+        "rules broken at the base" | "rules broken before the push" => {
+            write_in(mut w, CONFIG_PATH, "{\"requireTask\":7}\n")
+            let broken = commit_world(mut w, "break the rules", [])?
+            looks.push(.Base(broken.clone()))
+            if name == "rules broken at the base" { run_git(w.root, ["tag", "broken", broken], GitOptions {})? }
+            push_world(w, "main")?
+            write_in(mut w, CONFIG_PATH, "{\"decisions\":{\"signing\":\"sometimes\"}}\n")
+            looks.push(.Base(commit_world(mut w, "break them again", [])?))
+            if name == "rules broken at the base" { looks.push(.Base("broken")) }
+            write_in(mut w, CONFIG_PATH, "{}\n")
+            save_world(mut w, "repair them", [])?
+        },
+        "no common history" | "joined histories" => {
+            w.on = "other"
+            write_in(mut w, "other.txt", "other\n")
+            save_world(mut w, "another beginning", [])?
+            looks.push(.Base("other"))
+            push_world(w, "main")?
+            push_world(w, "other")?
+            switch_world(mut w, "main", .None)?
+            finished_one(mut w, WorldContract {})?
+            if name == "joined histories" {
+                write_in(mut w, "other.txt", "other\n")
+                save_world(mut w, "merge the other", [world_tip(w, "other")?.commit])?
+            }
+        },
+        "rules that are no JSON" => {
+            write_in(mut w, CONFIG_PATH, "{")
+            looks.push(.Base(commit_world(mut w, "break the rules", [])?))
+            write_in(mut w, CONFIG_PATH, "{}\n")
+            finished_one(mut w, WorldContract {})?
+        },
+        "references that are none" => {
+            finished_one(mut w, WorldContract {})?
+            for reference in ["nowhere", "", "--output=forged", "HEAD:src", "$${HOME}"] { looks.push(.Base(reference.clone())) }
+        },
+        "shallow" => {
+            run_git(w.root, ["tag", "old", seed.commit.clone()], GitOptions {})?
+            finished_one(mut w, WorldContract {})?
+            write_in(mut w, "src/more.txt", "more\n")
+            put(join_path(w.root, ".git/shallow"), "${commit_world(mut w, "more", [])?}\n")?
+            looks.push(.Base("old"))
+        },
+        "every task gone" => {
+            finished_one(mut w, WorldContract {})?
+            push_world(w, "main")?
+            plan_in(mut w, "two", WorldContract {})?
+            start_in(mut w, "two")?
+            finish_in(mut w, "two")?
+            save_world(mut w, "finish two", [])?
+            for id in ["one", "two"] { drop_in(mut w, id)? }
+            save_world(mut w, "erase both", [])?
+        },
+        _ => fail plain_fault("No story $name"),
+    }
+    check_out_world(w)?
+    if ["blocked", "reopened in the working tree", "started in the working tree with another contract"].any({ own => own == name }) { activate_world(w, "one")? }
+    looks
+}
+
+/// Accepted changes around the finish of a task whose base is older than its start, or was never kept.
+priv fn accepted_base(mut w: World, name: str, mut looks: Vec<VerifyMode>) needs { Programs } fails { clikit.Fault } {
+    let seed = world_tip(w, "main")?.commit
+    write_in(mut w, "src/more.txt", "more\n")
+    let more = commit_world(mut w, "more", [])?
+    plan_in(mut w, "one", WorldContract {})?
+    start_in(mut w, "one")?
+    let record = world_record(w, "one")?
+    if name == "never had a base" { record.base = .None }
+    if name == "base moved after the finish" { record.base = .Some(seed.clone()) }
+    keep_record(mut w, record)?
+    looks.push(.Base(commit_world(mut w, "start one", [])?))
+    if name == "older base accepted" { accept_in(mut w, "one", WorldContract { run: "true" }, .Some(seed))? }
+    finish_in(mut w, "one")?
+    let own = WorldContract { run: "true" }
+    if name == "accepted with the finish" { accept_in(mut w, "one", own, .None)? }
+    looks.push(.Base(commit_world(mut w, "finish one", [])?))
+    if name == "older base accepted" { return }
+    own.run = "false"
+    if name == "accepted after the finish and changed" { own.scope = ["**"] }
+    if name == "base moved after the finish" {
+        let open = world_record(w, "one")?
+        open.status = .Active
+        keep_record(mut w, open)?
+        accept_in(mut w, "one", own, .Some(more))?
+        let closed = world_record(w, "one")?
+        closed.status = .Done
+        keep_record(mut w, closed)?
+    } else { accept_in(mut w, "one", own, .None)? }
+    save_world(mut w, "accept", [])?
+    if name != "accepted after the finish and changed" { return }
+    write_in(mut w, contract_file("one")?, world_contract_text(WorldContract { run: "echo" }))
+    save_world(mut w, "change the contract", [])?
+}
+
+/// Changes that a person accepted after the task finished, and what may not come with them.
+priv fn accepted_finish(mut w: World, name: str) needs { Programs } fails { clikit.Fault } {
+    let entry = SignatureEntry { kind: .Contract, at: "2026-01-05T10:00:00.000Z", signer: "SHA256:own", payload: "", signature: "" }
+    let first = WorldContract { lock: [LOCKED_BY_WORLD.clone()] }
+    plan_in(mut w, "one", first)?
+    start_in(mut w, "one")?
+    if !name.ends_with("in one commit") { save_world(mut w, "start one", [])? }
+    finish_in(mut w, "one")?
+    let finished = world_record(w, "one")?
+    match name {
+        "signature dropped" => finished = with_signature(finished, entry),
+        "finish without a contract" | "finish without a contract in one commit" => finished.contract_hash = .None,
+        "finish with another base" => finished.base = .Some(repeated("b", 40)),
+        "finish without its contract" | "finish without its contract in one commit" => write_in(mut w, ".ari/tasks/one.md", world_contract_text(WorldContract { run: "echo" })),
+        _ => (),
+    }
+    keep_record(mut w, finished)?
+    save_world(mut w, "finish one", [])?
+    let own = WorldContract { lock: first.lock.clone(), run: "true", criterion: "A person accepts another one" }
+    if name == "scope accepted after the finish" { own.scope = ["**"] }
+    if name == "gates changed after the finish" { write_in(mut w, CONFIG_PATH, "{\"review\":{\"command\":\"true\"}}\n") }
+    if name == "locks changed after the finish" { write_in(mut w, LOCKED_BY_WORLD, "{\"later\":true}\n") }
+    accept_in(mut w, "one", own, .None)?
+    if name == "signature dropped" {
+        let record = world_record(w, "one")?
+        record.signatures = .None
+        keep_record(mut w, record)?
+    }
+    save_world(mut w, "accept", [])?
+    own.run = "false"
+    accept_in(mut w, "one", own, .None)?
+    if name == "forged after an accepted finish" {
+        let record = world_record(w, "one")?
+        let last = record.history.len() - 1
+        let detail = record.history[last].detail.clone() ?? ""
+        record.history[last].detail = .Some("${detail[..detail.len() - 1]}, base ${repeated("a", 40)} -> ${repeated("b", 40)})")
+        record.evidence[0].gates[0].summary = "another summary"
+        keep_record(mut w, record)?
+    }
+    save_world(mut w, "accept again", [])?
+}
+
+/// A branch `deps` that is pushed merges `main`, on which a squash finished one task and left another one
+/// blocked.
+priv fn merged_squash(mut w: World, name: str) needs { Programs } fails { clikit.Fault } {
+    let seed = world_tip(w, "main")?
+    push_world(w, "main")?
+    switch_world(mut w, "deps", .Some(seed.clone()))?
+    write_in(mut w, "deps/versions.txt", "bumped\n")
+    if name == "own task merged" {
+        plan_in(mut w, "three", WorldContract {})?
+        start_in(mut w, "three")?
+    }
+    save_world(mut w, "bump", [])?
+    push_world(w, "deps")?
+    switch_world(mut w, "main", .None)?
+    plan_in(mut w, "one", WorldContract { scope: [DOCS_SCOPE], lock: ["src/**"] })?
+    start_in(mut w, "one")?
+    finish_in(mut w, "one")?
+    plan_in(mut w, "two", WorldContract {})?
+    start_in(mut w, "two")?
+    block_in(mut w, "two")?
+    write_in(mut w, "docs/done.md", "done\n")
+    save_world(mut w, "squash the work", [])?
+    push_world(w, "main")?
+    let main = world_tip(w, "main")?
+    switch_world(mut w, "deps", .None)?
+    if name == "own task merged" { finish_in(mut w, "three")? }
+    merge_files(mut w, seed, main)
+    save_world(mut w, "merge main", [main.commit.clone()])?
+    if name == "squash that is pushed" {
+        for id in ["one", "two"] { note_in(mut w, id, "Noted on the branch")? }
+        save_world(mut w, "note both", [])?
+    }
+}

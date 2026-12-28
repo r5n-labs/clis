@@ -1,0 +1,166 @@
+namespace ariadne
+
+pub const TASK_HELD_ELSEWHERE: str = "TaskHeldElsewhere"
+pub const TASK_STRAY_ARI_FILES: str = "TaskStrayAriFiles"
+
+priv struct StartedTask {
+    task: Task
+    next: StageInstruction
+}
+
+/// `startTask`: this worktree takes the task `id`. A task that is ready begins at the present commit; one
+/// that is active or blocked already goes on.
+priv fn start_task(root: str, id: str) -> StartedTask needs { Workflow } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let stored = read_task(root, id, workspace.config)?
+    let task = stored.task
+    let contract = task.contract
+    let at = iso_now()
+    require_claimable(workspace, id)?
+    if is_occupying(task) { return claimed(workspace, id) { => adopt_task(workspace, task, at)? }? }
+    let base = head_commit(root)?
+    let lock_hashes = file_hashes(root, contract.lock)?
+    let frozen = FrozenHashes {
+        contract_hash: hash_contract(stored.contract_text), gates_hash: current_gates_hash(workspace, contract), lock_hashes: lock_hashes.clone(),
+        stage_test_hashes: scoped_test_hashes(root, workspace.config, contract)?,
+    }
+    let _ = start_record(task.record, base, frozen, at)?
+    let problems = invalid_problems(contract_problems(contract, workspace.packs))
+    problems.append_move(contract_copies(root, stored.contract_text, .None)?)
+    require_no_problems(id, problems, "Fix ${contract_file(id)?}, then start it again")?
+    require_dependencies_done(workspace, contract)?
+    let pack = contract_pack(workspace, contract)?
+    require_clean_tree(root, id, design_artifacts(.Some(pack.clone()), id))?
+    require_lock_coverage(contract, lock_hashes)?
+    claimed(workspace, id) { =>
+        let record = record_under_pointer(workspace.state, ActivePointer { since: at.clone(), task: id.clone() }, { =>
+            try update_record(root, workspace.state, id) { fresh => start_record(fresh, base, frozen, at)? }
+        })?
+        let started = Task { contract: contract.clone(), record }
+        StartedTask { next: instruction_for(started, pack)?, task: started }
+    }?
+}
+
+/// `startDraftDocument`: `start_task` that marks a draft ready first. A refusal says that it stays so.
+priv fn start_draft_task(root: str, id: str) -> StartedTask needs { Workflow } fails { clikit.Fault } {
+    let draft = read_task(root, id, read_ari_config(root)?)?.task.record.status is .Draft
+    if !draft { return start_task(root, id)? }
+    let _ = ready_task(root, id)?
+    let started = try start_task(root, id)
+    let .Err(f) = started else { return started? }
+    if is_interruption(f) { fail f.clone() }
+    let message = "${f.message} (task \"$id\" was made ready and stays ready)"
+    let out = exit_fault(message, "Run '${start_command(id)}' again once the cause is fixed")
+    if is_exit(f) {
+        out = f.clone()
+        out.message = message
+    }
+    out.causes = [f.message.clone()]
+    out.causes.append_move(f.causes.clone())
+    fail out
+}
+
+/// `adoptTask`: the worktree goes on with a task that was started before.
+priv fn adopt_task(workspace: Workspace, task: Task, at: str) -> StartedTask needs { Workflow } fails { clikit.Fault } {
+    let id = task.contract.id
+    let held = read_active(workspace.state)? is .Some(pointer) && pointer.task == id
+    if !held { write_active(workspace.state, ActivePointer { since: at.clone(), task: id.clone() })? }
+    StartedTask { next: instruction_for(task, contract_pack(workspace, task.contract)?)?, task: task.clone() }
+}
+
+/// `claimed`: runs `claim` while no other worktree of the repository takes a task, and only when `id` is
+/// free then.
+priv fn claimed(workspace: Workspace, id: str, claim: () -> StartedTask fails E) -> StartedTask needs { Workflow } fails { clikit.Fault, E } {
+    with_lock(claim_lock_path(workspace.root)?, CLAIM_SUBJECT) { =>
+        require_claimable(workspace, id)?
+        claim()?
+    }?
+}
+
+/// `recordUnderPointer`: names the task in `pointer` as the active one, then runs `write`. The earlier
+/// pointer is back when that fails, also after a signal.
+priv fn record_under_pointer(state: str, pointer: ActivePointer, write: () -> Result<TaskRecord, clikit.Fault>) -> TaskRecord needs { Workflow } fails { clikit.Fault } {
+    let previous = read_active(state)?
+    write_active(state, pointer)?
+    let written = write()
+    let .Err(failure) = written else { return written? }
+    restore_pointer(state, previous, pointer.task, failure)?
+    fail failure.clone()
+}
+
+priv fn restore_pointer(state: str, previous: Option<ActivePointer>, id: str, failure: clikit.Fault) needs { Workflow } fails { clikit.Fault } {
+    let restored = if previous is .Some(earlier) { try write_active(state, earlier) } else { try clear_active(state, id) }
+    let .Err(f) = restored else { return }
+    if is_interruption(failure) { return }
+    let causes: Vec<str> = [failure.message.clone()]
+    causes.append_move(failure.causes.clone())
+    fail clikit.Fault {
+        tag: POINTER_NOT_RESTORED,
+        message: "Task \"$id\" was not started (${failure.message}), and the previous active pointer could not be put back: ${f.message}",
+        hint: "Run 'ari next' to see which task this worktree holds now", causes,
+    }
+}
+
+/// `requireClaimable`.
+priv fn require_claimable(workspace: Workspace, id: str) needs { Programs } fails { clikit.Fault } {
+    require_free_worktree(workspace, id)?
+    require_unclaimed(workspace, id)?
+}
+
+/// `requireFreeWorktree`: this worktree holds no other task that is active or blocked.
+priv fn require_free_worktree(workspace: Workspace, id: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(pointer) = read_active(workspace.state)? else { return }
+    if pointer.task == id || !task_ids(workspace.root)?.contains(pointer.task) { return }
+    let held = read_task(workspace.root, pointer.task, workspace.config)?.task
+    if !is_occupying(held) { return }
+    let status = held.record.status
+    fail exit_fault("Task \"${pointer.task}\" is already ${name_of(TASK_STATUSES, status)} in this worktree; one task runs per worktree", occupying_hint(pointer.task, status))
+}
+
+/// `requireUnclaimed`: no other worktree holds the task, and no run finished it on a branch that is not
+/// merged here.
+priv fn require_unclaimed(workspace: Workspace, id: str) needs { Programs } fails { clikit.Fault } {
+    if claims_elsewhere(workspace.root)?.get_cloned(id) is .Some(holder) {
+        fail clikit.fault(TASK_HELD_ELSEWHERE, "Task \"$id\" is already held by the worktree at $holder", "Continue it there, or run 'ari next' here for other work")
+    }
+    let branch = workspace.config.run.branch
+    if !done_on_branch(workspace.root, branch)?.contains(id) || read_task(workspace.root, id, workspace.config)?.task.record.status is .Done { return }
+    fail clikit.fault(TASK_DONE_ON_BRANCH, "Task \"$id\" is done on $branch, which is not merged here", "Merge $branch into this branch first; 'ari run --report' shows the run")
+}
+
+/// `requireDependenciesDone`.
+priv fn require_dependencies_done(workspace: Workspace, contract: Contract) needs { std.sys.Fs } fails { clikit.Fault } {
+    let ids = task_ids(workspace.root)?
+    let pending: Vec<str> = []
+    for dependency in contract.depends {
+        if !ids.contains(dependency) || !(read_task(workspace.root, dependency, workspace.config)?.task.record.status is .Done) { pending.push(dependency.clone()) }
+    }
+    if pending.is_empty() { return }
+    let cycles = ""
+    for problem in cycle_problems(workspace, contract)? { cycles.push("; $problem") }
+    fail exit_fault("Task \"${contract.id}\" depends on unfinished tasks: ${std.text.join(pending, ", ")}$cycles", "Finish those tasks first; 'ari next' shows the order")
+}
+
+/// `requireCleanTree`: nothing is changed that the scope gate would later count as work on the task.
+priv fn require_clean_tree(root: str, id: str, artifacts: [str]) needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let changed = changed_files_since(root, "HEAD")?
+    let dirty = outside_ari(changed)
+    if !dirty.is_empty() {
+        let hidden = hidden_files(GitRunner {}, root)?.filter({ path => dirty.contains(path) })
+        let shown = std.text.join(hidden[..std.num.min(hidden.len(), LISTED_PATHS)].to_vec(), ", ")
+        let reveal = if hidden.is_empty() { "" } else {
+            "; git hides $shown until you run 'git update-index --no-skip-worktree <path>' or 'git update-index --no-assume-unchanged <path>', so keep local settings in an ignored file instead"
+        }
+        fail exit_fault(
+            "Task \"$id\" cannot start with uncommitted changes outside .ari: ${shown_paths(dirty)}",
+            "Commit, stash or ignore them, then run '${start_command(id)}'; the scope gate counts every change since the start commit$reveal",
+        )
+    }
+    let strays = stray_ari_paths(changed, artifacts)
+    if strays.is_empty() { return }
+    fail clikit.fault(
+        TASK_STRAY_ARI_FILES,
+        "Task \"$id\" cannot start with uncommitted files under .ari that are neither ari's state nor its configuration: ${shown_paths(strays)}",
+        "Commit, move or delete them, then run '${start_command(id)}'; the scope gate checks them like any other file",
+    )
+}

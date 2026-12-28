@@ -1,0 +1,125 @@
+namespace ariadne
+
+priv const RECORDED_MARKDOWN: u64 = 400
+priv const LIVE_MARKDOWN: u64 = 60_000
+priv const QUOTE_PIECES: [str; 46] = [
+    "a", "word ", " ", "\n", "\n\n", "\r\n", "\r", "\t", "\u{B}", "\u{C}", "\u{85}", "\u{2028}", "\u{2029}", "`", "``", "```", "~~~", "#", "> ", "- ", "* ", "+", "_", "<b>", "[x]", "1. ", "12)", "1234567890. ", "9", "\0", "\u{7F}", "\u{9F}", "\u{A0}", "\u{FEFF}",
+    "\u{200B}", "\u{202E}", "\u{E0001}", "ż", "🦊", "local:", "LOCAL:", "0123456789ab", "0123456789AB-12", "-2", "-memory:", "claude",
+]
+
+/// All that is made of `text`, as the query `quote-texts` writes it.
+priv fn quote_forms(text: str) -> str {
+    let forms: Vec<std.json.Value> = [
+        clikit.str_json(code_span(text)), clikit.str_json(fenced(text)), clikit.str_json(indented(text, ITEM_MARGIN)), std.json.Value.Bool(has_line_break(text)), std.json.Value.Bool(has_line_break_or_control(text)),
+        clikit.str_json(as_lines(text)), clikit.str_json(one_line(text)), clikit.str_json(fenced_block(text, NESTED_MARGIN)), clikit.str_json(quoted(text, ITEM_MARGIN)), clikit.str_json(item_start(text)),
+        clikit.str_json(item_text(text, "note", NESTED_MARGIN)), clikit.str_json(without_local_ids(text)), clikit.str_json(entry_marks(text, ["x", text.clone()])), clikit.str_json(escape_hidden(text)), count_json(estimate_tokens(text)),
+        clikit.str_json(normalise_line_endings(text)),
+    ]
+    compact_json(list_json(forms))
+}
+
+test "quote: a text is quoted, fenced and escaped as TypeScript does it" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-quote")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("quote-texts")?
+        let digest = repeated("0123456789abcdef", 4)
+        let texts: Vec<str> = [
+            "", "plain", "local:0123456789ab", "local:0123456789ab-", "local:0123456789ab-1x", "local:0123456789abc", "xlocal:0123456789ab", "local:0123456789a", "local:local:0123456789ab-12-3",
+            "claude-memory:$digest", "-memory:$digest", "a1-b-memory:$digest", "1-memory:$digest", "A-memory:$digest", "claude-memory:${digest}0", "claude-memory:${digest[1..]}g", "a--memory:$digest", "ż-memory:$digest",
+            "1.", "1. x", "1.x", "123456789) x", "1234567890) x", "~~", "~~~", "``", "\u{A0}x", "x\n\n\n", "\n", "\u{FEFF}\u{FEFF}x\r\r\n",
+        ]
+        for text in thrown_texts(10, RECORDED_MARKDOWN, QUOTE_PIECES, 6) { texts.push(text.clone()) }
+        let lines: Vec<str> = []
+        for text in texts { lines.push(quote_forms(text)) }
+        assert_same_lines("texts", texts, answer(mut r, "texts", t.path(), "quote-texts", [given_json(t.path(), texts_json(texts))?])?, lines)
+        if is_live(r) {
+            let more = thrown_texts(11, live_rounds(LIVE_MARKDOWN), QUOTE_PIECES, 8)
+            let own: Vec<str> = []
+            for text in more { own.push(quote_forms(text)) }
+            assert_same_lines("more texts", more, reference_text(r, t.path(), "quote-texts", [given_json(t.path(), texts_json(more))?])?, own)
+        }
+        close_recording(r)?
+    }
+}
+
+priv const DOCUMENT_PIECES: [str; 40] = [
+    "## A", "## Scope and more", "# ", "#", "##", "######", "#######", "### b", "   ## c", "    ## d", "##\tE", "## f ##", "## g ## ", "## h##", "## #", "text", "```", "````", "~~~", "``` ts", "~~~ a`b", "``` a`b", "   ```", "    ```", "<!--", "-->", "<!-- x -->", "`<!--`",
+    "``a`<!--``", "`", "``", " ", "\t", "- item", "\u{2028}", "\r", "\u{A0}", "İ  X", "##  Σ \u{3000}Y", "<",
+]
+
+/// The sections of `text`, as the query `markdown-sections` writes them.
+priv fn section_forms(text: str) -> str {
+    let read = read_sections(text)
+    let shown: Vec<std.json.Value> = []
+    for s in read.sections { shown.push(list_json([clikit.str_json(s.heading), clikit.str_json(s.key), count_json(s.line), clikit.str_json(s.body), texts_json(s.prose)])) }
+    let unclosed = match read.unclosed_comment {
+        .Some(line) => count_json(line),
+        .None => std.json.Value.Null,
+    }
+    compact_json(list_json([clikit.str_json(heading_key(text)), unclosed, list_json(shown)]))
+}
+
+/// `count` documents of up to 14 pieces, two of three of which end their line.
+priv fn thrown_markdown(seed: u64, count: u64) -> Vec<str> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<str> = []
+    for _ in 0..count {
+        let text = ""
+        for _ in 0..g.below(15) {
+            text.push(DOCUMENT_PIECES[g.below(DOCUMENT_PIECES.len)])
+            if g.below(3) > 0 { text.push(if g.below(12) == 0 { "\r\n" } else { "\n" }) }
+        }
+        out.push(text)
+    }
+    out
+}
+
+test "markdown: a document has the sections that TypeScript finds" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-markdown")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("markdown-sections")?
+        let texts: Vec<str> = [
+            "", "# Title\n\nintro\n\n## Problem\n\nText.\n\n## Decision\n\n- one\n", "## A\n<!-- hint\nstill -->rest\n## B\n", "## A\n```\n## not a heading\n<!-- not a comment\n```\nafter\n", "## A\n<!-- never closed\n## B\n",
+            "## A\nuse `<!--` here\n## B\n", "## A ##\n## A #b\n##\n## \n", "## A\n~~~\n```\n~~~~\nx\n", "## A\r\ntext\r\n\u{FEFF}## B", "## A\n# B\nout\n### C\nin\n", "<!-- a --> ## A\n<!-- a -->## B\n",
+        ]
+        for text in thrown_markdown(12, RECORDED_MARKDOWN) { texts.push(text.clone()) }
+        let lines: Vec<str> = []
+        for text in texts { lines.push(section_forms(text)) }
+        assert_same_lines("documents", texts, answer(mut r, "documents", t.path(), "markdown-sections", [given_json(t.path(), texts_json(texts))?])?, lines)
+        if is_live(r) {
+            let more = thrown_markdown(13, live_rounds(LIVE_MARKDOWN))
+            let own: Vec<str> = []
+            for text in more { own.push(section_forms(text)) }
+            assert_same_lines("more documents", more, reference_text(r, t.path(), "markdown-sections", [given_json(t.path(), texts_json(more))?])?, own)
+        }
+        close_recording(r)?
+    }
+}
+
+/// `count` pairs of texts of a few different lines.
+priv fn thrown_pairs(seed: u64, count: u64) -> Vec<(str, str)> {
+    let g = std.rand.seeded(seed)
+    let out: Vec<(str, str)> = []
+    for _ in 0..count { out.push((thrown(mut g, ["a\n", "b\n", "c\n", "\n", "a"], 9), thrown(mut g, ["a\n", "b\n", "c\n", "\n", "a"], 9))) }
+    out
+}
+
+test "markdown: the lines that changed are the ones TypeScript shows" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-diff")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let r = recording("line-diffs")?
+        let pairs: Vec<(str, str)> = [("", ""), ("a", "a\n"), ("a\n\n", "a\n"), ("", "x"), ("x", ""), ("a\nb\nc\n", "a\nx\nc\n")]
+        for pair in thrown_pairs(14, 300) { pairs.push(pair.clone()) }
+        let asked: Vec<std.json.Value> = []
+        let lines: Vec<str> = []
+        for pair in pairs {
+            asked.push(texts_json([pair.0.clone(), pair.1.clone()]))
+            lines.push(compact_json(texts_json(diff_lines(pair.0, pair.1))))
+        }
+        assert_same("pairs", answer(mut r, "pairs", t.path(), "line-diffs", [given_json(t.path(), list_json(asked))?])?, std.text.join(lines, "\n"))
+        close_recording(r)?
+    }
+}

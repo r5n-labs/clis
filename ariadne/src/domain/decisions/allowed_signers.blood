@@ -1,0 +1,209 @@
+namespace ariadne
+
+/// The namespace of the signatures of decisions, `DECISION_NAMESPACE` of sign.ts.
+priv const DECISION_NAMESPACE: str = "ari-decision"
+priv const SIGNER_COMMENT: str = "#"
+
+/// A line of an allowed signers file, `SignerLine` of allowed-signers.ts. `options` is as written.
+@derive(std.Eq, std.Show)
+priv struct SignerLine {
+    principals: str
+    options: str
+    key_type: str
+    key: str
+}
+
+/// From when until when the line `line` counts, in seconds since 1970, `KeyWindow`.
+@derive(Copy, std.Eq, std.Show)
+priv struct SignerWindow {
+    line: u64
+    from_second: Option<u64>
+    until_second: Option<u64>
+}
+
+/// Whether a list has a key for a person now, `KeyListing`. The window is that of the first line
+/// that would count at another time.
+@derive(Copy, std.Eq, std.Show)
+priv enum SignerListing {
+    Listed,
+    Unlisted(Option<SignerWindow>),
+}
+
+/// `parseSignerLine`: the line `line`, or none for a comment, an empty line and one that cannot be read.
+priv fn signer_line(line: str) -> Option<SignerLine> {
+    let text = signer_text(line)
+    if !is_signer_entry(text) { return .None }
+    let .Some((principals, rest)) = signer_principals(text) else { return .None }
+    if signer_key(rest) is .Some(bare) { return .Some(SignerLine { principals, options: "", key_type: bare.key_type.clone(), key: bare.key.clone() }) }
+    let .Some(end) = signer_options_end(rest) else { return .None }
+    let key: str = rest[signer_after_blanks(rest, end)..].clone()
+    let .Some(optioned) = signer_key(key) else { return .None }
+    .Some(SignerLine { principals, options: rest[..end].clone(), key_type: optioned.key_type.clone(), key: optioned.key.clone() })
+}
+
+/// `keyListing`: whether `text`, an allowed signers file, lets `principal` sign decisions with
+/// `public_key` at `now`, in milliseconds since 1970.
+priv fn signer_listing(text: str, principal: str, public_key: str, now: u64) -> SignerListing {
+    let .Some(wanted) = signer_key(public_key) else { return .Unlisted(.None) }
+    let second = now / MS_PER_SECOND
+    let window: Option<SignerWindow> = .None
+    let lines = signer_file_lines(text)
+    for i in 0..lines.len() {
+        let .Some((parsed, options)) = signer_line_and_options(lines[i]) else { continue }
+        if options.cert_authority || parsed.key_type != wanted.key_type || parsed.key != wanted.key { continue }
+        if !signer_principal_matches(parsed.principals, principal) { continue }
+        if options.namespaces is .Some(names) && !signer_principal_matches(names, DECISION_NAMESPACE) { continue }
+        let early = options.from_second is .Some(from) && second < from
+        let late = options.until_second is .Some(until) && second > until
+        if !early && !late { return .Listed }
+        if window.is_none() { window = .Some(SignerWindow { line: i + 1, from_second: options.from_second, until_second: options.until_second }) }
+    }
+    .Unlisted(window)
+}
+
+/// `windowText`: `only from <time> until <time>`.
+priv fn signer_window_text(window: SignerWindow) -> str {
+    let out = "only"
+    if window.from_second is .Some(from) { out.push(" from ${signer_shown_second(from)}") }
+    if window.until_second is .Some(until) { out.push(" until ${signer_shown_second(until)}") }
+    out
+}
+
+/// `unreadableLine`: the number of the first line of `text` that ari cannot read, or whose time
+/// names a zone, which older versions of OpenSSH refuse.
+priv fn signer_unreadable_line(text: str) -> Option<u64> {
+    let lines = signer_file_lines(text)
+    for i in 0..lines.len() {
+        if !is_signer_entry(signer_text(lines[i])) { continue }
+        let .Some((_, options)) = signer_line_and_options(lines[i]) else { return .Some(i + 1) }
+        if options.zoned { return .Some(i + 1) }
+    }
+    .None
+}
+
+/// `listsPrincipal`: whether a line of `text` names `principal`.
+priv fn signer_lists_principal(text: str, principal: str) -> bool {
+    for line in signer_entries(text) {
+        if signer_line(line) is .Some(parsed) && signer_principal_matches(parsed.principals, principal) { return true }
+    }
+    false
+}
+
+/// `signerChanges`: what a person reads about the lines that `after` has and `before` has not, then
+/// about the ones that are gone. A file that is not there is an empty text.
+priv fn signer_changes(before: str, after: str) -> Vec<str> {
+    let old = signer_entries(before)
+    let now = signer_entries(after)
+    let out: Vec<str> = []
+    for line in now { if !old.contains(line) { out.push(signer_change_text("added", line)) } }
+    for line in old { if !now.contains(line) { out.push(signer_change_text("removed", line)) } }
+    out
+}
+
+priv fn signer_change_text(change: str, line: str) -> str {
+    let .Some(parsed) = signer_line(line) else { return "$change an unreadable line: $line" }
+    let options = if parsed.options.is_empty() { "" } else { " with ${parsed.options}" }
+    "$change ${parsed.principals} ${parsed.key_type} ${signer_fingerprint("${parsed.key_type} ${parsed.key}")}$options"
+}
+
+/// The lines of `text`. A carriage return before the line end stays, and `signer_text` drops it.
+priv fn signer_file_lines(text: str) -> Vec<str> {
+    text.split("\n")
+}
+
+/// The lines of `text` that are neither empty nor a comment, without the blanks around them.
+priv fn signer_entries(text: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in signer_file_lines(text) {
+        let own = signer_text(line)
+        if is_signer_entry(own) { out.push(own) }
+    }
+    out
+}
+
+/// `line` without the blanks at its start and the blanks and carriage returns at its end.
+priv fn signer_text(line: str) -> str {
+    let start = signer_after_blanks(line, 0)
+    let end = line.len()
+    while end > start && is_signer_gap(line.byte(end - 1)) { end -= 1 }
+    line[start..end].clone()
+}
+
+priv fn is_signer_gap(b: u8) -> bool {
+    is_blank_byte(b) || b == '\r'
+}
+
+priv fn is_signer_entry(text: str) -> bool {
+    !text.is_empty() && !text.starts_with(SIGNER_COMMENT)
+}
+
+/// The principals at the start of `text` without their quotes, and what follows them.
+priv fn signer_principals(text: str) -> Option<(str, str)> {
+    let end: u64 = 0
+    while end < text.len() && !is_signer_gap(text.byte(end)) && text.byte(end) != '"' { end += 1 }
+    if end == text.len() { return .None }
+    let principals: str = text[..end].clone()
+    let rest = end
+    if text.byte(end) == '"' {
+        let close = text.find_from("\"", end + 1) catch { NotFound { .. } => return .None }
+        principals.push(text[end + 1..close])
+        rest = close + 1
+    }
+    while rest < text.len() && is_signer_gap(text.byte(rest)) { rest += 1 }
+    .Some((principals, text[rest..].clone()))
+}
+
+/// Where the options at the start of `text` end: at the first blank outside quotes.
+priv fn signer_options_end(text: str) -> Option<u64> {
+    let in_quotes = false
+    let at: u64 = 0
+    while at < text.len() {
+        let b = text.byte(at)
+        if !in_quotes && is_blank_byte(b) { return .Some(at) }
+        let escaped = b == '\\' && at + 1 < text.len() && text.byte(at + 1) == '"'
+        if b == '"' { in_quotes = !in_quotes }
+        at += if escaped { 2 } else { 1 }
+    }
+    .None
+}
+
+/// Whether one of the patterns of `patterns`, separated by commas, takes `principal`, and none that
+/// starts with `!` does.
+priv fn signer_principal_matches(patterns: str, principal: str) -> bool {
+    let matched = false
+    for pattern in patterns.split(",") {
+        let negated = pattern.starts_with("!")
+        if !signer_pattern_matches(if negated { pattern[1..].clone() } else { pattern.clone() }, principal) { continue }
+        if negated { return false }
+        matched = true
+    }
+    matched
+}
+
+/// Whether `pattern` takes the whole of `text`. As in the pattern of JavaScript that TypeScript makes
+/// of it, `?` takes one UTF-16 unit, `*` any number of them, and neither takes a line end.
+priv fn signer_pattern_matches(pattern: str, text: str) -> bool {
+    let units = signer_units(pattern)
+    let reached: Vec<bool> = [true]
+    for unit in units { reached.push(unit == '*' && reached[reached.len() - 1]) }
+    for own in signer_units(text) {
+        let dot = own != '\n' && own != '\r' && !is_line_separator(own)
+        let next: Vec<bool> = [false]
+        for i in 0..units.len() {
+            let taken = if units[i] == '*' { (reached[i + 1] && dot) || next[i] } else { reached[i] && (units[i] == own || (units[i] == '?' && dot)) }
+            next.push(taken)
+        }
+        reached = next
+    }
+    reached[units.len()]
+}
+
+/// The UTF-16 units of `text`.
+priv fn signer_units(text: str) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for c in text.chars() {
+        out.push(first_code_unit(c))
+        if c >= SUPPLEMENTARY { out.push(second_code_unit(c)) }
+    }
+    out
+}
