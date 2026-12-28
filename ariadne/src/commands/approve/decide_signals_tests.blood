@@ -18,7 +18,7 @@ test "decide: a signal at any git command leaves whole decisions in their order,
         let home = real_path(t.path())?
         let root = std.path.join(home, "root")
         let vars = std.sys.EnvMap.set(story_user(home, .Kept)?, STAND_IN_VARIABLE, "accept")?
-        provide { std.sys.Env.Fixed(vars), JsonConsole } {
+        provide { std.sys.Env.Fixed(vars), CommandConsole(true) } {
             require_own_home(home)?
             let program = std.path.join(home, "bin/git")
             put(program, read_file(program)?.replace(MEDDLE, SIGNAL_AT_COMMAND))?

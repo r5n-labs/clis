@@ -250,7 +250,7 @@ test "ari review: the program keeps its answer apart from what it tells, and a s
         let program = released_program(["review"])?
         let vars = story_user(dir, .Kept)?
         std.sys.Fs.remove(std.path.join(dir, "bin/git"))?
-        provide { std.sys.Env.Fixed(vars), JsonConsole } {
+        provide { std.sys.Env.Fixed(vars), CommandConsole(true) } {
             require_own_home(dir)?
             let root = std.path.join(dir, "blood/work")
             put("$dir/blood/.gitconfig", FIXTURE_CONFIG)?

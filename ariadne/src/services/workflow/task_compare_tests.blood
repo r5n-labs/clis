@@ -51,7 +51,7 @@ priv fn assert_same_tasks(mut r: Recording, title: str, dir: str, steps: [std.js
     std.sys.Fs.make_dir_all(home)?
     let vars = story_user(home, kind)?
     if !(kind is .Commands || meddles(steps)) { std.sys.Fs.remove(std.path.join(home, "bin/git"))? }
-    provide { std.sys.Env.Fixed(vars), JsonConsole } {
+    provide { std.sys.Env.Fixed(vars), CommandConsole(true) } {
         require_own_home(home)?
         build_fixture(mine, TASK_FIXTURE)?
         std.sys.Fs.remove(log) ?? ()

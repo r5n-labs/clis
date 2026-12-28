@@ -32,7 +32,7 @@ test "decide: a change at any git command is never signed or recorded unless the
         let made = made_touches(mut r, home)?
         close_recording(r)?
         let vars = std.sys.EnvMap.set(story_user(home, .Kept)?, STAND_IN_VARIABLE, "unavailable")?
-        provide { std.sys.Env.Fixed(vars), JsonConsole } {
+        provide { std.sys.Env.Fixed(vars), CommandConsole(true) } {
             require_own_home(home)?
             build_fixture(root, TASK_FIXTURE)?
             for line in task_lines(root, batch_steps(made, [OWN_KEY, POLICY, ONE_ANSWER])?)? { assert !line.starts_with("refused") }

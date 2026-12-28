@@ -21,7 +21,7 @@ priv fn ari_answer(root: str, args: [std.json.Value]) -> std.json.Value needs { 
     let is_terminal = args[0].get_view("tty") is .Some(.Bool(true))
     let owners: Map<str, u32> = Map.new()
     provide { clikit.Sys.Fixed(asked_tree(root, args[0]), clikit.Sys.euid(), owners), std.sys.Stdio.Capture, Progress.Quiet, Presence.StandIn } {
-        let ran = if is_terminal { provide { ScriptedSeat([], root, SEAT_COLUMNS) } { try run_words(words) } } else { provide { JsonConsole } { try run_words(words) } }
+        let ran = if is_terminal { provide { ScriptedSeat([], root, SEAT_COLUMNS) } { try run_words(words) } } else { provide { CommandConsole(true) } { try run_words(words) } }
         let seen = clikit.captured(0)
         match ran {
             .Ok(outcome) => {

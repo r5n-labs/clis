@@ -1,10 +1,13 @@
 namespace ariadne
 
-/// The terminal of a command that prints a JSON document: nobody is asked there, wherever in the program
-/// a question would come up. It stands for the `jsonMode` of the TypeScript framework, so the command
-/// line provides it for `--json`.
-pub layer JsonConsole: clikit.Console needs { clikit.Console } {
-    fn attended() -> bool { false }
+/// The terminal under a command. With `json` the command prints a document, and nobody is asked there,
+/// wherever in the program a question would come up. It stands for the `jsonMode` of the TypeScript
+/// framework.
+///
+/// One layer for both answers: Blood compiles everything below a `provide` anew for every layer type that
+/// stands there, so a second type would be a second copy of every command in the program.
+pub layer CommandConsole(json: bool): clikit.Console needs { clikit.Console } {
+    fn attended() -> bool { !json && clikit.Console.attended() }
     fn colour() -> bool { clikit.Console.colour() }
     fn size() -> (u64, u64) { clikit.Console.size() }
     fn open() -> clikit.RawConsole fails { std.sys.IoError } { clikit.Console.open()? }

@@ -43,7 +43,7 @@ test "task: a start that cannot be recorded leaves the task ready and the earlie
         let t = std.r#test.TempDir.with_prefix("ariadne-unstarted")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
-        provide { std.sys.Env.Fixed(fixture_env(home, [])?), JsonConsole } {
+        provide { std.sys.Env.Fixed(fixture_env(home, [])?), CommandConsole(true) } {
             require_own_home(home)?
             let p = start_places(home)?
 
@@ -86,7 +86,7 @@ test "task: a draft that was made ready and could not start says so, whatever st
         let t = std.r#test.TempDir.with_prefix("ariadne-drafted")?
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
-        provide { std.sys.Env.Fixed(fixture_env(home, [])?), JsonConsole } {
+        provide { std.sys.Env.Fixed(fixture_env(home, [])?), CommandConsole(true) } {
             require_own_home(home)?
             let p = start_places(home)?
             let draft = create_task(p.root, "Drafted", CreateOptions {})?.task.contract.id.clone()

@@ -22,7 +22,7 @@ test "gate: a stage that waits is dated by its start, and a signal at the claim 
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
         let root = std.path.join(home, "root")
-        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
             require_own_home(home)?
             build_fixture(root, TASK_FIXTURE)?
             put(std.path.join(root, ".ari/packs/patient.yaml"), "name: patient\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: approval }\n")?
@@ -53,7 +53,7 @@ test "task: a signal at a lock is what a start tells, also when the pointer cann
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
         let root = std.path.join(home, "root")
-        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
             require_own_home(home)?
             build_fixture(root, TASK_FIXTURE)?
             for own in [step("createTask", [clikit.str_json("Wait"), js_object([])]), contract_step("wait", "Wait", js_object([])), told(["readyTask", "wait"])] {

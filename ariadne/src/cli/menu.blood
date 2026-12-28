@@ -95,7 +95,7 @@ priv fn run_from_menu(command: clikit.CommandDoc) -> Option<u8> needs { Deciding
 
 priv fn answered_from_menu(command: clikit.CommandDoc) -> u8 needs { Deciding, std.os.Libc } fails { clikit.Fault } {
     let call = if command.prompts { CommandCall { options: options_json(parse_words([], command.options)?, command.options), operands: [], json: false } } else { command_call(command, [], false)? }
-    report_answer(command.name, run_named_command(command.name, call)?)
+    report_answer(command.name, run_on_console(command.name, call)?)
 }
 
 /// Writes what belongs to the menu itself where its questions are, so stdout stays that of the commands. A terminal

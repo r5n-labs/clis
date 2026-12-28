@@ -38,6 +38,11 @@ priv fn ari_commands() -> Vec<clikit.CommandDoc> {
     ]
 }
 
+/// Runs the command `name` below the terminal that its call asks for. Every command starts here.
+priv fn run_on_console(name: str, call: CommandCall) -> clikit.Outcome needs { Deciding, std.os.Libc } fails { clikit.Fault } {
+    provide { CommandConsole(call.json) } { return run_named_command(name, call)? }
+}
+
 /// Runs the command `name`, whose words have been read.
 priv fn run_named_command(name: str, call: CommandCall) -> clikit.Outcome needs { Deciding, std.os.Libc } fails { clikit.Fault } {
     match name {

@@ -37,7 +37,7 @@ test "review: the ledger of a run knows each reviewer that ari launched in it" {
         let home = real_path(t.path())?
         let root = std.path.join(home, "root")
         let _ = story_user(home, .Kept)?
-        provide { std.sys.Env.Fixed(fixture_env(home, [(RUN_VARIABLE, LEDGER_RUN.clone())])?), JsonConsole } {
+        provide { std.sys.Env.Fixed(fixture_env(home, [(RUN_VARIABLE, LEDGER_RUN.clone())])?), CommandConsole(true) } {
             require_own_home(home)?
             build_fixture(root, TASK_FIXTURE)?
             take_review_steps(root, LEDGER_STORY.split("[\"reviewTask\"")[0])?
@@ -62,7 +62,7 @@ test "review: a gate does not tell what argus may send, and says it afterwards" 
         let home = real_path(t.path())?
         let root = std.path.join(home, "root")
         let heard = std.path.join(home, "heard")
-        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole, Progress.Kept(heard) } {
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true), Progress.Kept(heard) } {
             require_own_home(home)?
             build_fixture(root, TASK_FIXTURE)?
             take_review_steps(root, ASKING_STORY)?

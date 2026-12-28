@@ -49,8 +49,8 @@ priv fn answered(args: [str]) -> u8 needs { Deciding, std.os.Libc, std.sys.Tty }
         .Overview { all, json } => write_page(root_page(ari_commands(), help_suggestions(), all, json), json),
         .Menu { json } => open_menu(ari_commands(), json)?,
         .Run(name, call) => {
-            if call.json { provide { JsonConsole } { return clikit.report_outcome(run_named_command(name, call)?, true) } }
-            report_answer(name, run_named_command(name, call)?)
+            let answer = run_on_console(name, call)?
+            if call.json { clikit.report_outcome(answer, true) } else { report_answer(name, answer) }
         },
     }
 }
