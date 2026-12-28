@@ -7,6 +7,19 @@ pub const PRIVATE_HINT: str = "Keep host names, addresses and personal data in l
 /// The files under `.ari/` that are searched whenever they change.
 priv const CHECKED_ARI: [str; 3] = [AGENT_WRITABLE_ARI[0], AGENT_WRITABLE_ARI[1], ".ari/knowledge/**"]
 
+/// Every path that `is_guarded_path` takes lies at one of these places.
+priv const GUARDED_PLACES: [str; 5] = [INSTRUCTION_FILES[0], INSTRUCTION_FILES[1], ".ari/tasks", ".ari/designs", ".ari/knowledge"]
+
+/// Whether `changed_ari_file_problems` searches `path`, with `wanted` for the globs of `CHECKED_ARI`.
+priv fn is_guarded_path(wanted: [Glob], path: str) -> bool {
+    is_instruction_file(path) || any_glob_matches(wanted, path)
+}
+
+/// The changed files that `changed_ari_file_problems` can search. git reads no other file for them.
+priv fn guarded_changes_since(root: str, base: str) -> Vec<str> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    changed_files_within(root, base, GUARDED_PLACES)?
+}
+
 /// `Withheld`: a text without what may not get into a record, and the names of what it had.
 priv struct Withheld {
     text: str
@@ -142,7 +155,7 @@ priv fn changed_ari_file_problems(root: str, base: str, changed: [str], except: 
     let paths: Vec<str> = []
     let texts: Vec<str> = []
     for path in changed {
-        if !is_instruction_file(path) && !any_glob_matches(wanted, path) { continue }
+        if !is_guarded_path(wanted, path) { continue }
         let .Some(text) = text_to_commit(root, path, except.any({ name => name == path }))? else { continue }
         paths.push(path.clone())
         texts.push(text)

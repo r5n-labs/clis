@@ -18,17 +18,32 @@ priv const REPOSITORY_TAG_LENGTH: u64 = 12
 /// The paths that differ between the commit `base` and the working tree or the index, untracked
 /// files included, sorted.
 priv fn changed_files_since(root: str, base: str) -> Vec<str> needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    changed_files_within(root, base, [])?
+}
+
+/// `changed_files_since` of what lies at `places`, files and folders, or of everything without any.
+/// git reads only those files then. A place is a plain name: a pattern would be read in another way,
+/// or match nothing, under the `GIT_*_PATHSPECS` variables of a user.
+priv fn changed_files_within(root: str, base: str, places: [str]) -> Vec<str> needs { Programs, std.sys.Random } fails { clikit.Fault } {
     let unstaged = with_temporary_index(without_hooks(), root) { index =>
         reveal_paths(without_hooks(), root, hidden_files(GitRunner {}, root)?, index)?
-        run_git(root, diff_names([base.clone(), "--"]), GitOptions { vars: index_vars(index) })?
+        run_git(root, diff_names(followed_by([base.clone(), "--"], places)), GitOptions { vars: index_vars(index) })?
     }?
-    let staged = run_git(root, diff_names(["--cached", base.clone(), "--"]), GitOptions {})?
-    let untracked = run_git(root, ["ls-files", "--others", "--exclude-standard", "-z"], GitOptions {})?
+    let staged = run_git(root, diff_names(followed_by(["--cached", base.clone(), "--"], places)), GitOptions {})?
+    let others: Vec<str> = ["ls-files", "--others", "--exclude-standard", "-z"]
+    if places.len > 0 { others = followed_by(followed_by(others, ["--"]), places) }
+    let untracked = run_git(root, others, GitOptions {})?
     let paths = split_nul(unstaged.stdout)
     for more in [staged.stdout, untracked.stdout] {
         for path in split_nul(more) { paths.push(path.clone()) }
     }
     unique_sorted(paths)
+}
+
+priv fn followed_by(words: [str], more: [str]) -> Vec<str> {
+    let out = words.to_vec()
+    for word in more { out.push(word.clone()) }
+    out
 }
 
 /// The paths that differ between two commits, sorted.
@@ -37,9 +52,7 @@ priv fn changed_files_between(root: str, base: str, commit: str) -> Vec<str> nee
 }
 
 priv fn diff_names(more: [str]) -> Vec<str> {
-    let out = DIFF_NAMES.to_vec()
-    for word in more { out.push(word.clone()) }
-    out
+    followed_by(DIFF_NAMES, more)
 }
 
 /// The hash of the tree that a commit of everything in the working tree would have, without the paths

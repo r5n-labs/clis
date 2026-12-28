@@ -61,10 +61,15 @@ priv fn assert_same_tasks(mut r: Recording, title: str, dir: str, steps: [std.js
 }
 
 /// The git commands that the last step ran, sorted, because TypeScript runs some of them at the same time.
+/// The paths that the guard of ari's files asks git about leave the comparison: TypeScript asks about every
+/// path (docs/changes-from-ts.md), and `guarded_gate_tests.blood` holds what they are.
 priv fn step_commands(log: str) -> Vec<str> needs { std.sys.Fs } {
     let out: Vec<str> = []
+    let places = std.text.join(GUARDED_PLACES.to_vec().map({ place => " <$place>" }), "")
     for command in (std.sys.Fs.read_text(log) ?? "").split("\n") {
-        if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) { out.push("git${halves.after}") }
+        if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) {
+            out.push("git${halves.after}".replace(" <-z> <-->$places", " <-z>").replace(" <-->$places", " <-->"))
+        }
     }
     std.sys.Fs.remove(log) ?? ()
     out.sort_by({ a, b => utf16_cmp(a, b) })

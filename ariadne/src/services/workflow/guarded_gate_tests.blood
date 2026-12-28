@@ -1,0 +1,42 @@
+namespace ariadne
+
+/// The task `guard-it` with the gates `gates`, begun in a repository of its own.
+priv fn guarded_task(gates: str, fields: str) -> str {
+    "[\"put\",\".ari/packs/guarded.yaml\",\"name: guarded\\nstages:\\n  - { name: only, instruction: Do it., gates: [$gates] }\\n\"]\n[\"begun\",\"Guard it\",\"guard-it\",{\"pack\":\"guarded\"$fields}]\n"
+}
+
+/// The lines of `ari check` for the story `task`, with the git commands that it ran.
+priv fn checked_story(task: str) -> Vec<str> needs { Storied, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let t = std.r#test.TempDir.with_prefix("ariadne-guarded-gate")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let home = real_path(t.path())?
+    let root = std.path.join(home, "root")
+    provide { std.sys.Env.Fixed(story_user(home, .Commands)?) } {
+        require_own_home(home)?
+        build_fixture(root, TASK_FIXTURE)?
+        for line in task_lines(root, task_steps_of(task)?)? {
+            if line.starts_with("refused") { clikit.write_stderr(line) }
+            assert !line.starts_with("refused")
+        }
+        task_lines(root, task_steps_of("[\"checkActive\"]")?)?
+    }
+}
+
+test "guard: a file that appears after the scope gate asked is searched" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        // Only the guard names this folder to git, so the file is written after every gate has passed.
+        let meddle = "[\"put\",\".git/meddle.when\",\".ari/knowledge\"]\n[\"put\",\".git/meddle\",\"mkdir -p .ari/knowledge; echo Reach 10.20.30.40. >.ari/knowledge/late.md\"]\n"
+        let lines = checked_story("${guarded_task("{ kind: scope }", "")}$meddle")?
+        if !lines.any({ line => line.contains("private data") }) { for line in lines { clikit.write_stderr(line) } }
+        assert lines.any({ line => line.contains("\"ok\":false") && line.contains("private data") })
+    }
+}
+
+test "guard: a file of ari that a check of the stage wrote is searched" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let checks = ",\"checks\":{\"works\":{\"run\":\"mkdir -p .ari/knowledge; printf 'Reach 10.%s.30.40.' 20 >.ari/knowledge/late.md\"}}"
+        let lines = checked_story(guarded_task("{ kind: scope }, { kind: checks, select: all, expect: pass }", checks))?
+        if !lines.any({ line => line.contains("private data") }) { for line in lines { clikit.write_stderr(line) } }
+        assert lines.any({ line => line.contains("\"ok\":false") && line.contains("private data") })
+    }
+}
