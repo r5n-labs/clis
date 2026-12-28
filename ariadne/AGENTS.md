@@ -317,7 +317,7 @@ No signal handler of ari does anything: `main` holds SIGHUP, SIGINT and SIGTERM 
 | the limit of a review | `review_limit(config, agent)`, `review_limit_detail` |
 | what comes next | `next_action(NextInput { .. })`, `startable_tasks(tasks, candidates)`, and `next_action_json` for the document |
 | commands and their evidence | `run_specs(specs, expect, cwd, label)`; `command_specs(checks)` makes the commands of a contract; `check_run_json` |
-| what a person hears meanwhile | the label of `run_specs`, `.None` for silence, and the service `Progress`: a command that has somewhere to write provides a layer of it, every other one `Progress.Quiet` |
+| what a person hears meanwhile | the label of `run_specs`, `.None` for silence, and the service `Progress`: a command that has somewhere to write provides a layer of it, every other one has `Progress.Said(.Nobody)` from `main` |
 | the worktree of a base commit | `with_base_worktree(root, base, settings) { directory => .. }` |
 | the regression gate | `evaluate_regression(RegressionInput { .. }) { action => .. }`, where the closure fails when nobody trusts the configuration |
 | the artifact gate | `artifact_result(ArtifactInput { .. }) { text => .. }`, where the closure gives what must not be committed and `[]` when nothing is compared; `artifact_gate(gate)` gives the `ArtifactGate` of a `Gate` |
@@ -573,7 +573,7 @@ A reviewer is an agent that reads a change which may be hostile. It works in a c
 | `ari verify` | `run_verify(VerifyFlags)?` gives a `clikit.Outcome` whose code is 1 when a task failed, a path is uncovered or a check regressed |
 | `--replay` | `replay(root, since)?`, `DEFAULT_REPLAY_SINCE`; the document comes from `replay_report_json` |
 | the texts | `render_verify`, `render_replay`, `verify_line`, `without_log_commands` |
-| the messages meanwhile | the layer `Progress.Verifying`, which writes to standard error |
+| the messages meanwhile | the layer `Progress.Said(.Verify)`, which writes to standard error |
 
 - **What a command printed and what a person wrote must not leave its place in the text.** A log of CI would read a line that starts with `ok` as a verdict, and `##[` or an escape sequence as an order. So the text is put together first, and then every line goes through `verify_line`; output and commands also go through `without_log_commands`.
 - The document of `--json` keeps the output as it was, without its private parts, and in the bytes that 0.18 writes.
@@ -777,7 +777,7 @@ priv fn note_interrupted_queue(mut q: Queue) needs { Store, std.sys.Stdio } fail
 | the menu | `open_menu(commands, json)?` |
 | the commands that were removed | `RETIRED_COMMANDS`, `refuse_removed(words)?` |
 
-- **A command joins the program with two lines in `cli/commands.blood`:** its `CommandDoc` in `ari_commands()`, in the order in which the help lists them, and its call in `run_named_command`, for example `"context" => run_context(operand_at(call.operands, 0), ..)?`. Help, `--help --json`, the options and every refusal follow from the `CommandDoc`. A layer that only one command needs, such as `Progress.Verifying`, is provided in the line of that command. Assert its help and its refusals in a test of its own.
+- **A command joins the program with two lines in `cli/commands.blood`:** its `CommandDoc` in `ari_commands()`, in the order in which the help lists them, and its call in `run_named_command`, for example `"context" => run_context(operand_at(call.operands, 0), ..)?`. Help, `--help --json`, the options and every refusal follow from the `CommandDoc`. A layer that only one command needs, such as `CommitAnswers.Kept`, is provided in the line of that command. Assert its help and its refusals in a test of its own.
 - **A command with others below it takes no words of its own:** alone it prints its help, and only the commands below it have a line in `run_named_command`. Its tests are in `cli/groups_tests.blood`: words at random, and calls of the whole program.
 - `options` is a JSON object with names in camel case, `dryRun` for `--dry-run`. It holds only what was given: a flag as a boolean, and everything else as text, a number in JavaScript's spelling. Defaults belong to the function of the command. `commands/options.blood` turns the object into the flags of a command with `is_on(flags, name)` and `flag_text(flags, name)`.
 - `run_on_console` runs every command under `CommandConsole`, and with `--json` nobody is asked anywhere below it.
