@@ -1,6 +1,6 @@
 # Atlas (Blood) - Agent Guidelines
 
-Atlas written in Blood: one package, namespace `atlas`, built to one native executable. The root [AGENTS.md](../AGENTS.md) still applies; this guide covers what differs from the TypeScript packages. User-facing behaviour belongs in [README.md](README.md).
+Atlas written in Blood: one package, namespace `atlas`, built to one native executable. The root [AGENTS.md](../AGENTS.md) still applies; this guide covers what is particular to atlas. User-facing behaviour belongs in [README.md](README.md).
 
 ## Toolchain
 
@@ -18,7 +18,7 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 - `ffi: Ffi {}` wires std's own extern services (`std.sys.FsSys` and friends). Atlas declares no C symbols of its own.
 - `scripts/test.sh` builds `.build/atlas` and runs `blood test` with `ATLAS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. Command tests spawn that binary, so always run tests through the script. It names `atlas`, because a bare `blood test` covers the whole workspace; clikit's own tests run with `sh ../clikit/scripts/test.sh`.
 - The compiler cache is in `~/.cache/blood` (`BLOOD_CACHE_DIR` moves it); `.blood/`, where releases before 0.0.23 kept it, and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.
-- `tsconfig` and `bun check` do not read this directory; Biome reads only the package.json files under `npm/`. The ari checks for atlas tasks run `blood check`, `blood lint` and the script.
+- The ari checks for atlas tasks run `blood check`, `blood lint` and the script.
 
 ## Layout
 

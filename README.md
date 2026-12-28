@@ -6,7 +6,7 @@
 
 Release packages, run your own CI, compose environments, review code and keep coding agents on contract.
 
-[![CI](https://github.com/r5n-labs/clis/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/r5n-labs/clis/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE) [![Runtime](https://img.shields.io/badge/runtime-bun-f9f1e1.svg)](https://bun.sh)
+[![CI](https://github.com/r5n-labs/clis/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/r5n-labs/clis/actions/workflows/ci.yml) [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE) [![Runtime](https://img.shields.io/badge/runtime-none-2ea44f.svg)](#choose-a-tool)
 
 </div>
 
@@ -24,10 +24,10 @@ Five command-line tools with no runtime dependencies. All are native binaries fo
 
 ## Get started
 
-Install the tools with Bun:
+Install the tools with npm, or with `bun add -g`:
 
 ```sh
-bun add -g @r5n/sisyphus @r5n/hydra @r5n/atlas @r5n/argus @r5n/ariadne
+npm install -g @r5n/sisyphus @r5n/hydra @r5n/atlas @r5n/argus @r5n/ariadne
 sis --help
 hydra --help
 atlas --help
@@ -44,21 +44,19 @@ Clone this repository and run commands from its root:
 ```sh
 git clone https://github.com/r5n-labs/clis.git
 cd clis
-bun install
-bun ari --help
+sh tools/github/blood/install.sh
+~/.blood/bin/blood pkg fetch
+npm ci
 ```
 
 | Task | Command |
 | --- | --- |
-| Build and test the CLIs written in Blood | `sh atlas/scripts/test.sh`, `sh sisyphus/scripts/test.sh`, `sh hydra/scripts/test.sh`, `sh argus/scripts/test.sh`, `sh ariadne/scripts/test.sh`; see the guides of [Atlas](atlas/AGENTS.md), [Sisyphus](sisyphus/AGENTS.md), [Hydra](hydra/AGENTS.md), [Argus](argus/AGENTS.md) and [Ariadne](ariadne/AGENTS.md) |
-| Run the published Sisyphus that releases this repository, Argus that reviews it or Ariadne that tracks its tasks | `bun sis`, `bun argus`, `bun ari` |
-| Run tests | `bun run test` |
-| Check formatting | `bun biome check` |
-| Apply formatting | `bun lint` |
-| Check file sizes | `bun run lint:size` |
-| Check types | `bun check` |
+| Build and test a CLI | `sh atlas/scripts/test.sh`, `sh sisyphus/scripts/test.sh`, `sh hydra/scripts/test.sh`, `sh argus/scripts/test.sh`, `sh ariadne/scripts/test.sh`; see the guides of [Atlas](atlas/AGENTS.md), [Sisyphus](sisyphus/AGENTS.md), [Hydra](hydra/AGENTS.md), [Argus](argus/AGENTS.md) and [Ariadne](ariadne/AGENTS.md) |
+| Check types and lint | `~/.blood/bin/blood check`, `~/.blood/bin/blood lint` |
+| Test the tools, the workflows and the documents | `sh tools/scripts/test.sh` |
+| Run the published Sisyphus that releases this repository, Argus that reviews it or Ariadne that tracks its tasks | `npx sis`, `npx argus`, `npx ari` |
 
-[cli-core](packages/core) provides the shared command framework; [tools](tools) contains build and publishing utilities. Both are private and bundled into the CLIs. See [AGENTS.md](AGENTS.md) for repository conventions.
+The CLIs are written in Blood and share the library `clikit`; [tools](tools) packs and releases them. See [AGENTS.md](AGENTS.md) for repository conventions. The branch [`old/legacy`](https://github.com/r5n-labs/clis/tree/old/legacy) and its history keep the former TypeScript versions.
 
 To report a vulnerability, or to see what each tool runs and sends, read the [security policy](SECURITY.md).
 
