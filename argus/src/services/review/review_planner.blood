@@ -22,9 +22,19 @@ priv struct PlannedItem {
     bytes: u64
 }
 
+/// A context of `target` that was hashed and measured, at its place in the plan.
+priv struct HashedContext {
+    target: str
+    place: u64
+    input_hash: str
+    bytes: u64
+}
+
 /// Makes the plan of a run and refreshes it. It keeps the project, because an answer can ask for more
 /// context. `items` belong to the items of the plan at the same places. `places` gives the place of a
-/// context in the plan by its id, and `built` counts the contexts that were made.
+/// context in the plan by its id, and `built` counts the contexts that were made. `hashed` has those of
+/// the last target: most questions about it see the same context, and hashing one costs far more than
+/// comparing it.
 priv struct ReviewPlanner {
     store: EvaluationStore
     project: ProjectVersions
@@ -35,6 +45,7 @@ priv struct ReviewPlanner {
     items: Vec<PlannedItem> = []
     places: Map<str, u64> = Map.new()
     built: u64 = 0
+    hashed: Vec<HashedContext> = []
 }
 
 /// The planner for `project` with the questions, the model and the limits of `config`. Answers of an
@@ -98,10 +109,11 @@ priv fn target_instructions(q: Question, target: SourceTarget) -> str {
 priv fn plan_item(mut planner: ReviewPlanner, mut plan: ReviewPlan, at: ReviewTarget, group: u64, question: u64) needs { std.sys.Fs } fails { clikit.Fault } {
     let asked = PlannedItem { at, group, question, bytes: 0 }
     let target = plan.targets.len() - 1
-    let found = found_context(mut planner, plan.targets[target].id, asked, false)?
-    let bytes = payload_envelope_bytes(planner.model, found.context) catch { e => fail fault_of(e) }
+    let found = found_context(mut planner, plan.contexts, plan.targets[target].id, asked, false)?
+    let bytes = found.bytes
     let input_hash = found.input_hash.clone()
     let context = planned_context(mut planner, mut plan, move found)
+    remember_context(mut planner, plan.targets[target].id, context, input_hash, bytes)
     let q = planner.questions[group][question]
     let evaluation = find_evaluation(planner.store, input_hash, q.hash, q.question.criteria)?
     let item = ReviewItem { target, question: q.question.clone(), instructions: target_instructions(q.question, plan.targets[target]), context, input_hash, question_hash: q.hash.clone(), evaluation }
@@ -112,19 +124,33 @@ priv fn plan_item(mut planner: ReviewPlanner, mut plan: ReviewPlan, at: ReviewTa
     plan.items.push(item)
 }
 
-/// A context with its id and the hash that finds its answers.
+/// A context with its id, the hash that finds its answers and the bytes of a request that holds it.
 priv struct FoundContext {
     id: str
     input_hash: str
+    bytes: u64
     context: ReviewContext
 }
 
 /// The context of `asked`, whose target has the id `target_id`.
-priv fn found_context(mut planner: ReviewPlanner, target_id: str, asked: PlannedItem, expanded: bool) -> FoundContext fails { clikit.Fault } {
+priv fn found_context(mut planner: ReviewPlanner, contexts: [(str, ReviewContext)], target_id: str, asked: PlannedItem, expanded: bool) -> FoundContext fails { clikit.Fault } {
     let context = build_context(mut planner.builder, mut planner.project, asked.at, planner.questions[asked.group][asked.question].context, expanded)?
     planner.built += 1
+    for known in planner.hashed {
+        if known.target == target_id && contexts[known.place].1 == context {
+            return FoundContext { id: contexts[known.place].0.clone(), input_hash: known.input_hash.clone(), bytes: known.bytes, context }
+        }
+    }
     let ContextIdentity { context_id, input_hash } = context_identity(planner.project.root, target_id, payload_state_json(context))
-    FoundContext { id: context_id, input_hash, context }
+    let bytes = payload_envelope_bytes(planner.model, context) catch { e => fail fault_of(e) }
+    FoundContext { id: context_id, input_hash, bytes, context }
+}
+
+/// Keeps the hashes of a context of `target`, and forgets those of the target before it.
+priv fn remember_context(mut planner: ReviewPlanner, target: str, place: u64, input_hash: str, bytes: u64) {
+    if planner.hashed.len() > 0 && planner.hashed[0].target != target { planner.hashed = [] }
+    if (planner.hashed.any { known => known.place == place }) { return }
+    planner.hashed.push(HashedContext { target: target.clone(), place, input_hash: input_hash.clone(), bytes })
 }
 
 /// The place of `found` in the plan, where a context that is there already is not added again.
@@ -143,12 +169,12 @@ priv fn planned_context(mut planner: ReviewPlanner, mut plan: ReviewPlan, move f
 priv fn expand_items(mut planner: ReviewPlanner, mut plan: ReviewPlan) needs { std.sys.Fs } fails { clikit.Fault } {
     for i in 0..plan.items.len() {
         if plan.items[i].expanded || plan.items[i].context_note.is_some() || !asks_for_context(plan.items[i]) { continue }
-        let found = found_context(mut planner, plan.targets[plan.items[i].target].id, planner.items[i], true)?
+        let found = found_context(mut planner, plan.contexts, plan.targets[plan.items[i].target].id, planner.items[i], true)?
         if same_evidence(found.context, plan.contexts[plan.items[i].context].1) {
             plan.items[i].context_note = .Some(NO_NEW_EVIDENCE_NOTE.clone())
             continue
         }
-        let bytes = planner.items[i].bytes + (payload_envelope_bytes(planner.model, found.context) catch { e => fail fault_of(e) })
+        let bytes = planner.items[i].bytes + found.bytes
         if bytes > planner.request_bytes {
             plan.items[i].context_note = .Some("Expanded context requires $bytes bytes; limit is ${planner.request_bytes}. The initial insufficient-context answer is retained without a follow-up request.")
             continue
@@ -182,6 +208,7 @@ priv fn drop_unused_contexts(mut planner: ReviewPlanner, mut plan: ReviewPlan) {
     let used: Set<u64> = Set.new()
     for item in plan.items { used.insert(item.context) }
     if used.len() == plan.contexts.len() { return }
+    planner.hashed = []
     let moved: Map<u64, u64> = Map.new()
     let kept: Vec<(str, ReviewContext)> = []
     let place: u64 = 0

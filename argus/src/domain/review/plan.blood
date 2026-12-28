@@ -1,12 +1,14 @@
 namespace argus
 
 /// A source that a context supplies beside the reviewed one.
+@derive(Eq)
 priv struct RelatedSource {
     path: str
     source: str
 }
 
 /// Everything a model sees of one target.
+@derive(Eq)
 priv struct ReviewContext {
     language: str
     path: str

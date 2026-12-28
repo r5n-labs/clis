@@ -13,6 +13,7 @@ priv struct ReferenceOptions {
 }
 
 /// Expressions of the file `path` that could not be followed to a declaration.
+@derive(Eq)
 priv struct Unresolved {
     path: str
     expressions: Vec<str>
