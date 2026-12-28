@@ -7,9 +7,8 @@ priv struct BatchLimits {
     bytes: u64
 }
 
-/// The requests for the questions of `plan` that have no answer yet, `batches` in
-/// services/RequestBatcher.ts. Questions share a request when they are about the same context and
-/// both are, or neither is, a follow-up.
+/// The requests for the questions of `plan` that have no answer yet. Questions share a request
+/// when they are about the same context and both are, or neither is, a follow-up.
 priv fn request_batches(plan: ReviewPlan, config: Config) -> Vec<RequestBatch> fails { clikit.Fault } {
     let model = resolve_model(plan.model) catch { e => fail fault_of(e) }
     let limits = BatchLimits {
@@ -42,8 +41,8 @@ priv fn batch_groups(plan: ReviewPlan) -> Vec<Vec<u64>> {
     groups
 }
 
-/// Fills requests with the questions at `items` in their order, `splitGroup` in
-/// services/RequestBatcher.ts. A question that does not fit begins the next request.
+/// Fills requests with the questions at `items` in their order. A question that does not fit
+/// begins the next request.
 priv fn split_batch_group(plan: ReviewPlan, model: str, items: [u64], limits: BatchLimits, mut out: Vec<RequestBatch>) fails { clikit.Fault } {
     let context = plan.items[items[0]].context
     let envelope = payload_envelope_bytes(model, plan.contexts[context].1) catch { e => fail fault_of(e) }
@@ -78,7 +77,7 @@ priv fn batch_request_id(plan: ReviewPlan, batch: RequestBatch) -> str {
     fingerprint(o.finish())
 }
 
-/// Whether `batch` asks a follow-up question, `isFollowUp` in services/ReviewSession.ts.
+/// Whether any question of `batch` is a follow-up.
 priv fn is_follow_up_batch(plan: ReviewPlan, batch: RequestBatch) -> bool {
     batch.items.any { i => plan.items[i].expanded }
 }
@@ -90,8 +89,8 @@ priv struct BatchQuota {
     follow_ups: u64 = 10
 }
 
-/// The first of `batches` that `quota` allows, `selectRequests` in services/ReviewSession.ts.
-/// Follow-up requests over their limit are passed over.
+/// The first of `batches` that `quota` allows. Follow-up requests over their limit are passed
+/// over.
 priv fn select_batches(plan: ReviewPlan, batches: [RequestBatch], quota: BatchQuota) -> Vec<RequestBatch> {
     let out: Vec<RequestBatch> = []
     let follow_ups: u64 = 0

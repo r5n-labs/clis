@@ -40,7 +40,7 @@ test "state: answers are accepted and refused as the TypeScript response schema 
             r#""type":"choice","choice":"a","confidence":0.9,"probabilities":{"a":0.9,"b":0.11}"#,
             r#""type":"choice","choice":"c","confidence":0.9,"probabilities":{"a":0.9,"b":0.1}"#,
         ] { cases.push("{$fields}") }
-        let expected = answer(mut r, "answers", t.path(), "answers", [query_texts(cases), r#"{"a":"A","b":"B"}"#])?
+        let expected = answer(mut r, "answers")?
         let lines: Vec<str> = []
         for text in cases {
             let parsed = try parse_answer(.Some(parse_js(text)?), .Some(sample_criteria()))

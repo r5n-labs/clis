@@ -17,7 +17,6 @@ priv struct ExpectedState {
     record: TaskRecord
 }
 
-/// `readTaskState`.
 priv fn read_task_state(root: str, id: str) -> TaskState needs { std.sys.Fs } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let project_packs = list_project_packs(root)?
@@ -25,16 +24,16 @@ priv fn read_task_state(root: str, id: str) -> TaskState needs { std.sys.Fs } fa
     TaskState { root: root.clone(), config, project_packs, stored }
 }
 
-/// `stageToDecide`: the stage that a person would approve now, none for another kind of decision and for a task
-/// that is not active.
+/// The stage that a person would approve now, none for another kind of decision and for a task that is not
+/// active.
 priv fn stage_to_decide(state: TaskState, kind: DecisionKind) -> Option<Stage> fails { clikit.Fault } {
     let task = state.stored.task
     if !(kind is .Stage) || !(task.record.status is .Active) { return .None }
     .Some(current_stage(task, resolve_pack(task.contract.pack, state.project_packs)?)?)
 }
 
-/// `requireDecidable`: fails when `decision` could not be recorded, whatever the person says. `moved_base` stands
-/// for the commit that the base would move to.
+/// Fails when `decision` could not be recorded, whatever the person says. `moved_base` stands for the commit that
+/// the base would move to.
 priv fn require_decidable(state: TaskState, decision: PendingDecision, stage: Option<Stage>, moved_base: Option<str>) needs { Programs } fails { clikit.Fault } {
     let task = state.stored.task
     let record = task.record
@@ -56,7 +55,7 @@ priv fn require_decidable(state: TaskState, decision: PendingDecision, stage: Op
     }
 }
 
-/// `frozenState`: the parts of the task that `decision` is about, as they are now.
+/// The parts of the task that `decision` is about, as they are now.
 priv fn frozen_state(state: TaskState, decision: PendingDecision, stage: Option<Stage>) -> FrozenState needs { Store } fails { clikit.Fault } {
     let root = state.root
     let written = state.stored.task.contract
@@ -80,7 +79,7 @@ priv fn frozen_state(state: TaskState, decision: PendingDecision, stage: Option<
     }
 }
 
-/// `currentGates`: the hash of the gates of the task as they are now, none without its pack.
+/// The hash of the gates of the task as they are now, none without its pack.
 priv fn present_gates_hash(state: TaskState) -> Option<str> {
     for pack in available_packs(state.project_packs) {
         if pack.name == state.stored.task.contract.pack { return .Some(gates_hash(pack, state.config)) }
@@ -88,7 +87,7 @@ priv fn present_gates_hash(state: TaskState) -> Option<str> {
     .None
 }
 
-/// `requireSameState`: fails when the task is no longer as `expected`, with `kept` for what did not happen.
+/// Fails when the task is no longer as `expected`, with `kept` for what did not happen.
 priv fn require_same_state(root: str, expected: ExpectedState, kept: str) needs { Store } fails { clikit.Fault } {
     let decision = expected.decision
     let present = read_task_state(root, decision.id)?
@@ -97,12 +96,11 @@ priv fn require_same_state(root: str, expected: ExpectedState, kept: str) needs 
     require_unchanged(decision.id, frozen_change(expected.frozen, now), kept, WHILE_WAITING)?
 }
 
-/// `requireSameBasis`: fails when a person or ari moved the task on between `shown` and `present`.
+/// Fails when a person or ari moved the task on between `shown` and `present`.
 priv fn require_same_basis(shown: TaskRecord, present: TaskRecord, kept: str) fails { clikit.Fault } {
     require_unchanged(shown.id, basis_change(shown, present), kept, WHILE_WAITING)?
 }
 
-/// `basisChange`.
 priv fn basis_change(before: TaskRecord, after: TaskRecord) -> Option<str> {
     if before.status != after.status { return .Some("its status is now ${name_of(TASK_STATUSES, after.status)}") }
     if before.stage != after.stage { return .Some(OTHER_STAGE.clone()) }
@@ -110,7 +108,7 @@ priv fn basis_change(before: TaskRecord, after: TaskRecord) -> Option<str> {
     .None
 }
 
-/// `frozenChange`: the first part that differs.
+/// The first part that differs.
 priv fn frozen_change(before: FrozenState, after: FrozenState) -> Option<str> {
     for (_, part) in FROZEN_PARTS {
         if frozen_part(before, part) != frozen_part(after, part) { return .Some(frozen_change_words(part)) }

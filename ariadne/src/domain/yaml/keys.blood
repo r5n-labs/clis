@@ -26,9 +26,9 @@ priv enum KeyReading {
     NoKey,
 }
 
-/// `keyProblem` of yaml-keys.ts: what is wrong with the keys of the document `yaml`, which Bun reads
-/// without a word: a key that is defined twice, or one with a tag, an anchor, an alias or a collection.
-/// `text_column` is one more than the column of the text that may go on, 0 for column -1.
+/// What is wrong with the keys of the document `yaml`, which Bun reads without a word: a key that is
+/// defined twice, or one with a tag, an anchor, an alias or a collection. `text_column` is one more
+/// than the column of the text that may go on, 0 for column -1.
 priv fn key_problem(yaml: str) -> Option<str> fails { ValidationError } {
     let scopes: Vec<KeyScope> = []
     let text_column: Option<u64> = .None
@@ -103,7 +103,6 @@ priv fn last_dash(line: str, column: u64) -> u64 {
     at
 }
 
-/// `keyOf` of yaml-keys.ts.
 priv fn line_key(content: str) -> KeyReading fails { ValidationError } {
     if content.starts_with("?") && (content.len() == 1 || is_blank_byte(content.byte(1))) { return .Unreadable }
     if content.starts_with("*") && has_ending_colon(content) { return .Unreadable }
@@ -143,8 +142,8 @@ priv fn quoted_key_end(text: str, at: u64) -> Option<u64> {
     if end == colon + 1 && end < text.len() { .None } else { .Some(end) }
 }
 
-/// The plain key at the start of `content`, `PLAIN_KEY` of yaml-keys.ts: up to the first colon before a
-/// blank or the end, and not past a comment.
+/// The plain key at the start of `content`: up to the first colon before a blank or the end, and not
+/// past a comment.
 priv fn plain_key(content: str) -> Option<LineKey> {
     if content.is_empty() || is_js_space(char_at(content, 0).0) { return .None }
     match content.byte(0) {
@@ -161,7 +160,7 @@ priv fn plain_key(content: str) -> Option<LineKey> {
     .None
 }
 
-/// `nodeOf` of yaml-keys.ts: what `content` starts, without its anchors and tags.
+/// What `content` starts, without its anchors and tags.
 priv fn line_node(content: str) -> (LineNodeKind, str) {
     let text = content[after_properties(content)..].clone()
     let kind: LineNodeKind = if is_blank_yaml(text) { .Block } else if text.starts_with("{") || text.starts_with("[") { .Flow } else { .Text }

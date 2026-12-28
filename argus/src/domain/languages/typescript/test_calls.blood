@@ -1,16 +1,15 @@
 namespace argus
 
-/// A call of a test runner, `TestCallback` in test-invocations.ts: what it declares, under which
-/// title.
+/// A call of a test runner: what it declares, under which title.
 priv struct TsTestCall {
     role: TestCallRole
     title: str
     call: SyntaxNode
 }
 
-/// The names of `a.b.c` or `a.b(..).c`, `callChain` in test-invocations.ts, empty for a call of
-/// anything else. Only the name after the first may be no modifier of a test, so a longer chain ends
-/// the search at its last link: each link of a chain of calls asks this.
+/// The names of `a.b.c` or `a.b(..).c`, empty for a call of anything else. Only the name after the
+/// first may be no modifier of a test, so a longer chain ends the search at its last link: each link
+/// of a chain of calls asks this.
 priv fn ts_call_chain(s: TsText, callee: Option<SyntaxNode>) -> Vec<str> {
     let names: Vec<str> = []
     loop (at: Option<SyntaxNode> = callee) {
@@ -34,8 +33,7 @@ priv fn ts_call_chain(s: TsText, callee: Option<SyntaxNode>) -> Vec<str> {
     names
 }
 
-/// The callback of the call `n` with what the call declares, when it is one of a test runner,
-/// `testCallback` in test-invocations.ts.
+/// The callback of the call `n` with what the call declares, when it is one of a test runner.
 priv fn ts_test_call(m: TsModule, s: TsText, n: SyntaxNode, scope: u64) -> Option<(SyntaxNode, TsTestCall)> {
     let chain = ts_call_chain(s, child_in_field(s.tree, n, s.fields.function))
     if chain.is_empty() { return .None }

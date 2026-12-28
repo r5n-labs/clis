@@ -25,14 +25,14 @@ priv struct HolderJudge {
     untouched_ms: Option<i64> = .None
 }
 
-/// `withRecordLock`: runs `use` while no other ari changes the task `id`.
+/// Runs `use` while no other ari changes the task `id`.
 priv fn with_record_lock<T>(path: str, id: str, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
     with_lock(path, "task \"$id\"", use)?
 }
 
-/// `withLock`: runs `use` while this process holds the lock file `path`, which stands for `subject`. The
-/// protocol is that of the TypeScript Ariadne, so both exclude each other. A second lock on the same path
-/// inside `use` never gets it.
+/// Runs `use` while this process holds the lock file `path`, which stands for `subject`. The protocol is
+/// that of the TypeScript Ariadne, so both exclude each other. A second lock on the same path inside
+/// `use` never gets it.
 priv fn with_lock<T>(path: str, subject: str, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
     with_checked_lock(path, subject, { => {} }, use)?
 }
@@ -47,8 +47,8 @@ priv fn with_checked_lock<T>(path: str, subject: str, check: () -> () fails E, u
     made
 }
 
-/// `withLockNow`: `with_lock` without waiting. It fails with `held` when another process has the lock, and
-/// with what `unusable` makes of the reason when the lock cannot be taken at all.
+/// `with_lock` without waiting. It fails with `held` when another process has the lock, and with what
+/// `unusable` makes of the reason when the lock cannot be taken at all.
 priv fn with_lock_now<T>(path: str, held: clikit.Fault, unusable: str -> clikit.Fault, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
     let taken = take_lock(path, 0) catch { f => fail if is_interruption(f) { f } else { unusable(f.message) } }
     let .Some(owner) = taken else { fail held.clone() }

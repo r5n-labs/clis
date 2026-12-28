@@ -139,6 +139,7 @@ test "ci: GitHub authenticates gh for the Enterprise server the job runs on" {
         let f = provider_fakes("$dir/fakes", "exit 1")?
         let bin = "$dir/bin"
         put_authenticating_gh(bin, f)?
+        put_bun(bin)?
         put_script("$bin/sis", "#!/bin/sh\nexec '${sis_bin()?}' \"$$@\"\n")?
         let pull = rest_pr(7, "feat: add a thing", [], "feature", false, "").replace("github.com/acme/tools", "$ENTERPRISE_HOST/current/project")
         gh_answers(f, [("--version", "gh version 2.0.0\n", "", 0), ("auth status", "", "", 0), ("api repos/current/project/pulls/7", pull, "", 0)])?

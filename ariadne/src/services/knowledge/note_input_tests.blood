@@ -1,8 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_NOTES: u64 = 40
-priv const LIVE_NOTES: u64 = 4000
-priv const PIPED_NOTES: u64 = 40
 /// Pieces of notes as hexadecimal digits: text, white space, characters that nobody sees, control
 /// characters, a byte order mark, and what is no UTF-8.
 priv const NOTE_PIECES: [str; 40] = [
@@ -23,16 +21,15 @@ priv fn piped_note(script: str, path: str) -> str needs { Programs } fails { cli
     js_trimmed_end(decoded(ran.stderr.view_of()))
 }
 
-/// Reads the notes `texts` from a file each, the first `piped` of them from standard input as well.
-priv fn assert_same_notes(mut r: Recording, dir: str, texts: [str], piped: u64, kept: bool) needs { Programs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
-    let given = given_json(dir, js_list([texts_json(texts), count_json(piped)]))?
-    let expected = if kept { answer(mut r, "texts", dir, "note-texts", [given])? } else { reference_text(r, dir, "note-texts", [given])? }
+/// Reads each of the notes `texts` from a file and from standard input.
+priv fn assert_same_notes(mut r: Recording, dir: str, texts: [str]) needs { Programs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let expected = answer(mut r, "texts", dir, "note-texts", [given_json(dir, js_list([texts_json(texts), count_json(texts.len)]))?])?
     let lines: Vec<str> = []
     let place = std.path.join(dir, "blood")
     for i in 0..texts.len {
         let path = note_file(place, "$i", texts[i])?
         lines.push(note_line(try read_note_file(path)))
-        if i < piped { lines.push(piped_note("exec \"$$0\" note <\"$$1\"", path)?) }
+        lines.push(piped_note("exec \"$$0\" note <\"$$1\"", path)?)
     }
     assert_same("texts", expected, std.text.join(lines, "\n").replace("$place/", "<file>/"))
 }
@@ -45,13 +42,7 @@ test "note: a text is taken or refused as in TypeScript, from a file and from st
         let dir = real_path(t.path())?
         let texts: Vec<str> = ["41fffe42", "41c328", "", "0a", "0d0a", "0d0a0d0a", "20200a090a", "efbbbf", "efbbbf61", "61efbbbf0a", "6c696e65206f6e650d0a6c696e652074776f0d0a", "61090a620a", "610a0a", "610d", "610d0d0a"]
         texts.append_move(thrown_texts(5, RECORDED_NOTES, NOTE_PIECES, 5))
-        assert_same_notes(mut r, dir, texts, texts.len(), true)?
-        if is_live(r) {
-            let rounds = live_rounds(LIVE_NOTES)
-            let more = std.path.join(dir, "more")
-            std.sys.Fs.make_dir_all(more)?
-            assert_same_notes(mut r, more, thrown_texts(rounds + 1, rounds, NOTE_PIECES, 6), PIPED_NOTES, false)?
-        }
+        assert_same_notes(mut r, dir, texts)?
         close_recording(r)?
     }
 }

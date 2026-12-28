@@ -7,9 +7,8 @@ priv const LOOPBACK_IPV4_PREFIX: str = "127."
 priv const DELETE: u32 = 0x7F
 priv const LAST_C1_CONTROL: u32 = 0x9F
 
-/// The endpoint that the variable `variable` with the value `value` sets for a model,
-/// `resolveEndpoint` in providers/endpoint.ts: `.None` when it is empty or names the default. No
-/// failure repeats the value, which may hold a password.
+/// The endpoint that the variable `variable` with the value `value` sets for a model: `.None` when
+/// it is empty or names the default. No failure repeats the value, which may hold a password.
 priv fn model_endpoint(variable: str, value: str, default_url: Option<str>) -> Option<str> fails { clikit.Fault } {
     let text = js_trimmed(value)
     if text.is_empty() { return .None }

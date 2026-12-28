@@ -17,7 +17,7 @@ priv struct ScopeBase {
     receipts: str
 }
 
-/// `requireScope`: the scope that the option `--scope` names; a project without one.
+/// The scope that the option `--scope` names; a project without one.
 priv fn require_scope(value: Option<str>) -> InstallScope fails { clikit.Fault } {
     let given = value ?? "project"
     let names: Vec<str> = []
@@ -28,7 +28,7 @@ priv fn require_scope(value: Option<str>) -> InstallScope fails { clikit.Fault }
     fail clikit.usage_error("Unknown scope \"$given\"", "Choose one of: ${std.text.join(names, ", ")}")
 }
 
-/// `scopeBase`: the places for `scope`, in the repository that holds `cwd` or in the home of the user.
+/// The places for `scope`, in the repository that holds `cwd` or in the home of the user.
 priv fn scope_base(scope: InstallScope, cwd: str) -> ScopeBase needs { UserPlaces } fails { clikit.Fault } {
     if scope == .User { return ScopeBase { scope, base: user_home()?, receipts: user_receipts()? } }
     let root = repository_root(cwd)?
@@ -36,7 +36,7 @@ priv fn scope_base(scope: InstallScope, cwd: str) -> ScopeBase needs { UserPlace
     ScopeBase { scope, base: root, receipts }
 }
 
-/// `displayPath`: `file` as a message shows it.
+/// `file` as a message shows it.
 priv fn display_path(scope: InstallScope, file: str) -> str {
     if scope == .User { "~/$file" } else { file.clone() }
 }

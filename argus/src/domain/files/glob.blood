@@ -63,7 +63,6 @@ priv fn globs_of(patterns: [str]) -> Vec<Glob> {
     out
 }
 
-/// Whether `path` matches one of `globs`, `matches` in project-files.ts.
 priv fn any_glob_matches(globs: [Glob], path: str) -> bool {
     for g in globs {
         if glob_matches(g, path) { return true }

@@ -34,8 +34,8 @@ priv struct AgentPlan {
     entry: Option<AgentConfig> = .None
 }
 
-/// `routingEdit`: the configuration `text` with `choice` in it. An agent that only a preset knows is added, an
-/// entry that a preset wrote gets the role that it lacks, and one that a person wrote stays as it is.
+/// The configuration `text` with `choice` in it. An agent that only a preset knows is added, an entry that a
+/// preset wrote gets the role that it lacks, and one that a person wrote stays as it is.
 priv fn routing_edit(text: str, choice: RoutingChoice) -> RoutingEdit fails { clikit.Fault } {
     let settings = json_members(parse_json_object(CONFIG_PATH, text)?)
     let agents = json_members(member_value(settings, AGENTS_KEY) ?? .Null)
@@ -61,7 +61,7 @@ priv fn routing_edit(text: str, choice: RoutingChoice) -> RoutingEdit fails { cl
     RoutingEdit { next: json_object_text(.Some(text.clone()), next)?, changes }
 }
 
-/// `routingEntries`: a plan for each agent of `choice`, one for both roles when the same agent has them.
+/// A plan for each agent of `choice`, one for both roles when the same agent has them.
 priv fn agent_plans(agents: [(str, std.json.Value)], choice: RoutingChoice) -> Vec<AgentPlan> fails { clikit.Fault } {
     let (task, review) = (choice.task.agent.clone(), choice.review.agent.clone())
     if task == review { return [agent_plan(agents, task, [.Task, .Review])?] }
@@ -69,7 +69,6 @@ priv fn agent_plans(agents: [(str, std.json.Value)], choice: RoutingChoice) -> V
     [first, agent_plan(agents, review, [.Review])?]
 }
 
-/// `entryFor`.
 priv fn agent_plan(agents: [(str, std.json.Value)], name: str, roles: [AgentRole]) -> AgentPlan fails { clikit.Fault } {
     let preset = preset_named(name)
     let plan = AgentPlan { name: name.clone(), roles: roles.to_vec(), action: .Unchanged }
@@ -105,12 +104,11 @@ priv fn is_from_preset(entry: std.json.Value, preset: AgentPreset, model: Option
     false
 }
 
-/// `describeModel`.
 priv fn describe_model(asked: AgentRef) -> str {
     "${asked.agent} (${asked.model ?? "CLI default model"})"
 }
 
-/// `rolesOf`: the names of the roles in `entry`, the one for tasks when it holds none.
+/// The names of the roles in `entry`, the one for tasks when it holds none.
 priv fn written_roles(entry: std.json.Value) -> Vec<str> {
     let given: Option<Vec<std.json.Value>> = if entry is .Object { .. } && field(entry, "roles") is .Some(roles) { list_items(roles) } else { .None }
     let .Some(items) = given else { return [name_of(AGENT_ROLES, .Task)] }
@@ -125,30 +123,28 @@ priv fn roles_text(roles: [AgentRole], separator: str) -> str {
     std.text.join(names, separator)
 }
 
-/// `refText`: `asked` as a person writes it.
+/// `asked` as a person writes it.
 priv fn ref_text(asked: AgentRef) -> str {
     if asked.model is .Some(model) { "${asked.agent}$MODEL_SEPARATOR$model" } else { asked.agent.clone() }
 }
 
-/// `sameRef`: whether `value` names `asked` already, in any of its forms.
+/// Whether `value` names `asked` already, in any of its forms.
 priv fn is_same_ref(value: std.json.Value, asked: AgentRef) -> bool {
     let read = try read_agent_ref(.Some(value), ROUTING_DEFAULT_KEY)
     read is .Ok(found) && found == .Some(asked.clone())
 }
 
-/// `sameReviewer`.
 priv fn is_same_reviewer(review: [(str, std.json.Value)], asked: AgentRef) -> bool {
     member_value(review, "agent") == .Some(clikit.str_json(asked.agent)) && (member_value(review, "model") ?? .Null) == clikit.opt_json(asked.model)
 }
 
-/// `withReviewer`: `review` with the agent and the model of `asked`. The model of another reviewer goes.
+/// `review` with the agent and the model of `asked`. The model of another reviewer goes.
 priv fn with_reviewer(review: [(str, std.json.Value)], asked: AgentRef) -> Vec<(str, std.json.Value)> {
     let own: Vec<(str, std.json.Value)> = [("agent", clikit.str_json(asked.agent))]
     if asked.model is .Some(model) { own.push(("model", clikit.str_json(model))) }
     with_members(review.to_vec().filter({ entry => entry.0 != "model" }), own)
 }
 
-/// `keyAction`.
 priv fn key_action(before: Option<std.json.Value>, after: std.json.Value) -> InstallAction {
     let .Some(value) = before else { return .Created }
     if value.is_null() { return .Created }

@@ -73,8 +73,8 @@ priv fn released_menu(lines: [str]) -> ReleasedMenu needs { std.sys.Env } fails 
     ReleasedMenu { program: built_program()?, lines: lines.to_vec() }
 }
 
-/// What the released program prints for `args` in `cwd`, as the query `cli` of `scripts/reference-cli.ts`
-/// writes it: with `<version>` for its own version, which every release changes.
+/// What the released program prints for `args` in `cwd`, in the shape that the query `cli` shows: with
+/// `<version>` for its own version, which every release changes.
 priv fn ari_transcript(args: [str], cwd: str) -> str needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
     let bin = released_program(args)?
     let cmd = std.sys.command(bin)

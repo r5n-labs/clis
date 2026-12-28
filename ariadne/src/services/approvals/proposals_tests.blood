@@ -1,13 +1,10 @@
 namespace ariadne
 
 priv const RECORDED_PROPOSALS: u64 = 400
-priv const LIVE_PROPOSALS: u64 = 20_000
 priv const RECORDED_VIEWS: u64 = 200
-priv const LIVE_VIEWS: u64 = 20_000
 priv const ANSWER_PROPOSAL: str = r#"{"answer":"Plain text","author":"agent","basis":{"historyLength":2,"lastEventAt":"2026-12-22T10:00:00.000Z"},"kind":"answer","proposedAt":"2026-12-22T11:00:00.000Z","task":"add-the-thing","v":1,"worktree":"/work/main"}"#
 priv const CONTRACT_PROPOSAL: str = r#"{"author":"run","basis":{"historyLength":0,"lastEventAt":null},"kind":"contract","onto":"main","proposedAt":"2026-12-22T11:00:00.000Z","reason":"The loader needs a second file","task":"add-the-thing","v":1,"worktree":"/work/side"}"#
-/// What approvals-proposals.test.ts makes of the two: whether of the answer, the member and its value, none for a
-/// member that goes.
+/// Changes to the two: whether to the answer, the member and its value, none for a member that goes.
 priv const CHANGED_PROPOSALS: [(bool, str, str); 34] = [
     (false, "onto", ""), (true, "extra", "1"), (true, "v", "2"), (true, "v", "1.0"), (true, "v", "\"1\""), (true, "v", ""), (true, "kind", "\"stage\""), (true, "author", "\"person\""),
     (true, "task", "\"Not_An_Id\""), (true, "answer", ""), (true, "answer", "\"\""), (true, "answer", "\" \\n\""), (true, "answer", "\" Kept as it is \""), (true, "answer", "null"),
@@ -170,23 +167,11 @@ test "approvals-proposals: a file of a proposal is read, refused and compared wi
         let made = thrown_proposals(mut g, RECORDED_PROPOSALS)?
         let (more, told_ones) = asked_proposals(mut g, made)?
         assert_same_digests(mut r, "made", "decision-proposals", dir, js_list(more), made, told_ones)?
-        if is_live(r) {
-            let live = std.rand.seeded(212)
-            let many = thrown_proposals(mut live, live_rounds(LIVE_PROPOSALS))?
-            let (all, answers) = asked_proposals(mut live, many)?
-            assert_same_lines("live", many, reference_text(r, dir, "decision-proposals", [given_json(dir, js_list(all))?])?, answers)
-        }
 
         let views: Vec<str> = [r#"{"kind":"answer","task":"add-the-thing","v":1}"#, r#"{"v":1,"task":"add-the-thing","kind":"answer"}"#, r#"{"kind":"answer","task":"add-the-other-thing","v":1}"#]
         for seed in ["a", "b"] { views.push("{\"kind\":\"answer\",\"task\":\"add-the-thing\",\"v\":1,\"frozen\":{\"contract\":\"$seed\"}}") }
         for _ in 0..RECORDED_VIEWS { views.push(thrown_json(mut g, 3)) }
         assert_same_lines("codes", views, answer(mut r, "codes", dir, "decision-codes", [given_json(dir, texts_json(views))?])?, item_codes(views)?)
-        if is_live(r) {
-            let live = std.rand.seeded(213)
-            let many: Vec<str> = []
-            for _ in 0..live_rounds(LIVE_VIEWS) { many.push(thrown_json(mut live, 3)) }
-            assert_same_lines("live codes", many, reference_text(r, dir, "decision-codes", [given_json(dir, texts_json(many))?])?, item_codes(many)?)
-        }
 
         let (lists, lines): (Vec<std.json.Value>, Vec<str>) = ([], [])
         for i in 0..RECORDED_VIEWS {

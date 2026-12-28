@@ -1,7 +1,7 @@
 namespace argus
 
-/// What a name can stand for in a module, `Expression` in languages/typescript/symbols.ts. A
-/// receiver or a callee is the place of another expression of the module.
+/// What a name can stand for in a module. A receiver or a callee is the place of another expression
+/// of the module.
 priv enum TsExpression {
     Unknown
     Name { name: str, in_type: bool }
@@ -19,8 +19,8 @@ priv enum TsUnitKind {
 }
 
 
-/// One meaning of a name, `Binding` in symbols.ts. `imported` is a module and the name that it
-/// exports; the other references are places in the lists of the module.
+/// One meaning of a name. `imported` is a module and the name that it exports; the other references
+/// are places in the lists of the module.
 priv struct TsBinding {
     name: str
     scope: u64 = 0
@@ -36,8 +36,8 @@ priv struct TsBinding {
     type_parameter: bool = false
 }
 
-/// A region in which names have a meaning, `Scope` in symbols.ts. `names` is the place of its table
-/// in the module: the heading of a class shares the table of its body.
+/// A region in which names have a meaning. `names` is the place of its table in the module: the
+/// heading of a class shares the table of its body.
 priv struct TsScope {
     name: str
     names: u64
@@ -48,16 +48,16 @@ priv struct TsScope {
     declaration_boundary: bool = false
 }
 
-/// A name or a call that a unit rests on, `Use` in symbols.ts. `unresolved` is how a report calls
-/// it when it leads nowhere.
+/// A name or a call that a unit rests on. `unresolved` is how a report calls it when it leads
+/// nowhere.
 priv struct TsUse {
     expression: u64
     scope: u64
     unresolved: Option<str>
 }
 
-/// A declaration of a module, `Unit` in symbols.ts. `start`, `end` and `header_end` are bytes of the
-/// source of the module; the lines are counted from 1.
+/// A declaration of a module. `start`, `end` and `header_end` are bytes of the source of the module;
+/// the lines are counted from 1.
 priv struct TsUnit {
     id: str
     name: str
@@ -78,7 +78,7 @@ priv struct TsUnit {
     role: Option<TestCallRole> = .None
 }
 
-/// What a module exports under `name`, `ExportBinding` in symbols.ts.
+/// What a module exports under `name`.
 priv struct TsExport {
     name: str
     local: Option<str> = .None
@@ -87,11 +87,10 @@ priv struct TsExport {
     unit: Option<u64> = .None
 }
 
-/// The symbols of one TypeScript file, `ModuleSymbols` in symbols.ts, a plain value: scopes, units,
-/// bindings, expressions and uses are lists, and refer to each other by place. Scope 0 is that of
-/// the module and expression 0 is `Unknown`. The last unit is what runs when the module is loaded,
-/// `execution` in symbols.ts; `ts_declared` leaves it out. The target of a unit is a place in the
-/// targets of the file.
+/// The symbols of one TypeScript file, a plain value: scopes, units, bindings, expressions and uses
+/// are lists, and refer to each other by place. Scope 0 is that of the module and expression 0 is
+/// `Unknown`. The last unit is what runs when the module is loaded; `ts_declared` leaves it out. The
+/// target of a unit is a place in the targets of the file.
 priv struct TsModule {
     path: str
     source: str
@@ -132,8 +131,8 @@ priv fn ts_has_name(m: TsModule, scope: u64, name: str) -> bool {
     m.tables[m.scopes[scope].names].contains(name)
 }
 
-/// Gives the name of `binding` that meaning in `scope`, `bind` in symbols.ts. It takes the place of
-/// a reservation, which stands alone, because a name is reserved only while it has no meaning.
+/// Gives the name of `binding` that meaning in `scope`. It takes the place of a reservation, which
+/// stands alone, because a name is reserved only while it has no meaning.
 priv fn ts_bind(mut m: TsModule, scope: u64, move binding: TsBinding) {
     let table = m.scopes[scope].names
     let place = m.bindings.len()
@@ -157,9 +156,8 @@ priv fn ts_bind_declaration(mut m: TsModule, scope: u64, move binding: TsBinding
     ts_bind(mut m, scope, TsBinding { member, ..move binding })
 }
 
-/// The bindings that `name` has in `scope` or the nearest scope around it, empty when there is none,
-/// `lookup` in symbols.ts. Members need a receiver, and type parameters have a meaning only where a
-/// type stands.
+/// The bindings that `name` has in `scope` or the nearest scope around it, empty when there is none.
+/// Members need a receiver, and type parameters have a meaning only where a type stands.
 priv fn ts_lookup(m: TsModule, scope: u64, name: str, in_type: bool) -> Vec<u64> {
     loop (at: Option<u64> = .Some(scope)) {
         let .Some(here) = at else { break [] }

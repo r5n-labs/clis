@@ -109,7 +109,7 @@ test "memory: writers at the same time keep every note under a name of its own" 
         let dir = real_path(t.path())?
         let f = provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } { memory_fixture(dir)? }
         let vars: [(str, Option<str>); 2] = [("HOME", .Some(dir.clone())), ("GIT_CONFIG_NOSYSTEM", .Some("1"))]
-        for i in 0..WRITERS { start_background(dir, "writer$i", [lock_program(.Blood)?, "global-notes", f.root.clone(), "Same words", "$NOTES_OF_A_WRITER"], vars)? }
+        for i in 0..WRITERS { start_background(dir, "writer$i", [lock_program()?, "global-notes", f.root.clone(), "Same words", "$NOTES_OF_A_WRITER"], vars)? }
         for i in 0..WRITERS { assert background_exit(dir, "writer$i")? == 0 }
         let expected: Vec<str> = ["old", "same-words"]
         for i in 2..WRITERS * NOTES_OF_A_WRITER + 1 { expected.push("same-words-$i") }

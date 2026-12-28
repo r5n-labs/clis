@@ -1,7 +1,6 @@
 namespace argus
 
-/// Whether a declaration of the kind `kind` gives its own name a meaning around it,
-/// `NAMED_DECLARATIONS` in TypeScriptExtractor.ts.
+/// Whether a declaration of the kind `kind` gives its own name a meaning around it.
 priv fn ts_names_itself(kind: str) -> bool {
     match kind {
         "function_declaration" | "generator_function_declaration" | "class_declaration" | "abstract_class_declaration" | "method_definition" => true,
@@ -17,8 +16,7 @@ priv fn ts_given(name: Option<str>) -> Option<str> {
     }
 }
 
-/// The name that a variable, a field, a property or a default export gives the value `n`,
-/// `bindingName` in TypeScriptExtractor.ts.
+/// The name that a variable, a field, a property or a default export gives the value `n`.
 priv fn ts_binding_name(s: TsText, n: SyntaxNode) -> Option<str> {
     let .Some(parent) = node_parent(s.tree, ts_wrapper(s.tree, n)) else { return .None }
     let kind = node_kind(s.tree, parent)
@@ -34,7 +32,8 @@ priv fn ts_binding_name(s: TsText, n: SyntaxNode) -> Option<str> {
     if is_default { .Some("default") } else { .None }
 }
 
-/// `visitClass` in TypeScriptExtractor.ts.
+/// Adds the class `n` as a unit, with its bases and the scope of its members. Its children are
+/// visited later: the body in that scope, the rest in one of its own that shares its names.
 priv fn ts_visit_class(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64) {
     let kind = node_kind(s.tree, n)
     let bound = ts_binding_name(s, n)
@@ -88,7 +87,8 @@ priv fn ts_function_name(t: SyntaxTree, n: SyntaxNode, call: Option<TsTestCall>,
     .Some("$accessor ${bound.clone() ?? "undefined"}")
 }
 
-/// `visitFunction` in TypeScriptExtractor.ts.
+/// Adds the function `n` as a unit when it has a name, and opens a scope for its parameters and
+/// another one inside it for its body.
 priv fn ts_visit_function(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64) {
     let kind = node_kind(s.tree, n)
     let call = x.callbacks.lookup(n)
@@ -139,8 +139,8 @@ priv fn ts_visit_function(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent:
     }
 }
 
-/// `bindParameters` in TypeScriptExtractor.ts. A parameter of a constructor with a modifier is a
-/// member of its class too.
+/// Gives the parameters of `n` a meaning in `scope`. A parameter of a constructor with a
+/// modifier is a member of its class too.
 priv fn ts_bind_parameters(mut x: TsExtraction, s: TsText, n: SyntaxNode, scope: u64) {
     let owner = x.module.scopes[scope].owner
     let constructs: bool = match owner {
@@ -164,7 +164,8 @@ priv fn ts_bind_parameters(mut x: TsExtraction, s: TsText, n: SyntaxNode, scope:
     ts_bind_names(mut x.module, scope, ts_pattern_names(s.tree, s.fields, child_in_field(s.tree, n, s.fields.parameter)))
 }
 
-/// `visitVariable` in TypeScriptExtractor.ts.
+/// Adds the variable or field `n` as one unit under all the names that it binds. When its value
+/// is a function or a class, that is visited instead and becomes the unit.
 priv fn ts_visit_variable(mut x: TsExtraction, s: TsText, n: SyntaxNode, scope: u64) {
     let pattern = child_in_field(s.tree, n, s.fields.name)
     let value = child_in_field(s.tree, n, s.fields.value)
@@ -201,7 +202,8 @@ priv fn ts_visit_variable(mut x: TsExtraction, s: TsText, n: SyntaxNode, scope: 
     ts_await(mut x, named_child_nodes(s.tree, n), scope, false)
 }
 
-/// `visitObject` in TypeScriptExtractor.ts.
+/// Opens a scope for the members of the object `n`. They belong to the unit of the variable that
+/// holds the object or, without one, to a unit of its own.
 priv fn ts_visit_object(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64) {
     let known = x.objects.lookup(n)
     let unit: u64 = match known {

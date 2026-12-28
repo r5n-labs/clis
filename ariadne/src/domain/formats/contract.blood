@@ -2,8 +2,8 @@ namespace ariadne
 
 priv const CONTRACT_KEYS: [str; 11] = ["title", "pack", "priority", "labels", "scope", "lock", "depends", "criteria", "checks", "invariants", "budget"]
 
-/// `parseContract` of contract.ts: the contract `text` of the task `id`, with the pack and the time limit
-/// of `config` where it names none.
+/// The contract `text` of the task `id`, with the pack and the time limit of `config` where it names
+/// none.
 priv fn parse_contract(id: str, text: str, config: AriConfig) -> Contract fails { clikit.Fault } {
     with_validation("contract \"$id\"", "Fix the front matter of .ari/tasks/$id.md", try read_contract(id, text, config))?
 }
@@ -13,7 +13,7 @@ priv fn hash_contract(text: str) -> str {
     sha256_hex(std.bytes.of_str(normalise_line_endings(text)))
 }
 
-/// `contractTemplate`: the text of a new contract.
+/// The text of a new contract.
 priv fn contract_template(title: str, pack: str, priority: Option<Priority>, labels: Option<Vec<str>>) -> str {
     let fields: Vec<str> = ["title: ${yaml_string(title)}", "pack: ${yaml_string(pack)}"]
     if priority is .Some(given) { fields.push("priority: ${yaml_string(name_of(PRIORITIES, given))}") }
@@ -106,7 +106,7 @@ priv fn select_checks(c: Contract, select: CheckSelection) -> Vec<CheckSpec> {
     out
 }
 
-/// `doneChangeFields`: the fields that differ between two contracts and that a done task may not change.
+/// The fields that differ between two contracts and that a done task may not change.
 priv fn done_change_fields(before: Contract, after: Contract) -> Vec<str> {
     let was = contract_json(before)
     let now = contract_json(after)

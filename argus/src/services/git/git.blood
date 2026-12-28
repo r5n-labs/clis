@@ -21,8 +21,8 @@ priv fn git_command(cwd: str, args: [str]) -> std.sys.Command needs { std.sys.Fs
     child_command("git", args, cwd, .Some(child_env_with(GIT_VARS)))
 }
 
-/// The standard output of `git <args>` in `cwd`, `git` in git-snapshot.ts: a failure names the
-/// command, its exit code and what git said.
+/// The standard output of `git <args>` in `cwd`: a failure names the command, its exit code
+/// and what git said.
 priv fn git_text(cwd: str, args: [str], failure: GitFailure) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
     let ran = run_command(git_command(cwd, args)) catch { e => fail unstarted_git(failure, e) }
     git_output(ran, args, 0, failure)?

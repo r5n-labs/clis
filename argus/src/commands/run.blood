@@ -66,8 +66,8 @@ priv fn evaluate_review(loaded: LoadedConfig, move store: EvaluationStore, base:
     clikit.Outcome { doc: moved_object(members), text, code: blocked_code(report) }
 }
 
-/// Asks what is open in `plan` as far as `limits` allow and gives the number of requests that are left,
-/// `evaluatePending` in commands/run.ts. Without a request it needs no credentials.
+/// Asks what is open in `plan` as far as `limits` allow and gives the number of requests that are left.
+/// Without a request it needs no credentials.
 priv fn answer_pending(mut planner: ReviewPlanner, mut plan: ReviewPlan, config: Config, limits: RunLimits) -> u64 needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Tty, FileMode, Child, ModelWire, EndSignals } fails { clikit.Fault } {
     let pending = request_batches(plan, config)?
     let quota = BatchQuota { requests: limits.requests, follow_ups: limits.follow_ups }
@@ -83,8 +83,8 @@ priv fn answer_pending(mut planner: ReviewPlanner, mut plan: ReviewPlan, config:
     ran?.len()
 }
 
-/// Says on stderr which run reports `saved` removed to keep `keep` of them, `reportPruning` in
-/// commands/run.ts.
+/// Says on stderr how many run reports `saved` removed to keep `keep` of them, and which it could not
+/// remove.
 priv fn tell_pruning(saved: SavedRunReport, keep: u64) needs { std.sys.Stdio } {
     let count = saved.pruned.len()
     if count > 0 { std.sys.Stdio.eprintln("Pruned $count old run report${if count == 1 { "" } else { "s" }} (keepRunReports: $keep)") }

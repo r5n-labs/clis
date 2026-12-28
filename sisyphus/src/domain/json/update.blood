@@ -271,9 +271,8 @@ priv fn rebuilt_json(src: JsonSource, span: JsonSpan, old: [(str, std.json.Value
     if is_list { "[$body]" } else { "{$body}" }
 }
 
-/// `text` with its JSON value changed to `value`, as cli-core's `updateJson` writes it: every
-/// value that stays keeps its bytes, and new ones follow the layout around them. Fails when
-/// `text` is not valid JSON.
+/// `text` with its JSON value changed to `value`: every value that stays keeps its bytes, and new
+/// ones follow the layout around them. Fails when `text` is not valid JSON.
 priv fn update_json(text: str, value: std.json.Value) -> str fails { std.json.Bad } {
     let current: std.json.Value = std.json.Value.parse(text)?
     let .Some(first) = next_token(text, 0) else { return text.clone() }

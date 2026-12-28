@@ -17,7 +17,7 @@ priv const QUESTION_FIELDS: [str; 11] = [
     "Minimum reporting confidence",
 ]
 
-/// Lets a person write a question, or change `existing`, `promptQuestion` in question-prompts.ts.
+/// Lets a person write a question, or change `existing`.
 priv fn ask_question(existing: Option<Question>) -> Question needs { clikit.Console } fails { clikit.Fault } {
     let draft = match existing {
         .Some(question) => question.clone(),

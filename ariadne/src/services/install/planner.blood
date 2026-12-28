@@ -51,19 +51,19 @@ priv struct WarnedTargets {
     effective: Vec<str>
 }
 
-/// `targetId` for the hooks of `agent`.
+/// The id of the target that holds the hooks of `agent`.
 priv fn hooks_target(agent: HookAgent) -> str {
     "$HOOKS_LABEL:${name_of(HOOK_AGENTS, agent)}"
 }
 
-/// `agentInfo`: what `state` knows of `agent`. A state names every agent.
+/// What `state` knows of `agent`. A state names every agent.
 priv fn agent_info(state: InstallState, agent: HookAgent) -> AgentInfo {
     let at = state.agents.find_index({ info => info.agent == agent })
     assert at.is_some()
     state.agents[at ?? 0].clone()
 }
 
-/// `relevantAgents`: the agents that stand on the search path or have hooks of ari already.
+/// The agents that stand on the search path or have hooks of ari already.
 priv fn relevant_agents(state: InstallState) -> Vec<HookAgent> {
     let out: Vec<HookAgent> = []
     for (_, agent) in HOOK_AGENTS {
@@ -76,15 +76,14 @@ priv fn is_set_up(state: InstallState, agent: HookAgent) -> bool {
     installed_targets(state).contains(hooks_target(agent))
 }
 
-/// `installedIds`: the hooks of agents that `state` holds in some form.
+/// The hooks of agents that `state` holds in some form.
 priv fn installed_targets(state: InstallState) -> Vec<str> {
     let out: Vec<str> = []
     for t in state.targets { if t.status != .Missing && t.agent.is_some() { out.push(t.id.clone()) } }
     out
 }
 
-/// `targetOptions`: what ari can set up for `agents`. With `initialising` the block of AGENTS.md is a step
-/// of its own.
+/// What ari can set up for `agents`. With `initialising` the block of AGENTS.md is a step of its own.
 priv fn target_options(state: InstallState, agents: [HookAgent], initialising: bool) -> Vec<TargetOption> {
     let out: Vec<TargetOption> = []
     if state.initialised && !initialising { out.push(option_of(state, AGENTS_MD_TARGET)) }
@@ -93,7 +92,7 @@ priv fn target_options(state: InstallState, agents: [HookAgent], initialising: b
     out
 }
 
-/// `fromState`: the target `id` of `state`, which names all of them.
+/// The target `id` of `state`, which names all of them.
 priv fn option_of(state: InstallState, id: str) -> TargetOption {
     let at = state.targets.find_index({ target => target.id == id })
     assert at.is_some()
@@ -106,7 +105,7 @@ priv fn git_option(state: InstallState) -> TargetOption {
     TargetOption { id: GIT_TARGET, kind: .Git, file: state.git_hooks_directory.clone(), skip: .Some(managed_hooks_message(manager.name)) }
 }
 
-/// `candidateTargets`: all that ari can set up for `agents`.
+/// All that ari can set up for `agents`.
 priv fn candidate_targets(state: InstallState, agents: [HookAgent], initialising: bool) -> Vec<str> {
     option_ids(target_options(state, agents, initialising))
 }
@@ -117,7 +116,7 @@ priv fn option_ids(options: [TargetOption]) -> Vec<str> {
     out
 }
 
-/// `preselectedTargets`: what ari proposes to a person, which is what still needs a change.
+/// What ari proposes to a person, which is what still needs a change.
 priv fn preselected_targets(state: InstallState, agents: [HookAgent], initialising: bool) -> Vec<str> {
     let usable: Vec<TargetOption> = []
     for o in target_options(state, agents, initialising) { if o.skip.is_none() && o.problem.is_none() { usable.push(o.clone()) } }
@@ -128,7 +127,7 @@ priv fn preselected_targets(state: InstallState, agents: [HookAgent], initialisi
     out
 }
 
-/// `routingCandidates`: the agents of the settings, then those of `agents` that ari has a preset for.
+/// The agents of the settings, then those of `agents` that ari has a preset for.
 priv fn routing_candidates(state: InstallState, agents: [HookAgent]) -> Vec<RoutingCandidate> {
     let out: Vec<RoutingCandidate> = []
     let names: Vec<str> = []
@@ -143,7 +142,7 @@ priv fn routing_candidates(state: InstallState, agents: [HookAgent]) -> Vec<Rout
     out
 }
 
-/// `duplicateDrops`: those of `ids` that would run every hook of Claude Code a second time.
+/// Those of `ids` that would run every hook of Claude Code a second time.
 priv fn duplicate_drops(state: InstallState, ids: [str]) -> Vec<DuplicateDrop> {
     let installed = installed_targets(state)
     let claude = hooks_target(.Claude)
@@ -158,8 +157,8 @@ priv fn duplicate_drops(state: InstallState, ids: [str]) -> Vec<DuplicateDrop> {
     out
 }
 
-/// `planInstall`: the steps that `answers` ask for in `state`. Settings come first, because the routing and
-/// the signatures change them.
+/// The steps that `answers` ask for in `state`. Settings come first, because the routing and the signatures
+/// change them.
 priv fn plan_install(state: InstallState, answers: InstallAnswers) -> InstallPlan fails { clikit.Fault } {
     if answers.pack is .Some(pack) { require_pack(state, pack)? }
     if answers.routing is .Some(choice) { require_routing(state, choice, answers.init)? }
@@ -215,7 +214,6 @@ priv fn require_pack(state: InstallState, pack: str) fails { clikit.Fault } {
     if !names.contains(pack) { fail clikit.usage_error("Unknown pack \"$pack\"", "Choose one of: ${std.text.join(names, ", ")}") }
 }
 
-/// `checkRouting`.
 priv fn require_routing(state: InstallState, choice: RoutingChoice, initialising: bool) fails { clikit.Fault } {
     if !state.initialised && !initialising {
         fail clikit.usage_error("Routing needs $CONFIG_PATH, which does not exist yet", "Run 'ari install' first; it creates $CONFIG_PATH")
@@ -239,7 +237,7 @@ priv fn reviews_already(state: InstallState, name: str) -> bool {
     false
 }
 
-/// `installWarnings`: what a person should know about `answers`.
+/// What a person should know about `answers`.
 priv fn install_warnings(state: InstallState, answers: InstallAnswers) -> Vec<InstallWarning> {
     let options = target_options(state, answers.agents, answers.init)
     let targets = WarnedTargets { requested: answers.targets.clone(), installed: installed_targets(state), effective: installed_targets(state) }

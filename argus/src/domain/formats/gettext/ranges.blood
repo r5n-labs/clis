@@ -1,7 +1,6 @@
 namespace argus
 
-/// The lines of one entry, from the byte `start` of the text to `end`, `SourceRange` in
-/// source-ranges.ts.
+/// The lines of one entry, from the byte `start` of the text to `end`.
 @derive(Copy, Eq)
 priv struct PoRange {
     start: u64
@@ -10,9 +9,8 @@ priv struct PoRange {
     end_line: u64
 }
 
-/// The entries of the catalogue `text`, whose line ends are all `\n`, each with its own comments,
-/// `entryRanges` in source-ranges.ts. Obsolete entries are left out, and a line that no catalogue can
-/// hold is refused.
+/// The entries of the catalogue `text`, whose line ends are all `\n`, each with its own comments.
+/// Obsolete entries are left out, and a line that no catalogue can hold is refused.
 priv fn po_ranges(path: str, text: str) -> Vec<PoRange> fails { clikit.Fault } {
     let lines = text_line_spans(text)
     let out: Vec<PoRange> = []

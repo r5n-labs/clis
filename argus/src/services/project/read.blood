@@ -16,8 +16,7 @@ priv fn project_root(path: str) -> ProjectRoot needs { std.sys.Fs } fails { clik
     ProjectRoot { path: path.clone(), real }
 }
 
-/// Reads the file at `path` in the project, `readProjectFile` in project-files.ts; bytes that are
-/// not UTF-8 become U+FFFD.
+/// Reads the file at `path` in the project; bytes that are not UTF-8 become U+FFFD.
 priv fn read_project_file(root: ProjectRoot, path: str) -> FileVersion needs { std.sys.Fs } fails { clikit.Fault } {
     let fd = open_project_file(root, path)?
     let read = try read_version(fd)
@@ -28,8 +27,7 @@ priv fn read_project_file(root: ProjectRoot, path: str) -> FileVersion needs { s
     }
 }
 
-/// The SHA-256 of the file at `path` in the project, none for a binary one, `hashProjectText` in
-/// project-files.ts.
+/// The SHA-256 of the file at `path` in the project, none for a binary one.
 priv fn hash_project_text(root: ProjectRoot, path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let fd = open_project_file(root, path)?
     let hashed = try hash_text(fd)

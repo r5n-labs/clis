@@ -6,12 +6,15 @@ Sisyphus has five commands. `check`, `version`, `stone` and `roll` are the every
 
 ## Behaviour shared by every command
 
-- **Flags are kebab-case** in help and examples (`--dry-run`, `--from-commits`, `--create-release`). The camelCase spellings (`--dryRun`) are still accepted.
-- **Parsing is strict.** An unknown option, a missing option value or a malformed number stops the command before it touches anything.
-- **`-j, --json` is global.** Every command that produces data accepts it and writes exactly one JSON document to stdout; progress, prompts and warnings go to stderr. A failure writes `{"error": {"_tag", "message", "hint", "exitCode", "causes"}}` instead. `roll --json` keeps its release report (see below), and `--json` never prompts: a command that would need an answer fails instead (see the exit codes below).
-- **Exit codes:** `0` success (including a cancelled prompt), `1` failure, `2` usage error: an unknown option, a missing or invalid option value, options that cannot be combined, a prompt that cannot be shown because stdin, stdout or stderr is not a terminal or `--json` is set, `roll` run without `--yes` where it cannot ask for consent, `version` with a message but without a package selection (`--major`, `--minor`, `--patch`, or `--bump` with `--all`) outside a terminal, or a [retired command](#migrating-from-015). State conflicts, such as an existing config or existing workflow files, and selections that name unknown, ignored or filtered-out packages exit `1`. Commands that check for a missing answer before prompting exit `1` with a plain error instead: `version` without a message.
-- **Prompts need a terminal on stdin, stdout and stderr**; they are drawn on stderr. With one of them closed or redirected, commands fail fast instead of exiting 0 after an empty prompt.
-- **A broken config fails fast.** Malformed JSON or a wrongly typed key in `.sisyphus/config.json` stops every command that reads the config with the file path and the offending key, instead of silently falling back to defaults. `init --ci` reads the `provider` setting, so a broken config stops it too. `stone` refuses to run before `sis init`.
+- **Options** are written in kebab-case (`--dry-run`, `--from-commits`, `--create-release`); the camelCase spellings (`--dryRun`) are accepted too. The options of a command go after its name, and none may be given twice.
+- **Turning off a setting.** The options that stand for a config setting have a `--no-` form, which overrides a setting that is on: `--no-changelog`, `--no-create-release`, `--no-npm`, `--no-push` and `--no-tags` of `roll` and `init`, and `--no-root-changelog` and `--no-single` of `init`. A flag takes no value, so `--npm=false` is refused.
+- **Parsing is strict.** An unknown option or a missing option value stops the command before it touches anything.
+- **`-j, --json` is global.** Every command accepts it and writes exactly one JSON document to stdout; progress and warnings go to stderr. A failure writes `{"error": {"_tag", "message", "hint", "exitCode", "causes"}}` instead; only `roll` puts most of its failures into its [release report](#release-report). `--json` never prompts: a command that would need an answer fails instead (see the exit codes below).
+- **Help.** `sis <command> --help`, or `sis help <command>`, lists the arguments, options and examples of a command. With `--json` it is one document that describes them. `sis --version --json` prints `{"name", "bin", "version"}`.
+- **Menu.** `sis -i` lists the commands and runs the ones you choose, one after another. It needs a terminal and takes no command and no `--json`.
+- **Exit codes:** `0` success (including a cancelled prompt), `1` failure, `2` usage error: an unknown option, a missing or invalid option value, options that cannot be combined, a prompt that cannot be shown because stdin, stdout or stderr is not a terminal or `--json` is set, `roll` run without `--yes` where it cannot ask for consent, `version` with a message but without a package selection (`--major`, `--minor`, `--patch`, or `--bump` with `--all`) outside a terminal, or a [retired command](#migrating-from-015). A signal at a question exits with 128 plus its number. State conflicts, such as an existing config or existing workflow files, and selections that name unknown, ignored or filtered-out packages exit `1`. `version` without a message outside a terminal exits `1` too.
+- **Prompts need a terminal on stdin, stdout and stderr**; they are drawn on stderr. With one of them closed or redirected, a command that needs an answer fails at once.
+- **A broken config fails fast.** Malformed JSON or a wrongly typed key in `.sisyphus/config.json` stops every command that reads the config with the file path and the offending key; `roll --abort` does not read it. `init --ci` reads the `provider` setting, so a broken config stops it too. `stone` refuses to run before `sis init`; the other commands use the defaults when there is no config.
 
 ## Suggestions
 
@@ -56,17 +59,17 @@ sisyphus version --bump patch --all --filter @org/core --message "fix: beta repa
 **Options:**
 
 - `-a, --all` — Select every filtered package (requires `--bump`)
-- `-b, --bump` — Apply `major`, `minor`, or `patch` to every selected package
+- `-b, --bump` — Apply `major`, `minor`, or `patch` to every filtered package; needs `--all` or `--yes`
 - `-d, --dry-run` — Preview without writing stones
-- `-f, --filter` — Constrain interactive choices, explicit package lists, or commit analysis by package name
+- `-f, --filter` — Constrain interactive choices, explicit package lists, or commit analysis to the packages whose name contains the text
 - `--from-commits` — Generate stones from conventional commits instead of manual selections
 - `-M, --major` — Comma-separated packages receiving a major bump
 - `--message` — Stone message; required for non-interactive manual selection
 - `-m, --minor` — Comma-separated packages receiving a minor bump
 - `-p, --patch` — Comma-separated packages receiving a patch bump
-- `-t, --tag` — Prerelease tag (alpha, beta, rc, etc.)
-- `-y, --yes` — Skip confirmation
-- `--from-pr` — Create the stone from a pull or merge request (see [below](#from-a-pull-request))
+- `-t, --tag` — Prerelease tag (alpha, beta, rc, etc.): a letter, then letters or digits
+- `-y, --yes` — Skip the confirmation that a terminal gets; without one `version` never asks
+- `--from-pr`, `--url`, `--packages` — Create the stone from a pull or merge request (see [below](#from-a-pull-request))
 
 With `--json`, `version` prints `{"dryRun", "stones"}`, where `stones` lists the stones it created (or would create).
 
@@ -74,12 +77,13 @@ Conflicting options and invalid values exit 2 before anything is written: `--fro
 
 Packages that depend on the bumped ones are picked up automatically and get a dependency (patch-level) bump.
 
-The message and optional description can also be supplied as positional arguments. Do not combine a positional message
-with `--message`.
+The message and an optional description can also be given as positional arguments: `sis version "feat: add a parser" "Longer notes" --minor @org/core`. With a positional argument `version` asks no question.
+
+`--from-commits` reads the conventional commits since the baseline, `lastStone` in the config, which `init` and every release record. Commits that a pending stone already covers and those that [`commits.skip`](configuration.md#configuration) names are left out.
 
 ### From a pull request
 
-`version --from-pr --url <url>` creates a stone from a pull or merge request (GitHub via authenticated `gh`; GitLab via `GITLAB_TOKEN` or `glab`). GitHub Enterprise, self-managed GitLab and SSH host aliases need the [`provider` setting](configuration.md#self-hosted-providers); the URL must be on the repository's own host. It reads the title, body, labels, commits and changed files. The bump comes from `--bump`, from labels via `pr.labelMapping` or from the title; it never prompts, and a bump it cannot determine exits 1 with a hint to add a mapped label or pass `--bump major|minor|patch`. The affected packages come from the changed files, or from `--packages` (comma-separated), and the message from the title or `--message`. PRs matching `pr.skip` (labels, authors, title patterns) are skipped.
+`version --from-pr --url <url>` creates a stone from a pull or merge request (GitHub through an authenticated `gh`, GitLab through `curl`; see [Credentials](configuration.md#credentials)). Without `--url` it takes the request of the current branch. GitHub Enterprise, self-managed GitLab and SSH host aliases need the [`provider` setting](configuration.md#self-hosted-providers); the URL must be on the repository's own host. It reads the title, body, labels, commits and changed files. The bump comes from `--bump`, from labels via `pr.labelMapping` or from the title; it never prompts, and a bump it cannot determine exits 1 with a hint to add a mapped label or pass `--bump major|minor|patch`. The affected packages come from the changed files, or from `--packages` (comma-separated), and the message from the title or `--message`. PRs matching `pr.skip` (labels, authors, title patterns) are skipped.
 
 `--from-pr` accepts `--url`, `--bump`, `--message`, `--packages`, `--dry-run` and `--yes`. Combined with `--all`, `--major`, `--minor`, `--patch`, `--filter`, `--tag`, `--from-commits` or a positional message or description it exits 2 before any provider call, as do `--url` and `--packages` without `--from-pr`.
 
@@ -125,7 +129,7 @@ With `--json`, the list prints an array of `{ path, ...stone }`, showing prints 
 
 ## `sisyphus roll`
 
-Execute a release from all pending stones: bump versions, generate changelogs, delete the stones, commit, then optionally tag, push, publish, and create provider releases. `roll --pr` prepares the release pull request instead (see [Release pull request](#release-pull-request)). Every read-only check runs before the first file changes (see [Preflight](#preflight)). Failures before an external operation roll back the commit, tags, file changes, and stones. Once an external operation starts, local state and a durable release ledger are preserved so the release can be reconciled and resumed.
+Release all pending stones: bump versions, generate changelogs, delete the stones, commit, then optionally tag, push, publish, and create provider releases. `roll --pr` prepares the release pull request instead (see [Release pull request](#release-pull-request)). Every read-only check runs before the first file changes (see [Preflight](#preflight)). Failures before an external operation roll back the commit, tags, file changes, and stones. Once an external operation starts, local state and a durable release ledger are preserved so the release can be reconciled and resumed.
 
 ```bash
 sisyphus roll --dry-run
@@ -142,21 +146,35 @@ sisyphus roll --pr --dry-run
 - `-r, --create-release` — create a release on the git provider (default from `release.createRelease`)
 - `--pr` — prepare or update the release pull request instead of releasing
 - `--publish-only` — publish from `currentRelease` recorded by `roll --pr`, without touching files
-- `--json` (global) — print a machine-readable release report on stdout instead of the interactive output; stdout holds exactly that document, also when the release fails (`status: "failed"` with an `error` of `{ _tag, message, hint?, causes? }`, followed by a non-zero exit). The `_tag` is derived as in the framework's failure document: the error's own typed tag, otherwise its class name, so a workflow can match a tag such as `ReleaseSourceChanged` instead of message text. The report carries a required `warnings` string array listing ignore exclusions, cycle-order caveats, channel problems, and npm versions not yet visible within `release.npmVisibilityTimeout`; each package reports `visible` as `true`, `false`, or `null` when unchecked. A dry run reports `changelogs: [{ file, entry }]`, the entry each changelog file would receive (`[]` when changelogs are off); a dry run whose checks fail reports `status: "blocked"` with a `blockers` array of `{ message, hint? }`; an abort reports `abort: { commitDiscarded, deletedTags }`
+- `--json` (global) — print a [release report](#release-report) instead of the progress lines
 - `--resume` — reconcile and continue the active incomplete release
 - `--abort` — abandon the incomplete release if nothing external has started: delete the release tags that still point at the release commit, reset the branch to the release's base commit with `git reset --keep` when HEAD is still the release commit (restoring the bumped files, changelogs and stones), and remove the ledger. A commit that HEAD has moved past, or a tag that now points elsewhere, is kept with a warning. Releases with external progress must use `--resume`
 - `-d, --dry-run` — run every [preflight](#preflight) check and print the plan and the changelog entries without changing anything; failing checks are reported as blockers and the dry run exits 1
-- `-y, --yes`
+- `-y, --yes` — consent to the release without a question
 
-**Consent.** A release, and a publish-only release, run only after confirmation. Without a terminal on stdin, stdout and stderr, or with `--json`, there is nobody to ask, so `roll` now requires `--yes` and otherwise exits 2 before changing anything (`A non-interactive release requires --yes`, or `--json requires --yes`). Previously a non-interactive `roll` proceeded without consent. `--dry-run`, `--pr`, `--resume` and `--abort` need no `--yes`.
+**Consent.** A release, and a publish-only release, run only after confirmation. Without a terminal on stdin, stdout and stderr, or with `--json`, there is nobody to ask, so `roll` requires `--yes` and otherwise exits 2 before changing anything (`A non-interactive release requires --yes`, or `--json requires --yes`). `--dry-run`, `--pr`, `--resume` and `--abort` need no `--yes`.
 
 Flags that cannot be combined (`--publish-only` with `--changelog` or `--push`, `--resume` or `--abort` with an operation flag, `--pr` with anything but `--dry-run`) exit 2. `--create-release` without both tags and push exits 2 when every value came from the command line, and 1 when one of them came from the config.
 
-Usage errors such as a misspelt option are reported by the framework, so `roll --json` prints `{"error": {"_tag": "UsageError", ...}}` with exit code 2 for them instead of a release report. Error hints name flags in kebab-case.
+### Release report
+
+`roll --json` writes one report to stdout, also when the release fails. The report holds `mode` (`release`, `dry-run`, `publish-only`, `resume` or `abort`), `status`, the `packages` with their old and new versions, `publishedPackages`, `tags`, `stones`, `baseCommit`, `releaseCommit`, the `operations` that were done, and:
+
+| Field | Holds |
+| --- | --- |
+| `status` | `completed`, `planned` (a dry run without blockers, or stones that name only ignored packages), `blocked`, `aborted` or `failed` |
+| `error` | on `failed`: `{ _tag, message, hint?, causes? }`, with a non-zero exit. Match a tag such as `ReleaseSourceChanged` rather than the text; a failure without a tag of its own has `Exit` or `Error` |
+| `blockers` | on `blocked`: `[{ message, hint? }]`, the checks that would stop the release |
+| `changelogs` | in a dry run: `[{ file, entry }]`, the entry each changelog file would receive (`[]` when changelogs are off) |
+| `abort` | after `--abort`: `{ commitDiscarded, deletedTags }` |
+| `warnings` | always, as a list of texts: packages left out by `ignore`, dependency cycles, channel problems, and npm versions not yet visible within `release.npmVisibilityTimeout` |
+| `packages[].visible` | `true`, `false`, or `null` when the registry was not checked |
+
+`roll --pr` has a document of its own (see [Release pull request](#release-pull-request)), and a misspelt option, which is refused before `roll` starts, gives the usual `{"error": ...}` document.
 
 ### Preflight
 
-A release, a publish-only release and their dry runs run the same read-only checks before anything changes: no incomplete release in the ledger, running from the repository root, a valid commit author, a single npm dist-tag and a valid `release.build`, clean release files, release tags that do not exist yet, a push destination (a checked-out branch, a push remote with exactly one credential-free URL on the expected provider, and a working provider CLI when `--create-release` is set) and, for npm releases, a credential-free registry per package, a release checkout without index drift, no uncommitted or untracked sources outside the release files and, when a public package will be packed, no declared build output tracked by Git and no ignored file outside `node_modules` other than a declared build output (a stray `.DS_Store` or `CLAUDE.md` blocks the release here, before the release commit). A release stops at the first failure; a dry run reports every distinct failure once. Previously most of these checks ran after the release commit and tags had been created, and a dry run skipped them.
+A release, a publish-only release and their dry runs run the same read-only checks before anything changes: no incomplete release in the ledger, running from the repository root, a valid commit author, a single npm dist-tag and a valid `release.build`, clean release files, release tags that do not exist yet, a push destination (a checked-out branch, a push remote with exactly one credential-free URL on the expected provider, and a working provider CLI when `--create-release` is set) and, for npm releases, a credential-free registry per package, a release checkout without index drift, no uncommitted or untracked sources outside the release files and, when a public package will be packed, no declared build output tracked by Git and no ignored file outside `node_modules` other than a declared build output (a stray `.DS_Store` or `CLAUDE.md` blocks the release here, before the release commit). A release stops at the first failure; a dry run reports every distinct failure once.
 
 ### Rejected pushes
 
@@ -170,7 +188,7 @@ When a run cannot ask for credentials (`--json`, `--yes`, a `CI` environment, or
 
 Provider releases require tags to be pushed to the same repository first, so normal releases must enable `--tags --push --create-release`; publish-only releases require `--tags --create-release` and push those exact tags before creating releases.
 
-Publishing builds each public package, rewrites its `package.json` to a clean publish manifest, and packs an immutable tarball before any package is uploaded. `workspace:` specifiers are resolved against actual workspace versions (`workspace:*` pins the exact version and `workspace:^`/`workspace:~` become ranges), `catalog:` specifiers are resolved from the root `catalog`/`catalogs`, and `devDependencies` are stripped. The source manifest is restored after packing, even if preparation fails. Private packages (`"private": true`) are skipped.
+Publishing builds each public package (see [Build](configuration.md#build)), copies the files that npm would pack to a temporary directory, writes a clean publish manifest there, and packs an immutable tarball, all before any package is uploaded. `workspace:` specifiers are resolved against actual workspace versions (`workspace:*` pins the exact version and `workspace:^`/`workspace:~` become ranges), `catalog:` specifiers are resolved from the root `catalog`/`catalogs`, and `devDependencies` are stripped. The `package.json` in your checkout stays as it is, and a build that changes a tracked file stops the release. Private packages (`"private": true`) are skipped, and a public package that names a private one with `workspace:` outside `devDependencies` is refused, because nobody could install it.
 
 Publication defaults to public access and honours `publishConfig.access: "restricted"` from the immutable package manifest. Invalid access values fail before publication.
 
@@ -196,7 +214,7 @@ Create or edit `.sisyphus/config.json`, or install the CI workflows with `--ci`.
 
 - On a new project, `init` writes the settings that differ from the defaults and records the current HEAD as `lastStone`, the baseline for `version --from-commits`.
 - On an existing config, setting flags require `--force`, which merges the given values into the file; without `--force` the command fails and changes nothing. With no flags and no terminal it records a missing baseline when HEAD resolves (status `updated`) and otherwise reports the config as unchanged.
-- `--default --force` resets every setting to its default while keeping `lastStone`, `currentRelease` and the stone list. `--default` alone on an existing config fails, and it cannot be combined with setting flags.
+- `--default --force` resets every setting to its default while keeping `lastStone` and `currentRelease`. `--default` alone on an existing config fails, and it cannot be combined with setting flags.
 - An existing `lastStone` is never moved by `init`.
 
 With `--json`, `init` prints `{"status", "path", "lastStone"}`, where `status` is `created`, `updated`, `reset` or `unchanged`.
@@ -205,7 +223,13 @@ With `--json`, `init` prints `{"status", "path", "lastStone"}`, where `status` i
 
 `init --ci <all|create-stone|release>` detects your provider (GitHub Actions or GitLab CI) from `origin` or the [`provider` setting](configuration.md#self-hosted-providers) and installs workflow templates: a create-stone workflow that turns merged PRs into stones with `sis version --from-pr` and maintains the release PR with `sis roll --pr`, and a release workflow that publishes when the release PR merges. `-d, --dry-run` previews even when the workflow files already exist, marks those files `(would overwrite)` and needs no `--yes`; `-y, --yes` overwrites existing files, which otherwise fail with `_tag: "WorkflowsExist"` outside a terminal. Another `--ci` value, or `--ci` with setting flags, `--force` or `--default`, exits 2, and so do `--dry-run` and `--yes` without `--ci`. A provider other than GitHub or GitLab exits 1 with `_tag: "UnsupportedCiProvider"`. On GitLab both workflows share `.gitlab-ci-sisyphus.yml`, so a partial selection keeps the jobs of the other workflow already in that file.
 
-Generated workflows install the exact Sisyphus version that generated them (`bun add --global @r5n/sisyphus@<version>`); run `init --ci <selection> --yes` again to upgrade them, as `sis --help` suggests when they pin another version. The GitLab include file does not define `stages:`, which would replace the host pipeline's stages; add the `sisyphus` stage to your own `.gitlab-ci.yml` as the printed next steps show. The GitHub create-stone job checks out the PR's base branch and pushes the stone commit to it explicitly; when the branch moved in the meantime, it rebases the stone commit onto it and retries, up to five attempts. A separate `release-pr` job then updates the release PR from the latest base branch. It shares one concurrency group per base branch with the push-triggered job, so release PR updates from concurrent merges run one at a time instead of racing to force-push `sisyphus/release`. Stone creation stays outside that group: GitHub keeps only one pending run per group and cancels the older one, which would drop a stone, whereas a cancelled release PR update is covered by the next one. The GitHub steps that run `sis` pass the job's token as `GITHUB_TOKEN` and `GH_ENTERPRISE_TOKEN`, because `gh` reads only the latter for a [GitHub Enterprise Server](configuration.md#self-hosted-providers) host.
+The workflows are written for a default branch called `main` on GitHub; [GitHub Actions](github-actions.md#pull-request-flow) lists what to check before you commit them. They install Bun and the exact Sisyphus version that generated them (`bun add --global @r5n/sisyphus@<version>`); run `init --ci <selection> --yes` again to upgrade them, as `sis --help` suggests when they pin another version. That writes the files anew, so repeat your own changes to them.
+
+The GitLab include file does not define `stages:`, which would replace the host pipeline's stages; add the `sisyphus` stage to your own `.gitlab-ci.yml` as the printed next steps show.
+
+The GitHub create-stone job checks out the PR's base branch and pushes the stone commit to it explicitly; when the branch moved in the meantime, it rebases the stone commit onto it and retries, up to five attempts. A separate `release-pr` job then updates the release PR from the latest base branch. It shares one concurrency group per base branch with the push-triggered job, so release PR updates from concurrent merges run one at a time instead of racing to force-push `sisyphus/release`. Stone creation stays outside that group: GitHub keeps only one pending run per group and cancels the older one, which would drop a stone, whereas a cancelled release PR update is covered by the next one. The GitHub steps that run `sis` pass the job's token as `GITHUB_TOKEN` and `GH_ENTERPRISE_TOKEN`, because `gh` reads only the latter for a [GitHub Enterprise Server](configuration.md#self-hosted-providers) host.
+
+**The GitLab jobs need another image.** They name `oven/bun:alpine`, and Sisyphus has no binary for Alpine since 0.18, so `sis` stops there with `unsupported platform`. In `.gitlab-ci-sisyphus.yml`, name an image with glibc 2.36 or later such as `oven/bun:debian`, and replace the `apk add` lines with `apt-get update && apt-get install -y git curl`, and `nodejs npm` for the release job. `curl` carries every call to the GitLab API.
 
 The generated GitLab workflows require `GITLAB_TOKEN` with API access and repository write permission; `SIS_PUSH_TOKEN` can supply a separate repository write credential. They configure a credential-free origin URL and a credential helper for both stone and release-branch pushes. Both GitLab jobs use the `sisyphus-release-mr` [resource group](https://docs.gitlab.com/ci/resource_groups/), which runs them one at a time and queues the rest without dropping any, and the stone push rebases onto a moved default branch and retries like the GitHub job. Automatic MR detection expects GitLab's standard merge commit title and `See merge request <project>!<number>` footer. Use merge commits for release merge requests; squash, rebase and custom commit messages require adapting the rules or running the release job manually.
 
@@ -231,7 +255,7 @@ The generated release workflows keep the recovery ledger between attempts, so re
 | `sis roll --preview` | `sis roll --dry-run` (the report carries `changelogs`) |
 | `sis roll --preview --keep`, `sis roll --no-commit` | removed; for a local release, roll without `--tags`, `--push` and `--npm` |
 | `sis check --config` | removed; read `.sisyphus/config.json` |
-| `sis migrate` | removed; install 0.15 once to import changesets: `bun add --global @r5n/sisyphus@0.15 && sis migrate` |
+| `sis migrate` | removed; install 0.15, which needs Bun, once to import changesets: `bun add --global @r5n/sisyphus@0.15 && sis migrate` |
 
 Under `version`, `-m` means `--minor` and `-p` means `--patch`, so `sis pr`'s short `-m` and `-p` do not carry over: `--from-pr` refuses them with exit 2. `sis stone <ids> --delete --json` prints `{ deleted: true, ids: [...] }` instead of `{ deleted: true, id }`.
 

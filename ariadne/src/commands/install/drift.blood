@@ -5,7 +5,7 @@ priv const PLAN_CHECK: str = "install plan"
 priv const LISTED_TARGETS: u64 = 6
 priv const PLAIN_WORD_SIGNS: str = "_@%+=:,./-"
 
-/// `planDrift`: the failed check of `ari install --check`, when the plan would change something.
+/// The failed check of `ari install --check`, when the plan would change something.
 priv fn plan_drift(state: InstallState, rows: [TargetReport], flags: InstallFlags) -> Option<InstallCheck> {
     let names: Vec<str> = []
     let changing: u64 = 0
@@ -21,7 +21,7 @@ priv fn plan_drift(state: InstallState, rows: [TargetReport], flags: InstallFlag
     .Some(InstallCheck { name: PLAN_CHECK, ok: false, detail: "$changing file(s) would change: $shown$more", hint: .Some(rerun_command(flags)) })
 }
 
-/// `rerunCommand`: the command that writes what `flags` ask for.
+/// The command that writes what `flags` ask for.
 priv fn rerun_command(flags: InstallFlags) -> str {
     let words: Vec<str> = [INSTALL_COMMAND]
     add_option(mut words, "--pack", flags.pack)
@@ -41,7 +41,7 @@ priv fn add_option(mut words: Vec<str>, name: str, value: Option<str>) {
     if value is .Some(given) { words.push("$name ${shell_word(given)}") }
 }
 
-/// `shellWord`: `value` as a shell reads it back.
+/// `value` as a shell reads it back.
 priv fn shell_word(value: str) -> str {
     let plain = !value.is_empty() && std.bytes.of_str(value).all({ b => is_letter(b) || is_digit(b) || std.bytes.of_str(PLAIN_WORD_SIGNS).contains(b) })
     if plain { value.clone() } else { "'${value.replace("'", "'\\''")}'" }

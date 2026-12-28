@@ -55,7 +55,7 @@ priv struct SetupNotice {
     key: str
 }
 
-/// `runSetupProbes`: the problems in `scopes`. The checks read files and start no process.
+/// The problems in `scopes`. The checks read files and start no process.
 priv fn run_setup_probes(input: SetupInput, scopes: [SetupScope]) -> SetupResult needs { UserPlaces } fails { clikit.Fault } {
     let reader = SetupReader {}
     let findings: Vec<SetupFinding> = []
@@ -82,14 +82,14 @@ priv fn setup_scope(probe: SetupProbe) -> SetupScope {
     }
 }
 
-/// `setupLine`: the first of `findings` for an agent.
+/// The first of `findings` for an agent.
 priv fn setup_line(findings: [SetupFinding]) -> Option<str> {
     if findings.is_empty() { return .None }
     let more: str = if findings.len > 1 { " (${findings.len - 1} more: '$DOCTOR_COMMAND')" } else { "" }
     .Some("Setup: ${findings[0].problem}; ask the person to run '${findings[0].command}'$more.")
 }
 
-/// `setupNotice`: the first of `findings` for the person. One about a project is told once for each `root`.
+/// The first of `findings` for the person. One about a project is told once for each `root`.
 priv fn setup_notice(findings: [SetupFinding], root: str) -> Option<SetupNotice> {
     if findings.is_empty() { return .None }
     let more: str = if findings.len > 1 { " (${findings.len - 1} more: run '$DOCTOR_COMMAND')" } else { "" }
@@ -111,7 +111,6 @@ priv fn setup_findings(probe: SetupProbe, input: SetupInput, mut reader: SetupRe
     }
 }
 
-/// `updateFindings`.
 priv fn update_findings() -> Vec<SetupFinding> needs { UserPlaces } fails { clikit.Fault } {
     let .Some(release) = update_notice(VERSION)? else { return [] }
     [SetupFinding { probe: .Update, problem: available_text(release), command: UPDATE_APPLY_COMMAND.clone() }]

@@ -3,8 +3,8 @@ namespace ariadne
 /// What may stand behind an import in a sentence and is then no part of its path.
 priv const AFTER_IMPORT: str = ".,;:!?)]}>\"'*_"
 
-/// `importedPaths` of instruction-imports.ts: the paths that an instruction file imports with `@`, outside
-/// code. A path that a sentence may have gone on behind is given as it stands and without that.
+/// The paths that an instruction file imports with `@`, outside code. A path that a sentence may have
+/// gone on behind is given as it stands and without that.
 priv fn imported_paths(text: str) -> Vec<str> {
     let out: Vec<str> = []
     let prose = without_code(normalise_line_endings(text).split("\n"))

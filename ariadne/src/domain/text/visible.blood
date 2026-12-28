@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// `escapeHidden` of visible-text.ts: `text` with an escape such as `\u202e` for each character that
-/// nobody sees, except tab and line feed.
+/// `text` with an escape such as `\u202e` for each character that nobody sees, except tab and line
+/// feed.
 priv fn escape_hidden(text: str) -> str {
     let out = std.text.with_capacity(text.len())
     for c in text.chars() {
@@ -15,7 +15,7 @@ priv fn escape_hidden(text: str) -> str {
     out
 }
 
-/// `visibleLine` of doctor/result.ts: `escape_hidden` that keeps `text` on one line.
+/// `escape_hidden` that keeps `text` on one line.
 priv fn visible_line(text: str) -> str {
     let (tab, line_feed): (u32, u32) = ('\t', '\n')
     escape_hidden(text).replace("\t", unicode_escape(tab)).replace("\n", unicode_escape(line_feed))
@@ -26,7 +26,7 @@ priv fn is_hidden(c: u32) -> bool {
     c != '\t' && c != '\n' && (is_control(c) || is_line_separator(c) || in_ranges(CLASS_CF, c))
 }
 
-/// `oneLine` of quote.ts: `text` with escapes for line breaks and control characters.
+/// `text` with escapes for line breaks and control characters.
 priv fn one_line(text: str) -> str {
     let out = std.text.with_capacity(text.len())
     for c in text.chars() {

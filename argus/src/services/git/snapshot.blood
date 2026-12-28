@@ -3,8 +3,8 @@ namespace argus
 priv const SKIP_WORKTREE_TAG: u8 = 'S'
 priv const SNAPSHOT_COMMANDS: u64 = 5
 
-/// What git says of a project against a base commit, `GitSnapshot` in domain/source-target.ts. All
-/// paths are relative to the project; `prefix` is where the project lies in its repository.
+/// What git says of a project against a base commit. All paths are relative to the project;
+/// `prefix` is where the project lies in its repository.
 priv struct GitSnapshot {
     commit: str
     prefix: str
@@ -15,8 +15,7 @@ priv struct GitSnapshot {
     honour_file_mode: bool
 }
 
-/// Asks git for the state of the project at `root` against the revision `base`,
-/// `captureGitSnapshot` in git-snapshot.ts.
+/// Asks git for the state of the project at `root` against the revision `base`.
 priv fn capture_git_snapshot(root: str, base: str) -> GitSnapshot needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
     let commit = js_trimmed(git_text(root, ["rev-parse", "--verify", "--end-of-options", "$base^{commit}"], GitFailure {
         message: "Cannot resolve the base revision $base",

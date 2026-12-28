@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// `starts the next task`, `counts one attempt per turn`, the replacement patterns and the placeholders in the
-/// prompt of run.test.ts, and the plain run of run-turns.test.ts. The last two runs begin in one millisecond.
+/// A run that starts the next task, one that counts an attempt for each turn, and prompts with replacement
+/// patterns and placeholders in the text of a task. The last two runs begin in one millisecond.
 priv const RUN_TURNS_STORY: str = r#"
 ["agents",{"fake":"mkdir -p src; echo done >src/done.txt; echo agent-noise"},{}]
 ["trust"]

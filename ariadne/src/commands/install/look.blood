@@ -15,7 +15,7 @@ priv const COLOUR_START: str = "\u{1b}["
 priv const WEIGHT_OFF: str = "\u{1b}[22m"
 priv const TINT_OFF: str = "\u{1b}[39m"
 
-/// `fitLine`: `line` within `INSTALL_WIDTH`, with an ellipsis for what is missing.
+/// `line` within `INSTALL_WIDTH`, with an ellipsis for what is missing.
 priv fn fit_line(line: str) -> str {
     if std.text.str_width(clikit.strip_vt(line)) <= INSTALL_WIDTH { return line.clone() }
     "${cut_painted(line, INSTALL_WIDTH - 1)}$CUT_MARK"
@@ -66,7 +66,7 @@ priv fn fitted_text(lines: [str]) -> str {
     std.text.join(out, "\n")
 }
 
-/// `warningText` behind `label`: what is wrong, and below it what to do about it, every line beside the label.
+/// Says behind `label` what is wrong, and below it what to do about it, every line beside the label.
 priv fn say_problem(label: str, colour: Colour, message: str, fix: str, colours: bool) needs { clikit.Console } {
     let (_, columns) = clikit.Console.size()
     let margin = std.text.repeat(" ", label.len() + 1)
@@ -76,7 +76,7 @@ priv fn say_problem(label: str, colour: Colour, message: str, fix: str, colours:
     say("${tinted(colours, colour, label)} ${std.text.join(lines, "\n$margin")}")
 }
 
-/// `versionOf`: the number of the version that the program of `info` printed.
+/// The number of the version that the program of `info` printed.
 priv fn shown_version(info: AgentInfo) -> str {
     if info.path.is_none() { return "not found" }
     let printed: str = if info.version is .Some(text) { text.clone() } else { "found" }
@@ -113,13 +113,13 @@ priv fn past_digits(text: str, from: u64) -> u64 {
     at
 }
 
-/// `labelOf`: the name of `agent` for people.
+/// The name of `agent` for people.
 priv fn named_agent(state: InstallState, agent: str) -> str {
     for info in state.agents { if name_of(HOOK_AGENTS, info.agent) == agent { return info.label.clone() } }
     agent.clone()
 }
 
-/// `targetName`: what a row is about, for people.
+/// What a row is about, for people.
 priv fn target_name(state: InstallState, agent: Option<str>, kind: TargetKind, file: str) -> str {
     let label = if agent is .Some(name) { "${named_agent(state, name)} " } else { "" }
     match kind {
@@ -136,7 +136,7 @@ priv fn row_name(state: InstallState, row: TargetReport) -> str {
     target_name(state, row.agent, row.kind, row.file)
 }
 
-/// `actionWord`: `action` in its column. A plan says what will be done instead of what was.
+/// `action` in its column. A plan says what will be done instead of what was.
 priv fn action_word(action: TargetAction, planned: bool, colours: bool) -> str {
     let word = in_column(if planned { plan_word(action) } else { name_of(TARGET_ACTIONS, action) }, INSTALL_ACTION_WIDTH)
     match action {

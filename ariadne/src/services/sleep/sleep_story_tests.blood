@@ -201,11 +201,11 @@ test "sleep: a pass prunes, archives and proposes what it does in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        assert_same_sleep(mut r, "journals", dir, journal_story(), true)?
-        assert_same_sleep(mut r, "duplicates", dir, duplicate_story(), true)?
-        assert_same_sleep(mut r, "decay", dir, decay_story(), true)?
-        assert_same_sleep(mut r, "budget", dir, budget_pass_story(), true)?
-        assert_same_sleep(mut r, "candidates", dir, candidate_story(), true)?
+        assert_same_sleep(mut r, "journals", dir, journal_story())?
+        assert_same_sleep(mut r, "duplicates", dir, duplicate_story())?
+        assert_same_sleep(mut r, "decay", dir, decay_story())?
+        assert_same_sleep(mut r, "budget", dir, budget_pass_story())?
+        assert_same_sleep(mut r, "candidates", dir, candidate_story())?
         close_recording(r)?
     }
 }

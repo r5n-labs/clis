@@ -4,8 +4,8 @@ priv const MAX_SLUG_LENGTH: u64 = 64
 /// The names of instruction files, which no task and no knowledge entry may take.
 priv const INSTRUCTION_IDS: [str; 3] = ["agents", "claude", "gemini"]
 
-/// `slugify` of ids.ts: an id made of the first `max_words` words of `text`, at most 64 characters.
-/// Empty when `text` has no letter that can be written with a to z and no digit.
+/// An id made of the first `max_words` words of `text`, at most 64 characters. Empty when `text`
+/// has no letter that can be written with a to z and no digit.
 priv fn slugify(text: str, max_words: u64) -> str requires max_words > 0 {
     let words: Vec<str> = []
     let word = ""
@@ -47,7 +47,7 @@ priv fn capped_slug(slug: str) -> str {
     slug[..if end > 0 { end } else { MAX_SLUG_LENGTH }].clone()
 }
 
-/// `uniqueId` of ids.ts: `base`, or `base-2`, `base-3` and so on when it is taken.
+/// `base`, or `base-2`, `base-3` and so on when it is taken.
 priv fn unique_id(base: str, existing: [str]) -> str requires !base.is_empty() {
     let taken: Set<str> = Set.new()
     for id in existing { taken.insert(id.clone()) }

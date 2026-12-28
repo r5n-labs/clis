@@ -5,7 +5,7 @@ pub const AGENT_VARIABLES: [str; 9] = ["CLAUDECODE", "CODEX_THREAD_ID", "CODEX_C
 /// The variable that `ari run` sets for its agents.
 pub const RUN_VARIABLE: str = "ARI_RUN"
 
-/// `agentVariable`: the first variable that says an agent runs this ari.
+/// The first variable that says an agent runs this ari.
 priv fn agent_variable() -> Option<str> needs { std.sys.Env } {
     for name in AGENT_VARIABLES {
         if is_set(name) { return .Some(name.clone()) }
@@ -13,7 +13,7 @@ priv fn agent_variable() -> Option<str> needs { std.sys.Env } {
     .None
 }
 
-/// `insideRun`: whether an agent of `ari run` runs this ari.
+/// Whether an agent of `ari run` runs this ari.
 priv fn inside_run() -> bool needs { std.sys.Env } {
     is_set(RUN_VARIABLE)
 }
@@ -22,7 +22,7 @@ priv fn is_set(name: str) -> bool needs { std.sys.Env } {
     !(std.sys.Env.var(name) ?? "").is_empty()
 }
 
-/// `systemClock`: the present time as `new Date().toISOString()` writes it.
+/// The present time as `new Date().toISOString()` writes it.
 priv fn iso_now() -> str needs { std.sys.Clock } {
     iso_time(std.sys.Clock.wall())
 }

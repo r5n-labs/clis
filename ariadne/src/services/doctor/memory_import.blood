@@ -3,8 +3,8 @@ namespace ariadne
 priv const MEMORY_IMPORT_CHECK: str = "Claude Code memory import"
 priv const LOCAL_KNOWLEDGE_CHECK: str = "local knowledge"
 
-/// `checkMemoryImport`: whether files of Claude Code's memory wait for `ari memory --import`. Nothing, when it
-/// keeps none for the working tree `root`.
+/// Whether files of Claude Code's memory wait for `ari memory --import`. Nothing, when it keeps none for the
+/// working tree `root`.
 priv fn check_memory_import(root: str) -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
     let context = import_context(root, root)?
     let location = locate_claude_memory(context, .None)?
@@ -36,7 +36,7 @@ priv fn lost_imports(state: ImportState) -> str {
     "; $gone of them were imported in ${std.text.join(worktrees, ", ")}, which no longer exists, and are not on this branch"
 }
 
-/// `checkLocalKnowledge`: whether the local entries below `local` can be read and are within `max_bytes`.
+/// Whether the local entries below `local` can be read and are within `max_bytes`.
 priv fn check_local_knowledge(local: str, max_bytes: u64) -> Vec<DoctorCheck> needs { std.sys.Fs } fails { clikit.Fault } {
     if !exists_at(local_knowledge_directory(local)) { return [] }
     let entries: Vec<KnowledgeEntry> = []

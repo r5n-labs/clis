@@ -10,8 +10,7 @@ priv const SIGNERS_WINDOW_HINT: str = "Set user.signingkey to a key that $ALLOWE
 priv const OPENSSH_HINT: str = "Install OpenSSH 8.8 or later and put the directory of ssh-keygen on PATH as an absolute path"
 priv const PRESENCE_KEY_HINT: str = "Use an sk- key, or add the key to ssh-agent with 'ssh-add -c' so each use is confirmed"
 
-/// `checkSigning`: whether decisions have to be signed in the project `root`, and whether this user can. It signs
-/// nothing.
+/// Whether decisions have to be signed in the project `root`, and whether this user can. It signs nothing.
 priv fn check_signing(root: str, config: AriConfig) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
     if !requires_signing(config.signing) { return doctor_warn(SIGNING_NAME, SIGNING_OFF, SIGNING_COMMAND) }
     let .Some(signers) = working_signers(root)? else { return doctor_fail(SIGNING_NAME, "$ALLOWED_SIGNERS_PATH is missing, but decisions.signing is required", SIGNING_COMMAND) }

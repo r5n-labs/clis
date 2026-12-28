@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// `diffLines` of line-diff.ts: the lines that change from `before` to `after`, `-` in front of a
-/// removed one and `+` in front of an added one.
+/// The lines that change from `before` to `after`, `-` in front of a removed one and `+` in front
+/// of an added one.
 priv fn diff_lines(before: str, after: str) -> Vec<str> {
     let left = diffed_lines(before)
     let right = diffed_lines(after)

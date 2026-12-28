@@ -1,6 +1,6 @@
 namespace hydra
 
-/// The time a scenario of the supervisor counts from, as `scripts/reference-supervisor.ts` has it.
+/// The time a scenario of the supervisor counts from, as in the recordings.
 priv const PASSES_START_MS: i64 = 1_700_000_000_000
 
 priv const PASSES_CONFIG: str = r#"{"defaultProfile":"main","profiles":{"main":{"directory":"<root>/runners","name":"r","numberOfMachines":1,"os":"linux","provider":"github","url":"https://github.com/example/repo"}},"runners":[<records>]}"#

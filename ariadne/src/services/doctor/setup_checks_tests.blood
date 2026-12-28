@@ -73,16 +73,6 @@ priv fn compare_setup_checks() needs { Store, clikit.Sys, std.sys.Stdio } fails 
     assert_same_managed(mut r, "user", dir, user_checks_story())?
     let g = std.rand.seeded(1227)
     assert_same_managed(mut r, "made", dir, with_setup_checks(thrown_managed_story(mut g, MANAGED_STORY_STEPS)?))?
-    if is_live(r) {
-        let stories: Vec<Vec<std.json.Value>> = [steps_in(USER_SETUP_STORY)?, steps_in(USER_INSTALL_STORY)?, steps_in(USER_FILES_STORY)?, manifest_story(), steps_in(LEGACY_SKILL_STORY)?, managed_story()]
-        for _ in 0..live_rounds(20) { stories.append_move([thrown_managed_story(mut g, MANAGED_STORY_STEPS)?, thrown_legacy_story(mut g, 20)?, thrown_install_story(mut g, 40)]) }
-        for i in 0..stories.len() {
-            let steps = with_setup_checks(stories[i])
-            let (theirs, mine) = managed_trees(dir, "more-$i")?
-            let expected = reference_text(r, theirs, "managed", [given_json(theirs, js_list(steps.clone()))?])?
-            assert_same("more-$i", expected, managed_lines_at_home(mine, steps)?)
-        }
-    }
     close_recording(r)?
 }
 

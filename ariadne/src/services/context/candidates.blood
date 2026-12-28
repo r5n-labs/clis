@@ -17,14 +17,13 @@ priv struct RankedRule {
     score: f64
 }
 
-/// `taskQuery`: the words for which the entries of `contract` are searched.
+/// The words for which the entries of `contract` are searched.
 priv fn task_query(contract: Contract) -> str {
     let parts: Vec<str> = [contract.title.clone(), contract.body.clone()]
     for criterion in contract.criteria { parts.push(criterion.text.clone()) }
     std.text.join(content_terms(std.text.join(parts, "\n")), " ")
 }
 
-/// `failureCandidates`.
 priv fn failure_candidates(failure: Option<FailedAttempt>, command_output: bool) -> Vec<ContextCandidate> {
     let .Some(failed) = failure else { return [] }
     let shown = failure_parts(failed, command_output)
@@ -33,14 +32,14 @@ priv fn failure_candidates(failure: Option<FailedAttempt>, command_output: bool)
     out
 }
 
-/// `relevantRules`: the constraints and decisions of `entries` whose scope meets that of the task.
+/// The constraints and decisions of `entries` whose scope meets that of the task.
 priv fn relevant_rules(area: ScopeArea, entries: [KnowledgeEntry]) -> Vec<KnowledgeEntry> {
     let out: Vec<KnowledgeEntry> = []
     for entry in entries { if is_protected(entry.kind) && area_meets(area, entry.scope) { out.push(entry.clone()) } }
     out
 }
 
-/// `ruleCandidates`: `rules` from the one that says most about a task with the scope `scope`.
+/// `rules` from the one that says most about a task with the scope `scope`.
 priv fn rule_candidates(scope: [str], rules: [KnowledgeEntry], query: str) -> Vec<ContextCandidate> {
     let globs = scope_globs(scope)
     let ranked: Vec<RankedRule> = []
@@ -51,8 +50,7 @@ priv fn rule_candidates(scope: [str], rules: [KnowledgeEntry], query: str) -> Ve
     out
 }
 
-/// `compareRules`: by how closely the scope fits, constraints before decisions, then by the words of the
-/// task.
+/// By how closely the scope fits, constraints before decisions, then by the words of the task.
 priv fn compare_rules(left: RankedRule, right: RankedRule) -> std.Ordering {
     let order = left.rank.tier.cmp(right.rank.tier)
     if order != .Equal { return order }
@@ -64,7 +62,7 @@ priv fn compare_rules(left: RankedRule, right: RankedRule) -> std.Ordering {
     utf16_cmp(left.entry.id, right.entry.id)
 }
 
-/// `noteCandidates`: the notes of a task, the latest first.
+/// The notes of a task, the latest first.
 priv fn note_candidates(notes: [Note]) -> Vec<ContextCandidate> {
     let order: Vec<u64> = []
     for i in 0..notes.len { order.push(i) }
@@ -77,8 +75,8 @@ priv fn note_candidates(notes: [Note]) -> Vec<ContextCandidate> {
     out
 }
 
-/// `knowledgeCandidates`: the entries that are not in `rules`, those whose scope meets that of the task
-/// before the others that share a word with it.
+/// The entries that are not in `rules`, those whose scope meets that of the task before the others that
+/// share a word with it.
 priv fn knowledge_candidates(area: ScopeArea, entries: [KnowledgeEntry], rules: [KnowledgeEntry], query: str) -> Vec<ContextCandidate> {
     let ruling: Set<str> = Set.new()
     for rule in rules { ruling.insert(rule.id.clone()) }
@@ -93,7 +91,7 @@ priv fn knowledge_candidates(area: ScopeArea, entries: [KnowledgeEntry], rules: 
     near
 }
 
-/// `knowledgeCandidate`: `entry` as a quote.
+/// `entry` as a quote.
 priv fn entry_candidate(section: ContextSectionName, entry: KnowledgeEntry) -> ContextCandidate {
     let scope = if entry.scope.is_empty() { "" } else { " (scope: ${glob_list(entry.scope)})" }
     let head = "- ${name_of(KNOWLEDGE_KINDS, entry.kind)} ${code_span(entry.id)}${entry_marks(entry.id, entry.sources)}$scope:"
@@ -102,7 +100,6 @@ priv fn entry_candidate(section: ContextSectionName, entry: KnowledgeEntry) -> C
     ContextCandidate { section, text: "$head$text", knowledge_id: .Some(entry.id.clone()) }
 }
 
-/// `journalCandidates`.
 priv fn journal_candidates(tail: [JournalEvent]) -> Vec<ContextCandidate> {
     let out: Vec<ContextCandidate> = []
     for event in tail {
@@ -112,7 +109,7 @@ priv fn journal_candidates(tail: [JournalEvent]) -> Vec<ContextCandidate> {
     out
 }
 
-/// `globList`: `globs` as code spans.
+/// `globs` as code spans.
 priv fn glob_list(globs: [str]) -> str {
     if globs.is_empty() { return NOTHING_LISTED }
     let out: Vec<str> = []

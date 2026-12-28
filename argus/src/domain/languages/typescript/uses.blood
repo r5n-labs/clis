@@ -1,7 +1,7 @@
 namespace argus
 
-/// What a node says about the units around it, `UseFact` in source-facts.ts. `shared` is the use
-/// that every unit around the node has in common.
+/// What a node says about the units around it. `shared` is the use that every unit around the node
+/// has in common.
 priv struct TsFact {
     expression: u64
     label: Option<str>
@@ -63,8 +63,7 @@ priv fn ts_declares(mut facts: TsFacts, s: TsText, n: SyntaxNode, parent: Syntax
     named.name == .Some(n) || named.pattern == .Some(n) || named.parameter == .Some(n)
 }
 
-/// The place of the fact of `n`, none for a node that declares a name or stands in an import,
-/// `readUse` in source-facts.ts.
+/// The place of the fact of `n`, none for a node that declares a name or stands in an import.
 priv fn ts_fact(mut x: TsExtraction, s: TsText, n: SyntaxNode) -> Option<u64> {
     let noted = x.facts.places[n.index.to_u64()]
     if noted == TS_NO_FACT { return .None }
@@ -89,9 +88,9 @@ priv fn ts_add_use(mut x: TsExtraction, move use: TsUse) -> u64 {
     x.module.uses.len() - 1
 }
 
-/// The use that the fact number `fact` of `n` is for a unit in `fallback`, `use` in
-/// TypeScriptExtractor.ts. A name is one use per scope. A node that was not visited, as the
-/// annotation of a function's variable, takes the scope of the unit that asks.
+/// The use that the fact number `fact` of `n` is for a unit in `fallback`. A name is one use per
+/// scope. A node that was not visited, as the annotation of a function's variable, takes the scope
+/// of the unit that asks.
 priv fn ts_use(mut x: TsExtraction, n: SyntaxNode, fact: u64, fallback: u64) -> u64 {
     if x.facts.list[fact].shared is .Some(known) { return known }
     let expression = x.facts.list[fact].expression
@@ -134,9 +133,8 @@ priv fn ts_collect_uses(mut x: TsExtraction, s: TsText) {
     }
 }
 
-/// Marks what the file assigns to, `markAssignments` in TypeScriptExtractor.ts: the bindings of a
-/// name, every member of the name that is assigned through a receiver, and every member of all after
-/// an assignment through a computed name.
+/// Marks what the file assigns to: the bindings of a name, every member of the name that is assigned
+/// through a receiver, and every member of all after an assignment through a computed name.
 priv fn ts_mark_assignments(mut x: TsExtraction, s: TsText) {
     let members: Option<Map<str, Vec<u64>>> = .None
     let all_marked = false

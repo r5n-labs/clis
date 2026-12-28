@@ -1,11 +1,9 @@
 namespace ariadne
 
 priv const RECORDED_WAITING: u64 = 24
-priv const LIVE_WAITING: u64 = 20
-priv const LIVE_WAITING_STORIES: u64 = 4
 priv const SECONDS_OF_A_LOOK: u64 = 13
 
-/// The cases of approve-inbox.test.ts and approve-inbox-proposals.test.ts in one working tree.
+/// A question, a changed contract, proposals for both and files that cannot be read in one working tree.
 priv const INBOX_STORY: str = r#"
 ["inbox"]
 ["holder","fix-it"]
@@ -263,9 +261,6 @@ test "approvals-inbox: the inbox of thrown tasks is that of TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         assert_same_tasks(mut r, "thrown", dir, thrown_waiting_story(151, RECORDED_WAITING), .Kept)?
-        if is_live(r) {
-            for i in 0..live_rounds(LIVE_WAITING_STORIES) { assert_same_tasks(mut r, "live$i", dir, thrown_waiting_story(3_000 + i, LIVE_WAITING), .Live)? }
-        }
         close_recording(r)?
     }
 }

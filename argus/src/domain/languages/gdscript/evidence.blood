@@ -5,9 +5,9 @@ priv const SCRIPT_TARGET_RANK: u8 = 0
 priv const SCRIPT_DIRECT_RANK: u8 = 1
 priv const SCRIPT_HELPER_RANK: u8 = 2
 
-/// What a selection has found so far, `ReferenceEvidence.ts`: the chosen methods of each class by
-/// name, the members it uses, other files, and what could not be followed. `direct` holds the
-/// methods that the target itself leads to.
+/// What a selection has found so far: the chosen methods of each class by name, the members it uses,
+/// other files, and what could not be followed. `direct` holds the methods that the target itself
+/// leads to.
 priv struct ScriptEvidence {
     selected: Map<u64, Map<str, u64>>
     direct: Set<ScriptMethodPlace>
@@ -103,8 +103,8 @@ priv fn used_script_names(e: ScriptEvidence, index: ScriptIndex, class: u64) -> 
     out
 }
 
-/// The source of `target` with what it leads to, `build` in ReferenceEvidence.ts: the class around a
-/// method, or the target as it stands.
+/// The source of `target` with what it leads to: the class around a method, or the target as it
+/// stands.
 priv fn selected_script_evidence(mut s: ScriptSelection, mut memo: ScriptMemo, index: ScriptIndex, files: SourceFiles, target: SourceTarget) -> ReferenceSelection {
     let source = if s.is_method { selected_script_owner(mut s, mut memo, index, files, target) } else { target.source.clone() }
     let related = related_scripts(mut s, mut memo, index, files, target.path, source.len())

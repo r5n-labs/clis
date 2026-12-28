@@ -1,15 +1,11 @@
 namespace ariadne
 
-/// The title of generated cases that are compared while recording and not kept.
-priv const LIVE_TITLE: str = "more"
-
 /// Asks `query` for the list `asked`, which it answers with one line for each item, and asserts that
-/// `own` holds the same lines. The cases of `LIVE_TITLE` are asked only while recording and not kept.
-priv fn compare_lines(mut r: Recording, dir: str, title: str, query: str, asked: [std.json.Value], own: [str]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
-    let kept = title != LIVE_TITLE
-    if asked.len == 0 || !kept && !is_live(r) { return }
+/// `own` holds the same lines.
+priv fn compare_lines(mut r: Recording, dir: str, title: str, query: str, asked: [std.json.Value], own: [str]) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    if asked.len == 0 { return }
     let path = given_json(dir, js_list(asked.to_vec()))?
-    let expected = if kept { answer(mut r, title, dir, query, [path])? } else { reference_text(r, dir, query, [path])? }
+    let expected = answer(mut r, title, dir, query, [path])?
     let inputs: Vec<str> = []
     for one in asked { inputs.push(compact_json(one)) }
     assert_same_lines(title, inputs, expected, own)

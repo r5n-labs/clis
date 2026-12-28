@@ -15,8 +15,8 @@ priv struct EndedWorker {
     exit: std.sys.Exit
 }
 
-/// `runPool`: works on the tasks with `q.workers` workers at most, until none can go on. Its caller stops the workers
-/// that `pool` still holds when it fails.
+/// Works on the tasks with `q.workers` workers at most, until none can go on. Its caller stops the workers that
+/// `pool` still holds when it fails.
 priv fn run_pool(mut q: Queue, mut pool: Vec<RunningTask>) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
     loop {
         stop_if_interrupted()?
@@ -54,8 +54,8 @@ priv fn refill_pool(mut q: Queue, mut pool: Vec<RunningTask>) needs { Workflow, 
     }
 }
 
-/// `startOne`: goes on with the first of `found` that may start now. A task whose files meet those of one that stands
-/// before it waits as well, so that nothing overtakes it for ever. `false` when none may start.
+/// Goes on with the first of `found` that may start now. A task whose files meet those of one that stands before it
+/// waits as well, so that nothing overtakes it for ever. `false` when none may start.
 priv fn start_next(mut q: Queue, mut pool: Vec<RunningTask>, tip: TipState, found: [QueueCandidate]) -> bool needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
     let taken: Vec<Footprint> = pool.map({ own => own.footprint.clone() })
     for (id, _) in q.adopted { taken.push(adopted_footprint(q, id)?) }
@@ -77,13 +77,13 @@ priv fn start_next(mut q: Queue, mut pool: Vec<RunningTask>, tip: TipState, foun
     false
 }
 
-/// `adoptedFootprint`: the files of the task `id`, on which the process of an earlier run works.
+/// The files of the task `id`, on which the process of an earlier run works.
 priv fn adopted_footprint(q: Queue, id: str) -> Footprint needs { Programs } fails { clikit.Fault } {
     let lease = read_lease(q.paths, id)?
     worktree_footprint(if lease is .Some(own) { own.worktree.clone() } else { q.root.clone() }, id)?
 }
 
-/// `startWithinTask`: goes on with `candidate`, in a worker when an agent has to work on it.
+/// Goes on with `candidate`, in a worker when an agent has to work on it.
 priv fn start_in_pool(mut q: Queue, mut pool: Vec<RunningTask>, candidate: QueueCandidate) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
     q.driving.insert(candidate.id.clone())
     let worked = try {
@@ -93,7 +93,7 @@ priv fn start_in_pool(mut q: Queue, mut pool: Vec<RunningTask>, candidate: Queue
     leave_candidate(mut q, candidate.id, move worked)?
 }
 
-/// `startChild`: starts a worker for the lease that waits for one.
+/// Starts a worker for the lease that waits for one.
 priv fn start_awaited_worker(mut q: Queue, mut pool: Vec<RunningTask>) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
     let .Some(lease) = std.mem.replace(mut q.awaits_worker, .None) else { return }
     let id = lease.task.clone()
@@ -110,8 +110,8 @@ priv fn start_awaited_worker(mut q: Queue, mut pool: Vec<RunningTask>) needs { W
     clikit.write_stderr("ari run: $id started in ${lease.worktree}; its output is in ${files.log}")
 }
 
-/// `nextEvent`: waits until a worker has ended and gives its place in `pool`, or none when it is time to look at the
-/// tasks on which the process of an earlier run works.
+/// Waits until a worker has ended and gives its place in `pool`, or none when it is time to look at the tasks on
+/// which the process of an earlier run works.
 priv fn await_worker(q: Queue, mut pool: Vec<RunningTask>) -> Option<u64> needs { Programs } fails { clikit.Fault } {
     let deadline: u64 = if q.adopted.is_empty() { std.u64.MAX } else { std.sys.Clock.now() + ADOPTED_POLL_MS * NS_PER_MS }
     loop {
@@ -129,7 +129,7 @@ priv fn await_worker(q: Queue, mut pool: Vec<RunningTask>) -> Option<u64> needs 
     }
 }
 
-/// `childExited`: takes the task of the worker at the place `at` back, which has ended.
+/// Takes the task of the worker at the place `at` back, which has ended.
 priv fn settle_worker(mut q: Queue, mut pool: Vec<RunningTask>, at: u64) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
     let RunningTask { worker, id, .. } = pool.remove(at) catch { _ => fail plain_fault("The run has no worker at the place $at") }
     let StartedWorker { child, pid, start, files } = move worker
@@ -141,7 +141,6 @@ priv fn settle_worker(mut q: Queue, mut pool: Vec<RunningTask>, at: u64) needs {
     announce_outcome(q, id)
 }
 
-/// `takeBack`.
 priv fn take_back(mut q: Queue, ended: EndedWorker) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
     let result = read_worker_result(ended.files.result)
     let reported = result is .Report(_)
@@ -170,7 +169,7 @@ priv fn settle_crash(mut q: Queue, lease: Lease, ended: EndedWorker) needs { Tru
     enter_task_with_stage(mut q, entry)?
 }
 
-/// `removedEntry`: the task of `lease`, which is gone, with what is left of its branch and its worktree.
+/// The task of `lease`, which is gone, with what is left of its branch and its worktree.
 priv fn removed_entry(q: Queue, lease: Lease) -> ReportTask needs { Programs } fails { clikit.Fault } {
     let entry = report_entry(q, lease)?
     if queue_revision(q.root, branch_ref(lease.branch))?.is_none() { entry.branch = .None }

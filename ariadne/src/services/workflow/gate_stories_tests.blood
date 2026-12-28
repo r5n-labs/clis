@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `human gates` of workflow.test.ts: a design, an approval, and a review that people give.
+/// A design, an approval, and a review that people give.
 priv const PEOPLE_STORY: str = r#"
 ["begun","Finish the change","finish-the-change",{"budget":{"attempts":7},"pack":"sdlc"}]
 ["done"]
@@ -75,7 +75,7 @@ priv const SHIP_STORY: str = r#"
 ["done"]
 "#
 
-/// `review after the state it looked at changed` of workflow.test.ts. `<command>` is the review command.
+/// A review after the state that it looked at changed. `<command>` is the review command.
 priv const REVIEWED_STORY: str = r#"
 ["put",".ari/packs/reviewed.yaml","name: reviewed\nstages:\n  - name: build\n    instruction: Build {id}.\n    gates:\n      - { kind: artifact, path: \".ari/designs/{id}.md\", minBytes: 1 }\n      - { kind: review }\n      - { kind: checks, select: all, expect: pass }\n"]
 ["put",".ari/config.json","{\"review\":{\"command\":<command>}}"]
@@ -152,8 +152,7 @@ priv const TESTS_STORY: str = r#"
 ["done"]
 "#
 
-/// `changed .ari files in every stage` of privacy-local-stages.test.ts: which gate says that a file of ari holds
-/// the text of a local entry.
+/// Which gate says in each stage that a changed file of ari holds the text of a local entry.
 priv const LOCAL_STORY: str = r##"
 ["put",".ari/packs/signoff.yaml","name: signoff\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: approval }\n"]
 ["put",".ari/packs/opened.yaml","name: opened\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: approval }\n      - { kind: criteria }\n"]

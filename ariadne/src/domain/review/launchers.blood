@@ -27,8 +27,8 @@ priv fn launcher_rules(move manifests: Set<str>) -> LauncherRules {
     LauncherRules { files: globs_of(LAUNCHER_FILE_GLOBS), directories: globs_of(LAUNCHER_DIRECTORY_GLOBS), manifests }
 }
 
-/// `isLauncher`: whether the file with the folded path `path`, a symbolic link or not, says which program
-/// a package manager or a version manager starts.
+/// Whether the file with the folded path `path`, a symbolic link or not, says which program a package
+/// manager or a version manager starts.
 priv fn is_launcher(rules: LauncherRules, path: str, link: bool) -> bool {
     let name = last_segment(path)
     if LAUNCHER_NAMES.any({ known => known == name }) || is_mise_variant(name) || is_rtx_file(name) { return true }
@@ -60,8 +60,8 @@ priv fn last_segment(path: str) -> str {
     path[start..].clone()
 }
 
-/// `manifestLaunches`: whether another program may start, by the manifests before and after a change. A
-/// file without a manifest that can be read counts as a change.
+/// Whether another program may start, by the manifests before and after a change. A file without a
+/// manifest that can be read counts as a change.
 priv fn manifest_launches(before: Option<std.json.Value>, after: Option<std.json.Value>) -> bool {
     let .Some(old) = before else { return true }
     let .Some(new) = after else { return true }
@@ -97,7 +97,8 @@ priv fn last_member(v: std.json.Value, name: str) -> Option<view std.json.Value>
     .None
 }
 
-/// `isDeepStrictEqual` for values of JSON: the order of members does not count, and `-0` is not `0`.
+/// Whether two values of JSON are equal by the rules of `isDeepStrictEqual`: the order of members
+/// does not count, and `-0` is not `0`.
 priv fn is_deeply_equal(left: std.json.Value, right: std.json.Value) -> bool {
     match (left, right) {
         (.Null, .Null) => true,

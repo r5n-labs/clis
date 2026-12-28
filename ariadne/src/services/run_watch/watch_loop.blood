@@ -17,7 +17,7 @@ priv service WatchDeps {
     fn settings() -> WatchSettings fails { clikit.Fault };
     /// `signature`: a text that changes with everything a new pass may have to do with.
     fn signature(branch: str, diverged: bool) -> str fails { clikit.Fault };
-    /// `startPass`: runs one pass to its end.
+    /// Runs one pass to its end.
     fn pass() -> PassResult fails { clikit.Fault };
     fn has_notifications_due() -> bool fails { clikit.Fault };
     /// `deliver`: sends the notifications that wait, as `config` says.
@@ -62,8 +62,8 @@ priv struct Watch {
     undelivered: Vec<NotifyCause> = []
 }
 
-/// `watchLoop`: runs one pass after another until the queue stops for a reason that needs a person, or an ari refuses
-/// for a reason that nobody can lift meanwhile.
+/// Runs one pass after another until the queue stops for a reason that needs a person, or an ari refuses for a reason
+/// that nobody can lift meanwhile.
 priv fn watch_loop(asked_interval: Option<u64>) -> WatchResult needs { WatchDeps, std.sys.Clock } fails { clikit.Fault } {
     let w = Watch { asked_interval }
     let started_at = iso_now()
@@ -166,7 +166,7 @@ priv fn watch_backoff(seconds: u64, failed: u64) -> u64 {
     std.num.min(delay, WATCH_BACKOFF_CAP_SECONDS)
 }
 
-/// `nextCause`: why another pass starts now, if one does.
+/// Why another pass starts now, if one does.
 priv fn next_watch_cause(w: Watch) -> Option<str> needs { WatchDeps, std.sys.Clock } fails { clikit.Fault } {
     let seen = watched_signature(w)?
     if !(w.baseline is .Some(known) && known == seen) { return .Some(WATCH_STATE_CHANGED) }
@@ -176,7 +176,7 @@ priv fn next_watch_cause(w: Watch) -> Option<str> needs { WatchDeps, std.sys.Clo
     .None
 }
 
-/// `deliverDue`: sends the notifications that wait, and tells of each kind of failure once.
+/// Sends the notifications that wait, and tells of each kind of failure once.
 priv fn deliver_due(mut w: Watch, config: AriConfig) needs { WatchDeps } fails { clikit.Fault } {
     if config.run.notify.is_none() || !WatchDeps.has_notifications_due()? { return }
     let .Some(delivery) = WatchDeps.deliver(config)? else { return }
@@ -189,7 +189,7 @@ priv fn deliver_due(mut w: Watch, config: AriConfig) needs { WatchDeps } fails {
     }
 }
 
-/// `idleStep`: the milliseconds until the next look.
+/// The milliseconds until the next look.
 priv fn idle_step(w: Watch, interval: u64) -> u64 needs { std.sys.Clock } {
     let .Some(at) = w.retry_at else { return interval }
     let left = at - watch_now_ms()

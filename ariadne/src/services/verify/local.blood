@@ -7,8 +7,8 @@ priv struct TaskFiles {
     contract: Option<str> = .None
 }
 
-/// `localWindow`: the commits of `head` that no remote has. Without a remote, or with nothing to push,
-/// it holds no commit.
+/// The commits of `head` that no remote has. Without a remote, or with nothing to push, it holds no
+/// commit.
 priv fn local_window(root: str, head: str) -> VerifyWindow needs { Programs } fails { clikit.Fault } {
     let .Some(boundary) = unpushed_boundary(root, head)? else { return empty_window(.Local, head) }
     let newest = newest_of(root, boundary)?
@@ -17,7 +17,7 @@ priv fn local_window(root: str, head: str) -> VerifyWindow needs { Programs } fa
     VerifyWindow { mode: .Local, head: head.clone(), fork: fork.clone(), ranged: true, target: fork, commits, policy: newest }
 }
 
-/// `newestOf`: those of `boundary` that no other one of them holds.
+/// Those of `boundary` that no other one of them holds.
 priv fn newest_of(root: str, boundary: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     if boundary.len < 2 { return boundary.to_vec() }
     let args: Vec<str> = ["merge-base", "--independent"]
@@ -26,7 +26,7 @@ priv fn newest_of(root: str, boundary: [str]) -> Vec<str> needs { Programs } fai
     boundary.to_vec().filter({ commit => newest.contains(commit) })
 }
 
-/// `forkOf`: the commit that all of `boundary` grew from.
+/// The commit that all of `boundary` grew from.
 priv fn fork_of(root: str, boundary: [str]) -> Option<str> needs { Programs } fails { clikit.Fault } {
     if boundary.len == 0 { return .None }
     if boundary.len == 1 { return .Some(boundary[0].clone()) }
@@ -37,7 +37,7 @@ priv fn fork_of(root: str, boundary: [str]) -> Option<str> needs { Programs } fa
     if found.exit_code == SUCCESS && !fork.is_empty() { .Some(fork) } else { .None }
 }
 
-/// `isPushedSquash`: whether a pushed commit holds the one in which the task both started and finished.
+/// Whether a pushed commit holds the one in which the task both started and finished.
 priv fn is_pushed_squash(root: str, window: VerifyWindow, commits: Option<TaskCommits>) -> bool needs { Reading } fails { clikit.Fault } {
     let .Some(own) = commits else { return false }
     if window.mode != .Local || own.started != own.finished { return false }
@@ -45,8 +45,8 @@ priv fn is_pushed_squash(root: str, window: VerifyWindow, commits: Option<TaskCo
     false
 }
 
-/// `localIds`: the active task, the done ones that the working tree changes, and those of the unpushed
-/// commits that no merge brought in as they are.
+/// The active task, the done ones that the working tree changes, and those of the unpushed commits that
+/// no merge brought in as they are.
 priv fn local_task_ids(root: str, window: VerifyWindow, readable: Map<str, Task>) -> Vec<str> needs { Reading, std.sys.Random } fails { clikit.Fault } {
     let head = window.head.clone()
     let active: Option<str> = if read_active(state_directory(root)?)? is .Some(pointer) { .Some(pointer.task.clone()) } else { .None }
@@ -66,8 +66,8 @@ priv fn local_task_ids(root: str, window: VerifyWindow, readable: Map<str, Task>
     out
 }
 
-/// `broughtInUnchanged`: whether a merge of a pushed commit brought the task `id` in as it is there, while
-/// the commits of this branch left it alone. `own` is the pushed commit that this branch grew from.
+/// Whether a merge of a pushed commit brought the task `id` in as it is there, while the commits of this
+/// branch left it alone. `own` is the pushed commit that this branch grew from.
 priv fn brought_in_unchanged(root: str, window: VerifyWindow, own: Option<str>, id: str) -> bool needs { Reading } fails { clikit.Fault } {
     let .Some(record) = known_record_at(root, window.head, id)? else { return false }
     let done = record.status is .Done
@@ -86,13 +86,12 @@ priv fn brought_in_unchanged(root: str, window: VerifyWindow, own: Option<str>, 
     owned == (if window.fork is .Some(fork) { task_files_of(root, fork, id)? } else { TaskFiles {} })
 }
 
-/// `ownPushed`: the pushed commit that the first unpushed one of this branch grew from.
+/// The pushed commit that the first unpushed one of this branch grew from.
 priv fn own_pushed(root: str, head: str) -> Option<str> needs { Reading } fails { clikit.Fault } {
     let listed = listed_commits(root, ["rev-list", "--first-parent", head.clone(), "--not", "--remotes"])?
     if listed.is_empty() { .None } else { known_parent_of(root, listed[listed.len() - 1])? }
 }
 
-/// `taskFilesOf`.
 priv fn task_files_of(root: str, commit: str, id: str) -> TaskFiles needs { Reading } fails { clikit.Fault } {
     let record = known_file_at(root, commit, record_file(id)?)?
     TaskFiles { record, contract: known_file_at(root, commit, contract_file(id)?)? }

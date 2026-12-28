@@ -1,7 +1,7 @@
 namespace argus
 
-/// Which results a verdict template lists, `TemplateSelection` in ReviewSnapshotStore.ts: the open
-/// candidates, the settled ones too, or every check.
+/// Which results a verdict template lists: the open candidates, the settled ones too, or every
+/// check.
 @derive(Copy, Eq)
 priv enum TemplateSelection {
     Candidates
@@ -28,7 +28,7 @@ priv fn template_suffix(selection: TemplateSelection) -> str {
 }
 
 /// Makes the verdict template of the snapshot of `r`, unless it is there already, and names it in
-/// `r`, `ReviewSnapshotStore.saveTemplate`.
+/// `r`.
 priv fn save_verdict_template(s: ReviewSnapshots, mut r: Report, selection: TemplateSelection) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(id) = r.snapshot_id else { fail fault("Save the review snapshot before creating a verdict template", "") }
     let path = snapshot_file(s, id, template_suffix(selection))?
@@ -43,15 +43,14 @@ priv fn save_verdict_template(s: ReviewSnapshots, mut r: Report, selection: Temp
     path
 }
 
-/// Names the verdict template of the snapshot of `r` in `r` when it exists,
-/// `ReviewSnapshotStore.attachTemplate`.
+/// Names the verdict template of the snapshot of `r` in `r` when it exists.
 priv fn attach_verdict_template(s: ReviewSnapshots, mut r: Report, selection: TemplateSelection) needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(id) = r.snapshot_id else { return }
     let path = snapshot_file(s, id, template_suffix(selection))?
     if exists_following(path) { r.verdict_file = .Some(path) }
 }
 
-/// The verdict templates of the project, the last changed first, `ReviewSnapshotStore.templates`.
+/// The verdict templates of the project, the last changed first.
 priv fn verdict_templates(s: ReviewSnapshots) -> Vec<VerdictTemplateFile> needs { std.sys.Fs } fails { clikit.Fault } {
     if !exists_following(s.directory) { return [] }
     let failed = "Cannot read verdict templates: ${s.directory}"

@@ -10,7 +10,7 @@ priv layer SaidClock(at: std.time.Timestamp): std.sys.Clock needs { std.sys.Cloc
 
 /// What an agent of a story calls instead of `ari`, in the project of its working directory:
 /// `<time> done`, `<time> block <task> <question>` or `<time> note <text>`. It prints the exit code and the
-/// document, as the query `loop-ari` of `scripts/reference-loop.ts`.
+/// document.
 priv fn stand_in_ari(args: [str]) needs { TrustPrompt } fails { clikit.Fault } {
     let root = clikit.Sys.cwd() ?? ""
     require_own_home(dir_name(root))?

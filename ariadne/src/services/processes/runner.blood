@@ -34,8 +34,8 @@ priv fn capture_bytes(mut c: Capture, bytes: [u8]) {
     if c.window.len() > TAIL_WINDOW_BYTES * 2 { c.window = c.window[c.window.len() - TAIL_WINDOW_BYTES..].to_vec() }
 }
 
-/// `runCommand`: runs the shell command `command` in the directory `cwd` for at most `seconds`, in a
-/// session of its own. Nothing that it started runs on when this returns.
+/// Runs the shell command `command` in the directory `cwd` for at most `seconds`, in a session of
+/// its own. Nothing that it started runs on when this returns.
 priv fn run_command(command: str, cwd: str, seconds: f64) -> CommandOutcome needs { Programs } fails { clikit.Fault } {
     let started = std.sys.Clock.now()
     let limit: f64 = if seconds * SECOND_IN_MS < MAX_TIMER_MS { seconds * SECOND_IN_MS } else { MAX_TIMER_MS }
@@ -89,35 +89,32 @@ priv fn follow_command(mut child: std.sys.IoChild, pid: u32, deadline: u64, mut 
     }
 }
 
-/// `commandPassed`.
 priv fn command_passed(outcome: CommandOutcome) -> bool {
     outcome.exit_code == .Some(SUCCESS) && !outcome.timed_out
 }
 
-/// `commandFailed`: whether the command itself said no, and was neither killed nor impossible to run.
+/// Whether the command itself said no, and was neither killed nor impossible to run.
 priv fn command_failed(outcome: CommandOutcome) -> bool {
     outcome.exit_code != .Some(SUCCESS) && !outcome.timed_out && !command_killed(outcome) && !command_unrunnable(outcome)
 }
 
-/// `commandKilled`.
 priv fn command_killed(outcome: CommandOutcome) -> bool {
     let .Some(code) = outcome.exit_code else { return true }
     code > SIGNAL_CODE_BASE && code <= SIGNAL_CODE_BASE + LAST_SIGNAL
 }
 
-/// `commandUnrunnable`.
 priv fn command_unrunnable(outcome: CommandOutcome) -> bool {
     let .Some(code) = outcome.exit_code else { return false }
     !outcome.timed_out && UNRUNNABLE_EXITS.any({ x => x == code })
 }
 
-/// `textTail`: the last lines of `text`, as evidence keeps them.
+/// The last lines of `text`, as evidence keeps them.
 priv fn text_tail(text: str) -> str {
     lines_tail(std.bytes.of_str(text), TAIL_LINES)
 }
 
-/// `linesTail`: at most the last `count` lines and 8,192 bytes of `window`, from a whole character on.
-/// As with `slice(-0)` in TypeScript, a `count` of 0 leaves every line.
+/// At most the last `count` lines and 8,192 bytes of `window`, from a whole character on. As with
+/// `slice(-0)` in TypeScript, a `count` of 0 leaves every line.
 priv fn lines_tail(window: [u8], count: u64) -> str {
     let lines = decoded(window[whole_from(window, TAIL_WINDOW_BYTES)..]).split("\n")
     if lines[lines.len() - 1].is_empty() { lines.truncate(lines.len() - 1) }

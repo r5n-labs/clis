@@ -14,8 +14,7 @@ priv const SETTINGS: [str; 8] = ["root", "model", "include", "exclude", "maxQues
 priv const DEFAULT_EXCLUDE: [str; 6] = ["**/.git/**", "**/.godot/**", "**/.argus/**", "**/addons/**", "**/node_modules/**", "**/dist/**"]
 priv const DEFAULT_INCLUDE: [str; 9] = ["**/*.gd", "**/*.tres", "**/*.tscn", "**/*.po", "**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.blood"]
 
-/// A validated configuration, `ArgusConfig` in config/types.ts. `questions[i]` holds the
-/// questions of `GROUPS[i]`.
+/// A validated configuration. `questions[i]` holds the questions of `GROUPS[i]`.
 priv struct Config {
     root: str
     model: str
@@ -28,7 +27,7 @@ priv struct Config {
     questions: Vec<Vec<Question>>
 }
 
-/// A configuration with the file it came from, `LoadedConfig` in config/types.ts.
+/// A configuration with the file it came from.
 priv struct LoadedConfig {
     config: Config
     path: str

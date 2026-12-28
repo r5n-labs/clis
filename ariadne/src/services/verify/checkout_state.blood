@@ -29,7 +29,6 @@ priv const SHOWN_PATHS: u64 = 3
 priv const ABSENT_FILE: str = "absent"
 priv const NOT_A_FILE: str = "not a file"
 
-/// `checkoutState`.
 priv fn checkout_state(root: str) -> CheckoutState needs { UserPlaces, std.sys.Random } fails { clikit.Fault } {
     let commit = run_git(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], GitOptions { allowed: [SUCCESS, GIT_NO] })?
     let symbolic = run_git(root, ["symbolic-ref", "--quiet", "HEAD"], GitOptions { allowed: [SUCCESS, GIT_NO] })?
@@ -44,8 +43,7 @@ priv fn checkout_state(root: str) -> CheckoutState needs { UserPlaces, std.sys.R
     }
 }
 
-/// `checkoutChange`: what differs from `start`, `.None` for nothing. A checkout that git can no longer read
-/// has changed.
+/// What differs from `start`, `.None` for nothing. A checkout that git can no longer read has changed.
 priv fn checkout_change(root: str, start: CheckoutState) -> Option<str> needs { UserPlaces, std.sys.Random } fails { clikit.Fault } {
     let now = checkout_state(root) catch { f => {
         if is_interruption(f) { fail f }
@@ -60,7 +58,7 @@ priv fn checkout_change(root: str, start: CheckoutState) -> Option<str> needs { 
     if out.is_empty() { .None } else { .Some(std.text.join(out, ", ")) }
 }
 
-/// `ignoreRules`: a hash over every file outside the index that says what git ignores.
+/// A hash over every file outside the index that says what git ignores.
 priv fn ignore_rules_hash(root: str) -> str needs { UserPlaces } fails { clikit.Fault } {
     let sources: Vec<str> = [git_path(root, EXCLUDE_FILE)?, global_ignore_file(root)?]
     let untracked = untracked_ignore_files(root)?
@@ -78,7 +76,7 @@ priv fn untracked_ignore_files(root: str) -> Vec<str> needs { Programs } fails {
     visible
 }
 
-/// `outsideIgnoredDirectories`: those of `files` whose directory git does look into.
+/// Those of `files` whose directory git does look into.
 priv fn outside_ignored_directories(root: str, files: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let directories: Vec<str> = []
     for path in files {
@@ -91,7 +89,7 @@ priv fn outside_ignored_directories(root: str, files: [str]) -> Vec<str> needs {
     files.to_vec().filter({ path => !ignored.contains(dir_name(path)) })
 }
 
-/// `globalIgnoreFile`: the ignore file of the user.
+/// The ignore file of the user.
 priv fn global_ignore_file(root: str) -> str needs { UserPlaces } fails { clikit.Fault } {
     let configured = js_trimmed(run_git(root, ["config", "--type=path", "--get", "core.excludesFile"], GitOptions { allowed: [SUCCESS, CONFIG_UNSET] })?.stdout)
     if !configured.is_empty() { return resolve_path(root, configured) }
@@ -100,13 +98,12 @@ priv fn global_ignore_file(root: str) -> str needs { UserPlaces } fails { clikit
     join_path(home, GLOBAL_IGNORE_FILE)
 }
 
-/// `contentHash`.
 priv fn ignore_file_hash(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(found) = target_at(path)? else { return ABSENT_FILE }
     if found.kind is .File { sha256_hex(read_bytes(path)?) } else { NOT_A_FILE }
 }
 
-/// `changedPaths` of checkout.ts: the first paths that differ between two trees, and how many more there are.
+/// The first paths that differ between two trees, and how many more there are.
 priv fn changed_tree_paths(root: str, before: str, after: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let paths = split_nul(run_git(root, ["diff-tree", "-r", "--name-only", "--no-renames", "-z", before.clone(), after.clone()], GitOptions {})?.stdout)
     let count = paths.len()

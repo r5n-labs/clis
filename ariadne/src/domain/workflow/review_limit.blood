@@ -18,7 +18,7 @@ priv const DEFAULT_REVIEW_TIMEOUT_SECONDS: f64 = 1800.0
 priv const REVIEW_LIMIT_KEY: str = "review.timeoutSeconds"
 priv const CHECK_LIMIT_KEY: str = "checkTimeoutSeconds"
 
-/// `reviewLimit`: the limit of the review by `agent`, or of the review command without one.
+/// The limit of the review by `agent`, or of the review command without one.
 priv fn review_limit(config: AriConfig, agent: Option<ReviewLimitAgent>) -> ReviewLimit {
     if config.review.timeout_seconds is .Some(seconds) { return ReviewLimit { seconds, source: REVIEW_LIMIT_KEY.clone() } }
     if agent is .Some(own) && own.timeout_seconds is .Some(seconds) { return ReviewLimit { seconds, source: "agents.${own.name}.timeoutSeconds" } }
@@ -26,7 +26,7 @@ priv fn review_limit(config: AriConfig, agent: Option<ReviewLimitAgent>) -> Revi
     ReviewLimit { seconds: DEFAULT_REVIEW_TIMEOUT_SECONDS, source: "the default" }
 }
 
-/// `reviewLimitDetail`: what a review that ran out of time says about its limit.
+/// What a review that ran out of time says about its limit.
 priv fn review_limit_detail(limit: ReviewLimit) -> str {
     "the review limit of ${js_number(limit.seconds)} seconds comes from ${limit.source}; ask a person to raise $REVIEW_LIMIT_KEY in .ari/config.json, which changes neither the frozen gates of started tasks nor the trust record"
 }

@@ -17,7 +17,7 @@ pub struct GitLocations {
     common: str
 }
 
-/// `gitLocations`: the places for the working tree `root`, found without running git.
+/// The places for the working tree `root`, found without running git.
 priv fn git_locations(root: str) -> GitLocations needs { std.sys.Fs } fails { clikit.Fault } {
     git_locations_by(root) { path => read_pointer(path)? }?
 }
@@ -31,19 +31,18 @@ priv fn git_locations_by(root: str, read: str -> Option<str> fails E) -> GitLoca
     GitLocations { state: join_path(directory, STATE_DIRECTORY), main_checkout: main_checkout(common, root), common }
 }
 
-/// `repositoryDirectory`: the real path of the git directory that all worktrees of the working tree
-/// `root` share, or `.None` when `root` is none or its `.git` file is not its own.
+/// The real path of the git directory that all worktrees of the working tree `root` share, or
+/// `.None` when `root` is none or its `.git` file is not its own.
 priv fn repository_directory(root: str) -> Option<str> needs { std.sys.Fs } {
     verified_common_directory(root) ?? .None
 }
 
-/// `mainCheckoutOf(repository)` of git-locations.ts: the working tree that holds the git directory
-/// `repository`, or `.None` for a bare one.
+/// The working tree that holds the git directory `repository`, or `.None` for a bare one.
 priv fn main_checkout_of(repository: str) -> Option<str> {
     if base_name(repository, "") == GIT_ENTRY { .Some(dir_name(repository)) } else { .None }
 }
 
-/// `worktreeRoots` of git-locations.ts: the working trees of `repository` as its files name them.
+/// The working trees of `repository` as its files name them.
 priv fn worktree_roots(repository: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<str> = []
     if main_checkout_of(repository) is .Some(main) { out.push(main.clone()) }
@@ -57,7 +56,7 @@ priv fn worktree_roots(repository: str) -> Vec<str> needs { std.sys.Fs } fails {
     out
 }
 
-/// `readPointer`: the text of the pointer file `path`, or `.None` when there is none.
+/// The text of the pointer file `path`, or `.None` when there is none.
 priv fn read_pointer(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(found) = target_at(path)? else { return .None }
     if !(found.kind is .File) { fail plain_fault("$path is not a regular file") }

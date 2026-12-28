@@ -6,8 +6,8 @@ priv const SCRIPT_REFERENCE_DEPTH: u64 = 1
 priv const SCRIPT_NESTING_LIMIT: u64 = 1000
 priv const SCRIPT_NODE_LOOKUPS: [str; 2] = ["get_node", "get_node_or_null"]
 
-/// What an expression was followed to, `ResolvedValue` in gdscript/reference-index.ts. Classes are
-/// places in the index and a scene is the place of its file; `Data` is a value of no script type.
+/// What an expression was followed to. Classes are places in the index and a scene is the place of
+/// its file; `Data` is a value of no script type.
 @derive(Copy, Eq)
 priv enum ScriptValue {
     Class(u64)
@@ -56,9 +56,9 @@ priv enum ScriptVisit {
     }
 }
 
-/// How deep the files are that a selection has reached, and what is being looked up,
-/// `ReferenceResolver.ts`. `recorder` takes every effect and check while `recording`. `changes` holds
-/// the former depth of each file whose depth has changed.
+/// How deep the files are that a selection has reached, and what is being looked up. `recorder` takes
+/// every effect and check while `recording`. `changes` holds the former depth of each file whose
+/// depth has changed.
 priv struct ScriptReach {
     limit: u64
     depths: Map<u64, u64>

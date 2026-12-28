@@ -8,12 +8,12 @@ priv fn write_warnings(warnings: [str]) needs { std.sys.Stdio } {
     for warning in warnings { clikit.write_stderr(warning) }
 }
 
-/// `projectRoot`: the root of the repository around the working directory.
+/// The root of the repository around the working directory.
 priv fn project_root() -> str needs { UserPlaces } fails { clikit.Fault } {
     repository_root(clikit.Sys.cwd() catch { e => fail file_fault("getcwd", "", e) })?
 }
 
-/// `commaList`: the items of `a, b`, without the blank ones.
+/// The items of `a, b`, without the blank ones.
 priv fn comma_list(value: Option<str>) -> Vec<str> {
     let items: Vec<str> = []
     let .Some(text) = value else { return items }
@@ -24,28 +24,28 @@ priv fn comma_list(value: Option<str>) -> Vec<str> {
     items
 }
 
-/// `optionalText`: `value`, which must hold more than white space when the option `flag` is there.
+/// `value`, which must hold more than white space when the option `flag` is there.
 priv fn optional_text(value: Option<str>, flag: str) -> Option<str> fails { clikit.Fault } {
     let .Some(text) = value else { return .None }
     if is_js_blank(text) { fail clikit.usage_error("$flag must not be empty", "Leave $flag out, or give it a value") }
     .Some(text.clone())
 }
 
-/// `modelOption`: the model name that the option `flag` gives.
+/// The model name that the option `flag` gives.
 priv fn model_option(value: Option<str>, flag: str) -> Option<str> fails { clikit.Fault } {
     let .Some(model) = optional_text(value, flag)? else { return .None }
     if !is_model_name(model) { fail clikit.usage_error(model_name_problem(flag), MODEL_NAME_HINT) }
     .Some(model)
 }
 
-/// `requireOutsideRun`: refuses `action` inside an unattended run.
+/// Refuses `action` inside an unattended run.
 priv fn require_outside_run(action: str, hint: Option<str>) needs { std.sys.Env } fails { clikit.Fault } {
     if !inside_run() { return }
     let advice = hint ?? "A person runs '$action' outside the agent's session"
     fail clikit.fault("InsideRun", "'$action' refuses to run inside an unattended 'ari run' ($RUN_VARIABLE is set)", advice)
 }
 
-/// `requireTerminal`: refuses `command`, which changes the home directory, without a terminal.
+/// Refuses `command`, which changes the home directory, without a terminal.
 priv fn require_terminal(command: str, verb: str, gerund: str) needs { std.sys.Stdio } fails { clikit.Fault } {
     if std.sys.Stdio.is_tty(0) && std.sys.Stdio.is_tty(1) { return }
     fail clikit.fault(
@@ -55,7 +55,7 @@ priv fn require_terminal(command: str, verb: str, gerund: str) needs { std.sys.S
     )
 }
 
-/// `renderGates`: a line for each gate, and below a failed one what is wrong and what its checks wrote.
+/// A line for each gate, and below a failed one what is wrong and what its checks wrote.
 priv fn render_gates(gates: [GateResult]) -> str {
     let lines: Vec<str> = []
     for gate in gates {

@@ -1,9 +1,7 @@
 namespace ariadne
 
 priv const RECORDED_SHOWN: u64 = 24
-priv const LIVE_SHOWN: u64 = 20
 priv const SECONDS_OF_A_DECISION: u64 = 11
-priv const LIVE_SHOWN_STORIES: u64 = 4
 /// How many steps of `SIGNED_STORY` make a project that asks for signatures.
 priv const SIGNING_STEPS: u64 = 4
 priv const NO_SUCH_HASH: str = "0000000000000000000000000000000000000000000000000000000000000000"
@@ -64,7 +62,7 @@ priv const STATES_STORY: str = r#"
 ["every","../finish-it"]
 "#
 
-/// The cases of approve-displayed.test.ts in one task that a person signs for.
+/// Decisions on one task that a person signs for, after the task, its files or the shown hashes changed.
 priv const GUARD_STORY: str = r#"
 ["begun","Guard it","guard-it",{"budget":{"attempts":9},"lock":["src/app.txt"],"pack":"spec-driven"}]
 ["put",".ari/designs/guard-it.md","A design.\n"]
@@ -179,7 +177,8 @@ priv const SIGNED_END_STORY: str = r#"
 ["decide",null,"shown"]
 "#
 
-/// What may happen between the question and the touch, and the last case of approve-together.test.ts.
+/// What may happen between the question and the touch: the design, a locked file, the tests, the contract, the base or
+/// the question changes, or somebody else decides first.
 priv const WAITED_STORY: str = r#"
 ["sameState",null]
 ["begun","Wait for it","wait-for-it",{"lock":["src/app.txt"],"pack":"spec-driven"}]
@@ -375,9 +374,6 @@ test "approvals-decisions: thrown decisions about three tasks go as in TypeScrip
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         assert_same_tasks(mut r, "thrown", dir, thrown_shown_story(141, RECORDED_SHOWN)?, .Kept)?
-        if is_live(r) {
-            for i in 0..live_rounds(LIVE_SHOWN_STORIES) { assert_same_tasks(mut r, "live$i", dir, thrown_shown_story(2_000 + i, LIVE_SHOWN)?, .Live)? }
-        }
         close_recording(r)?
     }
 }

@@ -11,8 +11,8 @@ priv enum LeaseOwnership {
     Gone,
 }
 
-/// `ownLease`: takes the lease of the task `id` over, unless the ari that wrote it still runs. `reported` tells whether
-/// that ari left a report, so that the agent which the lease names has ended and is forgotten.
+/// Takes the lease of the task `id` over, unless the ari that wrote it still runs. `reported` tells whether that ari
+/// left a report, so that the agent which the lease names has ended and is forgotten.
 priv fn own_lease(q: Queue, id: str, reported: Lease -> bool) -> LeaseOwnership needs { Store } fails { clikit.Fault } {
     with_lease_lock(q.paths, id) { =>
         let out: LeaseOwnership = .Gone
@@ -41,7 +41,7 @@ priv fn left_report(q: Queue, lease: Lease) -> bool needs { std.sys.Fs } {
     read_worker_result(worker_files(q.paths, lease.run, lease.task).result) is .Report(_)
 }
 
-/// `recoverOne`: the same as `recover_owned`; a failure keeps the worktree and ends nothing else.
+/// The same as `recover_owned`; a failure keeps the worktree and ends nothing else.
 priv fn recover_one(mut q: Queue, lease: Lease) needs { TrustStore } fails { clikit.Fault } {
     let .Err(f) = try recover_owned(mut q, lease) else { return }
     if !is_exit(f) { fail f }
@@ -64,7 +64,7 @@ priv fn recover_owned(mut q: Queue, lease: Lease) needs { TrustStore } fails { c
     }
 }
 
-/// `settleRecovered`: recovers the task of `lease` and notes how the run goes on with it.
+/// Recovers the task of `lease` and notes how the run goes on with it.
 priv fn settle_recovered(mut q: Queue, lease: Lease) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
     let recovered = recover_lease(mut q, lease)?
     match recovered {
@@ -77,7 +77,7 @@ priv fn settle_recovered(mut q: Queue, lease: Lease) -> LeaseRecovery needs { Tr
     recovered
 }
 
-/// `announceRecovered`: tells the notifier how the task of `before` stands after its recovery.
+/// Tells the notifier how the task of `before` stands after its recovery.
 priv fn announce_recovered(mut q: Queue, before: Lease, recovered: LeaseRecovery) needs { TrustStore } fails { clikit.Fault } {
     let after = read_lease(q.paths, before.task)?
     let entry = if recovered is .Cleanup { integrated_entry(q, before)? } else if after is .Some(own) { report_entry(q, own)? } else { return }
@@ -91,7 +91,7 @@ priv fn clean_up_or_keep(mut q: Queue, lease: Lease) needs { TrustStore } fails 
     keep_worktree(mut q.report.kept, lease.worktree, "integrated, but ${reason_of(f)}")
 }
 
-/// `integratedEntry`: the task of `before`, whose work is on the branch of the run.
+/// The task of `before`, whose work is on the branch of the run.
 priv fn integrated_entry(q: Queue, before: Lease) -> ReportTask needs { std.sys.Fs } fails { clikit.Fault } {
     let after = read_lease(q.paths, before.task)?
     let entry = report_entry(q, if after is .Some(own) { own.clone() } else { before.clone() })?
@@ -108,7 +108,7 @@ priv fn is_driven(q: Queue, id: str) -> bool {
     q.busy.contains(id) || q.adopted.any({ pair => pair.0 == id })
 }
 
-/// `adoptLive`: waits for every task on which another ari still works.
+/// Waits for every task on which another ari still works.
 priv fn adopt_live(mut q: Queue) needs { Store } fails { clikit.Fault } {
     for lease in list_leases(q.paths)? {
         if is_driven(q, lease.task) || lease_owner(lease) == q.me { continue }
@@ -116,7 +116,7 @@ priv fn adopt_live(mut q: Queue) needs { Store } fails { clikit.Fault } {
     }
 }
 
-/// `endedAdoptions`: takes back the tasks whose ari has ended. `false` when there is none.
+/// Takes back the tasks whose ari has ended. `false` when there is none.
 priv fn end_adoptions(mut q: Queue) -> bool needs { TrustStore } fails { clikit.Fault } {
     let ended = false
     for (id, adopted) in q.adopted.clone() {
@@ -127,7 +127,7 @@ priv fn end_adoptions(mut q: Queue) -> bool needs { TrustStore } fails { clikit.
     ended
 }
 
-/// `awaitAdopted`: waits until one of them has ended.
+/// Waits until one of them has ended.
 priv fn await_adopted(mut q: Queue) needs { TrustStore } fails { clikit.Fault } {
     while !end_adoptions(mut q)? { pause(ADOPTED_POLL_MS)? }
 }
@@ -155,8 +155,7 @@ priv fn end_adoption(mut q: Queue, id: str, adopted: AdoptedTask) needs { TrustS
     }
 }
 
-/// `recoverLeftovers`: looks again at the tasks whose agent outlived its run and at the worktrees that the run
-/// left alone.
+/// Looks again at the tasks whose agent outlived its run and at the worktrees that the run left alone.
 priv fn recover_leftovers(mut q: Queue) needs { TrustStore } fails { clikit.Fault } {
     for lease in list_leases(q.paths)? {
         if q.picked.contains(lease.task) || is_driven(q, lease.task) { continue }
@@ -166,14 +165,14 @@ priv fn recover_leftovers(mut q: Queue) needs { TrustStore } fails { clikit.Faul
     }
 }
 
-/// `keptWorktree`: whether the run leaves the worktree of `lease` alone.
+/// Whether the run leaves the worktree of `lease` alone.
 priv fn is_kept_worktree(q: Queue, lease: Lease) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
     let here = canonical_or_given(lease.worktree)?
     for one in q.report.kept { if canonical_or_given(one.worktree)? == here { return true } }
     false
 }
 
-/// `dropKept`: forgets the first reason to leave `worktree` alone.
+/// Forgets the first reason to leave `worktree` alone.
 priv fn drop_kept(mut q: Queue, worktree: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let here = canonical_or_given(worktree)?
     for i in 0..q.report.kept.len() {
@@ -185,7 +184,7 @@ priv fn drop_kept(mut q: Queue, worktree: str) needs { std.sys.Fs } fails { clik
     }
 }
 
-/// `withinTask`: `done` is how a step for the task `id` went. When it failed, the run goes on without the task.
+/// `done` is how a step for the task `id` went. When it failed, the run goes on without the task.
 priv fn within_task(mut q: Queue, id: str, move done: Result<(), clikit.Fault>) needs { Store } fails { clikit.Fault } {
     let .Err(f) = move done else { return }
     if !is_exit(f) { fail f }

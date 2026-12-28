@@ -36,8 +36,8 @@ priv fn start_places(home: str) -> StartPlaces needs { Storied } fails { clikit.
     StartPlaces { tasks: std.path.join(root, ".ari/tasks"), active: std.path.join(state, ACTIVE_FILE), lock: record_lock_path(state, "second")?, root, state }
 }
 
-/// `a start whose pointer cannot be written ..`, `a start whose record cannot be written ..` and `a start whose
-/// record and previous pointer cannot be written ..` of active-pointer.test.ts.
+/// A start whose pointer cannot be written, one whose record cannot be written, and one whose record and
+/// previous pointer cannot be written.
 test "task: a start that cannot be recorded leaves the task ready and the earlier pointer in place" {
     provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let t = std.r#test.TempDir.with_prefix("ariadne-unstarted")?

@@ -1,12 +1,10 @@
 namespace ariadne
 
 priv const RECORDED_SUBJECTS: u64 = 400
-priv const LIVE_SUBJECTS: u64 = 6_000
 priv const RECORDED_TRUST_TEXTS: u64 = 400
-priv const LIVE_TRUST_TEXTS: u64 = 6_000
 
-/// Configurations of `trust.test.ts`, each beside `TRUST_BASE`, and more; what changes no command and
-/// what changes one.
+/// Configurations to compare with `TRUST_BASE`, the first one: what changes no command, what changes
+/// one, and at the end what is no valid configuration.
 priv const SUBJECT_CONFIGS: [str; 62] = [
     "$TRUST_BASE",
     "{}",
@@ -193,8 +191,8 @@ test "trust: the digest and the shown commands are those of TypeScript" {
         let r = recording("trust-subjects")?
         let t = std.r#test.TempDir.with_prefix("ariadne-subjects")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let (theirs, mine) = (std.path.join(t.path(), "typescript"), std.path.join(t.path(), "blood"))
-        for root in [theirs.clone(), mine.clone()] { std.sys.Fs.make_dir_all(root)? }
+        let mine = std.path.join(t.path(), "blood")
+        std.sys.Fs.make_dir_all(mine)?
         let listed: Vec<std.json.Value> = []
         for config in SUBJECT_CONFIGS { listed.push(subject_of(config, [])?) }
         for pack in SUBJECT_PACKS {
@@ -207,28 +205,22 @@ test "trust: the digest and the shown commands are those of TypeScript" {
             given.push(subject_line(mine, subject)?)
             inputs.push(compact_json(subject))
         }
-        assert_same_lines("listed", inputs, answer(mut r, "listed", theirs, "trust-subjects", [given_json(theirs, js_list(listed))?])?, given)
-        for (title, made) in [("made", thrown_subjects(61, RECORDED_SUBJECTS)?), ("more", if is_live(r) { thrown_subjects(62, live_rounds(LIVE_SUBJECTS))? } else { [] })] {
-            if made.is_empty() { continue }
-            let lines: Vec<str> = []
-            let texts: Vec<str> = []
-            for subject in made {
-                lines.push(subject_line(mine, subject)?)
-                texts.push(compact_json(subject))
-            }
-            if title == "made" {
-                assert_same_digests(mut r, title, "trust-subjects", theirs, js_list(made.clone()), texts, lines)?
-            } else {
-                assert_same_lines(title, texts, reference_text(r, theirs, "trust-subjects", [given_json(theirs, js_list(made.clone()))?])?, lines)
-            }
-            let accepted = lines.filter({ line => line.starts_with("ok ") })
-            assert accepted.len() * 2 > lines.len()
+        assert_same_lines("listed", inputs, answer(mut r, "listed", t.path(), "trust-subjects", [given_json(t.path(), js_list(listed))?])?, given)
+        let made = thrown_subjects(61, RECORDED_SUBJECTS)?
+        let lines: Vec<str> = []
+        let texts: Vec<str> = []
+        for subject in made {
+            lines.push(subject_line(mine, subject)?)
+            texts.push(compact_json(subject))
         }
+        assert_same_digests(mut r, "made", "trust-subjects", t.path(), js_list(made), texts, lines)?
+        let accepted = lines.filter({ line => line.starts_with("ok ") })
+        assert accepted.len() * 2 > lines.len()
         close_recording(r)?
     }
 }
 
-/// The digests that `trust.test.ts` pins, by the place of the configuration in `SUBJECT_CONFIGS`.
+/// The digests that older records hold, by the place of the configuration in `SUBJECT_CONFIGS`.
 priv const PINNED_DIGESTS: [(u64, str); 4] = [
     (0, TRUST_BASE_DIGEST),
     (21, "d5d73edeacd6307a488ea6b930af4e787d5f7d01b642515919e2ebad3e16ae7a"),

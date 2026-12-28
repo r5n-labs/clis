@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `sha256Hex` of hash.ts: the SHA-256 of `data` in hexadecimal digits.
+/// The SHA-256 of `data` in hexadecimal digits.
 priv fn sha256_hex(data: [u8]) -> str {
     std.text.to_hex(std.crypto.sha256(data).to_vec())
 }

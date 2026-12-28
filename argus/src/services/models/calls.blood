@@ -98,7 +98,7 @@ priv fn ended_call(mut calls: ModelCalls) -> Option<CallEvent> needs { ModelWire
 }
 
 /// What the end `result` of an attempt means for `call`, which goes back into the queue when another
-/// attempt may help, `evaluate` in systemone/SystemOneClient.ts.
+/// attempt may help.
 priv fn settled_call(mut calls: ModelCalls, move call: ModelCall, result: WireResult) -> CallEvent needs { std.sys.Clock } {
     let read = try wire_response(calls.client, call.asked, result)
     let failure = match read {

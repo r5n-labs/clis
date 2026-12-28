@@ -84,8 +84,8 @@ priv struct RunSession {
     faults: u64 = 0
 }
 
-/// `agentTurn`: starts `agent` with the prompt for `lead`, waits for its end, and has its work judged unless
-/// it did that itself or left nothing behind.
+/// Starts `agent` with the prompt for `lead`, waits for its end, and has its work judged unless it did that
+/// itself or left nothing behind.
 priv fn agent_turn(mut s: RunSession, agent: AgentInvocation, lead: PromptLead) -> (AgentTurn, TurnResult) needs { Workflow, RunHooks } fails { clikit.Fault } {
     let view = show_task(s.root, s.id)?
     let record = view.task.record
@@ -128,7 +128,6 @@ priv fn agent_turn(mut s: RunSession, agent: AgentInvocation, lead: PromptLead) 
     }
 }
 
-/// `settledTurn`.
 priv fn judged_turn(turn: AgentTurn, attempt: StageAttempt, recorded: bool) -> (AgentTurn, TurnResult) {
     let out = turn.clone()
     out.stage = attempt.stage.clone()
@@ -138,8 +137,8 @@ priv fn judged_turn(turn: AgentTurn, attempt: StageAttempt, recorded: bool) -> (
     (out, .Attempt(attempt.clone()))
 }
 
-/// `settleOrFrozen`: has the gates of the stage judged, as `ari done` does, and tells a changed contract from
-/// other failures. With `success_only` a stage that does not pass costs no attempt.
+/// Has the gates of the stage judged, as `ari done` does, and tells a changed contract from other failures.
+/// With `success_only` a stage that does not pass costs no attempt.
 priv fn settle_or_frozen(mut s: RunSession, success_only: bool) -> Settlement needs { Workflow } fails { clikit.Fault } {
     let ledger: Option<Ledger> = .Some(s.ledger.clone())
     let tried = try finish_stage(s.root, CompletionOptions { task: .Some(s.id.clone()), success_only }, mut ledger)
@@ -151,7 +150,6 @@ priv fn settle_or_frozen(mut s: RunSession, success_only: bool) -> Settlement ne
     .Judged { attempt, recorded: done.recorded }
 }
 
-/// `failingKinds`.
 priv fn failing_kinds(attempt: StageAttempt) -> Vec<GateKind> {
     let out: Vec<GateKind> = []
     for gate in attempt.gates { if !gate.ok { out.push(gate.gate) } }
@@ -169,8 +167,8 @@ priv fn settled_outcome(outcome: CompletionOutcome) -> SettledOutcome {
     }
 }
 
-/// `recordedResult`: what the record says of a turn that began at `before`, or `.None` when nothing in it is
-/// new. A turn has a result of its own when the agent ran `ari done` or blocked the task.
+/// What the record says of a turn that began at `before`, or `.None` when nothing in it is new. A turn has a
+/// result of its own when the agent ran `ari done` or blocked the task.
 priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt> {
     let record = view.task.record
     let event = newest_result(record.history[std.num.min(before.history, record.history.len())..])
@@ -196,7 +194,7 @@ priv fn recorded_result(view: TaskView, before: TurnMark) -> Option<StageAttempt
     .Some(attempt)
 }
 
-/// `newestFailure`: the failure of the present stage, when nothing was recorded after it.
+/// The failure of the present stage, when nothing was recorded after it.
 priv fn newest_failure(view: TaskView) -> Option<StageAttempt> {
     let record = view.task.record
     let .Some(failure) = record.last_failure else { return .None }

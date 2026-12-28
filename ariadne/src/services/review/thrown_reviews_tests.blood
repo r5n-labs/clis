@@ -1,8 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_REVIEW_STEPS: u64 = 60
-priv const LIVE_REVIEW_STEPS: u64 = 40
-priv const LIVE_REVIEW_STORIES: u64 = 2
 priv const REVIEW_STAGES: u64 = 12
 priv const REVIEW_LETTERS: [str; 5] = ["a", "b", "c", "d", "e"]
 priv const REVIEW_FILES: [str; 4] = ["src/done.txt", "src/app.txt", "src/app.txt", "src/far.txt"]
@@ -150,9 +148,6 @@ test "review: thrown reviewers and answers of argus end as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         assert_same_tasks(mut r, "thrown", dir, review_steps_of(thrown_review_story(271, RECORDED_REVIEW_STEPS))?, .Kept)?
-        if is_live(r) {
-            for i in 0..live_rounds(LIVE_REVIEW_STORIES) { assert_same_tasks(mut r, "live$i", dir, review_steps_of(thrown_review_story(2_000 + i, LIVE_REVIEW_STEPS))?, .Live)? }
-        }
         close_recording(r)?
     }
 }

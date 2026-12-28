@@ -4,7 +4,7 @@ priv const UPDATE_CHECK: str = "ari update"
 /// The day in a time that ari writes.
 priv const DATE_UNITS: u64 = 10
 
-/// `checkUpdate`: whether the cache names a newer release than `current`. It asks no registry.
+/// Whether the cache names a newer release than `current`. It asks no registry.
 priv fn check_update(current: str) -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
     let .Some(release) = cached_release(current)? else { return [] }
     let checked = utf16_prefix(release.checked_at, DATE_UNITS)

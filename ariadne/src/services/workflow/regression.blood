@@ -23,9 +23,9 @@ priv const SHORT_HASH_LENGTH: u64 = 12
 /// What `trusted` is asked for before the commands of `regression.setup` run.
 priv const REGRESSION_SETUP_ACTION: str = "run regression.setup"
 
-/// `evaluateRegression`: whether each regression check fails on the base commit, with the present test
-/// files, and passes on the working tree. `trusted` fails when nobody trusts the commands of the
-/// configuration (`requireTrustedConfig`); it is asked only when there are some.
+/// Whether each regression check fails on the base commit, with the present test files, and passes on
+/// the working tree. `trusted` fails when nobody trusts the commands of the configuration
+/// (`requireTrustedConfig`); it is asked only when there are some.
 priv fn evaluate_regression(input: RegressionInput, trusted: str -> () fails E) -> GateResult needs { Gates } fails { clikit.Fault, E } {
     let specs = command_specs(input.contract.checks.clone().filter({ check => check.expect is .Regression }))
     if specs.is_empty() { return GateResult { gate: .Regression, ok: false, summary: "the contract has no check with expect: regression" } }

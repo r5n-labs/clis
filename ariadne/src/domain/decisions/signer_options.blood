@@ -14,7 +14,7 @@ priv const FIRST_YEAR: u64 = 1970
 /// The first second of the year 10000, which JavaScript writes with a sign and six digits.
 priv const LONG_YEAR_SECOND: u64 = 253_402_300_800
 
-/// The options of a line of an allowed signers file, `SignerOptions` of allowed-signers.ts.
+/// The options of a line of an allowed signers file.
 @derive(std.Eq, std.Show)
 priv struct SignerOptions {
     cert_authority: bool = false
@@ -117,8 +117,8 @@ priv fn signer_names_zone(text: str) -> bool {
     false
 }
 
-/// `signerTime`: the seconds since 1970 of `YYYYMMDD[HHMM[SS]][Z|UTC]`, or none for a time that is not
-/// after 1970 began. The last days of a short month are the first of the next one, as in JavaScript.
+/// The seconds since 1970 of `YYYYMMDD[HHMM[SS]][Z|UTC]`, or none for a time that is not after 1970
+/// began. The last days of a short month are the first of the next one, as in JavaScript.
 priv fn signer_second(text: str) -> Option<u64> {
     let digits: u64 = 0
     while digits < text.len() && is_digit(text.byte(digits)) { digits += 1 }
@@ -146,7 +146,7 @@ priv fn signer_digits(text: str, from: u64, count: u64) -> u64 {
     value
 }
 
-/// `shownTime`: the second `second` since 1970 as `YYYY-MM-DD HH:MM:SS UTC`.
+/// The second `second` since 1970 as `YYYY-MM-DD HH:MM:SS UTC`.
 priv fn signer_shown_second(second: u64) -> str {
     let clock = second % SECONDS_PER_DAY
     let date = std.time.civil_from_days((second / SECONDS_PER_DAY).to_i64())

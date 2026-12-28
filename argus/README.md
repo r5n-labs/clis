@@ -6,16 +6,13 @@
 
 **Review what changed. Keep what you already checked.**
 
-Argus extracts source code, gathers related evidence and asks configurable review questions. Answers are cached against the exact code, question and model, so new questions and changed code receive fresh evaluations. Review candidates can then be checked independently and saved as verdicts.
+Argus asks a decision model fixed review questions about your code, such as whether the name of a method says what the method does, and keeps every answer until the code, the question or the model changes. It is for people, and for the coding agents that work with them, who want the same questions asked of every method, class, test, translation and change without paying for an answer twice. A flagged answer is a candidate: you or an agent checks it independently, and Argus saves the verdict.
 
-Supports **GDScript, TypeScript/TSX, Blood, Godot resources and gettext catalogues**, with **Jev, Cloudflare Clef and Clef Flash** as evaluation models. Argus never executes or edits the reviewed source.
-
-Argus is one native executable, written in Blood, and needs no runtime such as Bun or Node. Coming from 0.7, which was written in TypeScript, read [Changes from 0.7](#changes-from-07) first: Windows, Intel Macs and Alpine stay on 0.7.
+Argus reads **GDScript, TypeScript and TSX, Blood, Godot scenes and resources, and gettext catalogues**, and asks **Jev, Cloudflare Clef or Clef Flash**. It never executes or edits the reviewed source. It is one native executable and needs no runtime such as Node or Bun.
 
 ## Install
 
 ```sh
-bun add -g @r5n/argus
 npm install -g @r5n/argus
 ```
 
@@ -25,38 +22,68 @@ npm install -g @r5n/argus
 | Linux x64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); any x86-64 CPU |
 | Linux arm64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
 
-There is no binary for Windows, Intel Macs or musl-based Linux such as Alpine. Install the last TypeScript version there, `@r5n/argus@0.7`, which needs [Bun](https://bun.sh) 1.2.20 or later and gets no further releases. Yarn Plug'n'Play is not supported.
+There is no binary for Windows, Intel Macs or musl-based Linux such as Alpine; the old `@r5n/argus@0.7`, which needs [Bun](https://bun.sh) 1.2.20 or later and gets no further releases, still runs there. Yarn Plug'n'Play is not supported.
 
-The package `@r5n/argus` holds a small `sh` launcher and installs one of `@r5n/argus-darwin-arm64`, `@r5n/argus-linux-x64` or `@r5n/argus-linux-arm64` as an optional dependency; the launcher replaces itself with that platform's binary. If Argus reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`.
-
-`argus run` sends its requests with `curl`, and reviews of a change need Git; both have to be on `PATH`. Everything else works without them.
+`argus run` sends its requests with `curl`, and reviews of a change need Git; both have to be on `PATH`. Everything else works without them. The binary comes as an optional dependency for your platform: if Argus reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`.
 
 ## Quick start
 
-Initialise a review. An external configuration keeps Argus state outside the project being reviewed:
+In a project with sources that Argus reads:
 
 ```sh
-argus init --root /path/to/project --config /path/to/reviews/config.json
-argus run --dry-run --config /path/to/reviews/config.json
+argus init
+argus run --dry-run
 ```
 
-`run --dry-run` previews pending work without an API call, credentials or writes. Set the credentials for your [chosen model](https://github.com/r5n-labs/clis/blob/develop/argus/docs/models.md), then try a small run:
+`init` writes `.argus/config.json` with one question, whether the name of each method fits what it does. When the project has Blood code, eleven questions about Blood come along, and `init` says so. `run --dry-run` shows how many requests a run would send; it calls no model, needs no credentials and writes nothing.
+
+Then set the credentials of your [model](https://github.com/r5n-labs/clis/blob/develop/argus/docs/models.md), by default Jev from TypeSafe, and try a small run:
 
 ```sh
-argus run --limit 5 --config /path/to/reviews/config.json
-argus report create --config /path/to/reviews/config.json
-argus report export --html --config /path/to/reviews/config.json
+export TYPESAFE_API_KEY=...
+argus run --limit 5
+argus report create
+argus report list
+argus report export --html
 ```
 
-`report export --html` prints the saved HTML path. Open it locally; it includes its own data, source viewer and scripts. Repeating `run` resumes missing answers.
+Every answer is saved when it arrives, so repeating `run` asks only for the missing ones. `report create` saves the answers with their sources, `report list` shows the candidates, and `report export --html` prints the path of a page to open in a browser. The page holds its data and scripts and loads nothing.
 
-To switch from the default Jev model to Cloudflare Clef:
+Everything in `.argus/` but the configuration can hold source code, so keep it out of Git:
 
-```sh
-argus config set model clef --config /path/to/reviews/config.json
+```gitignore
+.argus/*
+!.argus/config.json
 ```
 
-## Review workflow
+## Commands
+
+| Task | Command |
+| --- | --- |
+| Create a configuration | `argus init [--preset all]` |
+| Preview requests and blocked checks | `argus run --dry-run` |
+| Evaluate missing answers | `argus run [--limit <number>]` |
+| Save the answers and their evidence as a snapshot | `argus report create` |
+| Browse candidates | `argus report list` |
+| Read a saved check or its source | `argus report show <review-id or evidence-id>` |
+| Export the handoff for an agent, one part of it, or the HTML viewer | `argus report export` / `argus report export 1` / `argus report export --html` |
+| Import completed verdicts | `argus report verify <verdicts.json>` |
+| Add built-in questions | `argus config preset <names...>` |
+| Add, edit or remove a question of your own | `argus config question <group> [id]` |
+| Change a setting, such as the model | `argus config set <key> <value>` |
+| Print the effective configuration | `argus config --json` |
+
+- `--config <path>` names a configuration outside the project, so that Argus leaves nothing in it: `argus init --root ../game --config ../game-review/config.json`, then the same `--config` on every command.
+- `--base <revision>` is needed on `run`, `report create` and `report verify` once a configuration has questions about changes.
+- `--only <globs>` limits `run` and `report create` to the files that match, and keeps every answer valid for the whole project ([details](https://github.com/r5n-labs/clis/blob/develop/argus/docs/execution.md#running-a-review)).
+- `--json` writes one JSON document to stdout. [Scripts and agents](https://github.com/r5n-labs/clis/blob/develop/argus/docs/scripting.md) describes the documents and the exit codes.
+- `argus --help` suggests the next command for the project you are in, `argus <command> --help` describes one command, and `argus -i` opens a menu.
+
+## Questions
+
+`argus init` starts with the preset `naming`. `--preset all`, or `argus config preset all` later, adds architecture, translations, regressions in a change, comments that contradict the code, contracts without an explanation, and tests that prove nothing or not what they promise. With either preset, `init` also adds the [questions about Blood code](https://github.com/r5n-labs/clis/blob/develop/argus/docs/configuration.md#blood-questions) when the project has some. You can [write your own](https://github.com/r5n-labs/clis/blob/develop/argus/docs/configuration.md#custom-questions) as well: a question is an instruction, the possible answers, and which of them to flag.
+
+## From answer to verdict
 
 ```text
 Source + questions
@@ -68,74 +95,27 @@ run --dry-run -> run -> report create -> independent review -> report verify
     Cached answers  Saved evidence + verdict template
 ```
 
-Model answers are candidates for review. Reports retain the evidence, probability distribution and context gaps; a flag alone does not establish a defect.
+A flag alone does not establish a defect. A report keeps the evidence, the probability of every answer and what the context lacked, so that a reviewer who was not the model can confirm or reject each candidate. A settled candidate does not come back until its evidence or its question changes. [Review and verification](https://github.com/r5n-labs/clis/blob/develop/argus/docs/review.md) describes the whole way, and [Ariadne](https://github.com/r5n-labs/clis/blob/develop/argus/docs/ariadne.md) can hand the candidates to the agent that reviews a task.
 
-| Task | Command |
-| --- | --- |
-| Preview requests and blocked checks | `argus run --dry-run` |
-| Evaluate missing answers | `argus run` |
-| Create an evidence snapshot | `argus report create` |
-| Browse candidates | `argus report list` |
-| Read a saved check or its source | `argus report show <review-id or evidence-id>` |
-| Export the handoff, one part of it, or the HTML viewer | `argus report export` / `argus report export 1` / `argus report export --html` |
-| Import completed verdicts | `argus report verify <verdicts.json>` |
-| Add review presets | `argus config preset <names...>` |
-| Print the effective configuration | `argus config --json` |
-
-`argus --help` lists `run` and `report` first, `init` and `config` under "More commands", and suggests up to three next commands from the local state (no config, an interrupted run, pending checks, a filled verdict template, open candidates). The suggestions read only small state files and never start Git.
-
-Add `--config <path>` when using an external configuration. `--only <globs>` limits `run`, `run --dry-run` and `report create` to the files that match, without changing any answer's identity ([details](https://github.com/r5n-labs/clis/blob/develop/argus/docs/execution.md)). Change questions require `--base <revision>` on `run`, `run --dry-run`, `report create` and verification where applicable. `--preset naming` is the initial default; `all` adds architecture, translations, change checks and the focused comment and test presets. With either, `argus init` also adds the [questions about Blood code](https://github.com/r5n-labs/clis/blob/develop/argus/docs/configuration.md#blood-questions) when the project has some. A file that Argus cannot parse is listed under `skipped` with the parser's position and gets no checks; the rest of the project is still planned. Use `argus -i` for the interactive menu or append `--help` to a command.
-
-## Scripts and agents
-
-`--json` (or `-j`) is a global flag, accepted before or after the command. In JSON mode stdout carries exactly one JSON document and all progress goes to stderr. `run`, `report create`, `report list`, `report show`, `report export`, `report verify`, `init` and `config` support it; any other command rejects it as a usage error. A failure writes `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }`.
-
-| Exit code | Meaning |
-| --- | --- |
-| 0 | Success |
-| 1 | Failure, including `run` and `run --dry-run` when a check is blocked |
-| 2 | Usage error: unknown or retired command or option, surplus argument, missing or empty option value, unsupported `--json`, a missing `--base` for change questions, or input that needs a terminal |
-
-`argus --help --json` describes every command, option and positional, with each command's `tier`, the `suggestions` for the current directory and the `retired` paths; `argus <command> --help --json` describes one. `argus --version --json` prints the name, binary and version.
-
-`run --dry-run --json`, `run --json` and `report create --json` print a compact index: summary, model, `skipped` (`{ path, reason }` for each file Argus could not parse) and one entry per check with its status, answer, verification and context notes. Source, rubrics, per-check instructions and unresolved expressions stay out of it (`contextReview.unresolvedCount` counts the expressions); fetch them from the saved snapshot with `report show`. `run --json` adds the saved run report's `reportPath` and the number of older run reports it pruned as `prunedReports`. `report create --json` saves the snapshot and template like the text form and adds `snapshotId`, `snapshotPath` and `verdictFile`. `report export --json` prints `{ snapshotId, batches, parts: [{ number, text }] }`, `report export --html --json` prints `{ path, verdictFile }` and `report verify --json` prints `{ imported, remaining, uncertain }`. `init --json` returns the created config path and the `next` command to run, and a `note` when it added questions about Blood code or could not look for it.
-
-## Changes from 0.9
-
-- `argus init` asks about Blood code without being told: with every preset it adds the [eleven questions about Blood](https://github.com/r5n-labs/clis/blob/develop/argus/docs/configuration.md#blood-questions) when a review covers a `.blood` file. It says so, and names the command that takes one out. In a project without Blood code it writes what it wrote before.
-- `argus config preset all` follows the same rule and adds those that are missing. A Blood question that you changed stays as it is.
-- A configuration that you already have asks nothing new. When it reviews Blood code and has none of these questions, `argus run --dry-run` says so in one line; `argus config preset blood` adds them.
-
-## Changes from 0.8
-
-- Argus reads Blood. A configuration without an `include` reviews `.blood` files from now on, which asks new questions and costs requests. A configuration with an `include`, which `argus init` writes, stays as it is. To leave Blood out, add `"**/*.blood"` to `exclude`, or name what you want in `include`; `argus run --dry-run` shows what a run would ask.
-- Saved answers keep counting. Only `.blood` files that a configuration already included are asked about again, because Argus read them as plain text before.
-- `argus config preset blood` adds [eleven questions about Blood code](https://github.com/r5n-labs/clis/blob/develop/argus/docs/configuration.md#blood-questions).
-- In Blood, Argus does not know the type of a receiver behind an `Option`, a list, a closure or a pattern, and it does not show the standard library. What is missing from a context for this reason is no finding.
-
-## Changes from 0.7
-
-- Argus is a native binary for the [platforms above](#install) and needs no Bun. On Windows, Intel Macs and Alpine only 0.7 is left: install `@r5n/argus@0.7`.
-- `argus run` needs `curl` on `PATH`.
-- Commands, options, JSON documents and exit codes stay as they were, and so does everything in `.argus/`: saved answers, snapshots and verdicts keep counting, and 0.7 and this version can use the same directory.
-- Text output is plain: no frames, and no colours but those of a failure. A failure begins with `error:`, its advice with `hint:`. At a terminal the help breaks its lines between words, `error:` is red and the hint dimmed; a pipe, `--json`, `NO_COLOR` and `TERM=dumb` get no colours. Scripts that read text should use `--json`.
-- `NODE_EXTRA_CA_CERTS` and `NODE_TLS_REJECT_UNAUTHORIZED` have no effect any more; `SSL_CERT_FILE` and `CURL_CA_BUNDLE` name the certificates that count.
-
-[Upgrading](https://github.com/r5n-labs/clis/blob/develop/argus/docs/upgrading.md) goes through the update step by step, and maps each command that 0.7 removed to the one that replaces it. [docs/changes-from-ts.md](https://github.com/r5n-labs/clis/blob/develop/argus/docs/changes-from-ts.md) lists every difference with its reason.
-
-## Guides
+## Documentation
 
 | Guide | Covers |
 | --- | --- |
 | [Models](https://github.com/r5n-labs/clis/blob/develop/argus/docs/models.md) | Jev, Clef, credentials, custom TypeSafe URL, self-hosted Clef endpoints and model selection |
-| [Configuration and questions](https://github.com/r5n-labs/clis/blob/develop/argus/docs/configuration.md) | Presets, custom questions, filters and confidence thresholds |
+| [Configuration and questions](https://github.com/r5n-labs/clis/blob/develop/argus/docs/configuration.md) | Presets, the questions about Blood, custom questions, filters and confidence thresholds |
 | [Source and context](https://github.com/r5n-labs/clis/blob/develop/argus/docs/source-and-context.md) | Supported syntax, evidence selection and analysis limits |
 | [Running and caching](https://github.com/r5n-labs/clis/blob/develop/argus/docs/execution.md) | Request budgets, retries, concurrency, cache recovery and storage |
 | [Review and verification](https://github.com/r5n-labs/clis/blob/develop/argus/docs/review.md) | HTML reports, evidence snapshots, review queues and verdict imports |
-| [Using Argus from Ariadne](https://github.com/r5n-labs/clis/blob/develop/argus/docs/ariadne.md) | Add candidates to an Ariadne review prompt, in cached or run mode, and import the reviewer's explicit answers |
-| [Upgrading](https://github.com/r5n-labs/clis/blob/develop/argus/docs/upgrading.md) | From 0.8 to 0.9, from 0.7 to 0.8, and the commands that 0.7 removed |
+| [Scripts and agents](https://github.com/r5n-labs/clis/blob/develop/argus/docs/scripting.md) | JSON documents, failures, exit codes, help as JSON and suggestions |
+| [Using Argus from Ariadne](https://github.com/r5n-labs/clis/blob/develop/argus/docs/ariadne.md) | Candidates in an Ariadne review prompt, in cached or run mode, and the reviewer's answers |
+| [Upgrading](https://github.com/r5n-labs/clis/blob/develop/argus/docs/upgrading.md) | What changes between versions, and the commands that 0.7 removed |
+| [Changes from the TypeScript Argus](https://github.com/r5n-labs/clis/blob/develop/argus/docs/changes-from-ts.md) | Every difference between 0.7 and the native program, with its reason |
 
 Configuration has an [editor schema](https://github.com/r5n-labs/clis/blob/develop/argus/schema.json).
+
+## Upgrading
+
+Configurations, saved answers and verdicts of earlier versions stay valid. [Upgrading](https://github.com/r5n-labs/clis/blob/develop/argus/docs/upgrading.md) says what is new in each version and what to do when you come from 0.7, the last one written in TypeScript.
 
 ## Development
 

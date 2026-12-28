@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_CONFIGS: u64 = 400
-priv const LIVE_CONFIGS: u64 = 40_000
 
 /// Configurations with every member at least once.
 priv const CONFIG_BASES: [str; 5] = [
@@ -48,7 +47,7 @@ priv fn config_line(text: str) -> str fails { std.json.Bad } {
     "$read | ${compact_json(clikit.opt_json(config_problem(v)))} | $policy"
 }
 
-/// The cases of `config.test.ts` and `model-name.test.ts`.
+/// Values that are no configuration, and configurations whose members are valid, wrong or unknown.
 priv const CONFIG_TEXTS: [str; 64] = [
     "[]", "null", "1", "{\"chekTimeoutSeconds\":10}", "{\"$$schema\":1}", "{\"testGlobs\":\"**/*.test.*\"}", "{\"testGlobs\":[\"src/checks/\"]}", "{\"testGlobs\":[]}", "{\"hooks\":{\"digest\":true}}", "{\"snapshots\":{\"retain\":3}}",
     "{\"knowledge\":{\"mergeSimilarity\":0.99}}", "{\"knowledge\":{\"maxEntryBytes\":70000}}", "{\"knowledge\":{\"maxEntryBytes\":60000}}", "{\"knowledge\":{\"mergeSimilarity\":0.95}}", "{\"agents\":{\"claude\":{\"command\":[]}}}",
@@ -108,10 +107,6 @@ test "config: every value is read, defaulted or refused as in TypeScript" {
         texts.append_move(config_edges())
         texts.append_move(mangled_texts(31, RECORDED_CONFIGS, CONFIG_BASES, CONFIG_POOL, CONFIG_NAMES)?)
         assert_same_lines("values", texts, answer(mut r, "values", t.path(), "config-values", [given_json(t.path(), texts_json(texts))?])?, config_lines(texts)?)
-        if is_live(r) {
-            let more = mangled_texts(32, live_rounds(LIVE_CONFIGS), CONFIG_BASES, CONFIG_POOL, CONFIG_NAMES)?
-            assert_same_lines("more", more, reference_text(r, t.path(), "config-values", [given_json(t.path(), texts_json(more))?])?, config_lines(more)?)
-        }
         close_recording(r)?
     }
 }
@@ -141,12 +136,6 @@ test "config: names of branches and models are taken as in TypeScript" {
         let models: Vec<str> = ["", "opus[1m]", "-m", ".hidden", "#variant", "5", repeated("m", 200), repeated("m", 201), "a+b=c_d", "openai/gpt-5#high"]
         models.append_move(thrown_texts(34, 400, MODEL_PIECES, 4))
         assert_same_lines("models", models, answer(mut r, "models", t.path(), "model-names", [given_json(t.path(), texts_json(models))?])?, model_lines(models))
-        if is_live(r) {
-            let names = thrown_texts(36, live_rounds(20_000), BRANCH_PIECES, 5)
-            assert_same_lines("more branches", names, reference_text(r, t.path(), "branch-names", [given_json(t.path(), texts_json(names))?])?, branch_lines(names))
-            let more = thrown_texts(35, live_rounds(20_000), MODEL_PIECES, 4)
-            assert_same_lines("more models", more, reference_text(r, t.path(), "model-names", [given_json(t.path(), texts_json(more))?])?, model_lines(more))
-        }
         close_recording(r)?
     }
 }

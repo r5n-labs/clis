@@ -44,7 +44,7 @@ test "command: the way from a configuration to its root is that of path.relative
     provide { std.sys.Host } {
         let r = recording("command-relative")?
         let pairs: Vec<str> = ["/ /", "/ /a", "/a /", "/a/b /a/b", "/a/b /a/c", "/a/b /c/b", "/a/b/c /a", "/a /a/b/c", "/ab /a", "/a/b/c /x"]
-        let expected = answer(mut r, "paths", "/", "command-relative", [query_texts(pairs)])?
+        let expected = answer(mut r, "paths")?
         let lines: Vec<str> = []
         for pair in pairs {
             let places = pair.split(" ")

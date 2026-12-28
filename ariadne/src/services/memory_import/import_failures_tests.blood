@@ -229,7 +229,7 @@ test "import: a home outside the fixture is refused on both sides before anythin
         let t = std.r#test.TempDir.with_prefix("ariadne-import")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        assert_same_imports(mut r, "homes", dir, outside_story(), true)?
+        assert_same_imports(mut r, "homes", dir, outside_story())?
         let told = r.entries[0].1.clone()
         assert told.split(HOME_REFUSAL).len() == 7
         close_recording(r)?

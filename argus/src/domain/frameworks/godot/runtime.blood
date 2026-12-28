@@ -21,8 +21,8 @@ priv fn godot_settings(text: str) -> GodotSettings needs { NativeTrees } {
     }
 }
 
-/// What the scenes of a project and the autoloads of `settings` say about its scripts,
-/// frameworks/godot/project-links.ts and GodotRuntime.ts. Build it once for a project.
+/// What the scenes of a project and the autoloads of `settings` say about its scripts. Build it once
+/// for a project.
 priv fn godot_runtime(files: SourceFiles, resources: ResourceIndex, settings: GodotSettings) -> ScriptRuntime {
     let roots: Vec<GodotRoot> = []
     for file in 0..files.files.len() { roots.push(godot_root(resources.sections[file])) }

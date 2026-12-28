@@ -187,8 +187,7 @@ priv fn replace_unit_version(unit: ReleaseUnit, file: UnitVersionFile, text: str
 }
 
 /// Moves every member version, member pin and version file of `unit` from `from` to `to`, after
-/// checking they all agree on `from`, keeping each file's first original in `originals`, as
-/// `writeUnitVersion` does.
+/// checking they all agree on `from`, keeping each file's first original in `originals`.
 priv fn write_unit_version(root: str, unit: ReleaseUnit, from: str, to: str, mut originals: Vec<ManifestOriginal>) needs { std.sys.Fs } fails { clikit.Fault } {
     let docs = read_unit_documents(root, unit)?
     let problems = describe_unit_problems(unit, docs, from)

@@ -37,7 +37,7 @@ priv struct OptionWord {
     long: bool
 }
 
-/// `dryRun` for the option `--dry-run`: what TypeScript calls it in a document and in the code of a command.
+/// `dryRun` for the option `--dry-run`: its name in a JSON document, and another spelling of it.
 priv fn option_name(option: clikit.OptionDoc) -> str {
     let parts = option.flag[2..].clone().split("-")
     let out = parts[0].clone()
@@ -223,7 +223,7 @@ priv fn refuse_repeated(words: [str], options: [clikit.OptionDoc], known_only: b
     }
 }
 
-/// `resolveFlagToken`: how a refusal names the option `name`.
+/// How a refusal names the option `name`.
 priv fn option_shown(options: [clikit.OptionDoc], name: str) -> str {
     if option_spelled(options, name) is .Some(option) { return option.flag.clone() }
     if utf16_len(name) == 1 { "-$name" } else { "--$name" }

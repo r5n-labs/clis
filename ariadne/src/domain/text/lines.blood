@@ -41,7 +41,7 @@ priv fn has_line_break_or_control(text: str) -> bool {
     false
 }
 
-/// `asLines` of quote.ts: `text` with `\n` for every kind of line break.
+/// `text` with `\n` for every kind of line break.
 priv fn as_lines(text: str) -> str {
     if !has_line_break(text) { return text.clone() }
     let out = std.text.with_capacity(text.len())

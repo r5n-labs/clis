@@ -97,7 +97,7 @@ priv fn run_run(flags: RunFlags) -> clikit.Outcome needs { Workflow, std.sys.Std
     }
 }
 
-/// `runMode`: what `flags` ask for, or why they do not go together.
+/// What `flags` ask for, or why they do not go together.
 priv fn run_mode(flags: RunFlags) -> RunMode fails { clikit.Fault } {
     if flags.report {
         let more = flags.task.is_some() || flags.agent.is_some() || flags.model.is_some() || flags.workers.is_some() || flags.interval.is_some()
@@ -134,12 +134,11 @@ priv fn is_run_success(answer: RunAnswer) -> bool {
     }
 }
 
-/// `queueSucceeded`.
 priv fn is_queue_success(report: QueueReport) -> bool {
     report.state == .Finished && report.waiting_on.is_empty() && report.tasks.all({ task => task.outcome == .Integrated })
 }
 
-/// `aheadOfHead`: whether the branch of the run in `report` holds commits that the checkout `root` does not have.
+/// Whether the branch of the run in `report` holds commits that the checkout `root` does not have.
 priv fn is_ahead_of_head(root: str, report: QueueReport) -> bool needs { Programs } fails { clikit.Fault } {
     let head = queue_revision(root, HEAD_REVISION)?
     let (.Some(from), .Some(tip)) = (head, report.tip.clone()) else { return false }

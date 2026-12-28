@@ -91,6 +91,12 @@ The Blood Argus keeps the features, file formats, `_tag`s and messages of the Ty
 | A verdict template that could not be written to the end, as on a full disk, is removed again. | An existing template is never overwritten, so the TypeScript Argus would have kept half a template for good. |
 | A snapshot whose hash is right but whose report has a member of the wrong type is refused with a message such as `Expected a string` or `Expected a whole number`; a line or a count must be a whole number. | Only a snapshot that somebody made by hand gets this far. The validation library of the TypeScript Argus ended in a `TypeError` of its own there, and it accepted `1.5` as a line. |
 
+## HTML report
+
+| Change | Reason |
+| --- | --- |
+| The page is drawn by plain JavaScript instead of React, and a report is about 217 KB smaller. It shows and copies the same. | The script of the page is a few modules that a browser runs as they are, so building Argus needs no bundler and no npm package. |
+
 ## Syntax
 
 | Change | Reason |

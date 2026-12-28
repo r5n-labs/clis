@@ -98,8 +98,8 @@ priv struct ProcessWatch {
     usage: Option<UsageReader> = .None
 }
 
-/// `runTrustedProcess`: runs `p` in a session of its own once `trust`, which gets the action of `p`, has
-/// returned, and writes to `recorder`. Nothing of its group runs on when this returns.
+/// Runs `p` in a session of its own once `trust`, which gets the action of `p`, has returned, and writes
+/// to `recorder`. Nothing of its group runs on when this returns.
 priv fn run_trusted_process(p: TrustedProcess, mut recorder: Recorder, trust: str -> () fails E) -> AgentRan needs { AgentStarts } fails { clikit.Fault, E } {
     trust(p.action)?
     follow_new_process(p, false, mut recorder) { _ => .Ok(()) }?

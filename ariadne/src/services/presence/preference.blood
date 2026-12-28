@@ -14,17 +14,14 @@ priv struct PresencePreference {
     set_at: str
 }
 
-/// `presencePreferencePath`.
 priv fn presence_preference_path() -> str needs { UserPlaces } fails { clikit.Fault } {
     home_file_path(PREFERENCE_FILE)?
 }
 
-/// `readPresencePreference`.
 priv fn read_presence_preference() -> HomeFileRead<PresencePreference> needs { UserPlaces } fails { clikit.Fault } {
     read_home_file(presence_preference_path()?, "presence setting", { value => try parse_preference(value) })
 }
 
-/// `parsePreference`.
 priv fn parse_preference(value: std.json.Value) -> PresencePreference fails { ValidationError } {
     let raw = read_object(.Some(value), "confirm", PREFERENCE_KEYS)?
     require_home_version(field(raw, "v"), "confirm.v", PREFERENCE_VERSION)?

@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_DECISION_STEPS: u64 = 120
-priv const LIVE_DECISION_STEPS: u64 = 1_500
 priv const DECISION_KEY: str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"
 priv const DECISION_OTHER_KEY: str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL"
 priv const DECISION_REQUIRED: str = "{\"decisions\":{\"signing\":\"required\"}}"
@@ -459,19 +458,11 @@ test "decision: random steps end as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let r = recording("decision-steps")?
-        for (name, seed, count) in [("recorded", 94u64, RECORDED_DECISION_STEPS), ("live", 95, live_rounds(LIVE_DECISION_STEPS))] {
-            if name == "live" && !is_live(r) { continue }
-            let lines = DECISION_START.to_vec()
-            lines.append_move(thrown_decision_story(seed, count))
-            let ours = decision_story(std.path.join(dir, "$name-ours"))?
-            let given = decision_story_lines(mut ours, lines)?
-            let theirs = decision_story(std.path.join(dir, "$name-theirs"))?
-            if name == "recorded" {
-                assert_same_digests(mut r, name, "decision-story", theirs.dir, texts_json(lines), given, given)?
-            } else {
-                assert_same(name, reference_text(r, theirs.dir, "decision-story", [given_json(dir, texts_json(lines))?])?, std.text.join(given, "\n"))
-            }
-        }
+        let lines = DECISION_START.to_vec()
+        lines.append_move(thrown_decision_story(94, RECORDED_DECISION_STEPS))
+        let ours = decision_story(std.path.join(dir, "recorded-ours"))?
+        let given = decision_story_lines(mut ours, lines)?
+        assert_same_digests(mut r, "recorded", "decision-story", dir, texts_json(lines), given, given)?
         close_recording(r)?
     }
 }

@@ -210,7 +210,7 @@ priv fn assert_same_contexts(name: str, stories: [(str, Vec<std.json.Value>)]) n
     let t = std.r#test.TempDir.with_prefix("ariadne-context")?
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = real_path(t.path())?
-    for (title, story) in stories { assert_same_memory(mut r, title, dir, story, true)? }
+    for (title, story) in stories { assert_same_memory(mut r, title, dir, story)? }
     close_recording(r)?
 }
 

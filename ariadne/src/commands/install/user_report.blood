@@ -26,7 +26,7 @@ priv struct UserManifestRow {
     action: TargetAction
 }
 
-/// `renderUserReport`: the answer as text for a terminal without questions, a pipe or a log.
+/// The answer as text for a terminal without questions, a pipe or a log.
 priv fn render_user_install(report: UserReport) -> str {
     let lines: Vec<str> = []
     for row in report.targets { lines.append_move(user_row_lines(row, if report.dry_run { plan_word(row.action) } else { name_of(TARGET_ACTIONS, row.action) }, false)) }
@@ -54,21 +54,21 @@ priv fn user_check_verdict(ok: bool) -> str {
     if ok { "Up to date: nothing would change and every check passed" } else { "Not up to date, or a check failed" }
 }
 
-/// `userUndoLines`: the commands that take the installation back, each once.
+/// The commands that take the installation back, each once.
 priv fn user_undo_lines(rows: [UserRow]) -> Vec<str> {
     let out: Vec<str> = []
     for row in rows { if row.undo is .Some(command) { add_once(mut out, command) } }
     out
 }
 
-/// `userPlanText`: what an installation will do, before a person says yes.
+/// What an installation will do, before a person says yes.
 priv fn user_plan_text(rows: [UserRow], colours: bool) -> str {
     let lines: Vec<str> = []
     for row in rows { lines.append_move(user_row_lines(row, plan_word(row.action), colours)) }
     std.text.join(lines, "\n")
 }
 
-/// `userSummaryText`: how many targets went which way, and what comes next.
+/// How many targets went which way, and what comes next.
 priv fn user_summary_text(report: UserReport, colours: bool) -> str {
     let counts: Vec<str> = []
     for action in COUNTED_ACTIONS {
@@ -80,7 +80,7 @@ priv fn user_summary_text(report: UserReport, colours: bool) -> str {
     std.text.join(lines, "\n")
 }
 
-/// `rowLines`: `row` with `word` for its action. Where its file really stands, and what is wrong, have lines of their own.
+/// `row` with `word` for its action. Where its file really stands, and what is wrong, have lines of their own.
 priv fn user_row_lines(row: UserRow, word: str, colours: bool) -> Vec<str> {
     let lines: Vec<str> = ["${in_column(word, INSTALL_ACTION_WIDTH)}${in_column(user_row_name(row.subject), USER_NAME_WIDTH)} ${escape_hidden(row.file)}"]
     if row.link is .Some(real) { lines.push(tinted(colours, .Dim, "${INSTALL_INDENT}through the link to ${escape_hidden(real)}")) }

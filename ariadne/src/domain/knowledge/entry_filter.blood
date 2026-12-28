@@ -21,17 +21,17 @@ priv struct EntryFilter {
     tier: Option<Tier> = .None
 }
 
-/// `tierOf`: where the entry `id` is kept.
+/// Where the entry `id` is kept.
 priv fn tier_of(id: str) -> Tier {
     if is_local_id(id) { .Local } else { .Committed }
 }
 
-/// `needsFiles`: whether `filter_entries` needs the files of the repository.
+/// Whether `filter_entries` needs the files of the repository.
 priv fn needs_files(filter: EntryFilter) -> bool {
     !filter.paths.is_empty()
 }
 
-/// `filterEntries`: the ones of `entries` that `filter` lets through. `files` are those of the repository.
+/// The ones of `entries` that `filter` lets through. `files` are those of the repository.
 priv fn filter_entries(entries: [KnowledgeEntry], filter: EntryFilter, files: [str]) -> Vec<KnowledgeEntry> {
     let wanted = scope_area(filter.paths, files)
     let out: Vec<KnowledgeEntry> = []
@@ -58,8 +58,7 @@ priv fn scope_area(scope: [str], files: [str]) -> ScopeArea {
     ScopeArea { globs: scope_globs(scope), files: own }
 }
 
-/// `scopesOverlap`: whether `scope` and `area` may hold the same file. A scope without a glob holds all of
-/// them.
+/// Whether `scope` and `area` may hold the same file. A scope without a glob holds all of them.
 priv fn area_meets(area: ScopeArea, scope: [str]) -> bool {
     if area.globs.is_empty() || scope.len == 0 { return true }
     let globs = scope_globs(scope)

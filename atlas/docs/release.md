@@ -1,10 +1,10 @@
 # Releasing atlas
 
-`@r5n/atlas` is the release unit `atlas` of `.sisyphus/config.json`: four npm packages that always have the same version and are published together. Merging the release PR releases it with the other packages, and nobody publishes it by hand. The first version from this directory is 0.9.0; 0.8 and earlier were TypeScript packages.
+`@r5n/atlas` is the release unit `atlas` of `.sisyphus/config.json`: four npm packages that always have the same version and are published together. Merging the release PR releases it with the other packages, and nobody publishes it by hand.
 
 ## Packages
 
-`@r5n/atlas` follows esbuild: a main package and one package per platform, which the main package lists as `optionalDependencies` at exactly its own version. npm and Bun install only the platform package whose `os`, `cpu` and `libc` match the machine.
+`@r5n/atlas` follows esbuild: a main package and one package per platform, which the main package lists as `optionalDependencies` at exactly its own version. npm installs only the platform package whose `os`, `cpu` and `libc` match the machine.
 
 | Package | Directory | Selected by | Payload |
 | --- | --- | --- | --- |
@@ -13,9 +13,9 @@
 | `@r5n/atlas-linux-x64` | `atlas/npm/atlas-linux-x64` | linux, x64, glibc | `bin/atlas`, the Linux x64 binary; README, LICENSE, BLOOD_NOTICES.md |
 | `@r5n/atlas-linux-arm64` | `atlas/npm/atlas-linux-arm64` | linux, arm64, glibc | `bin/atlas`, the Linux arm64 binary; README, LICENSE, BLOOD_NOTICES.md |
 
-The launcher resolves its own path through symbolic links, maps `uname -s` and `uname -m` to a platform (a shell that Rosetta translates reports `x86_64`, and `sysctl.proc_translated` tells it from an Intel Mac), checks on Linux that the glibc loader which the binary names as its interpreter exists, finds that package's `bin/atlas` in the nearest `node_modules/@r5n/` from its own directory up to the root, as Node resolves a package and where an installer may hoist it, and `exec`s it. After `exec` the binary has the launcher's PID, so callers, process groups, signals and exit codes reach Atlas directly, which `atlas run`'s signal forwarding needs. On a system without a binary, Alpine included, it exits 1 and names the supported platforms. There is no postinstall script: `bun add -g` does not run an untrusted package's lifecycle scripts.
+The launcher resolves its own path through symbolic links, maps `uname -s` and `uname -m` to a platform (a shell that Rosetta translates reports `x86_64`, and `sysctl.proc_translated` tells it from an Intel Mac), checks on Linux that the glibc loader which the binary names as its interpreter exists, finds that package's `bin/atlas` in the nearest `node_modules/@r5n/` from its own directory up to the root, as Node resolves a package and where an installer may hoist it, and `exec`s it. After `exec` the binary has the launcher's PID, so callers, process groups, signals and exit codes reach Atlas directly, which `atlas run`'s signal forwarding needs. On a system without a binary, Alpine included, it exits 1 and names the supported platforms. There is no postinstall script, because npm with `--ignore-scripts` and some other package managers by default run none.
 
-The platform packages declare no `bin`, so installers do not set the executable bit for them; the tarball's mode does. `pack.sh` checks that `bin/atlas` is 0755 in every tarball, and installing the packed darwin-arm64 tarball with `bun add` and with `npm install` kept 0755.
+The platform packages declare no `bin`, so installers do not set the executable bit for them; the tarball's mode does. `pack.sh` checks that `bin/atlas` is 0755 in every tarball, and the `Integration Tests` job of CI installs the packed packages of every CLI with npm and starts their commands (`tools/blood/install-test.sh`).
 
 ## Building the binaries
 
@@ -52,11 +52,10 @@ Run the Blood suite on each runner before packing: `sh atlas/scripts/test.sh`, t
 | macOS arm64, `build-release.sh` on `macos-15` | 785,663 bytes |
 | Linux x64, `build-release.sh` on `ubuntu-24.04` (glibc 2.39, Clang 18.1.3) | 903,616 bytes |
 | Linux arm64, `build-release.sh` on `ubuntu-24.04-arm` (glibc 2.39, Clang 18.1.3) | 764,696 bytes |
-| macOS arm64, default `blood build` | 1,166,258 bytes |
 
-The release sizes come from the `Blood` CI job of pull request #227, the first with `BLOOD_CPU=generic` on x64; the default build was measured on a Mac.
+These sizes come from pull request #227, the first with `BLOOD_CPU=generic` on x64. The `Blood` job of `ci.yml` writes the current ones to its summary.
 
-`atlas/release.conf` holds the budget, 1.5 MB (1,572,864 bytes). `build-release.sh` fails when the binary exceeds it, naming the size and the budget, and the release plan reads the same line, so the CI job, `pack.sh` and a release job share it. The `Blood` CI job writes each platform's size to its job summary.
+`atlas/release.conf` holds the budget, 1.5 MB (1,572,864 bytes). `build-release.sh` fails when the binary exceeds it, naming the size and the budget, and the release plan reads the same line, so the CI job, `pack.sh` and a release job share it.
 
 ## Packing
 
@@ -76,7 +75,7 @@ Sisyphus treats the unit as one package named `@r5n/atlas`, with the changelog `
 - `version` in the four `atlas/npm/*/package.json` files, and the three `optionalDependencies` of the launcher package;
 - the files under `versionFiles`: `version` in `atlas/package.blood`, and `VERSION` in `atlas/src/cli/spec.blood`, which `atlas --version` prints.
 
-`tools/scripts/repository-units.test.ts` fails when another file under `atlas/`, Markdown aside, holds the version, or when a declared file has moved. `pack.sh` checks the result once more by running the binary.
+`sh tools/scripts/test.sh packaging` fails when another file under `atlas/`, Markdown, tests and scripts aside, holds the version, or when a declared file has moved. `pack.sh` checks the result once more by running the binary.
 
 ## Publishing
 
@@ -86,12 +85,15 @@ Sisyphus treats the unit as one package named `@r5n/atlas`, with the changelog `
 2. The `release` job, in the `release` environment, checks the digests and puts the binaries into the directory that `SIS_PREBUILT_DIR` names. Sisyphus runs the unit's `prebuilt` command, which is `pack.sh --binaries "$SIS_PREBUILT_DIR"`.
 3. Sisyphus publishes the platform packages in the order of `members` and `@r5n/atlas` last, with npm trusted publishing. A published launcher package must never point at platform versions that are not on the registry, because the install would succeed without a binary and the launcher would report the package as missing.
 
-A failed binary build publishes nothing; re-run the failed jobs. The first release goes to `latest` like every other package, because `tag` in `.sisyphus/config.json` says so. Afterwards, smoke-test the published version on each platform: `bun add -g @r5n/atlas@<version>` and `npm install -g @r5n/atlas@<version>`, then `atlas --version` and `atlas run -- true`.
+A failed binary build publishes nothing; re-run the failed jobs. A release goes to the npm tag `latest`, because `tag` in `.sisyphus/config.json` says so. Afterwards, smoke-test the published version on each platform: `npm install -g @r5n/atlas@<version>`, then `atlas --version` and `atlas run -- true`.
 
-A new platform package needs its name on npm and a trusted publisher on npmjs.com before its first release, a member in the unit before the launcher, a mapping in the launcher and in `tools/blood/pack.sh`, and a runner in `tools/scripts/release-units.ts`.
+A new platform package needs its name on npm and a trusted publisher on npmjs.com before its first release, a member in the unit before the launcher, a mapping in the launcher and in `tools/blood/pack.sh`, and a runner in `tools/scripts/release-units.sh`.
 
 ## CI
 
-- The `Blood` job of `ci.yml` runs on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`. After `tools/github/blood` it fetches the packages that the root `package.lock` pins (`blood pkg fetch`, which every build in the workspace needs), then runs `blood check` and `blood lint` at the repository root, `sh clikit/scripts/test.sh`, `sh atlas/scripts/test.sh`, `sh atlas/scripts/launcher-test.sh`, `sh atlas/scripts/build-release.sh` and `sh atlas/scripts/pack.sh --binaries <dir> --dry-run` on that release binary, and uploads the binary as the `atlas-<platform>` artifact, kept for seven days.
-- On both Linux runners the job also runs the launcher in an Alpine container, which must refuse with the supported platforms. On `ubuntu-24.04` it runs the release binary under `qemu-x86_64 -cpu qemu64`, a CPU without AVX, after showing that a binary built for Blood's default CPU fails there.
-- `Ariadne Verify` re-runs the gates of a pull request's tasks, and the atlas tasks' checks call `blood`, `atlas/scripts/test.sh`, `launcher-test.sh` and `pack.sh`, so it installs Blood through the same action and fetches the same packages before it verifies. Its `ubuntu-latest` runner had glibc 2.43 and Clang 21 at the time of #209, and the atlas checks pass there too.
+The [CI guide](../../.github/AGENTS.md#ci) lists every job of `ci.yml`. For atlas they do this:
+
+- `Type Check` and `Lint` run `blood check` and `blood lint` at the repository root, which covers every member.
+- `Blood` runs on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`. It runs `sh atlas/scripts/test.sh`, `sh atlas/scripts/launcher-test.sh` and `sh atlas/scripts/build-release.sh`, then `sh atlas/scripts/pack.sh --binaries <dir> --dry-run` on that release binary, and uploads the binary as the `atlas-<platform>` artifact, kept for seven days.
+- On both Linux runners `Blood` also runs the launcher in an Alpine container, which must refuse with the supported platforms. On `ubuntu-24.04` it runs the release binary under `qemu-x86_64 -cpu qemu64`, a CPU without AVX, after showing that a binary built for Blood's default CPU fails there.
+- `Ariadne Verify` runs the checks of the pull request's tasks again. Those of atlas tasks call `blood` and the scripts above, so the job installs Blood and fetches the locked packages first.

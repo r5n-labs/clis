@@ -43,8 +43,8 @@ priv struct ReviewPrompt {
     argus: Option<ArgusSection>
 }
 
-/// `reviewPrompt`: the prompt for a reviewer. It keeps room for the diff: a long contract, a long list of
-/// files and the candidates of argus are cut first.
+/// The prompt for a reviewer. It keeps room for the diff: a long contract, a long list of files and the
+/// candidates of argus are cut first.
 priv fn review_prompt(input: ReviewPromptInput) -> ReviewPrompt {
     let opening = prompt_opening(input)
     let answers = answers_section(input.answers)
@@ -87,7 +87,7 @@ priv fn prompt_opening(input: ReviewPromptInput) -> str {
     "${std.text.join(task, "\n")}$SECTION_BREAK${std.text.join(answer, "\n")}"
 }
 
-/// `peopleAnswers`: the last questions of `history` that a person answered.
+/// The last questions of `history` that a person answered.
 priv fn people_answers(history: [HistoryEvent]) -> Vec<PersonAnswer> {
     let out: Vec<PersonAnswer> = []
     let asked: Option<str> = .None

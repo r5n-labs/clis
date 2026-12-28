@@ -46,8 +46,8 @@ priv fn unknown_preset(name: str) -> Invalid {
     Invalid { message: "Unknown preset: $name", hint }
 }
 
-/// The questions of the presets `names`, `presetQuestions` in presets/index.ts. `all` stands for every
-/// preset that suits any language, `blood` for every question about Blood.
+/// The questions of the presets `names`. `all` stands for every preset that suits any language,
+/// `blood` for every question about Blood.
 priv fn preset_questions(mut b: Bundled, names: [str]) -> Vec<PresetQuestion> fails { Invalid } {
     let expanded: Vec<str> = []
     for name in names {
@@ -77,8 +77,7 @@ priv fn missing_blood_presets(config: Config) -> Vec<str> {
     missing
 }
 
-/// The configuration `argus init` writes for `root` with the presets `names`, `defaultConfig` in
-/// presets/index.ts.
+/// The configuration `argus init` writes for `root` with the presets `names`.
 priv fn default_config(root: str, names: [str]) -> Config fails { Invalid } {
     let b = Bundled {}
     let groups: Vec<Vec<Question>> = []

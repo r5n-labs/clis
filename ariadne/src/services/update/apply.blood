@@ -14,17 +14,15 @@ priv const VERSION_LIMIT_MS: u64 = 5_000
 /// The package managers that ari names to a person whose copy came from none of them.
 priv const COMMON_METHODS: [InstallMethod; 2] = [.Bun, .Npm]
 
-/// `userInstallPresent`.
 priv fn user_install_present() -> bool needs { UserPlaces } fails { clikit.Fault } {
     exists_at(user_manifest_path()?)
 }
 
-/// `targetVersion`: what to install when the newest release is `latest`, or a tag when nobody knows it.
+/// What to install when the newest release is `latest`, or a tag when nobody knows it.
 priv fn target_version(current: str, latest: Option<str>) -> str {
     if latest is .Some(version) { version.clone() } else if is_prerelease(current) { NEXT_TAG.clone() } else { LATEST_TAG.clone() }
 }
 
-/// `requireMethod`.
 priv fn require_method(method: Option<InstallMethod>, entry: str) -> InstallMethod fails { clikit.Fault } {
     if method is .Some(known) { return known }
     let commands = COMMON_METHODS.to_vec().map({ one => "'${global_install_command(.Some(one))}@latest'" })
@@ -35,12 +33,12 @@ priv fn require_method(method: Option<InstallMethod>, entry: str) -> InstallMeth
     )
 }
 
-/// `managerRun`. The package manager runs in the home of the user, where no project has settings for it.
+/// The package manager runs in the home of the user, where no project has settings for it.
 priv fn manager_run(method: InstallMethod, version: str) -> ManagerRun needs { UserPlaces } fails { clikit.Fault } {
     ManagerRun { argv: update_words(method, version), cwd: user_home()? }
 }
 
-/// `runManager`: runs the package manager at the terminal of ari.
+/// Runs the package manager at the terminal of ari.
 priv fn run_manager(run: ManagerRun) needs { UserPlaces } fails { clikit.Fault } {
     let command = std.text.join(run.argv, " ")
     let .Some(program) = own_program(run.argv[0])? else { fail clikit.fault("UpdateFailed", "'$command' cannot start: ${run.argv[0]} is not on PATH", "Run '$command' yourself") }
@@ -49,8 +47,8 @@ priv fn run_manager(run: ManagerRun) needs { UserPlaces } fails { clikit.Fault }
     fail clikit.fault("UpdateFailed", "'$command' exited $code, so ari was not updated", "Read the package manager's output above, then run '$command' again")
 }
 
-/// `continueUserInstall`: lets the new ari bring the user-scope install up to date. `expected` is the
-/// release that was installed, when it is known.
+/// Lets the new ari bring the user-scope install up to date. `expected` is the release that was
+/// installed, when it is known.
 priv fn continue_user_install(expected: Option<str>) needs { UserPlaces } fails { clikit.Fault } {
     let cwd = user_home()?
     let again = "$PROGRAM ${std.text.join(USER_INSTALL_ARGS.to_vec(), " ")}"
@@ -71,7 +69,7 @@ priv fn own_program(name: str) -> Option<str> needs { UserPlaces } fails { cliki
     program_in(std.sys.Env.var(PATH_VARIABLE) ?? "", clikit.Sys.cwd() catch { e => fail file_fault("getcwd", "", e) }, name)
 }
 
-/// `inheritedRun`: runs `program`, called `what`, at the terminal of ari and gives its exit code.
+/// Runs `program`, called `what`, at the terminal of ari and gives its exit code.
 priv fn attached_run(program: str, args: [str], cwd: str, what: str, tag: str) -> u64 needs { Programs } fails { clikit.Fault } {
     let argv: Vec<str> = [program.clone()]
     for word in args { argv.push(word.clone()) }
@@ -87,7 +85,7 @@ priv fn attached_run(program: str, args: [str], cwd: str, what: str, tag: str) -
     exit_number(finish_program(move child, p)?.exit)
 }
 
-/// `versionAt`: the version that the ari `program` reports, or `.None` when it reports none in time.
+/// The version that the ari `program` reports, or `.None` when it reports none in time.
 priv fn version_at(program: str, cwd: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     let said = output_of(Program { argv: [program.clone(), "--version"], cwd: cwd.clone(), limit_ms: VERSION_LIMIT_MS })?
     if said is .Some(text) { version_named_in(text) } else { .None }

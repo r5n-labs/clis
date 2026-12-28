@@ -1,6 +1,5 @@
 namespace ariadne
 
-priv const LIVE_SETTINGS_STEPS: u64 = 3000
 priv const RECORDED_SETTINGS_STEPS: u64 = 120
 
 /// What happens to the files below `files`, a step of the query `settings` in a line. A mode is decimal.
@@ -124,11 +123,10 @@ priv fn octal_mode(path: str) -> str needs { std.sys.Fs } {
     "${(mode >> 6) & 7}${(mode >> 3) & 7}${mode & 7}"
 }
 
-priv fn assert_same_settings(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Store, std.sys.Stdio } fails { clikit.Fault, PatternStopped, std.sys.IoError } {
-    let (theirs, mine) = (std.path.join(dir, "$title/typescript"), std.path.join(dir, "$title/blood"))
-    for root in [theirs.clone(), mine.clone()] { std.sys.Fs.make_dir_all(std.path.join(root, "files"))? }
-    let given = given_json(theirs, js_list(steps.to_vec()))?
-    let expected = if kept { answer(mut r, title, theirs, "settings", [given])? } else { reference_text(r, theirs, "settings", [given])? }
+priv fn assert_same_settings(mut r: Recording, title: str, dir: str, steps: [std.json.Value]) needs { Store, std.sys.Stdio } fails { clikit.Fault, PatternStopped, std.sys.IoError } {
+    let mine = std.path.join(dir, "$title/blood")
+    std.sys.Fs.make_dir_all(std.path.join(mine, "files"))?
+    let expected = answer(mut r, title, dir, "settings", [given_json(dir, js_list(steps.to_vec()))?])?
     let lines: Vec<str> = []
     for step in steps {
         let words = items_of(step)
@@ -178,12 +176,9 @@ test "settings: files are read, followed and written as in TypeScript" {
         let dir = real_path(t.path())?
         let story: Vec<std.json.Value> = []
         for line in SETTINGS_STORY { story.push(parse_js(line)?) }
-        assert_same_settings(mut r, "story", dir, story, true)?
+        assert_same_settings(mut r, "story", dir, story)?
         let g = std.rand.seeded(5)
-        for i in 0..4u64 { assert_same_settings(mut r, "steps-$i", dir, thrown_settings(mut g, RECORDED_SETTINGS_STEPS / 4), true)? }
-        if is_live(r) {
-            for i in 0..live_rounds(LIVE_SETTINGS_STEPS) / 60 { assert_same_settings(mut r, "more-$i", dir, thrown_settings(mut g, 60), false)? }
-        }
+        for i in 0..4u64 { assert_same_settings(mut r, "steps-$i", dir, thrown_settings(mut g, RECORDED_SETTINGS_STEPS / 4))? }
         close_recording(r)?
     }
 }

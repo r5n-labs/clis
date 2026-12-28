@@ -30,8 +30,8 @@ priv fn ts_whole_declaration(t: SyntaxTree, n: SyntaxNode) -> SyntaxNode {
     whole
 }
 
-/// Adds the unit that `n` declares under `name` in `scope` and gives its place, `unit` in
-/// TypeScriptExtractor.ts. An id that is taken gets the first free number.
+/// Adds the unit that `n` declares under `name` in `scope` and gives its place. An id that is
+/// taken gets the first free number.
 priv fn ts_add_unit(mut x: TsExtraction, s: TsText, n: SyntaxNode, name: str, kind: TsUnitKind, scope: u64) -> u64 {
     let whole = ts_whole_declaration(s.tree, n)
     let decorators = ts_decorators(s.tree, whole)

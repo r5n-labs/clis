@@ -18,11 +18,11 @@ clikit/                    shared library: the CLI shell every Blood CLI uses
     prompt/                questions at a terminal: confirm, text, select and multiselect, and the Console service they talk through
     platform/              the Sys service: working directory, euid, file owner, fchmod
     testing/               harness helpers for in-process, spawned-binary and pseudo-terminal tests, and the check that the tables match the parser
-<cli>/                     one directory per CLI: atlas/, sisyphus/, hydra/
+<cli>/                     one directory per CLI: atlas/, sisyphus/, hydra/, argus/, ariadne/
   package.blood            Package { name, version, entry: "<cli>.main", src: "src", deps: [clikit with allow_ffi] }
   AGENTS.md  README.md
-  docs/  npm/  scripts/    release notes, npm packages and launcher, build/test/pack scripts
-  fixtures/                files that tests read, such as recorded output (sisyphus, hydra and argus)
+  docs/  npm/  scripts/    guides, npm packages and launcher, build/test/pack scripts
+  fixtures/                files that tests read, such as recorded output
   native/                  C that is compiled in, with its origins and checksums (argus)
   src/
     main.blood             <cli>.main: provides the live services and calls exec
@@ -90,8 +90,8 @@ Package {
 
 - `std.cli` keeps the fields of an argument private, so a CLI describes its command line once, in tables: a `clikit.Info` with a `CommandDoc` per command, an `OptionDoc` per option and a `PositionalDoc` per positional. `--help --json`, the scan of the raw words and the usage errors read them. Never reach for the private fields another way.
 - A test in every CLI calls `clikit.assert_spec_described(info, spec)`. It asks the parser through `std.cli`'s public API and names each command, option, short form, value, negation and positional on which the tables and the parser disagree.
-- A CLI that prints `std.cli`'s own help page gives the parser the help text too, as atlas does, and tests that the page holds what the tables say. A CLI that lays out its own help, as sisyphus does, gives the parser none.
-- `clikit` holds what more than one CLI words the same way. The help pages and refusals that follow cli-core stay in `sisyphus/`, because atlas's differ by design.
+- A CLI that prints `std.cli`'s own help page gives the parser the help text too, as atlas does, and tests that the page holds what the tables say. A CLI that lays out its own help, as the other four do, gives the parser none and writes its page with `clikit.write_page`, which fits it to the width of a terminal.
+- `clikit` holds what more than one CLI words the same way. What a CLI words in its own way, such as its help page, stays in its `cli/`.
 - A command asks a person through `clikit.ask_confirm`, `ask_text`, `ask_select` and `ask_many`, and only when `clikit.can_ask(json)` holds; give every question a flag. `main` lists `clikit.Console` in its `needs`. A cancel and a signal arrive as quiet faults: propagate them like any other, and the shell exits 0 or 128 plus the signal's number and prints nothing. Questions are drawn on stderr, so stdout stays the result.
 - A child process that may itself ask at the terminal (git for a password) must stay in the CLI's process group: the terminal stops a reader from any other. `std.sys.Process.run_status` keeps it there, `std.sys.spawn_stdin` does not, and `std.sys.spawn_io` lets the caller choose with `own_group`.
 
@@ -115,6 +115,6 @@ Package {
 ## CI and scripts
 
 - `tools/github/blood` reads `toolchain` from `workspace.blood`, installs that release and checks it against the digests pinned in `install.sh`.
-- The `Blood` job runs `blood check` and `blood lint` at the repository root, which covers every member, then `sh clikit/scripts/test.sh` and each CLI's `scripts/test.sh`, and for a published CLI its launcher test, release build and pack dry run. Before that it sets up Bun, the workspace and npm 11, which the sisyphus tests need, and fetches the locked packages.
+- The jobs `Type Check` and `Lint` run `blood check` and `blood lint` at the repository root, which covers every member. The `Blood` job runs `sh clikit/scripts/test.sh` and each CLI's `scripts/test.sh`, launcher test and release build on every platform, and packs or updates the npm packages with those binaries. It installs npm 11 first, which the sisyphus tests need, and every job fetches the locked packages.
 - `Ariadne Verify` and the release workflow's binary jobs install the same Blood and fetch the same packages.
 - A new CLI joins by adding its directory to `members`, its steps to the `Blood` job and its commands to the root `AGENTS.md` Quick Reference.

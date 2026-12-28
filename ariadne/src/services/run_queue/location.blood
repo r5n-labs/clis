@@ -18,7 +18,7 @@ priv struct RunLocation {
     is_default: bool
 }
 
-/// `resolveLocation`: the place that `setting`, the value of `run.worktrees`, names.
+/// The place that `setting`, the value of `run.worktrees`, names.
 priv fn resolve_location(paths: RunPaths, setting: str) -> RunLocation needs { UserPlaces } fails { clikit.Fault } {
     let expanded = if setting.starts_with(HOME_SHORTHAND) { join_path(home_directory()?, setting[HOME_SHORTHAND.len()..].clone()) } else { setting.clone() }
     let path = real_path_of(if expanded.starts_with(SEPARATOR) { expanded } else { join_path(paths.main_checkout, expanded) })?
@@ -26,14 +26,14 @@ priv fn resolve_location(paths: RunPaths, setting: str) -> RunLocation needs { U
     RunLocation { path, relative, is_default: setting == DEFAULT_RUN_WORKTREES }
 }
 
-/// `insideLocation`: whether `path` lies below `location`.
+/// Whether `path` lies below `location`.
 priv fn inside_location(location: RunLocation, path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
     let place = canonical_or_given(path)?
     lies_within(location.path, place) && place != location.path
 }
 
-/// `requireUsableLocation`: fails with the tag `RunWorktreesLocation` for a place where worktrees would
-/// get in the way of git, of ari or of the system.
+/// Fails with the tag `RunWorktreesLocation` for a place where worktrees would get in the way of git,
+/// of ari or of the system.
 priv fn require_usable_location(paths: RunPaths, location: RunLocation) needs { Programs } fails { clikit.Fault } {
     let .Some(problem) = location_problem(paths, location)? else { return }
     fail clikit.fault(RUN_WORKTREES_LOCATION, "run.worktrees ${location.path} $problem", LOCATION_HINT)
@@ -60,7 +60,7 @@ priv fn location_problem(paths: RunPaths, location: RunLocation) -> Option<str> 
     if location.is_default || is_ignored_there(paths.main_checkout, "$relative/")? { .None } else { .Some("is not ignored by git") }
 }
 
-/// `ensureExcluded`: lets git ignore the default place in this clone when nothing does so yet.
+/// Lets git ignore the default place in this clone when nothing does so yet.
 priv fn ensure_excluded(paths: RunPaths, location: RunLocation) needs { Programs } fails { clikit.Fault } {
     if !location.is_default || is_ignored_there(paths.main_checkout, "$DEFAULT_RUN_WORKTREES/")? { return }
     let exclude = join_path(paths.common, EXCLUDE_FILE)
@@ -82,8 +82,7 @@ priv fn lies_within(parent: str, path: str) -> bool {
     path == parent || path.starts_with("$parent$SEPARATOR")
 }
 
-/// `realPathOf`: `path` without links as far as something stands there. A link that leads nowhere counts
-/// as a name.
+/// `path` without links as far as something stands there. A link that leads nowhere counts as a name.
 priv fn real_path_of(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let absolute = resolve_path(SEPARATOR, path)
     if exists_at(absolute) { return real_path(absolute)? }
@@ -91,8 +90,8 @@ priv fn real_path_of(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault
     if parent == absolute { absolute } else { join_path(real_path_of(parent)?, base_name(absolute, "")) }
 }
 
-/// `linkedPathOf`: the same, but a link that leads nowhere is followed to the place it names, from the
-/// directory that the path says it is in.
+/// The same, but a link that leads nowhere is followed to the place it names, from the directory that
+/// the path says it is in.
 priv fn linked_path_of(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     linked_path_within(resolve_path(SEPARATOR, path), LINK_LIMIT)?
 }
@@ -104,7 +103,6 @@ priv fn linked_path_within(path: str, links: u64) -> str needs { std.sys.Fs } fa
     if parent == path { path.clone() } else { join_path(linked_path_within(parent, links)?, base_name(path, "")) }
 }
 
-/// `createLocation`.
 priv fn create_location(location: str) needs { std.sys.Fs } fails { clikit.Fault } {
     make_dirs(location, DIRECTORY_MODE) catch {
         cause => {

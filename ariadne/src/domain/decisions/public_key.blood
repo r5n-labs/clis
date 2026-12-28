@@ -7,14 +7,14 @@ priv const PLAIN_KEY_PREFIXES: [str; 2] = ["ssh-", "ecdsa-sha2-"]
 priv const FINGERPRINT_PREFIX: str = "SHA256:"
 priv const MAX_BASE64_PADDING: u64 = 2
 
-/// The type of a public SSH key and the key in base64, `PublicKey` of public-key.ts.
+/// The type of a public SSH key and the key in base64.
 @derive(std.Eq, std.Show)
 priv struct SignerKey {
     key_type: str
     key: str
 }
 
-/// `parsePublicKey`: the key at the start of `text`, or none. What follows it is a comment.
+/// The key at the start of `text`, or none. What follows it is a comment.
 priv fn signer_key(text: str) -> Option<SignerKey> {
     let end = signer_blank_from(text, 0)
     let start = signer_after_blanks(text, end)
@@ -24,7 +24,7 @@ priv fn signer_key(text: str) -> Option<SignerKey> {
     .Some(SignerKey { key_type: key_type.clone(), key: key.clone() })
 }
 
-/// `keyFingerprint`: the fingerprint of a public key as `ssh-keygen -l` shows it.
+/// The fingerprint of a public key as `ssh-keygen -l` shows it.
 priv fn signer_fingerprint(public_key: str) -> str {
     let key: str = if signer_key(public_key) is .Some(own) { own.key.clone() } else { "" }
     "$FINGERPRINT_PREFIX${std.enc.base64_str(std.crypto.sha256(signer_base64_bytes(key)), .StandardNoPad)}"

@@ -34,20 +34,19 @@ pub enum GroupState {
     Empty,
 }
 
-/// `startToken`: when the process `pid` started, in the words of the system and the time zone of ari, or
-/// `.None` for a process that is gone.
+/// When the process `pid` started, in the words of the system and the time zone of ari, or `.None` for a
+/// process that is gone.
 priv fn start_token(pid: i64) -> Option<str> needs { Programs } fails { clikit.Fault } {
     if proc_start_token(pid) is .Some(token) { return .Some(token.clone()) }
     ps_start_token(pid, [("LC_ALL", .Some("C"))])?
 }
 
-/// `stableStartToken`: `start_token` in universal time, so that every ari gives the same one.
+/// `start_token` in universal time, so that every ari gives the same one.
 priv fn stable_start_token(pid: i64) -> Option<str> needs { Programs } fails { clikit.Fault } {
     if proc_start_token(pid) is .Some(token) { return .Some(token.clone()) }
     ps_start_token(pid, [("LC_ALL", .Some("C")), ("TZ", .Some("UTC"))])?
 }
 
-/// `currentProcess`.
 priv fn current_process() -> ProcessIdentity needs { Programs } fails { clikit.Fault } {
     let pid = std.sys.Process.pid().to_i64()
     ProcessIdentity { pid, start: start_token(pid)? }
@@ -63,13 +62,12 @@ priv fn parent_pid() -> Option<i64> needs { Programs } fails { clikit.Fault } {
     parent
 }
 
-/// `ownerAlive`: whether `owner` still runs.
+/// Whether `owner` still runs.
 priv fn owner_alive(owner: ProcessIdentity) -> bool needs { Programs } fails { clikit.Fault } {
     if !process_alive(owner.pid) { return false }
     owner.start.is_none() || start_token(owner.pid)? == owner.start
 }
 
-/// `groupState`.
 priv fn group_state(group: GroupIdentity) -> GroupState needs { Programs } fails { clikit.Fault } {
     if !process_alive(group.pid) { return if group_alive(group.pgid) { .Members } else { .Empty } }
     let token = start_token(group.pid)?
@@ -77,8 +75,8 @@ priv fn group_state(group: GroupIdentity) -> GroupState needs { Programs } fails
     if token == group.start { .Ours } else { .Reused }
 }
 
-/// `stopProvenGroup`: ends `group` when its first process is the recorded one: it is told to end and has
-/// five seconds for it, then it is killed. `false` when nothing was done.
+/// Ends `group` when its first process is the recorded one: it is told to end and has five seconds for
+/// it, then it is killed. `false` when nothing was done.
 priv fn stop_proven_group(group: GroupIdentity) -> bool needs { Programs } fails { clikit.Fault } {
     if group.start.is_none() || !is_group(group.pgid) || group_state(group)? != .Ours { return false }
     signal_group(group.pgid, std.os.SIGTERM)?

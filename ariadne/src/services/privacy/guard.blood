@@ -28,7 +28,7 @@ priv struct AriFileProblems {
     problems: Vec<str> = []
 }
 
-/// `entryTexts`: the text and the globs of a knowledge entry as texts that would be committed.
+/// The text and the globs of a knowledge entry as texts that would be committed.
 priv fn entry_texts(text: str, scope: [str], place: str, scope_place: str) -> Vec<Committable> {
     let out: Vec<Committable> = [Committable { text: text.clone(), place: place.clone() }]
     for glob in scope { out.push(Committable { text: glob.clone(), place: scope_place.clone() }) }
@@ -44,7 +44,7 @@ priv fn at_place<T>(place: str, move result: Result<T, clikit.Fault>) -> T fails
     }
 }
 
-/// `privateDataProblems`: a problem for each of `texts` that holds secrets or private data.
+/// A problem for each of `texts` that holds secrets or private data.
 priv fn private_data_problems(p: PrivacyPatterns, texts: [Committable]) -> Vec<str> fails { clikit.Fault } {
     let out: Vec<str> = []
     for given in texts {
@@ -55,8 +55,8 @@ priv fn private_data_problems(p: PrivacyPatterns, texts: [Committable]) -> Vec<s
     unique_texts(out)
 }
 
-/// `flaggedLines`: a problem for each line of the file `path` that holds secrets or private data and that
-/// its earlier text `before` did not have.
+/// A problem for each line of the file `path` that holds secrets or private data and that its earlier
+/// text `before` did not have.
 priv fn flagged_lines(p: PrivacyPatterns, path: str, text: str, before: Option<str>) -> Vec<str> fails { clikit.Fault } {
     let held: Set<str> = Set.new()
     if before is .Some(earlier) { for line in earlier.split("\n") { held.insert(line.clone()) } }
@@ -74,8 +74,8 @@ priv fn flagged_lines(p: PrivacyPatterns, path: str, text: str, before: Option<s
     out
 }
 
-/// `committableMessages`: what keeps `texts` out of a commit. A text that repeats a local entry is not
-/// searched for private data as well.
+/// What keeps `texts` out of a commit. A text that repeats a local entry is not searched for private
+/// data as well.
 priv fn committable_messages(texts: [Committable], tier: LocalTier) -> Vec<str> fails { clikit.Fault } {
     let out: Vec<str> = []
     for given in texts {
@@ -86,14 +86,14 @@ priv fn committable_messages(texts: [Committable], tier: LocalTier) -> Vec<str> 
     unique_texts(out)
 }
 
-/// `committableFileMessages`: the same for the file `path` with the text `text`.
+/// The same for the file `path` with the text `text`.
 priv fn committable_file_messages(path: str, text: str, tier: LocalTier) -> Vec<str> fails { clikit.Fault } {
     let copies = file_copy_messages(path, text, tier)
     if copies.is_empty() { flagged_lines(tier.patterns, path, text, .None)? } else { copies }
 }
 
-/// `requireCommittable`: refuses `texts` when one of them repeats a local entry or holds secrets or
-/// private data. `revision` is as for `read_local_tier`.
+/// Refuses `texts` when one of them repeats a local entry or holds secrets or private data.
+/// `revision` is as for `read_local_tier`.
 priv fn require_committable(root: str, texts: [Committable], revision: Option<str>) needs { Guard } fails { clikit.Fault } {
     refuse_uncommittable(texts, read_local_tier(root, revision)?)?
 }
@@ -105,8 +105,8 @@ priv fn refuse_uncommittable(texts: [Committable], tier: LocalTier) fails { clik
     if !problems.is_empty() { fail clikit.fault(PRIVATE_DATA_REFUSED, problems[0], PRIVATE_HINT) }
 }
 
-/// `withCommittable`: the guard of a write of `texts`. It reads the commit now, before the caller takes
-/// the locks of its own that `with_guard` then runs in.
+/// The guard of a write of `texts`. It reads the commit now, before the caller takes the locks of its own
+/// that `with_guard` then runs in.
 priv fn entry_guard(root: str, texts: [Committable], revision: Option<str>) -> EntryGuard needs { Programs } fails { clikit.Fault } {
     let local = local_directory(root)?
     EntryGuard { local, committed: committed_texts(root, exempt_at(root, revision)?)?, texts: texts.to_vec() }
@@ -118,13 +118,13 @@ priv fn with_guard<T>(guard: EntryGuard, write: () -> T fails E) -> T needs { Gu
     with_checked_lock(locked_place(guard.local, LOCAL_LOCK_FILE)?, LOCAL_LOCK_SUBJECT, { => refuse_uncommittable(guard.texts, held_local_tier(guard.local, guard.committed, false)?)? }, write)?
 }
 
-/// `committedRedaction`: takes out of a text what may not get into a record.
+/// Takes out of a text what may not get into a record.
 priv fn committed_redaction(root: str, revision: Option<str>) -> CommittedRedaction needs { Guard } fails { clikit.Fault } {
     let tier = read_local_tier(root, revision)?
     CommittedRedaction { patterns: tier.patterns, index: if tier.sources.is_empty() { .None } else { .Some(tier.index) } }
 }
 
-/// `withheldText`: `text` as a record may hold it.
+/// `text` as a record may hold it.
 priv fn withheld_text(text: str, tier: LocalTier) -> Withheld fails { clikit.Fault } {
     let found = find_local(text, tier.index, .None)
     let withheld: Vec<str> = []
@@ -134,9 +134,8 @@ priv fn withheld_text(text: str, tier: LocalTier) -> Withheld fails { clikit.Fau
     Withheld { text: redact_private(tier.patterns, shown)?, withheld: unique_texts(withheld) }
 }
 
-/// `changedAriFileProblems`: what the files `changed` hold that they did not hold in the commit `base`.
-/// Only the files that ari and its agents write are searched. Of those in `except` only a symbolic link
-/// is.
+/// What the files `changed` hold that they did not hold in the commit `base`. Only the files that ari
+/// and its agents write are searched. Of those in `except` only a symbolic link is.
 priv fn changed_ari_file_problems(root: str, base: str, changed: [str], except: [str]) -> AriFileProblems needs { Guard } fails { clikit.Fault } {
     let out = AriFileProblems {}
     let wanted = globs_of(CHECKED_ARI)
@@ -167,7 +166,7 @@ priv fn changed_ari_file_problems(root: str, base: str, changed: [str], except: 
     out
 }
 
-/// `addedCopyMessages`: what `text`, the file `path`, repeats that its earlier text `before` did not.
+/// What `text`, the file `path`, repeats that its earlier text `before` did not.
 priv fn added_copy_messages(path: str, text: str, before: Option<str>, tier: LocalTier) -> Vec<str> {
     let own = position_of(tier.committed.paths, path)
     let found = find_local(text, tier.index, own)
@@ -180,8 +179,8 @@ priv fn position_of(texts: [str], wanted: str) -> Option<u64> {
     .None
 }
 
-/// `committedText`: what git would commit for `path`: the target of a symbolic link or the text of a
-/// file. With `link_only` a file is not looked at.
+/// What git would commit for `path`: the target of a symbolic link or the text of a file. With
+/// `link_only` a file is not looked at.
 priv fn text_to_commit(root: str, path: str, link_only: bool) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let full = join_path(root, path)
     let .Some(here) = entry_at(full)? else {

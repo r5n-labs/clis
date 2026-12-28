@@ -2,8 +2,8 @@ namespace argus
 
 priv const GODOT_PROJECT_FILE: str = "project.godot"
 
-/// What a Godot project says about its scripts beside their sources, `ScriptRuntime` in
-/// gdscript/runtime.ts. `frameworks/godot` reads it from the scenes and from `project.godot`.
+/// What a Godot project says about its scripts beside their sources. `frameworks/godot` reads it from
+/// the scenes and from `project.godot`.
 ///
 /// `singletons` holds the `res://` path of each autoload by its name, `attached` the script on the
 /// root of a scene or resource by the path of that, `scenes` the places of the scenes whose root has

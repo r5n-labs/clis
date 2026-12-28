@@ -181,12 +181,12 @@ test "summary: the release PR body and commit message match the TypeScript text 
             source_base: "main",
             source_commit: "fedcba9876543210fedcba9876543210fedcba98",
         }
-        provide { Child.Fixed(bun_env(t.path())) } {
+        provide { Child.Fixed(home_env(t.path())) } {
             let r = recording("release-pr-texts")?
             let body = release_pr_body(packages, stones, context)
             let message = release_commit_message(packages, stones, context)
-            assert body == answer(mut r, "the body of the release pull request", t.path(), "summary-body", [pr_fixture_json()])?
-            assert message == answer(mut r, "the message of the release commit", t.path(), "summary-message", [pr_fixture_json()])?
+            assert body == next_entry(mut r, "the body of the release pull request")?
+            assert message == next_entry(mut r, "the message of the release commit")?
             close_recording(r)?
             assert body.contains("| `@app/tools` (private) | 0.1.0 → 0.1.1 | dependency | updated @app/cli |")
             assert body.contains("| `@app/docs` | 0.0.1 → 0.0.2 | none |")

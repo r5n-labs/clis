@@ -20,8 +20,8 @@ priv struct References {
     fork: Option<AriConfig>
 }
 
-/// `referenceGates`: the gates at the base, the authority, the start and the finish of `task`, and at the
-/// head; in local mode also those of the working tree.
+/// The gates at the base, the authority, the start and the finish of `task`, and at the head; in local
+/// mode also those of the working tree.
 priv fn reference_gates(mut context: VerifyContext, history: TaskHistory, task: Task) -> References needs { Reading } fails { clikit.Fault } {
     let name = task.contract.pack.clone()
     let authority = commit_in(history.authority)
@@ -45,8 +45,8 @@ priv fn reference_gates(mut context: VerifyContext, history: TaskHistory, task: 
     References { pack: name, pairs, exact, fallback, fork }
 }
 
-/// `gatesOf`: the gates at `commit`, read once in a run; `.None` when the commit is not here or its files
-/// cannot be read.
+/// The gates at `commit`, read once in a run; `.None` when the commit is not here or its files cannot be
+/// read.
 priv fn gates_of(mut context: VerifyContext, commit: str, name: str) -> Option<StoredGates> needs { Reading } fails { clikit.Fault } {
     let key = "$commit $name"
     if context.gates.get_view_str(key) is .Some(known) { return known.to_owned() }
@@ -62,18 +62,16 @@ priv fn gates_of_each(mut context: VerifyContext, commits: [Option<str>], name: 
     out
 }
 
-/// `artifactsAt`: the designs that the pack `pack` at `commit` asks the task `id` for.
+/// The designs that the pack `pack` at `commit` asks the task `id` for.
 priv fn artifacts_at(mut context: VerifyContext, commit: str, pack: str, id: str) -> Vec<str> needs { Reading } fails { clikit.Fault } {
     let .Some(gates) = gates_of(mut context, commit, pack)? else { return [] }
     design_artifacts(pack_named(gates.packs, pack), id)
 }
 
-/// `chosenPair`.
 priv fn chosen_pair(references: References) -> Option<ReferencePair> {
     if references.exact.is_some() { references.exact.clone() } else { references.fallback.clone() }
 }
 
-/// `stageOf`.
 priv fn pair_stage(pair: ReferencePair, name: str) -> Option<Stage> {
     for stage in pair.pack.stages { if stage.name == name { return .Some(stage.clone()) } }
     .None

@@ -16,8 +16,8 @@ priv struct PermissionReport {
     path: str
 }
 
-/// `allowAgents`: `ari install --presence` with the options that `given` names. A person confirms it twice: with a key
-/// press after they have read what it means, and with the method that confirms every decision from then on.
+/// `ari install --presence` with the options that `given` names. A person confirms it twice: with a key press after
+/// they have read what it means, and with the method that confirms every decision from then on.
 priv fn allow_agents(given: [str], colours: bool) -> clikit.Outcome needs { PresencePrompt, UserPlaces } fails { clikit.Fault } {
     require_presence_alone(PERMISSION_COMMAND, given)?
     require_outside_run(PERMISSION_COMMAND, .None)?
@@ -45,8 +45,8 @@ priv fn allow_agents(given: [str], colours: bool) -> clikit.Outcome needs { Pres
     permission_outcome(.Some(permission), true, colours)?
 }
 
-/// `disallowAgents`: `ari uninstall --presence` with the options that `given` names. It asks nothing, because it only
-/// takes something away from agents.
+/// `ari uninstall --presence` with the options that `given` names. It asks nothing, because it only takes something
+/// away from agents.
 priv fn disallow_agents(given: [str], colours: bool) -> clikit.Outcome needs { PresencePrompt, UserPlaces } fails { clikit.Fault } {
     require_presence_alone(PERMISSION_UNDO, given)?
     require_outside_run(PERMISSION_UNDO, .None)?
@@ -70,12 +70,12 @@ priv fn confirmed_permission(choice: PresenceChoice, colours: bool) -> AgentPerm
     write_agent_permission(method, public_key)?
 }
 
-/// `requireAlone`: an option that was given counts also when it is `false`.
+/// An option that was given counts also when it is `false`.
 priv fn require_presence_alone(command: str, given: [str]) fails { clikit.Fault } {
     if given.any({ name => name != PRESENCE_OPTION }) { fail clikit.usage_error("--presence takes no other option", "Run '$command' on its own") }
 }
 
-/// `requirePerson`: an agent must not decide what agents may do.
+/// An agent must not decide what agents may do.
 priv fn require_person(command: str, kept: str) needs { std.sys.Env } fails { clikit.Fault } {
     let .Some(variable) = agent_variable() else { return }
     fail clikit.fault(
@@ -85,8 +85,8 @@ priv fn require_person(command: str, kept: str) needs { std.sys.Env } fails { cl
     )
 }
 
-/// `requireOwnHome`: the permission counts only in the home of the account. With `known_only` a system that does not
-/// know that home is refused too.
+/// The permission counts only in the home of the account. With `known_only` a system that does not know that home is
+/// refused too.
 priv fn require_account_home(known_only: bool) needs { UserPlaces, Presence } fails { clikit.Fault } {
     let cause = match account_home_match()? {
         .Same => return,
@@ -103,7 +103,7 @@ priv fn require_account_home(known_only: bool) needs { UserPlaces, Presence } fa
     )
 }
 
-/// `setupScreen`: what the permission means, for the method `choice`.
+/// What the permission means, for the method `choice`.
 priv fn permission_screen(choice: PresenceChoice) -> DecisionScreen {
     let only = "only ${method_words(method_of(choice))}"
     let confirm = if choice is .Key { setup, .. } { "$only, ${setup.key_type} ${setup.fingerprint}" } else { only }
@@ -119,7 +119,6 @@ priv fn permission_outcome(move permission: Option<AgentPermission>, changed: bo
     clikit.Outcome { doc: permission_document(report), text: render_permission(report, colours) }
 }
 
-/// `renderPermission`.
 priv fn render_permission(report: PermissionReport, colours: bool) -> str {
     let .Some(permission) = report.permission else {
         if report.changed { return recorded_text("Agents may no longer start 'ari approve'", [], colours) }

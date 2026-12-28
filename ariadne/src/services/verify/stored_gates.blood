@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `Gates` of finished-gates.ts: what decided about a stage at one time.
+/// What decided about a stage at one time.
 priv struct StoredGates {
     packs: Vec<Pack>
     config: AriConfig
@@ -12,19 +12,18 @@ priv struct GateReference {
     exact: bool
 }
 
-/// `currentGates`.
 priv fn current_gates(packs: [Pack], task: Task) -> GateReference {
     GateReference { pack: pack_named(packs, task.contract.pack), exact: true }
 }
 
-/// `matchesFrozenGates`: whether the record of `task` froze the gates of `packs` and `config`.
+/// Whether the record of `task` froze the gates of `packs` and `config`.
 priv fn matches_frozen_gates(packs: [Pack], config: AriConfig, task: Task) -> bool {
     let (.Some(frozen), .Some(pack)) = (task.record.gates_hash.clone(), pack_named(packs, task.contract.pack)) else { return false }
     gates_hash(pack, config) == frozen
 }
 
-/// `finishedGates`: the gates that the record of `task` froze, first among those of `today`, then among
-/// `stored`, the ones of the commits that a caller names. Without them it is the first of `stored`.
+/// The gates that the record of `task` froze, first among those of `today`, then among `stored`, the
+/// ones of the commits that a caller names. Without them it is the first of `stored`.
 priv fn finished_gates(task: Task, today: Option<StoredGates>, stored: [StoredGates]) -> GateReference {
     if today is .Some(now) && matches_frozen_gates(now.packs, now.config, task) { return current_gates(now.packs, task) }
     for gates in stored { if matches_frozen_gates(gates.packs, gates.config, task) { return current_gates(gates.packs, task) } }
@@ -32,8 +31,8 @@ priv fn finished_gates(task: Task, today: Option<StoredGates>, stored: [StoredGa
     GateReference { pack: if today is .Some(now) { pack_named(now.packs, task.contract.pack) } else { .None }, exact: false }
 }
 
-/// `gatesAt`: the configuration and the pack `name` as `commit` holds them, beside the built-in packs.
-/// `.None` when one of the two cannot be read.
+/// The configuration and the pack `name` as `commit` holds them, beside the built-in packs. `.None`
+/// when one of the two cannot be read.
 priv fn gates_at(root: str, commit: str, name: str) -> Option<StoredGates> needs { Reading } fails { clikit.Fault } {
     let file = pack_file(name)
     let pack_text = known_file_at(root, commit, file)?
@@ -52,7 +51,6 @@ priv fn gates_at(root: str, commit: str, name: str) -> Option<StoredGates> needs
     .Some(StoredGates { packs: available_packs(project), config })
 }
 
-/// `packNamed`.
 priv fn pack_named(packs: [Pack], name: str) -> Option<Pack> {
     for pack in packs { if pack.name == name { return .Some(pack.clone()) } }
     .None

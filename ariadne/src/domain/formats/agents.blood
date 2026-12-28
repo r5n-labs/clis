@@ -92,7 +92,7 @@ priv fn read_routing(v: Option<view std.json.Value>) -> Routing fails { Validati
     Routing { default, review, stages: map_of(move stages) }
 }
 
-/// `readAgentRef`: an agent as `name`, `name:model` or an object, and none for `null`.
+/// An agent as `name`, `name:model` or an object, and none for `null`.
 priv fn read_agent_ref(v: Option<view std.json.Value>, path: str) -> Option<AgentRef> fails { ValidationError } {
     if v is .Some(value) {
         if value.is_null() { return .None }
@@ -116,8 +116,7 @@ priv fn read_stage_ref(v: Option<view std.json.Value>, path: str) -> AgentRef fa
     found
 }
 
-/// `checkAgentReferences`: refuses an agent that `config` names without defining it, or for a role that
-/// it does not have.
+/// Refuses an agent that `config` names without defining it, or for a role that it does not have.
 priv fn check_agent_references(config: AriConfig) -> () fails { ValidationError } {
     if config.routing.default is .Some(r) { check_agent_reference(config, "routing.default", r.agent, .Task)? }
     for i in 0..config.routing.stages.len() {

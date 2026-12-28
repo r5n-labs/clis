@@ -1,6 +1,6 @@
-# Atlas (Blood) - Agent Guidelines
+# Atlas - Agent Guidelines
 
-Atlas written in Blood: one package, namespace `atlas`, built to one native executable. The root [AGENTS.md](../AGENTS.md) still applies; this guide covers what differs from the TypeScript packages. User-facing behaviour belongs in [README.md](README.md).
+Atlas is one Blood package, namespace `atlas`, built to one native executable. The root [AGENTS.md](../AGENTS.md) still applies; this guide covers what is particular to atlas. User-facing behaviour belongs in [docs/reference.md](docs/reference.md), and in [README.md](README.md) what a new user needs. [docs/changes-from-ts.md](docs/changes-from-ts.md) lists what is different since 0.8, the last TypeScript line.
 
 ## Toolchain
 
@@ -14,11 +14,11 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 | Syntax and std reference | `blood guide`, `blood guide std`, `blood guide list` |
 
 - Atlas is a member of the repository's Blood workspace, beside the shared `clikit` library ([docs/blood-layout.md](../docs/blood-layout.md)). Blood finds the root `workspace.blood` from any member directory, so `blood check` and `blood lint` here cover every member. Run `blood pkg fetch` once per checkout: atlas has no packages of its own, but every build reads the workspace's `package.lock`.
-- The root `workspace.blood` pins `toolchain: "0.0.25"`; Blood refuses the field in a member's `package.blood`. Install exactly that release, and move the pin, this guide and the archive digests in `tools/github/blood/install.sh` together: CI's `Blood` job (macOS arm64, Linux x64, Linux arm64) and `Ariadne Verify` install Blood through that action.
+- The root `workspace.blood` pins `toolchain: "0.0.25"`; Blood refuses the field in a member's `package.blood`. Install exactly that release with `sh tools/github/blood/install.sh` at the repository root, and move the pin, this guide and the archive digests in that script together: CI and the release workflow install Blood with it.
 - `ffi: Ffi {}` wires std's own extern services (`std.sys.FsSys` and friends). Atlas declares no C symbols of its own.
 - `scripts/test.sh` builds `.build/atlas` and runs `blood test` with `ATLAS_BIN` naming it, passing its arguments on; set `BLOOD` to use another compiler path. Command tests spawn that binary, so always run tests through the script. It names `atlas`, because a bare `blood test` covers the whole workspace; clikit's own tests run with `sh ../clikit/scripts/test.sh`.
 - The compiler cache is in `~/.cache/blood` (`BLOOD_CACHE_DIR` moves it); `.blood/`, where releases before 0.0.23 kept it, and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.
-- `tsconfig` and `bun check` do not read this directory; Biome reads only the package.json files under `npm/`. The ari checks for atlas tasks run `blood check`, `blood lint` and the script.
+- The ari checks for atlas tasks run `blood check`, `blood lint` and the script.
 
 ## Layout
 
@@ -38,7 +38,8 @@ Atlas written in Blood: one package, namespace `atlas`, built to one native exec
 | `src/services/private_file.blood` | the 0600 temporary-file-then-link writer used by `init` and `export` |
 | `src/platform/groups.blood` | the `atlas.Groups` service, which signals process groups |
 | `src/**/*_tests.blood` | tests, beside what they test; `src/testing/harness_tests.blood` holds atlas's shared helpers and `src/testing/signal_harness_tests.blood` the signal ones |
-| `npm/`, `scripts/`, `docs/release.md` | npm packages and launcher, build, test and pack scripts, how a release works |
+| `npm/`, `scripts/`, `release.conf` | npm packages and launcher, build, test and pack scripts and their settings |
+| `docs/` | the reference, the changes since 0.8, and [how a release works](docs/release.md) |
 
 The pieces that every Blood CLI shares come from `clikit`: `Fault` and `Outcome` and how both are printed in text and JSON mode, the `Sys` service (working directory, euid, file owner, `fchmod`), the scan for `--json` and retired paths, usage error messages, the option tables (`Info`, `CommandDoc`, `OptionDoc`), the help and version documents, and the generic test helpers (`env_with`, `captured`, `spawn`, `doc_of`). Use them qualified, as in `clikit.fault(...)`, and never copy one into atlas.
 
@@ -57,7 +58,7 @@ Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `F
 `npm/` holds the four npm packages: `npm/atlas` (`@r5n/atlas`, whose `bin/atlas` is a POSIX `sh` launcher that `exec`s the platform binary) and `npm/atlas-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. They are the members of the `atlas` release unit in `.sisyphus/config.json`, and [docs/release.md](docs/release.md) covers how it is built and published.
 
 - Never edit a version by hand. `sis roll` writes it into the four manifests, the launcher's `optionalDependencies`, and every file in the unit's `versionFiles`: `version` in `package.blood` and `VERSION` in `src/cli/spec.blood`, which `atlas --version` prints. It refuses a unit whose files disagree.
-- When one of those files moves, or another file starts to record the version, update `versionFiles` in the same change; `tools/scripts/repository-units.test.ts` fails until you do.
+- When one of those files moves, or another file starts to record the version, update `versionFiles` in the same change; `sh tools/scripts/test.sh packaging` fails until you do.
 - `CHANGELOG.md` here is sisyphus's changelog for `@r5n/atlas`; the entries up to the 0.8 line describe the TypeScript package that this one replaced.
 - Every commit that touches a file in this directory releases the unit, with the bump that the commit's type gives.
 
@@ -87,6 +88,6 @@ Nothing here publishes. Keep the launcher POSIX `sh`, and never put a process be
 ## Blood notes
 
 - Slices of a `str` are views: `.clone()` one that is kept, returned or stored. A `str` literal constant passed to a parameter that keeps it needs `.clone()` too.
-- `str.trim()` trims ASCII only. Use `js_trim` wherever 0.8 used JavaScript's `trim()`.
+- `str.trim()` trims ASCII only. Trim configs, dotenv files, secret files and option values with `js_trim`, which also takes Unicode spaces and the byte order mark, as Atlas always has.
 - Closures cannot be stored in locals; `catch` arms destructure the error rather than binding it.
 - `std.sys.Stat` has no owner, so `clikit.Sys.Live` uses `std.sys.FsSys.lstat` with a `CStat`.

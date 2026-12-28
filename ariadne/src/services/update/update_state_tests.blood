@@ -1,9 +1,7 @@
 namespace ariadne
 
 priv const RECORDED_CACHES: u64 = 200
-priv const LIVE_CACHES: u64 = 3_000
 priv const RECORDED_ANSWERS: u64 = 200
-priv const LIVE_ANSWERS: u64 = 5_000
 /// The moment of every story about the cache, which counts until the next millisecond, and times as a cache may hold them.
 priv const STORY_MOMENT: str = "2027-01-15T12:00:00.000Z"
 priv const STORY_TIMES: [str; 14] = [
@@ -162,8 +160,7 @@ test "update: the cache, the switches and the notice are those of TypeScript" {
         let now = std.time.parse_rfc3339(STORY_MOMENT)?
         let late = std.time.Timestamp { ns: now.ns + NS_PER_MS.to_i64() - 1 }
         let r = recording("update-caches")?
-        for (title, stories) in [("chosen", chosen_stories()), ("thrown", thrown_stories(181, RECORDED_CACHES)?), (LIVE_TITLE.clone(), thrown_stories(182, live_rounds(LIVE_CACHES))?)] {
-            if title == LIVE_TITLE && !is_live(r) { continue }
+        for (title, stories) in [("chosen", chosen_stories()), ("thrown", thrown_stories(181, RECORDED_CACHES)?)] {
             let asked: Vec<std.json.Value> = []
             let own: Vec<str> = []
             for story in stories {
@@ -223,7 +220,7 @@ test "update: an answer of the registry is read as in TypeScript" {
         let chosen: Vec<(u64, str)> = []
         for body in ANSWER_BODIES { chosen.push((200, body.clone())) }
         for status in ANSWER_STATUSES { chosen.push((status, ANSWER_BODIES[1].clone())) }
-        for (title, count) in [("chosen", 0u64), ("thrown", RECORDED_ANSWERS), (LIVE_TITLE.clone(), live_rounds(LIVE_ANSWERS))] {
+        for (title, count) in [("chosen", 0u64), ("thrown", RECORDED_ANSWERS)] {
             let cases = if count == 0 { chosen.clone() } else { [] }
             for _ in 0..count { cases.push((ANSWER_STATUSES[g.below(ANSWER_STATUSES.len)], thrown(mut g, ANSWER_PIECES, 9))) }
             let asked: Vec<std.json.Value> = []

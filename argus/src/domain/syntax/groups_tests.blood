@@ -20,16 +20,8 @@ priv fn sample_groups() -> Vec<(str, Vec<str>)> {
     ]
 }
 
-priv fn groups_json(groups: [(str, Vec<str>)]) -> str {
-    let items: Vec<str> = []
-    for g in groups { items.push("${js_string(g.0)}:${query_texts(g.1)}") }
-    "{${std.text.join(items, ",")}}"
-}
-
 test "syntax: one search gives the nodes of each group inside every node, as TypeScript finds them" {
     provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let dir = std.r#test.TempDir.with_prefix("argus-syntax")?
-        defer std.r#test.TempDir.close_quiet(move dir)
         let r = recording("syntax-groups")?
         let sample = ts("groups.ts", GROUPED)
         let groups = sample_groups()
@@ -46,8 +38,7 @@ test "syntax: one search gives the nodes of each group inside every node, as Typ
             }
             shown.push(std.text.join(parts, " "))
         }
-        let one = samples_json([sample])
-        assert_same("groups", answer(mut r, "groups", dir.path(), "syntax-groups", [one[1..one.len() - 1].clone(), groups_json(groups)])?, std.text.join(shown, "\n"))
+        assert_same("groups", answer(mut r, "groups")?, std.text.join(shown, "\n"))
         close_recording(r)?
         assert t.searches == 1
     }

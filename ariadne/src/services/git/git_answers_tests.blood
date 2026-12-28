@@ -1,13 +1,11 @@
 namespace ariadne
 
 /// A directory that the shell script `script` fills, and questions about it: a JSON list of names and
-/// arguments. What git itself says differs between its versions, so the questions of `live` are asked
-/// only while recording.
+/// arguments. What git itself says differs between its versions, so no question asks for that.
 priv struct GitScenario {
     name: str
     script: str
     questions: str
-    live: str = "[]"
 }
 
 /// What Blood gives for the question `name` with `args`, in the shape that the query `git-answers` shows.
@@ -105,16 +103,16 @@ priv fn map_json(m: Map<str, str>) -> std.json.Value {
 
 /// The lines of the query `git-answers` for `scenarios` under `dir`: each question, what Blood answers
 /// and the git commands it ran.
-priv fn git_answer_lines(dir: str, scenarios: [GitScenario], live: bool) -> Vec<str> needs { Programs, std.sys.Random } fails { std.json.Bad } {
-    answer_lines(dir, scenarios, live) { root, name, args => thrown_line(try git_answer(root, name, args)) }?
+priv fn git_answer_lines(dir: str, scenarios: [GitScenario]) -> Vec<str> needs { Programs, std.sys.Random } fails { std.json.Bad } {
+    answer_lines(dir, scenarios) { root, name, args => thrown_line(try git_answer(root, name, args)) }?
 }
 
 /// The same for another query, whose questions `ask` answers with a line.
-priv fn answer_lines(dir: str, scenarios: [GitScenario], live: bool, ask: (str, str, [std.json.Value]) -> str) -> Vec<str> needs { std.sys.Fs } fails { std.json.Bad } {
+priv fn answer_lines(dir: str, scenarios: [GitScenario], ask: (str, str, [std.json.Value]) -> str) -> Vec<str> needs { std.sys.Fs } fails { std.json.Bad } {
     let log = std.path.join(dir, "git.log")
     let lines: Vec<str> = []
     for s in scenarios {
-        for question in items_of(parse_js(if live { s.live } else { s.questions })?) {
+        for question in items_of(parse_js(s.questions)?) {
             let words = items_of(question)
             let name = words[0].as_str() ?? ""
             let args = words[1..].to_vec()
@@ -127,8 +125,8 @@ priv fn answer_lines(dir: str, scenarios: [GitScenario], live: bool, ask: (str, 
     lines
 }
 
-priv fn asked_git(scenarios: [GitScenario], live: bool) -> std.json.Value fails { std.json.Bad } {
+priv fn asked_git(scenarios: [GitScenario]) -> std.json.Value fails { std.json.Bad } {
     let out: Vec<std.json.Value> = []
-    for s in scenarios { out.push(js_object([("directory", clikit.str_json(s.name)), ("questions", parse_js(if live { s.live } else { s.questions })?)])) }
+    for s in scenarios { out.push(js_object([("directory", clikit.str_json(s.name)), ("questions", parse_js(s.questions)?)])) }
     js_list(out)
 }

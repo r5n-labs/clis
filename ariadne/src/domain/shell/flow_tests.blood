@@ -1,9 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_FLOWS: u64 = 500
-priv const LIVE_FLOWS: u64 = 40_000
-/// How many command lines one query answers: each answer holds every command with its place.
-priv const FLOWS_AT_ONCE: u64 = 20_000
 /// A directory that no machine has, where the command lines below start.
 priv const SHELL_START: str = "/ari-work/repo"
 priv const PART_PIECES: [str; 40] = [
@@ -116,20 +113,8 @@ test "shell: what a command writes reaches the same later commands as in TypeScr
         chosen.append_move(paired_flows(FLOW_WRITERS))
         chosen.append_move(thrown_flows(101, RECORDED_FLOWS))
         let expected = answer(mut r, "flows", t.path(), "shell-flows", [given_json(t.path(), asked_flows(chosen))?])?
-        let rounds = live_rounds(LIVE_FLOWS)
         provide { std.sys.Env.Fixed(env) } {
             assert_same_lines("flows", chosen, expected, shell_flow_lines(chosen)?)
-            if is_live(r) {
-                let asked = paired_flows(FLOW_COMMANDS)
-                asked.append_move(thrown_flows(102, rounds))
-                asked.append_move(thrown_shell_lines(103, rounds))
-                for batch in 0..asked.len() / FLOWS_AT_ONCE + 1 {
-                    let from = batch * FLOWS_AT_ONCE
-                    let more = asked[from..std.num.min(from + FLOWS_AT_ONCE, asked.len())].to_vec()
-                    if more.is_empty() { break }
-                    assert_same_lines("more", more, reference_text(r, t.path(), "shell-flows", [given_json(t.path(), asked_flows(more))?])?, shell_flow_lines(more)?)
-                }
-            }
         }
         close_recording(r)?
     }
@@ -178,10 +163,6 @@ test "shell: a text falls into the same parts as in TypeScript" {
         let r = recording("shell-parts")?
         let texts = thrown_texts(104, 700, PART_PIECES, 8)
         assert_same_digests(mut r, "parts", "shell-parts", t.path(), texts_json(texts), texts, shell_part_lines(texts))?
-        if is_live(r) {
-            let more = thrown_texts(105, live_rounds(LIVE_FLOWS), PART_PIECES, 12)
-            assert_same_lines("more", more, reference_text(r, t.path(), "shell-parts", [given_json(t.path(), texts_json(more))?])?, shell_part_lines(more))
-        }
         close_recording(r)?
     }
 }
@@ -225,10 +206,6 @@ test "shell: names and paths are read as in TypeScript" {
         let r = recording("shell-names")?
         let (texts, asked, own) = thrown_names(106, 800)
         assert_same_digests(mut r, "names", "shell-names", t.path(), list_json(move asked), texts, own)?
-        if is_live(r) {
-            let (more, wanted, given) = thrown_names(107, live_rounds(LIVE_FLOWS))
-            assert_same_lines("more", more, reference_text(r, t.path(), "shell-names", [given_json(t.path(), list_json(move wanted))?])?, given)
-        }
         close_recording(r)?
     }
 }
@@ -303,11 +280,6 @@ test "shell: programs, their options and the scripts of sed are told apart as in
         given.append_move(thrown_programs(108, 700))
         let (asked, shown) = asked_programs(given)
         assert_same_digests(mut r, "programs", "shell-programs", t.path(), asked, shown, program_lines(given))?
-        if is_live(r) {
-            let more = thrown_programs(109, live_rounds(LIVE_FLOWS))
-            let (wanted, names) = asked_programs(more)
-            assert_same_lines("more", names, reference_text(r, t.path(), "shell-programs", [given_json(t.path(), wanted)?])?, program_lines(more))
-        }
         close_recording(r)?
     }
 }

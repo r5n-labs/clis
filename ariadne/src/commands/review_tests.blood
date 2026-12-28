@@ -252,23 +252,19 @@ test "ari review: the program keeps its answer apart from what it tells, and a s
         std.sys.Fs.remove(std.path.join(dir, "bin/git"))?
         provide { std.sys.Env.Fixed(vars), JsonConsole } {
             require_own_home(dir)?
-            let roots: Vec<str> = []
-            for side in ["blood", "typescript"] {
-                let root = std.path.join(dir, "$side/work")
-                put("$dir/$side/.gitconfig", FIXTURE_CONFIG)?
-                build_fixture(root, TASK_FIXTURE)?
-                for line in task_lines(root, review_steps_of(REVIEW_PROGRAM_START)?)? { assert !line.starts_with("refused") }
-                roots.push(root)
-            }
-            let expected = answer(mut r, "scripts", dir, "review-program", [given_json(dir, texts_json(REVIEW_SCRIPTS))?, roots[1].clone()])?
+            let root = std.path.join(dir, "blood/work")
+            put("$dir/blood/.gitconfig", FIXTURE_CONFIG)?
+            build_fixture(root, TASK_FIXTURE)?
+            for line in task_lines(root, review_steps_of(REVIEW_PROGRAM_START)?)? { assert !line.starts_with("refused") }
+            let expected = answer(mut r, "scripts", dir, "review-program", [given_json(dir, texts_json(REVIEW_SCRIPTS))?, root.clone()])?
             assert !expected.contains("this does not happen") && !expected.contains("nobody has trusted")
             let own: Vec<str> = []
-            let vars: Vec<(str, Option<str>)> = [("HOME", .Some(dir_name(roots[0]))), ("ARI_UPDATE_CHECK", .Some("0"))]
+            let vars: Vec<(str, Option<str>)> = [("HOME", .Some(dir_name(root))), ("ARI_UPDATE_CHECK", .Some("0"))]
             for script in REVIEW_SCRIPTS {
-                let ran = run_program(Program { argv: ["sh", "-c", script.clone(), program.clone()], cwd: roots[0].clone(), vars: vars.clone() })?
+                let ran = run_program(Program { argv: ["sh", "-c", script.clone(), program.clone()], cwd: root.clone(), vars: vars.clone() })?
                 own.push("exit ${exit_number(ran.exit)}\n${decoded(ran.stdout.view_of()).replace(NO_HINT, "")}--- stderr\n${decoded(ran.stderr.view_of())}")
             }
-            assert_same("scripts", expected, timeless(std.text.join(own, "\n").replace(roots[0], "<root>").replace(dir_name(roots[0]), "<beside>").replace(dir, "<home>")))
+            assert_same("scripts", expected, timeless(std.text.join(own, "\n").replace(root, "<root>").replace(dir_name(root), "<beside>").replace(dir, "<home>")))
         }
         close_recording(r)?
     }

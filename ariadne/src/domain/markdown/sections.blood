@@ -45,12 +45,11 @@ priv const SECTION_LEVEL: u64 = 2
 priv const MAX_HEADING_LEVEL: u64 = 6
 priv const MAX_MARGIN: u64 = 3
 
-/// `headingKey` of markdown-sections.ts: a heading without its case and its spacing.
+/// A heading without its case and its spacing.
 priv fn heading_key(text: str) -> str {
     js_lower(js_trimmed(js_collapsed(text)))
 }
 
-/// `readSections` of markdown-sections.ts.
 priv fn read_sections(text: str) -> MarkdownSections {
     let (visible, unclosed_comment) = visible_lines(normalise_line_endings(text).split("\n"))
     let sections: Vec<MarkdownSection> = []

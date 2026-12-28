@@ -1,7 +1,7 @@
 namespace argus
 
 /// The methods that call or make what `target` declares, in the order of the project, without the
-/// target itself, `usages` in TypeScriptReferences.ts.
+/// target itself.
 priv fn typescript_usages(mut p: TsProject, modules: [TsModule], files: SourceFiles, target: SourceTarget) -> Vec<TargetPlace> {
     if p.callers.is_none() { p.callers = .Some(ts_callers(mut p, modules)) }
     let out: Vec<TargetPlace> = []
@@ -15,7 +15,7 @@ priv fn typescript_usages(mut p: TsProject, modules: [TsModule], files: SourceFi
     out
 }
 
-/// The methods that call each unit, by its record, `callerIndex` in TypeScriptReferences.ts.
+/// The methods that call each unit, by its record.
 priv fn ts_callers(mut p: TsProject, modules: [TsModule]) -> Map<u64, Vec<TargetPlace>> {
     let callers: Map<u64, Vec<TargetPlace>> = Map.new()
     for m in p.order.clone() {
@@ -43,7 +43,7 @@ priv fn ts_callers(mut p: TsProject, modules: [TsModule]) -> Map<u64, Vec<Target
 }
 
 /// What the module at `path` declares outside its functions: its classes without their bodies, its
-/// other declarations and its imports, `declarations` in TypeScriptReferences.ts.
+/// other declarations and its imports.
 priv fn typescript_declarations(p: TsProject, modules: [TsModule], path: str) -> Option<str> {
     let .Some(m) = p.paths.lookup(path) else { return .None }
     let parts: Vec<str> = []

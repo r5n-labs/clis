@@ -10,8 +10,7 @@ priv const TS_WINDOW_FACTOR: u64 = 4
 priv const TS_WIDEST_UNIT: u64 = 3
 priv const TS_UNSETTLED_END: u64 = 2
 
-/// The argument lists of the calls of a file, by their start and by their end, `elidedExcerpts` in
-/// expression-label.ts.
+/// The argument lists of the calls of a file, by their start and by their end.
 priv struct TsArguments {
     by_start: Vec<SyntaxNode>
     by_end: Vec<SyntaxNode>
@@ -36,10 +35,9 @@ priv fn ts_is_call(kind: str) -> bool {
     }
 }
 
-/// How a report names the expression `n`: its text when that is short and on one line, otherwise
-/// one line without the arguments of its calls and, where that is still long, without its middle.
-/// `expressionLabels` in expression-label.ts. A chain of calls asks this for every link, so it reads
-/// no more of the source than the label needs.
+/// How a report names the expression `n`: its text when that is short and on one line, otherwise one
+/// line without the arguments of its calls and, where that is still long, without its middle. A
+/// chain of calls asks this for every link, so it reads no more of the source than the label needs.
 priv fn ts_label(t: SyntaxTree, lists: TsArguments, n: SyntaxNode) -> str {
     let text = node_text(t, n)
     let is_short = text.len() <= TS_LABEL_UNITS * TS_WIDEST_UNIT && utf16_len(text) <= TS_LABEL_UNITS

@@ -4,8 +4,7 @@ namespace ariadne
 priv const REASON_MAX_UNITS: u64 = 200
 priv const REASON_ELLIPSIS: str = "…"
 
-/// `confirmPresence`: shows the person what they confirm, asks them in the way `choice`, and fails unless
-/// they confirm.
+/// Shows the person what they confirm, asks them in the way `choice`, and fails unless they confirm.
 priv fn confirm_presence(choice: PresenceChoice, request: PresenceRequest) -> PresenceMethod needs { PresencePrompt } fails { clikit.Fault } {
     match choice {
         .Key { setup, require_verified, .. } => {
@@ -29,7 +28,7 @@ priv fn show_screen(screen: str) needs { std.sys.Stdio } {
     std.sys.Stdio.write_err_bytes(std.bytes.of_str(screen)) ?? ()
 }
 
-/// `presenceReason`: `reason` on one line without characters that nobody sees, cut to what the dialog shows.
+/// `reason` on one line without characters that nobody sees, cut to what the dialog shows.
 priv fn presence_reason(reason: str) -> str {
     let parts: Vec<str> = []
     for part in reason.split("\n") {

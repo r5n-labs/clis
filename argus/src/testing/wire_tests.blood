@@ -152,8 +152,7 @@ priv fn single_batches(plan: ReviewPlan) -> Vec<RequestBatch> {
     out
 }
 
-/// The body of an answer that chooses `choice`, `a` or `b`, for each of `count` questions, as
-/// `response` in tests/helpers.ts does.
+/// The body of an answer that chooses `choice`, `a` or `b`, for each of `count` questions.
 priv fn chosen_body(count: u64, choice: str = "a") -> str {
     let first: f64 = if choice == "a" { 1.0 } else { 0.0 }
     let answers = std.json.object()

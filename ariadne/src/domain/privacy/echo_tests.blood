@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_ECHOES: u64 = 200
-priv const LIVE_ECHOES: u64 = 4_000
 
 @derive(std.Json)
 priv struct GivenSource {
@@ -9,8 +8,7 @@ priv struct GivenSource {
     text: str
 }
 
-/// What `scripts/reference-echo.ts` is asked: what `text` gives away of `entries`, and what of that
-/// the earlier text `before` did not.
+/// One question: what `text` gives away of `entries`, and what of that the earlier text `before` did not.
 @derive(std.Json)
 priv struct EchoCase {
     entries: Vec<GivenSource>
@@ -38,7 +36,7 @@ priv fn listed_or_dash(items: [str], joint: str) -> str {
     if items.is_empty() { "-" } else { std.text.join(items.to_vec(), joint) }
 }
 
-/// The findings as `shown` of `scripts/reference-echo.ts` writes them.
+/// The findings as the recordings write them.
 priv fn shown_findings(found: LocalFindings) -> str {
     let cited: Vec<str> = []
     for citation in found.cited { cited.push("${citation.id}@${shown_span(citation.span)}") }
@@ -77,11 +75,6 @@ test "echo: generated texts give away of generated entries what they do in TypeS
         let r = recording("echo-made")?
         let p = echo_patterns()
         assert_guard_answers("made", answer(mut r, "made", t.path(), "echo-made", ["1", "$RECORDED_ECHOES"])?) { text => echo_answer(p, std.json.decode<EchoCase>(text) ?? empty_case(), true) }
-        if is_live(r) {
-            let rounds = "${live_rounds(LIVE_ECHOES)}"
-            let more = reference_text(r, t.path(), "echo-made", [rounds.clone(), rounds.clone()])?
-            assert_guard_answers("more", more) { text => echo_answer(p, std.json.decode<EchoCase>(text) ?? empty_case(), true) }
-        }
         close_recording(r)?
     }
 }

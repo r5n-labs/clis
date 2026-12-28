@@ -37,14 +37,13 @@ priv struct DecisionReview {
     reported: Vec<u64> = []
 }
 
-/// `signingSource`: by the policy of the range, or by the head when there is no range.
+/// By the policy of the range, or by the head when there is no range.
 priv fn signing_source(root: str, window: VerifyWindow, source: PolicySource) -> SigningSource needs { Reading } fails { clikit.Fault } {
     if range_fork(window).is_none() { return SigningSource { label: HEAD_LABEL, required: false, signers: signers_at(root, window.head)?, timed: true } }
     let policy = range_policy(root, window.policy, source)?
     SigningSource { label: policy.label.clone(), required: policy.signing, signers: range_signers(root, window.policy)?, timed: false }
 }
 
-/// `decisionReview`.
 priv fn decision_review(source: SigningSource, history: TaskHistory, record: TaskRecord, current_stage: str) -> DecisionReview needs { Programs, std.sys.Random } fails { clikit.Fault } {
     let signed = record.signatures is .Some(entries) && !entries.is_empty()
     let out = DecisionReview { unsigned: !source.required && !signed, source: source.clone(), record: record.clone(), current_stage: current_stage.clone() }
@@ -56,7 +55,7 @@ priv fn decision_review(source: SigningSource, history: TaskHistory, record: Tas
     out
 }
 
-/// `approvalReason`: how the approval `approval` counts.
+/// How the approval `approval` counts.
 priv fn approval_reason(mut review: DecisionReview, approval: Approval) -> str {
     let prefix = "approved by ${approval.by} at ${approval.at}"
     if review.unsigned { return "$prefix; $APPROVAL_NOT_SIGNED" }
@@ -68,8 +67,8 @@ priv fn approval_reason(mut review: DecisionReview, approval: Approval) -> str {
     "$prefix; signed by ${entry.signer}, $NO_LONGER_LISTED"
 }
 
-/// `personGate`: notes a problem when the stage `stage`, which a person had to let pass at `at`, has no
-/// signed approval.
+/// Notes a problem when the stage `stage`, which a person had to let pass at `at`, has no signed
+/// approval.
 priv fn judge_person_gate(mut review: DecisionReview, stage: str, at: str) {
     if review.unsigned || !review.source.required { return }
     if review.baseline is .Some(before) && before.evidence.any({ entry => entry.stage == stage && entry.at == at }) { return }
@@ -122,8 +121,8 @@ priv fn reviewed_decisions(source: SigningSource, record: TaskRecord, baseline: 
     out
 }
 
-/// `isFresh`: whether the record at the fork lacks the decision `at`. It has `length` events and the
-/// approvals `held`.
+/// Whether the record at the fork lacks the decision `at`. It has `length` events and the approvals
+/// `held`.
 priv fn is_fresh_decision(at: DecisionAt, approval: Option<Approval>, length: u64, held: [str]) -> bool {
     if at.index >= length { return true }
     let .Some(own) = approval else { return false }
@@ -131,15 +130,14 @@ priv fn is_fresh_decision(at: DecisionAt, approval: Option<Approval>, length: u6
     !held.any({ known => known == line })
 }
 
-/// `verifierOf`.
 priv fn checked_signature(source: SigningSource, entry: SignatureEntry, timed: bool) -> SignatureCheck needs { Programs, std.sys.Random } fails { clikit.Fault } {
     if source.timed && !signer_lists_principal(source.signers.clone() ?? "", entry.signer) { return SignatureCheck { ok: false, reason: UNLISTED_SIGNER } }
     let at: Option<str> = if timed { .Some(entry.at.clone()) } else { .None }
     verify_signature(SignatureQuery { entry: entry.clone(), allowed_signers: source.signers.clone(), label: source.label.clone(), at })?
 }
 
-/// `requiredProblems`: the decisions of the range that nothing backs, and the approvals that a later change
-/// of the contract took back.
+/// The decisions of the range that nothing backs, and the approvals that a later change of the contract
+/// took back.
 priv fn required_problems(review: DecisionReview) -> Vec<str> {
     let out: Vec<str> = []
     if !review.source.required { return out }
@@ -154,8 +152,8 @@ priv fn required_problems(review: DecisionReview) -> Vec<str> {
     out
 }
 
-/// `timedProblems`: the signatures that do not hold. A decision without one, and a signer who is no longer
-/// listed, are no problem here.
+/// The signatures that do not hold. A decision without one, and a signer who is no longer listed, are no
+/// problem here.
 priv fn timed_problems(review: DecisionReview) -> Vec<str> {
     let out: Vec<str> = []
     for decision in review.decisions {
@@ -173,7 +171,6 @@ priv fn timed_problems(review: DecisionReview) -> Vec<str> {
     out
 }
 
-/// `problemText`.
 priv fn decision_problem_text(review: DecisionReview, at: DecisionAt, problem: DecisionProblem) -> str {
     let label = decision_label(review.record, at)
     let source = review.source
@@ -184,13 +181,12 @@ priv fn decision_problem_text(review: DecisionReview, at: DecisionAt, problem: D
     }
 }
 
-/// `labelOf`.
 priv fn decision_label(record: TaskRecord, at: DecisionAt) -> str {
     let stage = if at.kind is .Stage { " (stage ${at.event.stage.clone() ?? ""})" } else { "" }
     "the ${name_of(DECISION_KINDS, at.kind)} decision of \"${record.id}\" at ${at.event.at}$stage"
 }
 
-/// `withdrawingEvent`: the accepted change after the approval at `index`, unless the stage had passed by then.
+/// The accepted change after the approval at `index`, unless the stage had passed by then.
 priv fn withdrawing_event(history: [HistoryEvent], index: u64) -> Option<HistoryEvent> {
     let stage = history[index].stage.clone()
     for i in index + 1..history.len {
@@ -219,7 +215,7 @@ priv fn decided_approval(record: TaskRecord, at: DecisionAt) -> Option<Approval>
     .None
 }
 
-/// `stageAt`: the stage in which the event `index` happened.
+/// The stage in which the event `index` happened.
 priv fn decision_stage(review: DecisionReview, index: u64) -> str {
     let record = review.record
     if record.history[index].stage is .Some(stage) { return stage.clone() }
@@ -228,7 +224,6 @@ priv fn decision_stage(review: DecisionReview, index: u64) -> str {
     if passed < record.evidence.len() { record.evidence[passed].stage.clone() } else { review.current_stage.clone() }
 }
 
-/// `isUnlisted`.
 priv fn is_unlisted(problem: DecisionProblem) -> bool {
     problem is .Invalid { reason, .. } && reason == UNLISTED_SIGNER
 }

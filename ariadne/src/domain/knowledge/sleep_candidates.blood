@@ -30,8 +30,8 @@ priv struct SleepCandidates {
     decisions: Vec<(str, str)> = []
 }
 
-/// `candidatesOf`, for the active entries `active`, which are in the order of their ids. `least` is the
-/// similarity from which on two entries belong together, and `files` are those of the repository.
+/// The candidates among the active entries `active`, which are in the order of their ids. `least` is
+/// the similarity from which on two entries belong together, and `files` are those of the repository.
 priv fn candidates_of(active: [KnowledgeEntry], tasks: [Task], files: [str], least: f64) -> SleepCandidates {
     SleepCandidates { clusters: merge_clusters(active, least), notes: open_notes(tasks), decisions: decision_overlaps(active, files) }
 }

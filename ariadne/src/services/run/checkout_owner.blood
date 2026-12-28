@@ -26,8 +26,8 @@ priv struct OwnedCheckout {
     me: ProcessIdentity
 }
 
-/// `holdCheckout`: notes that this ari works in the checkout `root`. Fails while another one does. The second value
-/// tells whether an agent of a dead run was stopped, so that its turn has to be gone on with.
+/// Notes that this ari works in the checkout `root`. Fails while another one does. The second value tells whether
+/// an agent of a dead run was stopped, so that its turn has to be gone on with.
 priv fn hold_checkout(root: str) -> (OwnedCheckout, bool) needs { Store } fails { clikit.Fault } {
     let state = state_directory(root)?
     let owned = OwnedCheckout { path: join_path(state, OWNER_FILE), lock: join_path(state, OWNER_LOCK), me: current_process()? }
@@ -47,7 +47,7 @@ priv fn hold_checkout(root: str) -> (OwnedCheckout, bool) needs { Store } fails 
     (owned, stopped)
 }
 
-/// `ownerHooks`: notes the agents of a run in the file of the owner, as long as this ari is the owner.
+/// Notes the agents of a run in the file of the owner, as long as this ari is the owner.
 priv layer OwnerHooks(owned: OwnedCheckout): RunHooks needs { Store } {
     fn holds_agents() -> bool { true }
     fn on_spawn(group: GroupIdentity, _mark: TurnMark) fails { clikit.Fault } { record_owned_agent(owned, .Some(group.clone()))? }
@@ -55,7 +55,6 @@ priv layer OwnerHooks(owned: OwnedCheckout): RunHooks needs { Store } {
     fn on_settled(_settled: bool) fails { clikit.Fault } { record_owned_agent(owned, .None)? }
 }
 
-/// `recordAgent`.
 priv fn record_owned_agent(owned: OwnedCheckout, agent: Option<GroupIdentity>) needs { Store } fails { clikit.Fault } {
     with_lock(owned.lock, OWNER_SUBJECT) { =>
         if read_owner(owned.path)? is .Some(current) && current.process == owned.me {
@@ -85,7 +84,7 @@ priv fn owner_json(owner: RunOwner) -> std.json.Value {
     ])
 }
 
-/// `readOwner`: the owner that the file `path` names, none when there is no such file.
+/// The owner that the file `path` names, none when there is no such file.
 priv fn read_owner(path: str) -> Option<RunOwner> needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(text) = read_file_if_there(path)? else { return .None }
     .Some(with_validation("run owner $path", "Delete $path if no ari run is running in this checkout", try read_owner_text(text, path))?)

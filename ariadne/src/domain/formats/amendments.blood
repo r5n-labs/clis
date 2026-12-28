@@ -49,18 +49,18 @@ priv fn amend_record(record: TaskRecord, amendment: Amendment, at: str) -> TaskR
     out
 }
 
-/// `frozenDigest`: one hash for the hashes of several files.
+/// One hash for the hashes of several files.
 priv fn frozen_digest(hashes: Map<str, str>) -> str {
     sha256_hex(std.bytes.of_str(stable_stringify(hashes_json(hashes))))
 }
 
-/// `amendedValues`: what the event of an amendment says about the hashes, none for another event or text.
+/// What the event of an amendment says about the hashes, none for another event or text.
 priv fn amended_values(event: HistoryEvent) -> Option<AmendedValues> {
     let .Some(found) = read_amended(event) else { return .None }
     .Some(found.values)
 }
 
-/// `amendedText`: the reason of an amendment and the digest of its tests.
+/// The reason of an amendment and the digest of its tests.
 priv fn amended_text(event: HistoryEvent) -> Option<AmendedText> {
     let .Some(found) = read_amended(event) else { return .None }
     .Some(found.text)
@@ -71,8 +71,8 @@ priv struct AmendedDetail {
     text: AmendedText
 }
 
-/// The detail that `amend_record` writes, `AMENDED_DETAIL` of record.ts. It ends the text, so only the last
-/// place where it could start counts.
+/// The detail that `amend_record` writes. It ends the text, so only the last place where it could start
+/// counts.
 priv fn read_amended(event: HistoryEvent) -> Option<AmendedDetail> {
     if !(event.type_ is .Amended) { return .None }
     let .Some(detail) = event.detail else { return .None }

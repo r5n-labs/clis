@@ -6,12 +6,10 @@ priv const SURROGATES_START: u32 = 0xD800
 priv const SURROGATES_END: u32 = 0xE000
 priv const DIGEST_LENGTH: u64 = 16
 priv const RECORDED_SEQUENCES: u64 = 250
-/// How many more sequences a recording compares without keeping them; `ARIADNE_ROUNDS` sets another number.
-priv const LIVE_SEQUENCES: u64 = 20_000
 priv const LETTER_CHANGES: [str; 4] = ["lower", "trim", "trimEnd", "upper"]
 priv const NORMAL_FORMS: [str; 4] = ["nfc", "nfd", "nfkc", "nfkd"]
 
-/// What the query of `scripts/reference-text.ts` calls `name`, done to `text`.
+/// What the recordings of texts call `name`, done to `text`.
 priv fn text_change(name: str, text: str) -> str {
     match name {
         "lower" => js_lower(text),
@@ -144,12 +142,6 @@ priv fn changed_texts(texts: [str]) -> str {
     std.text.join(lines, "\n")
 }
 
-/// How many cases a recording compares beyond those it keeps.
-priv fn live_rounds(usual: u64) -> u64 needs { std.sys.Env } {
-    let .Some(asked) = std.sys.Env.var("ARIADNE_ROUNDS") else { return usual }
-    try { std.num.parse_u64(asked)? } catch { std.Malformed { .. } => usual, std.Overflow { .. } => usual }
-}
-
 test "text: case, trimming and normal forms of mixed sequences are JavaScript's" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-text")?
@@ -159,10 +151,6 @@ test "text: case, trimming and normal forms of mixed sequences are JavaScript's"
         for text in telling_texts(1, RECORDED_SEQUENCES) { texts.push(text.clone()) }
         let path = given_texts(t.path(), texts)?
         assert_same("sequences", answer(mut r, "sequences", t.path(), "text-sequences", [path])?, changed_texts(texts))
-        if is_live(r) {
-            let more = telling_texts(2, live_rounds(LIVE_SEQUENCES))
-            assert_same("more sequences", reference_text(r, t.path(), "text-sequences", [given_texts(t.path(), more)?])?, changed_texts(more))
-        }
         close_recording(r)?
     }
 }

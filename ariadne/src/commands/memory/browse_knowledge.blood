@@ -8,7 +8,7 @@ priv enum EntryAction {
     OpenTask(str),
 }
 
-/// `entryList`: the entries that the filter of `s` lets through, until the person goes back.
+/// The entries that the filter of `s` lets through, until the person goes back.
 priv fn browse_entries(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
     while true {
         let .Some(entries) = guarded(try chosen_entries(s))? else { return }
@@ -21,14 +21,13 @@ priv fn browse_entries(mut s: BrowseSession) needs { Browsing } fails { clikit.F
     }
 }
 
-/// `filteredEntries`.
 priv fn chosen_entries(s: BrowseSession) -> Vec<KnowledgeEntry> needs { Programs } fails { clikit.Fault } {
     let entries = list_entries(s.root, s.local, list_options(s.root, s.all, s.filter)?)?
     entries.sort_by { a, b => by_entry_order(a, b) }
     entries
 }
 
-/// `searchView`: asks for words and shows the entries that answer them.
+/// Asks for words and shows the entries that answer them.
 priv fn browse_search(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
     let words = answered_or_back(try clikit.ask_text(clikit.Text { message: "Search knowledge for" }))?
     let query = js_trimmed(words ?? "")
@@ -52,7 +51,7 @@ priv fn searched_entries(s: BrowseSession, query: str) -> Vec<KnowledgeMatch> ne
     search_knowledge(s.root, s.local, query, list_options(s.root, s.all, s.filter)?)?
 }
 
-/// `entryView`: the entry `id` in full, and what a person can do with it.
+/// The entry `id` in full, and what a person can do with it.
 priv fn browse_entry(mut s: BrowseSession, id: str) needs { Browsing } fails { clikit.Fault } {
     while true {
         let .Some((view, known)) = guarded(try viewed_entry(s, id))? else { return }

@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const THROWN_SETUP_STATES: u64 = 300
-priv const LIVE_SETUP_STATES: u64 = 4000
 /// A time in an answer, which is another one in every run.
 priv const ANSWER_TIME: str = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z"
 /// What the parser of JSON says, which differs between Bun and Blood.
@@ -175,7 +174,7 @@ priv const LOCAL_CHECK_STORY: str = r##"
 ["doctorSetup","localKnowledge",{"most":100}]
 "##
 
-/// What a step asks of a check of `ari doctor`: the same members as in reference-doctor-setup.ts.
+/// What a step asks of a check of `ari doctor`.
 priv fn doctor_setup_step(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Store, clikit.Sys } fails { clikit.Fault } {
     let asked: std.json.Value = if args.len > 1 { copied(args[1]) } else { js_object([]) }
     let vars: Vec<(str, str)> = []
@@ -356,7 +355,7 @@ test "doctor-setup: an installation and what ari 0.7 left are judged as in TypeS
         assert_same_install(mut r, "hooks", dir, agent_programs([("claude", 3)]), doctor_view_of(HOOK_FILES_STORY)?)?
         let g = std.rand.seeded(97)
         let (states, inputs, given): (Vec<std.json.Value>, Vec<str>, Vec<str>) = ([], [], [])
-        for i in 0..THROWN_SETUP_STATES + (if is_live(r) { live_rounds(LIVE_SETUP_STATES) } else { 0 }) {
+        for _ in 0..THROWN_SETUP_STATES {
             let state = thrown_state(mut g)
             let checks = target_checks(state.targets)
             checks.append_move(coverage_checks(state))
@@ -365,14 +364,8 @@ test "doctor-setup: an installation and what ari 0.7 left are judged as in TypeS
             inputs.push(compact_json(shown))
             given.push(compact_json(doctor_checks_json(checks)))
             states.push(shown)
-            if i + 1 == THROWN_SETUP_STATES {
-                assert_same_digests(mut r, "thrown", "doctor-setups", dir, js_list(states), inputs, given)?
-                states = []
-                inputs = []
-                given = []
-            }
         }
-        if is_live(r) { assert_same_lines("more", inputs, reference_text(r, dir, "doctor-setups", [given_json(dir, js_list(states))?])?, given) }
+        assert_same_digests(mut r, "thrown", "doctor-setups", dir, js_list(states), inputs, given)?
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }

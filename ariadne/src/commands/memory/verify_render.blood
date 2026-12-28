@@ -13,7 +13,6 @@ pub layer Progress.Verifying: Progress needs { std.sys.Stdio } {
     fn tell(message: str) { clikit.write_stderr("$VERIFY_PROGRESS_PREFIX${without_log_commands(verify_line(message))}") }
 }
 
-/// `renderVerify`.
 priv fn render_verify(report: VerifyReport) -> str {
     if report.tasks.is_empty() && report.config_changes.is_empty() && report.uncovered.is_empty() { return "No task to verify" }
     let lines = verified_task_lines(report)
@@ -28,7 +27,7 @@ priv fn render_verify(report: VerifyReport) -> str {
     std.text.join(lines.map({ line => verify_line(line) }), "\n")
 }
 
-/// `taskLines`: each task, and below it what is wrong with it and what git cannot prove.
+/// Each task, and below it what is wrong with it and what git cannot prove.
 priv fn verified_task_lines(report: VerifyReport) -> Vec<str> {
     let shown: Map<str, str> = Map.new()
     let out: Vec<str> = []
@@ -53,7 +52,7 @@ priv fn verified_task_lines(report: VerifyReport) -> Vec<str> {
     out
 }
 
-/// `outputLines`: what `run` printed, or where in the report the same output stands already.
+/// What `run` printed, or where in the report the same output stands already.
 priv fn run_output_lines(run: CheckRun, at: str, mut shown: Map<str, str>) -> Vec<str> {
     let heading = "    ${run.name} (${run.command})"
     let code: std.json.Value = if run.exit_code is .Some(n) { count_json(n) } else { .Null }
@@ -67,7 +66,7 @@ priv fn run_output_lines(run: CheckRun, at: str, mut shown: Map<str, str>) -> Ve
     out
 }
 
-/// `tailLines`: the lines of `text` behind `gutter`.
+/// The lines of `text` behind `gutter`.
 priv fn gutter_lines(text: str, gutter: str) -> Vec<str> {
     let trimmed = js_trimmed_end(text)
     if trimmed.is_empty() { return [] }
@@ -79,12 +78,11 @@ priv fn without_log_commands(line: str) -> str {
     line.replace(LEGACY_WORKFLOW_COMMAND, INERT_LEGACY_COMMAND)
 }
 
-/// `oneLine` of commands/memory/verify.ts: `text` on one line, with an escape for what nobody sees.
+/// `text` on one line, with an escape for what nobody sees.
 priv fn verify_line(text: str) -> str {
     escape_hidden(text).replace("\n", unicode_escape('\n'))
 }
 
-/// `renderReplay`.
 priv fn render_replay(report: ReplayReport) -> str {
     let lines: Vec<str> = ["Replayed ${report.tasks.len()} done tasks against ${report.since} (${report.changed} changed files)"]
     for task in report.tasks {

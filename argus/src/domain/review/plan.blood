@@ -6,7 +6,7 @@ priv struct RelatedSource {
     source: str
 }
 
-/// Everything a model sees of one target, `ReviewContext` in domain/review-plan.ts.
+/// Everything a model sees of one target.
 priv struct ReviewContext {
     language: str
     path: str
@@ -17,9 +17,9 @@ priv struct ReviewContext {
     notes: Option<Vec<str>> = .None
 }
 
-/// One question about one target, `ReviewItem` in domain/review-plan.ts. `target` and `context` are
-/// places in the lists of its plan, so items that TypeScript gives the same object share one here.
-/// `instructions` are those of the request; the rest of it comes from `question`.
+/// One question about one target. `target` and `context` are places in the lists of its plan, which
+/// items about the same one share. `instructions` are those of the request; the rest of it comes
+/// from `question`.
 priv struct ReviewItem {
     target: u64
     question: Question
@@ -34,13 +34,12 @@ priv struct ReviewItem {
     context_note: Option<str> = .None
 }
 
-/// What a run asks, `ReviewPlan` in domain/review-plan.ts. `file_count` and `target_count` are its
-/// `files` and `targets`: the files of the project, and the targets that have an item.
+/// What a run asks. `file_count` and `target_count` count the files of the project and the targets
+/// that have an item.
 ///
-/// `contexts` holds each context with its id, `contextFingerprint` in storage/fingerprints.ts; make
-/// the pair with `identified`. A step that refreshes a plan may append to `contexts` and replace
-/// `items`, but it never changes a context at a place that exists, because batches name contexts by
-/// their places.
+/// `contexts` holds each context with its id, which is a fingerprint; make the pair with
+/// `identified`. A step that refreshes a plan may append to `contexts` and replace `items`, but it
+/// never changes a context at a place that exists, because batches name contexts by their places.
 priv struct ReviewPlan {
     root: str
     model: str
@@ -58,9 +57,8 @@ priv fn identified(move context: ReviewContext) -> (str, ReviewContext) {
     (fingerprint(payload_state_json(context)), context)
 }
 
-/// One request, `RequestBatch` in domain/review-plan.ts: the items at the places `items` of the
-/// plan, which share the context at the place `context`. The payload and the id of the request are
-/// made from the plan when it is sent.
+/// One request: the items at the places `items` of the plan, which share the context at the place
+/// `context`. The payload and the id of the request are made from the plan when it is sent.
 priv struct RequestBatch {
     model: str
     context: u64

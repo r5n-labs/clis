@@ -7,8 +7,8 @@ priv struct Delivery {
     failures: Vec<NotifyFailure> = []
 }
 
-/// `deliverQueued`: sends what is due while no run works in the clone, under the lock of the runs. None when there is
-/// nothing to send or a run has the lock, which a dead one keeps. The lock is given back also after a signal.
+/// Sends what is due while no run works in the clone, under the lock of the runs. None when there is nothing to send
+/// or a run has the lock, which a dead one keeps. The lock is given back also after a signal.
 priv fn deliver_queued(root: str, paths: RunPaths, config: AriConfig) -> Option<Delivery> needs { AgentStarts, UserPlaces, std.sys.Random } fails { clikit.Fault } {
     let .Some(notify) = config.run.notify else { return .None }
     let runs = report_runs(paths.reports)?
@@ -33,8 +33,8 @@ priv fn deliver_queued(root: str, paths: RunPaths, config: AriConfig) -> Option<
     .Some(told)
 }
 
-/// `sendQueued`. The outbox is written once before anything is sent: an event whose delivery nobody can write down
-/// would be sent again and again.
+/// The outbox is written once before anything is sent: an event whose delivery nobody can write down would be sent
+/// again and again.
 priv fn send_queued(target: NotifyTarget) -> Option<Delivery> needs { AgentStarts, UserPlaces, std.sys.Random } fails { clikit.Fault } {
     let .Some(outbox) = read_queued_outbox(target.paths)? else { return .None }
     if unwritten_outbox(target.paths, outbox)? is .Some(failure) { return .Some(Delivery { failures: [failure] }) }
@@ -56,7 +56,7 @@ priv fn unwritten_outbox(paths: RunPaths, outbox: Outbox) -> Option<NotifyFailur
     .Some(NotifyFailure { cause: .Queue, warning: "${notify_outbox_path(paths)} cannot be written ($cause); the watch sends no queued notification until it can" })
 }
 
-/// `freeLock`: gives the lock back, or tells that a person has to remove it.
+/// Gives the lock back, or tells that a person has to remove it.
 priv fn free_delivery_lock(paths: RunPaths, run: str) -> Option<NotifyFailure> needs { std.sys.Fs } fails { clikit.Fault } {
     let .Err(f) = try release_run_lock(paths, run) else { return .None }
     if file_failure(f).is_none() { fail f }

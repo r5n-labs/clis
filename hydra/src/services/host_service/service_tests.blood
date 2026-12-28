@@ -91,18 +91,6 @@ priv fn service_cases() -> Vec<ServiceCase> {
     out
 }
 
-priv fn service_cases_json(cases: [ServiceCase]) -> str {
-    let out: Vec<std.json.Value> = []
-    for c in cases {
-        let answers: Vec<(str, std.json.Value)> = []
-        for a in c.answers {
-            answers.push((a.0.clone(), parse_json("[${a.1},${std.json.encode(jstr(a.2))}]") ?? jempty()))
-        }
-        out.push(from_members([("action", jstr(c.action)), ("answers", from_members(answers)), ("kind", jstr(service_kind_name(c.kind)))]))
-    }
-    std.json.encode(jlist(move out))
-}
-
 /// The calls of the service manager that `c` makes in the site `root`, and what comes of them.
 priv fn service_case_text(root: str, c: ServiceCase) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { std.sys.IoError } {
     std.sys.Fs.remove_tree(std.path.join(root, "service")) ?? ()
@@ -137,7 +125,7 @@ test "service: launchctl and systemctl are called as TypeScript calls them, and 
         defer std.r#test.TempDir.close_quiet(move t)
         let cases = service_cases()
         let r = recording("service-calls")?
-        let expected = answer(mut r, "calls", t.path(), "service-calls", [service_cases_json(cases)])?
+        let expected = answer(mut r, "calls")?
         build_site(t.path(), "")?
         provide { Child.Fixed(service_vars(t.path())?) } {
             let texts: Vec<str> = []
@@ -155,7 +143,7 @@ test "service: a service manager that is not installed fails as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("hydra-service")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("service-tool-missing")?
-        let expected = answer(mut r, "launchctl", t.path(), "service-tool-missing", [])?
+        let expected = answer(mut r, "launchctl")?
         provide { Child.Fixed(guarded(["PATH=${t.path()}/bin", "HOME=${t.path()}"])?) } {
             let missing = fault_of(try ask_service_manager("${t.path()}/bin/launchctl", []))
             assert_same("launchctl", expected, told(missing, t.path()))
@@ -251,38 +239,25 @@ priv fn start_unasked(root: str, ids: [str]) needs { std.sys.Fs, std.sys.Process
     }
 }
 
-/// The recording of a course, or why there is none: the runners of its site have to be ended first.
-priv fn asked_course(mut r: Recording, name: str, root: str, given: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
-    match try answer(mut r, name, root, "service-courses", [given.clone()]) {
-        .Ok(text) => text.clone(),
-        .Err(f) => f.message.clone(),
-    }
-}
-
 /// Asserts that a course of installs and removals gives what the TypeScript commands gave.
 priv fn assert_service_course(kind: ServiceKind, platform: str, steps: [SiteStep]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Groups } fails { clikit.Fault, std.sys.IoError } {
     let name = "service-${service_kind_name(kind)}"
     let r = recording(name)?
-    let given = "{\"platform\":\"$platform\",\"steps\":${steps_json(steps)}}"
-    let texts: Vec<str> = []
-    for blood in [false, true] {
-        let t = std.r#test.TempDir.with_prefix("hydra-service")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let root = std.sys.Fs.resolve(t.path())?
-        build_supervised(root, [record_text("r-1", 1, ""), record_text("r-2", 2, "stopped"), record_text("r-3", 3, ""), record_text("r-4", 4, "running")], ["r-1", "r-2", "r-3"])?
-        let vars = service_vars(root)?
-        provide { Child.Fixed(vars) } {
-            start_unasked(root, ["r-1", "r-2"])?
-            let mine: Option<str> = if blood { try run_service_course(root, kind, steps) } else { .None }
-            let theirs = if blood { "" } else { asked_course(mut r, name, root, given) }
-            for id in ["r-1", "r-2"] {
-                end_group(read_pid(std.path.join(root, "runners/$id")) ?? 0, root)?
-            }
-            texts.push(if blood { mine ?? "the course failed" } else { theirs })
-        }
-    }
-    assert_same(name, texts[0], texts[1])
+    let expected = answer(mut r, name)?
     close_recording(r)?
+    let t = std.r#test.TempDir.with_prefix("hydra-service")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let root = std.sys.Fs.resolve(t.path())?
+    build_supervised(root, [record_text("r-1", 1, ""), record_text("r-2", 2, "stopped"), record_text("r-3", 3, ""), record_text("r-4", 4, "running")], ["r-1", "r-2", "r-3"])?
+    let vars = service_vars(root)?
+    provide { Child.Fixed(vars) } {
+        start_unasked(root, ["r-1", "r-2"])?
+        let mine: Option<str> = try run_service_course(root, kind, steps)
+        for id in ["r-1", "r-2"] {
+            end_group(read_pid(std.path.join(root, "runners/$id")) ?? 0, root)?
+        }
+        assert_same(name, expected, mine ?? "the course failed")
+    }
 }
 
 priv fn answers_with(word: str, answer: str) -> SiteStep {

@@ -22,7 +22,7 @@ priv struct BlobComparison {
 
 priv const ATTESTED_SEPARATOR: str = "; "
 
-/// `lockedOutcome`: whether `task` left its locked files alone.
+/// Whether `task` left its locked files alone.
 priv fn locked_outcome(mut context: VerifyContext, history: TaskHistory, task: Task) -> GateOutcome needs { Reading, std.sys.Random } fails { clikit.Fault } {
     let globs = task.contract.lock.clone()
     let finish: Option<str> = if history.commits is .Some(own) { .Some(own.finished.clone()) } else { .None }
@@ -50,7 +50,7 @@ priv fn locked_outcome(mut context: VerifyContext, history: TaskHistory, task: T
     out
 }
 
-/// `blobBase`: the proven base, unless the task goes by the hashes of its record.
+/// The proven base, unless the task goes by the hashes of its record.
 priv fn blob_base(context: VerifyContext, history: TaskHistory) -> BlobBase {
     if context.window.mode is .Local && history.commits.is_none() { return BlobBase {} }
     let .Some(authority) = history.authority else { return BlobBase {} }
@@ -61,7 +61,7 @@ priv fn blob_base(context: VerifyContext, history: TaskHistory) -> BlobBase {
     BlobBase { commit: base.commit.clone(), attested: .Some("$missing; the locked files are compared with $compared") }
 }
 
-/// `comparedFrom`: `base`, or the merge base when the finish did not grow from it.
+/// `base`, or the merge base when the finish did not grow from it.
 priv fn compared_from(context: VerifyContext, base: Option<str>, finish: Option<str>) -> BlobBase needs { Reading } fails { clikit.Fault } {
     let (.Some(start), .Some(end)) = (base.clone(), finish.clone()) else { return BlobBase { commit: base.clone() } }
     if is_known_ancestor(context.root, start, end)? { return BlobBase { commit: base.clone() } }
@@ -70,7 +70,7 @@ priv fn compared_from(context: VerifyContext, base: Option<str>, finish: Option<
     BlobBase { commit: .Some(merged), attested: .Some(attested) }
 }
 
-/// `squashPair`: what a pushed squash changed, against the hashes of the record.
+/// What a pushed squash changed, against the hashes of the record.
 priv fn squash_pair(mut context: VerifyContext, task: Task, finish: str, globs: [str]) -> LockedPair needs { Reading, std.sys.Random } fails { clikit.Fault } {
     let before: Map<str, str> = if known_parent_of(context.root, finish)? is .Some(parent) { blobs_at(mut context, parent, globs)? } else { Map.new() }
     let after = blobs_at(mut context, finish, globs)?
@@ -79,7 +79,7 @@ priv fn squash_pair(mut context: VerifyContext, task: Task, finish: str, globs: 
     LockedPair { before: only_paths(task.record.lock_hashes) { path => own.contains(path) }, after: checked_out_hashes(context, finish, changed, globs)? }
 }
 
-/// `hashPair`: the files at the finish, or those of the working tree, against the hashes of the record.
+/// The files at the finish, or those of the working tree, against the hashes of the record.
 priv fn hash_pair(mut context: VerifyContext, task: Task, finish: Option<str>, globs: [str]) -> LockedPair needs { Programs, std.sys.Random } fails { clikit.Fault } {
     let before = task.record.lock_hashes.clone()
     let .Some(end) = finish else { return LockedPair { before, after: file_hashes(context.root, globs)? } }
@@ -87,8 +87,8 @@ priv fn hash_pair(mut context: VerifyContext, task: Task, finish: Option<str>, g
     LockedPair { before, after: checked_out_hashes(context, end, blobs, globs)? }
 }
 
-/// `checkoutHashes`: the hashes that the files `blobs` of the commit `finish` have once they are checked out.
-/// Those that the working tree still holds need no git.
+/// The hashes that the files `blobs` of the commit `finish` have once they are checked out. Those that the
+/// working tree still holds need no git.
 priv fn checked_out_hashes(context: VerifyContext, finish: str, blobs: Map<str, str>, globs: [str]) -> Map<str, str> needs { Programs, std.sys.Random } fails { clikit.Fault } {
     let out: Map<str, str> = Map.new()
     if blobs.is_empty() { return out }
@@ -102,8 +102,8 @@ priv fn checked_out_hashes(context: VerifyContext, finish: str, blobs: Map<str, 
     out
 }
 
-/// `blobPair`: the files at `base` and at `after_commit`. With `--base`, what the branch only took from that
-/// reference does not count.
+/// The files at `base` and at `after_commit`. With `--base`, what the branch only took from that reference
+/// does not count.
 priv fn blob_pair(mut context: VerifyContext, base: str, after_commit: str, globs: [str]) -> LockedPair needs { Reading } fails { clikit.Fault } {
     let pair = LockedPair { before: blobs_at(mut context, base, globs)?, after: blobs_at(mut context, after_commit, globs)? }
     let .Some(target) = context.window.target.clone() else { return pair }
@@ -113,8 +113,8 @@ priv fn blob_pair(mut context: VerifyContext, base: str, after_commit: str, glob
     LockedPair { before: only_paths(comparison.pair.before) { path => !taken.contains(path) }, after: only_paths(comparison.pair.after) { path => !taken.contains(path) } }
 }
 
-/// `takenFromRef`: the paths that changed on `target` since the branch left it, that the branch has as they are
-/// there, and that no commit of its own touched.
+/// The paths that changed on `target` since the branch left it, that the branch has as they are there, and that
+/// no commit of its own touched.
 priv fn taken_from_ref(mut context: VerifyContext, target: str, compared: BlobComparison, globs: [str]) -> Vec<str> needs { Reading } fails { clikit.Fault } {
     let root = context.root.clone()
     let .Some(merged) = known_common_ancestor(root, compared.after_commit, target)? else { return [] }
@@ -132,13 +132,13 @@ priv fn taken_from_ref(mut context: VerifyContext, target: str, compared: BlobCo
     same.filter({ path => !touched.contains(path) })
 }
 
-/// `mergeBases`: every best commit that both have.
+/// Every best commit that both have.
 priv fn merge_bases(root: str, left: str, right: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     run_git(root, ["merge-base", "--all", left.clone(), right.clone()], GitOptions { allowed: [SUCCESS, GIT_NO] })?.stdout.split("\n").filter({ line => !line.is_empty() })
 }
 
-/// `branchTouched`: the paths that the commits of `revisions` change, merges resolved by hand included, or
-/// `.None` when git cannot tell.
+/// The paths that the commits of `revisions` change, merges resolved by hand included, or `.None` when git
+/// cannot tell.
 priv fn branch_touched(root: str, revisions: [str]) -> Option<Vec<str>> needs { Programs } fails { clikit.Fault } {
     let out: Vec<str> = []
     for own in commit_paths(root, revisions, .Skip)? { out.push(own.path.clone()) }
@@ -149,7 +149,7 @@ priv fn branch_touched(root: str, revisions: [str]) -> Option<Vec<str>> needs { 
     .Some(out)
 }
 
-/// `blobsAt`: the files of `commit` that `globs` match. The tree of a commit is read once in a run.
+/// The files of `commit` that `globs` match. The tree of a commit is read once in a run.
 priv fn blobs_at(mut context: VerifyContext, commit: str, globs: [str]) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
     if globs.len == 0 { return Map.new() }
     if context.trees.get_view_str(commit) is .Some(known) { return matching_blobs(known, globs) }

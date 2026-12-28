@@ -49,7 +49,7 @@ test "models: a request is the text of TypeScript, and its size is known without
         }
         let input = std.path.join(dir.path(), "payloads.json")
         put(input, compact_json(.List { items: move cases }))?
-        assert_same("payloads", answer(mut r, "random contexts and questions", dir.path(), "model-payloads", [input])?, std.text.join(lines, "\n"))
+        assert_same("payloads", answer(mut r, "random contexts and questions")?, std.text.join(lines, "\n"))
         close_recording(r)?
     }
 }

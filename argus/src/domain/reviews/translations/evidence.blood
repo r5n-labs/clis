@@ -2,7 +2,7 @@ namespace argus
 
 priv const TRANSLATION_USAGE_EXAMPLES: u64 = 3
 
-/// The translations of a project, `index` in TranslationEvidence.ts. Build it once for a project.
+/// The translations of a project. Build it once for a project.
 ///
 /// `parallel` holds the entries of all catalogues by message and context, `catalogues` those of one
 /// file by message, and `positions` where a target comes in the project by its id.
@@ -31,9 +31,8 @@ priv fn translation_index(files: SourceFiles, included: |SourceFile| -> bool) ->
     index
 }
 
-/// `usages`, the uses of a literal that each language found, in the order of the project,
-/// `literalUsages` in analysis/AnalysisRegistry.ts. Targets with the same id come where the last of
-/// them does.
+/// `usages`, the uses of a literal that each language found, in the order of the project. Targets with
+/// the same id come where the last of them does.
 priv fn translation_usages(index: TranslationIndex, files: SourceFiles, usages: [TargetPlace]) -> Vec<TargetPlace> {
     let placed: Vec<(u64, TargetPlace)> = []
     for usage in usages { placed.push((index.positions.lookup(files.files[usage.file].targets[usage.target].id) ?? 0, usage)) }
@@ -43,9 +42,9 @@ priv fn translation_usages(index: TranslationIndex, files: SourceFiles, usages: 
     out
 }
 
-/// Adds what helps to judge the translation `target`, `contribute` in TranslationEvidence.ts: the same
-/// message in other catalogues, up to three places that write it as a literal, and the other text
-/// that is used there. `shown` gives what one of `usages` shows.
+/// Adds what helps to judge the translation `target`: the same message in other catalogues, up to
+/// three places that write it as a literal, and the other text that is used there. `shown` gives what
+/// one of `usages` shows.
 priv fn add_translation_evidence(index: TranslationIndex, files: SourceFiles, target: SourceTarget, usages: [TargetPlace], mut evidence: SupportingEvidence, shown: |TargetPlace| -> LiteralEvidence) {
     let .Some(message) = target.translation.clone() else { return }
     for place in index.parallel.get_cloned((message.id.clone(), message.context.clone())) ?? [] {

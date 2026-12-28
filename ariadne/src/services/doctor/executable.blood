@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `checkExecutable`: whether the ari on the search path is Ariadne `running`, the one that asks.
+/// Whether the ari on the search path is Ariadne `running`, the one that asks.
 priv fn check_executable(running: str) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
     let install = global_install_command(install_method(running_entry()?))
     let found = detect_binary([ARI_PROGRAM])?

@@ -9,8 +9,8 @@ priv fn cleaned(f: clikit.Fault, clean: str -> str) -> clikit.Fault {
     clikit.Fault { message: clean(f.message), hint: clean(f.hint), causes, ..f.clone() }
 }
 
-/// The JSON failure document of `f` as cli-core writes it: no field holds a terminal control
-/// sequence, and a failure without a hint has no `hint`.
+/// The JSON failure document of `f`: no field holds a terminal control sequence, and a failure
+/// without a hint has no `hint`.
 priv fn failure_json(f: clikit.Fault) -> std.json.Value {
     let doc = clikit.fault_json(cleaned(f) { text => clikit.strip_vt(text) })
     if !f.hint.is_empty() { return doc }

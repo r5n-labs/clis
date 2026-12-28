@@ -268,95 +268,6 @@ priv const ANSWERED_STORY: str = r##"
 ["person",[],"--yes"]
 "##
 
-/// Options for made-up command lines.
-priv const THROWN_INSTALL_WORDS: str = r##"
-["--yes"]
-["--yes"]
-["--yes"]
-["--hooks"]
-["--hooks"]
-["--git-hooks"]
-["--agent","claude"]
-["--agent","claude, codex"]
-["--agent","gemini,cursor"]
-["--agent","copilot,nobody"]
-["--agent","codex"]
-["--pack","tdd"]
-["--pack","sdlc"]
-["--pack","none"]
-["--run-setup","bun install"]
-["--run-setup","make 'it'\"'\"'s' done"]
-["--run-setup","make $it"]
-["--task-agent","claude","--review-agent","codex"]
-["--task-agent","codex","--review-agent","claude","--review-model","opus"]
-["--task-agent","gemini","--task-model","big","--review-agent","gemini"]
-["--task-agent","claude"]
-["--review-model","opus"]
-["--signing"]
-["--signing"]
-["--no-signing"]
-["--dry-run"]
-["--dry-run"]
-["--check"]
-["--check"]
-"##
-
-/// What people and other tools do to a project between two command lines.
-priv const THROWN_INSTALL_CHANGES: str = r##"
-["put","files/project/.ari/config.json","{}"]
-["put","files/project/.ari/config.json","{\"pack\":7}"]
-["put","files/project/.ari/config.json","{\"pack\":\"bdd\",\"run\":{\"setup\":[[\"make\"]]},\"decisions\":{\"signing\":\"required\"}}"]
-["put","files/project/.ari/config.json","{\"review\":{\"command\":\"make review\"},\"agents\":{\"judge\":{\"command\":[\"judge\"],\"reviewCommand\":[\"judge\",\"-r\"],\"roles\":[\"review\"]}}}"]
-["put","files/project/.ari/config.json","{\"routing\":{\"default\":\"codex\"},\"agents\":{\"codex\":{\"command\":[\"codex\",\"exec\"],\"modelFlag\":\"-m\",\"model\":\"small\"}},\"review\":{\"agent\":\"claude\",\"model\":\"opus\"}}"]
-["remove","files/project/.ari/config.json"]
-["put","files/project/AGENTS.md","# Rules\n"]
-["put","files/project/AGENTS.md","<!-- ari:end -->\n<!-- ari:begin -->\n"]
-["remove","files/project/AGENTS.md"]
-["put","files/project/.claude/settings.json","[]"]
-["put","files/project/.claude/settings.json","{\"autoMemoryEnabled\":true}"]
-["remove","files/project/.claude"]
-["put","files/project/.cursor/hooks.json","{\"version\":1,\"hooks\":{}}"]
-["put","files/project/.gemini/settings.json","{\"hooks\":{}}"]
-["put","files/project/lefthook.yml","pre-commit: {}\n"]
-["put","files/project/lefthook.yml","pre-commit: ari scope --staged\npre-push: ari verify\n"]
-["remove","files/project/lefthook.yml"]
-["remove","files/project/.git/hooks/pre-push"]
-["put","files/project/.git/hooks/pre-commit","#!/bin/sh\necho mine\n"]
-["put","files/project/.ari/allowed_signers","ari@example.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13ZwZLYW9Q7jmhRvWfiRtWuovEjwfpr36sETtE6KL\n"]
-["remove","files/project/.ari/allowed_signers"]
-["shell","git config --unset user.signingkey || true"]
-["shell","git config user.signingkey \"$(cd ../keys; pwd)/person\""]
-["trust"]
-"##
-/// Answers by number. As typed words they are all names of models, or nothing.
-priv const THROWN_INSTALL_ANSWERS: [u64; 16] = [0, 2, 3, 11, 12, 14, 15, 23, 24, 26, 27, 35, 36, 38, 39, 47]
-priv const LIVE_INSTALLATIONS: u64 = 6
-priv const INSTALLATIONS_SEED: u64 = 5_117
-priv const INSTALLATION_STEPS: u64 = 12
-/// The first steps of `SIGNING_STORY` that make a project in which git can sign.
-priv const SIGNING_START_STEPS: u64 = 4
-
-/// Command lines, answers and changes by chance, in a project where git can sign.
-priv fn thrown_installation(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
-    let options = written_steps(THROWN_INSTALL_WORDS)?
-    let changes = written_steps(THROWN_INSTALL_CHANGES)?
-    let out: Vec<std.json.Value> = []
-    for step in written_steps(SIGNING_STORY)? { if out.len() < SIGNING_START_STEPS && text_at(items_of(step), 0) != "ari" && text_at(items_of(step), 0) != "person" { out.push(copied(step)) } }
-    for _ in 0..count {
-        if g.below(3) == 0 { out.push(changes[g.below(changes.len())].clone()) }
-        let is_person = g.below(2) == 0
-        let step: Vec<std.json.Value> = [clikit.str_json("${if g.below(12) == 0 { "run-" } else { "" }}${if is_person { "person" } else { "ari" }}")]
-        if is_person {
-            let answers: Vec<std.json.Value> = []
-            for _ in 0..g.below(12) { answers.push(if g.below(12) == 0 { std.json.Value.Null } else { count_json(THROWN_INSTALL_ANSWERS[g.below(THROWN_INSTALL_ANSWERS.len)]) }) }
-            step.push(js_list(answers))
-        } else if g.below(4) == 0 { step.push(clikit.str_json("--json")) }
-        for _ in 0..g.below(4) { for word in items_of(options[g.below(options.len())]) { step.push(copied(word)) } }
-        out.push(js_list(step))
-    }
-    out
-}
-
 /// Hooks of Cursor that those of Claude Code run already, and hooks of git that another manager runs with ari in them.
 priv const DOUBLED_STORY: str = r##"
 ["shell","git init -q"]
@@ -611,10 +522,6 @@ test "installing: the command of --run-setup is split and refused as in TypeScri
             let given = given_json(t.path(), texts_json(commands))?
             assert_same(title, answer(mut r, title, t.path(), "installation-setup-commands", [given])?, setup_lines(commands))
         }
-        if is_live(r) {
-            let more = thrown_setups(SETUPS_SEED + 1, live_rounds(20 * THROWN_SETUPS))
-            assert_same("more", reference_text(r, t.path(), "installation-setup-commands", [given_json(t.path(), texts_json(more))?])?, setup_lines(more))
-        }
         close_recording(r)?
     }
 }
@@ -695,13 +602,6 @@ test "installing: a person is asked what TypeScript asks, and nothing is written
         assert_same_install(mut r, "doubled", dir, agent_programs(INSTALLED_AGENTS), written_steps(DOUBLED_STORY)?)?
         assert_same_install(mut r, "trusted", dir, agent_programs(INSTALLED_AGENTS), written_steps(TRUSTED_STORY)?)?
         assert_same_install(mut r, "signing", dir, agent_programs(INSTALLED_AGENTS), written_steps(SIGNING_STORY)?)?
-        if is_live(r) {
-            let g = std.rand.seeded(INSTALLATIONS_SEED)
-            for round in 0..live_rounds(LIVE_INSTALLATIONS) {
-                let steps = thrown_installation(mut g, INSTALLATION_STEPS)?
-                assert_same_made_up_install(r, "thrown-$round", dir, thrown_agent_programs(mut g), steps)?
-            }
-        }
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } } } }
 }

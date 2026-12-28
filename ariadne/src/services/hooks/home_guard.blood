@@ -9,8 +9,8 @@ priv const HOME_STAND_IN: str = "/.ari-hook-home"
 priv const HOME_REFERENCE: str = "$$HOME"
 priv const BRACED_HOME_REFERENCE: str = "$${HOME}"
 
-/// A path that a command may write, `HomeTarget` of home-guard.ts. `rest` are the segments behind `path`
-/// from the first one that the shell expands.
+/// A path that a command may write. `rest` are the segments behind `path` from the first one that the shell
+/// expands.
 priv struct HomeTarget {
     kind: WriteKind
     path: str
@@ -30,21 +30,21 @@ priv struct HomeGuard {
     reader: ShellCodeReader = ShellCodeReader {}
 }
 
-/// `homeProblem`: why an agent must not write the file at the absolute `path`, or none.
+/// Why an agent must not write the file at the absolute `path`, or none.
 priv fn home_problem(mut finder: ProjectFinder, path: str) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     let guard = HomeGuard {}
     guard.target_problem(mut finder, HomeTarget { kind: .File, path: path.clone() })?
 }
 
-/// `homeShellProblem`: the first reason against what the command line `text` writes to ari's own files in
-/// the home directory, when it runs in `cwd`.
+/// The first reason against what the command line `text` writes to ari's own files in the home directory,
+/// when it runs in `cwd`.
 priv fn home_shell_problem(mut finder: ProjectFinder, text: str, cwd: str) -> Option<str> needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     let guard = HomeGuard {}
     guard.code_problem(mut finder, text, cwd, 0, false)?
 }
 
-/// `homeTargets`: the same for the code `text` at the level `depth`. `assigned` says that something around
-/// it gives `HOME` a value of its own.
+/// The same for the code `text` at the level `depth`. `assigned` says that something around it gives
+/// `HOME` a value of its own.
 priv fn HomeGuard.code_problem(mut g: HomeGuard, mut finder: ProjectFinder, text: str, cwd: str, depth: u64, assigned: bool) -> Option<str> needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     if !enters_shell_code(mut g.reader, "$assigned\0$cwd\0$text", depth)? { return .None }
     let plain = shell_commands(text)
@@ -93,14 +93,13 @@ priv fn HomeGuard.home_places(mut g: HomeGuard, mut known: KnownPlaces) -> HomeP
     found
 }
 
-/// `formsOf`: the names of the file at `path`: as it is given, with the links above it followed, and with
-/// all links followed. Each stands there once, so the second one is the last when no link lies above.
+/// The names of the file at `path`: as it is given, with the links above it followed, and with all links
+/// followed. Each stands there once, so the second one is the last when no link lies above.
 priv fn path_forms(mut known: KnownPlaces, path: str) -> Vec<str> needs { std.sys.Fs } {
     unique_texts([path.clone(), join_path(known_place(mut known, dir_name(path)), base_name(path, "")), known_place(mut known, path)])
 }
 
-/// `touchesHome`: whether `target` is ari's directory in the home directory, lies in it, or may take it
-/// along.
+/// Whether `target` is ari's directory in the home directory, lies in it, or may take it along.
 priv fn touches_home(mut known: KnownPlaces, places: HomePlaces, target: HomeTarget) -> bool needs { std.sys.Fs } {
     let forms = path_forms(mut known, target.path)
     if forms.any({ form => places.states.any({ state => inside(state, form).is_some() }) }) { return true }
@@ -116,8 +115,8 @@ priv fn touches_home(mut known: KnownPlaces, places: HomePlaces, target: HomeTar
     false
 }
 
-/// `agentWritable`: whether `target` is a file of the project at `root` that an agent writes itself, when
-/// the home directory is that project.
+/// Whether `target` is a file of the project at `root` that an agent writes itself, when the home
+/// directory is that project.
 priv fn is_agent_writable(mut known: KnownPlaces, places: HomePlaces, root: str, target: HomeTarget) -> bool needs { std.sys.Fs } {
     let state = join_path(root, ARI_DIRECTORY)
     if !places.states.contains(state) && !places.states.contains(known_place(mut known, state)) { return false }
@@ -150,7 +149,7 @@ priv fn without_wildcards(segment: str) -> str {
     out
 }
 
-/// `matchesSegment`: whether the shell can make `name` of `pattern`, one segment of a path.
+/// Whether the shell can make `name` of `pattern`, one segment of a path.
 priv fn segment_matches(pattern: str, name: str) -> bool {
     if !is_expanded_segment(pattern) { return pattern == name }
     if pattern.contains("$$") { return false }
@@ -164,14 +163,14 @@ priv fn is_expanded_segment(segment: str) -> bool {
     false
 }
 
-/// `assignsHome`: whether `command` gives `HOME` a value.
+/// Whether `command` gives `HOME` a value.
 priv fn assigns_home(command: ShellCommand) -> bool {
     if shell_prefix_assignments(command).any({ word => word.starts_with(HOME_ASSIGNMENT) }) { return true }
     let words = shell_simple_words(command)
     !words.is_empty() && shell_among(HOME_ASSIGNERS, words[0]) && words[1..].any({ word => word.starts_with(HOME_ASSIGNMENT) })
 }
 
-/// `withHomeMark`: `text` with `HOME_STAND_IN` for each `~` and each `$HOME` that names the home directory.
+/// `text` with `HOME_STAND_IN` for each `~` and each `$HOME` that names the home directory.
 priv fn with_home_stand_in(text: str) -> str {
     let out = std.text.with_capacity(text.len())
     let before: u32 = ' '
@@ -207,8 +206,8 @@ priv fn separates_home(c: u32) -> bool {
     }
 }
 
-/// `positionTargets`: adds the paths in `command`, which runs in `base`, that its program writes by their
-/// position, with the signs that the shell expands.
+/// Adds the paths in `command`, which runs in `base`, that its program writes by their position, with the
+/// signs that the shell expands.
 priv fn push_position_targets(mut out: Vec<HomeTarget>, command: ShellCommand, base: Option<str>) {
     push_pattern_targets(mut out, .File, command.outputs, base)
     let words = shell_simple_words(command)
@@ -231,7 +230,7 @@ priv fn push_pattern_targets(mut out: Vec<HomeTarget>, kind: WriteKind, words: [
     }
 }
 
-/// `patternTarget`: the path that `word` names in `base`, up to the first segment that the shell expands.
+/// The path that `word` names in `base`, up to the first segment that the shell expands.
 priv fn pattern_target(kind: WriteKind, word: str, base: Option<str>) -> Option<HomeTarget> {
     let absolute = word.starts_with("/")
     if base.is_none() && !absolute { return .None }

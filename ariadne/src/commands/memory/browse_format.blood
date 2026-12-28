@@ -6,7 +6,7 @@ priv const LABEL_ELLIPSIS: str = "…"
 /// The kinds in the order in which the browser lists them.
 priv const KIND_ORDER: [KnowledgeKind; 5] = [.Constraint, .Decision, .Gotcha, .Pattern, .Fact]
 
-/// `visible` of browse-format.ts: `text` on one line, with an escape for each character that nobody sees.
+/// `text` on one line, with an escape for each character that nobody sees.
 priv fn visible_text(text: str) -> str {
     let out = std.text.with_capacity(text.len())
     let blank = false
@@ -38,7 +38,7 @@ priv fn cut_label(label: str, room: u64) -> str {
     "${label[..at]}$LABEL_ELLIPSIS"
 }
 
-/// `byEntryOrder`: the active ones first, then by kind, the newest first.
+/// The active ones first, then by kind, the newest first.
 priv fn by_entry_order(left: KnowledgeEntry, right: KnowledgeEntry) -> std.Ordering {
     if left.status != right.status { return if left.status is .Active { .Less } else { .Greater } }
     if left.kind != right.kind { return kind_rank(left.kind).cmp(kind_rank(right.kind)) }
@@ -51,7 +51,7 @@ priv fn kind_rank(kind: KnowledgeKind) -> u64 {
     KIND_ORDER.len
 }
 
-/// `entryOption`: `entry` with what the browser says about it behind `prefix`.
+/// `entry` with what the browser says about it behind `prefix`.
 priv fn entry_choice(entry: KnowledgeEntry, prefix: str) -> clikit.Choice needs { clikit.Console } {
     let imported = if entry.sources.any({ source => is_imported_source(source) }) { IMPORTED_MARK } else { "" }
     let label = "${name_of(KNOWLEDGE_KINDS, entry.kind)} ${entry.id}$imported: ${first_line_of(entry.text)}"
@@ -61,14 +61,12 @@ priv fn entry_choice(entry: KnowledgeEntry, prefix: str) -> clikit.Choice needs 
     browse_choice(label, "$prefix${name_of(KNOWLEDGE_STATUSES, entry.status)}, $tier, scope $scope, from ${listed_or_none(entry.sources)}", false)
 }
 
-/// `taskOption`.
 priv fn task_choice(row: TaskNotesRow) -> clikit.Choice needs { clikit.Console } {
     let record = row.task.record
     let hint = "${counted(record.notes.len(), "note")}, ${unpromoted_notes(record)} unpromoted, ${counted(row.answers, "answer")}, ${counted_as(row.entries, "entry", "entries")}"
     browse_choice("${row.task.contract.id}  ${name_of(TASK_STATUSES, record.status)}  ${row.task.contract.title}", hint, false)
 }
 
-/// `snapshotOption`.
 priv fn snapshot_choice(entry: SnapshotEntry) -> clikit.Choice needs { clikit.Console } {
     let hint = match entry.work {
         .Restore { restores, .. } => "restore of $restores",
@@ -80,7 +78,7 @@ priv fn snapshot_choice(entry: SnapshotEntry) -> clikit.Choice needs { clikit.Co
     browse_choice("${entry.id}  ${entry.task}", hint, false)
 }
 
-/// `filterSummary`: what `filter` and `all` let through.
+/// What `filter` and `all` let through.
 priv fn filter_summary(filter: EntryFilter, all: bool) -> str {
     let parts: Vec<str> = []
     if !filter.kinds.is_empty() { parts.push("kinds ${kind_list(filter.kinds)}") }

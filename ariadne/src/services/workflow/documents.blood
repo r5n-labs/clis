@@ -27,7 +27,7 @@ priv enum NoteDocument {
     Local(KnowledgeEntry),
 }
 
-/// `checkDocument`: the gates of the present stage, for the run that ari is in.
+/// The gates of the present stage, for the run that ari is in.
 priv fn check_document(root: str) -> StageCheck needs { Workflow } fails { clikit.Fault } {
     let ledger = ledger_from_environment(root, .None)?
     check_active(root, mut ledger)?
@@ -38,8 +38,8 @@ priv fn is_completed(outcome: CompletionOutcome) -> bool {
     outcome == .Done || outcome == .Advanced
 }
 
-/// `noteDocument`: writes a note into the record of the active task, or an entry of the knowledge.
-/// `read_text` is asked only once the options go together.
+/// Writes a note into the record of the active task, or an entry of the knowledge. `read_text` is
+/// asked only once the options go together.
 priv fn note_document<E>(root: str, input: NoteInput, read_text: () -> str fails E) -> NoteDocument needs { Workflow } fails { clikit.Fault, E } {
     require_note_usage(input)?
     let kind = given_kind(input.kind)?
@@ -89,7 +89,7 @@ priv fn table_names<T: Copy>(table: [(str, T)]) -> str {
     std.text.join(names, ", ")
 }
 
-/// `contextDocument`: what an agent reads before the task `id`, in at most `budget` tokens.
+/// What an agent reads before the task `id`, in at most `budget` tokens.
 priv fn context_document(root: str, id: Option<str>, budget: Option<f64>) -> ContextPack needs { Programs, FileMode } fails { clikit.Fault } {
     let most: Option<u64> = .None
     if budget is .Some(asked) {
@@ -102,7 +102,6 @@ priv fn context_document(root: str, id: Option<str>, budget: Option<f64>) -> Con
     build_context(root, ContextOptions { id: id.clone(), budget: most })?
 }
 
-/// `parseStatuses`.
 priv fn parse_statuses(values: [str]) -> Vec<TaskStatus> fails { clikit.Fault } {
     let out: Vec<TaskStatus> = []
     for value in values {
@@ -114,7 +113,7 @@ priv fn parse_statuses(values: [str]) -> Vec<TaskStatus> fails { clikit.Fault } 
     out
 }
 
-/// `taskSummary`: the members with which every document tells of a task.
+/// The members with which every document tells of a task.
 priv fn task_summary(task: Task) -> Vec<(str, std.json.Value)> {
     [
         ("id", clikit.str_json(task.contract.id)), ("pack", clikit.str_json(task.contract.pack)), ("status", clikit.str_json(name_of(TASK_STATUSES, task.record.status))),

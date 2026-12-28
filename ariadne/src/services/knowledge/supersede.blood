@@ -25,8 +25,8 @@ priv struct SupersedeResult {
 
 priv const KNOWLEDGE_PROTECTED: str = "KnowledgeProtected"
 
-/// `supersedeEntry`: writes a new entry and archives the entry `old_id` in favour of it. `force` replaces a
-/// constraint or a decision as well.
+/// Writes a new entry and archives the entry `old_id` in favour of it. `force` replaces a constraint or a
+/// decision as well.
 priv fn supersede_entry(root: str, old_id: str, input: SupersedeInput, force: bool) -> SupersedeResult needs { Guard, Store } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let state = state_directory(root)?

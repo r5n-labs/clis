@@ -13,18 +13,18 @@ test "runner: the job hook scripts are those of the TypeScript code byte for byt
         let r = recording("hook-scripts")?
         for settings in [ALL_ON, OTHER_SETTINGS] {
             let title = "started $settings"
-            assert_same(title, answer(mut r, title, t.path(), "hook-scripts", ["started", "", settings.clone()])?, dns_hook_script(hooks_of(settings)?.dns))
+            assert_same(title, answer(mut r, title)?, dns_hook_script(hooks_of(settings)?.dns))
             for root in ["/srv/runners/r-1", "/srv/it's $$HOME/\"r\""] {
                 let title = "completed $root $settings"
-                assert_same(title, answer(mut r, title, t.path(), "hook-scripts", ["completed", root.clone(), settings.clone()])?, cleanup_hook_script(root, hooks_of(settings)?.workspace_cleanup)?)
+                assert_same(title, answer(mut r, title)?, cleanup_hook_script(root, hooks_of(settings)?.workspace_cleanup)?)
             }
         }
         for root in ["/", "relative/r-1", ""] {
             let title = "refused `$root`"
             let refused = fault_of(try cleanup_hook_script(root, hooks_of(ALL_ON)?.workspace_cleanup))
-            assert_same(title, answer(mut r, title, t.path(), "hook-scripts", ["completed", root.clone(), ALL_ON])?, told(refused, t.path()))
+            assert_same(title, answer(mut r, title)?, told(refused, t.path()))
         }
-        assert_same("disabled", answer(mut r, "disabled", t.path(), "hook-scripts", ["disabled", "", ALL_ON])?, disabled_hook_script())
+        assert_same("disabled", answer(mut r, "disabled")?, disabled_hook_script())
         close_recording(r)?
     }
 }
@@ -41,7 +41,7 @@ priv fn hook_states(seen: JobHookInspection) -> std.json.Value {
     jstr("${hook_state_name(seen.started)} ${hook_state_name(seen.completed)}")
 }
 
-/// What Blood writes into `<root>/r-1` for the case `c`, in the words of the reference.
+/// What Blood writes into `<root>/r-1` for the case `c`, in the words of the recording.
 priv fn hook_outcome(root: str, c: HookCase) -> str needs { std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
     let directory = std.path.join(root, "r-1")
     std.sys.Fs.make_dir_all(std.path.join(directory, "hydra-hooks"))?
@@ -75,12 +75,9 @@ test "runner: hook files and .env are written, kept, turned off and inspected as
             let t = std.r#test.TempDir.with_prefix("hydra-hooks")?
             defer std.r#test.TempDir.close_quiet(move t)
             let c = cases[i].clone()
-            let asked = from_members([("env", jopt(c.env)), ("script", jopt(c.script)), ("settings", jstrs(c.settings))])
-            let theirs = std.path.join(t.path(), "typescript")
             let mine = std.path.join(t.path(), "blood")
-            std.sys.Fs.make_dir_all(theirs)?
             std.sys.Fs.make_dir_all(mine)?
-            assert_same("case $i", answer(mut r, "case $i", theirs, "hook-files", [std.json.encode(asked)])?, hook_outcome(mine, c)?)
+            assert_same("case $i", answer(mut r, "case $i")?, hook_outcome(mine, c)?)
         }
         close_recording(r)?
     }

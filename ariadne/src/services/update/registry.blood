@@ -53,14 +53,14 @@ priv const CURL_FAILURES: [(u64, str); 15] = [
     (97, "The proxy refused the connection."),
 ]
 
-/// `registryLocation`: the address of the registry of this ari, or why it has none.
+/// The address of the registry of this ari, or why it has none.
 priv fn own_registry() -> Result<str, str> needs { std.sys.Env } {
     configured_registry([std.sys.Env.var(REGISTRY_VARIABLE), std.sys.Env.var(NPM_REGISTRY_VARIABLE)])
 }
 
-/// `fetchDistTags`: asks `registry` for the releases of ari, with one request through `curl`: the TLS of
-/// Blood itself has not been audited. curl gets no variable of the user but the proxies and the
-/// certificates, reads no `.curlrc`, and has three seconds.
+/// Asks `registry` for the releases of ari, with one request through `curl`: the TLS of Blood itself has
+/// not been audited. curl gets no variable of the user but the proxies and the certificates, reads no
+/// `.curlrc`, and has three seconds.
 priv fn fetch_dist_tags(registry: str) -> RegistryAnswer needs { Programs } fails { clikit.Fault } {
     let deadline = std.sys.Clock.now() + REGISTRY_TIMEOUT_MS * NS_PER_MS
     let end = ask_with_curl("$registry$DIST_TAGS_PATH", .None, deadline)?
@@ -77,7 +77,7 @@ priv fn answer_of(end: CurlEnd) -> RegistryAnswer {
     }
 }
 
-/// `parseTags`. TypeScript takes a list of texts for an object without a version, and so does this.
+/// TypeScript takes a list of texts for an object without a version, and so does this.
 priv fn dist_tags_of(body: str) -> RegistryAnswer {
     let unreadable = RegistryAnswer.Unknown { reason: "the registry's answer is not a JSON object of version strings" }
     let .Some(value) = parse_js_loosely(body) else { return unreadable }

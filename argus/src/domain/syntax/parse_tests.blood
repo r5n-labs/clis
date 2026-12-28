@@ -41,7 +41,7 @@ test "syntax: a source that the grammar refuses fails with the message, place an
         let samples = refused_samples()
         let shown: Vec<str> = []
         for s in samples { shown.push(parse_outcome(s)) }
-        assert_same("errors", answer(mut r, "errors", t.path(), "syntax-errors", [samples_json(samples)])?, std.text.join(shown, "\n"))
+        assert_same("errors", answer(mut r, "errors")?, std.text.join(shown, "\n"))
 
         let lines: Vec<str> = ["", "x", "  x", "\t\u{A0}\u{3000}x", "   ", "🦊 x", " \u{FEFF}ż"]
         let places: Vec<str> = []
@@ -53,7 +53,7 @@ test "syntax: a source that the grammar refuses fails with the message, place an
         let hinted = syntax_not_understood("Message", "a.po", SourcePosition { line: 2, column: .Some(3) }, .Some("Hint"))
         places.push(failure_line(plain, "<none>"))
         places.push(failure_line(hinted, "<none>"))
-        assert_same("positions", answer(mut r, "positions", t.path(), "syntax-positions", [query_texts(lines)])?, std.text.join(places, "\n"))
+        assert_same("positions", answer(mut r, "positions")?, std.text.join(places, "\n"))
         close_recording(r)?
     }
 }

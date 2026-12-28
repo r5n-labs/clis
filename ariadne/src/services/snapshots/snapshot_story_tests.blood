@@ -132,10 +132,10 @@ test "snapshot: a plan is saved, listed and restored as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-snapshot")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        assert_same_snapshots(mut r, "saved", dir, save_story(), true)?
-        assert_same_snapshots(mut r, "kept", dir, kept_story(), true)?
-        assert_same_snapshots(mut r, "restored", dir, restored_plan_story(), true)?
-        assert_same_snapshots(mut r, "tampered", dir, tampered_story(), true)?
+        assert_same_snapshots(mut r, "saved", dir, save_story())?
+        assert_same_snapshots(mut r, "kept", dir, kept_story())?
+        assert_same_snapshots(mut r, "restored", dir, restored_plan_story())?
+        assert_same_snapshots(mut r, "tampered", dir, tampered_story())?
         close_recording(r)?
     }
 }

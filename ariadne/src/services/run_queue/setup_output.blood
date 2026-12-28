@@ -3,7 +3,7 @@ namespace ariadne
 priv const UNTRACKED_STATUS: str = "??"
 priv const UNSTAGED_STATUSES: [str; 3] = [" M", " D", " T"]
 
-/// `setupSnapshot`: what git calls changed in `worktree` before `run.setup` runs, none when git cannot tell.
+/// What git calls changed in `worktree` before `run.setup` runs, none when git cannot tell.
 priv fn setup_snapshot(worktree: str) -> Option<Vec<str>> needs { Programs } fails { clikit.Fault } {
     match (try status_entries(worktree)) {
         .Ok(entries) => .Some(entries.clone()),
@@ -11,8 +11,8 @@ priv fn setup_snapshot(worktree: str) -> Option<Vec<str>> needs { Programs } fai
     }
 }
 
-/// `restoreSetupOutput`: undoes the changes in `worktree` that were not there `before`, as far as they are plain
-/// files inside of it, or gives the reason why it could not.
+/// Undoes the changes in `worktree` that were not there `before`, as far as they are plain files inside of it,
+/// or gives the reason why it could not.
 priv fn restore_setup_output(worktree: str, before: [str]) -> Option<str> needs { Programs } fails { clikit.Fault } {
     let undone = try {
         for entry in status_entries(worktree)? { if !before.any({ known => known == entry }) { restore_entry(worktree, entry)? } }

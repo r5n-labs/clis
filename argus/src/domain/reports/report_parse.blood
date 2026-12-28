@@ -51,7 +51,7 @@ priv fn parse_skipped(v: Option<std.json.Value>) -> Vec<SkippedFile> fails { Inv
     out
 }
 
-/// `parseContext` in reports/schema.ts. The sources are taken over.
+/// A context of a report, which takes over the sources of `v`.
 priv fn parse_report_context(move v: std.json.Value) -> ReviewContext fails { Invalid } {
     let members = moved_record(.Some(move v), "context")?
     let related: Vec<RelatedSource> = []
@@ -77,7 +77,7 @@ priv fn taken_text(mut members: Vec<(str, std.json.Value)>, key: str) -> str fai
     }
 }
 
-/// `parseVerification` in reports/schema.ts.
+/// The verdict that a result of a report carries, none when it is `null`.
 priv fn parse_report_verification(v: Option<std.json.Value>) -> Option<Verification> fails { Invalid } {
     if v is .Some(.Null) { return .None }
     let verdict: Vec<(str, std.json.Value)> = []
@@ -96,8 +96,8 @@ priv struct ReportPlaces {
     questions: Map<str, u64>
 }
 
-/// `parseResult` in reports/schema.ts. A result that names a context or a question which the report
-/// does not have gets `MISSING_PLACE` for it.
+/// A result of a report. One that names a context or a question which the report does not have gets
+/// `MISSING_PLACE` for it.
 priv fn parse_report_result(v: std.json.Value, places: ReportPlaces) -> ReportResult fails { Invalid } {
     let raw = record_of(.Some(v.clone()), "result")?
     let definition_id = text_value(member(raw, "definitionId"))?
@@ -157,8 +157,8 @@ priv fn parse_report_summary(v: Option<std.json.Value>) -> ReportSummary fails {
     }
 }
 
-/// The report of a snapshot, `parseReport` in reports/schema.ts. It takes over the sources of `r`,
-/// whose hash has been checked, so only a report that was made by hand fails here.
+/// The report of a snapshot. It takes over the sources of `r`, whose hash has been checked, so only
+/// a report that was made by hand fails here.
 priv fn parse_report(move r: RestoredReport) -> Report fails { Invalid } {
     let version = number_value(member(r.members, "formatVersion"))?
     let places = ReportPlaces { contexts: Map.new(), questions: Map.new() }

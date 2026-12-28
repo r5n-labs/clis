@@ -20,7 +20,7 @@ priv struct Leftover {
     age_ns: i64
 }
 
-/// `checkLeftovers`: what interrupted runs left behind for the repository `root`. A person removes it, never ari.
+/// What interrupted runs left behind for the repository `root`. A person removes it, never ari.
 priv fn check_leftovers(root: str) -> DoctorCheck needs { Programs } fails { clikit.Fault } {
     let found = leftovers_of(root)?
     if found.is_empty() { return doctor_pass(LEFTOVERS_CHECK, "no leftover ari-base-* or ari-index-* directory older than one hour") }
@@ -34,14 +34,13 @@ priv fn check_leftovers(root: str) -> DoctorCheck needs { Programs } fails { cli
     doctor_warn(LEFTOVERS_CHECK, "${found.len()} directory(ies) left behind by an interrupted run: ${std.text.join(names, "; ")}", std.text.join(commands, " && "))
 }
 
-/// `removalCommand`: git removes a worktree that still names its repository; the copy of a review does not.
+/// Git removes a worktree that still names its repository; the copy of a review does not.
 priv fn leftover_removal(leftover: Leftover) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let linked = leftover.kind == .BaseWorktree && entry_at(join_path(leftover.path, GIT_ENTRY))? is .Some(s) && s.kind is .File
     if linked { "git worktree remove --force ${shell_quoted(leftover.path)}" } else { "rm -r ${shell_quoted(leftover.path)}" }
 }
 
-/// `findLeftovers`: an index names the repository it is for, and a worktree counts when git knows it as one of
-/// `root`.
+/// An index names the repository it is for, and a worktree counts when git knows it as one of `root`.
 priv fn leftovers_of(root: str) -> Vec<Leftover> needs { Programs } fails { clikit.Fault } {
     let own_index = index_directory_prefix(root)
     let registered = worktree_places(root)?
@@ -63,8 +62,8 @@ priv fn leftovers_of(root: str) -> Vec<Leftover> needs { Programs } fails { clik
     out
 }
 
-/// `registeredWorktrees`: where the worktrees of `root` stand. A repository without any has none, but an
-/// interrupted git is no answer.
+/// Where the worktrees of `root` stand. A repository without any has none, but an interrupted git is no
+/// answer.
 priv fn worktree_places(root: str) -> Set<str> needs { Programs } fails { clikit.Fault } {
     let out: Set<str> = Set.new()
     let admin = git_path(root, WORKTREES_ENTRY) catch { f => if is_interruption(f) { fail f } else { return out } }

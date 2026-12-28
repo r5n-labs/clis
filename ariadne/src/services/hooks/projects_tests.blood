@@ -27,7 +27,7 @@ priv fn governing(name: str, script: str, paths: [str]) -> GitScenario {
     GitScenario { name: name.clone(), script: script.clone(), questions: compact_json(js_list([js_list(question)])) }
 }
 
-/// The repositories of the TypeScript tests of projects.ts, and more.
+/// Repositories that are nested, linked, moved or broken, and places without one, each with paths in them.
 priv fn project_scenarios() -> Vec<GitScenario> {
     let inner = "(mkdir -p inner/src inner/.ari; cd inner; git init -q; echo '{}' >.ari/config.json; echo a >src/a.txt)\n"
     let active = "${task_script("work", "active", RECORDED_BASE, "[\"src/**\"]", "basic")}${pointer_script("work")}"
@@ -55,12 +55,6 @@ priv fn project_scenarios() -> Vec<GitScenario> {
         governing("moved-work-tree", "${SEEDED}git config core.worktree \"$$PWD/src\"", ["src/a.txt", "docs/d.md"]),
         governing("bare", "git init -q --bare; mkdir .ari .git", ["x", "objects/x"]),
         governing("without-config", "git init -q; mkdir .ari", ["x"]),
-        GitScenario {
-            name: "case-names",
-            script: "$SEEDED$active",
-            questions: "[]",
-            live: "[[\"governing\",\"<root>/SRC/a.txt\",\"<root>/Docs/new.txt\",\"<root>/../Case-Names/src/a.txt\",\"<root>/../Case-Names/new.txt\"]]",
-        },
     ]
 }
 

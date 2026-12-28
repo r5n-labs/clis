@@ -33,7 +33,7 @@ priv struct PackCommand {
     run: str
 }
 
-/// `trustSubject`: everything that `config` and the packs of the project `root` let ari run.
+/// Everything that `config` and the packs of the project `root` let ari run.
 priv fn trust_subject(root: str, config: AriConfig) -> TrustSubject needs { std.sys.Fs } fails { clikit.Fault } {
     let gates = pack_commands(root)?
     let digest = sha256_hex(std.bytes.of_str(stable_stringify(trust_document(config, gates))))
@@ -76,7 +76,6 @@ priv fn pack_commands(root: str) -> Vec<PackCommand> needs { std.sys.Fs } fails 
     out
 }
 
-/// `describeCommands`.
 priv fn trusted_commands(config: AriConfig, gates: [PackCommand]) -> Vec<TrustedCommand> {
     let out: Vec<TrustedCommand> = []
     for i in 0..config.agents.len() {
@@ -101,7 +100,7 @@ priv fn trusted_commands(config: AriConfig, gates: [PackCommand]) -> Vec<Trusted
     out
 }
 
-/// `describeAgent`: the command of the agent `name`, and the one for reviews when it has its own.
+/// The command of the agent `name`, and the one for reviews when it has its own.
 priv fn agent_commands(name: str, agent: AgentConfig) -> Vec<TrustedCommand> {
     let environment = agent_variables(agent)
     let out: Vec<TrustedCommand> = [
@@ -113,13 +112,12 @@ priv fn agent_commands(name: str, agent: AgentConfig) -> Vec<TrustedCommand> {
     out
 }
 
-/// `environmentOf`.
 priv fn agent_variables(agent: AgentConfig) -> str {
     if agent.inherit_env == .Some(true) { return EVERY_VARIABLE }
     if agent.env is .Some(names) { named_variables(names) } else { BASE_VARIABLES }
 }
 
-/// `modelOf`: how a model gets into `argv`, or `.None` when none does.
+/// How a model gets into `argv`, or `.None` when none does.
 priv fn model_note(agent: AgentConfig, argv: [str]) -> Option<str> {
     let model: Option<str> = if agent.model is .Some(name) { .Some(shown_argv([name.clone()])) } else { .None }
     if argv.any({ part => part.contains(MODEL_PLACEHOLDER) }) {
@@ -130,7 +128,7 @@ priv fn model_note(agent: AgentConfig, argv: [str]) -> Option<str> {
     .Some(if model is .Some(name) { "appends $flag $name by default" } else { "appends $flag $MODEL_PLACEHOLDER when a model is named" })
 }
 
-/// `describeArgus`: each call of argus, with the parts in braces that ari fills in.
+/// Each call of argus, with the parts in braces that ari fills in.
 priv fn argus_commands(argus: ReviewArgus) -> Vec<TrustedCommand> {
     let call = ArgusInvocation { config_path: argus.config.clone(), base: ARGUS_BASE_SHOWN, only: .Some(ARGUS_ONLY_SHOWN), file: .Some(ARGUS_FILE_SHOWN) }
     let out: Vec<TrustedCommand> = []
@@ -142,12 +140,12 @@ priv fn argus_commands(argus: ReviewArgus) -> Vec<TrustedCommand> {
     out
 }
 
-/// `namedEnvironment`: the variables of a command that gets `names` besides the usual ones.
+/// The variables of a command that gets `names` besides the usual ones.
 priv fn named_variables(names: Vec<str>) -> str {
     if names.is_empty() { BASE_VARIABLES } else { "$BASE_VARIABLES and ${std.text.join(names, ", ")}" }
 }
 
-/// `shellLine`: `argv` on one line, with a word in quotes unless all of it is plain.
+/// `argv` on one line, with a word in quotes unless all of it is plain.
 priv fn shown_argv(argv: [str]) -> str {
     let words: Vec<str> = []
     for word in argv { words.push(if is_plain_argument(word) { word.clone() } else { js_string(word) }) }

@@ -13,9 +13,9 @@ priv struct CopyOrigin {
     refs: str
 }
 
-/// `withIsolatedRepository`: hands `use` the worktree `directory` while it has a repository of its own, with
-/// `snapshot` as its `HEAD`. It reads the objects of the real one and can change none of its refs or
-/// settings. Afterwards the worktree belongs to the real repository again, whatever happened.
+/// Hands `use` the worktree `directory` while it has a repository of its own, with `snapshot` as its `HEAD`.
+/// It reads the objects of the real one and can change none of its refs or settings. Afterwards the worktree
+/// belongs to the real repository again, whatever happened.
 priv fn with_isolated_repository<T>(git: GitRunner, settings: [(str, str)], directory: str, snapshot: str, use: str -> T fails E) -> T needs { Programs, FileMode, std.sys.Random } fails { clikit.Fault, E } {
     let located = run_git_by(git, directory, ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", "--show-object-format"], GitOptions {})?.stdout.split("\n")
     let asked: Vec<str> = ["for-each-ref", "--format=$PACKED_REF_FORMAT"]

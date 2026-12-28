@@ -1,8 +1,8 @@
 namespace argus
 
-/// The parsed files of a project in the order of the walk, `files` of `Project` in
-/// domain/source-target.ts. An index over them keeps places, so no source is copied, and what a
-/// language knows of a file beside its `SourceFile` stays in a list of the language's own.
+/// The parsed files of a project in the order of the walk. An index over them keeps places, so no
+/// source is copied, and what a language knows of a file beside its `SourceFile` stays in a list
+/// of the language's own.
 priv struct SourceFiles {
     files: Vec<SourceFile>
     places: Map<str, u64>

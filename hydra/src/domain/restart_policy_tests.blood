@@ -1,8 +1,6 @@
 namespace hydra
 
-/// Settings small enough to walk through, as the reference takes them.
-priv const SHORT_SETTINGS: str = r#"{"backoffMs":[5000,15000,60000],"cooldownMs":120000,"healthyMs":100000,"maxRestarts":3,"windowMs":300000}"#
-
+/// Settings small enough to walk through.
 priv fn short_settings() -> RestartSettings {
     RestartSettings { backoff_ms: [5_000, 15_000, 60_000], cooldown_ms: 120_000, healthy_ms: 100_000, max_restarts: 3, window_ms: 300_000 }
 }
@@ -11,18 +9,6 @@ priv fn short_settings() -> RestartSettings {
 priv struct PolicyCase {
     short: bool
     steps: Vec<(bool, i64)>
-}
-
-priv fn policy_json(cases: [PolicyCase]) -> str {
-    let out: Vec<str> = []
-    for c in cases {
-        let steps: Vec<str> = []
-        for s in c.steps {
-            steps.push("[${s.0},${s.1}]")
-        }
-        out.push("{\"settings\":${if c.short { SHORT_SETTINGS.clone() } else { "null" }},\"steps\":[${std.text.join(steps, ",")}]}")
-    }
-    "[${std.text.join(out, ",")}]"
 }
 
 priv fn policy_text(c: PolicyCase) -> str {
@@ -63,8 +49,6 @@ priv fn always_down(short: bool, every: i64, looks: i64) -> PolicyCase {
 
 test "supervise: the restart policy gives the verdicts and tracks of TypeScript" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("hydra-policy")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let cases: Vec<PolicyCase> = [
             always_down(true, 5_000, 80),
             always_down(true, 1_000, 200),
@@ -77,7 +61,7 @@ test "supervise: the restart policy gives the verdicts and tracks of TypeScript"
             PolicyCase { short: true, steps: [(false, 0), (false, 5_000), (false, 299_999), (false, 300_000), (false, 360_000)] },
         ]
         let r = recording("restart-policy")?
-        let expected = answer(mut r, "every case", t.path(), "restart-policy", [policy_json(cases)])?
+        let expected = answer(mut r, "every case")?
         let texts: Vec<str> = []
         for c in cases {
             texts.push(policy_text(c))

@@ -78,7 +78,7 @@ priv struct TouchIdCommand {
     limit_ms: u64 = TOUCH_ID_TIMEOUT_MS
 }
 
-/// `touchIdCommand`. The reason is an argument and never a part of the script.
+/// The reason is an argument and never a part of the script.
 priv fn touch_id_command(mode: TouchIdMode, reason: str) -> TouchIdCommand needs { UserPlaces } fails { clikit.Fault } {
     let vars: Vec<(str, str)> = [(HOME_VARIABLE, home_directory()?), (PATH_VARIABLE, TOUCH_ID_PATH)]
     if std.sys.Env.var("LANG") is .Some(lang) { vars.push(("LANG", lang)) }
@@ -89,7 +89,7 @@ priv fn touch_id_command(mode: TouchIdMode, reason: str) -> TouchIdCommand needs
     TouchIdCommand { argv: [OSASCRIPT, "-l", "JavaScript", "-e", TOUCH_ID_SCRIPT, word, reason.clone(), "$TOUCH_ID_TIMEOUT_MS"], vars }
 }
 
-/// `runTouchId`: runs `command` and reads its answer. A signal ends the program, and the dialog with it.
+/// Runs `command` and reads its answer. A signal ends the program, and the dialog with it.
 priv fn ask_touch_id(command: TouchIdCommand) -> TouchIdOutcome needs { Programs } fails { clikit.Fault } {
     let vars: Vec<(str, Option<str>)> = []
     for v in command.vars { vars.push((v.0.clone(), .Some(v.1.clone()))) }
@@ -98,7 +98,7 @@ priv fn ask_touch_id(command: TouchIdCommand) -> TouchIdOutcome needs { Programs
     touch_id_outcome(decoded(ran.stdout.view_of()), decoded(ran.stderr.view_of()), code)
 }
 
-/// `touchIdOutcome`: what the answer `stdout` of the script means.
+/// What the answer `stdout` of the script means.
 priv fn touch_id_outcome(stdout: str, stderr: str, code: u64) -> TouchIdOutcome {
     let printed = printed_touch(stdout)
     if code != SUCCESS || printed.is_none() {
@@ -115,7 +115,7 @@ priv fn touch_id_outcome(stdout: str, stderr: str, code: u64) -> TouchIdOutcome 
     .Unavailable("LocalAuthentication failed with code ${js_number(number)}")
 }
 
-/// `parsedResult`: the members `ok` and `code` of the object in `stdout`.
+/// The members `ok` and `code` of the object in `stdout`.
 priv fn printed_touch(stdout: str) -> Option<(bool, std.json.Value)> {
     let .Some(value) = parse_js_loosely(js_trimmed(stdout)) else { return .None }
     let .Some(given) = field(value, "ok") else { return .None }

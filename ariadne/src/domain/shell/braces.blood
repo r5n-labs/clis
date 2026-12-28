@@ -29,8 +29,8 @@ priv enum BraceParts {
     Parts(Vec<str>),
 }
 
-/// `braceWords`: the words that bash makes of the braces in `word`, or `word` alone when it has none
-/// or stands for more than `MAX_BRACE_WORDS`.
+/// The words that bash makes of the braces in `word`, or `word` alone when it has none or stands for
+/// more than `MAX_BRACE_WORDS`.
 priv fn shell_brace_words(word: str) -> Vec<str> {
     let out: Vec<str> = []
     let waiting: Vec<BraceWord> = [BraceWord { done: "", rest: word.clone() }]

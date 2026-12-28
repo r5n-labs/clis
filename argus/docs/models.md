@@ -20,9 +20,9 @@ argus run --dry-run --config /path/to/reviews/config.json
 argus run --limit 5 --config /path/to/reviews/config.json
 ```
 
-For Clef Flash, use `clef-flash`. For Jev, use `jev-1.13.0`. Other unprefixed model IDs are passed to TypeSafe, so their availability depends on that API; unsupported Cloudflare model IDs are rejected during planning.
+For Clef Flash, use `clef-flash`. For Jev, use `jev-1.13.0`. Other unprefixed model IDs are passed to TypeSafe, so their availability depends on that API; any other ID that begins with `@cf/` is refused when it is set and when a configuration with it is loaded.
 
-The short and canonical Cloudflare names share a cache identity. Different models and providers keep separate answers, and so do different [custom TypeSafe endpoints](#custom-typesafe-endpoint) and [self-hosted Clef endpoints](#self-hosted-clef-endpoint). Existing Jev and Clef configurations and cached answers remain usable.
+The short and canonical Cloudflare names share a cache identity. Different models and providers keep separate answers, and so do different [custom TypeSafe endpoints](#custom-typesafe-endpoint) and [self-hosted Clef endpoints](#self-hosted-clef-endpoint).
 
 ## Credentials
 
@@ -96,11 +96,11 @@ Redirects are never followed, so an endpoint cannot forward your key and source 
 
 Every command that plans a review (`run`, `run --dry-run`, `report create` and `report verify`) reads the URL variable of the configured model, so the cache lookup matches what `run` would send. Planning needs no API key and makes no request, so `run --dry-run` works offline with a custom URL. Report retrieval and configuration commands do not read it.
 
-Answers and request receipts obtained through a custom URL are cached under their own identity: the normalised URL joins the question and request fingerprints. They are never mixed with answers from the default TypeSafe endpoint or from Cloudflare Workers AI, and two different URLs do not share answers. When the variable is unset, identities are exactly what they were before, so existing caches remain valid. Switching the URL schedules the affected checks again, and `run --dry-run` shows how many. The API key is not part of the identity.
+Answers and request receipts obtained through a custom URL are cached under their own identity: the normalised URL joins the question and request fingerprints. They are never mixed with answers from the default TypeSafe endpoint or from Cloudflare Workers AI, and two different URLs do not share answers. Without the variable nothing is added to the fingerprints, so answers saved before it was set count again once it is unset. Switching the URL schedules the affected checks again, and `run --dry-run` shows how many. The API key is not part of the identity.
 
 ## Requests and limits
 
-Argus applies the smaller of its configured request budget and the provider's limits. Defaults remain 32 questions and 100,000 bytes per request. Cloudflare batches are capped at 64 questions and 13 MiB, with at most 255 answer choices per question. Invalid choices or unsupported Cloudflare models fail before API calls; oversized checks are reported as blocked.
+Argus applies the smaller of its configured request budget and the provider's limits. The defaults are 32 questions and 100,000 bytes per request. Cloudflare batches are capped at 64 questions and 13 MiB, with at most 255 answer choices per question. Invalid choices or unsupported Cloudflare models fail before API calls; oversized checks are reported as blocked.
 
 Argus sends its selected context intact, but byte limits are not token limits. Cloudflare documents that state exceeding the model's context window may be truncated. A complete client payload therefore does not guarantee that the model considered every part of it; see the [Clef input specification](https://developers.cloudflare.com/workers-ai/models/clef/).
 

@@ -2,7 +2,7 @@ namespace ariadne
 
 priv const SHORT_HASH: u64 = 12
 
-/// `renderCandidates`: the files of Claude Code's memory that somebody has to judge, with their texts.
+/// The files of Claude Code's memory that somebody has to judge, with their texts.
 priv fn render_import_candidates(found: ImportCandidates) -> str {
     let location = found.state.location
     let notes: Vec<str> = []
@@ -42,7 +42,7 @@ priv fn candidate_block(one: DecidedMemory, body: str) -> str {
     "${file.name} (${name_of(MEMORY_STATUSES, one.status)}$hash): suggested ${name_of(KNOWLEDGE_KINDS, file.suggested.kind)}, $tier; $privacy$index$gone\n${fenced(body)}"
 }
 
-/// `renderImportApplied`: what an import wrote, or would write when it has no entry in the ledger.
+/// What an import wrote, or would write when it has no entry in the ledger.
 priv fn render_import(applied: AppliedImport) -> str {
     let committed: u64 = 0
     for one in applied.created { if one.tier is .Committed { committed += 1 } }
@@ -58,8 +58,7 @@ priv fn render_import(applied: AppliedImport) -> str {
     "$done\nCommit the $committed new file(s) under .ari/knowledge/ on this branch; until a branch that holds them is merged, other branches see these files as imported elsewhere."
 }
 
-/// `renderImportUndone`: what an undo of an import removed, or would remove when it has no entry in the
-/// ledger.
+/// What an undo of an import removed, or would remove when it has no entry in the ledger.
 priv fn render_import_undo(done: UndoneImport) -> str {
     let removed = counted_as(done.undo.removed.len(), "entry", "entries")
     let reopened = "${done.undo.reopened.len()} file(s)"

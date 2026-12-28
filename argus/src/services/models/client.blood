@@ -14,14 +14,13 @@ priv fn known_model(model: str) -> ReviewModel fails { clikit.Fault } {
 }
 
 /// The endpoint that the environment sets for `model`, as it is part of the identity of every
-/// answer: `endpointIdentity` in providers/create-evaluator.ts. `.None` means the default.
+/// answer. `.None` means the default.
 priv fn model_endpoint_identity(model: str) -> Option<str> needs { std.sys.Env } fails { clikit.Fault } {
     let known = known_model(model)?
     model_endpoint(known.url_variable, first_model_variable([known.url_variable.clone()]), known.default_url)?
 }
 
-/// The variables that have to be set before `model` can be asked, `missingCredentials` in
-/// providers/create-evaluator.ts.
+/// The variables that still have to be set before `model` can be asked.
 priv fn missing_model_credentials(model: str) -> Vec<str> needs { std.sys.Env } fails { clikit.Fault } {
     let known = known_model(model)?
     let own_endpoint = known.provider is .TypeSafe || !first_model_variable([known.url_variable.clone()]).is_empty()
@@ -36,7 +35,7 @@ priv fn missing_model_credentials(model: str) -> Vec<str> needs { std.sys.Env } 
 }
 
 /// The client that asks `model` with the endpoint and the credentials of the environment, repeating
-/// a failed request up to `retries` times, `createEvaluator` in providers/create-evaluator.ts.
+/// a failed request up to `retries` times.
 priv fn model_client(model: str, retries: u64 = 3) -> ModelClient needs { std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault } {
     let known = known_model(model)?
     let endpoint = model_endpoint_identity(model)?

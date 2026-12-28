@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// `routes each stage to its agent and model` and `--agent and --model override the routing` of routing.test.ts.
-/// An agent for reviews may stand in the settings, but no run takes it for the task.
+/// Each stage goes to its agent and model, and `--agent` and `--model` override the routing. An agent for
+/// reviews may stand in the settings, but no run takes it for the task.
 priv const ROUTED_STORY: str = r#"
 ["agents",{"builder":{"script":"echo \"builder $2 $3\"; echo done >src/done.txt","model":"steady","modelFlag":"--model"},"tester":{"command":["sh","-c","echo \"tester model=$2\"","tester","{prompt}","{model}"],"model":"unused"}},{"routing":{"default":"builder","stages":{"red":"tester:sharp"}}}]
 ["trust"]

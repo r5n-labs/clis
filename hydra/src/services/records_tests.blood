@@ -124,22 +124,6 @@ test "config: a records update fails ConfigLocked after 10 seconds behind anothe
     }
 }
 
-priv const CONTENDED_RECORDS: u64 = 40
-
-/// Records runners in `home` while the TypeScript Hydra records as many, and asserts that both
-/// kept every one; only while recording, because it runs the TypeScript code.
-priv fn assert_none_lost(r: Recording, home: str) needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Random } fails { clikit.Fault, std.sys.IoError } {
-    std.sys.Fs.make_dir_all(home)?
-    spawn_background(home, [r.reference.clone(), "record-many", "$CONTENDED_RECORDS"])?
-    assert appears(std.path.join(home, "typescript.ready"))
-    for i in 0..CONTENDED_RECORDS {
-        record_runner(home, sample_record("blood", "$i"))?
-    }
-    assert appears(std.path.join(home, "typescript.done"))
-    assert (load_config(home)?).runners.len() == 2 * CONTENDED_RECORDS
-    assert names_in(home)? == ["config.json", "typescript.done", "typescript.ready"]
-}
-
 /// Another process that takes `runner-records.lock` as Hydra does, holds it for half a second,
 /// writes a record of its own into `config.json` meanwhile, marks that it is done and then
 /// releases the lock.
@@ -185,14 +169,11 @@ test "config: the records two TypeScript or Blood commands save are the same doc
         let t = std.r#test.TempDir.with_prefix("hydra-records")?
         defer std.r#test.TempDir.close_quiet(move t)
         let mine = std.path.join(t.path(), "blood")
-        let theirs = std.path.join(t.path(), "typescript")
-        for home in [mine.clone(), theirs.clone()] {
-            put(std.path.join(home, "config.json"), "{\n  \"note\": \"keep\",\n  \"profiles\": {}\n}\n")?
-        }
+        put(std.path.join(mine, "config.json"), "{\n  \"note\": \"keep\",\n  \"profiles\": {}\n}\n")?
         let first = sample_record("web", "web-1")
         let second = sample_record("ci", "web-1")
         let r = recording("records-saved")?
-        let expected = answer(mut r, "config.json", theirs, "record-runners", [std.json.encode(record_json(first)), std.json.encode(record_json(second))])?
+        let expected = answer(mut r, "config.json")?
         record_runner(mine, first)?
         record_runner(mine, second)?
         set_desired_state(mine, "web", ["web-1"], .Stopped)?
@@ -200,7 +181,6 @@ test "config: the records two TypeScript or Blood commands save are the same doc
         record_runner(mine, second)?
         drop_runner_records(mine, "ci", ["gone"])?
         assert_same("config.json", expected, text_at(std.path.join(mine, "config.json")))
-        if is_live(r) { assert_none_lost(r, std.path.join(t.path(), "both"))? }
         close_recording(r)?
     }
 }

@@ -3,8 +3,7 @@ namespace argus
 priv const DEFAULT_CONCURRENCY: u64 = 8
 priv const MAX_CONCURRENCY: u64 = 32
 
-/// Has the requests of a plan answered and saves every answer, `ReviewRunner` in
-/// services/ReviewRunner.ts.
+/// Has the requests of a plan answered and saves every answer.
 priv struct ReviewRunner {
     store: EvaluationStore
     concurrency: u64
@@ -47,10 +46,10 @@ priv fn review_runner(store: EvaluationStore, concurrency: u64, keep_payloads: b
 }
 
 /// Has `batches` answered, as many at a time as the runner allows, tells `tell` about each that is
-/// saved, and refreshes the plan with `refresh`, `run` in services/ReviewRunner.ts. After the first
-/// failure no further batch is taken, those under way are still finished and saved, and the run then
-/// fails with it. `calls` has no request before and after; every run of a session gets the same one,
-/// because what the provider allows is counted there.
+/// saved, and refreshes the plan with `refresh`. After the first failure no further batch is taken,
+/// those under way are still finished and saved, and the run then fails with it. `calls` has no request
+/// before and after; every run of a session gets the same one, because what the provider allows is
+/// counted there.
 priv fn run_requests(runner: ReviewRunner, mut calls: ModelCalls, mut plan: ReviewPlan, batches: [RequestBatch], tell: RunUpdate -> (), refresh: (mut ReviewPlan) -> Result<(), clikit.Fault>) needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
     let state = RunState {}
     answer_batches(runner, mut calls, plan, batches, mut state, tell)

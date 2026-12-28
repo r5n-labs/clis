@@ -5,8 +5,8 @@ priv const NOTE_FILE_TAG: str = "NoteFileUnreadable"
 priv const NOTE_TEXT_TAG: str = "NoteTextInvalid"
 priv const STDIN_SOURCE: str = "standard input"
 
-/// `readNoteFile`: the text of a note in the file `path`. Only a regular file is read, and nothing waits
-/// for the writer of a pipe.
+/// The text of a note in the file `path`. Only a regular file is read, and nothing waits for the writer
+/// of a pipe.
 priv fn read_note_file(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let fd = std.sys.Fs.open(path, .ReadNonBlock) catch { e => fail unreadable_note(path, file_fault("open", path, e).message, true) }
     let read = try note_file_bytes(path, fd)
@@ -25,8 +25,7 @@ priv fn note_file_bytes(path: str, fd: std.os.Fd) -> Vec<u8> needs { std.sys.Fs 
     }
 }
 
-/// `readNoteStdin`: the text of a note from the standard input, which is not read further than a note
-/// may be long.
+/// The text of a note from the standard input, which is not read further than a note may be long.
 priv fn read_note_stdin() -> str needs { std.os.Libc, Interrupts } fails { clikit.Fault } {
     let bytes = read_input(NOTE_INPUT_MAX_BYTES)?
     if bytes.len() > NOTE_INPUT_MAX_BYTES { fail long_note(STDIN_SOURCE) }

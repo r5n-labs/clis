@@ -56,7 +56,7 @@ priv struct JudgedStage {
     at: str
 }
 
-/// `checkActive`: evaluates the gates of the active task and writes nothing but the journal.
+/// Evaluates the gates of the active task and writes nothing but the journal.
 priv fn check_active(root: str, mut ledger: Option<Ledger>) -> StageCheck needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let stored = active_stored_task(workspace, .None)?
@@ -74,8 +74,8 @@ priv fn check_active(root: str, mut ledger: Option<Ledger>) -> StageCheck needs 
     StageCheck { stage: stage.name.clone(), gates, ok, contract_changed, gates_changed, task: task.clone() }
 }
 
-/// `completeStage`: evaluates the gates of the active task and records what they say: the next stage, a
-/// failed attempt, a question for a person or a wait for one. An interrupted ari records nothing.
+/// Evaluates the gates of the active task and records what they say: the next stage, a failed attempt,
+/// a question for a person or a wait for one. An interrupted ari records nothing.
 priv fn complete_stage(root: str, options: CompletionOptions, mut ledger: Option<Ledger>) -> StageCompletion needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let stored = active_stored_task(workspace, options.task)?
@@ -157,7 +157,7 @@ priv fn settle_record(workspace: Workspace, seen: TaskRecord, journal: [JournalE
     }?
 }
 
-/// `gateInputs`: what the gates of a stage depend on in the record, as one text.
+/// What the gates of a stage depend on in the record, as one text.
 priv fn gate_inputs(record: TaskRecord) -> str {
     let out = record.clone()
     out.evidence = []
@@ -176,7 +176,7 @@ priv fn whole_journal(state: str, id: str) -> Vec<JournalEvent> needs { std.sys.
     out
 }
 
-/// `gateEvent`: the line of the journal about the gates of a stage.
+/// The line of the journal about the gates of a stage.
 priv fn gate_event(type_: JournalEventType, id: str, judged: JudgedStage) -> JournalEvent {
     let failing: Vec<str> = []
     for gate in judged.gates { if !gate.ok { failing.push(name_of(GATE_KINDS, gate.gate)) } }
@@ -189,8 +189,8 @@ priv fn gate_event(type_: JournalEventType, id: str, judged: JudgedStage) -> Jou
     JournalEvent { at: judged.at.clone(), type_, task: id.clone(), detail }
 }
 
-/// `settleTrustFirst`: asks a person at the terminal for their trust before the first gate runs, not in the
-/// middle of the gates.
+/// Asks a person at the terminal for their trust before the first gate runs, not in the middle of the
+/// gates.
 priv fn settle_trust_first(workspace: Workspace, stage: Stage) needs { TrustPrompt } fails { clikit.Fault } {
     if !clikit.can_ask(false) || !stage.gates.any({ gate => starts_configured_commands(gate_kind(gate), workspace.config) }) { return }
     require_trusted_config(TrustContext { root: workspace.root.clone(), config: workspace.config.clone() }, "run the gates of stage \"${stage.name}\"")?
@@ -206,7 +206,7 @@ priv fn starts_configured_commands(kind: GateKind, config: AriConfig) -> bool {
     }
 }
 
-/// `requireUnchangedJudgedTree`: the tree has to be the one that the gates judged.
+/// The tree has to be the one that the gates judged.
 priv fn require_unchanged_judged_tree(root: str, id: str, judged: str) needs { Workflow } fails { clikit.Fault } {
     let after = tree_hash(root, [RECORD_GLOB])?
     if after == judged { return }
@@ -218,8 +218,7 @@ priv fn require_unchanged_judged_tree(root: str, id: str, judged: str) needs { W
     )
 }
 
-/// `releaseWorktree`: forgets the active task that is done. A failure is a warning, because the record is
-/// written already.
+/// Forgets the active task that is done. A failure is a warning, because the record is written already.
 priv fn release_worktree(workspace: Workspace, id: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     let released = try clear_claimed(workspace, id)
     let .Err(f) = released else { return .None }

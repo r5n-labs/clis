@@ -36,7 +36,6 @@ test "queue: a story refuses to start when a place of its user or an act lies ou
         for place in ["..", "../typescript", "/elsewhere"] {
             assert story_refusal(QueueStory { script: "exit 1", acts: "$paths\n[\"$place\",\"paths\"]" }).contains("must not reach")
         }
-        assert story_refusal(QueueStory { script: "exit 1", acts: paths.clone(), live: r#"["..","paths"]"# }).contains("must not reach")
         assert !story_refusal(QueueStory { script: "exit 1", acts: paths }).contains("must not reach")
     }
 }
@@ -87,12 +86,6 @@ test "queue: git answers a run as in TypeScript" {
 ["work","checkedOutIn","stumble"]
 ["linked","sh","git symbolic-ref HEAD refs/tags/noted"]
 ["linked","taskHead"]"#,
-            live: r#"["work","taskGit",["nonsense"],[0]]
-["work","taskGit",["rev-parse","nope"],[0]]
-["work","ancestor","nope","main"]
-["work","revision","main:x.txt"]
-["outside","taskHead"]
-["outside","revision","HEAD"]"#,
         })?
     }
 }
@@ -260,11 +253,6 @@ REFS
 ["work","put",".git/ari/run/branch.json",{"version":2}]
 ["work","readBranchFile"]
 REFS"#.replace("REFS", refs),
-            live: r#"["work","sh","rm .git/ari/run/branch.json"]
-["work","sh","git update-ref refs/heads/ari/integration at-finished"]
-["work","applyStartRule","ari/integration","@at-squashed","run-7"]
-["work","readBranchFile"]
-["work","applyStartRule","bad..name","@at-one","run-13"]"#,
         })?
     }
 }
@@ -301,7 +289,7 @@ test "queue: a commit tells its configuration and its tasks as in TypeScript" {
             acts.push("[\"work\",\"statusesAt\",\"at-$name\"]")
         }
         for line in [r#"["work","statusesAt","at-statuses"]"#, r#"["work","doneOnBranch","main"]"#, r#"["work","doneOnBranch","nope"]"#, r#"["work/.ari","statusesAt","at-statuses"]"#] { acts.push(line.clone()) }
-        assert_same_queue_story("queue-tip", QueueStory { script: tip_script(), acts: std.text.join(acts, "\n"), live: r#"["work","readTip","nope"]"# })?
+        assert_same_queue_story("queue-tip", QueueStory { script: tip_script(), acts: std.text.join(acts, "\n") })?
     }
 }
 
@@ -378,7 +366,8 @@ test "queue: a command of the configuration ends, says and leaves what it does u
             let vars: Vec<(str, Option<str>)> = []
             if words[1] is .Object { keys, values } { for i in 0..keys.len() { vars.push((keys[i].clone(), act_text(values[i]))) } }
             let argv: Vec<str> = [helper.clone(), "limited", own.clone(), compact_json(words[0])]
-            for word in words[2..] { argv.push(act_text(word) ?? "") }
+            // A signal can end `sleep` before its shell, which must not go on then.
+            for word in words[2..] { argv.push((act_text(word) ?? "").replace("; echo over", " && echo over")) }
             provide { std.sys.Env.Fixed(fixture_env(own, [])?) } {
                 let ran = run_program(Program { argv, cwd: own.clone(), vars })?
                 shown.push("${compact_json(case)}\n${decoded(ran.stdout.view_of())}\n${js_string(decoded(ran.stderr.view_of()))}")
@@ -396,25 +385,20 @@ test "queue: the last lines of an output are those of TypeScript" {
         let r = recording("queue-words")?
         let t = std.r#test.TempDir.with_prefix("ariadne-words")?
         defer std.r#test.TempDir.close_quiet(move t)
-        for (count, seed, live) in [(60u64, 71u64, false), (live_rounds(5000), 72, true)] {
-            if live && !is_live(r) { break }
-            let shown = thrown_texts(seed, count, QUEUE_WORDS, 40)
-            let asked: Vec<std.json.Value> = []
-            let given: Vec<str> = []
-            for i in 0..shown.len() {
-                let most = if i % 3 == 0 { LIMITED_TAIL_LINES } else { i % 5 + 1 }
-                asked.push(js_list([clikit.str_json("lastLines"), clikit.str_json(shown[i]), count_json(most)]))
-                given.push(js_string(last_lines(shown[i], most)))
-            }
-            for hint in ["", "Do this"] {
-                shown.push(hint.clone())
-                asked.push(texts_json(["reasonOf", "It failed", hint.clone()]))
-                given.push(js_string(reason_of(clikit.fault("X", "It failed", hint))))
-            }
-            let path = given_json(t.path(), js_list(asked))?
-            let expected = if live { reference_text(r, t.path(), "queue-words", [path])? } else { answer(mut r, "words", t.path(), "queue-words", [path])? }
-            assert_same_lines("words", shown, expected, given)
+        let shown = thrown_texts(71, 60, QUEUE_WORDS, 40)
+        let asked: Vec<std.json.Value> = []
+        let given: Vec<str> = []
+        for i in 0..shown.len() {
+            let most = if i % 3 == 0 { LIMITED_TAIL_LINES } else { i % 5 + 1 }
+            asked.push(js_list([clikit.str_json("lastLines"), clikit.str_json(shown[i]), count_json(most)]))
+            given.push(js_string(last_lines(shown[i], most)))
         }
+        for hint in ["", "Do this"] {
+            shown.push(hint.clone())
+            asked.push(texts_json(["reasonOf", "It failed", hint.clone()]))
+            given.push(js_string(reason_of(clikit.fault("X", "It failed", hint))))
+        }
+        assert_same_lines("words", shown, answer(mut r, "words", t.path(), "queue-words", [given_json(t.path(), js_list(asked))?])?, given)
         close_recording(r)?
     }
 }

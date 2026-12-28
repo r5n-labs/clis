@@ -59,7 +59,7 @@ priv fn read_branch_name(v: Option<view std.json.Value>, path: str) -> str fails
     name
 }
 
-/// `branchNameProblem`: why the branch `name` cannot take the work of `ari run`.
+/// Why the branch `name` cannot take the work of `ari run`.
 priv fn branch_name_problem(name: str) -> Option<str> {
     if name == "ari/task" || name.starts_with(TASK_BRANCH_PREFIX) { return .Some("must not be ari/task or lie under $TASK_BRANCH_PREFIX, where ari keeps its task branches") }
     let refused = name == "@" || name.starts_with("-") || name.ends_with(".") || name.contains("..") || name.contains("@{")

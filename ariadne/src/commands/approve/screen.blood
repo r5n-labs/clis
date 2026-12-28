@@ -47,7 +47,6 @@ priv fn screen_look(json: bool) -> ScreenLook needs { clikit.Console, std.sys.En
     ScreenLook { columns, colours: !json && colour_supported() }
 }
 
-/// `screenText`.
 priv fn screen_text(screen: DecisionScreen, ending: ScreenEnding, look: ScreenLook) -> str {
     let width = std.u64.saturating_sub(std.num.min(look.columns, MAX_SCREEN_COLUMNS), SCREEN_INDENT.len())
     let lines: Vec<str> = []
@@ -59,7 +58,7 @@ priv fn screen_text(screen: DecisionScreen, ending: ScreenEnding, look: ScreenLo
     "${std.text.join(lines, "\n")}\n$SCREEN_INDENT${ending_text(screen.question, ending, look.colours)}"
 }
 
-/// `recordedText`: what was done, with `details` below it.
+/// What was done, with `details` below it.
 priv fn recorded_text(done: str, details: [str], colours: bool) -> str {
     let lines: Vec<str> = ["${in_colour(colours, .Green, "✓")} $done"]
     for detail in details { lines.push(in_colour(colours, .Dim, "$SCREEN_INDENT$detail")) }
@@ -135,7 +134,7 @@ priv fn row_lines(rows: [ScreenRow], width: u64, colours: bool) -> Vec<str> {
     out
 }
 
-/// `visibleLines`: `text` in lines of at most `width` cells, with nothing in it that nobody sees.
+/// `text` in lines of at most `width` cells, with nothing in it that nobody sees.
 priv fn screen_lines(text: str, width: u64) -> Vec<str> {
     let out: Vec<str> = []
     for paragraph in escape_hidden(text).replace("\t", "  ").split("\n") {
@@ -148,7 +147,7 @@ priv fn screen_lines(text: str, width: u64) -> Vec<str> {
     out
 }
 
-/// `wrap` of install-render.ts: the words of one line in lines of `width` cells. A word that is wider stays whole.
+/// The words of one line in lines of `width` cells. A word that is wider stays whole.
 priv fn wrapped_words(line: str, width: u64) -> Vec<str> {
     let out: Vec<str> = []
     let row = ""
@@ -165,7 +164,6 @@ priv fn wrapped_words(line: str, width: u64) -> Vec<str> {
     out
 }
 
-/// `breakLongWord`.
 priv fn broken_word(line: str, width: u64) -> Vec<str> {
     if std.text.str_width(line) <= width { return [line.clone()] }
     let out: Vec<str> = []

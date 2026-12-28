@@ -15,7 +15,7 @@ priv struct FinishedTask {
     measured: bool
 }
 
-/// `doneTasks`: those of `tasks` that are done, the last one first.
+/// Those of `tasks` that are done, the last one first.
 priv fn finished_tasks(tasks: [Task]) -> Vec<FinishedTask> {
     let out: Vec<FinishedTask> = []
     for task in tasks {
@@ -47,13 +47,12 @@ priv fn measured_tasks(tasks: [Task], count: u64) -> Vec<FinishedTask> {
     out
 }
 
-/// `builtContextPack`.
 priv fn built_context_pack(record: TaskRecord) -> bool {
     let contexts: u64 = if record.journal_stats is .Some(stats) { stats.lookup(CONTEXT_STAT) ?? 0 } else { 0 }
     !record.knowledge_used.is_empty() || contexts > 0
 }
 
-/// `creditedUses`: the entries that hold now for those in `used`, each once.
+/// The entries that hold now for those in `used`, each once.
 priv fn credited_uses(used: [str], entries: Map<str, KnowledgeEntry>) -> Vec<str> {
     let out: Vec<str> = []
     for id in used {
@@ -89,8 +88,8 @@ priv fn replacements(entries: Map<str, KnowledgeEntry>) -> Map<str, Vec<str>> {
     out
 }
 
-/// `survivorFinder`: whether `id` is active, or an entry is that replaced it directly or in steps. `replaced_by`
-/// comes from `replacements(entries)`.
+/// Whether `id` is active, or an entry is that replaced it directly or in steps. `replaced_by` comes from
+/// `replacements(entries)`.
 priv fn has_survivor(id: str, entries: Map<str, KnowledgeEntry>, replaced_by: Map<str, Vec<str>>) -> bool {
     let seen: Set<str> = Set.new()
     let pending: Vec<str> = [id.clone()]

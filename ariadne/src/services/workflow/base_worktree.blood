@@ -6,9 +6,9 @@ priv struct BaseWorktree {
     admin: Option<str> = .None
 }
 
-/// `withBaseWorktree`: hands `use` a directory with the commit `base` of the repository `root` checked out,
-/// without running a hook. `settings` are words that stand before the git command. The worktree is gone
-/// when this returns, whatever happened, and no other worktree is touched.
+/// Hands `use` a directory with the commit `base` of the repository `root` checked out, without running a
+/// hook. `settings` are words that stand before the git command. The worktree is gone when this returns,
+/// whatever happened, and no other worktree is touched.
 priv fn with_base_worktree<T>(root: str, base: str, settings: [str], use: str -> T fails E) -> T needs { Programs, FileMode, std.sys.Random } fails { clikit.Fault, E } {
     let made = make_temporary(BASE_WORKTREE_PREFIX)?
     errdefer remove_temporary(made)

@@ -59,9 +59,9 @@ priv fn key_marks(text: str, begins: Option<bool>) -> Vec<KeyMark> {
     out
 }
 
-/// `withoutKeyBlocks` of privacy.ts: `text` with one mark for each private key, from its first line to
-/// its last or to the end of the text. When the start of a key is cut off, the lines before its last
-/// one that look like its body go as well.
+/// `text` with one mark for each private key, from its first line to its last or to the end of the
+/// text. When the start of a key is cut off, the lines before its last one that look like its body go
+/// as well.
 priv fn without_key_blocks(text: str) -> str {
     if next_key_mark(text, 0, .None).is_none() { return text.clone() }
     let kept: Vec<str> = []
@@ -160,7 +160,7 @@ priv fn is_key_body_line(raw: str, shape: str, adjacent: bool) -> bool {
     is_js_blank(line[..start]) || prefix_shape(line[..start]) == shape
 }
 
-/// `prefixShape`: `prefix` with `0` for each number, date or time and one space for each white space.
+/// `prefix` with `0` for each number, date or time and one space for each white space.
 priv fn prefix_shape(prefix: str) -> str {
     let out = ""
     let at: u64 = 0

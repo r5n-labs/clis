@@ -32,7 +32,7 @@ priv const PROMPT_DETAILS_SHOWN: u64 = 20
 priv const PROMPT_SECTION_BREAK: str = "\n\n"
 priv const PROMPT_NOTE_LEAD: str = "note"
 
-/// `unattendedBlock`: the rules for an agent whom nobody watches.
+/// The rules for an agent whom nobody watches.
 priv fn unattended_block(id: str) -> str {
     std.text.join([
         "This run is unattended: no person reads this session or answers questions in it.",
@@ -45,7 +45,7 @@ priv fn unattended_block(id: str) -> str {
     ], "\n")
 }
 
-/// `runPrompt`: what the agent is told for the next turn of the task `id`.
+/// What the agent is told for the next turn of the task `id`.
 priv fn run_prompt(root: str, id: str, lead: PromptLead) -> str needs { Programs, FileMode } fails { clikit.Fault } {
     let view = show_task(root, id)?
     let context = build_context(root, ContextOptions { id: .Some(id.clone()) })?.text
@@ -56,7 +56,6 @@ priv fn run_prompt(root: str, id: str, lead: PromptLead) -> str needs { Programs
     std.text.join(parts, PROMPT_SECTION_BREAK)
 }
 
-/// `leadText`.
 priv fn lead_text(lead: PromptLead) -> Option<str> {
     match lead {
         .Nothing => .None,
@@ -71,7 +70,7 @@ priv fn lead_text(lead: PromptLead) -> Option<str> {
     }
 }
 
-/// `failureReport`: the gates that failed, some of their details and the output of their checks.
+/// The gates that failed, some of their details and the output of their checks.
 priv fn failure_report(failure: StageAttempt) -> str {
     let lines: Vec<str> = ["'ari done' failed (attempt ${failure.attempts} of ${failure.budget}):"]
     for gate in failure.gates {

@@ -14,17 +14,17 @@ priv struct TrustRecord {
     trusted_at: str
 }
 
-/// `trustDirectory`: where this machine keeps what the user trusts.
+/// Where this machine keeps what the user trusts.
 priv fn trust_directory() -> str needs { UserPlaces } fails { clikit.Fault } {
     join_path(join_path(home_directory()?, USER_STATE), TRUST_DIRECTORY)
 }
 
-/// `trustKey`: the real path of `root`, by which it is known.
+/// The real path of `root`, by which it is known.
 priv fn trust_key(root: str) -> str needs { std.sys.Fs } {
     real_path(root) ?? root.clone()
 }
 
-/// `readTrustRecord`: the record of `root`, or `.None` when there is none that can be read and is its own.
+/// The record of `root`, or `.None` when there is none that can be read and is its own.
 priv fn read_trust_record(root: str) -> Option<TrustRecord> needs { UserPlaces } fails { clikit.Fault } {
     let key = trust_key(root)
     let path = trust_record_path(key)?
@@ -48,7 +48,7 @@ priv fn trust_record_of(text: str) -> Option<TrustRecord> {
     }
 }
 
-/// `writeTrustRecord`: records now that the user trusts the commands of `root` with the digest `sha256`.
+/// Records now that the user trusts the commands of `root` with the digest `sha256`.
 priv fn write_trust_record(root: str, sha256: str) -> TrustRecord needs { TrustStore } fails { clikit.Fault } {
     let record = TrustRecord { root: trust_key(root), sha256: sha256.clone(), trusted_at: iso_now() }
     make_dirs(trust_directory()?, DIRECTORY_MODE)?
@@ -57,7 +57,7 @@ priv fn write_trust_record(root: str, sha256: str) -> TrustRecord needs { TrustS
     record
 }
 
-/// `removeTrustRecord`: whether `root` had a record, which is gone now.
+/// Whether `root` had a record, which is gone now.
 priv fn remove_trust_record(root: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
     let path = trust_record_path(trust_key(root))?
     if !exists_at(path) { return false }

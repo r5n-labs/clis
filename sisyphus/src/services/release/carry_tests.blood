@@ -318,21 +318,13 @@ test "carry: a release PR that carries a release holds what TypeScript pushes, a
             provide { FixedWall(TEST_WALL_NS - DAY_NS) } {
                 let _ = prepare_stale_release(root, "$ours/calls")?
             }
-            let theirs: Vec<(str, str)> = []
-            if is_live(r) {
-                let copy = "${t.path()}/typescript"
-                assert command_run("cp", ["-R", ours.clone(), copy.clone()], t.path())?.ok
-                let _ = tgit("$copy/repo", ["remote", "set-url", "origin", "$copy/remote.git"])?
-                assert reference_text(r, "$copy/repo", "release-pr", [])?.ends_with("\ncreated")
-                theirs = tree_texts("$copy/repo", RELEASE_BRANCH)?
-            }
-            let recorded = recorded_tree(mut r, theirs)?
+            let recorded = recorded_tree(mut r)
             let result = provide { FixedWall(TEST_WALL_NS) } { roll(root, "$ours/calls", false)? }
             assert carried_of(result).reason == "ReleaseSourceChanged"
             assert_same_tree(tree_texts(root, RELEASE_BRANCH)?, recorded)
             let _ = tgit(root, ["checkout", "-q", RELEASE_BRANCH])?
             for repo in [root, planted_repo("${t.path()}/planted", recorded)?] {
-                assert_prepared(r, repo, "@fixture/foo@1.0.1->1.0.2 0001-testtest")?
+                assert_prepared(repo, "@fixture/foo@1.0.1->1.0.2 0001-testtest")?
             }
             close_recording(r)?
         }

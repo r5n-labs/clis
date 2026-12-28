@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_IMPORT_STEPS: u64 = 170
-priv const LIVE_IMPORT_STEPS: u64 = 1200
 priv const MEMORY_NAMES: [str; 7] = ["MEMORY.md", "a.md", "b.md", "c.md", "d e.md", "ż.md", "x.txt"]
 /// What a memory may hold; the first ones are facts that a proposal can take over.
 priv const MEMORY_TEXTS: [str; 12] = [
@@ -92,12 +91,7 @@ test "import: made-up memories and proposals end as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let g = std.rand.seeded(51)
-        assert_same_imports(mut r, "made", dir, thrown_import_steps(mut g, RECORDED_IMPORT_STEPS), true)?
-        if is_live(r) {
-            let rounds = live_rounds(LIVE_IMPORT_STEPS)
-            let more = std.rand.seeded(rounds + 4)
-            assert_same_imports(mut r, "more", dir, thrown_import_steps(mut more, rounds), false)?
-        }
+        assert_same_imports(mut r, "made", dir, thrown_import_steps(mut g, RECORDED_IMPORT_STEPS))?
         close_recording(r)?
     }
 }

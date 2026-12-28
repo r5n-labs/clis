@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `legacyChecks`: what ari 0.7 left, and how a person gets rid of it.
+/// What ari 0.7 left, and how a person gets rid of it.
 priv fn legacy_checks(state: LegacyState) -> Vec<DoctorCheck> {
     let out = legacy_scope_checks(state.project)
     out.append_move(legacy_scope_checks(state.user))
@@ -16,7 +16,6 @@ priv fn legacy_checks(state: LegacyState) -> Vec<DoctorCheck> {
     out
 }
 
-/// `scopeChecks`.
 priv fn legacy_scope_checks(findings: LegacyFindings) -> Vec<DoctorCheck> {
     let out: Vec<DoctorCheck> = []
     let .Some(command) = legacy_uninstall_command(findings) else { return out }

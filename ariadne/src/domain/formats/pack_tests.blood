@@ -1,10 +1,9 @@
 namespace ariadne
 
 priv const RECORDED_PACKS: u64 = 300
-priv const LIVE_PACKS: u64 = 30_000
 
-/// For each built-in pack the hash of its gates with the default configuration, as `packs.test.ts` pins
-/// it, and the hash of the whole pack as compact JSON.
+/// For each built-in pack the hash of its gates with the default configuration, and the hash of the
+/// whole pack as compact JSON.
 priv const PACK_HASHES: [(str, str, str); 8] = [
     ("basic", "58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab", "f0134e216185041d1ccb80d08e6fef644af85adcc335f5189661e90bce82ce5e"),
     ("sdlc", "894338bc84a77e5429dac88107b4a74a30cf433b82ac33eebc4846678e937852", "e503bfdd3d615ea5b53167391315fee1973115099c16689ab582014c3bec1712"),
@@ -82,10 +81,6 @@ test "pack: the file of a pack is read or refused as in TypeScript" {
         for gates in GATE_EDGES { texts.push("name: x\nstages: [{name: a, instruction: b, gates: [$gates]}]") }
         texts.append_move(mangled_texts(51, RECORDED_PACKS, PACK_BASES, PACK_POOL, PACK_NAMES)?)
         assert_same_lines("packs", texts, without_parser_words(answer(mut r, "packs", t.path(), "pack-texts", [given_json(t.path(), texts_json(texts))?])?), pack_lines(texts))
-        if is_live(r) {
-            let more = mangled_texts(52, live_rounds(LIVE_PACKS), PACK_BASES, PACK_POOL, PACK_NAMES)?
-            assert_same_lines("more", more, without_parser_words(reference_text(r, t.path(), "pack-texts", [given_json(t.path(), texts_json(more))?])?), pack_lines(more))
-        }
         close_recording(r)?
     }
 }

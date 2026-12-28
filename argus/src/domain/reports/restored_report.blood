@@ -1,8 +1,8 @@
 namespace argus
 
 /// The report of a snapshot as it was read, before its hash is checked: the evidence is back in the
-/// contexts, `restoreEvidence` and `restoreContextReviews` in reports/SharedEvidence.ts. `members`
-/// are the others, `null` where these two were. `hashed` counts the fingerprints that this took.
+/// contexts, and what a context leaves unresolved is back in the results. `members` are the others,
+/// `null` where these two were. `hashed` counts the fingerprints that this took.
 priv struct RestoredReport {
     members: Vec<(str, std.json.Value)>
     contexts: Vec<(str, std.json.Value)>
@@ -125,7 +125,7 @@ priv fn context_details(v: std.json.Value) -> Vec<(str, std.json.Value)> fails {
     out
 }
 
-/// `snapshotReportHash` of a report that was read.
+/// `report_hash` of a report that was read.
 priv fn restored_report_hash(r: RestoredReport) -> str {
     let keys: Vec<str> = []
     for m in r.members { keys.push(m.0.clone()) }

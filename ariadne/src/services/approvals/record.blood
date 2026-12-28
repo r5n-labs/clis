@@ -15,7 +15,7 @@ priv enum RecordedOutcome {
     Contract { reason: str },
 }
 
-/// `recordDecision`: carries `decision` out.
+/// Carries `decision` out.
 priv fn record_decision(root: str, decision: PendingDecision, signing: Signing) -> RecordedDecision needs { Workflow } fails { clikit.Fault } {
     let id = decision.id
     match decision.verdict {
@@ -37,7 +37,7 @@ priv fn record_decision(root: str, decision: PendingDecision, signing: Signing) 
     }
 }
 
-/// `rehearseDecision`: fails for the reason that recording `decision` would fail for, and changes nothing.
+/// Fails for the reason that recording `decision` would fail for, and changes nothing.
 priv fn rehearse_decision(root: str, decision: PendingDecision) needs { Workflow } fails { clikit.Fault } {
     let tried = try record_decision(root, decision, .Rehearsal)
     let .Err(f) = tried else { fail plain_fault("The rehearsal of a decision about task \"${decision.id}\" was not stopped before it was recorded") }

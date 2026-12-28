@@ -159,14 +159,6 @@ priv struct SiteStep {
     text: str = ""
 }
 
-priv fn steps_json(steps: [SiteStep]) -> str {
-    let out: Vec<std.json.Value> = []
-    for s in steps {
-        out.push(jstrs([s.action.clone(), s.subject.clone(), s.text.clone()]))
-    }
-    std.json.encode(jlist(move out))
-}
-
 /// What Blood does for `steps` in the site `root`: after each command its result, the requests and
 /// calls it made, the records and every file of the runners and downloads.
 priv fn run_site(root: str, steps: [SiteStep]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child, Groups } fails { clikit.Fault, std.sys.IoError } {

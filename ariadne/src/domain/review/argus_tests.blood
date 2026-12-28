@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_ARGUS: u64 = 200
-priv const LIVE_ARGUS: u64 = 20_000
 priv const FIELD_PIECES: [str; 16] = ["src/a.ts", "a", "\"q\"", "é", " ", "\n", "\t", "\u{85}", "\u{7F}", "'", "x y", "\u{A0}", "a long part of a text that is repeated ", "\u{2028}", "\\", "."]
 priv const JSON_ODDITIES: [str; 9] = ["null", "1", "\"x\"", "[]", "{}", "true", "1e999", "-0", "[1]"]
 priv const ARGUS_PATHS: [str; 5] = ["src/a.ts", "src/b.ts", "é.md", "a\nb", "other"]
@@ -78,22 +77,19 @@ test "review: what argus prints is read as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-argus")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("argus-outputs")?
-        let live: u64 = if is_live(r) { live_rounds(LIVE_ARGUS) } else { 0 }
         let changed: Set<str> = Set.new()
         for path in ARGUS_PATHS { if path != "other" { let _ = changed.insert(path.clone()) } }
-        for (title, seed, count) in [("thrown", 211u64, RECORDED_ARGUS), (LIVE_TITLE, 212, live)] {
-            let g = std.rand.seeded(seed)
-            let asked: Vec<std.json.Value> = []
-            let own: Vec<str> = []
-            for _ in 0..count {
-                let stdout = thrown_output(mut g)
-                let text = thrown(mut g, FIELD_PIECES, 8)
-                let limit = 3 + g.below(60)
-                asked.push(members_json([("changed", texts_json(changed.items_view())), ("limit", count_json(limit)), ("stdout", clikit.str_json(stdout)), ("text", clikit.str_json(text))]))
-                own.push(compact_json(list_json([argus_reading_json(read_argus_output(stdout, changed)), clikit.str_json(single_line(text, limit))])))
-            }
-            compare_lines(mut r, t.path(), title, "argus-outputs", asked, own)?
+        let g = std.rand.seeded(211)
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        for _ in 0..RECORDED_ARGUS {
+            let stdout = thrown_output(mut g)
+            let text = thrown(mut g, FIELD_PIECES, 8)
+            let limit = 3 + g.below(60)
+            asked.push(members_json([("changed", texts_json(changed.items_view())), ("limit", count_json(limit)), ("stdout", clikit.str_json(stdout)), ("text", clikit.str_json(text))]))
+            own.push(compact_json(list_json([argus_reading_json(read_argus_output(stdout, changed)), clikit.str_json(single_line(text, limit))])))
         }
+        compare_lines(mut r, t.path(), "thrown", "argus-outputs", asked, own)?
         close_recording(r)?
     }
 }
@@ -127,24 +123,21 @@ test "review: the answers of a reviewer to argus are taken as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-answers")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("argus-answers")?
-        let live: u64 = if is_live(r) { live_rounds(LIVE_ARGUS) } else { 0 }
         let offered: Map<str, str> = Map.new()
         let pairs: Vec<std.json.Value> = []
         for id in ["aaaaaaaa", "bbbbbbbb", "cccccccc"] {
             offered.insert(id.clone(), "$id-whole")
             pairs.push(texts_json([id.clone(), "$id-whole"]))
         }
-        for (title, seed, count) in [("thrown", 213u64, RECORDED_ARGUS), (LIVE_TITLE, 214, live)] {
-            let g = std.rand.seeded(seed)
-            let asked: Vec<std.json.Value> = [members_json([("offered", js_list(pairs.clone()))])]
-            let own: Vec<str> = [compact_json(read_answers_json(read_answers(.None, offered)))]
-            for _ in 0..count {
-                let written = parse_js(thrown_answers(mut g))?
-                own.push(compact_json(read_answers_json(read_answers(.Some(written), offered))))
-                asked.push(members_json([("offered", js_list(pairs.clone())), ("written", written)]))
-            }
-            if count > 0 { compare_lines(mut r, t.path(), title, "argus-answers", asked, own)? }
+        let g = std.rand.seeded(213)
+        let asked: Vec<std.json.Value> = [members_json([("offered", js_list(pairs.clone()))])]
+        let own: Vec<str> = [compact_json(read_answers_json(read_answers(.None, offered)))]
+        for _ in 0..RECORDED_ARGUS {
+            let written = parse_js(thrown_answers(mut g))?
+            own.push(compact_json(read_answers_json(read_answers(.Some(written), offered))))
+            asked.push(members_json([("offered", js_list(pairs.clone())), ("written", written)]))
         }
+        compare_lines(mut r, t.path(), "thrown", "argus-answers", asked, own)?
         close_recording(r)?
     }
 }
@@ -170,19 +163,16 @@ test "review: the prompt lists the candidates of argus as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-section")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("argus-sections")?
-        let live: u64 = if is_live(r) { live_rounds(LIVE_ARGUS) } else { 0 }
-        for (title, seed, count) in [("thrown", 215u64, 40u64), (LIVE_TITLE, 216, live)] {
-            let g = std.rand.seeded(seed)
-            let asked: Vec<std.json.Value> = []
-            let own: Vec<str> = []
-            for _ in 0..count {
-                let candidates = thrown_candidates(mut g, 9)
-                let max_bytes = 300 + g.below(3_500)
-                asked.push(members_json([("candidates", argus_candidates_json(candidates)), ("maxBytes", count_json(max_bytes))]))
-                own.push(compact_json(section_json(argus_section(candidates, max_bytes))))
-            }
-            compare_lines(mut r, t.path(), title, "argus-sections", asked, own)?
+        let g = std.rand.seeded(215)
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        for _ in 0..40u64 {
+            let candidates = thrown_candidates(mut g, 9)
+            let max_bytes = 300 + g.below(3_500)
+            asked.push(members_json([("candidates", argus_candidates_json(candidates)), ("maxBytes", count_json(max_bytes))]))
+            own.push(compact_json(section_json(argus_section(candidates, max_bytes))))
         }
+        compare_lines(mut r, t.path(), "thrown", "argus-sections", asked, own)?
         close_recording(r)?
     }
 }

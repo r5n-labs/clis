@@ -5,7 +5,7 @@ priv const ARI_PROGRAM: str = "ari"
 priv const ARI_ON_PATH: str = "ari on PATH"
 priv const SETTINGS_NAME: str = "configuration"
 
-/// `selfCheck`: whether what `rows` say is in place really works in the project `root`.
+/// Whether what `rows` say is in place really works in the project `root`.
 priv fn self_check(root: str, rows: [TargetReport]) -> Vec<InstallCheck> needs { UserPlaces } fails { clikit.Fault } {
     let out: Vec<InstallCheck> = []
     let seen: Vec<str> = []
@@ -24,7 +24,7 @@ priv fn self_check(root: str, rows: [TargetReport]) -> Vec<InstallCheck> needs {
     all
 }
 
-/// `checkAriOnPath`: `found` is where the program ari stands.
+/// `found` is where the program ari stands.
 priv fn check_ari_on_path(found: Option<str>) -> InstallCheck {
     if found is .Some(path) { return InstallCheck { name: ARI_ON_PATH, ok: true, detail: path.clone() } }
     let hint = "Install ari globally (${global_install_command(.None)}), then run '$INSTALL_COMMAND' again"
@@ -40,7 +40,6 @@ priv fn checked_place(row: TargetReport) -> str {
     }
 }
 
-/// `checkInstalledFile`.
 priv fn check_installed(root: str, row: TargetReport) -> InstallCheck needs { Programs } fails { clikit.Fault } {
     let name = check_name(row.kind, row.agent, row.file)
     let file: str = match row.kind {
@@ -62,7 +61,7 @@ priv fn repair_hint(row: TargetReport) -> str {
     if install_command(row.kind, row.agent) is .Some(command) { "Run '$command' to repair it" } else { "Run '$INSTALL_COMMAND' again to repair it" }
 }
 
-/// `checkName`: what the check of a target is called.
+/// What the check of a target is called.
 priv fn check_name(kind: TargetKind, agent: Option<str>, file: str) -> str {
     match kind {
         .Hooks => "${agent ?? "null"} hooks",

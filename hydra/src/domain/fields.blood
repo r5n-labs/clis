@@ -110,7 +110,7 @@ priv fn all_of(v: std.json.Value, choices: [str]) -> bool {
     true
 }
 
-/// Whether `s` is a non-blank path segment, as `pathSegment` in config/load.ts accepts it.
+/// Whether `s` is a non-blank path segment.
 priv fn is_segment(s: str) -> bool {
     if s.is_empty() || is_blank(s) || s == "." || s == ".." { return false }
     !(s.contains("/") || s.contains("\\") || s.contains("\u{0}"))

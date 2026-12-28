@@ -11,8 +11,8 @@ priv const TASK_TEST: str = "test"
 priv const XARGS_FILE_OPTIONS: [str; 2] = ["-a", "--arg-file"]
 priv const XARGS_FILE_VALUE: str = "--arg-file="
 
-/// A part of a text that a program could read as one word, `Token` of shell-flow.ts. `glued` says that
-/// it follows a substitution without a gap.
+/// A part of a text that a program could read as one word. `glued` says that it follows a substitution
+/// without a gap.
 @derive(std.Eq, std.Show)
 priv struct ShellPart {
     value: str
@@ -27,8 +27,7 @@ priv struct ShellFile {
     at: u64
 }
 
-/// Where what a command prints goes, `Flow` of shell-flow.ts: into the command at `onward`, and into
-/// `outputs`.
+/// Where what a command prints goes: into the command at `onward`, and into `outputs`.
 @derive(std.Eq, std.Show)
 priv struct ShellFlow {
     onward: Option<u64>
@@ -54,8 +53,8 @@ priv struct ShellFlows {
     last_reader: Vec<u64>
 }
 
-/// `tokensOf`: the parts of `text`. A text that is no code has its braces expanded and is also split at
-/// commas after that.
+/// The parts of `text`. A text that is no code has its braces expanded and is also split at commas
+/// after that.
 priv fn shell_parts(text: str, code: bool) -> Vec<ShellPart> {
     let out: Vec<ShellPart> = []
     let glued = false
@@ -109,7 +108,7 @@ priv fn is_shell_part_gap(c: u32, code: bool) -> bool {
     }
 }
 
-/// `runnerScript`: the file or the task that `runner` runs, or none when it is given code or reads it.
+/// The file or the task that `runner` runs, or none when it is given code or reads it.
 priv fn shell_runner_script(runner: ShellRunner) -> Option<str> {
     if runner.name == SHELL_EVAL || (is_shell_name(runner.name) && runner.rest.any({ word => is_shell_code_option(word) })) { return .None }
     let operands: Vec<str> = []
@@ -169,7 +168,7 @@ priv fn last_shell_readers(placed: [ShellPlaced], copies: [Vec<str>], next_copy:
     out
 }
 
-/// `flowOf`: where the output of the command at `at` goes.
+/// Where the output of the command at `at` goes.
 priv fn shell_flow(placed: [ShellPlaced], flows: ShellFlows, at: u64) -> ShellFlow {
     let outputs: Vec<ShellFile> = []
     if at >= placed.len { return ShellFlow { onward: .None, outputs } }
@@ -182,18 +181,17 @@ priv fn shell_flow(placed: [ShellPlaced], flows: ShellFlows, at: u64) -> ShellFl
     ShellFlow { onward: flows.onward[at], outputs }
 }
 
-/// `isQuiet`: whether what the command at `at` prints stays with `flow`: nothing runs it later.
+/// Whether what the command at `at` prints stays with `flow`: nothing runs it later.
 priv fn is_shell_quiet(placed: [ShellPlaced], flows: ShellFlows, at: u64, flow: ShellFlow) -> bool {
     at < placed.len && !placed[at].nested && flow.onward.is_none() && !shell_feeds_later(flows, at)
 }
 
-/// `feedsLater`: whether a command behind the one at `at` may run what stands in one of the outputs of
-/// its flow.
+/// Whether a command behind the one at `at` may run what stands in one of the outputs of its flow.
 priv fn shell_feeds_later(flows: ShellFlows, at: u64) -> bool {
     at < flows.last_reader.len() && flows.last_reader[at] > at
 }
 
-/// `fedRunner`: the name of the first program that runs a file that a command in front of it wrote.
+/// The name of the first program that runs a file that a command in front of it wrote.
 priv fn shell_fed_runner(placed: [ShellPlaced], flows: ShellFlows) -> Option<str> {
     let scripts = ShellReads { texts: [], paths: [], bases: [] }
     for at in 0..placed.len {

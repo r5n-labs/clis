@@ -17,7 +17,7 @@ priv enum CandidateWork {
     Refuse { id: str, problems: Vec<str> },
 }
 
-/// `currentTip`: what the branch of the run holds. None, and the end of the run, when somebody else has moved it.
+/// What the branch of the run holds. None, and the end of the run, when somebody else has moved it.
 priv fn current_tip(mut q: Queue) -> Option<TipState> needs { Programs } fails { clikit.Fault } {
     let now = queue_revision(q.root, branch_ref(q.branch))?
     if now != .Some(q.tip.clone()) {
@@ -80,7 +80,7 @@ priv fn candidate_footprint(tip: TipState, candidate: QueueCandidate) -> Footpri
     }
 }
 
-/// `worktreeFootprint`: the files of the task `id` by its contract in `worktree`.
+/// The files of the task `id` by its contract in `worktree`.
 priv fn worktree_footprint(worktree: str, id: str) -> Footprint needs { Programs } fails { clikit.Fault } {
     match (try task_view(worktree, id)) {
         .Ok(view) => contract_footprint(view.task),
@@ -97,7 +97,7 @@ priv fn unreadable_footprint() -> Footprint {
     Footprint { scope: ["**"] }
 }
 
-/// `startWithinTask`: goes on with `candidate`.
+/// Goes on with `candidate`.
 priv fn start_candidate(mut q: Queue, candidate: QueueCandidate) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
     q.driving.insert(candidate.id.clone())
     let worked = try work_on_candidate(mut q, candidate)
@@ -127,7 +127,7 @@ priv fn work_on_candidate(mut q: Queue, candidate: QueueCandidate) needs { Workf
     }
 }
 
-/// `goesOn`: the status of the task of `lease` when nothing keeps it from going on.
+/// The status of the task of `lease` when nothing keeps it from going on.
 priv fn goes_on(lease: Lease) -> Option<TaskStatus> needs { UserPlaces } fails { clikit.Fault } {
     if !exists_at(lease.worktree) { return .None }
     match (try status_to_go_on(lease)) {
@@ -148,7 +148,7 @@ priv fn status_to_go_on(lease: Lease) -> Option<TaskStatus> needs { UserPlaces }
     if is_trust_ready(lease.worktree)? { .Some(record.status) } else { .None }
 }
 
-/// `integrationDue`: whether something has changed since the checks failed on the combined tree.
+/// Whether something has changed since the checks failed on the combined tree.
 priv fn integration_is_due(q: Queue, lease: Lease) -> bool needs { Programs } fails { clikit.Fault } {
     if lease.step != .Some(.Verify) { return true }
     let moved = try {
@@ -162,7 +162,7 @@ priv fn integration_is_due(q: Queue, lease: Lease) -> bool needs { Programs } fa
     }
 }
 
-/// `freshTasks`: the ready tasks on the branch of the run that no worktree works on.
+/// The ready tasks on the branch of the run that no worktree works on.
 priv fn fresh_candidates(q: Queue, tip: TipState) -> Vec<QueueCandidate> needs { Programs } fails { clikit.Fault } {
     let taken = pointed_tasks(q.root)?
     for lease in list_leases(q.paths)? { taken.insert(lease.task.clone()) }
@@ -182,7 +182,7 @@ priv fn fresh_candidates(q: Queue, tip: TipState) -> Vec<QueueCandidate> needs {
     out
 }
 
-/// `pointedTasks`: the tasks that a worktree of the repository works on.
+/// The tasks that a worktree of the repository works on.
 priv fn pointed_tasks(root: str) -> Set<str> needs { Programs } fails { clikit.Fault } {
     let out: Set<str> = Set.new()
     for worktree in standing_worktrees(root)? {

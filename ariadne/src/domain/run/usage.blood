@@ -28,7 +28,7 @@ priv struct Usage {
     cost_usd: Option<f64> = .None
 }
 
-/// `usageParser(name)`: reads what an agent used out of its output, which comes in pieces of any size.
+/// Reads what an agent used out of its output, which comes in pieces of any size.
 priv struct UsageReader {
     parser: UsageParser
     /// The line, or for the forms with one document the output, that is not complete yet.

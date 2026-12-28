@@ -22,7 +22,7 @@ priv enum RootChoice {
     Exit,
 }
 
-/// `browseMemory`: lets a person at the terminal look through the memory of `root` until they leave.
+/// Lets a person at the terminal look through the memory of `root` until they leave.
 priv fn browse_memory(root: str) needs { Browsing } fails { clikit.Fault } {
     let s = BrowseSession { root: root.clone(), local: local_directory(root)? }
     say("ari memory")
@@ -46,7 +46,7 @@ priv fn browse_memory(root: str) needs { Browsing } fails { clikit.Fault } {
     say("Closed ari memory")
 }
 
-/// `rootOptions`: what there is to look at, with how much of it, or why it cannot be read.
+/// What there is to look at, with how much of it, or why it cannot be read.
 priv fn root_choices(s: BrowseSession) -> Vec<(clikit.Choice, RootChoice)> needs { Browsing } fails { clikit.Fault } {
     let (knowledge, has_knowledge) = readable_hint(try knowledge_hint(s))?
     let (tasks, has_tasks) = readable_hint(try tasks_hint(s))?

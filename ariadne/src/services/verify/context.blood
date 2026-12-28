@@ -69,12 +69,11 @@ priv struct VerifyFindings {
     attested: Vec<AttestedGate> = []
 }
 
-/// `inRange`.
 priv fn in_range(window: VerifyWindow, commit: str) -> bool {
     if window.commits is .Some(own) { own.contains(commit) } else { true }
 }
 
-/// `hasRange`: the fork of a window that has one and a commit to compare with.
+/// The fork of a window that has one and a commit to compare with.
 priv fn range_fork(window: VerifyWindow) -> Option<str> {
     if window.mode is .All || !window.ranged || window.target.is_none() { return .None }
     window.fork.clone()

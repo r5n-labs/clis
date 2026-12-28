@@ -74,7 +74,7 @@ priv fn plain(text: str, root: str) -> str needs { std.sys.Fs } {
 }
 
 /// Every path beneath the `directories` of `root` with its mode, links and content, in the format of
-/// `tree` in `scripts/reference-runners.ts`.
+/// the recordings.
 priv fn tree(root: str, directories: [str]) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
     let lines: Vec<str> = []
     for directory in directories {

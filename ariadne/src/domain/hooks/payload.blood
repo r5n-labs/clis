@@ -2,24 +2,22 @@ namespace ariadne
 
 priv const PATCH_MARKS: [str; 4] = ["*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: "]
 
-/// `stringField`. `fieldOf` is `member_of`.
 priv fn string_field(v: std.json.Value, key: str) -> Option<str> {
     let .Some(found) = member_of(v, key) else { return .None }
     if found is .Str(text) { .Some(text.clone()) } else { .None }
 }
 
-/// `stringField(fieldOf(v, outer), key)`.
+/// The text under `key` in the object under `outer`.
 priv fn nested_string(v: std.json.Value, outer: str, key: str) -> Option<str> {
     let .Some(inner) = member_of(v, outer) else { return .None }
     string_field(inner, key)
 }
 
-/// `payloadCwd`.
 priv fn payload_cwd(payload: std.json.Value, fallback: str) -> str {
     string_field(payload, "cwd") ?? fallback.clone()
 }
 
-/// `patchPaths`: the files that a patch of Codex names.
+/// The files that a patch of Codex names.
 priv fn patch_paths(patch: str) -> Vec<str> {
     let out: Vec<str> = []
     for raw in patch.split("\n") {

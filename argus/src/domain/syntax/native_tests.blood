@@ -176,8 +176,6 @@ priv fn character_samples() -> Vec<Sample> {
 
 test "syntax: the characters that the scanners take for spaces, letters and digits are those of web-tree-sitter" {
     provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-syntax")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("syntax-characters")?
         let samples = character_samples()
         let shown: Vec<str> = []
@@ -185,7 +183,7 @@ test "syntax: the characters that the scanners take for spaces, letters and digi
             let tree = sample_tree(s)?
             shown.push("${s.path} ${lines_digest(tree_lines(tree, field_names(tree)))}")
         }
-        assert_same("characters", answer(mut r, "characters", t.path(), "syntax-digests", [samples_json(samples)])?, std.text.join(shown, "\n"))
+        assert_same("characters", answer(mut r, "characters")?, std.text.join(shown, "\n"))
         close_recording(r)?
     }
 }

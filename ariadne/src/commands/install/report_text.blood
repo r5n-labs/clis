@@ -27,14 +27,13 @@ priv struct InstallReport {
     resume: Vec<str> = []
 }
 
-/// `nextCommands`.
 priv fn next_commands(import_pending: bool) -> Vec<str> {
     let out: Vec<str> = if import_pending { [IMPORT_COMMAND] } else { [] }
     for command in NEXT_COMMANDS { out.push(command.clone()) }
     out
 }
 
-/// `renderReport`: the answer as text for a terminal without questions, a pipe or a log.
+/// The answer as text for a terminal without questions, a pipe or a log.
 priv fn render_install(report: InstallReport, colours: bool) -> str {
     let lines: Vec<str> = []
     for row in report.targets { lines.push(target_line(row)) }
@@ -85,7 +84,7 @@ priv fn check_verdict(report: InstallReport) -> str {
     if report.up_to_date { "Up to date, but a check failed" } else { "Not up to date" }
 }
 
-/// `resultLine`: what became of one step.
+/// What became of one step.
 priv fn result_line(state: InstallState, rows: [TargetReport], colours: bool) -> str {
     if rows.len == 0 { return "" }
     let first = rows[0]
@@ -99,7 +98,6 @@ priv fn result_line(state: InstallState, rows: [TargetReport], colours: bool) ->
     fit_line("${in_column(name, INSTALL_RESULT_WIDTH)}${action_word(action, false, colours)}${std.text.join(places, ", ")}")
 }
 
-/// `checksText`.
 priv fn checks_text(checks: [InstallCheck], colours: bool) -> str {
     let lines: Vec<str> = []
     for check in checks {
@@ -109,7 +107,7 @@ priv fn checks_text(checks: [InstallCheck], colours: bool) -> str {
     fitted_text(lines)
 }
 
-/// `summaryText`: how many targets went which way, and what comes next.
+/// How many targets went which way, and what comes next.
 priv fn summary_text(report: InstallReport, colours: bool) -> str {
     let counts: Vec<str> = []
     for action in COUNTED_ACTIONS {
@@ -127,7 +125,7 @@ priv fn summary_text(report: InstallReport, colours: bool) -> str {
     fitted_text(lines)
 }
 
-/// `undoLines`: the commands that take the installation back, each once.
+/// The commands that take the installation back, each once.
 priv fn undo_lines(report: InstallReport) -> Vec<str> {
     let seen: Vec<str> = []
     let targets: Vec<str> = []
@@ -150,7 +148,6 @@ priv fn undo_label(row: TargetReport) -> str {
     js_trimmed("${row.agent ?? ""} ${name_of(TARGET_KINDS, row.kind)}")
 }
 
-/// `resumeLines`.
 priv fn resume_lines(report: InstallReport) -> Vec<str> {
     let lines: Vec<str> = []
     for command in report.resume { lines.push(fit_line("${in_column(command, RESUME_WIDTH)}${resume_note(command)}")) }

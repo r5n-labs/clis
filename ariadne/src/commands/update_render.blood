@@ -22,7 +22,6 @@ priv struct UpdateReport {
     user_install: Option<UserInstallStep> = .None
 }
 
-/// `renderUpdate`.
 priv fn render_update(report: UpdateReport) -> str {
     let lines: Vec<str> = [update_status_line(report)]
     lines.append_move(update_action_lines(report))
@@ -30,7 +29,6 @@ priv fn render_update(report: UpdateReport) -> str {
     std.text.join(lines, "\n")
 }
 
-/// `renderNotify`.
 priv fn render_notify(setting: NotifySetting) -> str {
     match setting {
         .On => "Update notices are on: ari checks for a newer release at most once a day.",

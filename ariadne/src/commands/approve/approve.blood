@@ -100,7 +100,7 @@ priv fn named_approver(root: str) -> str needs { Programs } fails { clikit.Fault
     )
 }
 
-/// `resultOf`: the document about one recorded decision.
+/// The document about one recorded decision.
 priv fn recorded_json(recorded: RecordedDecision) -> std.json.Value {
     let id = ("id", clikit.str_json(recorded.record.id))
     let status = ("status", clikit.str_json(name_of(TASK_STATUSES, recorded.record.status)))
@@ -115,7 +115,7 @@ priv fn recorded_json(recorded: RecordedDecision) -> std.json.Value {
     }
 }
 
-/// `acceptedCodes`: the codes of the list `text`, each once.
+/// The codes of the list `text`, each once.
 priv fn accepted_codes(text: str) -> Vec<str> fails { clikit.Fault } {
     let words: Vec<str> = []
     for word in text.split(CODE_SEPARATOR) { words.push(js_trimmed(word)) }
@@ -128,7 +128,7 @@ priv fn accepted_codes(text: str) -> Vec<str> fails { clikit.Fault } {
     out
 }
 
-/// `approveMode`: what `flags` and the operand `id` ask for, or what is wrong with them.
+/// What `flags` and the operand `id` ask for, or what is wrong with them.
 priv fn approve_mode(flags: ApproveFlags, id: Option<str>) -> ApproveMode fails { clikit.Fault } {
     let modes: Vec<str> = []
     if flags.accept.is_some() { modes.push("--accept") }

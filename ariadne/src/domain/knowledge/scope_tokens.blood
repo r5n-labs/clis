@@ -137,8 +137,8 @@ priv enum BraceGroup {
     Found { start: u64, end: u64, options: Vec<Vec<ScopeToken>> },
 }
 
-/// `expandBraces`: `tokens` once for each way through their braces, or none when these do not close or give
-/// more than `MAX_BRACE_ALTERNATIVES`.
+/// `tokens` once for each way through their braces, or none when these do not close or give more than
+/// `MAX_BRACE_ALTERNATIVES`.
 priv fn expanded_braces(tokens: [ScopeToken]) -> Option<Vec<Vec<ScopeToken>>> {
     let done: Vec<Vec<ScopeToken>> = []
     let pending: Vec<Vec<ScopeToken>> = [tokens.to_vec()]

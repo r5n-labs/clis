@@ -13,8 +13,8 @@ priv struct CheckResult {
     warning: Option<str> = .None
 }
 
-/// `checkNow`: asks the registry for the newest release for ari `current` and keeps the answer. It does
-/// not ask when `ARI_UPDATE_CHECK` is 0 or the configured registry has no address that ari understands.
+/// Asks the registry for the newest release for ari `current` and keeps the answer. It does not ask
+/// when `ARI_UPDATE_CHECK` is 0 or the configured registry has no address that ari understands.
 priv fn check_now(current: str) -> CheckResult needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
     if network_off() is .Some(reason) { return CheckResult { reason: .Some(reason) } }
     let registry = match own_registry() {

@@ -2,7 +2,7 @@ namespace argus
 
 priv const TS_FEW_BYTES: u64 = 1500
 
-/// The options of `EVERY_OPTION` in scripts/reference-typescript.ts.
+/// Options that make every kind of difference.
 priv fn ts_every_option() -> Vec<ReferenceOptions> {
     let out: Vec<ReferenceOptions> = [ReferenceOptions {}]
     for depth in 0u64..3 {
@@ -38,9 +38,8 @@ priv fn ts_parsed(files: [(str, str)]) -> TsParsed needs { NativeTrees } fails {
     TsParsed { files: source_files(move parsed), modules }
 }
 
-/// What the references of a project give for each target, `referenceLines` in
-/// scripts/reference-typescript.ts, as a line with a digest for each. The part named `shown` is
-/// there as a whole.
+/// What the references of a project give for each target, as a line with a digest for each.
+/// The part named `shown` is there as a whole.
 priv fn ts_reference_digests(t: TsParsed, sparse: bool, prefix: str, shown: str) -> Vec<str> {
     let out: Vec<str> = []
     let p = typescript_project(t.modules, Vec.from_fn(t.modules.len(), { i => i }), t.files)
@@ -75,43 +74,18 @@ priv fn ts_selection_line(s: ReferenceSelection) -> str {
 
 test "ts-references: every selection, usage and declaration of the sample projects is what TypeScript gives" {
     provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-typescript")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("typescript-references")?
         let samples = ts_samples_path()?
         let digests: Vec<str> = []
         for project in ts_samples(samples)? {
             digests.append_move(ts_reference_digests(ts_parsed(project.files)?, false, "${project.title} ", ""))
         }
-        assert_same("digests", answer(mut r, "digests", t.path(), "typescript-references", [samples])?, std.text.join(digests, "\n"))
+        assert_same("digests", answer(mut r, "digests")?, std.text.join(digests, "\n"))
         close_recording(r)?
     }
 }
 
-test "ts-references: while recording, the project ARGUS_TYPESCRIPT_PROJECT gives the references of TypeScript" {
-    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-typescript")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let root: str = std.sys.Env.var("ARGUS_TYPESCRIPT_PROJECT") ?? ""
-        let r = Recording { path: "", reference: std.sys.Env.var("ARGUS_REFERENCE") ?? "", entries: [] }
-        if root.is_empty() || !is_live(r) { return }
-        let list: str = std.sys.Env.var("ARGUS_TYPESCRIPT_CORPUS") ?? ""
-        let show: str = std.sys.Env.var("ARGUS_TYPESCRIPT_SHOW") ?? ""
-        let most: str = std.sys.Env.var("ARGUS_TYPESCRIPT_TARGETS") ?? "2000"
-        let files: Vec<(str, str)> = []
-        for path in std.sys.Fs.read_text(list)?.trim_end().split("\n") { files.push((path.clone(), std.sys.Fs.read_text("$root/$path")?)) }
-        let parsed = ts_parsed(files)?
-        let targets: u64 = 0
-        for file in parsed.files.files { targets += file.targets.len() }
-        let sparse = targets > std.num.parse_u64(most)?
-        let digests = ts_reference_digests(parsed, sparse, "", show)
-        if !show.is_empty() { std.sys.write_text("$list.shown", std.text.join(digests, "\n"))? }
-        assert_same("digests", answer(mut r, "digests", t.path(), "typescript-reference-corpus", [root, list, most])?, std.text.join(digests, "\n"))
-    }
-}
-
-/// `count` functions that call two others each and a name that leads nowhere, `interconnected` in
-/// typescript-scaling.test.ts.
+/// `count` functions that call two others each and a name that leads nowhere.
 priv fn ts_interconnected(count: u64) -> str {
     let out = ""
     for i in 0..count { out.push("/** Helper $i. */\nexport function h$i(value: number): number {\n  const scaled = value * 2; // scaled\n  return h${(i + 1) % count}(scaled) + h${(i + 7) % count}(value) + missing$i();\n}\n") }

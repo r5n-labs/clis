@@ -56,11 +56,11 @@ pub linear struct HeldLock {
     fd: std.os.Fd
 }
 
-/// Takes the lock file at `path` by cli-core's protocol, so the TypeScript Hydra waits while this
-/// one holds it and the other way round: the file is created only when nothing stands there, and an
-/// abandoned one is removed under a guard. The file also carries a `flock`, which the kernel drops
-/// when its holder exits, so the lock of a Blood command that died is broken at once and that of a
-/// slow one never is. `.None` when another process still holds the lock once the wait is over.
+/// Takes the lock file at `path` by the protocol of the TypeScript Hydra, so that one waits while
+/// this one holds it and the other way round: the file is created only when nothing stands there,
+/// and an abandoned one is removed under a guard. The file also carries a `flock`, which the kernel
+/// drops when its holder exits, so the lock of a Blood command that died is broken at once and that
+/// of a slow one never is. `.None` when another process still holds the lock once the wait is over.
 priv fn acquire_lock(path: str, policy: LockPolicy) -> Option<HeldLock> needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { std.sys.IoError } {
     let deadline = std.sys.Clock.now() + LOCK_TIMEOUT_NS
     loop {
@@ -115,9 +115,9 @@ priv fn new_owner(path: str) -> str needs { std.sys.Random } fails { std.sys.IoE
     id.text()
 }
 
-/// Whether the lock file at `path` was abandoned and is gone now. As cli-core does, it judges the
-/// file, takes a guard named after that exact file, looks again and removes only what it judged, so
-/// two commands that break one lock never remove the lock a third has taken since.
+/// Whether the lock file at `path` was abandoned and is gone now. It judges the file, takes a guard
+/// named after that exact file, looks again and removes only what it judged, so two commands that
+/// break one lock never remove the lock a third has taken since.
 priv fn break_stale_lock(path: str, policy: LockPolicy) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { std.sys.IoError } {
     let .Some(judged) = inspect_lock(path)? else { return false }
     if !is_abandoned(judged, policy.stale_ms) { return false }
@@ -211,8 +211,8 @@ priv fn is_abandoned(seen: SeenLock, stale_ms: i64) -> bool needs { std.sys.Cloc
     std.sys.Clock.wall().ns / NS_PER_MS - seen.modified_ns / NS_PER_MS > stale_ms
 }
 
-/// The name cli-core gives the guards of the lock file `seen`: the start of a SHA-256 over its
-/// inode, modification time and content.
+/// The name of the guards of the lock file `seen`, the same as in the TypeScript Hydra: the start of
+/// a SHA-256 over its inode, modification time and content.
 priv fn lock_key(seen: SeenLock) -> str {
     let digest = std.crypto.sha256(std.bytes.of_str("${seen.inode}:${seen.modified_ns}:${seen.content}"))
     std.enc.hex_32(digest)[..KEY_LENGTH].clone()

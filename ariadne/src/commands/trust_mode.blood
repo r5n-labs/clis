@@ -21,8 +21,8 @@ priv struct RevokeReport {
     root: str
 }
 
-/// `revokeTrust`: forgets that the user trusts the present commands of `root`, or everything of its
-/// repository when they cannot be read.
+/// Forgets that the user trusts the present commands of `root`, or everything of its repository
+/// when they cannot be read.
 priv fn revoke_trust(root: str) -> RevokeReport needs { TrustStore } fails { clikit.Fault } {
     let withdrawn = withdraw_trust(root, current_trust_hash(root))?
     RevokeReport { revoked: withdrawn.removed, environment: trusted_by_environment(), repository: withdrawn.repository, root: trust_key(root) }
@@ -39,8 +39,8 @@ priv fn present_subject(root: str) -> TrustSubject needs { std.sys.Fs } fails { 
     trust_subject(root, read_ari_config(root)?)?
 }
 
-/// `showOrGrantTrust`: shows whether the user trusts the commands of `root`, and trusts them with `yes` or
-/// when the user says so at the terminal.
+/// Shows whether the user trusts the commands of `root`, and trusts them with `yes` or when the user says
+/// so at the terminal.
 priv fn show_or_grant_trust(root: str, json: bool, yes: bool) -> TrustReport needs { TrustPrompt } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let environment = trusted_by_environment()
@@ -56,7 +56,6 @@ priv fn trust_report_failed(report: TrustReport) -> bool {
     needs_trust(report.status) && !report.environment
 }
 
-/// `renderTrust`.
 priv fn render_trust(report: TrustReport) -> str {
     let lines: Vec<str> = ["Trust for ${report.status.root}: ${trust_state_text(report.status)}"]
     lines.append_move(trust_command_lines(report.status.commands))
@@ -78,7 +77,6 @@ priv fn trust_state_text(status: TrustStatus) -> str {
     }
 }
 
-/// `renderRevoke`.
 priv fn render_revoke(report: RevokeReport) -> str {
     let lines: Vec<str> = [if report.revoked { "Revoked the trust record of ${report.root}" } else { "${report.root} had no trust record on this machine" }]
     if report.repository is .Some(repository) { lines.push("Repository: $repository") }

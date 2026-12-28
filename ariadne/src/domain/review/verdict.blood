@@ -43,8 +43,8 @@ priv enum ParsedVerdict {
     Unread(str),
 }
 
-/// `parseVerdict`: the verdict in what the review agent printed, one JSON object, in a code block or not.
-/// The object may have the members `extra_keys` too.
+/// The verdict in what the review agent printed, one JSON object, in a code block or not. The object may
+/// have the members `extra_keys` too.
 priv fn parse_verdict(output: str, extra_keys: [str]) -> ParsedVerdict {
     let text = js_trimmed(output)
     if text.is_empty() { return .Unread("the review agent printed nothing") }
@@ -103,12 +103,11 @@ priv fn read_finding(v: Option<view std.json.Value>, path: str) -> ReviewFinding
     ReviewFinding { severity, file, line, summary: read_non_empty_string(field(raw, "summary"), child_path(path, "summary"))? }
 }
 
-/// `blockingFindings`: the findings that a change may not pass with.
+/// The findings that a change may not pass with.
 priv fn blocking_findings(verdict: ReviewVerdict) -> Vec<ReviewFinding> {
     verdict.findings.clone().filter({ finding => finding.severity is .Critical || finding.severity is .Major })
 }
 
-/// `describeFinding`.
 priv fn describe_finding(finding: ReviewFinding) -> str {
     let line: str = if finding.line is .Some(number) { ":$number" } else { "" }
     let place: str = if finding.file is .Some(file) { " $file$line" } else { "" }

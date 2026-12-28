@@ -12,8 +12,8 @@ priv struct BaselineEntry {
     executable: bool
 }
 
-/// The files of the base commit that `selection` or a language wants, in git's order, as
-/// `baselineProject` in ChangeContextBuilder.ts reads them before it parses them.
+/// The files of the base commit that `selection` or a language wants, in git's order. Nothing is
+/// parsed yet.
 priv fn read_baseline_sources(root: str, selection: Selection, snapshot: GitSnapshot, needs_file: str -> bool) -> Vec<ProjectFile> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
     let wanted: Vec<BaselineEntry> = []
     for e in baseline_entries(root, snapshot)? {
@@ -56,8 +56,7 @@ priv fn read_baseline(root: str, entries: [BaselineEntry]) -> Vec<ProjectFile> n
     out
 }
 
-/// The text of each blob in `ids`, `readBlobs` in git-snapshot.ts; bytes that are not UTF-8 become
-/// U+FFFD.
+/// The text of each blob in `ids`; bytes that are not UTF-8 become U+FFFD.
 priv fn read_blobs(root: str, ids: [str]) -> Map<str, str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
     let blobs: Map<str, str> = Map.new()
     if ids.len() == 0 { return blobs }

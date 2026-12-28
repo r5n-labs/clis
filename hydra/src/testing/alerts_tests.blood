@@ -1,6 +1,6 @@
 namespace hydra
 
-/// The time an alert course counts from, as `scripts/reference-alerts.ts` has it.
+/// The time an alert course counts from, as in the recordings.
 priv const COURSE_START_MS: i64 = 1_700_000_000_000
 priv const COURSE_HOST: str = "box"
 priv const WEBHOOK_SECRET: str = "fixture-webhook-token"

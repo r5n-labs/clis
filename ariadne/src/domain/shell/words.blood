@@ -3,7 +3,7 @@ namespace ariadne
 /// Commands inside commands are read down to this level.
 priv const MAX_SHELL_DEPTH: u64 = 1000
 
-/// One command of a command line, `ShellCommand` of shell-words.ts.
+/// One command of a command line.
 ///
 /// `before` is the separator in front of it and `separators` are all of them since the command before.
 /// `documents` are here-strings and here-documents. `expanded` are the words and documents in which the
@@ -56,8 +56,8 @@ priv struct ShellReader {
     unexpanded: bool = false
 }
 
-/// `shellCommands`: the commands of the command line `text`, in the order in which they stand there.
-/// Every text is read, also one that the shell would refuse.
+/// The commands of the command line `text`, in the order in which they stand there. Every text is
+/// read, also one that the shell would refuse.
 priv fn shell_commands(text: str) -> Vec<ShellCommand> {
     let r = ShellReader {}
     let closers = shell_closers(text)
@@ -242,10 +242,10 @@ priv fn is_shell_dynamic(text: str) -> bool {
     false
 }
 
-/// `everyCommand`: the commands of `text`, each followed by the commands of its words, inputs and
-/// documents that hold a blank, since another program may run them. It fails when more than
-/// `MAX_SHELL_DEPTH` of them stand inside each other, and when something interrupts ari: each level is
-/// read again for the one above it, so a long line of many levels takes long.
+/// The commands of `text`, each followed by the commands of its words, inputs and documents that hold
+/// a blank, since another program may run them. It fails when more than `MAX_SHELL_DEPTH` of them
+/// stand inside each other, and when something interrupts ari: each level is read again for the one
+/// above it, so a long line of many levels takes long.
 priv fn shell_every_command(text: str) -> Vec<ShellCommand> needs { Interrupts } fails { clikit.Fault } {
     let out: Vec<ShellCommand> = []
     let waiting: Vec<ShellNested> = []

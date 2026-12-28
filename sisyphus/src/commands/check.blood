@@ -43,7 +43,6 @@ priv fn predictions_of(bumped: [Bumped]) -> Vec<CheckPrediction> {
     out
 }
 
-/// The report of the project at `cwd`, as `check.ts` builds it.
 priv fn build_check_report(cwd: str) -> CheckReport needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
     let config = load_config(cwd)?
     let scan = scan_workspace(cwd, "", config.single, config.units)?

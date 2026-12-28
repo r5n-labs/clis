@@ -26,10 +26,6 @@ test "path: paths are joined, resolved and taken apart as by Node" {
         defer std.r#test.TempDir.close_quiet(move t)
         let kept = path_cases(1, RECORDED_PATHS)
         assert_same_lines("paths", kept.0, answer(mut r, "paths", t.path(), "node-paths", [given_json(t.path(), kept.1)?])?, kept.2)
-        if is_live(r) {
-            let more = path_cases(2, live_rounds(20_000))
-            assert_same_lines("more paths", more.0, reference_text(r, t.path(), "node-paths", [given_json(t.path(), more.1)?])?, more.2)
-        }
         close_recording(r)?
     }
 }
@@ -186,7 +182,7 @@ priv fn failing_call(name: str, path: str) -> std.json.Value needs { std.sys.Fs,
     .Null
 }
 
-/// The files that the calls meet, new for each version.
+/// The files that the calls meet, new for each of them.
 priv fn failing_fixture(dir: str) needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
     put(std.path.join(dir, "file"), "text")?
     put(std.path.join(dir, "folder/inner"), "x")?
@@ -206,8 +202,7 @@ test "path: a failure of the file system reads as in TypeScript" {
         let places = FAILING_PLACES.to_vec()
         places.push("new/${"n".repeat(TOO_LONG_NAME)}")
         for name in FAILING_CALLS {
-            let (theirs, mine) = (std.path.join(dir, "$name/typescript"), std.path.join(dir, "$name/blood"))
-            failing_fixture(theirs)?
+            let mine = std.path.join(dir, "$name/blood")
             failing_fixture(mine)?
             let asked: Vec<std.json.Value> = []
             let shown: Vec<str> = []
@@ -218,8 +213,8 @@ test "path: a failure of the file system reads as in TypeScript" {
                 let line = thrown_line(try failing_call(name, std.path.join(mine, place))).replace(mine, "<dir>")
                 lines.push(js_replaced(js_pattern(r"/\.[\w-]+(?:\.[\w-]+)?\.tmp", "g"), if line == "ok null" { "ok nothing" } else { line }, "/<temporary>")?)
             }
-            let expected = answer(mut r, name, theirs, "failures", [compact_json(js_list(asked))])?
-            for root in [theirs, mine] { change_mode(std.path.join(root, "closed"), 0o700) ?? () }
+            let expected = answer(mut r, name, dir, "failures", [compact_json(js_list(asked))])?
+            change_mode(std.path.join(mine, "closed"), 0o700) ?? ()
             assert_same_lines(name, shown, expected, lines)
         }
         close_recording(r)?

@@ -56,10 +56,8 @@ test "snapshot: verdicts are imported, refused and joined as in TypeScript" {
             import_text("[$one]"), import_text("[$one,${verdict_text(HASH_B, "[]")}]"), import_text("[${one.replace(guide, HASH_A)}]"), import_text("[${one.replace("\"guide.txt\"", "\"../outside.txt\"")}]"), import_text("[${one.replace("\"guide.txt\"", js_string(std.path.join(project, "guide.txt")))}]"),
             "[]", "{}", "{\"version\":3}",
         ]
-        put(std.path.join(dir, "texts"), query_texts(texts))?
-        put(std.path.join(dir, "plan"), plan_text(varied_plan()))?
         let r = recording("report-verdicts")?
-        let expected = answer(mut r, "imports", dir, "report-imports", ["plan", "typescript", "project", "texts", compact_json(pairs_json(files))])?
+        let expected = answer(mut r, "imports")?
         let saved = SavedVerdicts { project: root, directory: std.path.join(dir, "blood/verifications") }
         let shown: Vec<str> = []
         for text in texts { shown.push(import_answer(state, saved, text, report, dir)) }
@@ -83,7 +81,6 @@ test "snapshot: verdict templates are made once, kept, and listed newest first" 
         let dir = std.sys.Fs.resolve(t.path())?
         let r = recording("report-templates")?
         let report = varied_report()
-        put(std.path.join(dir, "plan"), plan_text(varied_plan()))?
         let s = snapshots_in(std.path.join(dir, "blood"))
         assert verdict_templates(s)?.is_empty()
         assert refused(try save_verdict_template(s, mut report, .Candidates)).message == "Save the review snapshot before creating a verdict template"
@@ -92,7 +89,7 @@ test "snapshot: verdict templates are made once, kept, and listed newest first" 
         save_snapshot(s, mut report, sample_files())?
         attach_verdict_template(s, mut report, .Candidates)?
         assert report.verdict_file.is_none()
-        let expected = answer(mut r, "templates", dir, "report-templates", ["plan", verdicts_text(report), SAMPLE_FILES, "typescript"])?
+        let expected = answer(mut r, "templates")?
         let paths: Vec<str> = []
         for selection in [TemplateSelection.Candidates, TemplateSelection.AllCandidates, TemplateSelection.AllChecks] { paths.push(save_verdict_template(s, mut report, selection)?) }
         assert_same("templates", expected, "${report_text(report).replace("$dir/blood", "<dir>/typescript")}\n${tree_text(s.directory)?}")
@@ -123,7 +120,7 @@ test "snapshot: verdict templates are made once, kept, and listed newest first" 
             let progress: std.json.Value = if file.progress is .Some(p) { moved_object([("completed", count_json(p.0)), ("total", count_json(p.1))]) } else { .Null }
             listed.push(moved_object([("path", clikit.str_json(file.path)), ("modified", count_json(file.modified.ns.to_u64() / NANOS_PER_MILLI)), ("progress", progress)]))
         }
-        assert_same("listed", answer(mut r, "listed", dir, "report-template-list", ["blood"])?, compact_json(moved_list(listed)).replace(dir, "<dir>"))
+        assert_same("listed", answer(mut r, "listed")?, compact_json(moved_list(listed)).replace(dir, "<dir>"))
         close_recording(r)?
     }
 }

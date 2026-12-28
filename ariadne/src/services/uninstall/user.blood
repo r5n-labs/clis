@@ -56,8 +56,7 @@ priv const SKILL_YOURS: str = "it no longer holds ari's marker, so it is yours n
 priv const SKILL_EDITED: str = "it changed after ari wrote it, so it stays; delete it yourself"
 priv const MANIFEST_LISTS: str = "it now lists only what is still installed"
 
-/// `surveyUser`: what stands there. Every decision about what goes rests on this and not on what a removal before it
-/// left.
+/// What stands there. Every decision about what goes rests on this and not on what a removal before it left.
 priv fn survey_user() -> UserSurvey needs { UserPlaces } fails { clikit.Fault } {
     let agents: Vec<SurveyedAgent> = []
     for (_, agent) in HOOK_AGENTS { agents.push(survey_agent(agent)?) }
@@ -96,16 +95,16 @@ priv fn survey_skill(skill: UserSkill) -> SurveyedSkill needs { UserPlaces } fai
     }
 }
 
-/// `settingsText` for a question about the absolute path `file`: bytes that are not UTF-8 become U+FFFD, since nothing
-/// writes this text back.
+/// `settings_text` for a question about the absolute path `file`: bytes that are not UTF-8 become U+FFFD, since
+/// nothing writes this text back.
 priv fn removable_text(file: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let read = try settings_text(SEPARATOR, file)
     if read is .Err(_) && loose_text(file) is .Some(text) { return .Some(text.clone()) }
     read?
 }
 
-/// `leftBehind`: whether something of ari stands in `file`, or ari remembers that it wrote there. A file about which
-/// that cannot be told counts, so that the removal says what is wrong with it.
+/// Whether something of ari stands in `file`, or ari remembers that it wrote there. A file about which that cannot
+/// be told counts, so that the removal says what is wrong with it.
 priv fn is_left_behind<T: RemovableFile>(file: T) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
     let at = file.place()
     let holds = try { file.is_managed(removable_text(join_path(at.base, at.file))?)? }
@@ -115,7 +114,7 @@ priv fn is_left_behind<T: RemovableFile>(file: T) -> bool needs { std.sys.Fs } f
     }
 }
 
-/// `userHookTargets`: the last agent first.
+/// The last agent first.
 priv fn user_hook_targets(selection: UninstallSelection) -> Vec<UninstallTarget> needs { UserPlaces } fails { clikit.Fault } {
     let named = selection.agents.is_some() && selects_kind(selection, .Hooks) && selection.kinds.is_some()
     let out: Vec<UninstallTarget> = []
@@ -126,7 +125,7 @@ priv fn user_hook_targets(selection: UninstallSelection) -> Vec<UninstallTarget>
     out
 }
 
-/// `userSkillTargets`: when both places are one file, the row of the first removes it.
+/// When both places are one file, the row of the first removes it.
 priv fn user_skill_targets(selection: UninstallSelection) -> Vec<UninstallTarget> needs { UserPlaces } fails { clikit.Fault } {
     let places: Vec<UserSkill> = []
     for (_, skill) in USER_SKILLS {
@@ -157,7 +156,6 @@ priv fn removal_order() -> Vec<HookAgent> {
     out
 }
 
-/// `removeUserHooks`.
 priv fn remove_user_hooks(agent: HookAgent, mut view: FileView, mode: UninstallMode) -> UserOutcome needs { Store, clikit.Sys } fails { clikit.Fault } {
     let managed = user_hooks_file(agent)?
     let removed = remove_managed_file(managed, mut view, false)?
@@ -170,8 +168,8 @@ priv fn remove_user_hooks(agent: HookAgent, mut view: FileView, mode: UninstallM
     .Removed { file: home_display(managed.file)?, removed }
 }
 
-/// `removeUserSkill`: a link goes as a link, and what it leads to stays. A file without the marker of ari is not ari's
-/// any more, and one that somebody edited stays with its receipt.
+/// A link goes as a link, and what it leads to stays. A file without the marker of ari is not ari's any more, and one
+/// that somebody edited stays with its receipt.
 priv fn remove_user_skill(place: SurveyedSkill, mut view: FileView, mode: UninstallMode) -> UserOutcome needs { Store, clikit.Sys } fails { clikit.Fault } {
     let managed = user_skill_file(place.skill)?
     let file = home_display(place.file)?
@@ -202,13 +200,13 @@ priv fn is_as_written(place: SurveyedSkill) -> bool {
     text == USER_SKILL_TEXT || (place.receipt is .Some(receipt) && receipt.installed == text)
 }
 
-/// `afterRemoval`: removes `directory` when it holds nothing.
+/// Removes `directory` when it holds nothing.
 priv fn remove_if_empty(directory: str) needs { std.sys.Fs } fails { clikit.Fault } {
     if exists_at(directory) && names_in(directory)?.is_empty() { remove_empty_directory(directory)? }
 }
 
-/// `manifestOutcome`: brings the manifest in line with what stays installed after `rows`. When nothing does, the
-/// manifest goes with the state of the user and the empty directories that ari made. `.None` when it stays as it is.
+/// Brings the manifest in line with what stays installed after `rows`. When nothing does, the manifest goes with the
+/// state of the user and the empty directories that ari made. `.None` when it stays as it is.
 priv fn manifest_outcome(survey: UserSurvey, rows: [(UninstallTarget, UninstallRow)], mode: UninstallMode, clears_state: bool) -> Option<ManifestOutcome> needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault } {
     if survey.manifest.is_none() && !clears_state { return .None }
     let (agents, skills) = (kept_agents(survey, rows), kept_skills(survey, rows))
@@ -266,7 +264,6 @@ priv fn skill_action(rows: [(UninstallTarget, UninstallRow)], skill: UserSkill) 
     .None
 }
 
-/// `clearUserInstall`.
 priv fn clear_user_install(state: UserStateParts) needs { Store, clikit.Sys } fails { clikit.Fault } {
     let created = under_user_lock { =>
         clear_user_state(state)?
@@ -276,8 +273,8 @@ priv fn clear_user_install(state: UserStateParts) needs { Store, clikit.Sys } fa
     remove_empty_created(created)
 }
 
-/// `underLock`: runs `run` while no installation writes. Without a directory for receipts there is none to wait for,
-/// and a removal makes no such directory.
+/// Runs `run` while no installation writes. Without a directory for receipts there is none to wait for, and a
+/// removal makes no such directory.
 priv fn under_user_lock<T>(run: () -> T fails E) -> T needs { Store, clikit.Sys } fails { clikit.Fault, E } {
     let receipts = user_receipts()?
     if exists_at(receipts) { with_file_lock(join_path(receipts, USER_INSTALL_LOCK), run)? } else { run()? }
@@ -287,14 +284,13 @@ priv fn has_same_members<T: std.Eq>(left: [T], right: [T]) -> bool {
     left.len == right.len && left.all({ item => right.any({ other => other == item }) })
 }
 
-/// `homeDisplay`: `file` as a message shows it, from the home of the user when it lies there.
+/// `file` as a message shows it, from the home of the user when it lies there.
 priv fn home_display(file: str) -> str needs { UserPlaces } fails { clikit.Fault } {
     let home = canonical_path(user_home()?)
     let below = relative_path(home, join_path(canonical_path(dir_name(file)), base_name(file, "")))
     if below.is_empty() || below.starts_with("..") || below.starts_with(SEPARATOR) { file.clone() } else { "~/$below" }
 }
 
-/// `userTargetFile`.
 priv fn user_target_file(target: UninstallTarget) -> str needs { UserPlaces } fails { clikit.Fault } {
     if target.kind == .UserSkill { return home_display(user_skill_path(target.skill ?? .Claude)?)? }
     if target.agent is .Some(agent) { home_display(user_hook_path(agent)?)? } else { "" }

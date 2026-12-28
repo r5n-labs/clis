@@ -1,7 +1,7 @@
 namespace argus
 
 /// The records of the scene `source` that say which nodes it has, what they are attached to and how
-/// they are connected, `sceneWiring` in godot-resource/records.ts.
+/// they are connected.
 priv fn scene_wiring(source: str, sections: [ResourceSection]) -> str {
     let out = ""
     for section in sections {
@@ -16,9 +16,8 @@ priv fn scene_wiring(source: str, sections: [ResourceSection]) -> str {
     out
 }
 
-/// The places of the sections that show how a resource uses `literal`, in their order,
-/// `resourceEvidence` in godot-resource/records.ts: those that write it, the subresources that hold
-/// one of them, and all that these rest on.
+/// The places of the sections that show how a resource uses `literal`, in their order: those that
+/// write it, the subresources that hold one of them, and all that these rest on.
 priv fn resource_evidence(sections: [ResourceSection], literal: str) -> Vec<u64> {
     let chosen: Vec<bool> = Vec.filled(sections.len(), false)
     let queue: Vec<u64> = []

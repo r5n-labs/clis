@@ -17,8 +17,7 @@ priv struct Reviewer {
     prompt_version: str
 }
 
-/// The verdict on one review, `VerificationResult` in verification/schema.ts. `verdict` is one of
-/// `VERDICTS`.
+/// The verdict on one review. `verdict` is one of `VERDICTS`.
 priv struct ReviewVerdict {
     review_id: str
     verdict: str
@@ -26,20 +25,19 @@ priv struct ReviewVerdict {
     evidence: Vec<Evidence>
 }
 
-/// A verdict that was saved, `Verification` in verification/schema.ts.
+/// A verdict that was saved.
 priv struct Verification {
     result: ReviewVerdict
     reviewer: Reviewer
     verified_at: str
 }
 
-/// `VerificationImport` in verification/schema.ts.
 priv struct VerificationImport {
     reviewer: Reviewer
     verdicts: Vec<ReviewVerdict>
 }
 
-/// `v` as a SHA-256 in small hexadecimal digits, `hashValue` in verification/schema.ts.
+/// `v` as a SHA-256 in small hexadecimal digits.
 priv fn hash_value(v: Option<std.json.Value>) -> str fails { Invalid } {
     let hash = text_value(v)?
     if !is_fingerprint(hash) { fail invalid("Expected a SHA-256 fingerprint") }
@@ -59,7 +57,7 @@ priv fn parse_reviewer(v: Option<std.json.Value>) -> Reviewer fails { Invalid } 
     Reviewer { model: text_value(member(members, "model"))?, prompt_version: text_value(member(members, "promptVersion"))? }
 }
 
-/// The verdict `v` names, `verdictValue` in verification/schema.ts.
+/// `v` as one of `VERDICTS`.
 priv fn verdict_value(v: Option<std.json.Value>) -> str fails { Invalid } {
     if v is .Some(.Str(s)) && has_text(VERDICTS, s) { return s.clone() }
     fail invalid("Unknown verification verdict")
@@ -80,7 +78,6 @@ priv fn check_unique(review_ids: [str]) fails { Invalid } {
     }
 }
 
-/// `parseVerificationImport` in verification/schema.ts.
 priv fn parse_verification_import(v: Option<std.json.Value>) -> VerificationImport fails { Invalid } {
     let members = closed(v, "verification", ["version", "reviewer", "verdicts"])?
     if number_of(member(members, "version")) != .Some(VERIFICATION_VERSION) { fail invalid("Expected verification version 1") }

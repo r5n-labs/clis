@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// `checkAgentBinaries`: whether the programs of the agents in `config` are on the search path of ari. An agent that
-/// the routing or the review names has to be there.
+/// Whether the programs of the agents in `config` are on the search path of ari. An agent that the routing or the
+/// review names has to be there.
 priv fn check_agent_binaries(config: AriConfig) -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
     let names = config.agents.keys_view().to_vec()
     if names.is_empty() { return [doctor_pass("agent binaries", "none configured; 'ari agents add <preset>' adds one for ari run and ari review")] }
@@ -14,7 +14,6 @@ priv fn check_agent_binaries(config: AriConfig) -> Vec<DoctorCheck> needs { User
     out
 }
 
-/// `checkAgent`.
 priv fn check_agent_binary(name: str, agent: AgentConfig, is_routed: bool) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
     let binaries: Vec<str> = []
     for command in [agent.command.clone(), agent.review_command.clone() ?? []] {
@@ -32,7 +31,7 @@ priv fn check_agent_binary(name: str, agent: AgentConfig, is_routed: bool) -> Do
     if is_routed { doctor_fail(label, "$detail, and the routing or review gate uses this agent", hint) } else { doctor_warn(label, detail, hint) }
 }
 
-/// `routedAgents`: the agents that ari starts by itself.
+/// The agents that ari starts by itself.
 priv fn routed_agents(config: AriConfig) -> Vec<str> {
     let out: Vec<str> = []
     for ref in [config.routing.default.clone(), config.routing.review.clone()] { if ref is .Some(own) { out.push(own.agent.clone()) } }

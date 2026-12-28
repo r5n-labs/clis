@@ -64,10 +64,6 @@ test "ledger: the totals of a task are those of TypeScript" {
         assert kept.1[0].contains("last lines of") && kept.1[0].contains("line 2999")
         assert kept.1[4].contains("gone.log") && !kept.1[4].contains("last lines of")
         assert_same_lines("totals", kept.1, answer(mut r, "totals", directory, "ledger-totals", [given_json(directory, kept.0)?])?, kept.1)
-        if is_live(r) {
-            let more = totals_cases(2, live_rounds(3000), directory)?
-            assert_same_lines("more totals", more.1, reference_text(r, directory, "ledger-totals", [given_json(directory, more.0)?])?, more.1)
-        }
         close_recording(r)?
     }
 }
@@ -115,10 +111,6 @@ test "ledger: the lines about the totals round and count as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let kept = totals_texts(1, 120)
         assert_same_lines("lines", kept.1, answer(mut r, "lines", t.path(), "totals-lines", [given_json(t.path(), kept.0)?])?, kept.1)
-        if is_live(r) {
-            let more = totals_texts(2, live_rounds(20_000))
-            assert_same_lines("more lines", more.1, reference_text(r, t.path(), "totals-lines", [given_json(t.path(), more.0)?])?, more.1)
-        }
         close_recording(r)?
     }
 }

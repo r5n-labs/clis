@@ -97,53 +97,6 @@ priv const HOME_AWAY_STORY: str = r##"
 ["person-take",["Yes"],"--scope","user","--agent","codex"]
 "##
 
-/// The words that made-up removals have.
-priv const THROWN_AWAY_WORDS: str = r##"
-["--yes"]
-["--yes"]
-["--yes"]
-["--dry-run"]
-["--hooks"]
-["--git-hooks"]
-["--mcp"]
-["--skills"]
-["--agent","claude"]
-["--agent","codex,claude"]
-["--agent","gemini"]
-["--agent","cursor,copilot"]
-["--no-hooks"]
-"##
-priv const LIVE_REMOVALS: u64 = 8
-priv const REMOVALS_SEED: u64 = 7_703
-priv const REMOVAL_STEPS: u64 = 12
-
-/// Installations and removals by chance in a project and in a home, and what people change between them.
-priv fn thrown_removals(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
-    let options = written_steps(THROWN_AWAY_WORDS)?
-    let out: Vec<std.json.Value> = written_steps("[\"shell\",\"git init -q\"]")?
-    for _ in 0..count {
-        let for_user = g.below(2) == 0
-        match g.below(6) {
-            0 | 1 => out.push(parse_js(if for_user { "[\"person\",[],\"--scope\",\"user\",\"--yes\",\"--agent\",\"claude,codex,gemini\"]" } else { "[\"ari\",\"--agent\",\"claude,codex,gemini\",\"--hooks\",\"--git-hooks\"]" })?),
-            2 => {
-                let place = USER_FILE_PLACES[g.below(USER_FILE_PLACES.len)]
-                let own: str = if for_user { place.clone() } else { place.replace("files/home", "files/project") }
-                out.push(if g.below(3) == 0 { plain_step("remove", own) } else if place.ends_with("SKILL.md") { text_step("put", own, "# mine\n") } else { edit_step(own, "{", "{ ") })
-            },
-            3 => out.append_move(removal_steps("[\"old\",\"${if for_user { "user" } else { "project" }}\",\"${["mcp", "skills", "mcp,skills"][g.below(3)]}\"]")?),
-            _ => {},
-        }
-        let is_person = for_user || g.below(2) == 0
-        let step: Vec<std.json.Value> = [clikit.str_json(if is_person { "person-take" } else { "take" })]
-        if is_person { step.push(js_list([if g.below(5) == 0 { std.json.Value.Null } else { clikit.str_json(["Yes", "Yes", "Yes", "No"][g.below(4)]) }])) }
-        if for_user { step.append_move([clikit.str_json("--scope"), clikit.str_json("user")]) }
-        if g.below(4) == 0 { step.push(clikit.str_json(JSON_FLAG)) }
-        for _ in 0..g.below(4) { for word in items_of(options[g.below(options.len())]) { step.push(copied(word)) } }
-        out.push(js_list(step))
-    }
-    out
-}
-
 @timeout(ms: 900000)
 test "uninstalling: a project and a home get back what TypeScript would give them, and only after a person agrees" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { provide { CalmTty } { provide { clikit.Console.Live } { try {
@@ -155,13 +108,6 @@ test "uninstalling: a project and a home get back what TypeScript would give the
         assert_same_install_in(mut r, "project", user_trees(dir, "project", agents)?, removal_steps(PROJECT_AWAY_STORY)?)?
         assert_same_install_in(mut r, "refused", user_trees(dir, "refused", agents)?, removal_steps(AWAY_REFUSED_STORY)?)?
         assert_same_install_in(mut r, "home", user_trees(dir, "home", agents)?, removal_steps(HOME_AWAY_STORY)?)?
-        if is_live(r) {
-            let g = std.rand.seeded(REMOVALS_SEED)
-            for round in 0..live_rounds(LIVE_REMOVALS) {
-                let steps = thrown_removals(mut g, REMOVAL_STEPS)?
-                assert_same_made_up_install_in(r, "thrown-$round", user_trees(dir, "thrown-$round", agents)?, steps)?
-            }
-        }
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } } } }
 }

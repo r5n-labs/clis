@@ -7,8 +7,7 @@ priv const UNDO_KEYS: [str; 8] = ["version", "id", "at", "kind", "undoes", "rest
 /// Whether the content of a file is written in base64.
 priv const SNAPSHOT_ENCODINGS: [(str, bool); 2] = [("utf8", false), ("base64", true)]
 
-/// `parseLedgerEntry`: what the file `file` of the sleep ledger holds. `hint` says what to do when it is no
-/// entry.
+/// What the file `file` of the sleep ledger holds. `hint` says what to do when it is no entry.
 priv fn parse_ledger_record(v: std.json.Value, file: str, hint: str) -> LedgerRecord fails { clikit.Fault } {
     with_validation("sleep ledger entry $file", hint, try read_ledger_record(.Some(v)))?
 }
@@ -66,8 +65,8 @@ priv fn read_created(v: Option<view std.json.Value>, path: str) -> LedgerCreated
     LedgerCreated { id, kind, notes, origin, replaces, sha256, task: read_nullable_string(field(raw, "task"), "$path.task")? }
 }
 
-/// `readFileSnapshot`. TypeScript takes what it can of a content that is no base64; here it is refused, since
-/// a file made of it would hold other bytes than the one that was kept.
+/// TypeScript takes what it can of a content that is no base64; here it is refused, since a file made of it
+/// would hold other bytes than the one that was kept.
 priv fn read_file_snapshot(v: Option<view std.json.Value>, path: str) -> FileSnapshot fails { ValidationError } {
     let raw = read_object(v, path, ["sha256", "encoding", "content"])?
     let content = read_string(field(raw, "content"), "$path.content")?
@@ -95,7 +94,6 @@ priv fn read_pruned(v: Option<view std.json.Value>, path: str) -> PrunedJournal 
     PrunedJournal { events, task: read_string(field(raw, "task"), "$path.task")? }
 }
 
-/// `readSha256`.
 priv fn read_sha256(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
     let hash = read_string(v, path)?
     if hash.len() != DIGEST_DIGITS || !is_lower_hex(hash) { fail invalid("$path must be a SHA-256 hex digest") }

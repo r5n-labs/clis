@@ -11,8 +11,7 @@ priv const PASSWD_HOME_FIELD: u64 = 5
 /// What finding a directory of the user takes. The system is asked only when `HOME` is not set.
 pub bundle UserPlaces = { Programs, clikit.Sys }
 
-/// `accountHome`: the home that the account of the user has on this machine, whatever the environment
-/// says.
+/// The home that the account of the user has on this machine, whatever the environment says.
 priv fn account_home() -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     let macos = std.os.target() is .MacOs
     let argv: Vec<str> = if macos { ["/usr/bin/id", "-P"] } else { ["/usr/bin/getent", "passwd", "${clikit.Sys.euid()}"] }
@@ -21,7 +20,7 @@ priv fn account_home() -> Option<str> needs { UserPlaces } fails { clikit.Fault 
     if home.is_empty() { .None } else { .Some(home) }
 }
 
-/// `homeDirectory`: `HOME` as it is written, or the home of the account when it is unset or empty.
+/// `HOME` as it is written, or the home of the account when it is unset or empty.
 priv fn home_directory() -> str needs { UserPlaces } fails { clikit.Fault } {
     let given: str = std.sys.Env.var(HOME_VARIABLE) ?? ""
     if !given.is_empty() { return given }
@@ -29,43 +28,38 @@ priv fn home_directory() -> str needs { UserPlaces } fails { clikit.Fault } {
     home
 }
 
-/// `userHome`: the same as an absolute path.
+/// The same as an absolute path.
 priv fn user_home() -> str needs { UserPlaces } fails { clikit.Fault } {
     user_setting(HOME_VARIABLE)? ?? home_directory()?
 }
 
-/// `claudeHome`.
 priv fn claude_home() -> str needs { UserPlaces } fails { clikit.Fault } {
     agent_home("CLAUDE_CONFIG_DIR", ".claude")?
 }
 
-/// `codexHome`.
 priv fn codex_home() -> str needs { UserPlaces } fails { clikit.Fault } {
     agent_home("CODEX_HOME", ".codex")?
 }
 
-/// `copilotHome`.
 priv fn copilot_home() -> str needs { UserPlaces } fails { clikit.Fault } {
     agent_home("COPILOT_HOME", ".copilot")?
 }
 
-/// `cursorHome`.
 priv fn cursor_home() -> str needs { UserPlaces } fails { clikit.Fault } {
     join_path(user_home()?, ".cursor")
 }
 
-/// `geminiHome`: Gemini puts its directory into the place that its variable names.
+/// Gemini puts its directory into the place that its variable names.
 priv fn gemini_home() -> str needs { UserPlaces } fails { clikit.Fault } {
     let base = user_setting("GEMINI_CLI_HOME")? ?? user_home()?
     join_path(base, ".gemini")
 }
 
-/// `userState`: where ari keeps what belongs to the user.
+/// Where ari keeps what belongs to the user.
 priv fn user_state() -> str needs { UserPlaces } fails { clikit.Fault } {
     join_path(user_home()?, USER_STATE)
 }
 
-/// `userReceipts`.
 priv fn user_receipts() -> str needs { UserPlaces } fails { clikit.Fault } {
     join_path(user_state()?, RECEIPTS_DIRECTORY)
 }

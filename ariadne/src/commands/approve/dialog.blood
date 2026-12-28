@@ -18,15 +18,14 @@ priv const QUOTE_LIKE: [u32; 24] = [
 priv const DIALOG_ELLIPSIS: str = "…"
 priv const TRUST_ELSEWHERE: str = "A person reads the commands with 'ari approve --config' and trusts them with 'ari approve --config --yes'"
 
-/// `dialogReason`: what the dialog of Touch ID says about `choices`. With `quoted` it holds every text that the
-/// person decides about, because an agent may have started it; when they do not fit, nobody is asked.
+/// What the dialog of Touch ID says about `choices`. With `quoted` it holds every text that the person decides
+/// about, because an agent may have started it; when they do not fit, nobody is asked.
 priv fn dialog_reason(choices: [Choice], quoted: bool) -> str fails { clikit.Fault } {
     if !quoted { return confirmation_reason(choices) }
     let .Some(reason) = fitting_reason(choices) else { fail dialog_too_small(choices) }
     reason
 }
 
-/// `confirmationReason`.
 priv fn confirmation_reason(choices: [Choice]) -> str {
     if choices.len == 1 { return alone_reason(choices[0]) }
     let named: Vec<str> = []
@@ -34,7 +33,7 @@ priv fn confirmation_reason(choices: [Choice]) -> str {
     "record ${choices.len} ari decisions: ${std.text.join(named, ", ")}"
 }
 
-/// `fittingReason`: the reason with the longest names, and then the longest texts, that the dialog shows in full.
+/// The reason with the longest names, and then the longest texts, that the dialog shows in full.
 priv fn fitting_reason(choices: [Choice]) -> Option<str> {
     for name in QUOTED_NAME_LIMITS {
         let text = QUOTED_TEXT_LIMIT

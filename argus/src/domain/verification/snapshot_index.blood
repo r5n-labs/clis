@@ -4,8 +4,8 @@ priv const SNAPSHOT_VERSION: u64 = 1
 priv const SNAPSHOT_INDEX_VERSION: u64 = 1
 priv const FOREIGN_SNAPSHOT: str = "Review snapshot does not match this project or review protocol"
 
-/// What a snapshot's id is the fingerprint of, `SnapshotIdentity` in ReviewSnapshotStore.ts. `files`
-/// holds the path and the SHA-256 of every file that a reviewer may name as evidence.
+/// What a snapshot's id is the fingerprint of. `files` holds the path and the SHA-256 of every file
+/// that a reviewer may name as evidence.
 priv struct SnapshotIdentity {
     root: str
     protocol: str
@@ -44,8 +44,7 @@ priv fn parse_snapshot_identity(v: Option<std.json.Value>) -> SnapshotIdentity f
     SnapshotIdentity { root, protocol, report_hash, review_ids, files }
 }
 
-/// The candidates of a snapshot, which `argus report list` reads instead of the snapshot itself,
-/// `SnapshotIndex` in verification/snapshot-index.ts.
+/// The candidates of a snapshot, which `argus report list` reads instead of the snapshot itself.
 priv struct SnapshotIndex {
     snapshot_id: str
     root: str
@@ -53,7 +52,7 @@ priv struct SnapshotIndex {
     candidates: Vec<CandidateEntry>
 }
 
-/// `snapshotIndex` in verification/snapshot-index.ts, as `JSON.stringify` writes it.
+/// The index of the snapshot `snapshot_id` of `r`, as `JSON.stringify` writes it.
 priv fn snapshot_index_json(snapshot_id: str, r: Report) -> std.json.Value {
     let candidates: Vec<std.json.Value> = []
     for at in review_candidates(r, true) { candidates.push(candidate_entry_json(candidate_entry(r, r.results[at]))) }
@@ -76,7 +75,6 @@ priv fn parse_candidate_entry(v: std.json.Value) -> CandidateEntry fails { Inval
     }
 }
 
-/// `parseSnapshotIndex` in verification/snapshot-index.ts.
 priv fn parse_snapshot_index(v: std.json.Value) -> SnapshotIndex fails { Invalid } {
     let raw = closed(.Some(v.clone()), "snapshot index", ["version", "snapshotId", "root", "protocol", "candidates"])?
     if number_of(member(raw, "version")) != .Some(SNAPSHOT_INDEX_VERSION.to_f64()) { fail invalid("Unsupported review snapshot index version") }

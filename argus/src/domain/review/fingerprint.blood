@@ -53,8 +53,8 @@ priv fn hex_of(bytes: [u8]) -> str {
     out
 }
 
-/// Streams `v` into `d` as fingerprints.ts encodes it: `JSON.stringify` spelling with the keys
-/// of every object sorted by UTF-16 code units.
+/// Streams `v` into `d` in the canonical form: `JSON.stringify` spelling with the keys of every
+/// object sorted by UTF-16 code units.
 priv fn digest_canonical(mut d: Digest, v: std.json.Value) {
     match v {
         .Null => digest_push(mut d, "null"),
@@ -83,7 +83,7 @@ priv fn digest_canonical(mut d: Digest, v: std.json.Value) {
     }
 }
 
-/// The SHA-256 of `bytes` in lower-case hexadecimal, `checksum` in fingerprints.ts.
+/// The SHA-256 of `bytes` in lower-case hexadecimal.
 priv fn checksum(bytes: [u8]) -> str {
     hex_of(std.crypto.sha256(bytes))
 }
@@ -97,7 +97,7 @@ priv fn fingerprint_digest(v: std.json.Value) -> (str, Digest) {
     (hash, d)
 }
 
-/// The SHA-256 of the canonical JSON of `v`, `fingerprint` in fingerprints.ts.
+/// The SHA-256 of the canonical JSON of `v`.
 priv fn fingerprint(v: std.json.Value) -> str {
     fingerprint_digest(v).0
 }
@@ -113,8 +113,8 @@ priv fn context_identity(root: str, target_id: str, context: std.json.Value) -> 
     ContextIdentity { context_id: hex_of(d.first.finish()), input_hash: hex_of(d.second.finish()) }
 }
 
-/// The cache key of the answers to `q` from `model` at `endpoint`, `questionFingerprint` in
-/// fingerprints.ts: the canonical model id, and the endpoint only when one is set and not empty.
+/// The cache key of the answers to `q` from `model` at `endpoint`. It holds the canonical model
+/// id, and the endpoint only when one is set and not empty.
 priv fn question_fingerprint(q: Question, model: str, endpoint: Option<str>) -> str fails { Invalid } {
     let o = std.json.object()
     o.push("version", count_json(CONTEXT_VERSION))

@@ -102,9 +102,6 @@ test "instructions: a file that keeps Claude Code from AGENTS.md is found as in 
         assert_same_managed(mut r, "files", dir, steps_in(HIDDEN_STORY)?)?
         let g = std.rand.seeded(9)
         assert_same_managed(mut r, "thrown", dir, thrown_hidden_story(mut g, 30))?
-        if is_live(r) {
-            for i in 0..live_rounds(20) { assert_same_turns(r, "more-$i", dir, thrown_hidden_story(mut g, 60), g.below(60))? }
-        }
         close_recording(r)?
     }
 }

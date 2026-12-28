@@ -60,30 +60,28 @@ priv fn preset_role_names() -> str {
     std.text.join(names, ", ")
 }
 
-/// `requirePreset`.
 priv fn require_preset(name: str) -> AgentPreset fails { clikit.Fault } {
     let .Some(preset) = preset_named(name) else { fail clikit.usage_error("ari has no agent preset \"$name\"", "Choose one of: ${preset_names()}, or add the agent to .ari/config.json yourself") }
     preset
 }
 
-/// `requirePresetRole`: the role `value`, or the one for tasks.
+/// The role `value`, or the one for tasks.
 priv fn require_preset_role(value: Option<str>) -> PresetRole fails { clikit.Fault } {
     let .Some(asked) = value else { return .Task }
     for (name, role) in PRESET_ROLES { if name == asked { return role } }
     fail clikit.usage_error("Unknown role \"$asked\"", "Choose one of: ${preset_role_names()}")
 }
 
-/// `presetRoles`: what a person can ask `preset` for.
+/// What a person can ask `preset` for.
 priv fn preset_roles(preset: AgentPreset) -> Vec<PresetRole> {
     if preset.review_command.is_none() { [.Task] } else { [.Task, .Review, .Both] }
 }
 
-/// `isTaskOnlyPreset`.
 priv fn is_task_only_preset(name: str) -> bool {
     preset_named(name) is .Some(preset) && preset.review_command.is_none()
 }
 
-/// `taskOnlyPresetError`: why the preset `name` does not review; `subject` is what asked for it.
+/// Why the preset `name` does not review; `subject` is what asked for it.
 priv fn task_only_preset_fault(name: str, subject: str) -> clikit.Fault {
     let label: str = if preset_named(name) is .Some(preset) { preset.label.clone() } else { name.clone() }
     let reviewers: Vec<str> = []
@@ -94,7 +92,7 @@ priv fn task_only_preset_fault(name: str, subject: str) -> clikit.Fault {
     )
 }
 
-/// `presetEntry`: what `preset` puts into the configuration for `role`.
+/// What `preset` puts into the configuration for `role`.
 priv fn preset_entry(preset: AgentPreset, role: PresetRole, model: Option<str>) -> AgentConfig fails { clikit.Fault } {
     let entry = AgentConfig { command: preset.command.clone(), model: model.clone(), model_flag: .Some(PRESET_MODEL_FLAG.clone()), roles: .Some([.Task]) }
     if role == .Task { return entry }

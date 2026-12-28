@@ -14,8 +14,8 @@ priv struct LostTasks {
     named: Set<str> = Set.new()
 }
 
-/// `lostDoneTasks`: the done tasks whose record is gone, was replaced or is no longer done. `histories`
-/// holds what is known about those of the tasks `selected` that can be read.
+/// The done tasks whose record is gone, was replaced or is no longer done. `histories` holds what is
+/// known about those of the tasks `selected` that can be read.
 priv fn lost_done_tasks(context: VerifyContext, selected: [str], histories: Map<str, TaskHistory>) -> Vec<(str, Vec<str>)> needs { Reading } fails { clikit.Fault } {
     let lost = LostTasks {}
     let now: Map<str, WorkingRecord> = Map.new()
@@ -73,8 +73,8 @@ priv fn record_deletions(context: VerifyContext) -> Vec<RecordDeletion> needs { 
     out
 }
 
-/// `finishedIncarnations`: for every task that finished under `id` in the window or before its fork, the
-/// first commit in which it was done.
+/// For every task that finished under `id` in the window or before its fork, the first commit in which
+/// it was done.
 priv fn finishes_of(context: VerifyContext, histories: Map<str, TaskHistory>, id: str) -> Vec<RecordVersion> needs { Reading } fails { clikit.Fault } {
     let window = context.window.clone()
     let versions: Vec<RecordVersion> = []
@@ -102,18 +102,17 @@ priv fn first_done(versions: [RecordVersion], record: TaskRecord) -> Option<Reco
     first_version(versions) { version => version.record.status is .Done && same_incarnation(version.record, record) }
 }
 
-/// `isStillDone`: whether `finished` is still in the working tree, and done.
+/// Whether `finished` is still in the working tree, and done.
 priv fn is_still_done(now: WorkingRecord, finished: TaskRecord) -> bool {
     now is .Read(record) && record.status is .Done && same_incarnation(record, finished)
 }
 
-/// `statusWord`: what became of `finished`.
+/// What became of `finished`.
 priv fn status_word(now: WorkingRecord, finished: TaskRecord) -> str {
     let .Read(record) = now else { return "deleted" }
     if same_incarnation(record, finished) { name_of(TASK_STATUSES, record.status) } else { "replaced" }
 }
 
-/// `keyOf`.
 priv fn incarnation_key(id: str, record: TaskRecord) -> str {
     if incarnation_of(record) is .Some(at) { "$id at $at" } else { id.clone() }
 }

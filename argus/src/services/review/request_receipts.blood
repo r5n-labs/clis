@@ -3,9 +3,8 @@ namespace argus
 priv const REQUESTS_DIRECTORY: str = "requests"
 priv const RECEIPT_HINT: str = "Check permissions and free space in the cache directory"
 
-/// Where the receipts of requests are, `RequestReceipts` in storage/RequestReceipts.ts. A receipt
-/// follows its request from the start to the saved evaluations, so an answer that arrived is never
-/// asked for again.
+/// Where the receipts of requests are. A receipt follows its request from the start to the saved
+/// evaluations, so an answer that arrived is never asked for again.
 priv struct RequestReceipts {
     directory: str
     keep_payloads: bool = false

@@ -43,7 +43,8 @@ priv fn record_members(v: std.json.Value) -> Option<Vec<(str, std.json.Value)>> 
     }
 }
 
-/// `isDeepStrictEqual` of two values in JavaScript's shape: the order of keys does not count.
+/// Whether two values in JavaScript's shape are equal by the rules of `isDeepStrictEqual`: the order of
+/// keys does not count.
 priv fn is_same_json(a: std.json.Value, b: std.json.Value) -> bool {
     match a {
         .Object { keys, .. } => {

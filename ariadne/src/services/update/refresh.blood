@@ -15,8 +15,8 @@ priv const NETWORK_VARIABLES: [str; 11] = [
     REGISTRY_VARIABLE, NPM_REGISTRY_VARIABLE, "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy", EXTRA_CERTIFICATES_VARIABLE, "SSL_CERT_FILE", "SSL_CERT_DIR",
 ]
 
-/// `startUpdateRefresh`: lets another ari ask the registry when the cache is old. It gives the warning
-/// for a check that could not start.
+/// Lets another ari ask the registry when the cache is old. It gives the warning for a check that
+/// could not start.
 priv fn start_update_refresh() -> Option<str> needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
     let started = try refresh_when_stale_as(.None)
     if started is .Err(f) { .Some(refresh_warning(f)?) } else { .None }
@@ -28,8 +28,8 @@ priv fn refresh_warning(f: clikit.Fault) -> str fails { clikit.Fault } {
     "ari could not start the update check (${f.message})"
 }
 
-/// `refreshWhenStale`: starts `child`, or this ari without one, when the cache is old and nobody else asks.
-/// One process at a time gets the lock, and the one that it starts gives it back.
+/// Starts `child`, or this ari without one, when the cache is old and nobody else asks. One process at a
+/// time gets the lock, and the one that it starts gives it back.
 priv fn refresh_when_stale_as(child: Option<Vec<str>>) -> RefreshOutcome needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
     if check_off()?.is_some() { return .Off }
     let .Ok(registry) = own_registry() else { return .Off }
@@ -50,8 +50,8 @@ priv fn refresh_when_stale_as(child: Option<Vec<str>>) -> RefreshOutcome needs {
     .Started
 }
 
-/// `startRefresh`: starts `child`, or this ari without one, in a session of its own and does not wait for it.
-/// Only here ari asks where it is, so an ari that cannot tell fails no check that is off or fresh.
+/// Starts `child`, or this ari without one, in a session of its own and does not wait for it. Only here ari
+/// asks where it is, so an ari that cannot tell fails no check that is off or fresh.
 priv fn start_refresh(child: Option<Vec<str>>, owner: str) needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault } {
     let argv = if child is .Some(words) { words.clone() } else { self_argv(REFRESH_ARGS.to_vec())? }
     let options = std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true }
@@ -63,7 +63,7 @@ priv fn start_refresh(child: Option<Vec<str>>, owner: str) needs { std.sys.Fs, s
     }
 }
 
-/// `releaseRefreshLock`: gives back the lock that another ari took for this one.
+/// Gives back the lock that another ari took for this one.
 priv fn release_refresh_lock() needs { UserPlaces } fails { clikit.Fault } {
     let owner: str = std.sys.Env.var(LOCK_OWNER_VARIABLE) ?? ""
     if owner.is_empty() { return }

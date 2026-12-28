@@ -4,8 +4,7 @@ priv const ARGUS_DIR: str = ".argus"
 priv const CONFIG_FILE: str = "config.json"
 priv const LOAD_ROOT_HINT: str = "Set root in the config to an existing directory, relative to the config file"
 
-/// A configuration document as it was read, `ConfigDocument` in config/loader.ts: `document`
-/// is in JavaScript's shape.
+/// A configuration document as it was read: `document` is in JavaScript's shape.
 priv struct ConfigDocument {
     path: str
     source: str
@@ -37,8 +36,7 @@ priv fn is_directory(path: str) -> bool needs { std.sys.Fs } fails { std.sys.IoE
     st.kind is .Dir
 }
 
-/// The nearest `.argus/config.json` in `start` or a directory above it, `findConfig` in
-/// config/loader.ts.
+/// The nearest `.argus/config.json` in `start` or a directory above it.
 priv fn find_config(start: str) -> Option<str> needs { std.sys.Fs } {
     loop (current: str = std.path.normalize(start)) {
         let path = std.path.join(std.path.join(current, ARGUS_DIR), CONFIG_FILE)
@@ -57,7 +55,7 @@ priv fn config_file(config_path: Option<str>) -> str needs { std.sys.Fs, clikit.
 }
 
 /// Reads and validates the configuration at `config_path`, or the one found from the working
-/// directory, `loadConfigDocument` in config/loader.ts.
+/// directory.
 priv fn load_config_document(config_path: Option<str>) -> ConfigDocument needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
     let path = config_file(config_path)?
     let source = json_text(path)?
@@ -73,8 +71,7 @@ priv fn load_config_document(config_path: Option<str>) -> ConfigDocument needs {
     ConfigDocument { path, source, document, config }
 }
 
-/// The configuration with its project root and state directory, `loadConfig` in
-/// config/loader.ts.
+/// The configuration with its project root and state directory.
 priv fn load_config(config_path: Option<str>) -> LoadedConfig needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
     let doc = load_config_document(config_path)?
     let resolved = resolve_against(parent_dir(doc.path), doc.config.root)

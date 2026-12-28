@@ -1,7 +1,7 @@
 namespace argus
 
-/// What reads a file: the adapters that composition/analysis.ts registers. The set is closed, so
-/// whatever differs between them is a `match` over this.
+/// What reads a file, one kind for each format that Argus knows. The set is closed, so whatever
+/// differs between them is a `match` over this.
 @derive(Copy, Eq)
 priv enum SourceKind {
     Script
@@ -21,7 +21,7 @@ priv enum SourceSymbols {
     Bare
 }
 
-/// A file as its language reads it, `parse` in AnalysisRegistry.ts.
+/// A file as its language reads it.
 priv struct ParsedSource {
     kind: SourceKind
     file: SourceFile
@@ -61,13 +61,13 @@ priv fn parse_source(path: str, move source: str) -> ParsedSource needs { Native
     }
 }
 
-/// The file as text, `parseText` in AnalysisRegistry.ts.
+/// The file as text: one of no other kind, or one of the base commit that cannot be parsed.
 priv fn plain_source(path: str, move source: str) -> ParsedSource {
     ParsedSource { kind: .Text, file: plain_text_file(path, move source), symbols: .Bare }
 }
 
-/// What each language knows of the files of one project, `createContext` of its adapter. An index is
-/// made once and answers for every target of a run.
+/// What each language knows of the files of one project. An index is made once and answers for every
+/// target of a run.
 ///
 /// `translations` is there once a translation was asked about.
 priv struct ProjectIndexes {
@@ -88,15 +88,15 @@ priv struct TranslationIndexes {
     modules: LiteralIndex
 }
 
-/// Fails for a language that cannot answer in this project, `context` in AnalysisRegistry.ts: scripts,
-/// when `project.godot` is broken. Everything else in the project can be judged all the same.
+/// Fails for a language that cannot answer in this project: scripts, when `project.godot` is broken.
+/// Everything else in the project can be judged all the same.
 priv fn check_language(indexes: ProjectIndexes, kind: SourceKind) fails { clikit.Fault } {
     if kind != .Script { return }
     if indexes.settings.failure is .Some(f) { fail f.clone() }
 }
 
-/// `target` with what it rests on, `select` of the references of `kind`. None for a language that
-/// follows no references, and for a target that its index does not hold.
+/// `target` with what it rests on. None for a language that follows no references, and for a target
+/// that its index does not hold.
 priv fn select_references(mut indexes: ProjectIndexes, kind: SourceKind, files: SourceFiles, modules: [TsModule], target: SourceTarget, options: ReferenceOptions) -> Option<ReferenceSelection> {
     match kind {
         .Script => select_script(mut indexes.scripts, files, target, options),
@@ -107,8 +107,7 @@ priv fn select_references(mut indexes: ProjectIndexes, kind: SourceKind, files: 
     }
 }
 
-/// The methods that call `target`, `usages` of the references of `kind`. None for a language that
-/// follows no references.
+/// The methods that call `target`. None for a language that follows no references.
 priv fn reference_usages(mut indexes: ProjectIndexes, kind: SourceKind, files: SourceFiles, modules: [TsModule], target: SourceTarget) -> Option<Vec<TargetPlace>> {
     match kind {
         .Script => .Some(script_usages(mut indexes.scripts, files, target)),
@@ -127,7 +126,7 @@ priv fn usage_source(mut indexes: ProjectIndexes, kind: SourceKind, files: Sourc
     if selection is .Some(s) { s.source.clone() } else { target.source.clone() }
 }
 
-/// What the file at `path` declares without its methods, `declarations` of the context of `kind`.
+/// What the file at `path` declares without its methods.
 priv fn source_declarations(indexes: ProjectIndexes, kind: SourceKind, files: SourceFiles, modules: [TsModule], path: str) -> Option<str> {
     match kind {
         .Script => script_declarations(indexes.scripts, files, path),
@@ -136,7 +135,7 @@ priv fn source_declarations(indexes: ProjectIndexes, kind: SourceKind, files: So
     }
 }
 
-/// Where files of `kind` use `literal`, `literalUsages` of the context of `kind`.
+/// Where files of `kind` use `literal`.
 priv fn literal_places(indexes: ProjectIndexes, known: TranslationIndexes, kind: SourceKind, literal: str) -> Vec<TargetPlace> {
     match kind {
         .Script => literal_usages(known.scripts, literal),

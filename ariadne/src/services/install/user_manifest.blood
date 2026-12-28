@@ -14,12 +14,11 @@ priv struct UserManifest {
 pub const USER_MANIFEST_FILE: str = "user-install.json"
 priv const USER_MANIFEST_SCHEMA: f64 = 1.0
 
-/// `userManifestPath`.
 priv fn user_manifest_path() -> str needs { UserPlaces } fails { clikit.Fault } {
     join_path(user_state()?, USER_MANIFEST_FILE)
 }
 
-/// `userManifestOf`: other members than the known ones do not matter.
+/// Other members than the known ones do not matter.
 priv fn user_manifest_of(value: std.json.Value) -> UserManifest fails { ValidationError } {
     UserManifest {
         agents: read_list(field(value, "agents"), "agents") { item, path => read_enum(HOOK_AGENTS, item, path)? }?,
@@ -30,21 +29,21 @@ priv fn user_manifest_of(value: std.json.Value) -> UserManifest fails { Validati
     }
 }
 
-/// `readUserManifest`: `.None` when there is none that ari understands.
+/// `.None` when there is none that ari understands.
 priv fn read_user_manifest() -> Option<UserManifest> needs { UserPlaces } fails { clikit.Fault } {
     let .Some(value) = read_state(user_manifest_path()?) else { return .None }
     let read = try user_manifest_of(value)
     if move read is .Ok(manifest) { .Some(manifest) } else { .None }
 }
 
-/// `manifestAction`: what writing `current` would do. The time of the installation does not count.
+/// What writing `current` would do. The time of the installation does not count.
 priv fn manifest_action(current: UserManifest) -> InstallAction needs { UserPlaces } fails { clikit.Fault } {
     let .Some(previous) = read_user_manifest()? else { return .Created }
     let same = previous.schema == current.schema && previous.ari_version == current.ari_version && previous.agents == current.agents && previous.skills == current.skills
     if same { .Unchanged } else { .Updated }
 }
 
-/// `writeUserManifest`: writes `current` as installed at `now`, unless the file says the same.
+/// Writes `current` as installed at `now`, unless the file says the same.
 priv fn write_user_manifest(current: UserManifest, now: std.time.Timestamp) -> InstallAction needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
     let action = manifest_action(current)?
     if action == .Unchanged { return action }
@@ -54,13 +53,12 @@ priv fn write_user_manifest(current: UserManifest, now: std.time.Timestamp) -> I
     action
 }
 
-/// `rewriteUserManifest`: what is left of a manifest that ari read. Its members stand in the order in which
-/// TypeScript reads them, which is that of their names.
+/// What is left of a manifest that ari read. Its members stand in the order in which TypeScript reads them,
+/// which is that of their names.
 priv fn rewrite_user_manifest(manifest: UserManifest) needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
     put_user_manifest(manifest, true)?
 }
 
-/// `removeUserManifest`.
 priv fn remove_user_manifest() needs { UserPlaces } fails { clikit.Fault } {
     remove_file(user_manifest_path()?)?
 }

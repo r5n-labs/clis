@@ -12,7 +12,7 @@ priv struct ConfigurationResult {
     skip_reason: Option<str> = .None
 }
 
-/// `checkConfiguration`: whether ari is set up in `root` and can read its settings.
+/// Whether ari is set up in `root` and can read its settings.
 priv fn check_configuration(root: str) -> ConfigurationResult needs { std.sys.Fs } fails { clikit.Fault } {
     if !exists_at(join_path(root, ARI_DIRECTORY)) {
         let check = doctor_fail(SETTINGS_NAME, "ari is not set up in this repository: .ari/ does not exist", INSTALL_COMMAND)
@@ -33,7 +33,7 @@ priv fn check_configuration(root: str) -> ConfigurationResult needs { std.sys.Fs
     ConfigurationResult { check, config: .Some(config) }
 }
 
-/// `checkTrust`: whether the user trusts what the settings `config` of `root` run.
+/// Whether the user trusts what the settings `config` of `root` run.
 priv fn check_trust(root: str, config: AriConfig) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
     let status = trust_status(root, config)?
     let since = status.trusted_at ?? "null"

@@ -21,17 +21,16 @@ priv const RESERVED_NOTIFY_VARIABLES: [str; 8] = [
     "ARI_RUN", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_WORK_TREE",
 ]
 
-/// `parseConfig` of config.ts.
 priv fn parse_config(v: std.json.Value) -> AriConfig fails { clikit.Fault } {
     with_validation("config", CONFIG_HINT, try read_config(.Some(v)))?
 }
 
-/// `parseVerifyPolicy`: what `ari verify` needs of a configuration that may hold more than this ari knows.
+/// What `ari verify` needs of a configuration that may hold more than this ari knows.
 priv fn parse_verify_policy(v: std.json.Value) -> VerifyPolicy fails { clikit.Fault } {
     with_validation("config", CONFIG_HINT, try read_verify_policy(.Some(v)))?
 }
 
-/// `configProblem`: what is wrong with a configuration.
+/// What is wrong with a configuration.
 priv fn config_problem(v: std.json.Value) -> Option<str> {
     if (try read_config(.Some(v))) is .Err(e) { .Some(e.message.clone()) } else { .None }
 }
@@ -106,8 +105,8 @@ priv fn read_regression(v: Option<view std.json.Value>) -> Vec<str> fails { Vali
     setting(raw, "regression", "setup", []) { given, path => read_list(given, path, read_non_empty_string)? }?
 }
 
-/// `readDecisions`, none without the member. Its own text, since a file that switches signing on must not be
-/// read half.
+/// The policy for signatures, none without the member. The failure has a text of its own, since a file that
+/// switches signing on must not be read half.
 priv fn read_decisions(v: Option<view std.json.Value>) -> Option<SigningPolicy> fails { ValidationError } {
     let .Some(value) = v else { return .None }
     if !value.is_object() || object_keys(value).any({ key => key != "signing" }) {

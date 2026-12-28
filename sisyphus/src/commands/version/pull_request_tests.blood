@@ -108,18 +108,10 @@ test "cli: version --from-pr writes the stone TypeScript writes" {
             let ours = "${t.path()}/blood"
             let squash = pr_repo(ours)?
             pr_answers(f, squash)?
-            if is_live(r) {
-                let theirs = "${t.path()}/typescript"
-                let _ = tgit(t.path(), ["clone", "-q", ours.clone(), theirs.clone()])?
-                let _ = tgit(theirs, ["remote", "set-url", "origin", "https://github.com/acme/tools.git"])?
-                let _ = tgit(theirs, ["branch", "-q", "feature", "origin/feature"])?
-            }
-            for side in sides(r) {
-                let root = "${t.path()}/${side_name(side)}"
-                let made = step(mut r, side, root, ["version", "--from-pr", "--url", "https://github.com/acme/tools/pull/7", "--yes", "--json"])?
-                assert made.code == 0 && str_field(stdout_doc(made), "stoneId").starts_with("0001-")
-                settle(mut r, side, "the stones", normalised(join(saved_stones(root)?, "\n"), root))?
-            }
+            let root = "${t.path()}/blood"
+            let made = step(mut r, root, ["version", "--from-pr", "--url", "https://github.com/acme/tools/pull/7", "--yes", "--json"])?
+            assert made.code == 0 && str_field(stdout_doc(made), "stoneId").starts_with("0001-")
+            settle(mut r, "the stones", normalised(join(saved_stones(root)?, "\n"), root))?
             close_recording(r)?
             assert saved_stones(ours)?.len() == 1
         }

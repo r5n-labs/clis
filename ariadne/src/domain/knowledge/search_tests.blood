@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_SEARCH_STEPS: u64 = 400
-priv const LIVE_SEARCH_STEPS: u64 = 20_000
 priv const SEARCH_WORDS: [str; 40] = [
     "cache", "Cache", "profile", "Profile", "release", "runner", "runners", "keys", "the", "must", "a", "is", "v2", "42", "0.0.23", "10:30", "1,000", "not", "never", "without", "don't", "can't", "cannot", "won’t",
     "żółw", "ŻÓŁW", "z\u{307}o\u{301}łw", "हिन्दी", "İstanbul", "ΣΑΣ", "ß", "ﬁle", "１２", "\u{2764}\u{fe0f}", "1\u{fe0f}\u{20e3}", "a\u{20dd}b", "🦊", "𝐀𝐛", "e\u{301}", "№5",
@@ -148,12 +147,8 @@ test "search: words, scores, similarity, differences and filters are those of Ty
         let t = std.r#test.TempDir.with_prefix("ariadne-search")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("search")?
-        assert_same_search(mut r, "chosen", t.path(), chosen_search_steps(), true)?
-        assert_same_search(mut r, "made", t.path(), thrown_search_steps(1, RECORDED_SEARCH_STEPS), true)?
-        if is_live(r) {
-            let rounds = live_rounds(LIVE_SEARCH_STEPS)
-            assert_same_search(mut r, "more", t.path(), thrown_search_steps(rounds + 1, rounds), false)?
-        }
+        assert_same_search(mut r, "chosen", t.path(), chosen_search_steps())?
+        assert_same_search(mut r, "made", t.path(), thrown_search_steps(1, RECORDED_SEARCH_STEPS))?
         close_recording(r)?
     }
 }

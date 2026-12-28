@@ -37,8 +37,7 @@ priv struct AutoMemoryDecision {
     by: AutoMemorySource
 }
 
-/// `decideAutoMemory`: the variable goes before the settings, and the first settings that say anything
-/// before the others.
+/// The variable goes before the settings, and the first settings that say anything before the others.
 priv fn decide_auto_memory(variable: Option<str>, settings: [AutoMemorySettings]) -> AutoMemoryDecision {
     let value = js_trimmed(variable ?? "")
     let word = js_lower(value)
@@ -52,7 +51,7 @@ priv fn decide_auto_memory(variable: Option<str>, settings: [AutoMemorySettings]
     AutoMemoryDecision { off: false, by: .Nothing }
 }
 
-/// `installDecides`: whether the settings of the project that `ari install` writes would turn it off.
+/// Whether the settings of the project that `ari install` writes would turn it off.
 priv fn install_decides(decision: AutoMemoryDecision) -> bool {
     if decision.off { return false }
     match decision.by {
@@ -62,7 +61,7 @@ priv fn install_decides(decision: AutoMemoryDecision) -> bool {
     }
 }
 
-/// `checkAutoMemory`: what `ari doctor` says about it.
+/// What `ari doctor` says about it.
 priv fn check_auto_memory(root: str) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
     let common = run_git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"], GitOptions {})?
     let decision = auto_memory_decision_at(root, main_checkout(js_trimmed(common.stdout), root))?
@@ -79,7 +78,7 @@ priv fn check_auto_memory(root: str) -> DoctorCheck needs { UserPlaces } fails {
     }
 }
 
-/// `autoMemoryDecisionAt` for the working tree `root` of the main checkout `checkout`.
+/// The decision for the working tree `root` of the main checkout `checkout`.
 priv fn auto_memory_decision_at(root: str, checkout: str) -> AutoMemoryDecision needs { UserPlaces } fails { clikit.Fault } {
     auto_memory_decision_by(root, checkout) { base, file => read_json_object(base, file)? }?
 }

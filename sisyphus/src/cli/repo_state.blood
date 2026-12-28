@@ -23,9 +23,8 @@ pub struct CiState {
     pub selection: str = ""
 }
 
-/// What help suggestions read about the working directory, as `repository-state.ts` gathers it.
-/// `stones` is `.None` when the count is unknown, and `baseline` and `ci` when the config is not
-/// readable or the state cannot be read.
+/// What help suggestions read about the working directory. `stones` is `.None` when the count is
+/// unknown, and `baseline` and `ci` when the config is not readable or the state cannot be read.
 pub struct RepoState {
     pub config: str
     pub config_path: str

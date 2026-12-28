@@ -8,27 +8,6 @@ priv fn here(id: str, names: [str], agent_id: Option<u64>, orphaned: bool) -> Lo
     LocalRunner { agent_id, directory: "/srv/$id", id: id.clone(), name: names[0].clone(), names: names.to_vec(), orphaned, status: if orphaned { .Unknown } else { .Registered } }
 }
 
-priv fn comparison_json(given: ComparisonInput) -> str {
-    let github: Vec<std.json.Value> = []
-    for r in given.github {
-        github.push(from_members([("busy", jbool(r.busy)), ("id", jnum(r.id)), ("name", jstr(r.name)), ("status", jstr(r.status))]))
-    }
-    let local: Vec<std.json.Value> = []
-    for r in given.local {
-        let fields: Vec<(str, std.json.Value)> = [("directory", jstr(r.directory)), ("id", jstr(r.id)), ("name", jstr(r.name)), ("names", jstrs(r.names)), ("orphaned", jbool(r.orphaned))]
-        if r.agent_id is .Some(id) { fields.push(("agentId", jnum(id))) }
-        local.push(from_members(fields))
-    }
-    std.json.encode(from_members([
-        ("elsewhere", jstrs(given.elsewhere)),
-        ("elsewhereUnreadable", jbool(given.elsewhere_unreadable)),
-        ("github", jlist(move github)),
-        ("local", jlist(move local)),
-        ("prefixes", jstrs(given.prefixes)),
-        ("protectedNames", jstrs(given.protected_names)),
-    ]))
-}
-
 priv fn comparison_text(given: ComparisonInput) -> str {
     let lines: Vec<str> = []
     for row in compare_runners(given) {
@@ -95,12 +74,10 @@ priv fn mixed_fleet(unreadable: bool) -> ComparisonInput {
 
 test "reconcile: runners and registrations are matched and kept as in TypeScript" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("hydra-compare")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("runner-comparison")?
         for unreadable in [false, true] {
             let given = mixed_fleet(unreadable)
-            let expected = answer(mut r, "unreadable $unreadable", t.path(), "comparison", [comparison_json(given)])?
+            let expected = answer(mut r, "unreadable $unreadable")?
             assert_same("comparison", expected, comparison_text(given))
         }
         close_recording(r)?
@@ -109,15 +86,13 @@ test "reconcile: runners and registrations are matched and kept as in TypeScript
 
 test "reconcile: names sort as localeCompare with numeric order sorts them" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("hydra-compare")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let names: Vec<str> = ["r-10", "r-9", "r-1", "R-2", "r-2", "r_2", "r.2", "r2", "r-1a", "r-1-b", "r-", "r", "B", "a", "b", "A", "ab", "aB", "Ab", "a-b", "a b", "10", "9", "99999999999999999999999", "100000000000000000000000", "build-1.2.10", "build-1.2.9"]
         let ascii = r##"!"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\]^_`abcdefghijklmnopqrstuvwxyz{|}~"##
         for i in 0..ascii.len() {
             names.push(ascii[i..i + 1].clone())
         }
         let r = recording("name-order")?
-        let expected = answer(mut r, "names", t.path(), "name-order", [std.json.encode(jstrs(names))])?
+        let expected = answer(mut r, "names")?
         names.sort_by(|a, b| compare_names(a, b))
         assert_same("names", expected, std.text.join(names, "\n"))
         close_recording(r)?

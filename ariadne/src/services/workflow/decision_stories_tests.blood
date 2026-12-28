@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `ari approve <id> --contract on a done task` of approve-done.test.ts.
+/// What may change in the contract of a task that is done.
 priv const FINISHED_STORY: str = r#"
 ["begun","Finish it","finish-it",{}]
 ["put","src/done.txt","done\n"]

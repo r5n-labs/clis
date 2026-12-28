@@ -30,7 +30,7 @@ priv fn resource_index(files: SourceFiles, move sections: Map<str, Vec<ResourceS
     index
 }
 
-/// The resource `target` with the files that it names, `select` in GodotResourceContext.ts.
+/// The resource `target` with the files that it names.
 priv fn select_resource(index: ResourceIndex, files: SourceFiles, target: SourceTarget, options: ReferenceOptions) -> ReferenceSelection {
     if options.depth == .Some(0) { return ReferenceSelection { source: target.source.clone(), scope: .Some(LOCAL_RESOURCE_SCOPE) } }
     let related: Vec<(str, str)> = []

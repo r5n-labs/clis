@@ -139,22 +139,18 @@ test "lock: a TypeScript lock that grows old while a command waits is broken" {
 
 test "lock: the guard of an abandoned lock carries the name TypeScript gives it" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("hydra-lock")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let cases: Vec<(str, u64, i64)> = [
             (TS_OWNER, 12_884_901_999, 1_785_933_296_789_123_456),
             ("$TS_OWNER\nflock\n", 7, 1),
             ("", 1, 0),
             ("4242\nzażółć\n", 18_446_744_073_709_551_615, 1_785_933_296_000_000_000),
         ]
-        let asked: Vec<std.json.Value> = []
         let mine: Vec<str> = []
         for c in cases {
-            asked.push(jstrs([c.0.clone(), "${c.1}", "${c.2}"]))
             mine.push("x.lock.break-${lock_key(SeenLock { content: c.0.clone(), inode: c.1, modified_ns: c.2, flocked: false })}-0")
         }
         let r = recording("lock-guards")?
-        assert_same("guard-names", answer(mut r, "guard-names", t.path(), "guard-names", [std.json.encode(jlist(move asked))])?, std.text.join(mine, "\n"))
+        assert_same("guard-names", answer(mut r, "guard-names")?, std.text.join(mine, "\n"))
         close_recording(r)?
     }
 }
@@ -213,10 +209,10 @@ test "lock: TypeScript waits while Blood holds the records lock and takes it aft
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("lock-records")?
         let lock = hold(records_lock_path(t.path()))?
-        let meanwhile = try answer(mut r, "while Blood holds the lock", t.path(), "try-records-lock", ["60000"])
+        let meanwhile = try answer(mut r, "while Blood holds the lock")
         release_lock(move lock)
         assert meanwhile? == "held"
-        assert answer(mut r, "once Blood gave it back", t.path(), "try-records-lock", ["60000"])? == "taken"
+        assert answer(mut r, "once Blood gave it back")? == "taken"
         close_recording(r)?
     }
 }

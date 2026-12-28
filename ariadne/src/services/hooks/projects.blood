@@ -26,9 +26,9 @@ priv struct Repository {
     git: Option<str> = .None
 }
 
-/// `projectFinder`: finds the projects that govern a path and asks git once for each repository.
-/// `projects` holds those found so far, in the order in which they were opened. A finder serves one decision,
-/// because it keeps what it found: `known` has the places of the paths that were asked about.
+/// Finds the projects that govern a path and asks git once for each repository. `projects` holds those found
+/// so far, in the order in which they were opened. A finder serves one decision, because it keeps what it
+/// found: `known` has the places of the paths that were asked about.
 priv struct ProjectFinder {
     known: KnownPlaces = KnownPlaces {}
     projects: Vec<Project> = []
@@ -64,19 +64,19 @@ priv fn inside(directory: str, path: str) -> Option<str> {
     if file == PARENT_COMPONENT || file.starts_with("$PARENT_COMPONENT/") { .None } else { .Some(file) }
 }
 
-/// `isDirectory` of projects.ts: also false when that cannot be told. `is_directory` fails there.
+/// Whether `path` is a directory, also false when that cannot be told. `is_directory` fails there.
 priv fn is_directory_at(path: str) -> bool needs { std.sys.Fs } {
     is_directory(path) ?? false
 }
 
-/// `holdsProject`: whether `directory` is a repository with a project of ari. The home directory holds
-/// ari's own state, so there it takes a configuration too.
+/// Whether `directory` is a repository with a project of ari. The home directory holds ari's own
+/// state, so there it takes a configuration too.
 priv fn holds_project(mut known: KnownPlaces, directory: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
     if !exists_at(join_path(directory, GIT_ENTRY)) || !exists_at(join_path(directory, ARI_DIRECTORY)) { return false }
     exists_at(join_path(directory, CONFIG_PATH)) || directory != known_place(mut known, user_home()?)
 }
 
-/// `faultOf`: the message of `f` and its hint.
+/// The message of `f` and its hint.
 priv fn fault_text(f: clikit.Fault) -> str {
     if f.hint.is_empty() { f.message.clone() } else { "${f.message} (${f.hint})" }
 }

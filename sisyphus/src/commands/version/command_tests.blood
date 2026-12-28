@@ -69,14 +69,12 @@ test "cli: version writes the manual stone TypeScript writes" {
                 ["version", "--minor", "a", "--message", "feat: x", "--json"],
                 ["version", "fix: y", "why", "--patch", "b", "--tag", "rc", "--json"],
             ]
-            for side in sides(r) {
-                let root = "${t.path()}/${side_name(side)}"
-                let _ = version_repo(root, "{}\n")?
-                for a in args {
-                    assert step(mut r, side, root, a)?.code == 0
-                }
-                settle(mut r, side, "the stones", join(saved_stones(root)?, "\n"))?
+            let root = "${t.path()}/blood"
+            let _ = version_repo(root, "{}\n")?
+            for a in args {
+                assert step(mut r, root, a)?.code == 0
             }
+            settle(mut r, "the stones", join(saved_stones(root)?, "\n"))?
             close_recording(r)?
             let ours_root = "${t.path()}/blood"
             let config = load_config(ours_root)?
@@ -156,14 +154,11 @@ test "cli: version --from-commits writes the commit stones TypeScript writes" {
             commit_file(root, "packages/c/src.ts", "export const c = 1;\n", "feat!: break c\n\nBREAKING CHANGE: c changed")?
             commit_file(root, "README.md", "readme\n", "docs: explain")?
             let r = recording("version-from-commits")?
-            if is_live(r) { let _ = tgit(t.path(), ["clone", "-q", root.clone(), "${t.path()}/typescript"])? }
             let _ = assert_recorded_json(mut r, root, ["version", "--from-commits", "--dry-run"])?
             let _ = assert_recorded_json(mut r, root, ["version", "--from-commits", "--dry-run", "--filter", "a", "--tag", "beta"])?
-            for side in sides(r) {
-                let own_root = "${t.path()}/${side_name(side)}"
-                assert step(mut r, side, own_root, ["version", "--from-commits", "--json"])?.code == 0
-                settle(mut r, side, "the stones", normalised(join(saved_stones(own_root)?, "\n"), own_root))?
-            }
+            let own_root = "${t.path()}/blood"
+            assert step(mut r, own_root, ["version", "--from-commits", "--json"])?.code == 0
+            settle(mut r, "the stones", normalised(join(saved_stones(own_root)?, "\n"), own_root))?
             assert saved_stones(root)?.len() == 3
             let _ = assert_recorded_json(mut r, root, ["version", "--from-commits", "--dry-run"])?
             close_recording(r)?

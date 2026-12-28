@@ -59,8 +59,8 @@ priv struct ArgusResult {
     flagged: bool
 }
 
-/// `readArgusOutput`: reads what argus printed about the files `changed`. Members that ari does not know
-/// are left alone, because argus may have grown some.
+/// Reads what argus printed about the files `changed`. Members that ari does not know are left alone,
+/// because argus may have grown some.
 priv fn read_argus_output(stdout: str, changed: Set<str>) -> ArgusReading {
     let .Ok(value) = try parse_js(stdout) else { return .Invalid }
     if (try read_argus_report(value, changed)) is .Ok(report) { return .Report(report.clone()) }
@@ -150,8 +150,8 @@ priv fn candidate_cmp(a: ArgusCandidate, b: ArgusCandidate) -> std.Ordering {
     utf16_cmp(a.question, b.question)
 }
 
-/// `singleLine`: `text` on one line of at most `limit` UTF-16 code units, `...` for what is cut off. A
-/// character that the limit would halve is left out.
+/// `text` on one line of at most `limit` UTF-16 code units, `...` for what is cut off. A character
+/// that the limit would halve is left out.
 priv fn single_line(text: str, limit: u64) -> str {
     let flat = ""
     let after_control = false

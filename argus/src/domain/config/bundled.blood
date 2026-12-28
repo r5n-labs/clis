@@ -89,8 +89,7 @@ priv fn bundled_question(mut b: Bundled, text: BundledText) -> Question fails { 
     q
 }
 
-/// `question` with the current bundled text when it is an unmodified version-1 bundled
-/// question, `upgradeBundledQuestion` in presets/upgrades.ts.
+/// `question` with the current bundled text when it is an unmodified version-1 bundled question.
 priv fn upgrade_bundled_question(mut b: Bundled, question: Question) -> Question fails { Invalid } {
     for pair in UPGRADES {
         let previous = bundled_question(mut b, pair.0)?
@@ -109,8 +108,7 @@ priv fn upgrade_bundled_question(mut b: Bundled, question: Question) -> Question
     question.clone()
 }
 
-/// `question` with the review queues of the bundled question it matches when it names none,
-/// `withReviewQueues` in presets/review-queues.ts.
+/// `question` with the review queues of the bundled question it matches when it names none.
 priv fn with_review_queues(mut b: Bundled, question: Question) -> Question fails { Invalid } {
     if question.review_queues.is_some() { return question.clone() }
     for text in QUEUED_TEXTS {

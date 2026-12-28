@@ -33,8 +33,7 @@ priv struct OpenScriptClass {
     next: u64 = 0
 }
 
-/// The script at `path`, `GDScriptAdapter.ts`: a target for each class, method and test, and one
-/// for the file.
+/// The script at `path`: a target for each class, method and test, and one for the file.
 priv fn parse_script_file(path: str, move source: str) -> ScriptFile needs { NativeTrees } fails { clikit.Fault } {
     let t = parse_syntax(.GDScript, path, move source)?
     script_file(mut t, path)?

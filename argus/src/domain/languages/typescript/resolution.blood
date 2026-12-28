@@ -17,7 +17,7 @@ priv struct TsAnswer {
     taker: u64 = 0
 }
 
-/// What has been passed on the way and leads nowhere a second time, `seen` in SymbolResolver.ts.
+/// What has been passed on the way and leads nowhere a second time.
 @derive(Eq, Hash)
 priv enum TsPassed {
     Unit(u64)
@@ -46,9 +46,8 @@ priv enum TsPurpose {
     Star { module: u64, star: u64, name: str, found: Vec<TsResolved> }
 }
 
-/// The way of one question, `SymbolResolver` with a list in the place of the stack, so no chain of
-/// names in a project is too long. A purpose stands with how much had been passed when it was put
-/// there.
+/// The way of one question, with a list in the place of the stack, so no chain of names in a
+/// project is too long. A purpose stands with how much had been passed when it was put there.
 priv struct TsWay {
     waiting: Vec<(TsPurpose, u64)> = []
     passed: Vec<TsPassed> = []
@@ -61,9 +60,8 @@ priv const TS_EXPORT_EQUALS: str = "export="
 priv const TS_DEFAULT: str = "default"
 priv const TS_EVERYTHING: str = "*"
 
-/// The place of the answer for an expression of the module `m` in `scope`, `resolveUse` in
-/// SymbolResolver.ts. The links of a chain share their answers: `a.b.c` starts from what `a.b`
-/// leads to.
+/// The place of the answer for an expression of the module `m` in `scope`. The links of a chain
+/// share their answers: `a.b.c` starts from what `a.b` leads to.
 priv fn ts_answer(mut p: TsProject, modules: [TsModule], m: u64, expression: u64, scope: u64) -> u64 {
     let links: Vec<u64> = []
     let answer = loop (at: u64 = expression) {
@@ -155,7 +153,8 @@ priv fn ts_wait(mut way: TsWay, move purpose: TsPurpose) {
     way.waiting.push((move purpose, depth))
 }
 
-/// `resolve` in SymbolResolver.ts, with the way through `this` and `super` of `resolveName`.
+/// The next step for an expression. What it starts from is asked for first; a name leads to its
+/// bindings, `this` to the class or object around it, and `super` to the first base of that.
 priv fn ts_step_read(mut way: TsWay, p: TsProject, modules: [TsModule], m: u64, expression: u64, scope: u64) -> TsStep {
     if ts_purpose(modules[m].expressions[expression]) is .Some((purpose, inner)) {
         ts_wait(mut way, purpose.clone())
@@ -179,7 +178,8 @@ priv fn ts_step_read(mut way: TsWay, p: TsProject, modules: [TsModule], m: u64, 
     .Bindings { module: m, bindings: ts_lookup(modules[m], scope, name, false) }
 }
 
-/// `member` in SymbolResolver.ts.
+/// The next step for the member `name` of `receiver`: what a module exports, and for a unit its own
+/// members before those of its bases.
 priv fn ts_step_member(mut way: TsWay, p: TsProject, modules: [TsModule], receiver: TsResolved, name: str) -> TsStep {
     let record: u64 = match receiver {
         .Module(m) => return .Exported { module: m, name: name[0..].clone() },
@@ -206,8 +206,8 @@ priv fn ts_from_base(mut way: TsWay, p: TsProject, modules: [TsModule], record: 
     .Read { module: m, expression: modules[m].units[unit].bases[base], scope: modules[m].units[unit].scope }
 }
 
-/// `bindings` in SymbolResolver.ts: a name leads on when it has one meaning, or one implementation
-/// with its overload signatures.
+/// The next step for a name with the meanings `bindings`. It leads on when it has one meaning, or
+/// one implementation with its overload signatures.
 priv fn ts_step_bindings(mut way: TsWay, mut p: TsProject, modules: [TsModule], m: u64, bindings: [u64]) -> TsStep {
     let implementation: Option<u64> = .None
     let implementations: u64 = 0
@@ -240,7 +240,8 @@ priv fn ts_step_bindings(mut way: TsWay, mut p: TsProject, modules: [TsModule], 
     .Read { module: m, expression, scope }
 }
 
-/// `exported` in SymbolResolver.ts.
+/// The next step for what the module `m` exports under `name`, where `*` is the module itself. The
+/// star exports are asked when no export has that name, but never for the default export.
 priv fn ts_step_exported(mut way: TsWay, mut p: TsProject, modules: [TsModule], m: u64, name: str) -> TsStep {
     if name == TS_EVERYTHING { return .Answer(.Some(.Module(m))) }
     if !ts_pass(mut way, .Export { module: m, name: name[0..].clone() }) { return .Answer(.None) }

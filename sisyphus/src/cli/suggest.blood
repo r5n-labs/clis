@@ -6,7 +6,7 @@ priv fn suggestion(command: str, reason: str) -> Suggestion {
     Suggestion { command: command.clone(), reason: reason.clone() }
 }
 
-/// At most three next commands for the working directory `cwd`, in the order of `suggest.ts`.
+/// The next commands for the working directory `cwd`: at most the first three suggestions.
 priv fn suggest_next(cwd: str) -> Vec<Suggestion> needs { std.sys.Fs, std.sys.Env } {
     let rows = state_suggestions(read_repo_state(cwd))
     let out: Vec<Suggestion> = []

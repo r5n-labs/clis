@@ -9,8 +9,7 @@ priv struct FailureParts {
 
 priv const DETAIL_LEAD: str = "detail"
 
-/// `failureParts`: `failure` for the context of a task, with the output of its checks when
-/// `command_output`.
+/// `failure` for the context of a task, with the output of its checks when `command_output`.
 priv fn failure_parts(failure: FailedAttempt, command_output: bool) -> FailureParts {
     let head: Vec<str> = ["Stage ${one_line(failure.stage)} at ${one_line(failure.at)}:"]
     let details: Vec<str> = []
@@ -33,12 +32,12 @@ priv fn failure_parts(failure: FailedAttempt, command_output: bool) -> FailurePa
     FailureParts { head: std.text.join(head, "\n"), parts: details }
 }
 
-/// `detailLine`: a detail of a gate as an item below the gate.
+/// A detail of a gate as an item below the gate.
 priv fn detail_line(detail: str) -> str {
     "  -${item_text(detail, DETAIL_LEAD, NESTED_MARGIN)}"
 }
 
-/// `summaryLine`: a gate and what it found.
+/// A gate and what it found.
 priv fn summary_line(gate: GateResult) -> str {
     "- ${name_of(GATE_KINDS, gate.gate)}:${quoted(gate.summary, ITEM_MARGIN)}"
 }

@@ -34,7 +34,7 @@ priv struct AgentProcess {
     seconds: Option<f64> = .None
 }
 
-/// `selectAgent`: the agent for `request`, or why none can be started.
+/// The agent for `request`, or why none can be started.
 priv fn select_agent(config: AriConfig, request: AgentRequest) -> AgentInvocation fails { clikit.Fault } {
     let role = name_of(AGENT_ROLES, request.role)
     let routed: Option<str> = if request.route is .Some(r) { .Some(r.agent.clone()) } else { .None }
@@ -60,7 +60,7 @@ priv fn select_agent(config: AriConfig, request: AgentRequest) -> AgentInvocatio
     invocation
 }
 
-/// `agentArgv`: the command of `agent` with `prompt` and its model in their places.
+/// The command of `agent` with `prompt` and its model in their places.
 priv fn agent_argv(agent: AgentInvocation, prompt: str) -> Vec<str> fails { clikit.Fault } {
     let name = agent.name
     if agent.model is .Some(model) && !is_model_name(model) {
@@ -109,12 +109,12 @@ priv fn with_places_filled(part: str, prompt: str, model: str) -> str {
     out
 }
 
-/// `runAgentProcess`: runs `agent` with `prompt`, once a person trusts the commands of the repository.
+/// Runs `agent` with `prompt`, once a person trusts the commands of the repository.
 priv fn run_agent_process(agent: AgentInvocation, prompt: str, o: AgentProcess, mut recorder: Recorder) -> AgentRan needs { TrustPrompt } fails { clikit.Fault } {
     run_trusted_process(agent_program(agent, prompt, o)?, mut recorder) { action => require_trusted_config(trust_context(o), action)? }?
 }
 
-/// `runAgentProcess` with `onSpawn`: the agent starts only after `spawned` has written down its group.
+/// `run_agent_process` where the agent starts only after `spawned` has written down its group.
 priv fn run_held_agent(agent: AgentInvocation, prompt: str, o: AgentProcess, mut recorder: Recorder, spawned: GroupIdentity -> Result<(), clikit.Fault>) -> AgentRan needs { TrustPrompt } fails { clikit.Fault } {
     run_held_process(agent_program(agent, prompt, o)?, mut recorder, { action => require_trusted_config(trust_context(o), action)? }, spawned)?
 }

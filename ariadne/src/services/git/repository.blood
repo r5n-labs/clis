@@ -18,14 +18,14 @@ pub struct GitConfigEntry {
     value: str
 }
 
-/// `repositoryRoot`: the top directory of the working tree that holds `cwd`.
+/// The top directory of the working tree that holds `cwd`.
 priv fn repository_root(cwd: str) -> str needs { Programs } fails { clikit.Fault } {
     let found = run_git(cwd, ["rev-parse", "--show-toplevel"], GitOptions { allowed: [SUCCESS, FATAL] })?
     if found.exit_code != SUCCESS { fail exit_fault("$cwd is not inside a git working tree", "Run ari from inside a git repository") }
     js_trimmed(found.stdout)
 }
 
-/// `gitPath`: the absolute path of `relative` in the git directory of the working tree `root`.
+/// The absolute path of `relative` in the git directory of the working tree `root`.
 priv fn git_path(root: str, relative: str) -> str needs { Programs } fails { clikit.Fault } {
     git_path_by(GitRunner {}, root, relative)?
 }
@@ -34,47 +34,43 @@ priv fn git_path_by(runner: GitRunner, root: str, relative: str) -> str needs { 
     resolve_path(root, js_trimmed(run_git_by(runner, root, ["rev-parse", "--git-path", relative.clone()], GitOptions {})?.stdout))
 }
 
-/// `commonGitPath`: the absolute path of `relative` in the git directory that all worktrees share.
+/// The absolute path of `relative` in the git directory that all worktrees share.
 priv fn common_git_path(root: str, relative: str) -> str needs { Programs } fails { clikit.Fault } {
     resolve_path(resolve_path(root, js_trimmed(run_git(root, ["rev-parse", "--git-common-dir"], GitOptions {})?.stdout)), relative)
 }
 
-/// `commonDirectory`: the git directory that all worktrees share.
+/// The git directory that all worktrees share.
 priv fn common_directory(root: str) -> str needs { Programs } fails { clikit.Fault } {
     common_git_path(root, ".")?
 }
 
-/// `mainCheckoutOf(common, root)` of repo.ts: the working tree that holds the git directory `common`, or
-/// `root` when none does.
+/// The working tree that holds the git directory `common`, or `root` when none does.
 priv fn main_checkout(common: str, root: str) -> str {
     if base_name(common, "") == GIT_ENTRY { dir_name(common) } else { root.clone() }
 }
 
-/// `isIgnored`: whether git ignores the untracked `path`.
+/// Whether git ignores the untracked `path`.
 priv fn is_ignored(worktree: str, path: str) -> bool needs { Programs } fails { clikit.Fault } {
     run_git(worktree, ["check-ignore", "--quiet", "--", path.clone()], GitOptions { allowed: [SUCCESS, GIT_NO] })?.exit_code == SUCCESS
 }
 
-/// `ignoredByRules`: whether the ignore rules name `path`, also when git tracks it.
+/// Whether the ignore rules name `path`, also when git tracks it.
 priv fn ignored_by_rules(root: str, path: str) -> bool needs { Programs } fails { clikit.Fault } {
     run_git(root, ["check-ignore", "--quiet", "--no-index", "--", path.clone()], GitOptions { allowed: [SUCCESS, GIT_NO] })?.exit_code == SUCCESS
 }
 
-/// `headCommit`.
 priv fn head_commit(root: str) -> str needs { Programs } fails { clikit.Fault } {
     let found = run_git(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], GitOptions { allowed: [SUCCESS, GIT_NO] })?
     if found.exit_code != SUCCESS { fail exit_fault("The repository has no commits yet", "Make a first commit, then run the command again") }
     js_trimmed(found.stdout)
 }
 
-/// `gitUserName`.
 priv fn git_user_name(root: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     let found = run_git(root, ["config", "user.name"], GitOptions { allowed: [SUCCESS, CONFIG_UNSET] })?
     let name = js_trimmed(found.stdout)
     if found.exit_code == SUCCESS && !name.is_empty() { .Some(name) } else { .None }
 }
 
-/// `gitConfigEntry`.
 priv fn git_config_entry(root: str, key: str) -> Option<GitConfigEntry> needs { Programs } fails { clikit.Fault } {
     let found = run_git(root, ["config", "--show-scope", "--get", key.clone()], GitOptions { allowed: [SUCCESS, CONFIG_UNSET] })?
     let line = found.stdout[..line_end(found.stdout)]
@@ -89,22 +85,20 @@ priv fn line_end(text: str) -> u64 {
     if text.ends_with("\n") { text.len() - 1 } else { text.len() }
 }
 
-/// `resolveCommit`: the commit that `ref` names.
+/// The commit that `ref` names.
 priv fn resolve_commit(root: str, name: str) -> str needs { Programs } fails { clikit.Fault } {
     let found = run_git(root, ["rev-parse", "--verify", "--quiet", "--end-of-options", "$name^{commit}"], GitOptions { allowed: [SUCCESS, GIT_NO] })?
     if found.exit_code != SUCCESS { fail exit_fault("\"$name\" does not name a commit", "Pass a branch, tag or commit that this repository has") }
     js_trimmed(found.stdout)
 }
 
-/// `mergeBase`.
 priv fn merge_base(root: str, left: str, right: str) -> str needs { Programs } fails { clikit.Fault } {
     let found = run_git(root, ["merge-base", left.clone(), right.clone()], GitOptions { allowed: [SUCCESS, GIT_NO] })?
     if found.exit_code != SUCCESS { fail exit_fault("$left and $right share no history", "Pass a ref that the current branch was integrated with") }
     js_trimmed(found.stdout)
 }
 
-/// `worktreeRoots` of repo.ts: the working trees that `git worktree list` names, without bare and missing
-/// ones.
+/// The working trees that `git worktree list` names, without bare and missing ones.
 priv fn listed_worktrees(root: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let listed = run_git(root, ["worktree", "list", "--porcelain", "-z"], GitOptions {})?
     let out: Vec<str> = []
@@ -124,8 +118,8 @@ priv fn listed_worktrees(root: str) -> Vec<str> needs { Programs } fails { cliki
     out
 }
 
-/// `unpushedBoundary`: the commits that those of `head` which no remote has grow from; none when they
-/// share no history with a remote, and `.None` when there is no remote or nothing to push.
+/// The commits that those of `head` which no remote has grow from; none when they share no history
+/// with a remote, and `.None` when there is no remote or nothing to push.
 priv fn unpushed_boundary(root: str, head: str) -> Option<Vec<str>> needs { Programs } fails { clikit.Fault } {
     let remotes = run_git(root, ["for-each-ref", "--count=1", "--format=%(refname)", REMOTES_NAMESPACE], GitOptions {})?
     if js_trimmed(remotes.stdout).is_empty() { return .None }

@@ -31,7 +31,7 @@ priv struct FlagAnswers {
     signing: Option<bool> = .None
 }
 
-/// `kindFlags`: the kinds that `--hooks` and `--git-hooks` name, or `.None` without either.
+/// The kinds that `--hooks` and `--git-hooks` name, or `.None` without either.
 priv fn kind_flags(hooks: bool, git_hooks: bool) -> Option<Vec<TargetKind>> {
     let out: Vec<TargetKind> = []
     if hooks { out.push(.Hooks) }
@@ -39,7 +39,6 @@ priv fn kind_flags(hooks: bool, git_hooks: bool) -> Option<Vec<TargetKind>> {
     if out.is_empty() { .None } else { .Some(out) }
 }
 
-/// `flagAnswers`.
 priv fn flag_answers(flags: InstallFlags) -> FlagAnswers fails { clikit.Fault } {
     let out = FlagAnswers { signing: flags.signing }
     if flags.agent is .Some(names) { out.agents = .Some(parse_agents(names, "install")?) }
@@ -50,7 +49,7 @@ priv fn flag_answers(flags: InstallFlags) -> FlagAnswers fails { clikit.Fault } 
     out
 }
 
-/// `hasChoices`: whether the options answer anything.
+/// Whether the options answer anything.
 priv fn has_choices(fixed: FlagAnswers) -> bool {
     fixed.signing == .Some(true) || has_layers(fixed) || fixed.pack.is_some() || fixed.run_setup.is_some()
 }
@@ -59,17 +58,15 @@ priv fn has_layers(fixed: FlagAnswers) -> bool {
     fixed.agents.is_some() || fixed.kinds.is_some() || fixed.routing.is_some()
 }
 
-/// `signingOnly`.
 priv fn signing_only(fixed: FlagAnswers) -> bool {
     fixed.signing == .Some(true) && !has_layers(fixed)
 }
 
-/// `signingOnlyAnswers`.
 priv fn signing_only_answers(state: InstallState, fixed: FlagAnswers) -> InstallAnswers {
     InstallAnswers { init: needs_setup(state, fixed), pack: fixed.pack.clone(), run_setup: fixed.run_setup.clone() }
 }
 
-/// `explicitTargets`: the targets of `agents` that `kinds` name.
+/// The targets of `agents` that `kinds` name.
 priv fn explicit_targets(agents: [HookAgent], kinds: [TargetKind]) -> Vec<str> {
     let out: Vec<str> = []
     if kinds.any({ k => k == .Hooks }) { for agent in agents { out.push(hooks_target(agent)) } }
@@ -77,12 +74,12 @@ priv fn explicit_targets(agents: [HookAgent], kinds: [TargetKind]) -> Vec<str> {
     out
 }
 
-/// `needsSetup`: whether the settings and the block of AGENTS.md have to be written.
+/// Whether the settings and the block of AGENTS.md have to be written.
 priv fn needs_setup(state: InstallState, fixed: FlagAnswers) -> bool {
     !state.initialised || !has_agents_block(state) || fixed.pack.is_some()
 }
 
-/// `unattendedAnswers`: what the options mean when nobody can be asked. With `yes` ari chooses the rest.
+/// What the options mean when nobody can be asked. With `yes` ari chooses the rest.
 priv fn unattended_answers(state: InstallState, fixed: FlagAnswers, yes: bool) -> InstallAnswers fails { clikit.Fault } {
     if signing_only(fixed) { return signing_only_answers(state, fixed) }
     if !has_layers(fixed) && !yes { return InstallAnswers { init: true, pack: fixed.pack.clone(), run_setup: fixed.run_setup.clone() } }

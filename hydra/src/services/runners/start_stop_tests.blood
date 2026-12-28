@@ -227,7 +227,7 @@ test "runner: what is missing from a runner's directory is said as the TypeScrip
         plant_runner(std.path.join(t.path(), "complete"))?
         let r = recording("runner-problems")?
         let ids = ["missing", "unregistered", "incomplete", "complete"]
-        let expected = answer(mut r, "problems", t.path(), "runner-problems", [std.json.encode(jstrs(ids))])?
+        let expected = answer(mut r, "problems")?
         let mine: Vec<str> = []
         for id in ids {
             let directory = std.path.join(t.path(), id)
@@ -245,17 +245,13 @@ test "runner: what is missing from a runner's directory is said as the TypeScrip
 
 test "runner: a runner gets the variables of the TypeScript list and no other" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("hydra-environment")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let names = ["HOME", "HTTPS_PROXY", "HTTP_PROXY", "LANG", "LOGNAME", "NO_PROXY", "PATH", "SHELL", "TERM", "TMPDIR", "TZ", "USER", "http_proxy", "https_proxy", "no_proxy", "LC_ALL", "LC_", "lc_all", "HOMES", "home", "GH_TOKEN", "GITHUB_TOKEN", "HYDRA_HOME", "XLC_ALL", "LD_PRELOAD"]
         let vars: Vec<str> = []
-        let asked: Vec<(str, std.json.Value)> = []
         for name in names {
             vars.push("$name=a=b")
-            asked.push((name.clone(), jstr("a=b")))
         }
         let r = recording("runner-environments")?
-        let expected = answer(mut r, "kept", t.path(), "runner-environments", [std.json.encode(from_members(asked))])?
+        let expected = answer(mut r, "kept")?
         let kept: Vec<str> = []
         for v in runner_vars(vars) {
             assert v.ends_with("=a=b")

@@ -8,7 +8,7 @@ priv struct WatchOptions {
     interval_seconds: Option<u64> = .None
 }
 
-/// `runWatch`: watches the repository of `launch` and runs passes in it.
+/// Watches the repository of `launch` and runs passes in it.
 priv fn run_watch(launch: str, options: WatchOptions) -> WatchResult needs { AgentStarts, UserPlaces, std.sys.Random } fails { clikit.Fault } {
     let root = canonical_or_given(launch)?
     let paths = run_paths(root)?
@@ -38,7 +38,6 @@ priv fn watch_result_json(result: WatchResult) -> std.json.Value {
     js_object([("report", if result.report is .Some(report) { queue_report_json(report, .ReadBack) } else { .Null }), ("watch", watch)])
 }
 
-/// `renderWatch`.
 priv fn render_watch(result: WatchResult) -> str {
     let head = "The watch ended after ${result.passes.len()} reported pass(es): ${result.reason}"
     if result.report is .Some(report) { "$head\n${render_queue(report, false)}" } else { head }

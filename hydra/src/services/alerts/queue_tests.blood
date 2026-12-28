@@ -19,11 +19,11 @@ priv const COURSES: [(str, str, str); 14] = [
 ]
 
 /// What the real curl prints for the answers in `course`, one text for each.
-priv fn printed_answers(mut r: Recording, title: str, cwd: str, course: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+priv fn printed_answers(mut r: Recording, title: str, course: str) -> Vec<str> fails { clikit.Fault } {
     let answers: std.json.Value = member(parse_json(course) ?? .Null, "answers") ?? .Null
     let out: Vec<str> = []
     if items_of(answers).is_empty() { return out }
-    for line in answer(mut r, "$title: what curl prints", cwd, "discord-prints", [std.json.encode(answers)])?.split("\n") {
+    for line in answer(mut r, "$title: what curl prints")?.split("\n") {
         out.push((parse_json(line) ?? .Null).as_str() ?? "")
     }
     out
@@ -36,12 +36,10 @@ test "alert: a queue delivers, repeats, holds back and retries as in TypeScript"
         let r = recording("alert-courses")?
         for i in 0..COURSES.len {
             let (title, alerts, course) = COURSES[i]
-            let theirs = std.path.join(t.path(), "theirs-$i")
             let mine = std.path.join(t.path(), "mine-$i")
-            build_alerts(theirs, alerts)?
             build_alerts(mine, alerts)?
-            let printed = printed_answers(mut r, title, theirs, course)?
-            let expected = answer(mut r, title, theirs, "alert-course", [course.clone()])?
+            let printed = printed_answers(mut r, title, course)?
+            let expected = answer(mut r, title)?
             assert_same(title, expected, run_alert_course(mine, course, printed)?)
         }
         close_recording(r)?

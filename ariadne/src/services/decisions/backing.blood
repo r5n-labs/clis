@@ -32,8 +32,8 @@ priv struct JudgedDecision {
     backing: DecisionBacking
 }
 
-/// `backingOf`: the first signature of the event `index` of `record` that says what the record says and
-/// that `verify` accepts.
+/// The first signature of the event `index` of `record` that says what the record says and that
+/// `verify` accepts.
 priv fn backing_of(record: TaskRecord, index: u64, kind: DecisionKind, options: DecisionMatch, verify: SignatureEntry -> SignatureCheck fails E) -> DecisionBacking fails E {
     let first: Option<DecisionBacking> = .None
     let entries: Vec<SignatureEntry> = if record.signatures is .Some(own) { own.clone() } else { [] }
@@ -52,9 +52,9 @@ priv fn backing_of(record: TaskRecord, index: u64, kind: DecisionKind, options: 
     first ?? DecisionBacking { problem: .Some(.Missing) }
 }
 
-/// `judgedDecisions`: what `judge` says about each decision of `record`, the newest first, with the values
-/// that were in force after it. Those are known as far back as every accepted contract is signed, and up
-/// to the start of the task. The result is in the order of the history.
+/// What `judge` says about each decision of `record`, the newest first, with the values that were in force
+/// after it. Those are known as far back as every accepted contract is signed, and up to the start of the
+/// task. The result is in the order of the history.
 priv fn judged_decisions(record: TaskRecord, judge: (DecisionAt, Option<DecisionInForce>) -> DecisionBacking fails E) -> Vec<JudgedDecision> fails E {
     let start = start_index(record.history)
     let out: Vec<JudgedDecision> = []
@@ -73,7 +73,6 @@ priv fn judged_decisions(record: TaskRecord, judge: (DecisionAt, Option<Decision
     out
 }
 
-/// `backingReason`.
 priv fn backing_reason(problem: DecisionProblem) -> str {
     match problem {
         .Missing => "no signatures entry backs it",
@@ -82,7 +81,7 @@ priv fn backing_reason(problem: DecisionProblem) -> str {
     }
 }
 
-/// `approvalIndex`: the event of the history that recorded `approval`.
+/// The event of the history that recorded `approval`.
 priv fn approval_index(record: TaskRecord, approval: Approval) -> Option<u64> {
     let (stage, by): (Option<str>, Option<str>) = (.Some(approval.stage.clone()), .Some(approval.by.clone()))
     for i in 0..record.history.len() {

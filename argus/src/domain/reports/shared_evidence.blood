@@ -8,9 +8,9 @@ priv struct EvidenceFragment {
     related: Option<u64>
 }
 
-/// The evidence of a report's contexts without repetition, `SharedEvidence` in
-/// reports/SharedEvidence.ts. `sources` and `related` give for every context the fragments of its
-/// own and its related sources. `hashed` counts the fingerprints that this took.
+/// The evidence of a report's contexts without repetition. `sources` and `related` give for every
+/// context the fragments of its own and its related sources. `hashed` counts the fingerprints that
+/// this took.
 priv struct SharedEvidence {
     fragments: Vec<EvidenceFragment> = []
     sources: Vec<u64> = []

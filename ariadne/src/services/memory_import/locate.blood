@@ -47,8 +47,7 @@ priv struct ImportContext {
     cwd: str
 }
 
-/// `locateClaudeMemory`: the directory where Claude Code keeps its memory of the repository, or `from` when
-/// the user names one.
+/// The directory where Claude Code keeps its memory of the repository, or `from` when the user names one.
 priv fn locate_claude_memory(context: ImportContext, from: Option<str>) -> MemoryLocation needs { UserPlaces } fails { clikit.Fault } {
     let out = MemoryLocation {}
     if from is .Some(given) {
@@ -79,7 +78,7 @@ priv fn is_memory_at(mut out: MemoryLocation, path: str, via: MemoryVia, shared:
     true
 }
 
-/// `encodedProjectName`: `/[^A-Za-z0-9]/g` as `-`, once for each UTF-16 unit.
+/// `/[^A-Za-z0-9]/g` as `-`, once for each UTF-16 unit.
 priv fn encoded_project_name(path: str) -> str {
     let out = std.text.with_capacity(path.len())
     for i in 0..path.len() {
@@ -89,7 +88,7 @@ priv fn encoded_project_name(path: str) -> str {
     out
 }
 
-/// `configDirectory`: like Claude Code, ari takes the variable as it is written.
+/// Like Claude Code, ari takes the variable as it is written.
 priv fn claude_config_directory() -> str needs { UserPlaces } fails { clikit.Fault } {
     let configured: str = std.sys.Env.var(CLAUDE_CONFIG_VARIABLE) ?? ""
     if configured.is_empty() { join_path(home_directory()?, CLAUDE_DIRECTORY) } else { configured }
@@ -99,8 +98,8 @@ priv fn claude_memory_of(config: str, project: str) -> str {
     join_path(config, "projects/$project/memory")
 }
 
-/// `projectNameCandidate`: the directory for the name of the project that the environment gives, which counts
-/// only together with a directory for the configuration.
+/// The directory for the name of the project that the environment gives, which counts only together with a
+/// directory for the configuration.
 priv fn project_name_directory() -> Option<str> needs { std.sys.Env } {
     let configured: str = std.sys.Env.var(CLAUDE_CONFIG_VARIABLE) ?? ""
     let name: str = std.sys.Env.var(CLAUDE_PROJECT_NAME_VARIABLE) ?? ""
@@ -117,7 +116,7 @@ priv fn is_project_directory_name(name: str) -> bool {
     !name.is_empty() && name.len() <= PROJECT_NAME_MOST
 }
 
-/// `userSettingDirectory`: the directory that the settings of the user name.
+/// The directory that the settings of the user name.
 priv fn user_setting_directory(config: str, mut notes: Vec<str>) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     let path = join_path(config, CLAUDE_SETTINGS_FILE)
     let .Some(value) = memory_setting_in(path, mut notes) else { return .None }
@@ -127,8 +126,8 @@ priv fn user_setting_directory(config: str, mut notes: Vec<str>) -> Option<str> 
     .None
 }
 
-/// `repositorySettingNotes`: says that ari does not follow a directory that the repository names, because
-/// anyone can write into a repository.
+/// Says that ari does not follow a directory that the repository names, because anyone can write into a
+/// repository.
 priv fn note_repository_settings(mut notes: Vec<str>, context: ImportContext) needs { std.sys.Fs } {
     let bases: Vec<str> = [context.root.clone()]
     if context.main_checkout != context.root { bases.push(context.main_checkout.clone()) }
@@ -141,7 +140,7 @@ priv fn note_repository_settings(mut notes: Vec<str>, context: ImportContext) ne
     }
 }
 
-/// `settingIn`: the directory in the settings file `path`. A file that ari cannot use is a note.
+/// The directory in the settings file `path`. A file that ari cannot use is a note.
 priv fn memory_setting_in(path: str, mut notes: Vec<str>) -> Option<str> needs { std.sys.Fs } {
     let .Some(text) = small_settings_text(path, mut notes) else { return .None }
     let parsed = try parse_js(text)
@@ -151,7 +150,7 @@ priv fn memory_setting_in(path: str, mut notes: Vec<str>) -> Option<str> needs {
     if named.is_empty() { .None } else { .Some(named) }
 }
 
-/// `settingsText` of locate.ts.
+/// The text of the settings file `path`. `notes` say when it is too large or cannot be read.
 priv fn small_settings_text(path: str, mut notes: Vec<str>) -> Option<str> needs { std.sys.Fs } {
     if !exists_at(path) { return .None }
     let read = try small_file(path)
@@ -182,7 +181,7 @@ priv fn small_file(path: str) -> SmallFile needs { std.sys.Fs } fails { clikit.F
     .Small(read_file(path)?)
 }
 
-/// `prefixMatch`: the only project of Claude Code whose name starts with `prefix`.
+/// The only project of Claude Code whose name starts with `prefix`.
 priv fn project_with_prefix(config: str, prefix: str) -> Option<str> needs { std.sys.Fs } {
     let names: Vec<str> = names_in(join_path(config, "projects")) ?? []
     if names.len() > CLAUDE_PROJECTS_MAX_ENTRIES { return .None }

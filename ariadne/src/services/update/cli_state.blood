@@ -2,9 +2,8 @@ namespace ariadne
 
 priv const STATE_FAULT: str = "ConfigError"
 
-/// `ConfigManager.set` of cli-core for the state of the command line: gives the member `key` of
-/// `cli-state.json` the text `value` and leaves everything else in the file as it is. A file that ari
-/// cannot read stays as it is, and ari says so.
+/// Gives the member `key` of `cli-state.json` the text `value` and leaves everything else in the file
+/// as it is. A file that ari cannot read stays as it is, and ari says so.
 priv fn set_cli_state(key: str, value: str) needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
     let path = join_path(user_state()?, CLI_STATE_FILE)
     let before = try cli_state_text(path)

@@ -6,8 +6,7 @@ priv const SNAPSHOT_SAVE_KEYS: [str; 13] = ["version", "id", "at", "kind", "task
 priv const SNAPSHOT_RESTORE_KEYS: [str; 8] = ["version", "id", "at", "kind", "task", "pruned", "restores", "written"]
 priv const PARENT_SEGMENT: str = ".."
 
-/// `parseSnapshotEntry`: what the file `file` of the snapshot history holds. `hint` says what to do when it
-/// is no entry.
+/// What the file `file` of the snapshot history holds. `hint` says what to do when it is no entry.
 priv fn parse_snapshot_entry(v: std.json.Value, file: str, hint: str) -> SnapshotEntry fails { clikit.Fault } {
     with_validation("snapshot entry $file", hint, try read_snapshot_value(.Some(v)))?
 }
@@ -75,7 +74,7 @@ priv fn read_restored_file(v: Option<view std.json.Value>, path: str) -> Restore
     RestoredFile { path: own, before, sha256: read_sha256(field(raw, "sha256"), "$path.sha256")? }
 }
 
-/// `readRelativePath`: a path that cannot lead out of the repository.
+/// A path that cannot lead out of the repository.
 priv fn read_inner_path(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
     let text = read_string(v, path)?
     let escapes = text.is_empty() || text.starts_with(SEPARATOR) || text.split(SEPARATOR).contains(PARENT_SEGMENT)

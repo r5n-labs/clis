@@ -22,8 +22,8 @@ priv struct LedgerTotals {
     interrupted_log: Option<str> = .None
 }
 
-/// `taskTotals`, but for the end of the log: the totals of `task`, and the log of the process that is to
-/// blame when the task is `unavailable`.
+/// The totals of `task` but for the end of the log, and the log of the process that is to blame when the
+/// task is `unavailable`.
 priv fn ledger_totals(lines: [TurnLine], task: str, unavailable: bool) -> (LedgerTotals, Option<str>) {
     let totals = LedgerTotals {}
     let used: Vec<UsageTokens> = []
@@ -81,7 +81,7 @@ priv fn added_amount(sum: Option<f64>, more: Option<f64>) -> Option<f64> {
     .Some((sum ?? 0.0) + x)
 }
 
-/// `totalsLines`: the totals below a task of a report.
+/// The totals below a task of a report.
 priv fn totals_lines(totals: LedgerTotals) -> Vec<str> {
     let seconds = (totals.duration_ms / 1000.0).floor()
     let text = "  ${totals.turn_count} turn(s), ${js_number((seconds / 60.0).floor())}m ${js_number(seconds % 60.0)}s of agent time"

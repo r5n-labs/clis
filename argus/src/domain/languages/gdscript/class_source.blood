@@ -4,9 +4,9 @@ priv const SCRIPT_PART_SEPARATOR: str = "\n\n"
 /// What `SCRIPT_PART_SEPARATOR` takes in a JSON string.
 priv const SCRIPT_SEPARATOR_BYTES: u64 = 4
 
-/// What a class takes when it is shown, `ClassSource` in gdscript/class-source.ts. Declarations are
-/// places in the class: `bound` by the name that they bind, and `unbound` those that bind none.
-/// `measured` counts the texts that were measured and the methods whose names were read.
+/// What a class takes when it is shown. Declarations are places in the class: `bound` by the name that
+/// they bind, and `unbound` those that bind none. `measured` counts the texts that were measured and
+/// the methods whose names were read.
 priv struct ScriptClassSource {
     bound: Map<str, Vec<u64>>
     unbound: Vec<u64>

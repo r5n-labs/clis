@@ -3,8 +3,7 @@ namespace ariadne
 priv const AGENTS_CHECK: str = "agents"
 priv const GIT_HOOKS_CHECK: str = "git hooks"
 
-/// `targetChecks`: how each of the files stands that an installation writes. Hooks that nobody asked for are no
-/// finding.
+/// How each of the files stands that an installation writes. Hooks that nobody asked for are no finding.
 priv fn target_checks(targets: [TargetState]) -> Vec<DoctorCheck> {
     let out: Vec<DoctorCheck> = []
     for target in targets {
@@ -22,8 +21,8 @@ priv fn target_checks(targets: [TargetState]) -> Vec<DoctorCheck> {
     out
 }
 
-/// `coverageChecks`: what is not set up at all. Hooks are all that an installation has for an agent, so one that is
-/// set up lacks nothing.
+/// What is not set up at all. Hooks are all that an installation has for an agent, so one that is set up lacks
+/// nothing.
 priv fn coverage_checks(state: InstallState) -> Vec<DoctorCheck> {
     let out: Vec<DoctorCheck> = []
     if !state.targets.any({ t => t.agent.is_some() && !(t.status is .Missing) }) { out.push(doctor_warn(AGENTS_CHECK, "no agent is set up here: no hooks are installed", INSTALL_COMMAND)) }

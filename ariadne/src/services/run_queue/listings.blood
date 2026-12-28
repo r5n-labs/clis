@@ -50,7 +50,7 @@ priv fn list_drafts(mut q: Queue, tip: TipState) needs { Programs } fails { clik
     }
 }
 
-/// `listedDrafts`: the drafts in the worktree of `lease`. When ari cannot tell, a warning says so.
+/// The drafts in the worktree of `lease`. When ari cannot tell, a warning says so.
 priv fn drafts_in(mut q: Queue, lease: Lease) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let worktree = lease.worktree.clone()
     let listed = try { list_tasks(worktree, read_ari_config(worktree)?)? }
@@ -79,7 +79,6 @@ priv fn tasks_not_on_branch(q: Queue, tip: TipState) -> Vec<str> needs { std.sys
     out
 }
 
-/// `foreignDirectories`.
 priv fn keep_foreign_directories(mut q: Queue) needs { std.sys.Fs } fails { clikit.Fault } {
     let place = q.location.path.clone()
     if !exists_at(place) { return }

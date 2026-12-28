@@ -60,7 +60,7 @@ priv fn run_note(flags: NoteFlags, words: [str]) -> clikit.Outcome needs { Workf
     clikit.Outcome { doc: note_document_json(written), text: render_note(written) }
 }
 
-/// `noteSource`: refuses a note that has no text or more than one.
+/// Refuses a note that has no text or more than one.
 priv fn require_one_source(flags: NoteFlags, words: [str]) fails { clikit.Fault } {
     let elsewhere = flags.file.is_some() || flags.stdin
     if flags.file.is_some() && flags.stdin { fail clikit.usage_error("--file and --stdin exclude each other", "Pass one of them") }
@@ -73,7 +73,6 @@ priv fn note_source_text(flags: NoteFlags, words: [str]) -> str needs { std.sys.
     if flags.stdin { read_note_stdin()? } else { std.text.join(words.to_vec(), " ") }
 }
 
-/// `renderNote`.
 priv fn render_note(written: NoteDocument) -> str {
     match written {
         .Task { task, index, .. } => "Added note $index to $task",

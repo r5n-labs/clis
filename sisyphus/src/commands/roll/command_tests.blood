@@ -45,7 +45,7 @@ test "cli: roll previews and refuses as TypeScript does" {
                 ["version", "--minor", "a", "--minor", "b", "--json"],
             ]
             for args in cases {
-                let _ = assert_recorded(mut r, root, args)?
+                let _ = step(mut r, root, args)?
             }
             let dry = stdout_doc(sis(root, ["roll", "--dry-run", "--json"])?)
             assert str_field(dry, "status") == "planned" && str_field(dry, "mode") == "dry-run"
@@ -53,28 +53,27 @@ test "cli: roll previews and refuses as TypeScript does" {
             assert refused.code == 2 && refused.stderr.contains("A non-interactive release requires --yes")
             assert sis(root, ["roll", "--npm=false", "--dry-run", "--json"])?.code == 2
             let _ = tgit(root, ["tag", "a@1.1.0"])?
-            let _ = assert_recorded(mut r, root, ["roll", "--dry-run", "--json"])?
+            let _ = step(mut r, root, ["roll", "--dry-run", "--json"])?
             let blocked = sis(root, ["roll", "--dry-run", "--json"])?
             assert blocked.code == 1 && str_field(stdout_doc(blocked), "status") == "blocked"
             let _ = tgit(root, ["tag", "-d", "a@1.1.0"])?
             let ignored = "${t.path()}/ignored"
             let _ = version_repo(ignored, "{ \"ignore\": [\"c\"], \"release\": { \"npm\": false, \"push\": false } }\n")?
             put_cli_stone(ignored, "only", "fix: mend c", [], ["c"], [])?
-            let _ = assert_recorded(mut r, ignored, ["roll", "--dry-run", "--json"])?
-            let _ = assert_recorded(mut r, ignored, ["roll", "--yes", "--json"])?
+            let _ = step(mut r, ignored, ["roll", "--dry-run", "--json"])?
+            let _ = step(mut r, ignored, ["roll", "--yes", "--json"])?
             let broken = "${t.path()}/broken"
             let _ = version_repo(broken, "{ broken\n")?
-            let _ = assert_recorded(mut r, broken, ["roll", "--abort", "--json"])?
+            let _ = step(mut r, broken, ["roll", "--abort", "--json"])?
             let unread = sis(broken, ["roll", "--resume", "--json"])?
-            if is_live(r) { let _ = step(mut r, .TypeScript, broken, ["roll", "--resume", "--json"])? }
             let reference = next_entry(mut r, "sis roll --resume --json")?
             let error: std.json.Value = field(stdout_doc(unread), "error") ?? std.json.Value.Null
             let expected: std.json.Value = field(recorded_doc(reference), "error") ?? std.json.Value.Null
             assert reference.starts_with("exit ${unread.code}\n") && str_field(error, "_tag") == str_field(expected, "_tag") && str_field(error, "message").starts_with("Cannot read config at ")
             let _ = tgit(root, ["rm", "-q", "-r", ".sisyphus/stones"])?
             let _ = tgit(root, ["commit", "-q", "-m", "chore: drop stones"])?
-            let _ = assert_recorded(mut r, root, ["roll", "--dry-run", "--json"])?
-            let _ = assert_recorded(mut r, root, ["roll", "--yes", "--json"])?
+            let _ = step(mut r, root, ["roll", "--dry-run", "--json"])?
+            let _ = step(mut r, root, ["roll", "--yes", "--json"])?
             close_recording(r)?
         }
     }
@@ -103,17 +102,15 @@ test "cli: roll releases the pending stones locally as TypeScript does" {
             let base = "${t.path()}/base"
             roll_repo(base, ROLL_CONFIG)?
             let r = recording("roll-local")?
-            for side in sides(r) {
-                let root = "${t.path()}/${side_name(side)}"
-                let _ = tgit(t.path(), ["clone", "-q", base.clone(), root.clone()])?
-                init_repo(root)?
-                let done = step(mut r, side, root, ["roll", "--yes", "--json"])?
-                settle(mut r, side, "the repository", normalised(release_state(root)?, root))?
-                let doc = stdout_doc(done)
-                let tags: std.json.Value = field(doc, "tags") ?? std.json.Value.Null
-                assert done.code == 0 && str_field(doc, "status") == "completed" && std.json.encode(tags).contains("a@1.1.0")
-            }
-            let _ = assert_recorded(mut r, "${t.path()}/blood", ["roll", "--dry-run", "--json"])?
+            let root = "${t.path()}/blood"
+            let _ = tgit(t.path(), ["clone", "-q", base.clone(), root.clone()])?
+            init_repo(root)?
+            let done = step(mut r, root, ["roll", "--yes", "--json"])?
+            settle(mut r, "the repository", normalised(release_state(root)?, root))?
+            let doc = stdout_doc(done)
+            let tags: std.json.Value = field(doc, "tags") ?? std.json.Value.Null
+            assert done.code == 0 && str_field(doc, "status") == "completed" && std.json.encode(tags).contains("a@1.1.0")
+            let _ = step(mut r, "${t.path()}/blood", ["roll", "--dry-run", "--json"])?
             close_recording(r)?
         }
     }
@@ -147,17 +144,15 @@ test "cli: a release changes only the lastStone line of the config file, as Type
             roll_repo(base, config)?
             let head = tgit(base, ["rev-parse", "HEAD"])?
             let r = recording("roll-config-file")?
-            for side in sides(r) {
-                let dir = "${t.path()}/${side_name(side)}"
-                let _ = tgit(t.path(), ["clone", "-q", base.clone(), dir.clone()])?
-                init_repo(dir)?
-                assert step(mut r, side, dir, ["roll", "--yes", "--json"])?.code == 0
-                let date = load_config(dir)?.last_stone.date.clone()
-                assert !date.is_empty()
-                let text = file_text("$dir/.sisyphus/config.json")
-                assert changed_lines(config, text.replace(date, "<date>")) == ["\"lastStone\": { \"commit\": \"\", \"date\": \"\" }, => \"lastStone\": { \"commit\": \"$head\", \"date\": \"<date>\" },"]
-                settle(mut r, side, "the config file", normalised(text.replace(SCHEMA_URL, "<schema>"), dir))?
-            }
+            let dir = "${t.path()}/blood"
+            let _ = tgit(t.path(), ["clone", "-q", base.clone(), dir.clone()])?
+            init_repo(dir)?
+            assert step(mut r, dir, ["roll", "--yes", "--json"])?.code == 0
+            let date = load_config(dir)?.last_stone.date.clone()
+            assert !date.is_empty()
+            let text = file_text("$dir/.sisyphus/config.json")
+            assert changed_lines(config, text.replace(date, "<date>")) == ["\"lastStone\": { \"commit\": \"\", \"date\": \"\" }, => \"lastStone\": { \"commit\": \"$head\", \"date\": \"<date>\" },"]
+            settle(mut r, "the config file", normalised(text.replace(SCHEMA_URL, "<schema>"), dir))?
             close_recording(r)?
         }
     }

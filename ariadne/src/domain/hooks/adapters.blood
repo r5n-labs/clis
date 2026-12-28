@@ -72,7 +72,7 @@ priv fn adapter_of(agent: HookAgent) -> HookAdapter {
     }
 }
 
-/// `hookAdapter`: the adapter with the name `name`.
+/// The adapter with the name `name`.
 priv fn hook_adapter(name: str) -> HookAdapter fails { clikit.Fault } {
     for (known, agent) in HOOK_AGENTS {
         if known == name { return adapter_of(agent) }
@@ -87,7 +87,7 @@ priv fn hook_adapter(name: str) -> HookAdapter fails { clikit.Fault } {
     fail clikit.usage_error("Unknown agent \"$name\"", "Choose one of: ${std.text.join(names, ", ")}")
 }
 
-/// `implementedEvents`: the events of `adapter`, each once.
+/// The events of `adapter`, each once.
 priv fn implemented_events(adapter: HookAdapter) -> Vec<HookEvent> {
     let out: Vec<HookEvent> = []
     for r in adapter.registrations {
@@ -180,7 +180,7 @@ priv fn resolve_from_here(base: str, path: str) -> str needs { clikit.Sys } fail
     resolve_path(resolve_path(here, base), path)
 }
 
-/// `renderDecision`: what ari prints to give `decision` to the agent.
+/// What ari prints to give `decision` to the agent.
 priv fn render_decision(agent: HookAgent, event: HookEvent, decision: HookDecision) -> str {
     let (reason, text): (str, str) = match decision {
         .Deny { reason } | .Block { reason } => (reason.clone(), ""),

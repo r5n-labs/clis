@@ -11,8 +11,8 @@ priv struct CachedRelease {
 
 pub const UPDATE_APPLY_COMMAND: str = "ari update --apply"
 
-/// `cachedRelease`: what the cache says to ari `current`, without asking anyone. `.None` when the check is
-/// off, or when the configured registry has not answered yet.
+/// What the cache says to ari `current`, without asking anyone. `.None` when the check is off, or when the
+/// configured registry has not answered yet.
 priv fn cached_release(current: str) -> Option<CachedRelease> needs { UserPlaces } fails { clikit.Fault } {
     if check_off()?.is_some() { return .None }
     let .Ok(registry) = own_registry() else { return .None }
@@ -23,13 +23,12 @@ priv fn cached_release(current: str) -> Option<CachedRelease> needs { UserPlaces
     .Some(CachedRelease { current: current.clone(), newer: is_newer(.Some(latest.clone()), current)?, latest, checked_at })
 }
 
-/// `updateNotice`: `cached_release` when it is newer than ari `current`.
+/// `cached_release` when it is newer than ari `current`.
 priv fn update_notice(current: str) -> Option<CachedRelease> needs { UserPlaces } fails { clikit.Fault } {
     let found = cached_release(current)?
     if found is .Some(release) && release.newer { found } else { .None }
 }
 
-/// `availableText`.
 priv fn available_text(release: CachedRelease) -> str {
     "Ariadne ${release.latest} is available (this is ${release.current})"
 }

@@ -77,7 +77,7 @@ priv fn without_program_words(told: [str]) -> Vec<str> {
 }
 
 @timeout(ms: 1200000)
-test "decision: each version accepts what the other one signed with a real key, and refuses what was changed" {
+test "decision: what a real key signed is accepted, and refused once it was changed" {
     provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-real")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -89,24 +89,9 @@ test "decision: each version accepts what the other one signed with a real key, 
             let begun = decision_story_lines(mut ours, real_start(kind))?
             begun.append_move(decision_story_lines(mut ours, REAL_DECISIONS)?)
             for line in begun { if line.starts_with("refused ") { fail plain_fault(line) } }
-            if is_live(r) {
-                let asked: Vec<str> = ["variable PATH <path>"]
-                for line in checks { asked.push(line.clone()) }
-                let told = reference_text(r, ours.dir, "decision-story", [given_json(dir, texts_json(asked))?])?.split("\n")
-                r.entries.push((kind.clone(), std.text.join(without_program_words(told[2..]), "\n")))
-            }
             let expected = next_entry(mut r, kind)?
             assert !expected.contains("does not hold")
             assert_same("$kind signed here", expected, std.text.join(without_program_words(decision_story_lines(mut ours, checks)?), "\n"))
-            if is_live(r) {
-                let theirs = decision_story(std.path.join(dir, "$kind-theirs"))?
-                let asked = real_start(kind)
-                for line in REAL_DECISIONS { asked.push(line.clone()) }
-                let told = reference_text(r, theirs.dir, "decision-story", [given_json(dir, texts_json(asked))?])?
-                assert !told.contains("\nrefused ")
-                let _ = decision_story_lines(mut theirs, ["variable PATH <path>"])?
-                assert_same("$kind signed by TypeScript", expected, std.text.join(without_program_words(decision_story_lines(mut theirs, checks)?), "\n"))
-            }
         }
         close_recording(r)?
     }

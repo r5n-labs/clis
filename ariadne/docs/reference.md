@@ -27,7 +27,7 @@ Parsing is strict: unknown options, repeated options and options placed before t
 
 ### Retired commands
 
-0.8 removed the MCP server, the skills and the setup command (the `mcp`, `skills` and `setup` paths), and merged 27 other paths into fewer commands. Each retired path, with any subcommand, positional or option after it, and `ari help <path>` and `ari <path> --help` for it, exits 2 with `"ari <path>" was removed`, the tag `RetiredCommand` and its hint, or `Run "<replacement>" instead.` when it has none. The longest matching path wins, so a retired subcommand such as `knowledge search` names its own replacement. `ari --help --json` lists every entry under `retired`, with `path`, `replacement` and `hint`. [Migrating from 0.7](#migrating-from-07) has the table of old and new forms.
+0.8 removed the MCP server, the skills and the setup command (the `mcp`, `skills` and `setup` paths), and merged 27 other paths into fewer commands. Each retired path, with any subcommand, positional or option after it, and `ari help <path>` and `ari <path> --help` for it, exits 2 with `"ari <path>" was removed`, the tag `RetiredCommand` and its hint, or `Run "<replacement>" instead.` when it has none. The longest matching path wins, so a retired subcommand such as `knowledge search` names its own replacement. `ari --help --json` lists every entry under `retired`, with `path`, `replacement` and `hint`. [From 0.7 to 0.8](upgrading.md#from-07-to-08) has the table of old and new forms.
 
 The hints of the people-only paths name a person: `resolve` (`A person answers a blocked task with "ari approve <id> --answer <text>".`), `amend` (`A person accepts a changed contract with "ari approve <id> --contract --reason <text>".`), `trust` (`A person reviews and trusts the configured commands with "ari approve --config"; "--revoke" removes the record.`), `hooks uninstall` and `snapshot restore`. `mcp`, `skills` and `setup` name the cleanup of what ari 0.7 left:
 
@@ -401,8 +401,8 @@ Checks the npm registry for a newer ari and, in a terminal, updates it. It works
   "latest": "0.13.0",
   "updateAvailable": true,
   "checkedAt": "2026-12-22T09:00:00.000Z",
-  "method": "bun",
-  "command": "bun add -g @r5n/ariadne@0.13.0",
+  "method": "npm",
+  "command": "npm install -g @r5n/ariadne@0.13.0",
   "reason": null,
   "notify": "on",
   "applied": false,
@@ -879,7 +879,7 @@ The browser writes only through archive and unarchive, the same functions as `ar
 
 ### Sleep
 
-`ari memory --sleep` takes one mode at a time. The pass runs from this command, from the `pre-compact` hook when a done task has a journal, the knowledge is over budget or an entry waits to be archived as an exact duplicate or by decay, and from the `stop` hook with `knowledge.sleepOnStop`, never inside `ari done` or a stage that `ari run` settles, so a pass is a change of its own and never part of a task's commit. [The design](https://github.com/r5n-labs/clis/blob/develop/ariadne/docs/design.md#sleep) explains the rehearsal, the ledger and what is borrowed from the sleep framework.
+`ari memory --sleep` takes one mode at a time. The pass runs from this command, from the `pre-compact` hook when a done task has a journal, the knowledge is over budget or an entry waits to be archived as an exact duplicate or by decay, and from the `stop` hook with `knowledge.sleepOnStop`, never inside `ari done` or a stage that `ari run` settles, so a pass is a change of its own and never part of a task's commit. [The design](design.md#sleep) explains the rehearsal, the ledger and what is borrowed from the sleep framework.
 
 | Option | Effect |
 | --- | --- |
@@ -961,7 +961,7 @@ Only committed entries take part: `--supersedes` needs `--global`, and a local e
 
 ### Snapshots
 
-[The design](https://github.com/r5n-labs/clis/blob/develop/ariadne/docs/design.md#snapshots) explains what a snapshot holds, why a restore writes only designs and how it differs from sleep. All four forms take `--json`.
+[The design](design.md#snapshots) explains what a snapshot holds, why a restore writes only designs and how it differs from sleep. All four forms take `--json`.
 
 | Command | Effect |
 | --- | --- |
@@ -1188,9 +1188,9 @@ Every prompt ends with this block, with the task id in place of `<id>`:
 ```text
 This run is unattended: no person reads this session or answers questions in it.
 - Work only inside the scope of task "<id>". Under .ari/, edit only the task's design, and its contract only when the stage asks for it.
-- If you need a decision, or a contract change that the stage does not ask for, run 'ari task <id> --block "<question>"' and stop.
+- If you need a decision, or a contract change that the stage does not ask for, run 'ari task <id> --block "<question>"', file the answer that you suggest with 'ari propose <id> --answer "<text>"', or the reason for the change with 'ari propose <id> --contract --reason "<text>"', put the one command that it prints into your final message for the person, and stop.
 - When the stage needs a person's approval, finish its work and stop; ari tells the person.
-- Never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.
+- Only people decide: never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.
 - Do not push, merge, rebase or switch branches; ari handles the task's branch.
 - When the stage's work is complete, stop. Ariadne then runs 'ari done' and sends you any failures.
 ```
@@ -1674,7 +1674,7 @@ User-level and managed settings of a CLI apply as before, and so do the user-lev
 
 #### Argus candidates as evidence
 
-With `review.argus` configured, `ari review` and the `review` gate (when `review.agent` runs it) add a section to the prompt, headed "Candidates from a decision model (not verified defects)". It lists what [Argus](https://github.com/r5n-labs/clis/blob/develop/argus/README.md) flagged in the files that the task changed: the file and line, the target, the question, the answer and the confidence, the most confident first. The section is a lead for the reviewer, not a finding. It cannot add a finding, a problem or a verdict, the answer format and every fail-closed rule stay as they are, and a review that argus did not help is exactly the review that you had before. Off unless `review.argus` is set; `--no-argus` leaves it out of one run, and `--argus` insists on it (see below).
+With `review.argus` configured, `ari review` and the `review` gate (when `review.agent` runs it) add a section to the prompt, headed "Candidates from a decision model (not verified defects)". It lists what [Argus](../../argus/README.md) flagged in the files that the task changed: the file and line, the target, the question, the answer and the confidence, the most confident first. The section is a lead for the reviewer, not a finding. It cannot add a finding, a problem or a verdict, the answer format and every fail-closed rule stay as they are, and a review that argus did not help is exactly the review that you had before. Off unless `review.argus` is set; `--no-argus` leaves it out of one run, and `--argus` insists on it (see below).
 
 ```json
 {
@@ -1793,7 +1793,7 @@ Shows the commands that ari would run for this repository and whether you trust 
   "trustedAt": null,
   "commands": [
     { "source": "agents.claude.command", "command": "claude -p {prompt} --permission-mode acceptEdits", "model": "appends --model {model} when a model is named", "environment": "the base set of variables only" },
-    { "source": "regression.setup[0]", "command": "bun install", "environment": null }
+    { "source": "regression.setup[0]", "command": "npm ci --ignore-scripts", "environment": null }
   ],
   "action": "none",
   "environment": false
@@ -1887,7 +1887,7 @@ Called by an agent: reads the agent's JSON payload on stdin, normalises it into 
 | Event | Decision |
 | --- | --- |
 | `before-edit` | Deny a path outside the active task's scope, inside its `lock`, under `.ari/` other than task contracts (`.ari/tasks/*.md`) and designs (`.ari/designs/**`), or in the parts of `.git` that hold hooks, configuration, refs and ari's state. Of the contracts and designs, only those that [`ari scope`](#ari-scope---staged-json) exempts lie outside the scope check, so a nested design note such as `.ari/designs/<id>/notes.md`, `.ari/designs/notes.txt` or an agent instruction file such as `.ari/designs/CLAUDE.md` or `.ari/tasks/claude.md` is denied unless the task's scope lists it, as the scope gate would fail it. Paths resolve against the payload's `cwd` and through links; the project that holds the path decides, and a path outside every ari project is allowed. Before all of this, and wherever the path lies, a path at or under `~/.ari` (from the hook's `HOME`; as written, with its directory resolved and fully resolved through links, so a linked `~/.ari` and a linked file inside it count) is denied with `<path> is ari's own file in your home directory (~/.ari); ari's commands change it, an agent does not`; in a home directory that is itself an ari repository, a contract or a design there is left to the project's rules |
-| `before-shell` | Wherever the command runs, deny `ari install --scope user` without `--dry-run`, `-d` or `--check` and `ari uninstall --scope user` without `--dry-run` or `-d` among its words, as a command or in the code that a shell runs (not in the quoted text of another command), with the reason `'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan`, `ari update` with `--apply` and without `--dry-run` or `-d` among its words, the same way, with the reason `'ari update --apply' replaces the ari that every hook and gate runs, and applies only from a terminal; ask a person to run it, and use 'ari update --dry-run' to see the command`, and a write, a new directory or a removal at or under `~/.ari`, or the removal of a directory that holds it, with the reason of `before-edit` (see [the design](https://github.com/r5n-labs/clis/blob/develop/ariadne/docs/design.md#what-the-shell-hook-is-for) for the spellings it reads). Deny a command that runs in an ari project, or names a path in one, and in which `ari approve` (every mode; [`ari install --presence`](#letting-agents-start-the-approval-dialog---presence) lets exactly the bare form and `--accept <codes>` through), `ari install` or `ari uninstall` with `--presence` (these two in every directory), `ari memory` with `--restore` or `--restore=<id>` among its words, `ari install` with `--signing` or `--signing=<value>` among its words (with the reason `'ari install --signing' chooses whose signatures CI trusts; ask a person to run it, and pass text that contains these words in a file, as in 'git commit -F <file>'`), `ari uninstall`, the people-only commands of older ari versions (`ari trust`, `ari amend`, `ari resolve`, `ari hooks uninstall`, `ari snapshot restore`), `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words, also under the `ariadne` name and after a global option; deny a plain write that `before-edit` would deny; deny when an unresolved write meets a name that resolves to ari's protected files (everything under `.ari/` but contracts and designs) or a locked file, with a reason that tells the agent to read ari's state with `ari task <id> --json` and change files with its editor tool, or to write the command with literal paths; otherwise allow. It is early feedback for common mistakes and does not resolve shell code, so an agent can get past it: `ari done`, `ari verify`, the git hooks and CI decide. [The design](https://github.com/r5n-labs/clis/blob/develop/ariadne/docs/design.md#what-the-shell-hook-is-for) lists the rules and what they do not analyse |
+| `before-shell` | Wherever the command runs, deny `ari install --scope user` without `--dry-run`, `-d` or `--check` and `ari uninstall --scope user` without `--dry-run` or `-d` among its words, as a command or in the code that a shell runs (not in the quoted text of another command), with the reason `'ari install --scope user' and 'ari uninstall --scope user' change files in the person's home directory, and apply only from a terminal; ask a person to run them, and use --dry-run to see the plan`, `ari update` with `--apply` and without `--dry-run` or `-d` among its words, the same way, with the reason `'ari update --apply' replaces the ari that every hook and gate runs, and applies only from a terminal; ask a person to run it, and use 'ari update --dry-run' to see the command`, and a write, a new directory or a removal at or under `~/.ari`, or the removal of a directory that holds it, with the reason of `before-edit` (see [the design](design.md#what-the-shell-hook-is-for) for the spellings it reads). Deny a command that runs in an ari project, or names a path in one, and in which `ari approve` (every mode; [`ari install --presence`](#letting-agents-start-the-approval-dialog---presence) lets exactly the bare form and `--accept <codes>` through), `ari install` or `ari uninstall` with `--presence` (these two in every directory), `ari memory` with `--restore` or `--restore=<id>` among its words, `ari install` with `--signing` or `--signing=<value>` among its words (with the reason `'ari install --signing' chooses whose signatures CI trusts; ask a person to run it, and pass text that contains these words in a file, as in 'git commit -F <file>'`), `ari uninstall`, the people-only commands of older ari versions (`ari trust`, `ari amend`, `ari resolve`, `ari hooks uninstall`, `ari snapshot restore`), `git commit --no-verify` (`-n`) or another `core.hooksPath` appears as words, also under the `ariadne` name and after a global option; deny a plain write that `before-edit` would deny; deny when an unresolved write meets a name that resolves to ari's protected files (everything under `.ari/` but contracts and designs) or a locked file, with a reason that tells the agent to read ari's state with `ari task <id> --json` and change files with its editor tool, or to write the command with literal paths; otherwise allow. It is early feedback for common mistakes and does not resolve shell code, so an agent can get past it: `ari done`, `ari verify`, the git hooks and CI decide. [The design](design.md#what-the-shell-hook-is-for) lists the rules and what they do not analyse |
 | `after-tool` | Append an `edit`, `shell` or `tool` event to the task's journal; never blocks |
 | `stop` | Block while the current tree differs from the tree of the task's last passing evidence, telling the agent to run `ari check` and `ari done`; never block twice in a row for the same tree. A stage that waits for a person on the current tree allows at once, and so does every stop inside an unattended run (`ARI_RUN` set), because the run settles the stage after the turn. A journal that cannot be written only adds a warning to the block. With `knowledge.sleepOnStop`, run the sleep pass once the stop is allowed and a journal, the budget or a stale entry needs it, but never inside an unattended run; a failure only warns |
 | `pre-compact` | Save a [snapshot](#snapshots) of the task this worktree holds, also inside an unattended run, then run the sleep pass when a done task has a journal, the knowledge is over budget or an entry waits to be archived as an exact duplicate or by decay, and never inside an unattended run (`ARI_RUN` set); a failure of either only warns, on a stderr line that names it (`Run 'ari memory --sleep' to see the failure` for the pass) |
@@ -2221,38 +2221,7 @@ Bare `ari` suggests `ari memory --import` after its other rows, unless `GIT_COMM
 `ari install` writes a configuration that works without changes, but three keys in `.ari/config.json` are about your repository and ari cannot derive them:
 
 - `testGlobs` names the test files that the `tests-unchanged` gate protects. Without the key the defaults apply; when you set it, keep the defaults that still fit, and add the test support directories (fixtures, helpers) they miss.
-- `regression.setup` lists the commands that prepare the base-commit worktree for the `regression` gate of the `bugfix` pack, typically an install with lifecycle scripts off, such as `bun install --frozen-lockfile --ignore-scripts`. That worktree shares hooks and git configuration with the repository, so never copy environment or ignored files into it.
+- `regression.setup` lists the commands that prepare the base-commit worktree for the `regression` gate of the `bugfix` pack, typically an install with lifecycle scripts off, such as `npm ci --ignore-scripts`. That worktree shares hooks and git configuration with the repository, so never copy environment or ignored files into it.
 - `checkTimeoutSeconds` stops a check that runs longer; set it above your slowest test run. Reviews have a limit of their own, `review.timeoutSeconds`; without it a review agent takes its own `agents.<name>.timeoutSeconds`, else the larger of 1800 and `checkTimeoutSeconds` ([the review's time limit](#the-reviews-time-limit)). `review.timeoutSeconds` is outside the gates hash and the trust record, so a person can raise it for a slow reviewer while tasks are started. An older ari rejects a configuration that holds `review.timeoutSeconds`, so upgrade every copy of ari that reads the repository, CI included, before you add it.
 
 Rehearse the commands in a throwaway clone first (`git clone --local . <dir>`, then `git -C <dir> remote remove origin`): a regression test must fail before the fix and pass after it. Choose the default pack with `ari install --pack <name>`, record the rules that every change must follow with `ari note --global --kind constraint "<text>"`, then run [`ari approve --config`](#trust), which shows every command in `.ari/` before it records them. Tasks that are active or blocked froze their gates, so a person accepts a change to the configuration with `ari approve <id> --contract --reason <text>`.
-
-## Migrating from 0.7
-
-0.8 retires the commands below; each old path exits 2 with `RetiredCommand` and names its replacement (see [Retired commands](#retired-commands)). The JSON documents are the old ones, apart from `ari next --json`'s `commands`, the `--config --revoke` document and the install report's `next`, `resume`, `agents` and `gitHooks`.
-
-| 0.7 | 0.8 |
-| --- | --- |
-| `ari list [--status <list>]`, `ari show <id>` | `ari task [--status <list>]`, `ari task <id>` |
-| `ari new <title> [--pack] [--scope]` | `ari task --new <title> [--pack] [--scope]` |
-| `ari ready <id>`, `ari start <id>` | `ari task <id> --ready`, `ari task <id> --start` (which readies a draft first) |
-| `ari block <id> --reason <question>` | `ari task <id> --block <question>` |
-| `ari resolve <id> --answer <text>` | `ari approve <id> --answer <text>` |
-| `ari amend <id> --reason <text> [--onto <ref>]` | `ari approve <id> --contract --reason <text> [--onto <ref>]` |
-| `ari trust [--yes \| --revoke]` | `ari approve --config [--yes \| --revoke]` |
-| `ari knowledge list`, `show <id>`, `search <words>` | `ari memory`, `ari memory <id>`, `ari memory --search <words>` |
-| `ari knowledge archive <id>`, `restore <id>` | `ari memory <id> --archive`, `ari memory <id> --unarchive` |
-| `ari snapshot`, `snapshot list`, `snapshot show <id>` | `ari memory --snapshot`, `ari memory --snapshots`, `ari memory --snapshots <id>` |
-| `ari snapshot restore <id>` | `ari memory --restore <id>` (people only) |
-| `ari sleep [...]` | `ari memory --sleep [...]`, with the same options |
-| `ari replay [--since <ref>]` | `ari verify --replay [--since <ref>]` |
-| `ari init [--pack] [--agents <list>] [--git-hooks]` | `ari install [--pack] [--agent <list> --hooks] [--git-hooks]` |
-| `ari install --init ...` | `ari install ...`; it sets ari up whenever `.ari/` or the block is missing |
-| `ari hooks install\|uninstall --agent <name>` | `ari install\|uninstall --agent <name> --hooks` (git: `--git-hooks`) |
-| `ari hooks list`, `ari agents detect` | `ari install --dry-run --json`, whose `agents` and `gitHooks` fields list them |
-
-1. Upgrade with `bun add -g @r5n/ariadne`. Every command keeps working on 0.7 state; `ari doctor`, `ari install` and bare `ari` name leftover MCP entries and skills.
-2. In each repository, run `ari install` to refresh the `AGENTS.md` block. Where ari's Claude Code hooks are installed, run `ari install --agent claude --hooks` as well: it keeps the hook entries as they are and adds `"autoMemoryEnabled": false` to `.claude/settings.json`. Bare `ari` suggests it while the key is missing. Run both between stages, because these files are part of an approval's tree hash.
-3. Run `ari uninstall --mcp --skills --yes` in each repository and `ari uninstall --mcp --skills --scope user --yes` once. A Claude Code server added by hand, as 0.7 told Claude Code users to do, goes with `claude mcp remove --scope user ari` (or `--scope local` in the project where it was added); `ari doctor` and `ari install` name it, and ari never edits Claude Code's state file.
-4. Scripts and agents that used the MCP tools use the commands in [the table above](#integrations) with `--json`. CI lines that pass `ari install --init` drop `--init`. People who used `ari setup` follow [Tuning ari to a repository](#tuning-ari-to-a-repository).
-5. Installed agent hooks and git hooks keep working without reinstalling, because `ari hook` and `ari scope` keep their names. Project packs whose instructions name old commands keep their text; update them by hand.
-6. Claude Code's existing `MEMORY.md` under `~/.claude/projects/<project>/memory/` stays on disk but no longer loads. Run `ari memory --import` and follow [Importing Claude Code's auto memory](#importing-claude-codes-auto-memory) to keep what matters, with private facts in local knowledge.

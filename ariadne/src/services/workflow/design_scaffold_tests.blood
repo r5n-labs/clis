@@ -45,8 +45,8 @@ test "design: the templates of a new task are written as in TypeScript and repla
         let asked: Vec<std.json.Value> = []
         let lines: Vec<str> = []
         for one in cases {
-            for side in ["typescript", "blood"] { build_fixture(std.path.join(dir, "$side/${one.name}"), one.script)? }
-            asked.push(members_json([("directory", clikit.str_json("typescript/${one.name}")), ("id", clikit.str_json("a-task")), ("pack", clikit.str_json(scaffold_pack(one))), ("title", clikit.str_json(one.title))]))
+            build_fixture(std.path.join(dir, "blood/${one.name}"), one.script)?
+            asked.push(members_json([("directory", clikit.str_json("blood/${one.name}")), ("id", clikit.str_json("a-task")), ("pack", clikit.str_json(scaffold_pack(one))), ("title", clikit.str_json(one.title))]))
             let shown = try {
                 let out: Vec<std.json.Value> = []
                 for own in scaffold_designs(std.path.join(dir, "blood/${one.name}"), parse_pack(scaffold_pack(one), "pack")?, "a-task", one.title)? { out.push(js_object([("created", .Bool(own.created)), ("path", clikit.str_json(own.path))])) }

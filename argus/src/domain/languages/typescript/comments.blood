@@ -19,8 +19,7 @@ priv fn ts_decorators(t: SyntaxTree, n: SyntaxNode) -> Vec<SyntaxNode> {
     out
 }
 
-/// The comments that lead to `n`, one text, without one that trails the code before it,
-/// `leadingComments` in comments.ts.
+/// The comments that lead to `n`, one text, without one that trails the code before it.
 priv fn ts_leading_comments(t: SyntaxTree, n: SyntaxNode) -> str {
     let run: Vec<SyntaxNode> = []
     let at = node_previous_named_sibling(t, n)
@@ -42,8 +41,8 @@ priv fn ts_leading_comments(t: SyntaxTree, n: SyntaxNode) -> str {
     std.text.join(texts, "\n")
 }
 
-/// The comments on the line on which `n` ends that belong to it, `trailingComments` in comments.ts.
-/// A block comment before more code of that line belongs to the code.
+/// The comments on the line on which `n` ends that belong to it. A block comment before more code
+/// of that line belongs to the code.
 priv fn ts_trailing_comments(t: SyntaxTree, n: SyntaxNode) -> Vec<SyntaxNode> {
     let out: Vec<SyntaxNode> = []
     let row = node_end_row(t, n)

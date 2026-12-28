@@ -68,7 +68,7 @@ test "push: matches the TypeScript canonical URL for every case" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-url")?
         defer std.r#test.TempDir.close_quiet(move t)
-        provide { Child.Fixed(bun_env(t.path())) } {
+        provide { Child.Fixed(home_env(t.path())) } {
             let r = recording("remote-urls")?
             let raws: Vec<str> = []
             for c in canonical_url_cases() {
@@ -77,7 +77,7 @@ test "push: matches the TypeScript canonical URL for every case" {
             for raw in credential_url_cases() {
                 raws.push(raw.clone())
             }
-            let expected = answer(mut r, "canonical URLs against $URL_ROOT", t.path(), "canonical-urls", [std.json.encode(jstrs(raws)), URL_ROOT])?.split("\n")
+            let expected = next_entry(mut r, "canonical URLs against $URL_ROOT")?.split("\n")
             assert expected.len() == raws.len()
             for i in 0..raws.len() {
                 let got = "${raws[i]} -> ${canonical_outcome(raws[i])}"

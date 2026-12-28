@@ -20,7 +20,7 @@ priv struct Located {
     words: Vec<str>
 }
 
-/// `helpRequest`: the words behind `ari help` that name a command, or none, and whether to list internal commands.
+/// The words behind `ari help` that name a command, or none, and whether to list internal commands.
 priv struct HelpRequest {
     all: bool
     words: Vec<str> = []
@@ -71,7 +71,7 @@ priv fn finished(ran: Result<u8, clikit.Fault>, json: bool) -> u8 needs { std.sy
     }
 }
 
-/// `route` of cli-core: what `args` ask of a program with `commands`.
+/// What `args` ask of a program with `commands`.
 priv fn read_request(args: [str], commands: [clikit.CommandDoc]) -> Request fails { clikit.Fault } {
     let opening = open_words(args)?
     let json = is_switched_on(opening.given, "json")
@@ -102,7 +102,7 @@ priv fn read_request(args: [str], commands: [clikit.CommandDoc]) -> Request fail
     if commands_below(commands, asked.command.name).is_empty() { .Run(asked.command.name.clone(), call) } else { .Say { text: command_page(commands, asked.command, false, json), json } }
 }
 
-/// `rejectRetired`: refuses `words` that start with the path of a removed command, and names what replaces it.
+/// Refuses `words` that start with the path of a removed command, and names what replaces it.
 priv fn refuse_removed(words: [str]) fails { clikit.Fault } {
     let info = ari_info()
     if clikit.retired_match(info, words) is .Some(entry) { fail clikit.retired_fault(info, entry) }
@@ -114,7 +114,7 @@ priv fn command_named(commands: [clikit.CommandDoc], name: str) -> clikit.Comman
     fail unknown_command(name, EVERY_COMMAND, PROGRAM)
 }
 
-/// `unknownCommand`: `word` is none of `known`, which stand behind `above`.
+/// `word` is none of `known`, which stand behind `above`.
 priv fn unknown_command(word: str, known: [str], above: str) -> clikit.Fault {
     let close: Vec<str> = if word == HELP_WORD { [] } else { close_matches(word, known) }
     clikit.usage_error("Unknown command: $word", "${did_you_mean(close)}Run \"$above --help\" for usage.")
@@ -149,7 +149,7 @@ priv fn without_switch(word: str) -> str {
     word.clone()
 }
 
-/// `leadingWords`: the words that may name a command, up to the first option that belongs to one.
+/// The words that may name a command, up to the first option that belongs to one.
 priv fn leading_words(words: [str]) -> Vec<str> {
     let out: Vec<str> = []
     for word in words {
@@ -160,7 +160,7 @@ priv fn leading_words(words: [str]) -> Vec<str> {
     out
 }
 
-/// `helpRequest`: what the words behind `ari help` ask for.
+/// What the words behind `ari help` ask for.
 priv fn help_request(words: [str]) -> HelpRequest fails { clikit.Fault } {
     let options = shared_options()
     options.push(clikit.OptionDoc { flag: "--all", description: "Include internal commands" })
@@ -173,8 +173,8 @@ priv fn help_request(words: [str]) -> HelpRequest fails { clikit.Fault } {
     out
 }
 
-/// `parseGlobalArgs`: splits `args` at the command, which is their first operand. What only the command can
-/// know is left to `command_call`.
+/// Splits `args` at the command, which is their first operand. What only the command can know is left to
+/// `command_call`.
 priv fn open_words(args: [str]) -> Opening fails { clikit.Fault } {
     let globals = ari_info().globals
     let shared = shared_options()

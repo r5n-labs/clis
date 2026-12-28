@@ -13,7 +13,7 @@ priv struct TaskView {
     active: bool
 }
 
-/// `listTasks`: the tasks that `filter` keeps. The ones that cannot be read are always listed.
+/// The tasks that `filter` keeps. The ones that cannot be read are always listed.
 priv fn tasks_matching(root: str, filter: TaskFilter) -> TaskListing needs { Programs } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let listing = list_tasks(root, workspace.config)?
@@ -26,7 +26,6 @@ priv fn tasks_matching(root: str, filter: TaskFilter) -> TaskListing needs { Pro
     TaskListing { tasks: kept, invalid: listing.invalid }
 }
 
-/// `showTask`.
 priv fn show_task(root: str, id: str) -> TaskView needs { Programs } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let task = read_task(root, id, workspace.config)?.task

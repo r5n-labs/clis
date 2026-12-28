@@ -13,9 +13,9 @@ priv struct StageInput {
 
 priv const COMMAND_GATE_ACTION: str = "run a command gate of a project pack"
 
-/// `evaluateStage`: the gates of the present stage of the task in their order. A gate that could not run is
-/// a gate that did not pass, and an interrupted wait is no answer of a gate. What a person or a reviewer
-/// judged has to be the state after the last gate too. `ledger` hears which reviews start.
+/// The gates of the present stage of the task in their order. A gate that could not run is a gate that did
+/// not pass, and an interrupted wait is no answer of a gate. What a person or a reviewer judged has to be
+/// the state after the last gate too. `ledger` hears which reviews start.
 priv fn evaluate_stage(input: StageInput, mut ledger: Option<Ledger>) -> Vec<GateResult> needs { Workflow } fails { clikit.Fault } {
     let stage = current_stage(input.task, input.pack)?
     let out: Vec<GateResult> = []
@@ -75,7 +75,7 @@ priv fn is_review_kind(kind: GateKind) -> bool {
     kind is .Approval || kind is .Review
 }
 
-/// `scopedTestHashes`: the test files inside the scope of `contract` with their hashes.
+/// The test files inside the scope of `contract` with their hashes.
 priv fn scoped_test_hashes(root: str, config: AriConfig, contract: Contract) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
     let scope = globs_of(contract.scope)
     let hashes = file_hashes(root, config.test_globs)?
@@ -87,8 +87,8 @@ priv fn scoped_test_hashes(root: str, config: AriConfig, contract: Contract) -> 
     out
 }
 
-/// `reviewedState`: what a person or a reviewer judges: the tree without the records and the knowledge, and
-/// the files that the artifact gates of `stage` name.
+/// What a person or a reviewer judges: the tree without the records and the knowledge, and the files that
+/// the artifact gates of `stage` name.
 priv fn reviewed_state(root: str, stage: Stage, id: str) -> ReviewedState needs { Programs, std.sys.Random } fails { clikit.Fault } {
     let artifacts: Map<str, str> = Map.new()
     for gate in stage.gates {
@@ -100,7 +100,7 @@ priv fn reviewed_state(root: str, stage: Stage, id: str) -> ReviewedState needs 
     ReviewedState { artifact_hashes: artifacts, tree_hash: .Some(tree_hash(root, OUTSIDE_APPROVAL)?) }
 }
 
-/// `hashDifferences`: `added`, `deleted` or `changed` with each path whose hash is another one in `actual`.
+/// `added`, `deleted` or `changed` with each path whose hash is another one in `actual`.
 priv fn hash_differences(expected: Map<str, str>, actual: Map<str, str>) -> Vec<str> {
     let paths: Vec<str> = expected.keys_view().to_vec()
     for path in actual.keys_view() { paths.push(path.clone()) }

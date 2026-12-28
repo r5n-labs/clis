@@ -101,29 +101,18 @@ priv fn mark(answer: bool) -> str {
     if answer { "1" } else { "0" }
 }
 
-/// Writes `v` to the file `name` in `dir`, for a query of `scripts/reference.ts` whose input is too long
-/// for an argument, and gives its path.
-priv fn query_file(dir: str, name: str, v: std.json.Value) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
-    let path = "$dir/$name.json"
-    put(path, std.json.encode(v))?
-    path
-}
-
 /// What `Bun.Glob` says to each of `patterns` with each of `paths`, one line for a pattern, and to `pairs`
-/// in a last line, as the query `glob-matches` gives it.
-priv fn asked_globs(mut r: Recording, title: str, dir: str, patterns: [str], paths: [str], pairs: [(str, str)]) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault, std.sys.IoError } {
-    let thrown_pairs: Vec<std.json.Value> = []
-    for pair in pairs { thrown_pairs.push(jstrs([pair.0.clone(), pair.1.clone()])) }
-    let asked = query_file(dir, "globs", from_members([("patterns", jstrs(patterns)), ("paths", jstrs(paths)), ("pairs", jlist(move thrown_pairs))]))?
-    let theirs: Vec<str> = answer(mut r, title, dir, "glob-matches", [asked])?.split("\n")
+/// in a last line.
+priv fn asked_globs(mut r: Recording, title: str, patterns: [str], pairs: [(str, str)]) -> Vec<str> fails { clikit.Fault } {
+    let theirs: Vec<str> = next_entry(mut r, title)?.split("\n")
     assert theirs.len() == patterns.len() + 1 && theirs[patterns.len()].len() == pairs.len()
     theirs
 }
 
 /// Compares what this build and `Bun.Glob` say to a table of patterns and paths, and to thrown pairs.
-priv fn assert_globs(mut r: Recording, title: str, dir: str, samples: (Vec<str>, Vec<str>), pairs: [(str, str)]) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault, std.sys.IoError } {
+priv fn assert_globs(mut r: Recording, title: str, samples: (Vec<str>, Vec<str>), pairs: [(str, str)]) needs { std.sys.Stdio } fails { clikit.Fault } {
     let (patterns, paths) = samples
-    let theirs = asked_globs(mut r, title, dir, patterns, paths, pairs)?
+    let theirs = asked_globs(mut r, title, patterns, pairs)?
     let wrong: Vec<str> = []
     for i in 0..patterns.len() {
         let g = glob_of(patterns[i])
@@ -146,9 +135,9 @@ test "glob: a pattern matches the paths that Bun.Glob matches" {
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
             let r = recording("glob-matches")?
-            assert_globs(mut r, "patterns", t.path(), glob_samples(), glob_pairs(2463534242))?
-            assert_globs(mut r, "extended groups", t.path(), group_samples(), group_pairs(88172645, false))?
-            assert_globs(mut r, "several stars", t.path(), star_samples(), star_pairs(521288629))?
+            assert_globs(mut r, "patterns", glob_samples(), glob_pairs(2463534242))?
+            assert_globs(mut r, "extended groups", group_samples(), group_pairs(88172645, false))?
+            assert_globs(mut r, "several stars", star_samples(), star_pairs(521288629))?
             close_recording(r)?
         }
     }
@@ -205,7 +194,7 @@ test "glob: ignore and the build outputs read each pattern as TypeScript does" {
                     for text in texts { line.push(mark(if ignores { is_ignored_package(text, [pattern.clone()]) } else { is_build_output(outputs, text) })) }
                     lines.push(line)
                 }
-                let theirs = answer(mut r, query, t.path(), query, [std.json.encode(jstrs(patterns)), std.json.encode(jstrs(texts))])?
+                let theirs = next_entry(mut r, query)?
                 assert_lines(patterns, lines, theirs)
             }
             close_recording(r)?

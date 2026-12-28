@@ -21,7 +21,7 @@ priv fn names_path(exclude: [Glob], path: str) -> bool {
     any_glob_matches(exclude, path) || any_glob_matches(exclude, "$path/")
 }
 
-/// Whether `exclude` names `path` or a directory above it, `isExcluded` in project-files.ts.
+/// Whether `exclude` names `path` or a directory above it.
 priv fn is_excluded(exclude: [Glob], path: str) -> bool {
     let whole: str = if path.ends_with("/") { path[..path.len() - 1].clone() } else { path.clone() }
     for i in 0..whole.len() {
@@ -30,8 +30,8 @@ priv fn is_excluded(exclude: [Glob], path: str) -> bool {
     names_path(exclude, whole)
 }
 
-/// Whether the project needs `path`, `ProjectAssembler.accepts`. `needed` says whether a language
-/// asks for the file whatever the configuration includes, as the Godot integration does for `project.godot`.
+/// Whether the project needs `path`. `needed` says whether a language asks for the file whatever the
+/// configuration includes, as the Godot integration does for `project.godot`.
 priv fn is_accepted(s: Selection, path: str, needed: bool) -> bool {
     (needed || any_glob_matches(s.wanted, path)) && !is_excluded(s.exclude, path)
 }

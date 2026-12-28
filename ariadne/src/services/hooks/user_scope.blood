@@ -27,17 +27,17 @@ priv const GEMINI_FOLDERS_VARIABLE: str = "GEMINI_CLI_TRUSTED_FOLDERS_PATH"
 priv const GEMINI_TRUST_VARIABLE: str = "GEMINI_CLI_TRUST_WORKSPACE"
 priv const GEMINI_RESTRICTED_VARIABLE: str = "GEMINI_RESTRICTED_MODE"
 
-/// `userScope`: whether this is the hook of the user and not that of a project.
+/// Whether this is the hook of the user and not that of a project.
 priv fn is_user_scope() -> bool needs { std.sys.Env } {
     std.sys.Env.var(SCOPE_VARIABLE) == .Some("user")
 }
 
-/// `userHost`: the agent that gave `payload` to the hook for `agent`. Cursor runs the hooks of Claude Code too.
+/// The agent that gave `payload` to the hook for `agent`. Cursor runs the hooks of Claude Code too.
 priv fn user_host(agent: HookAgent, payload: std.json.Value) -> HookAgent {
     if has_member(payload, CURSOR_FIELDS) { .Cursor } else { agent }
 }
 
-/// `userAnswer`: what the hook of the user does in the directory `cwd` of a session of `host`.
+/// What the hook of the user does in the directory `cwd` of a session of `host`.
 priv fn user_answer(host: HookAgent, cwd: str) -> UserAnswer needs { UserPlaces } fails { clikit.Fault } {
     let directory = canonical_path(cwd)
     let .Some(root) = repository_root_of(directory) else { return .Answer }
@@ -55,8 +55,8 @@ priv fn user_answer(host: HookAgent, cwd: str) -> UserAnswer needs { UserPlaces 
     }
 }
 
-/// `markSeen`: notes that `host` ran the hook of the user below a project of ari, once an hour. That this fails
-/// is no problem.
+/// Notes that `host` ran the hook of the user below a project of ari, once an hour. That this fails is no
+/// problem.
 priv fn mark_seen(host: HookAgent, cwd: str) needs { Store, clikit.Sys } fails { clikit.Fault } {
     let marked = try note_seen(host, cwd)
     if marked is .Err(f) && is_interruption(f) { fail f.clone() }
@@ -79,9 +79,9 @@ priv fn note_seen(host: HookAgent, cwd: str) needs { Store, clikit.Sys } fails {
     write_through_links(path, noted_times_text(times), .None)?
 }
 
-/// `codexLoads`: whether Codex trusts the project, whose hooks it then runs. The first of `directories` that its
-/// settings name decides: the real path of the session, the path as given, and the repository. ari cannot tell when it
-/// cannot read the settings.
+/// Whether Codex trusts the project, whose hooks it then runs. The first of `directories` that its settings name
+/// decides: the real path of the session, the path as given, and the repository. ari cannot tell when it cannot read
+/// the settings.
 priv fn codex_loads(directories: [str]) -> HooksLoad needs { UserPlaces } fails { clikit.Fault } {
     let path = join_path(codex_home()?, CODEX_CONFIG)
     if !exists_at(path) { return .No }
@@ -108,8 +108,7 @@ priv fn holds_large_integer(v: toml.Value) -> bool {
     }
 }
 
-/// `geminiLoads`: whether Gemini CLI trusts `directory`, whose hooks it then runs. The rule for the longest path
-/// decides.
+/// Whether Gemini CLI trusts `directory`, whose hooks it then runs. The rule for the longest path decides.
 priv fn gemini_loads(directory: str) -> HooksLoad needs { UserPlaces } fails { clikit.Fault } {
     let trust: str = std.sys.Env.var(GEMINI_TRUST_VARIABLE) ?? ""
     if trust == "false" || std.sys.Env.var(GEMINI_RESTRICTED_VARIABLE) == .Some("true") { return .No }
@@ -141,7 +140,7 @@ priv fn turns_trust_off(settings: std.json.Value) -> bool {
     member_of(trust, "enabled") is .Some(.Bool(false))
 }
 
-/// `folderRules`: the folders in `rules`. A folder that lies elsewhere than its path says stands where it lies.
+/// The folders in `rules`. A folder that lies elsewhere than its path says stands where it lies.
 priv fn folder_rules(rules: std.json.Value) -> Vec<FolderRule> needs { std.sys.Fs, clikit.Sys } fails { clikit.Fault } {
     let out: Vec<FolderRule> = []
     let .Object { keys, values } = rules else { return out }

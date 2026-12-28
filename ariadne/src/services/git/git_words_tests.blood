@@ -35,8 +35,8 @@ test "git: a failure gives the words of git, and a program of the project never 
         }
         let scenarios = [GitScenario { name: "project", script: ":", questions: compact_json(js_list(questions)) }]
         provide { std.sys.Env.Fixed(fixture_env(dir, [("PATH", ":.:tools:$dir/bin:${std.sys.Env.var("PATH") ?? ""}")])?) } {
-            let expected = answer(mut r, "words", dir, "git-answers", [given_json(dir, asked_git(scenarios, false)?)?])?
-            assert_same_git(dir, "words", expected, git_answer_lines(dir, scenarios, false)?)
+            let expected = answer(mut r, "words", dir, "git-answers", [given_json(dir, asked_git(scenarios)?)?])?
+            assert_same_git(dir, "words", expected, git_answer_lines(dir, scenarios)?)
         }
         close_recording(r)?
     }

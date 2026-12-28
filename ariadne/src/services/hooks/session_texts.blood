@@ -47,8 +47,7 @@ priv struct SessionParts {
     imports: Vec<str> = []
 }
 
-/// `sessionRules`: the rules for a session with the hooks of a project or, for `.User`, with those of the user
-/// alone.
+/// The rules for a session with the hooks of a project or, for `.User`, with those of the user alone.
 priv fn session_rules(scope: InstallScope) -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
     let attended = !inside_run()
     let rules: Vec<str> = if attended { SESSION_RULES.to_vec() } else { UNATTENDED_SESSION_RULES.to_vec() }
@@ -60,7 +59,7 @@ priv fn session_rules(scope: InstallScope) -> Vec<str> needs { UserPlaces } fail
     out
 }
 
-/// `withFixedParts`: `parts` with the rules and the lines about the memory.
+/// `parts` with the rules and the lines about the memory.
 priv fn with_fixed_parts(parts: SessionParts, scope: InstallScope) -> str needs { UserPlaces } fails { clikit.Fault } {
     let lines: Vec<str> = []
     if parts.action is .Some(action) { lines.push(action.clone()) }
@@ -72,20 +71,20 @@ priv fn with_fixed_parts(parts: SessionParts, scope: InstallScope) -> str needs 
     if parts.first is .Some(first) && !is_js_blank(first) { "$first$BLOCK_SEPARATOR$fixed" } else { fixed }
 }
 
-/// `fixedText`: `line` and the rules, for a session of the hook of the user that must not see more.
+/// `line` and the rules, for a session of the hook of the user that must not see more.
 priv fn fixed_session_text(line: str) -> str needs { UserPlaces } fails { clikit.Fault } {
     let lines: Vec<str> = [line.clone()]
     lines.append_move(session_rules(.User)?)
     std.text.join(lines, "\n")
 }
 
-/// `faultText`: what an agent reads when ari cannot read the project because of `fault`.
+/// What an agent reads when ari cannot read the project because of `fault`.
 priv fn session_fault_text(fault: str, scope: InstallScope) -> str needs { UserPlaces } fails { clikit.Fault } {
     if scope is .User { return fixed_session_text(USER_FAULT_LINE)? }
     with_fixed_parts(SessionParts { action: .Some("ari cannot read this repository's Ariadne state: $fault. Run 'ari doctor'.") }, scope)?
 }
 
-/// `missingStateText`: what an agent reads when the hooks of ari are there but the project is not.
+/// What an agent reads when the hooks of ari are there but the project is not.
 priv fn missing_state_text(scope: InstallScope) -> str needs { UserPlaces } fails { clikit.Fault } {
     if scope is .User { return fixed_session_text(USER_FAULT_LINE)? }
     with_fixed_parts(SessionParts { action: .Some(MISSING_STATE.clone()) }, scope)?

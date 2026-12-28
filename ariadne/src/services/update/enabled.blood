@@ -15,13 +15,13 @@ priv const CI_VARIABLE: str = "CI"
 priv const CI_OFF: [str; 3] = ["", "0", "false"]
 priv const MAX_STATE_BYTES: u64 = 65_536
 
-/// `networkOff`: why ari must not ask the registry at all, or `.None` when it may.
+/// Why ari must not ask the registry at all, or `.None` when it may.
 priv fn network_off() -> Option<str> needs { std.sys.Env } {
     let given: str = std.sys.Env.var(UPDATE_CHECK_VARIABLE) ?? ""
     if given == UPDATE_CHECK_OFF { .Some("$UPDATE_CHECK_VARIABLE=0 turns the update check off") } else { .None }
 }
 
-/// `checkOff`: why ari does not look for updates by itself, or `.None` when it does.
+/// Why ari does not look for updates by itself, or `.None` when it does.
 priv fn check_off() -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     if network_off() is .Some(reason) { return .Some(reason) }
     if is_set(NOTIFIER_VARIABLE) { return .Some("$NOTIFIER_VARIABLE is set") }
@@ -31,7 +31,7 @@ priv fn check_off() -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     if notify_setting()? == .Off { .Some("'ari update --notify off' turned the notices off") } else { .None }
 }
 
-/// `notifySetting`: whether the user wants notices. They stay on unless the state file says `off`.
+/// Whether the user wants notices. They stay on unless the state file says `off`.
 priv fn notify_setting() -> NotifySetting needs { UserPlaces } fails { clikit.Fault } {
     let .Some(state) = small_json(join_path(user_state()?, CLI_STATE_FILE), MAX_STATE_BYTES) else { return .On }
     if field(state, NOTIFY_KEY) is .Some(value) && value is .Str(text) && text == "off" { .Off } else { .On }

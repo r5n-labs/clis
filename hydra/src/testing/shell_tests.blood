@@ -1,6 +1,6 @@
 namespace hydra
 
-/// A course of command lines in one site, as `cli-course` of `scripts/reference-cli.ts` takes it.
+/// A course of command lines in one site.
 priv struct ShellCourse {
     name: str
     steps: Vec<SiteStep>
@@ -76,11 +76,6 @@ priv fn hydra_lines(lines: [str]) -> Vec<SiteStep> {
         out.push(hydra_line(line))
     }
     out
-}
-
-priv fn course_json(c: ShellCourse) -> str {
-    let doc = from_members([("exact", jbool(c.exact)), ("watch", jbool(c.watch)), ("unordered", jbool(c.unordered)), ("steps", parse_json(steps_json(c.steps)) ?? jempty())])
-    std.json.encode(if c.platform.is_empty() { doc } else { with_key(doc, "platform", jstr(c.platform)) })
 }
 
 /// An API root that no server listens at; the stand-ins for gh and curl answer in its place.
@@ -296,45 +291,30 @@ priv fn is_time_text(text: str) -> bool {
     true
 }
 
-/// Runs the course `c` in one site with TypeScript and in an equal one with Blood, and asserts that
-/// both say and do the same. What differs is left in `.build/differing`, to be compared whole. On
-/// another platform than that of the course only the recording is read.
+/// Runs the course `c` in a site of its own and asserts that Blood says and does what TypeScript did.
+/// What differs is left in `.build/differing`, to be compared whole. On another platform than that of
+/// the course only the recording is read.
 priv fn assert_course(c: ShellCourse) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Stdio, clikit.Sys, Groups } fails { clikit.Fault, std.sys.IoError } {
     let r = recording(c.name)?
     let is_elsewhere = !c.platform.is_empty() && (c.platform == "darwin") != (host_os()? == "osx")
-    let texts: Vec<str> = []
-    for blood in [false, true] {
-        if blood && is_elsewhere { continue }
-        let t = std.r#test.TempDir.with_prefix("hydra-shell")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let root = std.sys.Fs.resolve(t.path())?
-        build_shell_site(root, c)?
-        provide { Child.Fixed(shell_vars(root)?) } {
-            let ran: Result<str, clikit.Fault> = if blood {
-                let mine: Option<str> = try run_shell_course(root, c)
-                match mine {
-                    .Some(text) => .Ok(text.clone()),
-                    .None => .Err(clikit.fault("Error", "The course ${c.name} could not be run", "")),
-                }
-            } else {
-                try answer(mut r, c.name, root, "cli-course", [course_json(c)])
-            }
-            for id in names_in(std.path.join(root, "runners")) ?? [] {
-                end_group(read_pid(std.path.join(root, "runners/$id")) ?? 0, root)?
-            }
-            if ran is .Err(f) { std.sys.Stdio.eprintln("${f.message}: ${f.hint}") }
-            texts.push(ran?)
-        }
-    }
-    if is_elsewhere {
-        close_recording(r)?
-        return
-    }
-    if texts[0] != texts[1] {
-        let differing = std.path.join(package_root()?, ".build/differing")
-        put(std.path.join(differing, "${c.name}.typescript.txt"), texts[0])?
-        put(std.path.join(differing, "${c.name}.blood.txt"), texts[1])?
-    }
-    assert_same(c.name, texts[0], texts[1])
+    let expected = answer(mut r, c.name)?
     close_recording(r)?
+    if is_elsewhere { return }
+    let t = std.r#test.TempDir.with_prefix("hydra-shell")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let root = std.sys.Fs.resolve(t.path())?
+    build_shell_site(root, c)?
+    let mine: str = provide { Child.Fixed(shell_vars(root)?) } {
+        let ran: Option<str> = try run_shell_course(root, c)
+        for id in names_in(std.path.join(root, "runners")) ?? [] {
+            end_group(read_pid(std.path.join(root, "runners/$id")) ?? 0, root)?
+        }
+        ran ?? "the course ${c.name} could not be run"
+    }
+    if mine != expected {
+        let differing = std.path.join(package_root()?, ".build/differing")
+        put(std.path.join(differing, "${c.name}.typescript.txt"), expected)?
+        put(std.path.join(differing, "${c.name}.blood.txt"), mine)?
+    }
+    assert_same(c.name, expected, mine)
 }

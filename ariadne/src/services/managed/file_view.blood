@@ -20,22 +20,18 @@ priv struct FileView {
     texts: Map<str, Option<str>> = Map.new()
 }
 
-/// `diskView`.
 priv fn disk_view() -> FileView {
     FileView { kind: .Disk }
 }
 
-/// `linkSafeView`.
 priv fn link_safe_view() -> FileView {
     FileView { kind: .LinkSafe }
 }
 
-/// `overlayView`.
 priv fn overlay_view() -> FileView {
     FileView { kind: .Overlay }
 }
 
-/// `canonicalOverlayView`.
 priv fn canonical_overlay_view() -> FileView {
     FileView { kind: .CanonicalOverlay }
 }

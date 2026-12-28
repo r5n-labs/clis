@@ -12,8 +12,7 @@ priv fn run_report_show(call: Call) -> clikit.Outcome needs { std.sys.Fs, clikit
     clikit.Outcome { doc, text }
 }
 
-/// The id of the candidate that the person picks, `ReviewPrompts.candidate` in
-/// commands/report/ReviewPrompts.ts.
+/// The id of the candidate that the person picks.
 priv fn ask_candidate(c: ReviewCatalogue) -> str needs { clikit.Console } fails { clikit.Fault } {
     let candidates = catalogue_candidates(c, .None)
     if candidates.is_empty() { fail fault("No review candidates in this snapshot", "Run 'argus report create' to refresh it") }

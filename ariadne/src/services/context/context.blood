@@ -15,8 +15,8 @@ priv struct ContextOptions {
     command_output: bool = true
 }
 
-/// `buildContext`: what an agent reads before it works on a task. It names every entry that counts as used
-/// once the task is done, so the journal gets those that are committed, never a local one.
+/// What an agent reads before it works on a task. It names every entry that counts as used once the task
+/// is done, so the journal gets those that are committed, never a local one.
 priv fn build_context(root: str, options: ContextOptions) -> ContextPack needs { Programs, FileMode } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let state = state_directory(root)?

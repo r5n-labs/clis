@@ -85,12 +85,12 @@ priv struct Lease {
     interrupted_runs: u64 = 0
 }
 
-/// `parseLease`: the lease `v` out of the file `file`.
+/// The lease `v` out of the file `file`.
 priv fn parse_lease(v: std.json.Value, file: str) -> Lease fails { clikit.Fault } {
     with_validation("run lease $file", state_file_hint(file), try read_lease_value(v))?
 }
 
-/// `stateHint`: what a person does about a broken file of a run.
+/// What a person does about a broken file of a run.
 priv fn state_file_hint(path: str) -> str {
     "Delete $path if no ari run is running; the next run rebuilds what it can from the worktrees and branches"
 }
@@ -126,7 +126,6 @@ priv fn read_lease_value(v: std.json.Value) -> Lease fails { ValidationError } {
     Lease { task, run, worktree, branch, fork, state, reason, action, pid, start, agent, commit, tip, step, updated, unavailable_runs, skipped_runs, interrupted, interrupted_runs }
 }
 
-/// `readAction`.
 priv fn read_person_action(v: Option<view std.json.Value>, path: str) -> PersonAction fails { ValidationError } {
     let raw = read_object(v, path, PERSON_ACTION_KEYS)?
     let command = read_string(field(raw, "command"), child_path(path, "command"))?

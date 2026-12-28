@@ -109,8 +109,8 @@ priv fn is_flag_on(options: std.json.Value, name: str) -> bool {
     member_of(options, name) is .Some(.Bool(true))
 }
 
-/// `runInstall` for the project around the working directory: "Set up ari here", for ari `version`. With `visual` a person
-/// at the terminal sees the plan and is asked for what `request` leaves open.
+/// "Set up ari here", the project around the working directory, for ari `version`. With `visual` a person at the
+/// terminal sees the plan and is asked for what `request` leaves open.
 priv fn run_install(request: InstallRequest, version: str, visual: bool, colours: bool) -> clikit.Outcome needs { Installing } fails { clikit.Fault } {
     if request.presence { return allow_agents(request.given, colours)? }
     if require_scope(request.scope)? is .User { return run_user_install(request, version, visual, colours)? }
@@ -150,7 +150,7 @@ priv fn has_changes(rows: [TargetReport]) -> bool {
     rows.any({ row => is_changed_action(row.action) })
 }
 
-/// `requireSigningConfirmation`: only a person at a terminal lets ari list a key that CI trusts.
+/// Only a person at a terminal lets ari list a key that CI trusts.
 priv fn require_signing_confirmation(mode: InstallMode, yes: bool) fails { clikit.Fault } {
     if yes { fail clikit.usage_error("--signing needs your confirmation; drop --yes", "Run 'ari install --signing' in a terminal and confirm the plan, or add --dry-run to see it") }
     if mode.dry_run || mode.visual { return }
@@ -172,7 +172,7 @@ priv fn unwritten_rows(rows: [TargetReport], dry_run: bool) -> Vec<TargetReport>
     out
 }
 
-/// `upToDate`: the outcome when what ari would choose itself is there already, so that nobody has to be asked.
+/// The outcome when what ari would choose itself is there already, so that nobody has to be asked.
 priv fn nothing_to_do(state: InstallState, mode: InstallMode) -> Option<InstallOutcome> needs { Installing } fails { clikit.Fault } {
     if !state.initialised { return .None }
     let answers = match (try unattended_answers(state, FlagAnswers {}, true)) {
@@ -187,7 +187,7 @@ priv fn nothing_to_do(state: InstallState, mode: InstallMode) -> Option<InstallO
     .Some(InstallOutcome { plan, rows: preview.rows, checks, up_to_date: true })
 }
 
-/// `previewChecks`: the checks of what is there, and first the one that nothing would change.
+/// The checks of what is there, and first the one that nothing would change.
 priv fn preview_checks(state: InstallState, rows: [TargetReport], flags: InstallFlags, mode: InstallMode) -> Vec<InstallCheck> needs { Installing } fails { clikit.Fault } {
     let checks = checked_install(state.root, rows.to_vec().filter({ row => row.action == .Unchanged }), mode)?
     let .Some(drift) = plan_drift(state, rows, flags) else { return checks }
@@ -228,7 +228,7 @@ priv fn finish_install(state: InstallState, outcome: InstallOutcome, mode: Insta
     clikit.Outcome { doc: install_document(report), text: if mode.visual { "" } else { render_install(report, mode.colours) }, code: if failed { 1 } else { 0 } }
 }
 
-/// `importPendingAt`: a hint never makes an installation fail.
+/// A hint never makes an installation fail.
 priv fn import_is_pending(root: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
     match (try pending_import(root, root, false)) {
         .Ok(found) => found.is_some(),
@@ -259,7 +259,7 @@ priv fn say_closing(state: InstallState, report: InstallReport, colours: bool) n
     say(if report.up_to_date { "To add an agent: ari install --agent <name> --hooks" } else if report.ok { "ari is ready" } else { "Fix the failed checks, then run 'ari install' again" })
 }
 
-/// `showPlan`: the plan, and before it the warnings that no question has shown.
+/// The plan, and before it the warnings that no question has shown.
 priv fn say_plan(state: InstallState, plan: InstallPlan, rows: [TargetReport], with_warnings: bool, colours: bool) needs { clikit.Console } {
     if with_warnings { for warning in plan.warnings { say_warning(warning.message, warning.fix, colours) } }
     say_note("Plan", plan_text(rows, state, plan.routing, colours))
@@ -282,7 +282,7 @@ priv fn approve_plan() needs { clikit.Console } fails { clikit.Fault } {
     if !clikit.ask_confirm(clikit.Confirm { message: "Write these changes?" })? { fail clikit.cancelled() }
 }
 
-/// `withCancel`: hands on what a question gave, and tells a person who gave up that nothing changed.
+/// Hands on what a question gave, and tells a person who gave up that nothing changed.
 priv fn told_when_cancelled<T>(move asked: Result<T, clikit.Fault>) -> T needs { clikit.Console } fails { clikit.Fault } {
     match move asked {
         .Ok(value) => value,

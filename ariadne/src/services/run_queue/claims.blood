@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// `claimsElsewhere`: the tasks that other worktrees of the repository hold, each with its worktree. A
-/// worktree holds the task that it works on, and the one that a run gave it.
+/// The tasks that other worktrees of the repository hold, each with its worktree. A worktree holds the
+/// task that it works on, and the one that a run gave it.
 priv fn claims_elsewhere(root: str) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
     let here = canonical_or_given(root)?
     let claims: Map<str, str> = Map.new()
@@ -17,13 +17,13 @@ priv fn claims_elsewhere(root: str) -> Map<str, str> needs { Programs } fails { 
     claims
 }
 
-/// `holderOf`: the worktree that holds the task `id`, or `root` when none does.
+/// The worktree that holds the task `id`, or `root` when none does.
 priv fn holder_of(root: str, id: str) -> str needs { Programs } fails { clikit.Fault } {
     if pointer_of(state_directory(root)?)? is .Some(pointer) && pointer.task == id { return root.clone() }
     claims_elsewhere(root)?.get_cloned(id) ?? root.clone()
 }
 
-/// `doneOnBranch`: the tasks that are done on the branch of the run.
+/// The tasks that are done on the branch of the run.
 priv fn done_on_branch(root: str, branch: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let out: Vec<str> = []
     let .Some(tip) = queue_revision(root, branch_ref(branch))? else { return out }

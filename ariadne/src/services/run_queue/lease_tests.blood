@@ -146,29 +146,26 @@ test "lease: a run claims a lease only when neither its run nor its agent lives,
 
 /// Lets `racers` take the lock of the runs in turn, `rounds` times each. Half of the time the one before
 /// died with it.
-priv fn race_runs(dir: str, racers: [LockVersion], rounds: u64) needs { Programs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
-    let programs: Vec<str> = []
-    for racer in racers { programs.push(lock_program(racer)?) }
+priv fn race_runs(dir: str, racers: u64, rounds: u64) needs { Programs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let program = lock_program()?
     let (counter, control) = (std.path.join(dir, "counter"), std.path.join(dir, "control"))
     std.sys.Fs.make_dir_all(control)?
     put(counter, "0")?
     provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
-        for i in 0..racers.len { start_background(control, "racer-$i", [programs[i].clone(), "run-race", dir.clone(), counter.clone(), "run-$i", "$rounds"], [])? }
-        for i in 0..racers.len {
+        for i in 0..racers { start_background(control, "racer-$i", [program.clone(), "run-race", dir.clone(), counter.clone(), "run-$i", "$rounds"], [])? }
+        for i in 0..racers {
             let code = background_exit(control, "racer-$i")?
             assert_same("racer-$i", "0 ", "$code ${read_file(std.path.join(control, "racer-$i.err"))?}")
         }
     }
-    assert read_file(counter)? == "${racers.len * rounds}"
+    assert read_file(counter)? == "${racers * rounds}"
 }
 
 test "lease: of the runs that find the lock of a dead one, one at a time gets it" {
     provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-runs")?
         defer std.r#test.TempDir.close_quiet(move t)
-        race_runs(std.path.join(t.path(), "blood"), [.Blood, .Blood, .Blood, .Blood], 12)?
-        if (std.sys.Env.var("ARIADNE_REFERENCE") ?? "").is_empty() { return }
-        race_runs(std.path.join(t.path(), "both"), [.Blood, .TypeScript, .Blood, .TypeScript], 24)?
+        race_runs(std.path.join(t.path(), "blood"), 4, 12)?
     }
 }
 
@@ -209,7 +206,6 @@ priv const QUEUE_FILE_VALUES: [str; 28] = [
 ]
 priv const QUEUE_FILE_NAMES: [str; 12] = ["version", "x", "__proto__", "processSpace", "skippedRuns", "interrupted", "interruptedRuns", "history", "lastFailureAt", "error", "waitsFor", "hint"]
 priv const RECORDED_QUEUE_FILES: u64 = 540
-priv const LIVE_QUEUE_FILES: u64 = 9_000
 
 test "lease: the files of a run are read, or refused, as in TypeScript" {
     provide { std.sys.Host, FileMode.Live } {
@@ -218,32 +214,28 @@ test "lease: the files of a run are read, or refused, as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let paths = run_paths_under(dir, dir)
-        for (count, live) in [(RECORDED_QUEUE_FILES, false), (live_rounds(LIVE_QUEUE_FILES), true)] {
-            if live && !is_live(r) { break }
-            let shown: Vec<str> = []
-            let asked: Vec<std.json.Value> = []
-            for i in 0..QUEUE_FILE_BASES.len() {
-                let (kind, base) = (QUEUE_FILE_BASES[i].0.clone(), QUEUE_FILE_BASES[i].1.clone())
-                let texts = mangled_texts(if live { 90 + i } else { 80 + i }, count / QUEUE_FILE_BASES.len(), [base.clone()], QUEUE_FILE_VALUES, QUEUE_FILE_NAMES)?
-                texts.push(base.clone())
-                for own in narrowed_values(parse_js(base)?) { texts.push(compact_json(own)) }
-                for text in ["", "{", "null", "[]", " \n$base\n", "\u{feff}$base", "\u{a0}$base"] { texts.push(text.clone()) }
-                if kind == "worker" { texts.push(base.replace("wait", "\\ud800")) }
-                if kind == "lock" { for space in ["bbbb", "bbbbb", "bbbg", "bbbB", "bbb0", "bbb/", "bbb:", "bbb`"] { texts.push(base.replace("bbbb\",\"start", "$space\",\"start")) } }
-                for text in texts {
-                    shown.push("$kind $text")
-                    asked.push(texts_json([kind.clone(), text.clone()]))
-                }
+        let shown: Vec<str> = []
+        let asked: Vec<std.json.Value> = []
+        for i in 0..QUEUE_FILE_BASES.len() {
+            let (kind, base) = (QUEUE_FILE_BASES[i].0.clone(), QUEUE_FILE_BASES[i].1.clone())
+            let texts = mangled_texts(80 + i, RECORDED_QUEUE_FILES / QUEUE_FILE_BASES.len(), [base.clone()], QUEUE_FILE_VALUES, QUEUE_FILE_NAMES)?
+            texts.push(base.clone())
+            for own in narrowed_values(parse_js(base)?) { texts.push(compact_json(own)) }
+            for text in ["", "{", "null", "[]", " \n$base\n", "\u{feff}$base", "\u{a0}$base"] { texts.push(text.clone()) }
+            if kind == "worker" { texts.push(base.replace("wait", "\\ud800")) }
+            if kind == "lock" { for space in ["bbbb", "bbbbb", "bbbg", "bbbB", "bbb0", "bbb/", "bbb:", "bbb`"] { texts.push(base.replace("bbbb\",\"start", "$space\",\"start")) } }
+            for text in texts {
+                shown.push("$kind $text")
+                asked.push(texts_json([kind.clone(), text.clone()]))
             }
-            let given = given_json(dir, js_list(asked))?
-            let expected = if live { reference_text(r, dir, "queue-files", [given])? } else { answer(mut r, "files", dir, "queue-files", [given])? }
-            let told: Vec<str> = []
-            for line in shown {
-                let at = line.find(" ") ?? 0
-                told.push(told_file(paths, line[..at], line[at + 1..].clone()).replace(dir, "<dir>"))
-            }
-            assert_same_lines("files", shown, expected, told)
         }
+        let expected = answer(mut r, "files", dir, "queue-files", [given_json(dir, js_list(asked))?])?
+        let told: Vec<str> = []
+        for line in shown {
+            let at = line.find(" ") ?? 0
+            told.push(told_file(paths, line[..at], line[at + 1..].clone()).replace(dir, "<dir>"))
+        }
+        assert_same_lines("files", shown, expected, told)
         close_recording(r)?
     }
 }

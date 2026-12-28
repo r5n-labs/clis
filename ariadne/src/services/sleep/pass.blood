@@ -43,7 +43,7 @@ priv fn run_sleep_pass(root: str) -> SleepReport needs { Store } fails { clikit.
     }?
 }
 
-/// `previewSleep`: what a pass would do now.
+/// What a pass would do now.
 priv fn preview_sleep_pass(root: str) -> SleepPreview needs { Programs } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let state = state_directory(root)?
@@ -52,8 +52,7 @@ priv fn preview_sleep_pass(root: str) -> SleepPreview needs { Programs } fails {
     SleepPreview { report, changes }
 }
 
-/// `readSleepFacts`: what a pass would find. The candidates take longest, and `with_candidates` says whether
-/// they count.
+/// What a pass would find. The candidates take longest, and `with_candidates` says whether they count.
 priv fn read_sleep_facts(root: str, with_candidates: bool) -> SleepFacts needs { Programs } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let state = state_directory(root)?
@@ -76,12 +75,12 @@ priv fn read_sleep_facts(root: str, with_candidates: bool) -> SleepFacts needs {
     }
 }
 
-/// `sleepWhenPending`: runs a pass when one is due for more than candidates.
+/// Runs a pass when one is due for more than candidates.
 priv fn sleep_when_pending(root: str) -> Option<SleepReport> needs { Store } fails { clikit.Fault } {
     if sleep_due(read_sleep_facts(root, false)?).is_empty() { .None } else { .Some(run_sleep_pass(root)?) }
 }
 
-/// `runPass`: what a pass would do with the files as they are now.
+/// What a pass would do with the files as they are now.
 priv fn plan_pass(root: str, state: str, config: AriConfig, files: [str]) -> SleepReport needs { std.sys.Fs } fails { clikit.Fault } {
     let (tasks, pruned) = consolidate_journals(state, move list_tasks(root, config)?.tasks)?
     let entries = knowledge_by_id(root)?
@@ -99,8 +98,7 @@ priv fn plan_pass(root: str, state: str, config: AriConfig, files: [str]) -> Sle
     }
 }
 
-/// `consolidateJournals`: `listed` with the journals of done tasks counted in their records, and which these
-/// journals are.
+/// `listed` with the journals of done tasks counted in their records, and which these journals are.
 priv fn consolidate_journals(state: str, move listed: Vec<Task>) -> (Vec<Task>, Vec<PrunedJournal>) needs { std.sys.Fs } fails { clikit.Fault } {
     let pruned: Vec<PrunedJournal> = []
     for i in 0..listed.len() {
@@ -113,13 +111,13 @@ priv fn consolidate_journals(state: str, move listed: Vec<Task>) -> (Vec<Task>, 
     (listed, pruned)
 }
 
-/// `pruneJournal`: writes the journal of the task `id` into its record and removes it.
+/// Writes the journal of the task `id` into its record and removes it.
 priv fn prune_journal(root: str, state: str, id: str) needs { Store } fails { clikit.Fault } {
     let _ = update_record(root, state, id) { record => fold_journal(record, state, id)?.0 }?
     remove_journal(state, id)?
 }
 
-/// `foldJournal`: `record` with the journal of the task `id` counted in it, and how many events that are.
+/// `record` with the journal of the task `id` counted in it, and how many events that are.
 priv fn fold_journal(record: TaskRecord, state: str, id: str) -> (TaskRecord, u64) needs { std.sys.Fs } fails { clikit.Fault } {
     let journal: Vec<JournalEvent> = []
     each_journal_batch(state, id) { events => journal.append_move(events.to_vec()) }?
@@ -159,7 +157,7 @@ priv fn text_bytes(entries: [KnowledgeEntry]) -> u64 {
     sum
 }
 
-/// `byAge`: the oldest first.
+/// The oldest first.
 priv fn compare_age(left: KnowledgeEntry, right: KnowledgeEntry) -> std.Ordering {
     let order = utf16_cmp(left.created, right.created)
     if order == .Equal { utf16_cmp(left.id, right.id) } else { order }
@@ -211,9 +209,9 @@ priv fn decay(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], window: u64)
     out
 }
 
-/// `enforceBudget`: archives the least used entries, the oldest of them first, until the rest fits into
-/// `max_bytes`. When that cannot help it archives nothing, and gives what the constraints and decisions hold
-/// if they alone are too much.
+/// Archives the least used entries, the oldest of them first, until the rest fits into `max_bytes`. When
+/// that cannot help it archives nothing, and gives what the constraints and decisions hold if they alone are
+/// too much.
 priv fn enforce_budget(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], max_bytes: u64) -> (Vec<Retirement>, Option<u64>) {
     let active = active_of(entries)
     let held = protected_bytes(active)

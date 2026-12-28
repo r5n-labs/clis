@@ -83,11 +83,6 @@ priv fn assert_same_reports(group: StoryGroup, file: str, stories: [str]) needs 
                 if !is_same_report("$story, read", read, history_lines(dir, [place.clone()])?) { differing.push("$story, read") }
             }
             let told = answer(mut r, story, dir, "verify-run", [given])?
-            if group is .Command && is_live(r) {
-                std.sys.Fs.remove_tree(root)?
-                w = new_world(root)?
-                let _looks = told_story(group, mut w, story)?
-            }
             if !is_same_report(story, told, run_lines(dir, [place])?) { differing.push(story.clone()) }
         }
     }

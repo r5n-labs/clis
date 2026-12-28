@@ -24,7 +24,7 @@ priv enum SleepDueReason {
 
 priv const SLEEP_DUE_REASONS: [(str, SleepDueReason); 4] = [("journals", .Journals), ("budget", .Budget), ("stale", .Stale), ("candidates", .Candidates)]
 
-/// `sleepDue`: why a pass is due, nothing when it is not.
+/// Why a pass is due, nothing when it is not.
 priv fn sleep_due(facts: SleepFacts) -> Vec<SleepDueReason> {
     let out: Vec<SleepDueReason> = []
     for (_, reason) in SLEEP_DUE_REASONS {

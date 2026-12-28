@@ -4,7 +4,7 @@ priv const SCORE_DECIMALS: u64 = 2
 /// What stands in front of the further lines of a note or an answer.
 priv const FURTHER_MARGIN: str = "      "
 
-/// `renderEntries`: a line for each of `entries`.
+/// A line for each of `entries`.
 priv fn render_entries(entries: [KnowledgeEntry]) -> str {
     if entries.len == 0 { return "No knowledge entries" }
     let lines: Vec<str> = []
@@ -12,7 +12,7 @@ priv fn render_entries(entries: [KnowledgeEntry]) -> str {
     escape_hidden(std.text.join(lines, "\n"))
 }
 
-/// `renderSearch`: a line for each of `matches`, which answer `query`.
+/// A line for each of `matches`, which answer `query`.
 priv fn render_search(query: str, matches: [KnowledgeMatch]) -> str {
     if matches.len == 0 { return escape_hidden("No knowledge entry matches \"$query\"") }
     let lines: Vec<str> = []
@@ -20,7 +20,7 @@ priv fn render_search(query: str, matches: [KnowledgeMatch]) -> str {
     escape_hidden(std.text.join(lines, "\n"))
 }
 
-/// `renderEntry`: everything that ari knows about an entry.
+/// Everything that ari knows about an entry.
 priv fn render_entry(view: KnowledgeView) -> str {
     let entry = view.entry
     let lines: Vec<str> = [
@@ -38,13 +38,11 @@ priv fn render_entry(view: KnowledgeView) -> str {
     escape_hidden(std.text.join(lines, "\n"))
 }
 
-/// `renderArchived`.
 priv fn render_archived(entry: KnowledgeEntry) -> str {
     let successor = if entry.superseded_by is .Some(id) { ", superseded by $id" } else { "" }
     "Archived ${kind_and_id(entry)}$successor"
 }
 
-/// `renderUnarchived`.
 priv fn render_unarchived(entry: KnowledgeEntry) -> str {
     "Restored ${kind_and_id(entry)}"
 }
@@ -59,7 +57,7 @@ priv fn entry_summary(entry: KnowledgeEntry) -> str {
     "${entry.id} (${name_of(KNOWLEDGE_KINDS, entry.kind)})$status${entry_marks(entry.id, entry.sources)}: ${first_line_of(entry.text)}"
 }
 
-/// `firstLine`: `text` up to its first line feed.
+/// `text` up to its first line feed.
 priv fn first_line_of(text: str) -> str {
     let end: u64 = 0
     while end < text.len() && text.byte(end) != '\n' { end += 1 }
@@ -70,7 +68,7 @@ priv fn listed_or_none(values: Vec<str>) -> str {
     if values.is_empty() { NOTHING_LISTED.clone() } else { std.text.join(values, ", ") }
 }
 
-/// `renderNotesListing`: a line for each task, then for each that cannot be read.
+/// A line for each task, then for each that cannot be read.
 priv fn render_notes_listing(listing: TaskNotesListing) -> str {
     let lines: Vec<str> = []
     for row in listing.tasks {
@@ -82,7 +80,7 @@ priv fn render_notes_listing(listing: TaskNotesListing) -> str {
     escape_hidden(std.text.join(lines, "\n"))
 }
 
-/// `renderTaskNotes`: everything that a task left behind.
+/// Everything that a task left behind.
 priv fn render_task_notes(own: TaskNotes) -> str {
     let (contract, record) = (own.task.contract.clone(), own.task.record.clone())
     let (notes, answers, entries): (Vec<str>, Vec<str>, Vec<str>) = ([], [], [])

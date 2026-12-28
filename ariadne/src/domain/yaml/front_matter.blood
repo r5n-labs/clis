@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// The front matter of a file and the text behind it, `FrontMatter` of front-matter.ts.
+/// The front matter of a file and the text behind it.
 priv struct FrontMatter {
     data: std.json.Value
     body: str
@@ -8,7 +8,6 @@ priv struct FrontMatter {
 
 priv const FRONT_MATTER_DELIMITER: str = "---"
 
-/// `splitFrontMatter` of front-matter.ts.
 priv fn split_front_matter(text: str) -> FrontMatter fails { ValidationError } {
     let lines = normalise_line_endings(text).split("\n")
     if js_trimmed_end(lines[0]) != FRONT_MATTER_DELIMITER { fail invalid("the file must start with a \"$FRONT_MATTER_DELIMITER\" line that opens the front matter") }
@@ -32,7 +31,7 @@ priv fn yaml_list(values: [str]) -> str {
     "[${std.text.join(shown, ", ")}]"
 }
 
-/// `parseYaml` of front-matter.ts: the value of `text`, which messages call `label`.
+/// The value of `text`, which messages call `label`.
 priv fn parse_yaml(text: str, label: str) -> std.json.Value fails { ValidationError } {
     let own = normalise_line_endings(text)
     let value = match try yaml_value(own) {

@@ -6,8 +6,8 @@ priv fn keep_worktree(mut kept: Vec<Kept>, worktree: str, reason: str) {
     kept.push(Kept { worktree: worktree.clone(), reason: reason.clone() })
 }
 
-/// `keepRefused`: the same for a worktree that git did not remove, with its `refusal` and what a person does about
-/// it. `reset` is the lease of a task that never started there, when there is one; then it gives the reason.
+/// The same for a worktree that git did not remove, with its `refusal` and what a person does about it. `reset` is
+/// the lease of a task that never started there, when there is one; then it gives the reason.
 priv fn keep_refused(mut kept: Vec<Kept>, root: str, worktree: str, refusal: str, reset: Option<Lease>) -> Option<str> needs { Programs } fails { clikit.Fault } {
     if !exists_at(worktree) {
         keep_worktree(mut kept, worktree, refusal)

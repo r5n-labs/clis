@@ -7,8 +7,8 @@ priv fn html_report_path(state_dir: str, now: std.time.Timestamp) -> str {
     std.path.join(std.path.join(state_dir, REPORTS_DIRECTORY), "${iso_time(now).replace(":", "-")}.html")
 }
 
-/// Writes the page that shows `r` to a new file at the absolute `path`, `writeHtml` in
-/// commands/report/shared.ts, and says in how many pieces.
+/// Writes the page that shows `r` to a new file at the absolute `path`, and says in how
+/// many pieces.
 priv fn write_html_report(r: Report, path: str) -> Written needs { std.sys.Fs, std.sys.Random } fails { clikit.Fault } {
     let failure = fault("Cannot create report: $path", HTML_REPORT_HINT)
     let nonce = std.Uuid.v4() catch { _ => fail fault_because(failure.message, failure.hint, "No random bytes for the page") }

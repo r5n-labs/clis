@@ -5,8 +5,8 @@ priv const EVALUATIONS_DIRECTORY: str = "evaluations"
 priv const HASH_LENGTH: u64 = 64
 priv const DAMAGED_HINT: str = "Restore or remove the damaged entry before continuing"
 
-/// The evaluation cache under `directory`, `EvaluationStore` in EvaluationStore.ts. `recovered`
-/// holds the journalled evaluations that `recover` made visible, by the path of their entry.
+/// The evaluation cache under `directory`. `recovered` holds the journalled evaluations that
+/// `recover` made visible, by the path of their entry.
 priv struct EvaluationStore {
     directory: str
     recovered: Map<str, std.json.Value> = Map.new()

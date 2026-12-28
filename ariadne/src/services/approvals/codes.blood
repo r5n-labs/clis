@@ -5,12 +5,12 @@ priv const ACCEPT_COMMAND: str = "ari approve --accept"
 priv const BITS_PER_CHARACTER: u64 = 5
 priv const BITS_PER_BYTE: u64 = 8
 
-/// `commandFor`: what a person runs to record the decisions with the codes `codes`.
+/// What a person runs to record the decisions with the codes `codes`.
 priv fn accept_codes_command(codes: [str]) -> str {
     "$ACCEPT_COMMAND ${std.text.join(codes.to_vec(), CODE_SEPARATOR)}"
 }
 
-/// `readCode`: the code that `word` is in either case, or `.None`.
+/// The code that `word` is in either case, or `.None`.
 priv fn read_item_code(word: str) -> Option<str> {
     let code = js_upper(word)
     if code.len() != CODE_LENGTH { return .None }
@@ -19,7 +19,7 @@ priv fn read_item_code(word: str) -> Option<str> {
     .Some(code)
 }
 
-/// `itemCode`: the first 40 bits of the hash of `view`, which holds all that a decision stands for.
+/// The first 40 bits of the hash of `view`, which holds all that a decision stands for.
 priv fn item_code(view: std.json.Value) -> str {
     let digest = std.crypto.sha256(std.bytes.of_str(stable_stringify(view)))
     let out = ""

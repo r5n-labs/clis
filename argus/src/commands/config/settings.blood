@@ -6,8 +6,7 @@ priv fn setting_name(name: str) -> str fails { clikit.Fault } {
     name.clone()
 }
 
-/// The value of the setting `key` that `text` spells on a command line, `parseSettingValue` in
-/// config/settings.ts.
+/// The value of the setting `key` that `text` spells on a command line.
 priv fn setting_value(key: str, text: str) -> std.json.Value fails { clikit.Fault } {
     match key {
         "include" | "exclude" => parse_js(text) catch {
@@ -23,7 +22,7 @@ priv fn setting_value(key: str, text: str) -> std.json.Value fails { clikit.Faul
     }
 }
 
-/// Asks which setting to change and for its value, `promptSetting` in config/settings.ts.
+/// Asks which setting to change and for its value.
 priv fn ask_setting(config: Config) -> (str, std.json.Value) needs { clikit.Console } fails { clikit.Fault } {
     let key = SETTINGS[ask_name("Setting", SETTINGS, "")?].clone()
     let value: std.json.Value = match key {

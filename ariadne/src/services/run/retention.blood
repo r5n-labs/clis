@@ -3,8 +3,8 @@ namespace ariadne
 /// The files of how many runs ari keeps.
 priv const KEPT_RUNS: u64 = 20
 
-/// `pruneRunFiles`: removes the turns files, logs and results of all but the last runs. The run `current`,
-/// the one that has the lock and those that a lease names keep theirs.
+/// Removes the turns files, logs and results of all but the last runs. The run `current`, the one that has
+/// the lock and those that a lease names keep theirs.
 priv fn prune_run_files(paths: RunPaths, current: str) needs { Programs, FileMode } fails { clikit.Fault } {
     if !exists_at(paths.turns) && !exists_at(paths.logs) && !exists_at(paths.workers) { return }
     with_turns_lock(paths) { =>

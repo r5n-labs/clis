@@ -3,7 +3,6 @@ namespace argus
 priv const TYPESCRIPT_ID: str = "typescript"
 priv const TYPESCRIPT_LABEL: str = "TypeScript"
 
-/// Whether `path` is a TypeScript file, `supports` in TypeScriptAdapter.ts.
 priv fn is_typescript_path(path: str) -> bool {
     for extension in [".ts", ".tsx", ".mts", ".cts"] {
         if path.ends_with(extension) { return true }
@@ -11,14 +10,14 @@ priv fn is_typescript_path(path: str) -> bool {
     false
 }
 
-/// Parses the TypeScript file `path` into its targets and its symbols, `parse` in
-/// TypeScriptAdapter.ts. Syntax that is not understood fails `SyntaxNotUnderstood`.
+/// Parses the TypeScript file `path` into its targets and its symbols. Syntax that is not
+/// understood fails `SyntaxNotUnderstood`.
 priv fn parse_typescript(path: str, move source: str) -> (SourceFile, TsModule) needs { NativeTrees } fails { clikit.Fault } {
     let language: SyntaxLanguage = if path.ends_with(".tsx") { .Tsx } else { .TypeScript }
     typescript_file(ts_text(path, parse_syntax(language, path, move source)?))
 }
 
-/// The targets and symbols of a file that is parsed, `extract` in TypeScriptExtractor.ts.
+/// The targets and symbols of a file that is parsed.
 priv fn typescript_file(s: TsText) -> (SourceFile, TsModule) {
     let x = ts_extraction(s)
     ts_collect_imports(mut x, s)

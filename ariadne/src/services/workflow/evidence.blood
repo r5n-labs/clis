@@ -31,9 +31,9 @@ priv fn command_specs(checks: [CheckSpec]) -> Vec<CommandSpec> {
     out
 }
 
-/// `runSpecs`: runs `specs` one after the other in the directory `cwd`. With a `label`, `Progress` hears of
-/// each start and of each command that did not do what was expected. Whoever runs commands from the
-/// configuration asks for trust in it first.
+/// Runs `specs` one after the other in the directory `cwd`. With a `label`, `Progress` hears of each start
+/// and of each command that did not do what was expected. Whoever runs commands from the configuration asks
+/// for trust in it first.
 priv fn run_specs(specs: [CommandSpec], expect: StageExpectation, cwd: str, label: Option<str>) -> Vec<CheckEvidence> needs { Programs, Progress } fails { clikit.Fault } {
     let out: Vec<CheckEvidence> = []
     for spec in specs {
@@ -45,8 +45,8 @@ priv fn run_specs(specs: [CommandSpec], expect: StageExpectation, cwd: str, labe
     out
 }
 
-/// `checkEvidence`: whether `outcome` is what the stage expects. A command that was killed, ran out of time
-/// or could not run is neither a pass nor a failure.
+/// Whether `outcome` is what the stage expects. A command that was killed, ran out of time or could not run
+/// is neither a pass nor a failure.
 priv fn check_evidence(name: str, expect: StageExpectation, move outcome: CommandOutcome) -> CheckEvidence {
     let ok = match expect {
         .Pass => command_passed(outcome),
@@ -55,7 +55,6 @@ priv fn check_evidence(name: str, expect: StageExpectation, move outcome: Comman
     CheckEvidence { name: name.clone(), expect, ok, outcome }
 }
 
-/// `checkRun`.
 priv fn check_run(evidence: CheckEvidence) -> CheckRun {
     CheckRun {
         name: evidence.name.clone(),
@@ -82,12 +81,12 @@ priv fn check_run_json(run: CheckRun) -> std.json.Value {
     ])
 }
 
-/// `describeCheck`: what a command should have done and what it did.
+/// What a command should have done and what it did.
 priv fn describe_check(evidence: CheckEvidence) -> str {
     "${evidence.name} should ${name_of(STAGE_EXPECTATIONS, evidence.expect)} but ${outcome_text(evidence.outcome)}"
 }
 
-/// `failingChecks`: what is wrong with each of `evidence` that is not as expected.
+/// What is wrong with each of `evidence` that is not as expected.
 priv fn failing_checks(evidence: [CheckEvidence]) -> Vec<str> {
     let out: Vec<str> = []
     for one in evidence {

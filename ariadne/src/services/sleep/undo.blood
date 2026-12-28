@@ -21,7 +21,7 @@ priv struct UndoPlan {
     unpromote: Vec<PromotedNotes>
 }
 
-/// `undoSleep`: takes back the ledger entry `id`, or the last one that changed the knowledge.
+/// Takes back the ledger entry `id`, or the last one that changed the knowledge.
 priv fn undo_sleep(root: str, id: Option<str>) -> UndoReport needs { Store } fails { clikit.Fault } {
     let state = state_directory(root)?
     let at = iso_now()
@@ -38,7 +38,7 @@ priv fn undo_sleep(root: str, id: Option<str>) -> UndoReport needs { Store } fai
     }?
 }
 
-/// `previewUndo`: what `undo_sleep` would do now.
+/// What `undo_sleep` would do now.
 priv fn preview_undo(root: str, id: Option<str>) -> UndoReport needs { Programs } fails { clikit.Fault } {
     undo_report(plan_undo(root, state_directory(root)?, id)?)
 }
@@ -52,8 +52,8 @@ priv fn undo_report(plan: UndoPlan) -> UndoReport {
     UndoReport { undo, journals_not_restored: journals }
 }
 
-/// `planUndo`: what there is to take back, or a failure that names every file which is no longer as the
-/// ledger entry left it.
+/// What there is to take back, or a failure that names every file which is no longer as the ledger
+/// entry left it.
 priv fn plan_undo(root: str, state: str, id: Option<str>) -> UndoPlan needs { std.sys.Fs } fails { clikit.Fault } {
     let target = undo_target(read_ledger(state)?, id)?
     let problems: Vec<str> = []
@@ -77,8 +77,8 @@ priv fn plan_undo(root: str, state: str, id: Option<str>) -> UndoPlan needs { st
     UndoPlan { target, restore, remove, unpromote }
 }
 
-/// `chooseTarget`: the entry `id` among `records`, or the last one that changed the knowledge and was not
-/// taken back. A note that replaced an entry is taken back only by its id.
+/// The entry `id` among `records`, or the last one that changed the knowledge and was not taken back. A
+/// note that replaced an entry is taken back only by its id.
 priv fn undo_target(records: [LedgerRecord], id: Option<str>) -> LedgerEntry fails { clikit.Fault } {
     let undone = undone_by(records)
     let .Some(wanted) = id else {
@@ -116,14 +116,14 @@ priv fn reopenable_notes(root: str, promoted: [PromotedNotes]) -> Vec<PromotedNo
     out
 }
 
-/// `hashOfFile`: the hash of the file at `path`, or nothing when none is there. TypeScript also says nothing
-/// of a file that it may not look at; here that is a failure.
+/// The hash of the file at `path`, or nothing when none is there. TypeScript also says nothing of a file
+/// that it may not look at; here that is a failure.
 priv fn hash_of_file(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     if target_at(path)?.is_none() { .None } else { .Some(sha256_hex(read_bytes(path)?)) }
 }
 
-/// `restoreKnowledge`: makes the entry `id` active again. An entry that a pass or a proposal archived gets
-/// back the exact bytes that it had.
+/// Makes the entry `id` active again. An entry that a pass or a proposal archived gets back the exact
+/// bytes that it had.
 priv fn restore_knowledge(root: str, local: str, id: str) -> KnowledgeEntry needs { Store } fails { clikit.Fault } {
     if is_local_id(id) {
         return with_local_lock(local) { =>

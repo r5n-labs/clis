@@ -21,13 +21,12 @@ priv struct ActiveWorkspace {
     drift: Option<str> = .None
 }
 
-/// `openActiveWorkspace`.
 priv fn open_active_workspace(root: str) -> ActiveWorkspace needs { Programs } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     active_workspace_of(root, config, GitPlace { state: state_directory(root)?, common: common_directory(root)? })?
 }
 
-/// `openActiveWorkspace` for a caller that knows the places of git, which runs no program.
+/// `open_active_workspace` for a caller that knows the places of git, which runs no program.
 priv fn open_active_workspace_at(root: str, place: GitPlace) -> ActiveWorkspace needs { std.sys.Fs } fails { clikit.Fault } {
     active_workspace_of(root, read_ari_config(root)?, place)?
 }
@@ -52,7 +51,7 @@ priv fn holds_worktree(record: TaskRecord) -> bool {
     record.status == .Active || record.status == .Blocked
 }
 
-/// `contractDrift`: what is wrong when the contract is not the one that was frozen.
+/// What is wrong when the contract is not the one that was frozen.
 priv fn contract_drift(task: Task, contract_text: str) -> Option<str> fails { clikit.Fault } {
     let .Some(frozen) = task.record.contract_hash else { return .None }
     if hash_contract(contract_text) == frozen { return .None }

@@ -31,7 +31,7 @@ priv struct Execute {
     view: FileView
 }
 
-/// `executePlan`: carries out `plan` in the project `root` step by step and stops at the first one that fails.
+/// Carries out `plan` in the project `root` step by step and stops at the first one that fails.
 priv fn execute_plan(root: str, plan: InstallPlan, mode: ExecutionMode, tell: ExecutionStep -> ()) -> Execution needs { Store } fails { clikit.Fault } {
     let x = Execute { root: root.clone(), plan: plan.clone(), mode, view: overlay_view() }
     let out = Execution {}

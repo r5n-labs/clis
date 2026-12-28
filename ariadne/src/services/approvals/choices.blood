@@ -26,7 +26,7 @@ priv enum Choice {
     Trust(TrustChoice),
 }
 
-/// `choiceOf`: the decision about a task that a person names on the command line, if it can be recorded.
+/// The decision about a task that a person names on the command line, if it can be recorded.
 priv fn choice_of(root: str, decision: PendingDecision) -> TaskChoice needs { Store } fails { clikit.Fault } {
     let state = read_task_state(root, decision.id)?
     let stage = stage_to_decide(state, verdict_kind(decision.verdict))?
@@ -51,7 +51,7 @@ priv fn chosen(candidate: Candidate, typed: Option<str>) -> Choice {
     }
 }
 
-/// `inRecordingOrder`: the commands to trust, then contracts, answers and stages, each by task.
+/// The commands to trust, then contracts, answers and stages, each by task.
 priv fn in_recording_order(choices: [Choice]) -> Vec<Choice> {
     let out = choices.to_vec()
     out.sort_by { a, b =>
@@ -61,7 +61,6 @@ priv fn in_recording_order(choices: [Choice]) -> Vec<Choice> {
     out
 }
 
-/// `kindOf`.
 priv fn choice_kind(choice: Choice) -> ItemKind {
     let .Task(own) = choice else { return .Config }
     match own.decision.verdict {
@@ -71,7 +70,7 @@ priv fn choice_kind(choice: Choice) -> ItemKind {
     }
 }
 
-/// `rootOf`: the working tree that the choice is about.
+/// The working tree that the choice is about.
 priv fn choice_root(choice: Choice) -> str {
     match choice {
         .Task(own) => own.state.root.clone(),
@@ -79,14 +78,14 @@ priv fn choice_root(choice: Choice) -> str {
     }
 }
 
-/// `followsContract`: whether the changed contract that `choice` waits for is one of `choices`.
+/// Whether the changed contract that `choice` waits for is one of `choices`.
 priv fn follows_contract(choice: Choice, choices: [Choice]) -> bool {
     let .Task(own) = choice else { return false }
     if !own.after_contract { return false }
     choices.any({ other => other is .Task(contract) && contract.decision.verdict is .Contract { .. } && contract.decision.id == own.decision.id && contract.state.root == own.state.root })
 }
 
-/// `requireContracts`: a stage whose contract changed can be approved only together with that contract.
+/// A stage whose contract changed can be approved only together with that contract.
 priv fn require_contracts(choices: [Choice]) fails { clikit.Fault } {
     for choice in choices {
         let .Task(own) = choice else { continue }
@@ -99,7 +98,7 @@ priv fn require_contracts(choices: [Choice]) fails { clikit.Fault } {
     }
 }
 
-/// `candidatesWith`: the candidates with the codes `codes`, in the order of the codes. Each code has to name one.
+/// The candidates with the codes `codes`, in the order of the codes. Each code has to name one.
 priv fn candidates_with(candidates: [Candidate], codes: [str]) -> Vec<Candidate> fails { clikit.Fault } {
     let out: Vec<Candidate> = []
     let unknown: Vec<str> = []
@@ -120,7 +119,7 @@ priv fn candidates_with(candidates: [Candidate], codes: [str]) -> Vec<Candidate>
     out
 }
 
-/// `requireComplete`: a decision that still lacks a text cannot be recorded by its code.
+/// A decision that still lacks a text cannot be recorded by its code.
 priv fn require_complete(candidates: [Candidate]) fails { clikit.Fault } {
     for candidate in candidates {
         let item = item_of(candidate)

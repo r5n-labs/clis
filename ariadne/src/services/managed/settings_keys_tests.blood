@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_KEYS_CASES: u64 = 120
-priv const LIVE_KEYS_CASES: u64 = 20_000
 priv const RECORDED_SETTINGS: str = "{\"autoMemoryEnabled\":false,\"b\":[1,{\"c\":null},[]],\"o\":{\"x\":1,\"y\":{\"z\":\"é\"}},\"0\":0}"
 /// Settings beside `RECORDED_SETTINGS`: the same in another order, and ones that come close to it.
 priv const CLOSE_SETTINGS: [str; 12] = [
@@ -51,12 +50,6 @@ test "managed: only a setting that still has the value which ari gave it is take
         let shown: Vec<str> = []
         for pair in pairs { shown.push(compact_json(pair)) }
         assert_same_lines("pairs", shown, answer(mut r, "pairs", t.path(), "recorded-keys", [given_json(t.path(), js_list(pairs.clone()))?])?, recorded_keys_lines(pairs))
-        if is_live(r) {
-            let more = thrown_key_pairs(82, live_rounds(LIVE_KEYS_CASES))?
-            let texts: Vec<str> = []
-            for pair in more { texts.push(compact_json(pair)) }
-            assert_same_lines("more pairs", texts, reference_text(r, t.path(), "recorded-keys", [given_json(t.path(), js_list(more.clone()))?])?, recorded_keys_lines(more))
-        }
         close_recording(r)?
     }
 }

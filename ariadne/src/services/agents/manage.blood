@@ -31,8 +31,8 @@ priv struct WrittenAgents {
     agents: Vec<(str, std.json.Value)>
 }
 
-/// `addAgent`: writes an agent from a preset into the configuration of `root`. The same agent once more changes
-/// nothing, and one with other settings is never replaced.
+/// Writes an agent from a preset into the configuration of `root`. The same agent once more changes nothing,
+/// and one with other settings is never replaced.
 priv fn add_agent(root: str, asked: NewAgent) -> AgentChange needs { Store } fails { clikit.Fault } {
     let preset = require_preset(asked.preset)?
     let name = asked.name ?? preset.name.clone()
@@ -52,8 +52,8 @@ priv fn add_agent(root: str, asked: NewAgent) -> AgentChange needs { Store } fai
     change
 }
 
-/// `removeAgent`: takes the agent `name` out of the configuration of `root`, unless the routing or the review
-/// still names it.
+/// Takes the agent `name` out of the configuration of `root`, unless the routing or the review still names
+/// it.
 priv fn remove_agent(root: str, name: str) -> AgentChange needs { Store } fails { clikit.Fault } {
     let written = written_agents(root)?
     if member_value(written.agents, name).is_none() { return AgentChange { name: name.clone(), action: .Unchanged } }
@@ -64,7 +64,6 @@ priv fn remove_agent(root: str, name: str) -> AgentChange needs { Store } fails 
     AgentChange { name: name.clone(), action: .Removed }
 }
 
-/// `listAgents`.
 priv fn list_agents(root: str) -> AgentListing needs { std.sys.Fs } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let agents: Vec<(str, AgentConfig)> = []
@@ -73,20 +72,20 @@ priv fn list_agents(root: str) -> AgentListing needs { std.sys.Fs } fails { clik
     AgentListing { agents, routing: config.routing.clone() }
 }
 
-/// `describeRef`: an agent of the routing, with its model.
+/// An agent of the routing, with its model.
 priv fn describe_ref(given: Option<AgentRef>) -> str {
     let .Some(named) = given else { return "none" }
     if named.model is .Some(model) { "${named.agent} ($model)" } else { named.agent.clone() }
 }
 
-/// `configObject`: the configuration of `root` once it is known to be valid.
+/// The configuration of `root` once it is known to be valid.
 priv fn written_agents(root: str) -> WrittenAgents needs { std.sys.Fs } fails { clikit.Fault } {
     let _ = read_ari_config(root)?
     let settings = json_members(read_json_object(root, CONFIG_PATH)? ?? js_object([]))
     WrittenAgents { agents: json_members(member_value(settings, AGENTS_KEY) ?? .Null), settings }
 }
 
-/// `requireValid`: refuses the configuration `next` before it is written.
+/// Refuses the configuration `next` before it is written.
 priv fn require_valid_agents(next: std.json.Value, message: str, hint: str) fails { clikit.Fault } {
     if config_problem(next) is .Some(problem) { fail clikit.fault(INVALID_CONFIG_TAG, "$message: $problem", hint) }
 }

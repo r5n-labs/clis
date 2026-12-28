@@ -5,8 +5,8 @@ priv const FILE_LOCK_POLL_MS: u64 = 10
 priv const UNTOUCHED_LIMIT_MS: i64 = 5000
 priv const FILE_LOCK_NAME_LENGTH: u64 = 36
 
-/// `withFileLock` of cli-core: runs `use` while no other program changes the file `path`. The protocol is that
-/// of the TypeScript CLIs: unlike `with_lock` it judges a lock by its age and not by the process that holds it.
+/// Runs `use` while no other program changes the file `path`. The protocol is that of the TypeScript CLIs:
+/// unlike `with_lock` it judges a lock by its age and not by the process that holds it.
 priv fn with_file_lock<T>(path: str, use: () -> T fails E) -> T needs { Programs, std.sys.Random } fails { clikit.Fault, E } {
     let lock = "$path.lock"
     let owner = random_name(FILE_LOCK_NAME_LENGTH)?
@@ -17,9 +17,8 @@ priv fn with_file_lock<T>(path: str, use: () -> T fails E) -> T needs { Programs
     made
 }
 
-/// `acquireLockFile` of cli-core: creates the lock file `lock` with the text `owner`, which another process may
-/// give back later. One that nobody has touched for `untouched_ms` is abandoned. `false` when another owner
-/// still has it after `wait_ms`.
+/// Creates the lock file `lock` with the text `owner`, which another process may give back later. One that
+/// nobody has touched for `untouched_ms` is abandoned. `false` when another owner still has it after `wait_ms`.
 priv fn take_aged_lock(lock: str, owner: str, untouched_ms: i64, wait_ms: u64) -> bool needs { Programs } fails { clikit.Fault } {
     let judge = HolderJudge { untouched_ms: .Some(untouched_ms) }
     let deadline = std.sys.Clock.now() / NS_PER_MS + wait_ms

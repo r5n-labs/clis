@@ -16,7 +16,7 @@ priv struct ReviewReport {
     outcome: ReviewOutcome
 }
 
-/// `reviewTask`: has an agent review the change of a task, the active one unless `options` names another.
+/// Has an agent review the change of a task, the active one unless `options` names another.
 priv fn review_task(root: str, options: ReviewOptions) -> ReviewReport needs { Workflow } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let agent = select_agent(config, AgentRequest { agent: options.agent.clone(), model: options.model.clone(), route: review_route(config), role: .Review })?
@@ -30,7 +30,7 @@ priv fn review_task(root: str, options: ReviewOptions) -> ReviewReport needs { W
     ReviewReport { task: id, stage, outcome: run_review(target, agent, mut ledger)? }
 }
 
-/// `argusRequest`: whether this review asks argus, and whether it may go on without an answer.
+/// Whether this review asks argus, and whether it may go on without an answer.
 priv fn argus_request(config: AriConfig, options: ReviewOptions) -> Option<ArgusRequest> fails { clikit.Fault } {
     let explicit = options.argus == .Some(true)
     let verdicts_explicit = options.argus_verdicts == .Some(true)

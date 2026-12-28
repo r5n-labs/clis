@@ -32,7 +32,7 @@ priv fn reclaim_path(lock_path: str) -> str {
 }
 
 /// Whether the process `pid` may still be alive: only `ESRCH` from `kill(pid, 0)` says it is
-/// gone, as `processExists` in EvaluationStore.ts reads it.
+/// gone.
 priv fn process_alive(pid: u64) -> bool needs { std.sys.Process } {
     let probed = try std.sys.Process.kill(pid, 0)
     match probed {
@@ -45,8 +45,8 @@ priv fn this_host() -> str needs { std.sys.Env } {
     std.sys.Env.hostname() ?? ""
 }
 
-/// Whether the owner text `content` names a process of this host that is gone,
-/// `staleContent` in EvaluationStore.ts. Anything that is not such an owner is live.
+/// Whether the owner text `content` names a process of this host that is gone. Anything that is
+/// not such an owner is live.
 priv fn stale_owner(content: str) -> bool needs { std.sys.Env, std.sys.Process } {
     let doc = parse_js(content) catch { std.json.Bad { .. } => return false }
     if !(doc is .Object { .. }) { return false }
@@ -113,7 +113,7 @@ priv fn release_owned(path: str, owner: str) needs { std.sys.Fs } fails { clikit
 }
 
 /// Overwrites the stale owner in the open lock file `fd` with `owner`, padded with spaces to the
-/// old length, `overwriteStale` in EvaluationStore.ts: `false` when the owner is no longer stale.
+/// old length: `false` when the owner is no longer stale.
 priv fn overwrite_stale(fd: std.os.Fd, owner: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
     let current = std.bytes.Bytes.new()
     let size = std.sys.Fs.size(fd)?
@@ -136,7 +136,7 @@ priv fn replace_failed(path: str, cause: std.sys.IoError) -> clikit.Fault {
     }
 }
 
-/// Replaces the stale lock at `path` with `owner`, `takeOver` in EvaluationStore.ts.
+/// Replaces the stale lock at `path` with `owner`.
 priv fn take_over(path: str, owner: str) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { clikit.Fault } {
     let opened = try std.sys.Fs.open(path, .ReadWrite)
     let fd = match move opened {
@@ -156,14 +156,13 @@ priv fn take_over(path: str, owner: str) -> bool needs { std.sys.Fs, std.sys.Env
 }
 
 /// Whether a run could take the lock at `path`: it is missing, or stale with a replaceable
-/// reclaim file, `isReplaceableLock` in EvaluationStore.ts.
+/// reclaim file.
 priv fn replaceable_lock(path: str, depth: u64) -> bool needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
     if !(std.sys.Fs.exists(path) ?? true) { return true }
     depth < MAX_RECLAIM_DEPTH && stale_lock(path) && replaceable_lock(reclaim_path(path), depth + 1)
 }
 
-/// Claims the lock at `path` for `owner`, replacing a stale one through its reclaim file,
-/// `claim` in EvaluationStore.ts.
+/// Claims the lock at `path` for `owner`, replacing a stale one through its reclaim file.
 priv fn claim_lock(path: str, owner: str, depth: u64) -> Claim needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault } {
     if create_lock(path, owner)? { return .Held }
     if depth >= MAX_RECLAIM_DEPTH || !stale_lock(path) { return .Kept }
@@ -193,9 +192,9 @@ priv fn lock_owner() -> str needs { std.sys.Env, std.sys.Process, std.sys.Clock,
     compact_json(o.finish())
 }
 
-/// Takes the cache lock of `store` and restores its pending journals, `lock` in
-/// EvaluationStore.ts. A lock this process took is released again when restoring fails, or when a
-/// signal ends the process; one that arrives meanwhile waits until the lock is whole.
+/// Takes the cache lock of `store` and restores its pending journals. A lock this process took is
+/// released again when restoring fails, or when a signal ends the process; one that arrives
+/// meanwhile waits until the lock is whole.
 priv fn lock_cache(mut store: EvaluationStore) -> CacheLock needs { EndSignals, std.sys.Fs, FileMode, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
     make_state_dirs(store.directory) catch { e => fail io_fault("Cannot create Argus cache lock: ${std.path.join(store.directory, LOCK_FILE)}", LOCK_IO_HINT, e) }
     let path = std.path.join(store.directory, LOCK_FILE)

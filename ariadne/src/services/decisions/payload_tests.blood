@@ -2,7 +2,6 @@ namespace ariadne
 
 priv const CHOSEN_DECISIONS: u64 = 12
 priv const RECORDED_DECISIONS: u64 = 600
-priv const LIVE_DECISIONS: u64 = 12_000
 priv const DECISION_SIGNER_NAME: str = "ari@example.test"
 priv const DECISION_STEP_TIME: str = "2026-01-05T11:00:"
 priv const DECISION_VALUES: [str; 16] = ["null", "0", "1", "2", "3", "-0", "-1", "1.5", "1e300", "1e999", "18446744073709551616", "\"3\"", "\"x\"", "{}", "[]", "true"]
@@ -257,10 +256,6 @@ test "decision: payloads, what differs from them and what backs a decision are t
         assert_same_digests(mut r, "aimed", "decision-records", t.path(), asked_decisions(aimed), decision_texts(aimed), decision_lines(aimed))?
         let made = thrown_decisions(92, RECORDED_DECISIONS)?
         assert_same_digests(mut r, "made", "decision-records", t.path(), asked_decisions(made), decision_texts(made), decision_lines(made))?
-        if is_live(r) {
-            let more = thrown_decisions(93, live_rounds(LIVE_DECISIONS))?
-            assert_same_lines("more", decision_texts(more), reference_text(r, t.path(), "decision-records", [given_json(t.path(), asked_decisions(more))?])?, decision_lines(more))
-        }
         close_recording(r)?
     }
 }

@@ -17,14 +17,12 @@ priv struct TrustedHash {
     trusted_at: str
 }
 
-/// `repositoryRecordPath`: the record of the repository whose git directory has the real path
-/// `repository`.
+/// The record of the repository whose git directory has the real path `repository`.
 priv fn repository_record_path(repository: str) -> str needs { UserPlaces } fails { clikit.Fault } {
     join_path(join_path(trust_directory()?, REPOSITORIES_DIRECTORY), trust_file_name(repository))
 }
 
-/// `trustedHashes`: what the user trusts in `repository`, the newest last; nothing when the record cannot
-/// be read.
+/// What the user trusts in `repository`, the newest last; nothing when the record cannot be read.
 priv fn trusted_hashes(repository: str) -> Vec<TrustedHash> needs { UserPlaces } fails { clikit.Fault } {
     let path = repository_record_path(repository)?
     read_repository_record(path, repository) ?? []
@@ -36,7 +34,7 @@ priv fn read_repository_record(path: str, repository: str) -> Vec<TrustedHash> n
     parse_repository_record(parse_js(read_file(path)?)?, repository)?
 }
 
-/// `parseRepositoryRecord`: the digests in `v`, which has to be the record of `repository`.
+/// The digests in `v`, which has to be the record of `repository`.
 priv fn parse_repository_record(v: std.json.Value, repository: str) -> Vec<TrustedHash> fails { ValidationError } {
     let record = read_object(.Some(v), "trust", ["v", "repository", "trusted"])?
     let current = field(record, "v") is .Some(version) && version is .Number(n) && js_number_value(n.text) == REPOSITORY_RECORD_VERSION
@@ -58,8 +56,7 @@ priv fn read_trust_member(v: std.json.Value, name: str, path: str) -> str fails 
     read_non_empty_string(required(field(v, name), "$path.$name")?, "$path.$name")?
 }
 
-/// `addTrustedHash`: puts `entry` behind what the user trusts in `repository`, without an older entry of
-/// the same digest.
+/// Puts `entry` behind what the user trusts in `repository`, without an older entry of the same digest.
 priv fn add_trusted_hash(repository: str, entry: TrustedHash) needs { TrustStore } fails { clikit.Fault } {
     under_trust_lock(repository) { =>
         let trusted = trusted_hashes(repository)?.filter({ item => item.sha256 != entry.sha256 })
@@ -69,8 +66,8 @@ priv fn add_trusted_hash(repository: str, entry: TrustedHash) needs { TrustStore
     }?
 }
 
-/// `removeTrustedHashes`: whether the digest `sha256`, or every digest without one, was trusted in
-/// `repository` and is not any more. The record goes with its last digest.
+/// Whether the digest `sha256`, or every digest without one, was trusted in `repository` and is not
+/// any more. The record goes with its last digest.
 priv fn remove_trusted_hashes(repository: str, sha256: Option<str>) -> bool needs { TrustStore } fails { clikit.Fault } {
     let path = repository_record_path(repository)?
     if !exists_at(path) { return false }

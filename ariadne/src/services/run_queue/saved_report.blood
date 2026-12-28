@@ -4,20 +4,19 @@ namespace ariadne
 priv const KEPT_REPORTS: u64 = 20
 priv const NO_REPORT_TAG: str = "NoRunReport"
 
-/// `writeReport`.
 priv fn write_queue_report(paths: RunPaths, report: QueueReport) needs { Store } fails { clikit.Fault } {
     private_directory(paths.reports)?
     write_file_atomically(run_report_path(paths, report.run), std.bytes.of_str(stable_stringify(queue_report_json(report, .Made))), AtomicWrite { mode: .Some(PRIVATE_FILE_MODE) })?
 }
 
-/// `pruneReports`: removes the oldest reports, but never the one of the run `live`.
+/// Removes the oldest reports, but never the one of the run `live`.
 priv fn prune_reports(paths: RunPaths, live: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let runs = report_runs(paths.reports)?.filter({ run => run != live })
     if runs.len() < KEPT_REPORTS { return }
     for run in runs[..runs.len() - (KEPT_REPORTS - 1)] { remove_file(run_report_path(paths, run))? }
 }
 
-/// `reportRuns`: the runs that have a report in `directory`, the oldest first.
+/// The runs that have a report in `directory`, the oldest first.
 priv fn report_runs(directory: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<str> = []
     if !exists_at(directory) { return out }
@@ -29,19 +28,17 @@ priv fn report_runs(directory: str) -> Vec<str> needs { std.sys.Fs } fails { cli
     out
 }
 
-/// `newestReportFile`.
 priv fn newest_report_file(directory: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let runs = report_runs(directory)?
     if runs.is_empty() { .None } else { .Some(join_path(directory, "${runs[runs.len() - 1]}$RUN_JSON_EXTENSION")) }
 }
 
-/// `parseReportText`.
 priv fn parse_report_text(text: str, path: str) -> QueueReport fails { clikit.Fault } {
     let value = parse_js(text) catch { _ => fail exit_fault("$path is not valid JSON", state_file_hint(path)) }
     with_validation("run report $path", state_file_hint(path), try read_queue_report(.Some(value)))?
 }
 
-/// `newestReport`: the report of the newest run in this clone.
+/// The report of the newest run in this clone.
 priv fn newest_report(paths: RunPaths) -> QueueReport needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(file) = newest_report_file(paths.reports)? else { fail clikit.fault(NO_REPORT_TAG, "No run report exists in this clone", "Run 'ari run --all' first") }
     parse_report_text(read_file(file)?, file)?

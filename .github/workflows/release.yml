@@ -8,9 +8,6 @@ concurrency:
   group: ${{ startsWith(github.event.head_commit.message, 'chore(release):') && format('sisyphus-release-{0}', github.ref_name) || format('no-release-{0}', github.run_id) }}
   cancel-in-progress: false
 
-env:
-  BUN_VERSION: "1.4.5"
-
 defaults:
   run:
     shell: bash
@@ -44,14 +41,12 @@ jobs:
         run: git submodule update --init --recursive
 
       - uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Check the release source
         run: |
           REPORT="$RUNNER_TEMP/release-source.json"
           STATUS=0
-          bun sis roll --publish-only --dry-run --tags --no-npm --json > "$REPORT" || STATUS=$?
+          node_modules/.bin/sis roll --publish-only --dry-run --tags --no-npm --json > "$REPORT" || STATUS=$?
           cat "$REPORT"
 
           RESULT=$(jq -r '.status // empty' "$REPORT" 2>/dev/null || true)
@@ -82,13 +77,9 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
 
-      - uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
       - name: Plan the release unit binaries
         id: plan
-        run: bun tools/scripts/release-units.ts plan
+        run: sh tools/scripts/release-units.sh plan
 
   binaries:
     name: Binary (${{ matrix.unit }}-${{ matrix.platform }})
@@ -118,12 +109,6 @@ jobs:
       - name: Fetch the Blood dependencies of the workspace
         working-directory: ${{ matrix.root }}
         run: ~/.blood/bin/blood pkg fetch
-
-      - name: Install Bun for the unit tests
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-          no-cache: true
 
       - name: Install npm 11 for the unit tests
         env:
@@ -236,14 +221,9 @@ jobs:
         run: rm -f "$SIS_RELEASE_DIR/.write.lock" "$SIS_RELEASE_DIR"/.write.lock.*.owner "$SIS_RELEASE_DIR"/.write.lock.*.claim
 
       - uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Lint before release
-        run: bun biome check
 
       - name: Test before release
-        run: bun run test
+        run: sh tools/scripts/test.sh
 
       - name: Download the release unit binaries
         if: needs.plan.outputs.released == 'true'
@@ -254,7 +234,7 @@ jobs:
       - name: Check the release unit binaries
         if: needs.plan.outputs.released == 'true'
         run: |
-          bun tools/scripts/release-units.ts verify "$RUNNER_TEMP/release-artifacts" "$RUNNER_TEMP/binaries" "$GITHUB_SHA"
+          sh tools/scripts/release-units.sh verify "$RUNNER_TEMP/release-artifacts" "$RUNNER_TEMP/binaries" "$GITHUB_SHA"
           echo "SIS_PREBUILT_DIR=$RUNNER_TEMP/binaries" >> "$GITHUB_ENV"
 
       - name: Publish the prepared release
@@ -268,9 +248,9 @@ jobs:
           REPORT="$RUNNER_TEMP/release.json"
           STATUS=0
           if [ -f "$SIS_RELEASE_DIR/active.json" ]; then
-            bun sis roll --resume --json > "$REPORT" || STATUS=$?
+            node_modules/.bin/sis roll --resume --json > "$REPORT" || STATUS=$?
           else
-            bun sis roll --publish-only --json --yes > "$REPORT" || STATUS=$?
+            node_modules/.bin/sis roll --publish-only --json --yes > "$REPORT" || STATUS=$?
           fi
 
           cat "$REPORT"

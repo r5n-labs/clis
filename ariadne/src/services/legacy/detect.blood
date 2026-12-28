@@ -10,7 +10,7 @@ priv struct LegacyFindings {
 
 priv const MAX_LEGACY_BYTES: u64 = 1_048_576
 
-/// `detectLegacy`: what ari 0.7 left below `base`. What cannot be read counts as nothing.
+/// What ari 0.7 left below `base`. What cannot be read counts as nothing.
 priv fn detect_legacy(base: str, scope: InstallScope) -> LegacyFindings needs { std.sys.Fs } {
     let out = LegacyFindings { scope }
     for target in legacy_mcp_targets() {
@@ -28,12 +28,11 @@ priv fn detect_legacy(base: str, scope: InstallScope) -> LegacyFindings needs { 
     out
 }
 
-/// `hasLegacy`.
 priv fn has_legacy(findings: LegacyFindings) -> bool {
     !findings.mcp.is_empty() || !findings.skills.is_empty()
 }
 
-/// `legacyUninstallCommand`: how a person gets rid of `findings`.
+/// How a person gets rid of `findings`.
 priv fn legacy_uninstall_command(findings: LegacyFindings) -> Option<str> {
     if !has_legacy(findings) { return .None }
     let words: Vec<str> = ["ari uninstall"]
@@ -44,7 +43,7 @@ priv fn legacy_uninstall_command(findings: LegacyFindings) -> Option<str> {
     .Some(std.text.join(words, " "))
 }
 
-/// `legacyReason`: why a person should.
+/// Why a person should.
 priv fn legacy_reason(findings: LegacyFindings) -> str {
     let left: Vec<str> = []
     if !findings.mcp.is_empty() { left.push("an MCP entry that starts the removed 'ari mcp serve'") }
@@ -57,7 +56,7 @@ priv fn json_holds_server(text: str) -> bool {
     parse_js_loosely(without_json_comments(text)) is .Some(value) && holds_ari_server(value)
 }
 
-/// `readSmallFile`: the text of the file that `path` leads to, or `.None` when it is none, too large or closed.
+/// The text of the file that `path` leads to, or `.None` when it is none, too large or closed.
 priv fn small_text(path: str) -> Option<str> needs { std.sys.Fs } {
     let found: Option<std.sys.Stat> = target_at(path) ?? .None
     let .Some(s) = found else { return .None }

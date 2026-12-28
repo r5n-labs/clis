@@ -9,9 +9,6 @@ priv layer AtTerminal: std.sys.Stdio needs { std.sys.Stdio } {
     fn is_tty(_fd: i32) -> bool { true }
 }
 
-/// The entry of an ari that runs from where a package manager put this helper; `scripts/upgrade-test.ts` asks for it.
-priv const OWN_ENTRY: str = "own"
-
 /// Runs `ari update` as the ari `<version>` at `<entry>`, on a terminal when `<seat>` is `terminal`. It
 /// refuses to start unless the home is one of a fixture.
 priv fn help_with_update(args: [str]) -> u8 needs { UserPlaces, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault } {
@@ -31,7 +28,7 @@ priv fn help_with_update(args: [str]) -> u8 needs { UserPlaces, FileMode, std.sy
         }
         at += 1
     }
-    let entry = if args[0] == OWN_ENTRY { running_entry()? } else { args[0].clone() }
+    let entry = args[0].clone()
     let ran = if args[2] == "terminal" { try { provide { AtTerminal } { say_update(entry, args[1], options)? } } } else { try say_update(entry, args[1], options) }
     match ran {
         .Ok(code) => code,

@@ -14,7 +14,7 @@ priv const SIGNATURE_VERSION: u64 = 1
 priv const UINT32_BYTES: u64 = 4
 priv const BASE64_BLOCK: u64 = 4
 
-/// What a security key says about the touch that made a signature, `SkEvidence` of sshsig.ts.
+/// What a security key says about the touch that made a signature.
 @derive(Copy, std.Eq, std.Show)
 priv struct SignerTouch {
     user_present: bool
@@ -22,8 +22,8 @@ priv struct SignerTouch {
     counter: u64
 }
 
-/// What an SSH signature says about itself, `SshsigEvidence` of sshsig.ts. Nothing here is proved:
-/// only `ssh-keygen` checks the signature. `touch` is none for a key that is no security key.
+/// What an SSH signature says about itself. Nothing here is proved: only `ssh-keygen` checks the
+/// signature. `touch` is none for a key that is no security key.
 @derive(std.Eq, std.Show)
 priv struct SignerEvidence {
     key_type: str
@@ -44,7 +44,7 @@ priv fn signer_refused(why: str) -> SignerRefused {
     SignerRefused { why: why.clone() }
 }
 
-/// `sshsigEvidence`: reads the armoured signature `armoured`, which anybody may have written.
+/// Reads the armoured signature `armoured`, which anybody may have written.
 priv fn signer_evidence(armoured: str) -> SignerEvidence fails { SignerRefused } {
     let blob = signer_blob(armoured)?
     let data: [u8] = blob.view_of()

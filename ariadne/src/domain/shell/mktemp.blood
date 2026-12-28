@@ -9,8 +9,7 @@ priv const MKTEMP_TMPDIR: str = "--tmpdir"
 priv const MKTEMP_TMPDIR_VALUE: str = "--tmpdir="
 priv const MKTEMP_PARENT: str = "-p"
 
-/// `substitutedMktemp`: the words of mktemp when `word` is `$(mktemp …)`:
-/// `/^\$\(\s*mktemp((?:\s[^()`]*)?)\)$/`.
+/// The words of mktemp when `word` is `$(mktemp …)`: `/^\$\(\s*mktemp((?:\s[^()`]*)?)\)$/`.
 priv fn substituted_mktemp(word: str) -> Option<Vec<str>> {
     if !word.starts_with("$$(") || !word.ends_with(")") || word.len() < 3 { return .None }
     let inner = word[2..word.len() - 1]
@@ -24,8 +23,8 @@ priv fn substituted_mktemp(word: str) -> Option<Vec<str>> {
     .Some(words)
 }
 
-/// `flattenedMktemp`: the words of mktemp when `value` is the start of a substitution and the command
-/// behind the one at `at` is the mktemp in it.
+/// The words of mktemp when `value` is the start of a substitution and the command behind the one at
+/// `at` is the mktemp in it.
 priv fn flattened_mktemp(commands: [ShellCommand], at: u64, value: str) -> Option<Vec<str>> {
     if value != "$$" && !value.is_empty() { return .None }
     let opener: str = if value.is_empty() { BACKTICK_SIGN } else { "(" }
@@ -38,7 +37,7 @@ priv fn flattened_mktemp(commands: [ShellCommand], at: u64, value: str) -> Optio
     .Some(words[1..].to_vec())
 }
 
-/// `mktempPlace`: the path that mktemp with `words` makes for the shell of `frame`.
+/// The path that mktemp with `words` makes for the shell of `frame`.
 priv fn mktemp_place(frame: ShellFrame, words: [str]) -> ShellPlace needs { std.sys.Env } {
     let parent: Option<str> = .None
     let template: Option<str> = .None

@@ -3,8 +3,7 @@ namespace argus
 priv const MAX_USAGE_EXAMPLES: u64 = 3
 priv const NAMED_LIST_BYTES: u64 = 3
 
-/// What a target rests on before a question adds to it, `Evidence` in ContextBuilder.ts. `bytes` is
-/// its size as JSON.
+/// What a target rests on before a question adds to it. `bytes` is its size as JSON.
 priv struct ContextEvidence {
     source: str
     related: Vec<(str, str)> = []
@@ -22,7 +21,7 @@ priv fn evidence_bytes(e: ContextEvidence) -> u64 {
     bytes + ",\"unresolved\":".len() + list_bytes(gaps) { gap => "{\"path\":,\"expressions\":}".len() + json_bytes(gap.path) + list_bytes(gap.expressions) { text => json_bytes(text) } }
 }
 
-/// Adds the bodies of up to three callers of the target at `at`, `usages` in SupportingContext.ts.
+/// Adds the bodies of up to three callers of the target at `at`.
 priv fn add_usages(mut support: SupportingEvidence, mut p: Project, modules: [TsModule], at: TargetPlace) {
     let kind = p.kinds[at.file]
     let id = p.files.files[at.file].targets[at.target].id.clone()

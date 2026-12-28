@@ -53,6 +53,6 @@ priv fn count_of(v: std.json.Value, key: str) -> u64 {
 }
 
 /// Runs `steps` of the query `sleep`, as `assert_same_steps` does.
-priv fn assert_same_sleep(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
-    assert_same_steps(mut r, title, dir, steps, kept, StepQuery { name: "sleep", places: SLEEP_PLACES.to_vec(), sorted: true })?
+priv fn assert_same_sleep(mut r: Recording, title: str, dir: str, steps: [std.json.Value]) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    assert_same_steps(mut r, title, dir, steps, StepQuery { name: "sleep", places: SLEEP_PLACES.to_vec(), sorted: true })?
 }

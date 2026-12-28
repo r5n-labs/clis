@@ -33,12 +33,11 @@ priv struct KnowledgeEntry {
     text: str
 }
 
-/// `parseEntry` of knowledge.ts.
 priv fn parse_entry(id: str, text: str) -> KnowledgeEntry fails { clikit.Fault } {
     parse_entry_with(id, text, "Restore .ari/knowledge/$id.md from git")?
 }
 
-/// `parseEntry` with a `hint` of its own, for an entry that is not in the repository.
+/// `parse_entry` with a `hint` of its own, for an entry that is not in the repository.
 priv fn parse_entry_with(id: str, text: str, hint: str) -> KnowledgeEntry fails { clikit.Fault } {
     with_validation("knowledge entry \"$id\"", hint, try read_entry(id, text))?
 }
@@ -71,7 +70,7 @@ priv fn is_date(text: str) -> bool {
     true
 }
 
-/// `serialiseEntry`: the file of `entry`.
+/// The file of `entry`.
 priv fn serialise_entry(entry: KnowledgeEntry) -> str {
     let superseded_by = if entry.superseded_by is .Some(id) { yaml_string(id) } else { "null" }
     let fields: Vec<str> = [
@@ -86,7 +85,7 @@ priv fn serialise_entry(entry: KnowledgeEntry) -> str {
     join_front_matter(fields, "${js_trimmed(entry.text)}\n")
 }
 
-/// `normaliseText`: the text by which two entries count as the same.
+/// The text by which two entries count as the same.
 priv fn normalise_text(text: str) -> str {
     js_trimmed(js_collapsed(js_lower(normalised(text, .Nfc))))
 }

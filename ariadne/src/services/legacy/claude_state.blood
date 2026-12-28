@@ -16,7 +16,6 @@ priv const CLAUDE_HOME_VARIABLE: str = "CLAUDE_CONFIG_DIR"
 priv const CLAUDE_PROJECTS_KEY: str = "projects"
 priv const CLAUDE_LOCAL_MCP_REMOVAL: str = "claude mcp remove --scope local ari"
 
-/// `claudeStateServers`.
 priv fn claude_state_servers() -> Vec<ClaudeStateServer> needs { UserPlaces } fails { clikit.Fault } {
     let out: Vec<ClaudeStateServer> = []
     for file in claude_state_files()? {
@@ -29,7 +28,7 @@ priv fn claude_state_servers() -> Vec<ClaudeStateServer> needs { UserPlaces } fa
     out
 }
 
-/// `claudeStateFixes`: what a person has to do, each thing once.
+/// What a person has to do, each thing once.
 priv fn claude_state_fixes(servers: [ClaudeStateServer]) -> Vec<str> {
     let out: Vec<str> = []
     for server in servers { if !out.contains(server.fix) { out.push(server.fix.clone()) } }

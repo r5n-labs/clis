@@ -3,13 +3,13 @@ namespace ariadne
 priv const TOML_BLOCK_BEGIN: str = "# ari:begin"
 priv const TOML_BLOCK_END: str = "# ari:end"
 
-/// `hasTomlBlock`: whether `text` holds the start of the block that ari 0.7 wrote.
+/// Whether `text` holds the start of the block that ari 0.7 wrote.
 priv fn has_toml_block(text: Option<str>) -> bool {
     (text ?? "").split("\n").any({ line => is_toml_marker(line, TOML_BLOCK_BEGIN) })
 }
 
-/// `withoutTomlBlock`: the settings `text` without the block of ari and the empty line before it, or `.None`
-/// when nothing else is left. `file` names them to the user.
+/// The settings `text` without the block of ari and the empty line before it, or `.None` when nothing else
+/// is left. `file` names them to the user.
 priv fn without_toml_block(file: str, text: str) -> Option<str> fails { clikit.Fault } {
     let .Some((start, end)) = toml_block_span(file, text)? else { return .Some(text.clone()) }
     let after = if text[end..].starts_with("\r\n") { text[end + 2..] } else if text[end..].starts_with("\n") { text[end + 1..] } else { text[end..] }

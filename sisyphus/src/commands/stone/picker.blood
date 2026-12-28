@@ -19,7 +19,7 @@ priv fn stone_action_label(action: StoneAction) -> str {
     }
 }
 
-/// `sis stone` without ids at a terminal: the person picks the stones, as `picker.ts` lets them.
+/// `sis stone` without ids at a terminal: the person picks the stones.
 priv fn run_stone_picker(cwd: str, config: Config, action: PickAction, message: Option<str>, delete: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock, clikit.Console } fails { clikit.Fault } {
     let stones = list_stones(cwd, config)?
     if stones.is_empty() {

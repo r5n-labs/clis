@@ -37,8 +37,8 @@ priv struct ImportFacts {
     max_bytes: u64
 }
 
-/// `readImportProposalFile`: everything that is wrong with the form of the file is a problem, so that its
-/// author sees all of it at once.
+/// Everything that is wrong with the form of the file is a problem, so that its author sees all of it at
+/// once.
 priv fn read_import_proposal(path: str, limit: u64) -> ReadProposal needs { std.sys.Fs } fails { clikit.Fault } {
     if !exists_at(path) { fail exit_fault("The proposal file $path does not exist", IMPORT_PROPOSAL_HINT) }
     let bytes = read_bytes(path)?
@@ -99,7 +99,6 @@ priv fn proposed_items(v: Option<view std.json.Value>, path: str, mut problems: 
     out
 }
 
-/// `readEntry` of proposal.ts.
 priv fn read_proposed_import(v: Option<view std.json.Value>, path: str, limit: u64, position: u64) -> ProposedImport fails { ValidationError } {
     let raw = read_object(v, path, ["kind", "scope", "text", "local", "from"])?
     let everywhere = js_list([])
@@ -111,9 +110,8 @@ priv fn read_proposed_import(v: Option<view std.json.Value>, path: str, limit: u
     ProposedImport { draft, local, from, position }
 }
 
-/// `proposalProblems` of proposal.ts: why `proposal` cannot be carried out. What would be committed must
-/// hold no private data and nothing of a local entry, neither of one that is there nor of one that the
-/// proposal itself keeps local.
+/// Why `proposal` cannot be carried out. What would be committed must hold no private data and nothing of a
+/// local entry, neither of one that is there nor of one that the proposal itself keeps local.
 priv fn import_problems(proposal: ImportProposal, facts: ImportFacts, tier: LocalTier) -> Vec<str> fails { clikit.Fault } {
     let problems: Vec<str> = []
     let current: Map<str, ScannedMemory> = Map.new()
@@ -176,7 +174,7 @@ priv fn import_budget_problems(proposal: ImportProposal, facts: ImportFacts, tie
     out
 }
 
-/// `committedProblems`: why `entry` may not get into a commit.
+/// Why `entry` may not get into a commit.
 priv fn uncommittable_import(entry: ProposedImport, place: str, current: Map<str, ScannedMemory>, p: PrivacyPatterns) -> Vec<str> fails { clikit.Fault } {
     let out: Vec<str> = []
     let found: Vec<str> = []
@@ -191,8 +189,7 @@ priv fn uncommittable_import(entry: ProposedImport, place: str, current: Map<str
     out
 }
 
-/// `proposalPathProblem`: refuses a proposal inside a working tree that git does not ignore, because it holds
-/// private text.
+/// Refuses a proposal inside a working tree that git does not ignore, because it holds private text.
 priv fn import_path_problem(root: str, file: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     if !exists_at(file) { return .None }
     let real = real_path(file)?

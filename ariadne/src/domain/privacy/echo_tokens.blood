@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// What makes a token of a local entry worth finding, `EchoToken` of local-echo.ts.
+/// What makes a token of a local entry worth finding.
 @derive(Copy, std.Eq, std.Show)
 priv enum EchoToken {
     Email,
@@ -79,7 +79,7 @@ priv fn matches_by_line(p: JsPattern, text: str) -> Vec<JsMatch> fails { Pattern
     out
 }
 
-/// `distinctiveTokens` of local-echo.ts: the addresses, hosts, URLs and keys in `text`, each once.
+/// The addresses, hosts, URLs and keys in `text`, each once.
 priv fn distinctive_tokens(p: EchoPatterns, text: str) -> Vec<DistinctiveToken> fails { PatternStopped } {
     let plain = folded_text(text)
     let lower = lower_in_place(plain).text
@@ -161,8 +161,8 @@ priv fn byte_runs(text: str, least: u64, belongs: u8 -> bool) -> Vec<str> {
     out
 }
 
-/// `urlTokens`: a URL that says more than the name of its host, and the same without its scheme,
-/// its query and `www.`.
+/// A URL that says more than the name of its host, and the same without its scheme, its query and
+/// `www.`.
 priv fn url_tokens(raw: str) -> Vec<DistinctiveToken> {
     let end = raw.len()
     while end > 0 && ends_a_sentence(raw.byte(end - 1)) { end -= 1 }
@@ -229,7 +229,7 @@ priv fn without_www(address: str) -> str {
     if shorter.contains(".") { shorter } else { address.clone() }
 }
 
-/// `pathHost`: whether `host` in front of `path` is a host and not a directory or a member in code.
+/// Whether `host` in front of `path` is a host and not a directory or a member in code.
 priv fn has_named_path(host: str, path: str) -> bool {
     if !is_host_name(host) || is_reserved_host(host) || is_member_chain(host) { return false }
     if is_one_of(last_label(host), PUBLIC_SUFFIXES) || is_internal_host(host) { return true }
@@ -251,7 +251,7 @@ priv fn without_service_labels(host: str) -> str {
     host[from..].clone()
 }
 
-/// `distinctiveHost`. `located` says that `//` or `@` stands before the name.
+/// `located` says that `//` or `@` stands before the name.
 priv fn is_distinctive_host(host: str, located: bool) -> bool {
     if !is_host_name(host) || is_reserved_host(host) { return false }
     if !located && is_member_chain(host) { return false }
@@ -260,7 +260,7 @@ priv fn is_distinctive_host(host: str, located: bool) -> bool {
     host.contains("-") || has_digit(host) || is_one_of(last_label(host), PUBLIC_SUFFIXES)
 }
 
-/// `memberChain`: whether `host` is how code names a member, such as `config.server.dev`.
+/// Whether `host` is how code names a member, such as `config.server.dev`.
 priv fn is_member_chain(host: str) -> bool {
     if !is_one_of(host.split(".")[0], CODE_RECEIVERS) { return false }
     !is_internal_host(host) || host.ends_with(".local")
@@ -270,7 +270,7 @@ priv fn is_internal_host(host: str) -> bool {
     INTERNAL_HOST_SUFFIXES.any { suffix => host.ends_with(".$suffix") }
 }
 
-/// `hostShaped`: whether `host` has the form of a name of a host and is not the name of a file.
+/// Whether `host` has the form of a name of a host and is not the name of a file.
 priv fn is_host_name(host: str) -> bool {
     let labels = host.split(".")
     let last = last_label(host)

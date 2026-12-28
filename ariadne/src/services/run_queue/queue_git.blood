@@ -25,12 +25,12 @@ priv fn queue_git(cwd: str, args: [str], options: GitOptions) -> GitOutput needs
     run_git(cwd, args, GitOptions { vars, allowed: options.allowed.clone(), input: options.input.clone() })?
 }
 
-/// `taskGit`: the same with a failure that says what a person does about it, `RunGitFailed`.
+/// The same with a failure that says what a person does about it, `RunGitFailed`.
 priv fn task_git(cwd: str, args: [str], options: GitOptions) -> GitOutput needs { Programs } fails { clikit.Fault } {
     queue_git(cwd, args, options) catch { f => fail queue_git_failure(cwd, args, f, QUEUE_RUN_HINT) }
 }
 
-/// `gitFailure`: the failure `f` of git with `args` in `cwd`, for a person. An interruption stays one.
+/// The failure `f` of git with `args` in `cwd`, for a person. An interruption stays one.
 priv fn queue_git_failure(cwd: str, args: [str], f: clikit.Fault, hint: str) -> clikit.Fault {
     if is_interruption(f) { return f.clone() }
     let word: str = if args.len == 0 { "" } else { args[0] }
@@ -45,12 +45,12 @@ priv fn ask_queue_git(cwd: str, args: [str]) -> GitOutput needs { Programs } fai
     queue_git(cwd, args, GitOptions { allowed: [SUCCESS, GIT_NO] }) catch { f => fail queue_git_failure(cwd, args, f, QUEUE_QUERY_HINT) }
 }
 
-/// `taskStateDirectory`: where ari keeps the state of `worktree`.
+/// Where ari keeps the state of `worktree`.
 priv fn task_state_directory(worktree: str) -> str needs { Programs } fails { clikit.Fault } {
     resolve_path(worktree, js_trimmed(task_git(worktree, ["rev-parse", "--git-path", STATE_DIRECTORY], GitOptions {})?.stdout))
 }
 
-/// `taskHead`: the commit that `worktree` stands on.
+/// The commit that `worktree` stands on.
 priv fn task_head(worktree: str) -> str needs { Programs } fails { clikit.Fault } {
     js_trimmed(task_git(worktree, ["rev-parse", "--verify", "HEAD^{commit}"], GitOptions {})?.stdout)
 }
@@ -73,19 +73,19 @@ priv struct RefMove {
     to: str
 }
 
-/// `moveRef`: lets the ref of `m` name its new commit, but only while it names the old one.
+/// Lets the ref of `m` name its new commit, but only while it names the old one.
 priv fn move_ref(cwd: str, m: RefMove) -> bool needs { Programs } fails { clikit.Fault } {
     queue_git(cwd, ["update-ref", m.ref.clone(), m.to.clone(), m.from.clone()], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?.exit_code == SUCCESS
 }
 
-/// `deleteRef`: removes `ref`, but only while it names `expected`.
+/// Removes `ref`, but only while it names `expected`.
 priv fn delete_ref(cwd: str, ref: str, expected: str) -> bool needs { Programs } fails { clikit.Fault } {
     queue_git(cwd, ["update-ref", "-d", ref.clone(), expected.clone()], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?.exit_code == SUCCESS
 }
 
-/// `runLimited`: runs the command `argv` of the configuration in `cwd`, for `seconds` at the most, and
-/// repeats what it wrote on the standard error. Nothing that it started runs on. The caller has asked
-/// whether a person trusts the configuration.
+/// Runs the command `argv` of the configuration in `cwd`, for `seconds` at the most, and repeats what
+/// it wrote on the standard error. Nothing that it started runs on. The caller has asked whether a
+/// person trusts the configuration.
 priv fn run_limited(cwd: str, argv: [str], seconds: f64) -> LimitedOutput needs { Programs, std.sys.Stdio } fails { clikit.Fault } {
     stop_if_interrupted()?
     let vars = absolute_path_vars()
@@ -103,13 +103,13 @@ priv fn not_started(why: str) -> LimitedOutput {
     LimitedOutput { exit_code: NOT_STARTED, started: false, timed_out: false, tail: why.clone() }
 }
 
-/// `lastLines`: the last `count` lines of `text` that hold something.
+/// The last `count` lines of `text` that hold something.
 priv fn last_lines(text: str, count: u64) -> str {
     let lines = text.split("\n").filter({ line => !is_js_blank(line) })
     std.text.join(lines[lines.len() - std.num.min(count, lines.len())..].to_vec(), "\n")
 }
 
-/// `reasonOf`: what `f` says and what to do about it, on one line.
+/// What `f` says and what to do about it, on one line.
 priv fn reason_of(f: clikit.Fault) -> str {
     if f.hint.is_empty() { f.message.clone() } else { "${f.message}; ${f.hint}" }
 }

@@ -31,7 +31,7 @@ priv struct AutomaticSnapshot {
     warning: Option<str> = .None
 }
 
-/// `saveSnapshot`: keeps the plan of a task, so that a person can bring its designs back.
+/// Keeps the plan of a task, so that a person can bring its designs back.
 priv fn save_snapshot(root: str, options: SnapshotOptions) -> SavedSnapshot needs { Store } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let state = state_directory(root)?
@@ -49,8 +49,8 @@ priv fn save_snapshot(root: str, options: SnapshotOptions) -> SavedSnapshot need
     }?
 }
 
-/// `snapshotAutomatically`: saves a snapshot of `task` when the configuration allows it. A snapshot that
-/// fails is a warning and stops nothing, but a signal still does.
+/// Saves a snapshot of `task` when the configuration allows it. A snapshot that fails is a warning and
+/// stops nothing, but a signal still does.
 priv fn snapshot_automatically(root: str, task: str, trigger: SnapshotTrigger) -> AutomaticSnapshot needs { Store } fails { clikit.Fault } {
     match (try saved_automatically(root, task, trigger)) {
         .Ok(done) => done,
@@ -72,7 +72,7 @@ priv fn task_to_save(state: str) -> str needs { std.sys.Fs } fails { clikit.Faul
     active.task
 }
 
-/// `capturePlan`: the plan of the task `id` as it is now, and a warning for each artifact that cannot be kept.
+/// The plan of the task `id` as it is now, and a warning for each artifact that cannot be kept.
 priv fn capture_plan(root: str, id: str, config: AriConfig) -> (SnapshotPlan, Vec<str>) needs { Programs, FileMode } fails { clikit.Fault } {
     let stored = read_task(root, id, config)?
     let pack = resolve_pack(stored.task.contract.pack, list_project_packs(root)?)?
@@ -99,7 +99,7 @@ priv fn capture_plan(root: str, id: str, config: AriConfig) -> (SnapshotPlan, Ve
     (plan, warnings)
 }
 
-/// `planKey`: whether two plans hold the same. How the context was built does not count, only what it says.
+/// Whether two plans hold the same. How the context was built does not count, only what it says.
 priv fn is_same_plan(left: SnapshotPlan, right: SnapshotPlan) -> bool {
     left.contract_sha256 == right.contract_sha256 && left.context.sha256 == right.context.sha256 && left.notes == right.notes && left.record == right.record && artifact_hashes(left) == artifact_hashes(right)
 }
@@ -110,7 +110,7 @@ priv fn artifact_hashes(plan: SnapshotPlan) -> Vec<(str, str)> {
     out
 }
 
-/// `artifactPaths`: the files that the gates of `pack` ask the task `id` for, each once and in order.
+/// The files that the gates of `pack` ask the task `id` for, each once and in order.
 priv fn snapshot_artifact_paths(pack: Pack, id: str) -> Vec<str> {
     let out: Vec<str> = []
     for stage in pack.stages {
@@ -132,7 +132,6 @@ priv enum CapturedArtifact {
     Missing,
 }
 
-/// `readArtifact`.
 priv fn captured_artifact(root: str, path: str, mut known: Map<str, bool>) -> CapturedArtifact needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(found) = entry_at(join_path(root, path))? else { return .Missing }
     if found.kind is .Symlink || through_link(root, path, mut known)? { return .Skipped("it is a symbolic link or lies behind one") }

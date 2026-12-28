@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_SLEEP_STEPS: u64 = 260
-priv const LIVE_SLEEP_STEPS: u64 = 1500
 priv const SLEEP_IDS: [str; 11] = ["bun-a", "bun-b", "bun-c", "tests", "tests-2", "merged", "merged-2", "rule", "choice", "claude", "missing"]
 priv const SLEEP_TEXTS: [str; 14] = [
     "The build uses Bun 1.4.", "the  build uses BUN 1.4.", "The build uses Bun 1.5.", "The build does not use Bun 1.4.", "Tests need a real git binary on PATH.", "Tests need no git binary on PATH.", "tests need a real git  binary on path.", "Merged", "Merged.", "\u{1F600} Zażółć gęślą jaźń", "x", "Reach db7.corp.internal",
@@ -143,12 +142,7 @@ test "sleep: made-up knowledge, tasks and proposals end as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let g = std.rand.seeded(21)
-        assert_same_sleep(mut r, "made", dir, thrown_sleep_steps(mut g, RECORDED_SLEEP_STEPS), true)?
-        if is_live(r) {
-            let rounds = live_rounds(LIVE_SLEEP_STEPS)
-            let more = std.rand.seeded(rounds + 2)
-            assert_same_sleep(mut r, "more", dir, thrown_sleep_steps(mut more, rounds), false)?
-        }
+        assert_same_sleep(mut r, "made", dir, thrown_sleep_steps(mut g, RECORDED_SLEEP_STEPS))?
         close_recording(r)?
     }
 }

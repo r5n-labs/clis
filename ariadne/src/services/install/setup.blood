@@ -18,8 +18,8 @@ priv struct SetupWord {
     started: bool = false
 }
 
-/// `parseSetupCommand`: the words of one command, split as a shell splits them. What only a shell can do is
-/// refused, because ari starts the command without one.
+/// The words of one command, split as a shell splits them. What only a shell can do is refused, because ari
+/// starts the command without one.
 priv fn parse_setup_command(text: str) -> Vec<str> fails { clikit.Fault } {
     let chars: Vec<str> = []
     for c in text.chars() {
@@ -103,7 +103,7 @@ priv fn add_quoted(mut word: SetupWord, content: str) {
     word.text.push(content)
 }
 
-/// `refuseShellSyntax`: refuses the character at `at` when it means something to a shell there.
+/// Refuses the character at `at` when it means something to a shell there.
 priv fn refuse_shell_syntax(chars: [str], at: u64, started: bool) fails { clikit.Fault } {
     let c = chars[at].clone()
     if c == "\n" { fail clikit.usage_error("--run-setup holds a line break, which needs a shell", SETUP_SHELL_HINT) }

@@ -38,7 +38,7 @@ priv struct EntryChange {
     diff: Vec<str>
 }
 
-/// `entryChanges`: what `creations` and `retirements` would change, with the files as they are now.
+/// What `creations` and `retirements` would change, with the files as they are now.
 priv fn entry_changes(root: str, retirements: [Retirement], creations: [Creation]) -> Vec<EntryChange> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<EntryChange> = []
     for one in creations {
@@ -58,7 +58,7 @@ priv fn entry_changes(root: str, retirements: [Retirement], creations: [Creation
     out
 }
 
-/// `plannedRetirements`: `retirements` as the ledger holds them, with the files as they are now.
+/// `retirements` as the ledger holds them, with the files as they are now.
 priv fn planned_retirements(root: str, retirements: [Retirement]) -> Vec<LedgerArchived> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<LedgerArchived> = []
     for one in retirements {
@@ -68,7 +68,6 @@ priv fn planned_retirements(root: str, retirements: [Retirement]) -> Vec<LedgerA
     out
 }
 
-/// `plannedCreations`.
 priv fn planned_creations(creations: [Creation]) -> Vec<LedgerCreated> {
     let out: Vec<LedgerCreated> = []
     for one in creations {
@@ -77,7 +76,6 @@ priv fn planned_creations(creations: [Creation]) -> Vec<LedgerCreated> {
     out
 }
 
-/// `commitRetirements`.
 priv fn commit_retirements(root: str, retirements: [Retirement]) needs { Store } fails { clikit.Fault } {
     for one in retirements { rewrite_entry(root, one.after)? }
 }

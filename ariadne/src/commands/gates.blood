@@ -70,13 +70,13 @@ priv fn render_stage_check(checked: StageCheck) -> str {
     std.text.join(lines, "\n")
 }
 
-/// `renderDone`: how the stage ended, and the snapshot that ari saved.
+/// How the stage ended, and the snapshot that ari saved.
 priv fn render_finished_stage(finished: FinishedStage, root: str) -> str {
     let said = render_completion(finished.completion, root)
     if finished.snapshot is .Some(id) { "$said\nSnapshot $id saved" } else { said }
 }
 
-/// `renderOutcome` of `ari done`: the gates that did not pass, then how the stage ended and what to do.
+/// `ari done` in words: the gates that did not pass, then how the stage ended and what to do.
 priv fn render_completion(c: StageCompletion, root: str) -> str {
     let id = c.task.contract.id
     let failing = render_gates(c.gates.clone().filter({ gate => !gate.ok }))
@@ -93,7 +93,6 @@ priv fn render_completion(c: StageCompletion, root: str) -> str {
     }
 }
 
-/// `renderScope`.
 priv fn render_scope_report(report: ScopeReport) -> str {
     let reason = report.reason.clone() ?? ""
     let .Some(task) = report.task else { return if report.ok { "No active task; scope passes" } else { "Scope fails: $reason" } }

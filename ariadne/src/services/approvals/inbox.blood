@@ -64,7 +64,7 @@ priv fn item_of(candidate: Candidate) -> InboxItem {
     }
 }
 
-/// `collectInbox`: every decision that waits, the commands to trust first and then by task.
+/// Every decision that waits, the commands to trust first and then by task.
 priv fn collect_inbox(root: str) -> Inbox needs { Store, clikit.Sys } fails { clikit.Fault } {
     let survey = survey_trees(root, [])?
     let tasks: Vec<TaskCandidate> = []
@@ -92,7 +92,7 @@ priv fn listed_inbox(root: str) -> Inbox needs { Store, clikit.Sys } fails { cli
     with_commands(survey, tasks)
 }
 
-/// `findHolding`: the working tree that holds the task `id`.
+/// The working tree that holds the task `id`.
 priv fn find_holding(root: str, id: str) -> Holder needs { Store, clikit.Sys } fails { clikit.Fault } {
     let survey = survey_trees(root, [id.clone()])?
     for held in survey.held { if held.state.stored.task.contract.id == id { return Holder { held: .Some(held.clone()), warnings: survey.warnings.clone() } } }
@@ -160,8 +160,8 @@ priv fn item_rank(kind: ItemKind) -> u64 {
     }
 }
 
-/// `recordingCodes`: the codes that record `candidate`, with that of a changed contract which has to come first,
-/// or `.None` when codes alone do not.
+/// The codes that record `candidate`, with that of a changed contract which has to come first, or `.None` when
+/// codes alone do not.
 priv fn recording_codes(candidate: Candidate, candidates: [Candidate]) -> Option<Vec<str>> {
     let item = item_of(candidate)
     let .Some(code) = item.code else { return .None }
@@ -200,7 +200,7 @@ priv fn survey_trees(root: str, wanted: [str]) -> TreeSurvey needs { Store, clik
     out
 }
 
-/// `loadWorktree`: what the working tree `root` holds, or `.None` without ari's files or when they cannot be read.
+/// What the working tree `root` holds, or `.None` without ari's files or when they cannot be read.
 priv fn surveyed_tree(root: str, mut warnings: Vec<str>) -> Option<SurveyedTree> needs { Store, clikit.Sys } fails { clikit.Fault } {
     if !exists_at(join_path(root, ARI_DIRECTORY)) { return .None }
     match move (try loaded_tree(root, mut warnings)) {
@@ -222,7 +222,7 @@ priv fn loaded_tree(root: str, mut warnings: Vec<str>) -> SurveyedTree needs { S
     SurveyedTree { root: root.clone(), config, project_packs, pointer, copies, trust }
 }
 
-/// `readCopies`: the tasks of a working tree. One that cannot be read is worth a warning only while it is held.
+/// The tasks of a working tree. One that cannot be read is worth a warning only while it is held.
 priv fn task_copies(root: str, config: AriConfig, mut warnings: Vec<str>) -> Vec<StoredTask> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<StoredTask> = []
     for id in task_ids(root)? {
@@ -238,7 +238,6 @@ priv fn task_copies(root: str, config: AriConfig, mut warnings: Vec<str>) -> Vec
     out
 }
 
-/// `recordStatus`.
 priv fn status_of_record(root: str, id: str) -> Option<TaskStatus> needs { std.sys.Fs } fails { clikit.Fault } {
     match (try read_task_record(root, id)) {
         .Ok(record) => .Some(record.status),
@@ -246,7 +245,7 @@ priv fn status_of_record(root: str, id: str) -> Option<TaskStatus> needs { std.s
     }
 }
 
-/// `readPointer` of inbox.ts.
+/// The task that the active pointer names. A pointer that cannot be read is worth a warning and names none.
 priv fn held_pointer(root: str, state: str, mut warnings: Vec<str>) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     match (try read_active(state)) {
         .Ok(pointer) => if pointer is .Some(own) { .Some(own.task.clone()) } else { .None },
@@ -310,7 +309,7 @@ priv fn holds_by(rule: HolderRule, stored: StoredTask, proposed: [str]) -> bool 
     }
 }
 
-/// `trustCandidates`: the commands that nobody trusts yet, once for all working trees that have the same.
+/// The commands that nobody trusts yet, once for all working trees that have the same.
 priv fn trust_candidates(trees: [SurveyedTree]) -> Vec<TrustCandidate> {
     let needs: Vec<(TrustStatus, Vec<str>)> = []
     for tree in trees {
@@ -332,12 +331,10 @@ priv fn trust_candidates(trees: [SurveyedTree]) -> Vec<TrustCandidate> {
     out
 }
 
-/// `trustLine`.
 priv fn trust_line(status: TrustStatus) -> str {
     if status.state is .Changed { CHANGED_COMMANDS_LINE } else { UNTRUSTED_LINE }
 }
 
-/// `commandLines`.
 priv fn trusted_command_lines(command: TrustedCommand) -> Vec<str> {
     let out: Vec<str> = ["${command.source}: ${command.command}"]
     if command.model is .Some(model) { out.push("  model: $model") }

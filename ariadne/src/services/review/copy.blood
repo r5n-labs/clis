@@ -44,7 +44,7 @@ priv struct ReviewCopy {
     renames: Vec<(str, str)> = []
 }
 
-/// `requireCopyOutside`: refuses a review whose copy would stand inside the repository `root`.
+/// Refuses a review whose copy would stand inside the repository `root`.
 priv fn require_copy_outside(root: str) needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
     let temporary = real_path(temporary_root())?
     let real_root = real_path(root)?
@@ -56,9 +56,9 @@ priv fn require_copy_outside(root: str) needs { std.sys.Fs, std.sys.Env } fails 
     )
 }
 
-/// `withholdAgentConfig`: prepares the worktree `directory` of the commit `snapshot` for a reviewer.
-/// Nothing in it configures an agent, a package manager or a filter as the change wants it: such files
-/// carry `WITHHELD_SUFFIX`, and what a reviewer reads as instructions is as in the commit `base`.
+/// Prepares the worktree `directory` of the commit `snapshot` for a reviewer. Nothing in it configures
+/// an agent, a package manager or a filter as the change wants it: such files carry `WITHHELD_SUFFIX`,
+/// and what a reviewer reads as instructions is as in the commit `base`.
 priv fn withhold_agent_config(git: GitRunner, directory: str, base: str, snapshot: str) needs { Programs, FileMode } fails { clikit.Fault } {
     let changes = copy_changes(git, directory, base, snapshot)?
     let staged = indexed_files(git, directory)?
@@ -93,7 +93,7 @@ priv fn is_regular_file(side: ChangeSide) -> bool {
     side.mode.starts_with(REGULAR_MODE_PREFIX)
 }
 
-/// `changesBetween`: what `git diff --raw` lists, as `:<mode> <mode> <object> <object> <letter>` and a path.
+/// What `git diff --raw` lists, as `:<mode> <mode> <object> <object> <letter>` and a path.
 priv fn copy_changes(git: GitRunner, directory: str, base: str, snapshot: str) -> Vec<CopyChange> needs { Programs } fails { clikit.Fault } {
     let raw = run_git_by(git, directory, ["diff", "--raw", "-z", "--no-renames", "--no-abbrev", base.clone(), snapshot.clone(), "--"], GitOptions {})?
     let fields = split_nul(raw.stdout)
@@ -106,7 +106,7 @@ priv fn copy_changes(git: GitRunner, directory: str, base: str, snapshot: str) -
     out
 }
 
-/// `stagedFiles`: what `git ls-files --stage` lists, as `<mode> <object> <stage>`, a tab and a path.
+/// What `git ls-files --stage` lists, as `<mode> <object> <stage>`, a tab and a path.
 priv fn indexed_files(git: GitRunner, directory: str) -> Vec<IndexedFile> needs { Programs } fails { clikit.Fault } {
     let out: Vec<IndexedFile> = []
     for entry in split_nul(run_git_by(git, directory, ["ls-files", "--stage", "-z"], GitOptions {})?.stdout) {
@@ -118,7 +118,7 @@ priv fn indexed_files(git: GitRunner, directory: str) -> Vec<IndexedFile> needs 
     out
 }
 
-/// `changedManifests`: the folded paths of the changed manifests that may choose another program.
+/// The folded paths of the changed manifests that may choose another program.
 priv fn changed_manifests(git: GitRunner, directory: str, changes: [CopyChange]) -> Set<str> needs { Programs } fails { clikit.Fault } {
     let out: Set<str> = Set.new()
     for change in changes {
@@ -293,7 +293,7 @@ priv fn keep_stored_content(copy: ReviewCopy) needs { Programs } fails { clikit.
     let _ = run_git_by(copy.git, copy.directory, ["checkout-index", "--force", "--index", "-z", "--stdin"], GitOptions { input: .Some(nul_terminated(names)) })?
 }
 
-/// `movedFiles`: the regular files of the index that a rename took somewhere else.
+/// The regular files of the index that a rename took somewhere else.
 priv fn moved_files(copy: ReviewCopy) -> Vec<MovedFile> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<MovedFile> = []
     for file in copy.staged {

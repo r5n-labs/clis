@@ -1,6 +1,5 @@
 namespace ariadne
 
-priv const LIVE_SHARED_STEPS: u64 = 20_000
 /// Calls of the functions that the commands share, each a step of the query `shared-texts`.
 priv const SHARED_STEPS: [str; 30] = [
     "[\"supersedeHint\"]",
@@ -103,8 +102,7 @@ test "shared: options, gates and refusals read as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let steps: Vec<std.json.Value> = []
         for line in SHARED_STEPS { steps.push(parse_js(line)?) }
-        for (title, asked) in [("steps", steps), ("thrown", thrown_shared(80)), ("more", thrown_shared(LIVE_SHARED_STEPS))] {
-            if title == "more" && !is_live(r) { continue }
+        for (title, asked) in [("steps", steps), ("thrown", thrown_shared(80))] {
             let inputs: Vec<str> = []
             let given: Vec<str> = []
             for step in asked {
@@ -116,8 +114,7 @@ test "shared: options, gates and refusals read as in TypeScript" {
                 })
             }
             let file = given_json(t.path(), js_list(asked.clone()))?
-            let expected = if title == "more" { reference_text(r, t.path(), "shared-texts", [file])? } else { answer(mut r, title, t.path(), "shared-texts", [file])? }
-            assert_same_lines(title, inputs, expected, given)
+            assert_same_lines(title, inputs, answer(mut r, title, t.path(), "shared-texts", [file])?, given)
         }
         close_recording(r)?
     }

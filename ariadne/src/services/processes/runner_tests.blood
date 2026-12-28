@@ -71,9 +71,6 @@ test "child: a command gives the outcome that TypeScript gives" {
             let expected = answer(mut r, "commands", dir, "commands", [asked_commands(asked)])?
             assert_same_lines("commands", titles, expected, outcome_lines(asked, dir)?)
             provide { Interrupts.Live } { assert_same_lines("commands of an ari that hears signals", titles, expected, outcome_lines(asked, dir)?) }
-            if is_live(r) {
-                assert_same_lines("refused commands", REFUSED_COMMANDS, reference_text(r, dir, "commands", [asked_commands(refused_ones)])?, outcome_lines(refused_ones, dir)?)
-            }
         }
         close_recording(r)?
     }
@@ -86,10 +83,6 @@ test "child: the tail of an output is cut as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let kept = tail_cases(1, 300)
         assert_same_lines("tails", kept.0, answer(mut r, "tails", t.path(), "output-tails", [given_json(t.path(), kept.1)?])?, kept.2)
-        if is_live(r) {
-            let more = tail_cases(2, live_rounds(4000))
-            assert_same_lines("more tails", more.0, reference_text(r, t.path(), "output-tails", [given_json(t.path(), more.1)?])?, more.2)
-        }
         close_recording(r)?
     }
 }

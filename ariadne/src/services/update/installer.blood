@@ -18,14 +18,13 @@ priv const METHOD_PLACES: [(InstallMethod, str); 6] = [
 ]
 priv const FALLBACK_METHOD: InstallMethod = .Bun
 
-/// `runningEntry`: where the program of this ari is. The system tells it with every link resolved.
+/// Where the program of this ari is. The system tells it with every link resolved.
 priv fn running_entry() -> str needs { std.sys.Process } fails { clikit.Fault } {
     let own = self_argv([])?
     own[0].clone()
 }
 
-/// `installMethod`: the package manager that installed the ari at `entry`, or `.None` for a copy that none
-/// of them knows.
+/// The package manager that installed the ari at `entry`, or `.None` for a copy that none of them knows.
 priv fn install_method(entry: str) -> Option<InstallMethod> {
     for (method, place) in METHOD_PLACES { if entry.contains(place) { return .Some(method) } }
     .None
@@ -41,14 +40,14 @@ priv fn manager_words(method: InstallMethod) -> Vec<str> {
     }
 }
 
-/// `updateArgv`: the words that install the release `version`, a number or a tag.
+/// The words that install the release `version`, a number or a tag.
 priv fn update_words(method: InstallMethod, version: str) -> Vec<str> {
     let out = manager_words(method)
     out.push("$PACKAGE_NAME@$version")
     out
 }
 
-/// `globalInstallCommand`: how a person installs ari, with the package manager that installed this one.
+/// How a person installs ari, with the package manager that installed this one.
 priv fn global_install_command(method: Option<InstallMethod>) -> str {
     "${std.text.join(manager_words(method ?? FALLBACK_METHOD), " ")} $PACKAGE_NAME"
 }

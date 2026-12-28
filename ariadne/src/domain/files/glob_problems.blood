@@ -2,8 +2,7 @@ namespace ariadne
 
 priv const UNWRITABLE_GLOB: str = "holds a line break or control character"
 
-/// `matchesAny` of glob.ts: whether `path` matches one of `globs`. Take `globs_of` and
-/// `any_glob_matches` for many paths.
+/// Whether `path` matches one of `globs`. Take `globs_of` and `any_glob_matches` for many paths.
 priv fn matches_any(path: str, globs: [str]) -> bool {
     globs.any { glob => glob_matches(glob_of(glob), path) }
 }
@@ -23,7 +22,7 @@ priv fn written_file_glob_problem(glob: str) -> Option<str> {
     if has_line_break_or_control(glob) { .Some(UNWRITABLE_GLOB.clone()) } else { file_glob_problem(glob) }
 }
 
-/// `globProblem`: what is wrong with `glob`, as the end of a sentence about it.
+/// What is wrong with `glob`, as the end of a sentence about it.
 priv fn glob_problem(glob: str) -> Option<str> {
     if is_js_blank(glob) { return .Some("is empty") }
     if js_trimmed(glob) != glob { return .Some("has leading or trailing white space") }
@@ -61,7 +60,7 @@ priv fn can_be_empty(parts: [GlobPart]) -> bool {
     true
 }
 
-/// `fileGlobProblem`: the same for a glob that has to match files.
+/// The same for a glob that has to match files.
 priv fn file_glob_problem(glob: str) -> Option<str> {
     if glob_problem(glob) is .Some(problem) { return .Some(problem) }
     if glob.ends_with("/") { return .Some("ends with /, so it matches no file; use a pattern such as dir/**") }

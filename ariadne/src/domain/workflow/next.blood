@@ -30,7 +30,7 @@ priv struct TaskOrder {
     depths: Map<str, u64>
 }
 
-/// `nextAction`: the one thing to do next.
+/// The one thing to do next.
 priv fn next_action(input: NextInput) -> NextAction {
     let tasks = input.tasks.clone()
     tasks.sort_by { a, b => utf16_cmp(a.contract.id, b.contract.id) }
@@ -117,7 +117,7 @@ priv fn stage_at(task: Task, packs: [Pack]) -> Stage fails { StageProblem } {
     }
 }
 
-/// `brokenContracts`: the ready tasks whose contract can no longer start.
+/// The ready tasks whose contract can no longer start.
 priv fn broken_contracts(free: [Task], input: NextInput) -> Vec<TaskFix> {
     let out: Vec<TaskFix> = []
     for task in free {
@@ -130,7 +130,7 @@ priv fn broken_contracts(free: [Task], input: NextInput) -> Vec<TaskFix> {
     out
 }
 
-/// `firstProblem`: of all tasks that nobody can start as they are, the first one by its id.
+/// Of all tasks that nobody can start as they are, the first one by its id.
 priv fn first_fix(tasks: [Task], free: [Task], input: NextInput, broken: [TaskFix]) -> Option<TaskFix> {
     let found: Vec<TaskFix> = []
     for own in input.invalid { found.push(TaskFix { id: own.id.clone(), instruction: "${own.problem}. ${own.hint}" }) }
@@ -173,8 +173,8 @@ priv fn first_draft(tasks: [Task]) -> Option<Task> {
     .Some(drafts[0].clone())
 }
 
-/// `startableTasks`: those of `candidates` that are ready and whose dependencies are done, the most urgent
-/// first, then those with the fewest dependencies in a row.
+/// Those of `candidates` that are ready and whose dependencies are done, the most urgent first, then those
+/// with the fewest dependencies in a row.
 priv fn startable_tasks(tasks: [Task], candidates: [Task]) -> Vec<Task> {
     let by_id: Map<str, Task> = Map.new()
     for task in tasks { by_id.insert(task.contract.id.clone(), task.clone()) }

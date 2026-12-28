@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `Suggestion` of cli-core: a command that fits the project now, and why.
+/// A command that fits the project now, and why.
 @derive(std.Eq, std.Show)
 priv struct HelpSuggestion {
     command: str
@@ -72,7 +72,7 @@ priv fn suggested(command: str, reason: str) -> HelpSuggestion {
     HelpSuggestion { command: command.clone(), reason: fitted }
 }
 
-/// `repositoryRoot`: the nearest directory from `directory` upwards that holds a `.git`.
+/// The nearest directory from `directory` upwards that holds a `.git`.
 priv fn suggest_root(directory: str) -> Option<str> needs { std.sys.Fs } {
     let at = directory.clone()
     loop {
@@ -94,7 +94,7 @@ priv fn setup_row(findings: [SetupFinding], scope: SetupScope) -> Option<HelpSug
     .None
 }
 
-/// `projectRows`: what fits the project `root`.
+/// What fits the project `root`.
 priv fn project_rows(root: str) -> Vec<HelpSuggestion> needs { UserPlaces } {
     if !exists_at(join_path(root, ARI_DIRECTORY)) { return [suggested(INSTALL_COMMAND, "set up ari here: .ari/ is missing")] }
     let located = try git_locations_by(root) { path => suggest_text(path)? }
@@ -117,7 +117,7 @@ priv fn project_rows(root: str) -> Vec<HelpSuggestion> needs { UserPlaces } {
     out
 }
 
-/// `reportRow`: how many tasks of the last run wait for a person.
+/// How many tasks of the last run wait for a person.
 priv fn report_row(places: GitLocations) -> Option<HelpSuggestion> needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(path) = newest_report_file(run_paths_under(places.common, places.main_checkout).reports)? else { return .None }
     let .Some(text) = suggest_text(path)? else { return .None }
@@ -125,7 +125,7 @@ priv fn report_row(places: GitLocations) -> Option<HelpSuggestion> needs { std.s
     if waiting == 0 { .None } else { .Some(suggested(REPORT_COMMAND, "$waiting task(s) of the last run wait for a person")) }
 }
 
-/// `blockRow`: whether the block of ari in AGENTS.md is missing or old.
+/// Whether the block of ari in AGENTS.md is missing or old.
 priv fn block_row(root: str) -> Option<HelpSuggestion> needs { std.sys.Fs } fails { clikit.Fault } {
     let text = suggest_text(join_path(root, AGENTS_FILE))?
     if text == .Some(agents_block_text(text)?) { return .None }
@@ -133,7 +133,7 @@ priv fn block_row(root: str) -> Option<HelpSuggestion> needs { std.sys.Fs } fail
     .Some(suggested(INSTALL_COMMAND, if is_there { "the AGENTS.md block is outdated; a bare run refreshes it" } else { "the AGENTS.md block is missing; a bare run writes it" }))
 }
 
-/// `hooksRow`: the agents with settings in this project and without the hooks of ari, or with old ones.
+/// The agents with settings in this project and without the hooks of ari, or with old ones.
 priv fn hooks_row(root: str) -> Option<HelpSuggestion> needs { std.sys.Fs } fails { clikit.Fault } {
     let claude = adapter_of(.Claude)
     let claude_runs = hooks_in_text(claude, suggest_text(join_path(root, claude.file))?)?
@@ -158,7 +158,7 @@ priv fn hooks_row(root: str) -> Option<HelpSuggestion> needs { std.sys.Fs } fail
     .Some(suggested("$INSTALL_COMMAND --agent ${std.text.join(names, ",")} --hooks", "ari's hooks are ${std.text.join(parts, ", and ")}"))
 }
 
-/// `trustRow`: whether a person has to trust the configured commands.
+/// Whether a person has to trust the configured commands.
 priv fn trust_row(root: str, config: AriConfig) -> Option<HelpSuggestion> needs { UserPlaces } fails { clikit.Fault } {
     if trusted_by_environment() { return .None }
     let status = trust_status(root, config)?
@@ -167,7 +167,7 @@ priv fn trust_row(root: str, config: AriConfig) -> Option<HelpSuggestion> needs 
     .Some(suggested("ari approve --config", why))
 }
 
-/// `autoMemoryRow`: whether Claude Code keeps a memory beside that of ari, whose hooks it runs.
+/// Whether Claude Code keeps a memory beside that of ari, whose hooks it runs.
 priv fn auto_memory_row(root: str, checkout: str) -> Option<HelpSuggestion> needs { UserPlaces } fails { clikit.Fault } {
     let claude = adapter_of(.Claude)
     if !hooks_in_text(claude, suggest_text(join_path(root, claude.file))?)? { return .None }
@@ -189,7 +189,7 @@ priv fn suggested_memory_decision(root: str, checkout: str) -> AutoMemoryDecisio
     }?
 }
 
-/// `importRow`: whether Claude Code left notes that ari has not imported.
+/// Whether Claude Code left notes that ari has not imported.
 priv fn import_row(root: str, places: GitLocations) -> Option<HelpSuggestion> needs { UserPlaces } fails { clikit.Fault } {
     let context = ImportContext { root: root.clone(), local: local_directory_in(places.common), main_checkout: places.main_checkout.clone(), cwd: root.clone() }
     let .Some(pending) = import_hint(context, true) { => suggested_memory_decision(root, places.main_checkout)?.off }? else { return .None }

@@ -53,33 +53,23 @@ test "presence: the real ssh-keygen refuses a signature of another key, for anot
 priv const HOLDER: str = "cd \"$$0\"; { left=3000; while [ ! -e go ] && [ $$left -gt 0 ]; do left=$$((left - 1)); sleep 0.05; done; echo accept; } | \"$$@\""
 
 @timeout(ms: 600000)
-test "presence: only one request for a touch is open at a time, whichever version asks" {
+test "presence: only one request for a touch is open at a time" {
     provide { std.sys.Host, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-busy")?
         defer std.r#test.TempDir.close_quiet(move t)
-        let r = recording("presence-story")?
         let helper = "${package_root()?}/.build/helper"
-        for holder in [LockVersion.Blood, LockVersion.TypeScript] {
-            if holder == .TypeScript && !is_live(r) { continue }
-            let dir = std.path.join(real_path(t.path())?, if holder == .Blood { "blood" } else { "typescript" })
-            std.sys.Fs.make_dir_all(dir)?
-            let vars: Vec<(str, Option<str>)> = [("HOME", .Some(dir.clone())), ("TMPDIR", .Some(dir.clone())), ("GIT_CONFIG_NOSYSTEM", .Some("1")), ("GIT_CEILING_DIRECTORIES", .Some(dir.clone())), (STAND_IN_VARIABLE, .Some("hold"))]
-            for name in AGENT_VARIABLES { vars.push((name.clone(), .None)) }
-            let words: Vec<str> = ["sh", "-c", HOLDER, dir.clone()]
-            for w in (if holder == .Blood { [helper.clone(), "presence", "probe", dir.clone(), "?"].to_vec() } else { [r.reference.clone(), "presence-probe", "?"].to_vec() }) { words.push(w.clone()) }
-            start_background(dir, "holder", words, vars)?
-            assert appears(std.path.join(dir, ".ari/$TOUCH_LOCK_FILE"), LOOKS_FOR_FILE)
-            for entry in mut vars { if entry.0 == STAND_IN_VARIABLE { entry.1 = .Some("accept") } }
-            let probe = Program { argv: [helper.clone(), "presence", "probe", dir.clone(), "?"], cwd: dir.clone(), vars }
-            let busy = run_program(probe)?
-            assert exit_number(busy.exit) == 1 && decoded(busy.stdout.view_of()) == "refused PresenceBusy\n" && decoded(busy.stderr.view_of()).is_empty()
-            if is_live(r) {
-                let lines = texts_json(["variable $STAND_IN_VARIABLE accept", "turn key - it stayed"])
-                assert reference_text(r, dir, "decision-story", [given_json(dir, lines)?])?.contains("\"PresenceBusy\"")
-            }
-            put(std.path.join(dir, "go"), "")?
-            assert background_exit(dir, "holder")? == 0
-            assert decoded(run_program(probe)?.stdout.view_of()) == "confirmed touch-id\n"
-        }
+        let dir = std.path.join(real_path(t.path())?, "blood")
+        std.sys.Fs.make_dir_all(dir)?
+        let vars: Vec<(str, Option<str>)> = [("HOME", .Some(dir.clone())), ("TMPDIR", .Some(dir.clone())), ("GIT_CONFIG_NOSYSTEM", .Some("1")), ("GIT_CEILING_DIRECTORIES", .Some(dir.clone())), (STAND_IN_VARIABLE, .Some("hold"))]
+        for name in AGENT_VARIABLES { vars.push((name.clone(), .None)) }
+        start_background(dir, "holder", ["sh", "-c", HOLDER, dir.clone(), helper.clone(), "presence", "probe", dir.clone(), "?"], vars)?
+        assert appears(std.path.join(dir, ".ari/$TOUCH_LOCK_FILE"), LOOKS_FOR_FILE)
+        for entry in mut vars { if entry.0 == STAND_IN_VARIABLE { entry.1 = .Some("accept") } }
+        let probe = Program { argv: [helper.clone(), "presence", "probe", dir.clone(), "?"], cwd: dir.clone(), vars }
+        let busy = run_program(probe)?
+        assert exit_number(busy.exit) == 1 && decoded(busy.stdout.view_of()) == "refused PresenceBusy\n" && decoded(busy.stderr.view_of()).is_empty()
+        put(std.path.join(dir, "go"), "")?
+        assert background_exit(dir, "holder")? == 0
+        assert decoded(run_program(probe)?.stdout.view_of()) == "confirmed touch-id\n"
     }
 }

@@ -40,12 +40,10 @@ priv struct BranchMove {
     to: str
 }
 
-/// `branchRef`.
 priv fn branch_ref(branch: str) -> str {
     "$HEADS_NAMESPACE$branch"
 }
 
-/// `readBranchFile`.
 priv fn read_branch_file(paths: RunPaths) -> Option<BranchFile> needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(text) = read_file_if_there(paths.branch)? else { return .None }
     .Some(with_validation("run branch file ${paths.branch}", state_file_hint(paths.branch), try read_branch_text(text, paths.branch))?)
@@ -60,13 +58,12 @@ priv fn read_branch_text(text: str, path: str) -> BranchFile fails { ValidationE
     BranchFile { branch, tip: read_nullable_string(field(raw, "tip"), "tip")?, next }
 }
 
-/// `writeBranchFile`.
 priv fn write_branch_file(paths: RunPaths, file: BranchFile) needs { Store } fails { clikit.Fault } {
     let value = js_object([("version", count_json(BRANCH_FILE_VERSION)), ("branch", clikit.str_json(file.branch)), ("tip", clikit.opt_json(file.tip)), ("next", clikit.opt_json(file.next))])
     write_atomically(paths.branch, std.bytes.of_str(stable_stringify(value)))?
 }
 
-/// `checkedOutIn`: the worktree that has `branch` checked out, or none.
+/// The worktree that has `branch` checked out, or none.
 priv fn checked_out_in(root: str, branch: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     let listed = queue_git(root, ["worktree", "list", "--porcelain", "-z"], GitOptions {})?
     let wanted = "$BRANCH_FIELD${branch_ref(branch)}"
@@ -78,8 +75,8 @@ priv fn checked_out_in(root: str, branch: str) -> Option<str> needs { Programs }
     .None
 }
 
-/// `requireUsableBranch`: fails with the tag `RunBranchUnusable` when a worktree has `branch`, or
-/// somebody else has moved it.
+/// Fails with the tag `RunBranchUnusable` when a worktree has `branch`, or somebody else has moved
+/// it.
 priv fn require_usable_branch(paths: RunPaths, root: str, branch: str) needs { Programs } fails { clikit.Fault } {
     if checked_out_in(root, branch)? is .Some(holder) {
         fail unusable_branch(
@@ -90,7 +87,7 @@ priv fn require_usable_branch(paths: RunPaths, root: str, branch: str) needs { P
     require_unmoved(paths, branch, queue_revision(root, branch_ref(branch))?)?
 }
 
-/// `requireUnmoved`: the same for a branch that stands at `current`.
+/// The same for a branch that stands at `current`.
 priv fn require_unmoved(paths: RunPaths, branch: str, current: Option<str>) needs { std.sys.Fs } fails { clikit.Fault } {
     let file = read_branch_file(paths)?
     let .Some(now) = current else { return }
@@ -100,7 +97,7 @@ priv fn require_unmoved(paths: RunPaths, branch: str, current: Option<str>) need
     fail moved_branch(paths, branch, now, tip)
 }
 
-/// `movedBranch`: the failure for a `branch` that stands at `current` and not at `tip`.
+/// The failure for a `branch` that stands at `current` and not at `tip`.
 priv fn moved_branch(paths: RunPaths, branch: str, current: str, tip: str) -> clikit.Fault {
     unusable_branch(
         "$branch points at $current, but ari last left it at $tip",
@@ -113,8 +110,8 @@ priv fn unusable_branch(message: str, hint: str) -> clikit.Fault {
     clikit.fault("RunBranchUnusable", message, hint)
 }
 
-/// `applyStartRule`: makes the branch of `s` ready for its run. A missing branch is made at the head; one
-/// that the head grew from, or whose tasks are all done there, is moved there; every other one stays.
+/// Makes the branch of `s` ready for its run. A missing branch is made at the head; one that the head
+/// grew from, or whose tasks are all done there, is moved there; every other one stays.
 priv fn apply_start_rule(paths: RunPaths, root: str, s: RunStart) -> StartRule needs { Store } fails { clikit.Fault } {
     let (branch, head) = (s.branch.clone(), s.head.clone())
     let ref = branch_ref(branch)
@@ -141,8 +138,8 @@ priv fn apply_start_rule(paths: RunPaths, root: str, s: RunStart) -> StartRule n
     StartRule { tip: head, diverged: false, backup }
 }
 
-/// `moveBranch`: moves a branch as `m` says, and notes it before, so that a run that dies in between does
-/// not take its own move for that of somebody else.
+/// Moves a branch as `m` says, and notes it before, so that a run that dies in between does not take its
+/// own move for that of somebody else.
 priv fn move_branch(paths: RunPaths, root: str, m: BranchMove) needs { Store } fails { clikit.Fault } {
     write_branch_file(paths, BranchFile { branch: m.branch.clone(), tip: .Some(m.from.clone()), next: .Some(m.to.clone()) })?
     let ref = branch_ref(m.branch)

@@ -36,7 +36,7 @@ priv fn spelling_answer(name: str, path: str) -> std.json.Value needs { std.sys.
 }
 
 /// Compares the answers to `questions` with those of TypeScript in the recording `name`.
-priv fn assert_same_spellings(name: str, dir: str, questions: [(str, str)]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+priv fn assert_same_spellings(name: str, dir: str, questions: [(str, str)]) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let r = recording(name)?
     let asked: Vec<std.json.Value> = []
     let shown: Vec<str> = []

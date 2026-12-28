@@ -5,7 +5,7 @@ priv const TICKED: str = "[x] "
 /// The one question that opens with ticked choices that have hints.
 priv const TICKED_QUESTION: str = "Flagged answers"
 
-/// One step of a course, as `cli-course` of `scripts/reference-cli.ts` takes it.
+/// One step of a course.
 priv struct ShellStep {
     action: str
     subject: str
@@ -86,44 +86,22 @@ priv fn runs_each(lines: [str]) -> Vec<ShellStep> {
     out
 }
 
-priv fn course_json(steps: [ShellStep], exact: bool) -> str {
-    let items = std.buf.new<std.json.Value>()
-    for step in steps { items.push(texts_json([step.action.clone(), step.subject.clone(), step.text.clone()])) }
-    compact_json(object_of([("exact", std.json.Value.Bool { value: exact }), ("steps", .List { items: move items })]))
-}
-
-/// Runs `steps` in one directory with TypeScript and in an equal one with Blood, and asserts that
-/// both say, exit and leave the same. `exact` compares every space and empty line, for help pages.
-/// What differs is left in `.build/differing`, to be compared whole.
+/// Runs `steps` in a directory of its own and asserts that argus says, exits and leaves what the recording
+/// `name` holds. `exact` compares every space and empty line, for help pages. What differs is left in
+/// `.build/differing`, to be compared whole.
 priv fn assert_course(name: str, steps: [ShellStep], exact: bool) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     assert_course_as(name, steps, exact) { text => text.clone() }?
 }
 
-/// `assert_course` on what `shown` makes of both texts, which is also what the recording keeps.
+/// `assert_course` on what `shown` makes of both texts.
 priv fn assert_course_as(name: str, steps: [ShellStep], exact: bool, shown: str -> str) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let r = recording(name)?
-    let texts: Vec<str> = []
-    for blood in [false, true] {
-        let t = std.r#test.TempDir.with_prefix("argus-shell")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let root = std.sys.Fs.resolve(t.path())?
-        if blood {
-            texts.push(blood_course(root, steps, exact)?)
-            continue
-        }
-        texts.push(answer(mut r, name, root, "cli-course", [course_json(steps, exact)]) catch { f => {
-            put(std.path.join(package_root()?, ".build/differing/$name.typescript.txt"), f.message)?
-            fail f
-        } })
-    }
-    let (theirs, mine) = (shown(texts[0]), shown(texts[1]))
-    if theirs != mine {
-        let differing = std.path.join(package_root()?, ".build/differing")
-        put(std.path.join(differing, "$name.typescript.txt"), theirs)?
-        put(std.path.join(differing, "$name.blood.txt"), mine)?
-    }
+    let t = std.r#test.TempDir.with_prefix("argus-shell")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let theirs = shown(answer(mut r, name)?)
+    let mine = shown(blood_course(std.sys.Fs.resolve(t.path())?, steps, exact)?)
+    keep_differing(name, theirs, mine)?
     assert_same(name, theirs, mine)
-    if is_live(r) { r.entries = [(name.clone(), theirs)] }
     close_recording(r)?
 }
 
@@ -132,7 +110,7 @@ priv fn shell_vars(root: str) -> Vec<str> needs { std.sys.Env } {
     ["HOME=$root", "PATH=${std.sys.Env.var("PATH") ?? ""}", "TMPDIR=$root"]
 }
 
-/// What Blood does for `steps` in `root`, in the words of the reference.
+/// What argus does for `steps` in `root`, in the words of the recording.
 priv fn blood_course(root: str, steps: [ShellStep], exact: bool) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let lines: Vec<str> = []
     for step in steps {
@@ -198,8 +176,8 @@ priv fn course_vars(root: str, text: str) -> Vec<str> needs { std.sys.Fs, std.sy
     vars
 }
 
-/// The suggestions as `suggest` of the reference shows them. The columns count only where no path of the
-/// course stands in them, because its length differs from run to run.
+/// The suggestions as a recording shows them. The columns count only where no path of the course stands
+/// in them, because its length differs from run to run.
 priv fn shown_suggestions(root: str, directory: str, vars: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let helps: Vec<str> = []
     for words in [["--help"].to_vec(), ["--help", "--json"].to_vec()] {
@@ -263,7 +241,7 @@ priv fn built_argus() -> str needs { std.sys.Env } fails { clikit.Fault } {
     std.path.join(package_root()?, ".build/argus")
 }
 
-/// `text` as the reference shows what a command wrote: without what differs between the programs by
+/// `text` as a recording shows what a command wrote: without what differs between the programs by
 /// design, the version, the words that mark a failure, and how a system or a parser says no. The empty
 /// lines and the blanks around a line stay when it is `spaced`.
 priv fn text_shown(text: str, root: str, exact: bool, spaced: bool) -> str {
@@ -360,7 +338,7 @@ priv struct ShownQuestion {
     is_text: bool = false
 }
 
-/// What a session at the terminal showed, in the form of `transcript` in `scripts/reference-terminal.ts`:
+/// What a session at the terminal showed, in the form of the recordings:
 /// each question once as it was first drawn, its answer, the complaints and everything else.
 priv fn transcript_of(screen: str) -> str {
     let lines: Vec<str> = []

@@ -5,8 +5,7 @@ priv const PICK_NEEDED: str = "Pick at least one decision, or press Esc to recor
 priv const TYPED_NEEDED: str = "Type a text, or press Esc to record nothing"
 priv const PICK_HINT_UNITS: u64 = 100
 
-/// `pickCandidates`: the decisions of `open` that the person ticks, in the order of `open`. A single one is not
-/// asked about.
+/// The decisions of `open` that the person ticks, in the order of `open`. A single one is not asked about.
 priv fn pick_candidates(open: [Candidate]) -> Vec<Candidate> needs { clikit.Console } fails { clikit.Fault } {
     if open.len == 1 { return open.to_vec() }
     let order = picking_order(open)
@@ -22,7 +21,7 @@ priv fn pick_candidates(open: [Candidate]) -> Vec<Candidate> needs { clikit.Cons
     out
 }
 
-/// `missingText`: what the person types for `candidate`, when nobody has proposed a text.
+/// What the person types for `candidate`, when nobody has proposed a text.
 priv fn missing_text(candidate: Candidate) -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
     let item = item_of(candidate)
     let .Some(need) = item.needs else { return .None }
@@ -66,7 +65,6 @@ priv fn pick_hint(item: InboxItem) -> str {
     if utf16_len(shown) <= PICK_HINT_UNITS { shown } else { "${utf16_prefix(shown, PICK_HINT_UNITS - 1)}…" }
 }
 
-/// `oneLine`.
 priv fn on_visible_line(text: str) -> str {
     escape_hidden(js_collapsed(text))
 }

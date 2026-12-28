@@ -8,7 +8,7 @@ priv const SLEEP_PASS_COMMAND: str = "ari memory --sleep"
 priv const OVER_BUDGET_HINT: str = "A person archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json"
 priv const RENAME_ENTRY_HINT: str = "A person renames an entry named agents, claude or gemini (git mv .ari/knowledge/<id>.md .ari/knowledge/<new-id>.md), archives a constraint or decision, or raises knowledge.maxBytes in .ari/config.json"
 
-/// `checkMemory`: whether the knowledge of the project `root` fits into its budget, and whether a sleep pass is due.
+/// Whether the knowledge of the project `root` fits into its budget, and whether a sleep pass is due.
 priv fn check_memory(root: str) -> Vec<DoctorCheck> needs { Programs } fails { clikit.Fault } {
     match (try memory_checks(root)) {
         .Ok(checks) => checks,
@@ -24,7 +24,6 @@ priv fn memory_checks(root: str) -> Vec<DoctorCheck> needs { Programs } fails { 
     [knowledge_size_check(root, facts)?, sleep_check(facts)]
 }
 
-/// `sizeCheck`.
 priv fn knowledge_size_check(root: str, facts: SleepFacts) -> DoctorCheck needs { std.sys.Fs } fails { clikit.Fault } {
     let used = "${facts.active_bytes} of ${facts.max_bytes} bytes of active knowledge"
     if facts.active_bytes <= facts.max_bytes { return doctor_pass(KNOWLEDGE_SIZE_CHECK, used) }
@@ -42,7 +41,6 @@ priv fn knowledge_size_check(root: str, facts: SleepFacts) -> DoctorCheck needs 
     )
 }
 
-/// `dueCheck`.
 priv fn sleep_check(facts: SleepFacts) -> DoctorCheck {
     let reasons: Vec<str> = []
     for reason in sleep_due(facts) { reasons.push(due_text(reason, facts)) }

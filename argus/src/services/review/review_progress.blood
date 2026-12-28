@@ -6,9 +6,9 @@ priv const DEFAULT_COLUMNS: u64 = 80
 priv const BAR_PADDING: u64 = 3
 priv const CLEAR_LINE: str = "\u{1b}[1G\u{1b}[2K"
 
-/// How many requests of a run are saved, as stderr shows it, `ReviewProgress` in
-/// reports/ReviewProgress.ts: one line that is drawn again on a terminal, and otherwise only the
-/// first and the last line. A run goes on without it once `unread` says that nobody reads stderr.
+/// How many requests of a run are saved, as stderr shows it: one line that is drawn again on a
+/// terminal, and otherwise only the first and the last line. A run goes on without it once
+/// `unread` says that nobody reads stderr.
 @derive(Copy)
 priv struct ReviewProgress {
     completed: u64 = 0

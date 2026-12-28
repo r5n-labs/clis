@@ -1,8 +1,7 @@
 namespace argus
 
-/// One review question, `Question` in domain/question.ts. `context` is one of `CONTEXT_MODES`
-/// and each review queue one of `REVIEW_QUEUES`; criteria and queues keep JavaScript's member
-/// order.
+/// One review question. `context` is one of `CONTEXT_MODES` and each review queue one of
+/// `REVIEW_QUEUES`; criteria and queues keep JavaScript's member order.
 priv struct Question {
     id: str
     instructions: str

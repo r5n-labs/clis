@@ -17,7 +17,7 @@ priv struct FinishedChanges {
     held: u64 = 0
 }
 
-/// `finishIndex`: the place of the last event that finished the task.
+/// The place of the last event that finished the task.
 priv fn finish_index(record: TaskRecord) -> Option<u64> {
     for back in 1..record.history.len() + 1 {
         let at = record.history.len() - back
@@ -26,8 +26,8 @@ priv fn finish_index(record: TaskRecord) -> Option<u64> {
     .None
 }
 
-/// `changesAfterFinish`: the accepted changes in `record` behind the finish of `settled`; none when
-/// anything else happened there or the history before is not the same.
+/// The accepted changes in `record` behind the finish of `settled`; none when anything else
+/// happened there or the history before is not the same.
 priv fn changes_after_finish(settled: TaskRecord, record: TaskRecord) -> FinishedChanges {
     let held = settled.history.len()
     let .Some(finished) = finish_index(settled) else { return FinishedChanges {} }
@@ -40,21 +40,21 @@ priv fn changes_after_finish(settled: TaskRecord, record: TaskRecord) -> Finishe
     FinishedChanges { changes, held: held - finished - 1 }
 }
 
-/// `startsWith`: whether `history` begins with all of `prefix`.
+/// Whether `history` begins with all of `prefix`.
 priv fn starts_with_history(history: [HistoryEvent], prefix: [HistoryEvent]) -> bool {
     if history.len < prefix.len { return false }
     for i in 0..prefix.len { if history[i] != prefix[i] { return false } }
     true
 }
 
-/// `keepsSignatures`: whether `record` holds every signature of `settled`.
+/// Whether `record` holds every signature of `settled`.
 priv fn keeps_signatures(settled: TaskRecord, record: TaskRecord) -> bool {
     let .Some(before) = settled.signatures else { return true }
     let .Some(now) = record.signatures else { return before.is_empty() }
     before.all({ entry => now.contains(entry) })
 }
 
-/// `finishedChangeProblems`: the changes that touch more than the contract.
+/// The changes that touch more than the contract.
 priv fn finished_change_problems(pre_finish: FrozenValues, changes: [FinishedChange]) -> Vec<str> {
     let out: Vec<str> = []
     for change in changes {
@@ -67,8 +67,7 @@ priv fn finished_change_problems(pre_finish: FrozenValues, changes: [FinishedCha
     out
 }
 
-/// `finishedContractProblems`: what the changes after the finish altered in `contract` besides its checks,
-/// invariants and criteria.
+/// What the changes after the finish altered in `contract` besides its checks, invariants and criteria.
 priv fn finished_contract_problems(context: VerifyContext, history: TaskHistory, contract: Contract) -> Vec<str> needs { Reading } fails { clikit.Fault } {
     let .Some(settled) = history.settled else { return [] }
     if history.finished.is_empty() { return [] }

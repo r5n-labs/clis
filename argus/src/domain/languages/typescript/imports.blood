@@ -1,7 +1,6 @@
 namespace argus
 
-/// The import statements of the file and the names they bind, `collectImports` in
-/// module-symbols.ts.
+/// Adds the import statements of the file and the names they bind.
 priv fn ts_collect_imports(mut x: TsExtraction, s: TsText) {
     for n in named_child_nodes(s.tree, tree_root(s.tree)) {
         if node_kind(s.tree, n) != "import_statement" { continue }
@@ -35,7 +34,6 @@ priv fn ts_bind_import(mut m: TsModule, name: str, module: str, exported: str, u
     ts_bind(mut m, 0, TsBinding { name: name.clone(), imported: .Some((module.clone(), exported.clone())), unit: .Some(unit) })
 }
 
-/// What the export statements of the file export, `collectExports` in module-symbols.ts.
 priv fn ts_collect_exports(mut x: TsExtraction, s: TsText) {
     for n in named_child_nodes(s.tree, tree_root(s.tree)) {
         if node_kind(s.tree, n) == "export_statement" { ts_collect_export(mut x, s, n) }

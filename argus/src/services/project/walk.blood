@@ -8,7 +8,7 @@ priv struct Visit {
     is_dir: bool
 }
 
-/// The files of the project at `root` that are still to come, `projectPaths` in project-files.ts.
+/// The files of the project at `root` that are still to come.
 priv struct ProjectWalk {
     root: str
     exclude: Vec<Glob>

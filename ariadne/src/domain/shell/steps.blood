@@ -21,15 +21,15 @@ priv enum WriteKind {
     Removed,
 }
 
-/// `WriteTarget` of write-policy.ts: an absolute path and what happens there.
+/// An absolute path and what happens there.
 @derive(std.Eq, std.Show)
 priv struct WriteTarget {
     kind: WriteKind
     path: str
 }
 
-/// `ShellStep` of shell-writes.ts: what one command writes. `resolved` says that these are all its
-/// targets, `hidden_output` that ari cannot tell where one of its redirections leads.
+/// What one command writes. `resolved` says that these are all its targets, `hidden_output` that ari
+/// cannot tell where one of its redirections leads.
 @derive(std.Eq, std.Show)
 priv struct ShellStep {
     targets: Vec<WriteTarget> = []
@@ -52,7 +52,7 @@ priv struct ShellWrites {
     created: Vec<str> = []
 }
 
-/// `shellSteps`: what `commands`, which start in `cwd`, write.
+/// What `commands`, which start in `cwd`, write.
 priv fn shell_steps(mut known: KnownPlaces, commands: [ShellCommand], cwd: str) -> ShellSteps needs { std.sys.Fs, Interrupts } fails { clikit.Fault } {
     let (bases, directory) = shell_bases(commands, cwd)?
     let steps: Vec<ShellStep> = []
@@ -87,7 +87,7 @@ priv fn shell_bases(commands: [ShellCommand], cwd: str) -> (Vec<Option<str>>, st
     (out, directory)
 }
 
-/// `shellStep`: what `command`, which runs in `base`, writes.
+/// What `command`, which runs in `base`, writes.
 priv fn shell_step(mut known: KnownPlaces, command: ShellCommand, base: Option<str>) -> ShellStep needs { std.sys.Fs } {
     if !command.literal { return ShellStep { hidden_output: !command.outputs.is_empty() } }
     let words = shell_simple_words(command)
@@ -116,8 +116,8 @@ priv fn git_base(mut known: KnownPlaces, command: ShellCommand, call: ShellGitCa
     .Some(moved)
 }
 
-/// `pathspecBase`: where git, which runs in `directory`, looks for the paths of its arguments when
-/// `work_tree` is its working tree: at the top of that, unless it runs below it.
+/// Where git, which runs in `directory`, looks for the paths of its arguments when `work_tree` is
+/// its working tree: at the top of that, unless it runs below it.
 priv fn pathspec_base(mut known: KnownPlaces, directory: str, work_tree: str) -> str needs { std.sys.Fs } {
     let top = resolve_path(directory, work_tree)
     if inside(known_place(mut known, top), known_place(mut known, directory)).is_none() { top } else { directory.clone() }
@@ -153,8 +153,7 @@ priv fn shell_descriptor(path: str) -> Option<str> {
     .None
 }
 
-/// `commandWrites`: the words of `args` that name what the program `name` writes, or none when ari does
-/// not know that.
+/// The words of `args` that name what the program `name` writes, or none when ari does not know that.
 priv fn command_writes(name: str, args: [str], base: Option<str>) -> Option<ShellWrites> needs { std.sys.Fs } {
     if operand_writer(name) is .Some(found) {
         let (kind, valued) = found
@@ -188,7 +187,7 @@ priv fn operand_writer(name: str) -> Option<(WriteKind, str)> {
     .None
 }
 
-/// `gitWrites`: the same for a command of git.
+/// The same for a command of git.
 priv fn git_writes(subcommand: str, args: [str], base: Option<str>) -> Option<ShellWrites> needs { std.sys.Fs } {
     match subcommand {
         "checkout" => {
@@ -204,8 +203,8 @@ priv fn git_writes(subcommand: str, args: [str], base: Option<str>) -> Option<Sh
     }
 }
 
-/// `transferWrites`: the same for `cp`, `ln` and `mv`. Without a `base` ari cannot tell where a relative
-/// path leads, whether it is a directory or not.
+/// The same for `cp`, `ln` and `mv`. Without a `base` ari cannot tell where a relative path leads,
+/// whether it is a directory or not.
 priv fn transfer_writes(name: str, args: [str], base: Option<str>) -> Option<ShellWrites> needs { std.sys.Fs } {
     if args.any({ arg => names_target_directory(arg, false) }) { return .None }
     let sources = shell_operands(args, TRANSFER_VALUED)

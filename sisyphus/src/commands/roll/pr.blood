@@ -197,7 +197,7 @@ priv fn collect_release_data(dir: str, config: Config, carried: Option<CarriedRe
     ReleaseData { stones: stripped.stones, packages: ordered, generated }
 }
 
-/// `currentRelease` as `recordCurrentRelease` writes it.
+/// The value of `currentRelease` in the config file for `c`.
 priv fn current_release_doc(c: CurrentRelease) -> std.json.Value {
     let packages = std.json.object()
     for p in c.packages {

@@ -40,8 +40,8 @@ priv fn is_script_binding_kind(kind: str) -> bool {
     kind == "variable_statement" || kind == "const_statement"
 }
 
-/// The symbols of the class whose members are the children of `scope`, `classSymbols` in
-/// gdscript/source-symbols.ts. `definition` is its `class` statement, which a script has none of.
+/// The symbols of the class whose members are the children of `scope`. `definition` is its `class`
+/// statement, which a script has none of.
 priv fn script_class_symbols(mut r: ScriptReader, t: SyntaxTree, scope: SyntaxNode, definition: Option<SyntaxNode>, owner: str, move declarations: Vec<ScriptDeclaration>) -> ScriptClass fails { clikit.Fault } {
     let children = named_child_nodes(t, scope)
     let bindings: Vec<ScriptBinding> = []
@@ -150,9 +150,8 @@ priv fn script_operations(mut r: ScriptReader, t: SyntaxTree, nodes: [SyntaxNode
     out
 }
 
-/// The symbols of the method `n`, `methodSymbols` in gdscript/source-symbols.ts. A member of the class
-/// that the method assigns to has no known value any more; `members` are the places of `outer`, the
-/// bindings of the class, by name.
+/// The symbols of the method `n`. A member of the class that the method assigns to has no known value
+/// any more; `members` are the places of `outer`, the bindings of the class, by name.
 priv fn script_method_symbols(mut r: ScriptReader, t: SyntaxTree, n: SyntaxNode, mut outer: Vec<ScriptBinding>, members: Map<str, Vec<u64>>) -> ScriptMethod fails { clikit.Fault } {
     let nodes = script_scoped_nodes(t, n)
     let introduced: Set<SyntaxNode> = Set.new()

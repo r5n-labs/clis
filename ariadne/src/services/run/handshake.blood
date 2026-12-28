@@ -23,8 +23,8 @@ priv struct LeaseSlot {
     state: LeaseState
 }
 
-/// `holdRun`: takes the checkout `root` for a run of one task, or the lease of its task when a run made it. It fails
-/// while another ari works there.
+/// Takes the checkout `root` for a run of one task, or the lease of its task when a run made it. It fails while
+/// another ari works there.
 priv fn hold_run(root: str, requested: Option<str>) -> HeldRun needs { Workflow } fails { clikit.Fault } {
     let paths = run_paths(root)?
     if lease_of_worktree(paths, root)? is .Some(lease) { return hold_lease(paths, root, lease.task, requested)? }
@@ -52,7 +52,6 @@ priv fn run_held_agents(root: str, held: HeldRun, options: RunOptions) -> RunRep
     }
 }
 
-/// `holdLease`.
 priv fn hold_lease(paths: RunPaths, root: str, id: str, requested: Option<str>) -> HeldRun needs { Workflow } fails { clikit.Fault } {
     if requested is .Some(other) && other != id {
         fail clikit.fault(
@@ -83,14 +82,14 @@ priv fn hold_lease(paths: RunPaths, root: str, id: str, requested: Option<str>) 
     }
 }
 
-/// `resumeFromSlot`: how a run goes on after the one that left `slot`.
+/// How a run goes on after the one that left `slot`.
 priv fn resume_from_slot(root: str, id: str, slot: LeaseSlot) -> Option<RunResume> needs { Programs } fails { clikit.Fault } {
     let .Some(agent) = slot.agent else { return if slot.state is .Running { .Some(.Interrupted) } else { .None } }
     if !agent.exited { return .Some(.Gone) }
     .Some(exited_turn(show_task(root, id)?, .Some(agent.clone())))
 }
 
-/// `takeoverResume`: the same for a run whose agent may still run; then it is stopped.
+/// The same for a run whose agent may still run; then it is stopped.
 priv fn takeover_resume(root: str, id: str, slot: LeaseSlot) -> Option<RunResume> needs { Programs } fails { clikit.Fault } {
     let .Some(agent) = slot.agent else { return resume_from_slot(root, id, slot)? }
     match group_state(lease_group(agent))? {
@@ -130,7 +129,7 @@ priv fn decide_lease(paths: RunPaths, id: str, me: ProcessIdentity) -> LeaseDeci
     .Takeover { run: next.run.clone(), slot: left }
 }
 
-/// `parentLock`: the lock of the run that has started this ari as the worker for `lease`, none when no run has.
+/// The lock of the run that has started this ari as the worker for `lease`, none when no run has.
 priv fn parent_lock(paths: RunPaths, lease: Lease) -> Option<RunLock> needs { Programs } fails { clikit.Fault } {
     let .Some(parent) = parent_pid()? else { return .None }
     if lease.pid.to_i64() != parent || lease.start != start_token(parent)? { return .None }

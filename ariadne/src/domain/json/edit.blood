@@ -30,8 +30,7 @@ priv struct EditedText {
     line_break: str
 }
 
-/// `withoutComments`: `text` with blanks where a comment stands, one for each byte, so that every place
-/// stays the same.
+/// `text` with blanks where a comment stands, one for each byte, so that every place stays the same.
 priv fn without_json_comments(text: str) -> str {
     let out = ""
     let kept: u64 = 0
@@ -93,9 +92,9 @@ priv fn line_break_at(text: str, at: u64) -> bool {
     b == '\n' || b == '\r' || text[at..].starts_with("\u{2028}") || text[at..].starts_with("\u{2029}")
 }
 
-/// `editJson`: the JSON `text` with the value `value`. What does not change keeps its layout, its order
-/// and its comments; what is new follows the indent of the text. `text` may hold comments, but must be
-/// valid JSON without them.
+/// The JSON `text` with the value `value`. What does not change keeps its layout, its order and its
+/// comments; what is new follows the indent of the text. `text` may hold comments, but must be valid
+/// JSON without them.
 priv fn edit_json(text: str, value: std.json.Value) -> str fails { std.json.Bad } {
     let plain = without_json_comments(text)
     let _ = parse_js(plain)?
@@ -162,7 +161,7 @@ priv fn is_json_blank(b: u8) -> bool {
     b == ' ' || b == '\t' || b == '\n' || b == '\r'
 }
 
-/// `isDeepStrictEqual` of the value of `node` and `v`, which is in JavaScript's shape.
+/// Whether the value of `node` is `v`, in JavaScript's shape, by the rules of `isDeepStrictEqual`.
 priv fn is_same_value(node: JsonNode, v: std.json.Value) -> bool {
     match v {
         .List { items } => {
@@ -237,8 +236,8 @@ priv fn ends_line(text: str) -> bool {
     rest.starts_with("\n") || rest.starts_with("\r\n")
 }
 
-/// `keptEntries`: the key in `updated` of each entry of `node` that stays. A list that gets shorter keeps
-/// the items that it still has, in their order.
+/// The key in `updated` of each entry of `node` that stays. A list that gets shorter keeps the items that
+/// it still has, in their order.
 priv fn kept_entries(node: JsonNode, updated: std.json.Value) -> Vec<Option<str>> {
     let shrinks = updated is .List { items } && items.len() < node.entries.len()
     let out: Vec<Option<str>> = []

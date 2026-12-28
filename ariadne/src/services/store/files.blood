@@ -3,18 +3,17 @@ namespace ariadne
 /// What writing a file of ari takes besides what running programs does.
 pub bundle Store = { Programs, FileMode, std.sys.Random }
 
-/// `requireInitialised`.
 priv fn require_initialised(root: str) needs { std.sys.Fs } fails { clikit.Fault } {
     if !exists_at(join_path(root, ARI_DIRECTORY)) { fail exit_fault("Ariadne is not initialised in this repository", "Run 'ari install'") }
 }
 
-/// `readJson` of store.ts: the JSON in the file `path`, which `label` names to the user.
+/// The JSON in the file `path`, which `label` names to the user.
 priv fn read_json(path: str, label: str, hint: str) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
     let text = read_file(path)?
     parse_js(text) catch { e => fail exit_fault("$label is not valid JSON (${e.format_in(std.bytes.of_str(text))})", hint) }
 }
 
-/// `idsWithExtension`: the ids of the files with `extension` in the directory `name` of `.ari/`, sorted.
+/// The ids of the files with `extension` in the directory `name` of `.ari/`, sorted.
 priv fn ids_in(root: str, name: str, extension: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     require_initialised(root)?
     let out: Vec<str> = []
@@ -26,8 +25,7 @@ priv fn ids_in(root: str, name: str, extension: str) -> Vec<str> needs { std.sys
     out
 }
 
-/// `defaultConfigText`: what `ari install` writes to `.ari/config.json`. The settings of `ari run` are not
-/// in it.
+/// What `ari install` writes to `.ari/config.json`. The settings of `ari run` are not in it.
 priv fn default_config_text() -> str fails { clikit.Fault } {
     let config = config_json(parse_config(js_object([]))?)
     let members: Vec<(str, std.json.Value)> = []
@@ -38,7 +36,7 @@ priv fn default_config_text() -> str fails { clikit.Fault } {
     stable_stringify(js_object(members))
 }
 
-/// `readConfig`.
+/// The configuration of the project `root`, with every default when there is no file.
 priv fn read_ari_config(root: str) -> AriConfig needs { std.sys.Fs } fails { clikit.Fault } {
     require_initialised(root)?
     let path = join_path(root, CONFIG_PATH)
@@ -46,12 +44,10 @@ priv fn read_ari_config(root: str) -> AriConfig needs { std.sys.Fs } fails { cli
     parse_config(read_json(path, CONFIG_PATH, "Fix the JSON syntax of .ari/config.json")?)?
 }
 
-/// `projectPackNames`.
 priv fn project_pack_names(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     ids_in(root, PACKS_DIRECTORY, PACK_EXTENSION)?
 }
 
-/// `readProjectPack`.
 priv fn read_project_pack(root: str, name: str) -> Pack needs { std.sys.Fs } fails { clikit.Fault } {
     let file = pack_file(name)
     let pack = parse_pack(read_file(join_path(root, file))?, file)?
@@ -59,33 +55,30 @@ priv fn read_project_pack(root: str, name: str) -> Pack needs { std.sys.Fs } fai
     pack
 }
 
-/// `listProjectPacks`.
 priv fn list_project_packs(root: str) -> Vec<Pack> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<Pack> = []
     for name in project_pack_names(root)? { out.push(read_project_pack(root, name)?) }
     out
 }
 
-/// `knowledgeIds`.
 priv fn knowledge_ids(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     ids_in(root, KNOWLEDGE_DIRECTORY, KNOWLEDGE_EXTENSION)?
 }
 
-/// `listKnowledge`.
 priv fn list_knowledge(root: str) -> Vec<KnowledgeEntry> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<KnowledgeEntry> = []
     for id in knowledge_ids(root)? { out.push(parse_entry(id, read_file(knowledge_path(root, id))?)?) }
     out
 }
 
-/// `writeKnowledgeEntry`: writes a new entry.
+/// Writes a new entry.
 priv fn write_knowledge_entry(root: str, entry: KnowledgeEntry) needs { Store } fails { clikit.Fault } {
     if !is_task_id(entry.id) { fail plain_fault("Knowledge entry id \"${entry.id}\" is not a slug") }
     let path = knowledge_path(root, entry.id)
     write_exclusively(path, std.bytes.of_str(serialise_entry(entry)), plain_fault("Knowledge entry $path already exists"), .None)?
 }
 
-/// `withKnowledgeIdsLock`: runs `use` while no other ari of this working tree gives out ids of entries.
+/// Runs `use` while no other ari of this working tree gives out ids of entries.
 priv fn with_knowledge_ids_lock<T>(state: str, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
     with_lock(join_path(state, "$LOCK_DIRECTORY/knowledge.ids.lock"), "the knowledge entry ids", use)?
 }

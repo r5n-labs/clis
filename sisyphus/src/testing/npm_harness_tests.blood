@@ -1,24 +1,25 @@
 namespace sisyphus
 
-/// A registry served by `bun` on `127.0.0.1`: it answers with the packuments in a JSON file, with
-/// a fixed status (`status:<n>`), or never (`hang`), until its standard input closes.
-priv const FAKE_REGISTRY_SCRIPT: str = "const [mode, file] = process.argv.slice(2);
-const docs = file ? JSON.parse(await Bun.file(file).text()) : {};
-const server = Bun.serve({
-  hostname: \"127.0.0.1\",
-  port: 0,
-  fetch(request, self) {
-    if (mode === \"hang\") { self.timeout(request, 0); return new Promise(() => undefined); }
-    if (mode.startsWith(\"status:\")) return Response.json({ error: \"refused\" }, { status: Number(mode.slice(7)) });
-    const name = decodeURIComponent(new URL(request.url).pathname.slice(1));
-    const doc = docs[name];
-    return doc ? Response.json(doc) : Response.json({ error: \"not found\" }, { status: 404 });
-  },
-});
-console.log(server.url.href);
-for await (const _ of process.stdin) {}
-server.stop(true);
+/// The end of a stand-in server's script: listens on a free port of `127.0.0.1`, prints the URL and
+/// serves until its standard input closes.
+priv const SERVE_SCRIPT: str = "server.listen(0, \"127.0.0.1\", () => console.log(\"http://127.0.0.1:\" + server.address().port + \"/\"));
+process.stdin.on(\"end\", () => process.exit(0)).resume();
 "
+
+/// A registry served by `node`: it answers with the packuments in a JSON file, with a fixed status
+/// (`status:<n>`), or never (`hang`).
+priv const FAKE_REGISTRY_SCRIPT: str = "import { readFileSync } from \"node:fs\";
+import { createServer } from \"node:http\";
+const [mode, file] = process.argv.slice(2);
+const docs = JSON.parse(readFileSync(file, \"utf8\"));
+const server = createServer((request, response) => {
+  if (mode === \"hang\") return;
+  const answer = (status, value) => response.writeHead(status, { \"content-type\": \"application/json\" }).end(JSON.stringify(value));
+  if (mode.startsWith(\"status:\")) return answer(Number(mode.slice(7)), { error: \"refused\" });
+  const name = decodeURIComponent(new URL(request.url, \"http://localhost\").pathname.slice(1));
+  return docs[name] ? answer(200, docs[name]) : answer(404, { error: \"not found\" });
+});
+$SERVE_SCRIPT"
 
 /// The directory of the real `node` (and `npm`) binaries, so tests do not depend on version
 /// manager shims that read the user's home.
@@ -56,11 +57,11 @@ priv const UNUSED_REGISTRY: str = "http://127.0.0.1:9/"
 /// Starts the fake registry in `dir` in `mode`, serving the packuments of `docs` (a JSON object
 /// keyed by package name); its URL and the child to stop.
 priv fn start_fake_registry(dir: str, mode: str, docs: str) -> (str, std.sys.PipeChild) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault, std.sys.IoError } {
-    let script = std.path.join(dir, "fake-registry.ts")
+    let script = std.path.join(dir, "fake-registry.mjs")
     let file = std.path.join(dir, "packuments.json")
     put(script, FAKE_REGISTRY_SCRIPT)?
     put(file, docs)?
-    let child = std.sys.spawn_stdin(bun_command(dir, [script, mode.clone(), file]))?
+    let child = std.sys.spawn_stdin(node_command(dir, [script, mode.clone(), file])?)?
     let out = std.bytes.Bytes.new()
     loop {
         let n: u64 = child.read_some(mut out) ?? 0

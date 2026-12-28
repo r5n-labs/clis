@@ -32,8 +32,8 @@ priv const REPOSITORY_ONLY: [str; 11] = [
 ]
 priv const NEEDS_CONFIGURATION: [str; 7] = ["trust", "decision signing", "agent binaries", "tasks", "sleep", "knowledge size", "snapshots"]
 
-/// `runDoctor`: every check of ari `version` that makes sense in `cwd`. A check that fails becomes a line of the
-/// report, and the others go on.
+/// Every check of ari `version` that makes sense in `cwd`. A check that fails becomes a line of the report, and
+/// the others go on.
 priv fn run_doctor(cwd: str, version: str) -> DoctorReport needs { UserPlaces } fails { clikit.Fault } {
     let git = own_program("git")?
     let root: Option<str> = if git.is_some() { root_around(cwd)? } else { .None }
@@ -47,7 +47,7 @@ priv fn run_doctor(cwd: str, version: str) -> DoctorReport needs { UserPlaces } 
     DoctorReport { version: version.clone(), root, checks, skipped }
 }
 
-/// `findRoot`: the root of the repository around `cwd`, or `.None` when there is none.
+/// The root of the repository around `cwd`, or `.None` when there is none.
 priv fn root_around(cwd: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     match (try repository_root(cwd)) {
         .Ok(root) => .Some(root),
@@ -55,7 +55,7 @@ priv fn root_around(cwd: str) -> Option<str> needs { Programs } fails { clikit.F
     }
 }
 
-/// `outsideSection`: the checks of the user, and why those of a repository are left out.
+/// The checks of the user, and why those of a repository are left out.
 priv fn outside_section(cwd: str, reason: str) -> DoctorSection needs { UserPlaces } fails { clikit.Fault } {
     let user = scope_base(.User, cwd)?
     let checks = attempted_checks("legacy integrations", try user_legacy_checks())?
@@ -70,7 +70,7 @@ priv fn user_legacy_checks() -> Vec<DoctorCheck> needs { UserPlaces } fails { cl
 /// The receipts of the repository `root` and of the user.
 priv fn receipts_check(root: str) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } { check_receipts([scope_base(.Project, root)?, scope_base(.User, root)?]) }
 
-/// `repositorySection`: the checks of the repository `root` and of its user.
+/// The checks of the repository `root` and of its user.
 priv fn repository_section(root: str) -> DoctorSection needs { UserPlaces } fails { clikit.Fault } {
     let ConfigurationResult { check, config, skip_reason } = check_configuration(root)?
     let detected = attempted_checks("integrations", try integration_checks(root, config))?

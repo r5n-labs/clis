@@ -14,8 +14,8 @@ priv fn names_of(dir: str) -> Vec<str> needs { std.sys.Fs } {
     out
 }
 
-/// Routes origin through a recording `ssh` that serves the bare repository at `remote`, as
-/// `routeThroughRecordingSsh` does; returns the path of its call log.
+/// Routes origin through a recording `ssh` that serves the bare repository at `remote`;
+/// returns the path of its call log.
 priv fn route_through_recording_ssh(root: str, remote: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
     let script = "$root/.git/recording-ssh"
     let log = "$root/.git/ssh-calls.log"
@@ -269,20 +269,14 @@ test "rollpr: the release branch holds what TypeScript pushes, and either releas
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(dated_env(t.path())) } {
             let r = recording("release-branch")?
-            let theirs: Vec<(str, str)> = []
-            if is_live(r) {
-                let root = pr_fixture("${t.path()}/typescript")?
-                assert reference_text(r, root, "release-pr", [])?.ends_with("\ncreated")
-                theirs = tree_texts(root, RELEASE_BRANCH)?
-            }
-            let recorded = recorded_tree(mut r, theirs)?
+            let recorded = recorded_tree(mut r)
             let root = pr_fixture("${t.path()}/blood")?
             let result = provide { FixedWall(TEST_WALL_NS) } { result_of(run_pr(root, "${t.path()}/calls", false, .None, true)) }
             assert result.status == "created"
             assert_same_tree(tree_texts(root, RELEASE_BRANCH)?, recorded)
             let _ = tgit(root, ["checkout", "-q", RELEASE_BRANCH])?
             for repo in [root, planted_repo("${t.path()}/planted", recorded)?] {
-                assert_prepared(r, repo, "$PR_PACKAGE@1.0.0->1.0.1 0001-testtest")?
+                assert_prepared(repo, "$PR_PACKAGE@1.0.0->1.0.1 0001-testtest")?
             }
             close_recording(r)?
         }

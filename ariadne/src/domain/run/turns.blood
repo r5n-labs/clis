@@ -120,7 +120,7 @@ priv enum TurnLine {
     Settled(SettledLine),
 }
 
-/// `readTurnLine`: the line `v`, or none for one that this ari does not know.
+/// The line `v`, or none for one that this ari does not know.
 priv fn read_turn_line(v: std.json.Value) -> Option<TurnLine> {
     let read = try parse_turn_line(v)
     if read is .Ok(line) { .Some(line.clone()) } else { .None }
@@ -227,14 +227,14 @@ priv fn read_whole_number(v: Option<view std.json.Value>, path: str) -> i64 fail
     x.to_i64()
 }
 
-/// `readAmount`: a number from 0 on.
+/// A number from 0 on.
 priv fn read_usage_amount(v: Option<view std.json.Value>, path: str) -> f64 fails { ValidationError } {
     let x = given_number(v, path, "must be a non-negative number")?
     if !x.is_finite() || x < 0.0 { fail invalid("$path must be a non-negative number") }
     x
 }
 
-/// `readNonNegativeInteger` for a count of any size.
+/// A whole number from 0 on, of any size.
 priv fn read_usage_count(v: Option<view std.json.Value>, path: str) -> f64 fails { ValidationError } {
     let x = given_number(v, path, "must be a non-negative integer")?
     if !x.is_finite() || x.trunc() != x || x < 0.0 { fail invalid("$path must be a non-negative integer") }
@@ -257,7 +257,7 @@ priv fn ended_processes(lines: [TurnLine], task: str) -> Vec<u64> {
     out
 }
 
-/// `openTaskTurn`: the last agent of `task` that has not ended, reviews aside.
+/// The last agent of `task` that has not ended, reviews aside.
 priv fn open_task_turn(lines: [TurnLine], task: str) -> Option<LaunchLine> {
     let ended = ended_processes(lines, task)
     let open: Option<LaunchLine> = .None

@@ -12,17 +12,17 @@ priv struct TaskListing {
     invalid: Vec<InvalidTask> = []
 }
 
-/// `taskIds`: the tasks with a contract.
+/// The tasks with a contract.
 priv fn task_ids(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     ids_in(root, TASKS_DIRECTORY, CONTRACT_EXTENSION)?
 }
 
-/// `recordIds`: the tasks with a record.
+/// The tasks with a record.
 priv fn record_ids(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     ids_in(root, TASKS_DIRECTORY, RECORD_EXTENSION)?
 }
 
-/// `takenTaskIds`: the ids that a new task cannot have.
+/// The ids that a new task cannot have.
 priv fn taken_task_ids(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let out = task_ids(root)?
     let contracts = out.len()
@@ -32,7 +32,6 @@ priv fn taken_task_ids(root: str) -> Vec<str> needs { std.sys.Fs } fails { cliki
     out
 }
 
-/// `readTask`.
 priv fn read_task(root: str, id: str, config: AriConfig) -> StoredTask needs { std.sys.Fs } fails { clikit.Fault } {
     require_initialised(root)?
     let path = join_path(root, contract_file(id)?)
@@ -42,12 +41,12 @@ priv fn read_task(root: str, id: str, config: AriConfig) -> StoredTask needs { s
     StoredTask { contract_text, task: Task { contract, record: read_task_record(root, id)? } }
 }
 
-/// `listTasks`: every task of the project.
+/// Every task of the project.
 priv fn list_tasks(root: str, config: AriConfig) -> TaskListing needs { std.sys.Fs } fails { clikit.Fault } {
     list_tasks_of(root, config, task_ids(root)?)?
 }
 
-/// `listTasks` for the tasks `ids`; one that cannot be read is listed with the reason.
+/// `list_tasks` for the tasks `ids`. One that cannot be read is listed with the reason.
 priv fn list_tasks_of(root: str, config: AriConfig, ids: [str]) -> TaskListing needs { std.sys.Fs } fails { clikit.Fault } {
     let listing = TaskListing {}
     for id in ids {
@@ -62,7 +61,7 @@ priv fn list_tasks_of(root: str, config: AriConfig, ids: [str]) -> TaskListing n
     listing
 }
 
-/// `createTaskFiles`: writes the record, then the contract of a new task.
+/// Writes the record, then the contract of a new task.
 priv fn create_task_files(root: str, state: str, record: TaskRecord, contract_text: str) needs { Store } fails { clikit.Fault } {
     let file = contract_file(record.id)?
     let exists = exit_fault("Task \"${record.id}\" already exists at $file", "Run 'ari task'")
@@ -73,13 +72,12 @@ priv fn create_task_files(root: str, state: str, record: TaskRecord, contract_te
     }?
 }
 
-/// `writeRecord`. Whoever changes a record that exists uses `update_record`.
+/// Whoever changes a record that exists uses `update_record`.
 priv fn write_record(root: str, record: TaskRecord) needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
     write_atomically(join_path(root, record_file(record.id)?), std.bytes.of_str(stable_stringify(record_json(record))))?
 }
 
-/// `updateRecord`: writes what `change` makes of the record of the task `id`, while no other ari can
-/// change it.
+/// Writes what `change` makes of the record of the task `id`, while no other ari can change it.
 priv fn update_record(root: str, state: str, id: str, change: TaskRecord -> TaskRecord fails E) -> TaskRecord needs { Store } fails { clikit.Fault, E } {
     with_record_lock(record_lock_path(state, id)?, id) { =>
         let record = change(read_task_record(root, id)?)?
@@ -88,7 +86,6 @@ priv fn update_record(root: str, state: str, id: str, change: TaskRecord -> Task
     }?
 }
 
-/// `readRecord`.
 priv fn read_task_record(root: str, id: str) -> TaskRecord needs { std.sys.Fs } fails { clikit.Fault } {
     let file = record_file(id)?
     let path = join_path(root, file)

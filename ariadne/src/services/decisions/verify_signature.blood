@@ -35,7 +35,7 @@ priv struct MessageQuery {
     time: Option<str>
 }
 
-/// `verifySignature`: whether an allowed signer has signed the payload of a decision.
+/// Whether an allowed signer has signed the payload of a decision.
 priv fn verify_signature(query: SignatureQuery) -> SignatureCheck needs { Programs, std.sys.Random } fails { clikit.Fault } {
     let .Some(allowed_signers) = query.allowed_signers else { return SignatureCheck { ok: false, reason: "$ALLOWED_SIGNERS_PATH does not exist at ${query.label}" } }
     let time: Option<str> = .None
@@ -55,8 +55,8 @@ priv fn verify_signature(query: SignatureQuery) -> SignatureCheck needs { Progra
     })?
 }
 
-/// `verifyMessage`: whether `ssh-keygen` accepts the signature. It is the one of the search path and never
-/// the program that the settings of git name, which could accept everything.
+/// Whether `ssh-keygen` accepts the signature. It is the one of the search path and never the program that
+/// the settings of git name, which could accept everything.
 priv fn verify_message(query: MessageQuery) -> SignatureCheck needs { Programs, std.sys.Random } fails { clikit.Fault } {
     let .Some(verifier) = absolute_program(SIGNATURE_VERIFIER) else {
         fail clikit.fault(
@@ -82,7 +82,7 @@ priv fn verify_message(query: MessageQuery) -> SignatureCheck needs { Programs, 
     SignatureCheck { ok: false, reason: reason.replace(signers, query.signers_label) }
 }
 
-/// `verifyTime`: the digits of the time `at` down to the second. Only a time as ari writes it can be read.
+/// The digits of the time `at` down to the second. Only a time as ari writes it can be read.
 priv fn verify_time(at: str) -> Option<str> {
     if !is_written_time(at) { return .None }
     .Some("${at[0..4]}${at[5..7]}${at[8..10]}${at[11..13]}${at[14..16]}${at[17..19]}")
@@ -106,7 +106,7 @@ priv fn days_of(year: u64, month: u64) -> u64 {
     if month == 4 || month == 6 || month == 9 || month == 11 { 30 } else { 31 }
 }
 
-/// `reasonOf`: the lines that `ssh-keygen` wrote, in one.
+/// The lines that `ssh-keygen` wrote, in one.
 priv fn refusal_reason(stderr: str, stdout: str, code: u64) -> str {
     let lines: Vec<str> = []
     for line in "$stderr\n$stdout".split("\n") {

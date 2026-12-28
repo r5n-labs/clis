@@ -18,8 +18,8 @@ priv const KEY_CHANGED: str = "the value changed after the install, so it stays"
 priv const DIRECTORY_KEPT: str = "the directory stays: it holds other files or is reached through a link"
 priv const SKILL_BEHIND_LINK: str = "it is reached through a link into another agent's skills or out of the scope, so ari leaves it"
 
-/// `executeUninstall`: removes the targets of `plan` below `base`, or tells what that would do. A target that fails
-/// does not stop the others. The skills are looked at before the first removal, since one can be a link to another.
+/// Removes the targets of `plan` below `base`, or tells what that would do. A target that fails does not stop the
+/// others. The skills are looked at before the first removal, since one can be a link to another.
 priv fn execute_uninstall(plan: UninstallPlan, base: ScopeBase, mode: UninstallMode) -> Vec<UninstallRow> needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault } {
     let surveys: Vec<Result<Vec<SurveyedLegacySkill>, clikit.Fault>> = []
     for target in plan.targets { surveys.push(survey_legacy_skills(target, base)?) }
@@ -47,7 +47,7 @@ priv fn execute_uninstall(plan: UninstallPlan, base: ScopeBase, mode: UninstallM
     out
 }
 
-/// `removeTarget`: the rows of `target`.
+/// The rows of `target`.
 priv fn remove_target(target: UninstallTarget, base: ScopeBase, surveyed: Result<Vec<SurveyedLegacySkill>, clikit.Fault>, user: Option<UserSurvey>, mut view: FileView, mode: UninstallMode) -> Vec<UninstallRow> needs { Store, clikit.Sys } fails { clikit.Fault } {
     if target.skip is .Some(why) {
         let row = uninstall_row(target, .Skipped)
@@ -68,7 +68,7 @@ priv fn remove_target(target: UninstallTarget, base: ScopeBase, surveyed: Result
     [legacy_mcp_row(target, agent, base, mut view, mode)?]
 }
 
-/// `failedRow`. An interruption is no failure of a target and ends the uninstall.
+/// An interruption is no failure of a target and ends the uninstall.
 priv fn failed_removal(target: UninstallTarget, f: clikit.Fault) -> UninstallRow needs { UserPlaces } fails { clikit.Fault } {
     if is_interruption(f) { fail f.clone() }
     let row = uninstall_row(target, .Failed)
@@ -80,12 +80,11 @@ priv fn failed_removal(target: UninstallTarget, f: clikit.Fault) -> UninstallRow
     row
 }
 
-/// `filePath`: the file or directory of `target` as a row shows it.
+/// The file or directory of `target` as a row shows it.
 priv fn shown_removal_file(target: UninstallTarget, agent: HookAgent) -> str {
     display_path(target.scope, removal_file(target.kind, agent, target.scope) ?? "")
 }
 
-/// `fileRow`.
 priv fn removed_row(target: UninstallTarget, removed: Removed, file: str) -> UninstallRow {
     let action: UninstallAction = match removed.action {
         .Removed => .Removed,
@@ -98,7 +97,6 @@ priv fn removed_row(target: UninstallTarget, removed: Removed, file: str) -> Uni
     row
 }
 
-/// `userRow`.
 priv fn user_outcome_row(target: UninstallTarget, outcome: UserOutcome) -> UninstallRow {
     match outcome {
         .Removed { file, removed } => removed_row(target, removed, file),
@@ -116,7 +114,6 @@ priv fn surveyed_place(survey: UserSurvey, skill: Option<UserSkill>) -> Option<S
     .None
 }
 
-/// `manifestRows`.
 priv fn manifest_row(survey: UserSurvey, outcomes: [(UninstallTarget, UninstallRow)], mode: UninstallMode, clears_state: bool) -> Option<UninstallRow> needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault } {
     let row = UninstallRow { agent: .None, kind: .Manifest, scope: .User, action: .Failed }
     let told = try manifest_outcome(survey, outcomes, mode, clears_state)
@@ -137,8 +134,8 @@ priv fn manifest_row(survey: UserSurvey, outcomes: [(UninstallTarget, UninstallR
     .Some(row)
 }
 
-/// `surveySkills`: the skills of ari 0.7 for `target`, none when it is about something else. What cannot be looked at
-/// becomes the failure of its target.
+/// The skills of ari 0.7 for `target`, none when it is about something else. What cannot be looked at becomes the
+/// failure of its target.
 priv fn survey_legacy_skills(target: UninstallTarget, base: ScopeBase) -> Result<Vec<SurveyedLegacySkill>, clikit.Fault> needs { std.sys.Fs } fails { clikit.Fault } {
     if target.kind != .Skill || target.skip.is_some() { return .Ok([]) }
     let .Some(agent) = target.agent else { return .Ok([]) }
@@ -156,7 +153,6 @@ priv fn survey_legacy_skills(target: UninstallTarget, base: ScopeBase) -> Result
     found
 }
 
-/// `skillRows`.
 priv fn legacy_skill_rows(target: UninstallTarget, skills: [SurveyedLegacySkill], agent: HookAgent, mut view: FileView, mode: UninstallMode) -> Vec<UninstallRow> needs { Store } fails { clikit.Fault } {
     let rows: Vec<UninstallRow> = []
     for skill in skills {
@@ -174,7 +170,7 @@ priv fn legacy_skill_rows(target: UninstallTarget, skills: [SurveyedLegacySkill]
     if rows.is_empty() { [removed_row(target, Removed { action: .Unchanged }, shown_removal_file(target, agent))] } else { rows }
 }
 
-/// `skillRow`: names the directory when the skill was all that it held.
+/// Names the directory when the skill was all that it held.
 priv fn legacy_skill_row(target: UninstallTarget, removed: Removed, skill: SurveyedLegacySkill) -> UninstallRow needs { std.sys.Fs } fails { clikit.Fault } {
     let at = skill.file.at
     let directory = dir_name(at.file)
@@ -185,7 +181,6 @@ priv fn legacy_skill_row(target: UninstallTarget, removed: Removed, skill: Surve
     row
 }
 
-/// `applySkills`.
 priv fn remove_legacy_skills(skills: [SurveyedLegacySkill]) needs { Store } fails { clikit.Fault } {
     for skill in skills {
         if is_behind_link(skill) { continue }
@@ -195,17 +190,17 @@ priv fn remove_legacy_skills(skills: [SurveyedLegacySkill]) needs { Store } fail
     }
 }
 
-/// `removeSkill`: a link goes as a link.
+/// Removes `skill`; a link goes as a link.
 priv fn take_legacy_skill(skill: SurveyedLegacySkill, mut view: FileView, forget: bool) -> Removed needs { Store } fails { clikit.Fault } {
     if skill.is_link { remove_managed_link(skill.file.at, skill.held, mut view, forget)? } else { remove_managed_file(skill.file, mut view, forget)? }
 }
 
-/// `behindLink`: whether the skill belongs to another agent, or stands outside of the project or home.
+/// Whether the skill belongs to another agent, or stands outside of the project or home.
 priv fn is_behind_link(skill: SurveyedLegacySkill) -> bool {
     skill.place == .Foreign && skill.held
 }
 
-/// `forgetVanishedSkills`: forgets a skill behind a link when the removal of another agent took it away.
+/// Forgets a skill behind a link when the removal of another agent took it away.
 priv fn forget_vanished_skills(surveyed: Result<Vec<SurveyedLegacySkill>, clikit.Fault>) needs { Store } fails { clikit.Fault } {
     let .Ok(skills) = surveyed else { return }
     for skill in skills { if is_behind_link(skill) && !managed_state(skill.file)? { forget_managed_file(skill.file.at)? } }
@@ -223,7 +218,7 @@ priv fn legacy_mcp_row(target: UninstallTarget, agent: HookAgent, base: ScopeBas
     removed_row(target, removed, shown_removal_file(target, agent))
 }
 
-/// `hookRows`: the hooks of a project, and a row for every setting that ari wants beside them.
+/// The hooks of a project, and a row for every setting that ari wants beside them.
 priv fn project_hook_rows(target: UninstallTarget, agent: HookAgent, base: ScopeBase, mut view: FileView, mode: UninstallMode) -> Vec<UninstallRow> needs { Store } fails { clikit.Fault } {
     let adapter = adapter_of(agent)
     let before = view_text(view, base.base, adapter.file)?
@@ -247,14 +242,13 @@ priv fn project_hook_rows(target: UninstallTarget, agent: HookAgent, base: Scope
     rows
 }
 
-/// `keysIn`: the settings in `text`, none when it cannot be read.
+/// The settings in `text`, none when it cannot be read.
 priv fn keys_in(file: str, text: Option<str>) -> Vec<str> {
     let .Some(own) = text else { return [] }
     let settings = try parse_json_object(file, own)
     if settings is .Ok(found) { json_members(found).map({ entry => entry.0.clone() }) } else { [] }
 }
 
-/// `gitRows`.
 priv fn git_hook_rows(target: UninstallTarget, root: str, mode: UninstallMode) -> Vec<UninstallRow> needs { Programs } fails { clikit.Fault } {
     let planned = plan_git_hook_removal(root)?
     if mode == .Apply { let _ = uninstall_git_hooks(root)? }

@@ -41,8 +41,8 @@ priv struct NotReady {
     why: str
 }
 
-/// `signingSetup`: reads the settings of git in `root`. A program counts only from the settings of the
-/// user or of the system, because a repository must not choose what runs with the key of a person.
+/// Reads the settings of git in `root`. A program counts only from the settings of the user or of the
+/// system, because a repository must not choose what runs with the key of a person.
 priv fn signing_setup(root: str) -> SigningFound needs { UserPlaces } fails { clikit.Fault } {
     let setup = ready_setup(root) catch {
         NotReady { why } => return .Unready(why.clone()),
@@ -82,8 +82,8 @@ priv fn ready_setup(root: str) -> SigningSetup needs { UserPlaces } fails { clik
     }
 }
 
-/// `absoluteProgram`, where a relative path such as `tools/sign` starts at the current directory, as it
-/// does for git.
+/// `absolute_program`, where a relative path such as `tools/sign` starts at the current directory, as
+/// it does for git.
 priv fn signing_program(name: str) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     if name.starts_with("/") || !name.contains("/") { return absolute_program(name) }
     let here = clikit.Sys.cwd() catch { e => fail file_fault("getcwd", "", e) }
@@ -98,12 +98,11 @@ priv fn scope_of(entry: Option<GitConfigEntry>) -> Option<str> {
     if entry is .Some(own) { .Some(own.scope.clone()) } else { .None }
 }
 
-/// `isTrustedScope`: whether a setting from `scope` is out of reach of a repository.
+/// Whether a setting from `scope` is out of reach of a repository.
 priv fn is_trusted_scope(scope: str) -> bool {
     scope == "global" || scope == "system"
 }
 
-/// `signingKey`.
 priv fn signing_key(root: str, configured: str) -> SigningKey needs { UserPlaces } fails { clikit.Fault, NotReady } {
     if configured.starts_with(SIGNING_LITERAL) {
         return SigningKey { key_file: configured.clone(), literal: true, public_key: js_trimmed(configured[SIGNING_LITERAL.len()..]) }
@@ -116,7 +115,6 @@ priv fn signing_key(root: str, configured: str) -> SigningKey needs { UserPlaces
     SigningKey { key_file: path, literal: false, public_key: read_file(public_path)? }
 }
 
-/// `expandedHome`.
 priv fn in_home(path: str) -> str needs { UserPlaces } fails { clikit.Fault } {
     if !path.starts_with(HOME_PREFIX) { return path.clone() }
     let below = path[HOME_PREFIX.len()..].clone()

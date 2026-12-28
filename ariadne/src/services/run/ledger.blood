@@ -28,13 +28,12 @@ priv struct Recorder {
     n: Option<u64> = .None
 }
 
-/// `runLedger`.
 priv fn run_ledger(paths: RunPaths, run: str, task: str) -> Ledger {
     Ledger { paths: paths.clone(), run: run.clone(), task: task.clone() }
 }
 
-/// `ledgerFromEnvironment`: the ledger of the run that this ari was started in by an agent, or none when
-/// there is none, or the agent works on another task than `task`. Without `task` it is the active one.
+/// The ledger of the run that this ari was started in by an agent, or none when there is none, or the
+/// agent works on another task than `task`. Without `task` it is the active one.
 priv fn ledger_from_environment(root: str, task: Option<str>) -> Option<Ledger> needs { Programs } fails { clikit.Fault } {
     let run = std.sys.Env.var(RUN_VARIABLE) ?? ""
     if !is_timestamp_id(run) { return .None }
@@ -73,17 +72,16 @@ priv fn no_recorder() -> Recorder {
     Recorder { target: .Nothing }
 }
 
-/// `taskRecorder`: for the agent that works on the task.
+/// For the agent that works on the task.
 priv fn task_recorder(ledger: Ledger, fields: LaunchFields, usage: Option<UsageParser>) -> Recorder {
     Recorder { target: .Turns { ledger: ledger.clone(), role: .Task, fields: fields.clone(), usage } }
 }
 
-/// `reviewRecorder`: for an agent that reviews the work of the present turn.
+/// For an agent that reviews the work of the present turn.
 priv fn review_recorder(ledger: Ledger, fields: LaunchFields) -> Recorder {
     Recorder { target: .Turns { ledger: ledger.clone(), role: .Review, fields: fields.clone(), usage: .None } }
 }
 
-/// `notifyRecorder`.
 priv fn notify_recorder(paths: RunPaths, run: str, heading: str) -> Recorder {
     Recorder { target: .Notify { paths: paths.clone(), run: run.clone(), heading: heading.clone() } }
 }
@@ -140,7 +138,7 @@ priv fn open_recorded_log(ledger: Ledger, line: LaunchLine) -> LogWriter needs {
     }
 }
 
-/// `startFailed`: the end of a process that never ran.
+/// The end of a process that never ran.
 priv fn start_failed(cause: clikit.Fault) -> ProcessEnd {
     ProcessEnd { duration_ms: .Some(0), error: .Some(cause.message.clone()) }
 }
@@ -154,7 +152,7 @@ priv fn record_exit(r: Recorder, end: ProcessEnd) needs { Programs, FileMode } f
     append_turn(ledger.paths, .Exit(ExitLine { base: ledger_line_base(ledger), n, role, end: own, interrupted: false }))?
 }
 
-/// `closeOpenReviews`: writes the end of the reviews that `turn` left without one.
+/// Writes the end of the reviews that `turn` left without one.
 priv fn close_open_reviews(ledger: Ledger, turn: u64) needs { Programs, FileMode } fails { clikit.Fault } {
     let lines = read_turns(ledger.paths, ledger.run)?
     let ended = ended_processes(lines, ledger.task)
@@ -165,7 +163,7 @@ priv fn close_open_reviews(ledger: Ledger, turn: u64) needs { Programs, FileMode
     }
 }
 
-/// `recordSettled`: writes what the run made of a turn.
+/// Writes what the run made of a turn.
 priv fn record_settled(ledger: Ledger, fields: SettledFields) needs { Programs, FileMode } fails { clikit.Fault } {
     append_turn(ledger.paths, .Settled(SettledLine { base: ledger_line_base(ledger), fields: fields.clone() }))?
 }

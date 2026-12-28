@@ -1,7 +1,6 @@
 namespace argus
 
-/// One version of the files of a project with an index for each language, `Project` in
-/// domain/source-target.ts with the contexts that AnalysisRegistry.ts keeps for it.
+/// One version of the files of a project with an index for each language.
 ///
 /// Everything beside the indexes has an entry for each file: what reads it, whether the configuration
 /// includes it, and its place in the list of modules, which the versions of a project share. `tests` holds the owners and names of the tests of a file once
@@ -53,7 +52,7 @@ priv fn review_target(v: ProjectVersions, at: ReviewTarget) -> view SourceTarget
     }
 }
 
-/// Whether the target at `at` is a test, also under another group, `isTest` in ContextBuilder.ts.
+/// Whether the target at `at` is a test, also under another group.
 priv fn is_test_target(mut p: Project, at: TargetPlace) -> bool {
     if p.files.files[at.file].targets[at.target].group == "tests" { return true }
     if !p.tests.contains(at.file) {

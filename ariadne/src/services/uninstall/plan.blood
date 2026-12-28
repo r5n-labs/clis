@@ -4,15 +4,15 @@ namespace ariadne
 priv const PROJECT_REMOVALS: [UninstallKind; 4] = [.Git, .Skill, .Mcp, .Hooks]
 priv const USER_REMOVALS: [UninstallKind; 4] = [.UserSkill, .Hooks, .Skill, .Mcp]
 
-/// `requireScopeFits`: git hooks belong to a repository.
+/// Git hooks belong to a repository.
 priv fn require_scope_fits(selection: UninstallSelection) fails { clikit.Fault } {
     let names_git = selection.kinds is .Some(kinds) && kinds.contains(.Git)
     if selection.scope != .User || !names_git { return }
     fail clikit.usage_error("--git-hooks belongs to a repository, so it cannot go with --scope user", "Use --hooks, --mcp or --skills with --scope user, or drop --scope")
 }
 
-/// `planUninstall`: what `selection` takes away below `base`. Without named agents that is what ari finds there;
-/// a named agent gets a row even when nothing of ari is left for it.
+/// What `selection` takes away below `base`. Without named agents that is what ari finds there; a named agent
+/// gets a row even when nothing of ari is left for it.
 priv fn plan_uninstall(selection: UninstallSelection, base: ScopeBase) -> UninstallPlan needs { UserPlaces } fails { clikit.Fault } {
     let order = if selection.scope == .User { USER_REMOVALS } else { PROJECT_REMOVALS }
     let targets: Vec<UninstallTarget> = []
@@ -30,7 +30,7 @@ priv fn kind_targets(kind: UninstallKind, selection: UninstallSelection, base: S
     agent_targets(kind, selection, base)?
 }
 
-/// `agentTargets`: the last agent first.
+/// The last agent first.
 priv fn agent_targets(kind: UninstallKind, selection: UninstallSelection, base: ScopeBase) -> Vec<UninstallTarget> needs { UserPlaces } fails { clikit.Fault } {
     let named = selection.agents.is_some()
     let out: Vec<UninstallTarget> = []
@@ -47,7 +47,6 @@ priv fn agent_targets(kind: UninstallKind, selection: UninstallSelection, base: 
     out
 }
 
-/// `gitTargets`.
 priv fn git_targets(selection: UninstallSelection, root: str) -> Vec<UninstallTarget> needs { Programs } fails { clikit.Fault } {
     let named = selection.kinds.is_some()
     if selection.agents.is_some() && !named { return [] }
@@ -64,8 +63,8 @@ priv fn is_kind_of(kind: UninstallKind, agent: HookAgent) -> bool {
     }
 }
 
-/// `fileOf`: the file or the directory of `kind` for `agent`, below the base of `scope`. `.None` for the one that ari
-/// does not write itself: the servers that Claude Code keeps for a user.
+/// The file or the directory of `kind` for `agent`, below the base of `scope`. `.None` for the one that ari does not
+/// write itself: the servers that Claude Code keeps for a user.
 priv fn removal_file(kind: UninstallKind, agent: HookAgent, scope: InstallScope) -> Option<str> {
     match kind {
         .Mcp => if legacy_mcp_target(agent) is .Some(target) { legacy_mcp_path(target, scope) } else { .None },
