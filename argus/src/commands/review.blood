@@ -28,8 +28,8 @@ priv fn refuse_missing_base(config: Config, base: Option<str>) fails { clikit.Fa
     if base.is_none() && has_change_questions(config) { fail clikit.usage_error("Change questions require --base <git-revision>", "Supply a base revision or remove questions.changes from the config") }
 }
 
-/// The revision of `--base`, or the person's answer when there are change questions and `asks` says that
-/// somebody can be asked, `reviewBase` in commands/prompts.ts.
+/// The revision of `--base`, or the person's answer when there are change questions and `asks` says
+/// that somebody can be asked.
 priv fn asked_base(call: Call, loaded: LoadedConfig, asks: bool) -> Option<str> needs { clikit.Console } fails { clikit.Fault } {
     let given = text_for(call.words, "base")
     if given.is_some() || !has_change_questions(loaded.config) || !asks { return given }
@@ -53,7 +53,7 @@ priv struct PreparedReview {
 }
 
 /// Scans the project of `loaded` and plans its review, with the changes since `base` only when there
-/// are questions about them, `prepareReview` in commands/shared.ts.
+/// are questions about them.
 priv fn prepare_review(loaded: LoadedConfig, move store: EvaluationStore, base: Option<str>, only: Option<Vec<str>>) -> PreparedReview needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, NativeTrees } fails { clikit.Fault } {
     refuse_missing_base(loaded.config, base)?
     let project = scan_project(loaded, if has_change_questions(loaded.config) { base.clone() } else { .None })?

@@ -38,7 +38,7 @@ priv enum LeaseStart {
     Started,
 }
 
-/// `recoverLease`: finds out what an earlier run left of the task of `lease`, and removes what nobody needs.
+/// Finds out what an earlier run left of the task of `lease`, and removes what nobody needs.
 priv fn recover_lease(mut q: Queue, lease: Lease) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
     match (try recover_present(mut q, lease)) {
         .Ok(found) => found,
@@ -54,7 +54,7 @@ priv fn recover_present(mut q: Queue, lease: Lease) -> LeaseRecovery needs { Tru
     recover_worktree(mut q, lease)?
 }
 
-/// `recoverMissing`: the worktree is gone.
+/// The worktree is gone.
 priv fn recover_missing(mut q: Queue, lease: Lease) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
     if agent_fate(mut q, lease)? == .Remains { return .Stop }
     let .Some(refusal) = remove_worktree(q.root, lease.worktree)? else {
@@ -71,7 +71,7 @@ priv fn recover_missing(mut q: Queue, lease: Lease) -> LeaseRecovery needs { Tru
     .Stop
 }
 
-/// `keptAfterError`: `f` keeps ari from finding out more, so the worktree stays.
+/// `f` keeps ari from finding out more, so the worktree stays.
 priv fn kept_after_error(mut q: Queue, lease: Lease, f: clikit.Fault) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
     let reason = recovery_reason(lease, reason_of(f))
     let released = released_agent(mut q, lease)?
@@ -88,8 +88,7 @@ priv fn kept_after_error(mut q: Queue, lease: Lease, f: clikit.Fault) -> LeaseRe
     .Stop
 }
 
-/// `releasedAgent`: stops the agent of `lease` when it still runs. `false` when there is none, or something of it
-/// is left.
+/// Stops the agent of `lease` when it still runs. `false` when there is none, or something of it is left.
 priv fn released_agent(mut q: Queue, lease: Lease) -> bool needs { Programs } fails { clikit.Fault } {
     let .Some(agent) = lease.agent else { return false }
     let state = group_state(lease_group(agent))?
@@ -122,7 +121,7 @@ priv fn recover_worktree(mut q: Queue, lease: Lease) -> LeaseRecovery needs { Tr
     classify_lease(mut q, lease, fate)?
 }
 
-/// `recoverCreating`: a run ended while it made the worktree.
+/// A run ended while it made the worktree.
 priv fn recover_creating(mut q: Queue, lease: Lease) -> LeaseRecovery needs { TrustStore } fails { clikit.Fault } {
     let status = record_status(lease)?
     if status.is_none() || status == .Some(.Ready) { return remove_creating(mut q, lease)? }
@@ -166,7 +165,6 @@ priv fn restart_task(mut q: Queue, lease: Lease, reset: bool) -> LeaseRecovery n
     .Stop
 }
 
-/// `startOf`.
 priv fn start_of(lease: Lease) -> LeaseStart needs { Programs } fails { clikit.Fault } {
     match (try task_head(lease.worktree)) {
         .Ok(head) => if head != lease.fork { return .Started },
@@ -179,7 +177,7 @@ priv fn start_of(lease: Lease) -> LeaseStart needs { Programs } fails { clikit.F
     if named == .Some(false) { .Never } else { .Started }
 }
 
-/// `pointerNames`: whether the worktree of `lease` works on its task, none when nobody can tell.
+/// Whether the worktree of `lease` works on its task, none when nobody can tell.
 priv fn pointer_names(lease: Lease) -> Option<bool> needs { Programs } fails { clikit.Fault } {
     let active = try { read_active(task_state_directory(lease.worktree)?)? }
     match active {
@@ -188,7 +186,7 @@ priv fn pointer_names(lease: Lease) -> Option<bool> needs { Programs } fails { c
     }
 }
 
-/// `recordStatus`: the status in the record of the task of `lease`, none when ari cannot read it.
+/// The status in the record of the task of `lease`, none when ari cannot read it.
 priv fn record_status(lease: Lease) -> Option<TaskStatus> needs { std.sys.Fs } fails { clikit.Fault } {
     let read = try read_task_record(lease.worktree, lease.task)
     match (try read_in_task_worktree(lease.worktree, lease.task, "reading the record of task \"${lease.task}\"", read)) {
@@ -227,7 +225,6 @@ priv fn agent_fate(mut q: Queue, lease: Lease) -> AgentFate needs { Store } fail
     }
 }
 
-/// `agentGoneDetail`.
 priv fn agent_gone_detail(pgid: u64) -> str {
     "the agent group $pgid ended before its run recorded how the turn ended"
 }
@@ -279,8 +276,7 @@ priv fn forget_agent(q: Queue, id: str) needs { Store } fails { clikit.Fault } {
     let _ = change_lease(q.paths, id, |mut own: Lease| { own.agent = .None })?
 }
 
-/// `exitedTurn`: whether the record of `view` holds what came of the turn of `agent`, or its gates still have to
-/// be judged.
+/// Whether the record of `view` holds what came of the turn of `agent`, or its gates still have to be judged.
 priv fn exited_turn(view: TaskView, agent: Option<LeaseAgent>) -> RunResume {
     let .Some(own) = agent else { return .Settle }
     let .Some(history) = own.history else { return .Settle }
@@ -292,7 +288,7 @@ priv fn is_committed_done(worktree: str, commit: str, id: str) -> bool needs { P
     committed_status(worktree, commit, id)? is .Some(status) && status == DONE_STATUS
 }
 
-/// `integratedAt`: whether the branch of the run holds `head`, on which the task of `lease` is done.
+/// Whether the branch of the run holds `head`, on which the task of `lease` is done.
 priv fn is_integrated_at(q: Queue, lease: Lease, head: str) -> bool needs { Programs } fails { clikit.Fault } {
     let .Some(tip) = queue_revision(q.root, branch_ref(q.branch))? else { return false }
     if head == lease.fork || !is_queue_ancestor(q.root, head, tip)? { return false }
@@ -316,7 +312,7 @@ priv fn rebase_in_progress(worktree: str) -> bool needs { Programs } fails { cli
     false
 }
 
-/// `trustReady`: whether ari may run the commands of the configuration in `worktree`.
+/// Whether ari may run the commands of the configuration in `worktree`.
 priv fn is_trust_ready(worktree: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
     if trusted_by_environment() { return true }
     let status = try { trust_status(worktree, read_ari_config(worktree)?)? }

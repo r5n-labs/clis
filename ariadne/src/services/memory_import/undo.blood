@@ -12,7 +12,7 @@ priv struct UndoneImport {
     ledger: Option<str> = .None
 }
 
-/// `undoImport`: removes the entries that the import `id` wrote, or the last one that was not taken back.
+/// Removes the entries that the import `id` wrote, or the last one that was not taken back.
 priv fn undo_import(context: ImportContext, id: Option<str>) -> UndoneImport needs { Store } fails { clikit.Fault } {
     let at = iso_now()
     let state = state_directory(context.root)?
@@ -32,7 +32,6 @@ priv fn undo_import(context: ImportContext, id: Option<str>) -> UndoneImport nee
     }?
 }
 
-/// `previewImportUndo`.
 priv fn preview_import_undo(context: ImportContext, id: Option<str>) -> UndoneImport needs { std.sys.Fs } fails { clikit.Fault } {
     UndoneImport { undo: planned_import_undo(context, id)? }
 }

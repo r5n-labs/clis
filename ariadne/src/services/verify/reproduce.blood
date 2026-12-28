@@ -36,8 +36,8 @@ priv struct RunStep {
     trust: Option<TrustContext> = .None
 }
 
-/// `reproducedTask`: `task` with the values that its history froze. When the contract is not the frozen one,
-/// the checks are those of the contract at the authority.
+/// `task` with the values that its history froze. When the contract is not the frozen one, the checks are
+/// those of the contract at the authority.
 priv fn reproduced_task(context: VerifyContext, history: TaskHistory, task: Task, contract_text: str) -> Task needs { Reading } fails { clikit.Fault } {
     let record = task.record.clone()
     record.base = history.frozen.base.clone()
@@ -55,7 +55,7 @@ priv fn reproduced_task(context: VerifyContext, history: TaskHistory, task: Task
     Task { contract: task.contract.clone(), record }
 }
 
-/// `plannedGate`: how to judge `recorded` again, or `.None` for a gate that `recompute_task` judges.
+/// How to judge `recorded` again, or `.None` for a gate that `recompute_task` judges.
 priv fn planned_gate(mut context: VerifyContext, history: TaskHistory, task: Task, recorded: GateResult, basis: ScopeBasis, stage: str) -> Option<PlannedGate> needs { Reading, std.sys.Random } fails { clikit.Fault } {
     match recorded.gate {
         .Checks | .Invariants => {
@@ -68,7 +68,6 @@ priv fn planned_gate(mut context: VerifyContext, history: TaskHistory, task: Tas
     }
 }
 
-/// `settledGate`.
 priv fn settled_gate(recorded: GateResult, outcome: GateOutcome) -> PlannedGate {
     PlannedGate { recorded: recorded.clone(), work: .Settled(outcome.clone()) }
 }
@@ -78,12 +77,10 @@ priv fn attested_in_plan(gate: PlannedGate) -> Option<str> {
     if gate.work is .Settled(outcome) { outcome.attested.clone() } else { .None }
 }
 
-/// `runsNoCommand`.
 priv fn runs_no_command(gate: PlannedGate) -> bool {
     gate.work is .Settled(_)
 }
 
-/// `startsCommand`.
 priv fn starts_command(gate: PlannedGate) -> bool {
     match gate.work {
         .Settled(_) | .Decided(_) => false,
@@ -92,7 +89,7 @@ priv fn starts_command(gate: PlannedGate) -> bool {
     }
 }
 
-/// `notRerun`: what a run that starts no command says about `gates`.
+/// What a run that starts no command says about `gates`.
 priv fn not_rerun(gates: [PlannedGate]) -> Vec<AttestedGate> {
     let out: Vec<AttestedGate> = []
     for gate in gates {
@@ -135,7 +132,6 @@ priv fn contract_outcome(mut context: VerifyContext, contract: Contract, kind: G
     out
 }
 
-/// `regressionOutcome`.
 priv fn regression_outcome(mut context: VerifyContext, input: RegressionInput, against: Option<str>) -> GateOutcome needs { Gates, UserPlaces, TrustPrompt } fails { clikit.Fault } {
     if context.checkout.disturbance.is_some() { return GateOutcome { current: false, details: [not_run(REGRESSION_NAME, context.checkout.disturbance)] } }
     let start = guarded_start(mut context)?
@@ -152,7 +148,6 @@ priv fn regression_outcome(mut context: VerifyContext, input: RegressionInput, a
     GateOutcome { current: result.ok, details, failing: failing_runs(result.checks)? }
 }
 
-/// `commandOutcome`.
 priv fn command_outcome(mut context: VerifyContext, id: str, spec: CommandSpec, trust: TrustContext) -> GateOutcome needs { Gates, UserPlaces, TrustPrompt } fails { clikit.Fault } {
     let step = RunStep { task: id.clone(), gate: .Command, trust: .Some(trust.clone()) }
     let .Some(shared) = shared_run(mut context, step, spec, .Pass)? else { return GateOutcome { current: false, details: [not_run(COMMAND_NAME, context.checkout.disturbance)] } }
@@ -163,8 +158,8 @@ priv fn command_outcome(mut context: VerifyContext, id: str, spec: CommandSpec, 
     GateOutcome { current: now.ok, details, failing: failing_runs([now])? }
 }
 
-/// `sharedRun`: runs `spec` once for all tasks that ask for it alike. `.None` after a command that changed
-/// the checkout, since nothing that runs later would judge the commit.
+/// Runs `spec` once for all tasks that ask for it alike. `.None` after a command that changed the
+/// checkout, since nothing that runs later would judge the commit.
 priv fn shared_run(mut context: VerifyContext, step: RunStep, spec: CommandSpec, expect: StageExpectation) -> Option<SharedRun> needs { Gates, UserPlaces, TrustPrompt } fails { clikit.Fault } {
     let kind = if step.trust.is_some() { "configuration" } else { "contract" }
     let key = compact_json(js_list([clikit.str_json(kind), clikit.str_json(spec.run), clikit.str_json(name_of(STAGE_EXPECTATIONS, expect)), number_json(spec.timeout_seconds)]))
@@ -195,12 +190,10 @@ priv fn note_change(mut context: VerifyContext, start: CheckoutState, task: str,
     changed
 }
 
-/// `notRun`.
 priv fn not_run(name: str, disturbance: Option<Disturbance>) -> str {
     if disturbance is .Some(own) { "$name did not run because ${own.check} of ${own.task} changed the checkout" } else { "$name did not run" }
 }
 
-/// `changedCheckout`.
 priv fn changed_checkout(name: str, changed: str) -> str {
     "$name changed the checkout ($changed); verify ran no command after it"
 }
@@ -211,7 +204,7 @@ priv fn check_timeout(contract: Contract, name: str) -> Option<f64> {
     .None
 }
 
-/// `contractCommand`: the command that the check `name` stands for.
+/// The command that the check `name` stands for.
 priv fn contract_command(contract: Contract, kind: GateKind, name: str) -> Option<str> {
     if kind is .Checks {
         for check in contract.checks { if check.name == name { return .Some(check.run.clone()) } }

@@ -223,7 +223,7 @@ priv fn refuse_repeated(words: [str], options: [clikit.OptionDoc], known_only: b
     }
 }
 
-/// `resolveFlagToken`: how a refusal names the option `name`.
+/// How a refusal names the option `name`.
 priv fn option_shown(options: [clikit.OptionDoc], name: str) -> str {
     if option_spelled(options, name) is .Some(option) { return option.flag.clone() }
     if utf16_len(name) == 1 { "-$name" } else { "--$name" }

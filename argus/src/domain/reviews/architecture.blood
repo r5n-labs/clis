@@ -10,7 +10,7 @@ priv struct ArchitectureOverview {
 }
 
 /// What stands for the class `target` of `file` when its source takes more than two fifths of a
-/// request, `architectureTarget` in reviews/architecture/overview.ts. None when it fits.
+/// request. None when it fits.
 priv fn architecture_overview(target: SourceTarget, file: SourceFile, request_bytes: u64) -> Option<str> {
     let allowance = std.num.min(OVERVIEW_SOURCE_BYTES, request_bytes * 2 / 5)
     if json_bytes(target.source) <= allowance { return .None }

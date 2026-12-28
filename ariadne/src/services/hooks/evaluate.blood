@@ -7,8 +7,8 @@ priv const JOURNAL_COMMAND_UNITS: u64 = 500
 priv const NO_PATH_REASON: str = "ari found no file path in the hook payload; retry the edit with your editor tool and a literal file path"
 priv const NO_COMMAND_REASON: str = "ari found no command in the hook payload; retry the command"
 
-/// `evaluateHook`: the answer for `input`, which is no start of a session. What ari cannot read after an action
-/// only gives a warning.
+/// The answer for `input`, which is no start of a session. What ari cannot read after an action only gives a
+/// warning.
 priv fn evaluate_hook(input: HookInput) -> HookOutcome needs { Workflow, UserPlaces } fails { clikit.Fault } {
     if is_permission_event(input.event) { return decide_in_time(input, DECISION_LIMIT_NS)? }
     let finder = ProjectFinder {}
@@ -29,8 +29,8 @@ priv fn skipped_event(event: HookEvent, fault: str) -> HookOutcome {
     HookOutcome { decision: .Allow, warning: .Some("ari hook skipped ${name_of(HOOK_EVENTS, event)}: $fault") }
 }
 
-/// `inTime`: the decision about `input`, or a refusal when it takes longer than `limit_ns`. The commands of git that
-/// run then are ended.
+/// The decision about `input`, or a refusal when it takes longer than `limit_ns`. The commands of git that run then
+/// are ended.
 priv fn decide_in_time(input: HookInput, limit_ns: u64) -> HookOutcome needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     let deadline = std.sys.Clock.now() + limit_ns
     let decided = provide { Interrupts.Until(deadline) } { try permission_decision(input) }
@@ -44,8 +44,7 @@ priv fn decide_in_time(input: HookInput, limit_ns: u64) -> HookOutcome needs { U
     }
 }
 
-/// `permissionDecision`: whether the agent may do what `input` says. A payload without a path or a command is
-/// refused in a project.
+/// Whether the agent may do what `input` says. A payload without a path or a command is refused in a project.
 priv fn permission_decision(input: HookInput) -> HookDecision needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     let finder = ProjectFinder {}
     let home = project_at(mut finder, input.cwd)?
@@ -85,7 +84,7 @@ priv fn react(input: HookInput, workspace: ActiveWorkspace, mut warnings: Vec<st
     .Allow
 }
 
-/// `toolEvent`: writes into the journal of the active task what the agent changed or ran.
+/// Writes into the journal of the active task what the agent changed or ran.
 priv fn note_tool(input: HookInput, workspace: ActiveWorkspace) needs { Store } fails { clikit.Fault } {
     let known = KnownPlaces {}
     let root = known_place(mut known, workspace.root)
@@ -104,7 +103,7 @@ priv fn note_tool(input: HookInput, workspace: ActiveWorkspace) needs { Store } 
     note_event(workspace, .Tool, detail)?
 }
 
-/// `stopDecision`: stops an agent once for the same files when it leaves changes that no gate has passed.
+/// Stops an agent once for the same files when it leaves changes that no gate has passed.
 priv fn stop_decision(workspace: ActiveWorkspace, mut warnings: Vec<str>) -> HookDecision needs { Store } fails { clikit.Fault } {
     let .Some(task) = workspace.task else { return .Allow }
     if !(task.record.status is .Active) || inside_run() { return .Allow }
@@ -133,7 +132,7 @@ priv fn waits_for_person(root: str, task: Task) -> bool needs { std.sys.Fs } fai
     task.record.stage < stages.len() && is_waiting(task.record, stages[task.record.stage].name)
 }
 
-/// `sleepFromHook`: runs the sleep pass when it is due. An agent of `ari run` leaves it to the run.
+/// Runs the sleep pass when it is due. An agent of `ari run` leaves it to the run.
 priv fn sleep_from_hook(root: str, mut warnings: Vec<str>, moment: str, hint: str) needs { Store } fails { clikit.Fault } {
     if inside_run() { return }
     match (try sleep_when_pending(root)) {

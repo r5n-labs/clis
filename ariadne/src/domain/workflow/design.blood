@@ -34,7 +34,7 @@ priv const SECTION_INSTRUCTIONS: [(str, str); 7] = [
     (ACCEPTANCE_CRITERIA_SECTION, "One line per criterion of the contract, written as - AC-1: what must be true.\nThe ids must be exactly the ids of the contract's criteria."),
 ]
 
-/// `designTemplate`: a design with every section to fill in, those that `required` adds at the end.
+/// A design with every section to fill in, those that `required` adds at the end.
 priv fn design_template(title: str, required: [str]) -> str {
     let names = DESIGN_SECTIONS.to_vec()
     for name in required {
@@ -45,7 +45,6 @@ priv fn design_template(title: str, required: [str]) -> str {
     "# ${js_trimmed(js_collapsed(without_comment_marks(title)))}\n\n${std.text.join(sections, "\n\n")}\n"
 }
 
-/// `designReport`.
 priv fn design_report(reading: DesignReading) -> DesignReport {
     let found = read_sections(reading.text)
     let problems: Vec<str> = []

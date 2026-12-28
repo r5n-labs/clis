@@ -29,8 +29,8 @@ priv fn with_touch(signer: DecisionSigner, choice: PresenceChoice, kept: str) ->
     DecisionSigner { summary: signer.summary.clone(), policy: signer.policy.clone(), setup: signer.setup.clone(), touch, guard: signer.guard.clone() }
 }
 
-/// `presenceKey`: the security key of the user, or why there is none. A repository cannot name one,
-/// because whoever writes its settings could make the signature then.
+/// The security key of the user, or why there is none. A repository cannot name one, because
+/// whoever writes its settings could make the signature then.
 priv fn presence_key(root: str) -> SigningFound needs { UserPlaces } fails { clikit.Fault } {
     let setup = match signing_setup(root)? {
         .Ready(found) => found.clone(),
@@ -43,13 +43,13 @@ priv fn presence_key(root: str) -> SigningFound needs { UserPlaces } fails { cli
     .Ready(setup)
 }
 
-/// `presenceChallenge`: a text that nobody has signed before, for the decision with the digest `digest`.
+/// A text that nobody has signed before, for the decision with the digest `digest`.
 priv fn presence_challenge(digest: str) -> str needs { std.sys.Random } fails { clikit.Fault } {
     let nonce = std.sys.Random.bytes(NONCE_BYTES) catch { std.os.Errno { code } => fail plain_fault("${system_words(std.sys.io_of(code, "").kind)}, getrandom") }
     "$PRESENCE_NAMESPACE $CHALLENGE_VERSION\ndigest $digest\nnonce ${std.text.to_hex(nonce)}\n"
 }
 
-/// `confirmWithKey`: has the security key of `setup` sign a new challenge and checks that it was touched.
+/// Has the security key of `setup` sign a new challenge and checks that it was touched.
 priv fn confirm_with_key(setup: SigningSetup, digest: str, demand: TouchDemand) needs { DecisionSigning } fails { clikit.Fault } {
     let message = presence_challenge(digest)?
     let signature = sign_message(setup, PRESENCE_NAMESPACE, message, CHALLENGE_SUBJECT) catch { f => fail touch_fault(f, demand.kept) }
@@ -84,7 +84,7 @@ priv fn touch_fault(f: clikit.Fault, kept: str) -> clikit.Fault {
     if f.tag == SIGNING_FAILED_TAG { not_confirmed(.Key, f.message, kept) } else { f.clone() }
 }
 
-/// `securityKeySignatures`: for how many of the checkouts `roots` a security key signs a decision.
+/// For how many of the checkouts `roots` a security key signs a decision.
 priv fn security_key_signatures(roots: [str]) -> u64 needs { UserPlaces } fails { clikit.Fault } {
     let count: u64 = 0
     for root in roots {

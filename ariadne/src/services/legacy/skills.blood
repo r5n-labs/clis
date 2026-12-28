@@ -32,25 +32,22 @@ priv fn legacy_skill_targets() -> Vec<LegacySkillTarget> {
     ]
 }
 
-/// `legacySkillTarget`: `.None` for an agent that ari 0.7 gave no skills.
+/// `.None` for an agent that ari 0.7 gave no skills.
 priv fn legacy_skill_target(agent: HookAgent) -> Option<LegacySkillTarget> {
     for target in legacy_skill_targets() { if target.agent == agent { return .Some(target.clone()) } }
     .None
 }
 
-/// `legacySkillNames`.
 priv fn legacy_skill_names(agent: HookAgent) -> Vec<str> {
     let out = SHARED_SKILLS.to_vec()
     if agent == .Claude { out.push(SETUP_SKILL.clone()) }
     out
 }
 
-/// `legacySkillPath`.
 priv fn legacy_skill_path(target: LegacySkillTarget, name: str) -> str {
     join_path(target.directory, "$name/$SKILL_FILE")
 }
 
-/// `isAriSkill`.
 priv fn is_ari_skill(text: Option<str>) -> bool {
     (text ?? "").contains(SKILL_MARKER)
 }
@@ -66,7 +63,7 @@ impl RemovableFile for LegacySkillFile {
     fn without_ari(_target: Self, _text: str) -> Option<str> fails { clikit.Fault } { .None }
 }
 
-/// `legacySkillFiles`: the skills of `target` in `scope`, whether they are there or not.
+/// The skills of `target` in `scope`, whether they are there or not.
 priv fn legacy_skill_files(target: LegacySkillTarget, scope: ScopeBase) -> Vec<LegacySkillFile> {
     let out: Vec<LegacySkillFile> = []
     for name in legacy_skill_names(target.agent) {
@@ -75,7 +72,7 @@ priv fn legacy_skill_files(target: LegacySkillTarget, scope: ScopeBase) -> Vec<L
     out
 }
 
-/// `skillPlace`: where the directory of the skill `at` of `agent` really is.
+/// Where the directory of the skill `at` of `agent` really is.
 priv fn skill_place(at: ManagedPlace, agent: HookAgent) -> SkillPlace needs { std.sys.Fs } fails { clikit.Fault } {
     let directory = dir_name(at.file)
     let path = join_path(at.base, directory)
@@ -103,7 +100,7 @@ priv fn skill_directories(base: str, target: LegacySkillTarget) -> Vec<str> need
     out
 }
 
-/// `removeEmptyDirectories`: removes `directory` of `base` and those above it as long as they hold nothing.
+/// Removes `directory` of `base` and those above it as long as they hold nothing.
 priv fn remove_empty_directories(base: str, directory: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let path = join_path(base, directory)
     if directory == "." || !exists_at(path) || !names_in(path)?.is_empty() { return }

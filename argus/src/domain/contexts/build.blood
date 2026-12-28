@@ -6,9 +6,9 @@ priv const ENVELOPE_RESERVE_BYTES: u64 = 2000
 priv const QUESTION_KEY: str = ",\"question\":"
 priv const CHANGES_NOTE: str = "Before dependencies come from the baseline commit; after dependencies come from the working tree. Callers, runtime configuration and intentional contract changes may still be missing."
 
-/// Makes the contexts of a run, `ContextBuilder` in ContextBuilder.ts. `evidence` holds what the
-/// target `place` rests on for each context mode, before and after expansion, until another target
-/// comes. `selected` counts how often a target was looked at.
+/// Makes the contexts of a run. `evidence` holds what the target `place` rests on for each context
+/// mode, before and after expansion, until another target comes. `selected` counts how often a
+/// target was looked at.
 priv struct ContextBuilder {
     request_bytes: u64
     place: Option<TargetPlace> = .None
@@ -16,8 +16,8 @@ priv struct ContextBuilder {
     selected: u64 = 0
 }
 
-/// What a model sees of the target at `at` when it is asked `q`, `build` in ContextBuilder.ts.
-/// `expanded` gives more to a question that the first context did not answer.
+/// What a model sees of the target at `at` when it is asked `q`. `expanded` gives more to a
+/// question that the first context did not answer.
 priv fn build_context(mut b: ContextBuilder, mut v: ProjectVersions, at: ReviewTarget, q: ContextQuestion, expanded: bool = false) -> ReviewContext fails { clikit.Fault } {
     match at {
         .Source(place) => source_context(mut b, mut v.current, v.modules, place, q, expanded)?,
@@ -42,15 +42,14 @@ priv fn source_context(mut b: ContextBuilder, mut p: Project, modules: [TsModule
     finished_context(p, p.files.files[at.file].path, p.files.files[at.file].language, b.evidence[entry].2, support, q)?
 }
 
-/// Adds the scenes of the script at `path` when the whole of its surroundings is wanted,
-/// `frameworkEvidence` in AnalysisRegistry.ts.
+/// Adds the scenes of the script at `path` when the whole of its surroundings is wanted.
 priv fn add_scenes(mut support: SupportingEvidence, p: Project, path: str, mode: str) {
     if mode != "references" && mode != "file" { return }
     add_godot_evidence(p.indexes.scripts.runtime, p.files, p.indexes.resources, path, mut support)
 }
 
 /// The place in `b.evidence` of what the target at `at` rests on, which is collected once for every
-/// question with the same context, `evidence` in ContextBuilder.ts.
+/// question with the same context.
 priv fn source_evidence(mut b: ContextBuilder, mut p: Project, modules: [TsModule], at: TargetPlace, context: str, mode: str, expanded: bool) -> u64 {
     if b.place != .Some(at) {
         b.place = .Some(at)
@@ -64,7 +63,6 @@ priv fn source_evidence(mut b: ContextBuilder, mut p: Project, modules: [TsModul
     b.evidence.len() - 1
 }
 
-/// `collectEvidence` in ContextBuilder.ts for a target of a file.
 priv fn collect_evidence(request_bytes: u64, mut p: Project, modules: [TsModule], at: TargetPlace, context: str, mode: str, expanded: bool, fixtures: bool) -> ContextEvidence {
     let file = p.files.files[at.file]
     let target = file.targets[at.target]

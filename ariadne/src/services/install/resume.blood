@@ -3,7 +3,7 @@ namespace ariadne
 /// How many tasks without a working tree ari names.
 priv const MAX_ADOPTED: u64 = 3
 
-/// `resumeCommands`: the commands that bring a person back to the work in the project `root`.
+/// The commands that bring a person back to the work in the project `root`.
 priv fn resume_commands(root: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let .Some(config) = unless_refused(try read_ari_config(root))? else { return [] }
     let state = state_directory(root)?
@@ -55,7 +55,7 @@ priv fn sleep_is_due(root: str) -> bool needs { Programs } fails { clikit.Fault 
     !sleep_due(read_sleep_facts(root, false)?).is_empty()
 }
 
-/// `hasUndoableSleep`: whether a pass changed the knowledge and nobody took it back.
+/// Whether a pass changed the knowledge and nobody took it back.
 priv fn has_undoable_sleep(state: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
     let records = read_ledger(state)?
     let undone = undone_by(records)

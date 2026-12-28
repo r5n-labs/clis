@@ -4,8 +4,8 @@ pub const PRIVATE_FILE_MODE: u32 = 0o600
 pub const PRIVATE_DIRECTORY_MODE: u32 = 0o700
 priv const PERMISSION_BITS: u32 = 0o777
 
-/// `restrictDirectory`: makes the directory `path` for the user alone, or takes from the one that stands
-/// there what others may do with it.
+/// Makes the directory `path` for the user alone, or takes from the one that stands there what others
+/// may do with it.
 priv fn restrict_directory(path: str) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     make_dirs(path, PRIVATE_DIRECTORY_MODE)?
     let .Some(found) = target_at(path)? else { fail file_fault("stat", path, std.sys.io(.NotFound, path)) }
@@ -14,7 +14,7 @@ priv fn restrict_directory(path: str) needs { std.sys.Fs, FileMode } fails { cli
     if restricted != permissions { change_mode(path, restricted) catch { e => fail file_fault("chmod", path, e) } }
 }
 
-/// `appendPrivately`: appends `text` to the file `path`, which only the user can read afterwards.
+/// Appends `text` to the file `path`, which only the user can read afterwards.
 priv fn append_privately(path: str, text: str) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .Append, PRIVATE_FILE_MODE) catch { e => fail file_fault("open", path, e) }
     let written = try {

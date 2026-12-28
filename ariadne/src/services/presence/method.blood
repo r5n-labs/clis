@@ -11,9 +11,9 @@ priv struct MethodRule {
     require_verified: bool
 }
 
-/// `resolvePresence`: how the person confirms a decision in the checkout `root`. A way that was chosen for
-/// good never gives way to another one, and a choice that cannot be read refuses all of them. Without a
-/// choice a security key comes first, then Touch ID, and last a key press at a terminal of no agent.
+/// How the person confirms a decision in the checkout `root`. A way that was chosen for good never gives
+/// way to another one, and a choice that cannot be read refuses all of them. Without a choice a security
+/// key comes first, then Touch ID, and last a key press at a terminal of no agent.
 priv fn resolve_presence(root: str) -> PresenceChoice needs { PresencePrompt } fails { clikit.Fault } {
     if hidden_permission()? is .Some(hidden) {
         let cause = "HOME is ${home_directory()?}, but $hidden in this account's home says which method confirms a decision"
@@ -26,8 +26,7 @@ priv fn resolve_presence(root: str) -> PresenceChoice needs { PresencePrompt } f
     }
 }
 
-/// `requirePinnedKeys`: fails unless each of the checkouts `roots` signs with the key that was chosen for
-/// good, when one was.
+/// Fails unless each of the checkouts `roots` signs with the key that was chosen for good, when one was.
 priv fn require_pinned_keys(choice: PresenceChoice, roots: [str]) needs { UserPlaces } fails { clikit.Fault } {
     let .Key { pinned, .. } = choice else { return }
     let .Some(chosen) = pinned else { return }
@@ -46,8 +45,8 @@ priv fn other_key(fingerprint: str) -> str {
     "the signing key $fingerprint is not the key that was set up"
 }
 
-/// `pinnedPresence`: the way that was set up when a person let agents start the dialog. Their own setting
-/// may only ask for more.
+/// The way that was set up when a person let agents start the dialog. Their own setting may only ask for
+/// more.
 priv fn pinned_presence(root: str, permission: AgentPermission) -> PresenceChoice needs { PresencePrompt } fails { clikit.Fault } {
     let require_verified = match read_presence_preference()? {
         .Valid(own) => {
@@ -67,7 +66,6 @@ priv fn agrees_with(own: PresencePreference, permission: AgentPermission) -> boo
     own.method == permission.method && (own.public_key.is_none() || own.public_key == permission.public_key)
 }
 
-/// `ownPresence`.
 priv fn own_presence(root: str) -> PresenceChoice needs { PresencePrompt } fails { clikit.Fault } {
     match read_presence_preference()? {
         .Valid(own) => required_presence(root, MethodRule { method: own.method, public_key: own.public_key.clone(), require_verified: own.require_verified }, OTHER_METHODS)?,
@@ -76,7 +74,7 @@ priv fn own_presence(root: str) -> PresenceChoice needs { PresencePrompt } fails
     }
 }
 
-/// `requiredPresence`: the way of `rule`, or the failure that says why it cannot be had.
+/// The way of `rule`, or the failure that says why it cannot be had.
 priv fn required_presence(root: str, rule: MethodRule, hint: str) -> PresenceChoice needs { PresencePrompt } fails { clikit.Fault } {
     if !(rule.method is .Key) {
         if touch_id_problem()? is .Some(why) { fail presence_unavailable(.Some(.TouchId), why, NOTHING_RECORDED, hint) }
@@ -90,7 +88,7 @@ priv fn required_presence(root: str, rule: MethodRule, hint: str) -> PresenceCho
     .Key { setup, require_verified: rule.require_verified, pinned: rule.public_key.clone() }
 }
 
-/// `firstPresence`: the first way that this machine has.
+/// The first way that this machine has.
 priv fn first_presence(root: str) -> PresenceChoice needs { PresencePrompt } fails { clikit.Fault } {
     if presence_key(root)? is .Ready(setup) { return .Key { setup: setup.clone(), require_verified: false, pinned: .None } }
     if touch_id_problem()?.is_none() { return .TouchId }

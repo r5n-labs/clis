@@ -99,7 +99,7 @@ priv fn child_vars(changes: [(str, Option<str>)], bare: bool) -> Vec<str> needs 
     out
 }
 
-/// `absolutePathEnvironment`: the change that leaves only the absolute entries of the search path.
+/// The change that leaves only the absolute entries of the search path.
 priv fn absolute_path_vars() -> Vec<(str, Option<str>)> needs { std.sys.Env } {
     let .Some(path) = std.sys.Env.var(PATH_VARIABLE) else { return [] }
     [(PATH_VARIABLE.clone(), .Some(absolute_entries(path)))]
@@ -111,7 +111,7 @@ priv fn absolute_entries(path: str) -> str {
     std.text.join(path.split(":").filter({ entry => entry.starts_with("/") }), ":")
 }
 
-/// `absoluteProgram`: where `program` stands on ari's search path, or `.None` when nothing there can run.
+/// Where `program` stands on ari's search path, or `.None` when nothing there can run.
 priv fn absolute_program(program: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
     let path = absolute_entries(std.sys.Env.var(PATH_VARIABLE) ?? "")
     let made = try std.sys.EnvMap.from([(PATH_VARIABLE, path)])

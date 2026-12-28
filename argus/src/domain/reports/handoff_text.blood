@@ -20,7 +20,7 @@ priv fn longest_backticks(text: str) -> u64 {
     longest
 }
 
-/// The part at the place `at` of `batches` as an agent reads it, `renderBundle` in reports/llm.ts.
+/// The part at the place `at` of `batches` as an agent reads it.
 priv fn handoff_part_text(c: ReviewCatalogue, batches: [HandoffBatch], at: u64) -> str fails { Invalid } {
     let bundle = ""
     push_pretty(mut bundle, handoff_bundle(c, batches[at].results)?, 0)
@@ -37,7 +37,7 @@ priv fn handoff_part_text(c: ReviewCatalogue, batches: [HandoffBatch], at: u64) 
     out
 }
 
-/// The part `number` of `batches`, counted from one, `part` in reports/ReviewCatalogue.ts.
+/// The part `number` of `batches`, counted from one.
 priv fn handoff_part(c: ReviewCatalogue, batches: [HandoffBatch], number: u64) -> str fails { Invalid } {
     if number == 0 || number > batches.len() { fail invalid("There are ${batches.len()} handoff parts") }
     handoff_part_text(c, batches, number - 1)?

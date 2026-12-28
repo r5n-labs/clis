@@ -7,7 +7,7 @@ priv const NOTICES_FILE: str = "notices.json"
 /// Where ari remembers when an agent last ran the hook of the user, in the same directory.
 priv const SEEN_FILE: str = "seen.json"
 
-/// `userHooksFile`: the settings file of an agent in the home of a user.
+/// The settings file of an agent in the home of a user.
 priv struct UserHooksFile {
     agent: HookAgent
     /// The absolute path, which names the file in messages and receipts.
@@ -31,24 +31,22 @@ impl ManagedFile for UserHooksFile {
     fn with_ari(target: Self, text: Option<str>) -> str fails { clikit.Fault } { hook_set_text(user_hooks(target.agent, target.file), text)? }
 }
 
-/// `userHooksFile`.
 priv fn user_hooks_file(agent: HookAgent) -> UserHooksFile needs { UserPlaces } fails { clikit.Fault } {
     UserHooksFile { agent, file: user_hook_path(agent)?, receipts: user_receipts()? }
 }
 
-/// `userHookPath`: the settings file with the hook that a user has for `agent`, beyond the links on the way to
-/// its directory.
+/// The settings file with the hook that a user has for `agent`, beyond the links on the way to its directory.
 priv fn user_hook_path(agent: HookAgent) -> str needs { UserPlaces } fails { clikit.Fault } {
     let location = user_hook_location(agent)?
     join_path(canonical_path(dir_name(location)), base_name(location, ""))
 }
 
-/// `userHooksText`: the settings file `before` of `agent` with the hook of a user.
+/// The settings file `before` of `agent` with the hook of a user.
 priv fn user_hooks_text(agent: HookAgent, before: Option<str>) -> str needs { UserPlaces } fails { clikit.Fault } {
     hook_set_text(user_hooks(agent, user_hook_location(agent)?), before)?
 }
 
-/// `userHooksInText`: whether the settings file `text` of `agent` holds the hook of a user.
+/// Whether the settings file `text` of `agent` holds the hook of a user.
 priv fn user_hooks_in_text(agent: HookAgent, text: Option<str>) -> bool needs { UserPlaces } fails { clikit.Fault } {
     hook_set_in_text(user_hooks(agent, user_hook_location(agent)?), text)?
 }

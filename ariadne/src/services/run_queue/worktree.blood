@@ -26,7 +26,7 @@ priv enum CarriedTrust {
     Waiting,
 }
 
-/// `taskBranch`: the branch on which a run works on the task `id`.
+/// The branch on which a run works on the task `id`.
 priv fn task_branch(id: str) -> str {
     "$TASK_BRANCH_PREFIX$id"
 }
@@ -36,13 +36,11 @@ priv fn task_branch_ref(id: str) -> str {
     "$HEADS_NAMESPACE${task_branch(id)}"
 }
 
-/// `worktreePath`.
 priv fn worktree_path(context: WorktreeContext, id: str) -> str {
     join_path(context.location.path, id)
 }
 
-/// `existingTaskBranch`: removes the branch of the task `id` when `tip` holds all of it, or gives the reason why
-/// it stays.
+/// Removes the branch of the task `id` when `tip` holds all of it, or gives the reason why it stays.
 priv fn existing_task_branch(context: WorktreeContext, id: str, tip: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     let ref = task_branch_ref(id)
     let .Some(current) = queue_revision(context.root, ref)? else { return .None }
@@ -51,15 +49,15 @@ priv fn existing_task_branch(context: WorktreeContext, id: str, tip: str) -> Opt
     .None
 }
 
-/// `addWorktree`: makes the worktree of the task `id`, on a new branch that starts at `tip`.
+/// Makes the worktree of the task `id`, on a new branch that starts at `tip`.
 priv fn add_worktree(context: WorktreeContext, id: str, tip: str) needs { Programs } fails { clikit.Fault } {
     require_visible_location(context.root, context.location.path)?
     create_location(context.location.path)?
     let _ = task_git(context.root, ["worktree", "add", "--quiet", "-b", task_branch(id), worktree_path(context, id), tip.clone()], GitOptions {})?
 }
 
-/// `carryFiles`: copies the hooks of the agents and what `run.copy` names into `worktree`, as far as git ignores
-/// them here and there. It gives the reason why it may not.
+/// Copies the hooks of the agents and what `run.copy` names into `worktree`, as far as git ignores them here and
+/// there. It gives the reason why it may not.
 priv fn carry_files(context: WorktreeContext, worktree: str) -> Option<str> needs { Programs, FileMode } fails { clikit.Fault } {
     let root = context.root.clone()
     let named: Vec<str> = []
@@ -88,14 +86,14 @@ priv fn copy_with_mode(from: str, to: str) needs { std.sys.Fs, FileMode } fails 
     change_mode(to, s.mode.to_u32() & MODE_BITS) catch { e => fail file_fault("chmod", to, e) }
 }
 
-/// `carryTrust`: whether a person has to trust the configuration of `worktree` before ari runs its commands.
+/// Whether a person has to trust the configuration of `worktree` before ari runs its commands.
 priv fn carried_trust(worktree: str) -> CarriedTrust needs { UserPlaces } fails { clikit.Fault } {
     let here = trust_status(worktree, read_ari_config(worktree)?)?
     if here.state is .Trusted { return .Carried }
     if !needs_trust(here) || trusted_by_environment() { .NotNeeded } else { .Waiting }
 }
 
-/// `runSetup`: runs the commands of `run.setup` in `worktree`, or gives what went wrong.
+/// Runs the commands of `run.setup` in `worktree`, or gives what went wrong.
 priv fn run_setup(context: WorktreeContext, worktree: str) -> Option<str> needs { Programs, std.sys.Stdio } fails { clikit.Fault } {
     let seconds = context.config.check_timeout_seconds
     for i in 0..context.config.run.setup.len() {
@@ -111,12 +109,12 @@ priv fn run_setup(context: WorktreeContext, worktree: str) -> Option<str> needs 
     if left.is_empty() { .None } else { .Some("run.setup left changes that git does not ignore: ${std.text.join(left, ", ")}") }
 }
 
-/// `changedPaths`: the paths that git calls changed in `worktree`.
+/// The paths that git calls changed in `worktree`.
 priv fn changed_paths_of(worktree: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     status_entries(worktree)?.map({ entry => entry[std.num.min(STATUS_PATH_OFFSET, entry.len())..].clone() })
 }
 
-/// `statusEntries`: what `git status --porcelain` says, without the old names of what was renamed or copied.
+/// What `git status --porcelain` says, without the old names of what was renamed or copied.
 priv fn status_entries(worktree: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let fields = split_nul(task_git(worktree, ["status", "--porcelain", "-z", "--untracked-files=all"], GitOptions {})?.stdout)
     let out: Vec<str> = []
@@ -128,8 +126,8 @@ priv fn status_entries(worktree: str) -> Vec<str> needs { Programs } fails { cli
     out
 }
 
-/// `removeWorktree`: lets git remove `worktree`, or gives the reason why it does not. Git keeps one that holds
-/// changes or submodules, and ari never forces it.
+/// Lets git remove `worktree`, or gives the reason why it does not. Git keeps one that holds changes or
+/// submodules, and ari never forces it.
 priv fn remove_worktree(root: str, worktree: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     if !exists_at(worktree) { return remove_registration(root, worktree)? }
     let removed = task_git(root, ["worktree", "remove", worktree.clone()], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?
@@ -146,7 +144,7 @@ priv fn holds_submodules(worktree: str) -> bool needs { Programs } fails { cliki
     }
 }
 
-/// `deleteTaskBranch`: removes the branch of the task `id` when the branch of the run holds all of it.
+/// Removes the branch of the task `id` when the branch of the run holds all of it.
 priv fn delete_task_branch(context: WorktreeContext, id: str) needs { Programs } fails { clikit.Fault } {
     let ref = task_branch_ref(id)
     let .Some(head) = queue_revision(context.root, ref)? else { return }
@@ -203,7 +201,6 @@ priv fn is_env_file(path: str) -> bool {
     name == ENV_FILE || name.starts_with("$ENV_FILE.")
 }
 
-/// `lstatOrNull`.
 priv fn entry_here(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } {
     entry_at(path) ?? .None
 }

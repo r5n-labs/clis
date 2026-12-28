@@ -19,9 +19,9 @@ priv struct ScriptMemo {
     measured: u64
 }
 
-/// A selection while it is made, `ReferenceSelection.ts`. `queue` holds what is still to be followed,
-/// `candidates` the classes that an unknown receiver may be, each with where it comes from, and
-/// `origin` the class whose expressions are followed now. A `silent` one only follows expressions.
+/// A selection while it is made. `queue` holds what is still to be followed, `candidates` the classes
+/// that an unknown receiver may be, each with where it comes from, and `origin` the class whose
+/// expressions are followed now. A `silent` one only follows expressions.
 priv struct ScriptSelection {
     owner: u64
     is_method: bool = false
@@ -52,7 +52,7 @@ priv fn script_selection(index: ScriptIndex, owner: u64, options: ReferenceOptio
 }
 
 /// The source of `target` with the scripts, scenes and resources that it leads to, or none when no
-/// class of the index holds it, `select` in GDScriptReferences.ts.
+/// class of the index holds it.
 priv fn select_script(mut index: ScriptIndex, files: SourceFiles, target: SourceTarget, options: ReferenceOptions) -> Option<ReferenceSelection> {
     let .Some(file) = file_place(files, target.path) else { return .None }
     let .Some(owner) = script_class_named(index, file, target.owner) else { return .None }
@@ -167,8 +167,8 @@ priv fn add_script_receiver_candidates(mut s: ScriptSelection, index: ScriptInde
     }
 }
 
-/// Adds what `site` leads to. What it was found to lead to once is taken again where the same files
-/// are within reach, `follow` in ReferenceResolver.ts.
+/// Adds what `site` leads to. What it was found to lead to once is taken again where the same files are
+/// within reach.
 priv fn follow_script_site(mut s: ScriptSelection, mut memo: ScriptMemo, index: ScriptIndex, files: SourceFiles, site: ScriptSite) {
     s.origin = .Some(site.class)
     if memo.traces.get_view(script_trace_key(s, index, site)) is .Some(steps) {

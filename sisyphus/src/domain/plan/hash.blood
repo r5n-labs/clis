@@ -120,8 +120,7 @@ priv fn plan_json(current: CurrentRelease, stones: [Stone]) -> std.json.Value {
     doc.finish()
 }
 
-/// `hashReleasePlan`: the hex SHA-256 of the canonical JSON of the plan of `current` and its
-/// stones.
+/// The hex SHA-256 of the canonical JSON of the plan of `current` and its stones.
 priv fn hash_release_plan(current: CurrentRelease, stones: [Stone]) -> str {
     hex_digest(std.crypto.sha256(std.bytes.of_str(canonical_json(plan_json(current, stones))).view_of()))
 }

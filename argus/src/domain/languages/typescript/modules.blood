@@ -1,10 +1,10 @@
 namespace argus
 
-/// The TypeScript files of a project with what is known between them, `ModuleIndex`, the caches of
-/// `ReferenceGraph` and the caller index of `TypeScriptReferences`. It keeps places in the list of
-/// modules that every function takes beside it, so two versions of a project can share the modules
-/// of the files that are the same in both. `followed` and `probed` count the expressions that were
-/// followed and the paths that were looked for, `measured` the texts whose length was taken.
+/// The TypeScript files of a project with what is known between them: where references lead, what
+/// selections share and which methods call a unit. It keeps places in the list of modules that every
+/// function takes beside it, so two versions of a project can share the modules of the files that
+/// are the same in both. `followed` and `probed` count the expressions that were followed and the
+/// paths that were looked for, `measured` the texts whose length was taken.
 priv struct TsProject {
     order: Vec<u64>
     paths: Map<str, u64>
@@ -92,8 +92,8 @@ priv fn ts_rank(mut p: TsProject, modules: [TsModule], m: u64) -> u64 {
     p.ranks[m]
 }
 
-/// The module that `reference` means in the module `from`, `resolve` in ModuleIndex.ts. Only a
-/// relative reference can mean a file of the project. Every answer is kept for its directory.
+/// The module that `reference` means in the module `from`. Only a relative reference can mean a file
+/// of the project. Every answer is kept for its directory.
 priv fn ts_module_at(mut p: TsProject, modules: [TsModule], from: u64, reference: str) -> Option<u64> {
     if !reference.starts_with(".") { return .None }
     let directory: u64 = match p.locations[from] {
@@ -115,8 +115,9 @@ priv fn ts_module_at(mut p: TsProject, modules: [TsModule], from: u64, reference
     found
 }
 
-/// The module that the path without its extension, with the one of the JavaScript it becomes, or of
-/// the folder can mean, `lookup` in ModuleIndex.ts.
+/// The module that `path` can mean, the first of these: the TypeScript file that becomes the
+/// JavaScript file `path`, `path` itself, `path` with an extension added, and the `index` of the
+/// folder `path`.
 priv fn ts_probe(mut p: TsProject, path: str) -> Option<u64> {
     if path.starts_with("../") { return .None }
     let extension = ts_extension(path)

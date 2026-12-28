@@ -22,10 +22,9 @@ priv struct PlannedItem {
     bytes: u64
 }
 
-/// Makes the plan of a run and refreshes it, `ReviewPlanner` in services/ReviewPlanner.ts. It keeps
-/// the project, because an answer can ask for more context. `items` belong to the items of the plan at
-/// the same places. `places` gives the place of a context in the plan by its id, and `built` counts
-/// the contexts that were made.
+/// Makes the plan of a run and refreshes it. It keeps the project, because an answer can ask for more
+/// context. `items` belong to the items of the plan at the same places. `places` gives the place of a
+/// context in the plan by its id, and `built` counts the contexts that were made.
 priv struct ReviewPlanner {
     store: EvaluationStore
     project: ProjectVersions
@@ -139,8 +138,8 @@ priv fn planned_context(mut planner: ReviewPlanner, mut plan: ReviewPlan, move f
 }
 
 /// Turns each question whose answer asks for more context into its follow-up question, unless there is
-/// nothing to add or the request would be too large, `expand` in services/ReviewPlanner.ts. A note that
-/// an item has already stays, because the project does not change during a run.
+/// nothing to add or the request would be too large. A note that an item has already stays, because the
+/// project does not change during a run.
 priv fn expand_items(mut planner: ReviewPlanner, mut plan: ReviewPlan) needs { std.sys.Fs } fails { clikit.Fault } {
     for i in 0..plan.items.len() {
         if plan.items[i].expanded || plan.items[i].context_note.is_some() || !asks_for_context(plan.items[i]) { continue }

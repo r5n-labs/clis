@@ -37,12 +37,11 @@ priv struct RemergeSupport {
     version: str
 }
 
-/// `rangeRevisions`: how git names the commits of a window that grows from `fork`.
+/// How git names the commits of a window that grows from `fork`.
 priv fn range_revisions(window: VerifyWindow, fork: str) -> Vec<str> {
     if window.mode is .Local { [window.head.clone(), "--not", "--remotes"] } else { ["$fork..${window.head}"] }
 }
 
-/// `mergesOf`.
 priv fn merges_of(root: str, revisions: [str]) -> Vec<MergeCommit> needs { Programs } fails { clikit.Fault } {
     let args: Vec<str> = ["rev-list", "--merges", "--parents"]
     args.append_move(revisions.to_vec())
@@ -55,7 +54,7 @@ priv fn merges_of(root: str, revisions: [str]) -> Vec<MergeCommit> needs { Progr
     out
 }
 
-/// `remergeSupport`: whether this git can show what a merge resolved by hand.
+/// Whether this git can show what a merge resolved by hand.
 priv fn remerge_support(root: str) -> RemergeSupport needs { Programs } fails { clikit.Fault } {
     let shown = js_trimmed(run_git(root, ["version"], GitOptions {})?.stdout)
     let version = if shown.starts_with(GIT_VERSION_PREFIX) { shown[GIT_VERSION_PREFIX.len()..].clone() } else { shown }
@@ -91,12 +90,12 @@ priv fn large_number(digits: str) -> u64 {
     try { std.num.parse_u64(digits)? } catch { std.Malformed { .. } => std.u64.MAX, std.Overflow { .. } => std.u64.MAX }
 }
 
-/// `remergePaths`: the paths that a person changed in the merge `merge`.
+/// The paths that a person changed in the merge `merge`.
 priv fn remerge_paths(root: str, merge: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     split_nul(run_git(root, ["show", "--remerge-diff", "--no-renames", MOVED_SUBMODULES, "--no-show-signature", "--format=", "--name-only", "-z", merge.clone(), "--"], GitOptions {})?.stdout)
 }
 
-/// `commitPaths`: the paths that each commit of `revisions` changes.
+/// The paths that each commit of `revisions` changes.
 priv fn commit_paths(root: str, revisions: [str], merges: MergeShape) -> Vec<CommitPath> needs { Programs } fails { clikit.Fault } {
     let shape = match merges {
         .Skip => "--no-merges",
@@ -110,7 +109,7 @@ priv fn commit_paths(root: str, revisions: [str], merges: MergeShape) -> Vec<Com
     parsed_log(run_git(root, args, GitOptions {})?.stdout.split("\0"), command)?
 }
 
-/// `deletedPaths`: the paths among `pathspec` that a commit of `range` deletes against one of its parents.
+/// The paths among `pathspec` that a commit of `range` deletes against one of its parents.
 priv fn deleted_paths(root: str, range: str, pathspec: str) -> Vec<CommitPath> needs { Programs } fails { clikit.Fault } {
     let args: Vec<str> = ["log", "-m", "--full-history", "--reverse", "--diff-filter=D"]
     args.append_move(RAW_LOG_ARGS.to_vec())
@@ -118,8 +117,8 @@ priv fn deleted_paths(root: str, range: str, pathspec: str) -> Vec<CommitPath> n
     parsed_log(run_git(root, args, GitOptions {})?.stdout.split("\0"), "git ${std.text.join(args, " ")}")?
 }
 
-/// `parsedLog`: the parts of a log with `RAW_LOG_ARGS`: a commit with its parents, then for each path what
-/// changed and the path itself. Anything else is a failure, so that no path goes missing.
+/// The parts of a log with `RAW_LOG_ARGS`: a commit with its parents, then for each path what changed and
+/// the path itself. Anything else is a failure, so that no path goes missing.
 priv fn parsed_log(tokens: [str], command: str) -> Vec<CommitPath> fails { clikit.Fault } {
     let out: Vec<CommitPath> = []
     let header: Option<Vec<str>> = .None

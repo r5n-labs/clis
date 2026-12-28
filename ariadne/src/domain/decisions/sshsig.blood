@@ -44,7 +44,7 @@ priv fn signer_refused(why: str) -> SignerRefused {
     SignerRefused { why: why.clone() }
 }
 
-/// `sshsigEvidence`: reads the armoured signature `armoured`, which anybody may have written.
+/// Reads the armoured signature `armoured`, which anybody may have written.
 priv fn signer_evidence(armoured: str) -> SignerEvidence fails { SignerRefused } {
     let blob = signer_blob(armoured)?
     let data: [u8] = blob.view_of()

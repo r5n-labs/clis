@@ -160,7 +160,7 @@ priv fn is_key_body_line(raw: str, shape: str, adjacent: bool) -> bool {
     is_js_blank(line[..start]) || prefix_shape(line[..start]) == shape
 }
 
-/// `prefixShape`: `prefix` with `0` for each number, date or time and one space for each white space.
+/// `prefix` with `0` for each number, date or time and one space for each white space.
 priv fn prefix_shape(prefix: str) -> str {
     let out = ""
     let at: u64 = 0

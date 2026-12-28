@@ -7,8 +7,7 @@ priv struct ScriptMethodPlace {
     method: u64
 }
 
-/// A class of a project, `IndexedClass` in gdscript/reference-index.ts: the places of its file, of
-/// its symbols there and of its target.
+/// A class of a project: the places of its file, of its symbols there and of its target.
 ///
 /// `same` is the first class with the same owner in the file, itself as a rule. `targets` holds the
 /// targets of the methods by name; `bindings` and `methods` hold the first symbol of each name.
@@ -22,8 +21,7 @@ priv struct IndexedScriptClass {
     methods: Map<str, u64>
 }
 
-/// The classes of a project and what its scripts say, `ReferenceIndex` in
-/// gdscript/reference-index.ts. `memo` keeps what selections share.
+/// The classes of a project and what its scripts say. `memo` keeps what selections share.
 priv struct ScriptIndex {
     runtime: ScriptRuntime
     symbols: Vec<ScriptSymbols>
@@ -113,8 +111,7 @@ priv fn script_class_target(index: ScriptIndex, files: SourceFiles, class: u64) 
     files.files[file].targets[target]
 }
 
-/// The expression `number` as a person reads it, `describeExpression` in
-/// gdscript/expression-text.ts.
+/// The expression `number` as a person reads it.
 priv fn script_expression_text(expressions: [ScriptExpression], number: u64) -> str {
     let ends: Vec<str> = []
     let at = number

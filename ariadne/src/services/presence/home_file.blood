@@ -14,7 +14,7 @@ priv fn home_file_path(name: str) -> str needs { UserPlaces } fails { clikit.Fau
     join_path(join_path(home_directory()?, USER_STATE), name)
 }
 
-/// `readHomeFile`: reads `path` with `parse`; `name` says what it should be.
+/// Reads `path` with `parse`; `name` says what it should be.
 priv fn read_home_file<T>(path: str, name: str, parse: std.json.Value -> Result<T, ValidationError>) -> HomeFileRead<T> needs { std.sys.Fs } {
     let read = try read_file_if_there(path)
     let found = match read {

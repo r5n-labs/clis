@@ -21,7 +21,7 @@ priv struct LocalCopy {
     withheld: str
 }
 
-/// `localCopies`: what `texts` repeat, each message once.
+/// What `texts` repeat, each message once.
 priv fn local_copies(texts: [Committable], tier: LocalTier, style: CopyStyle) -> Vec<LocalCopy> {
     let seen: Set<str> = Set.new()
     let out: Vec<LocalCopy> = []
@@ -33,12 +33,10 @@ priv fn local_copies(texts: [Committable], tier: LocalTier, style: CopyStyle) ->
     out
 }
 
-/// `localCopyMessages`.
 priv fn local_copy_messages(texts: [Committable], tier: LocalTier) -> Vec<str> {
     messages_of(local_copies(texts, tier, .Write))
 }
 
-/// `fileCopyMessages`.
 priv fn file_copy_messages(path: str, text: str, tier: LocalTier) -> Vec<str> {
     messages_of(local_copies([Committable { text: text.clone(), place: path.clone() }], tier, .File))
 }
@@ -49,7 +47,7 @@ priv fn messages_of(copies: [LocalCopy]) -> Vec<str> {
     out
 }
 
-/// `copiesFound`: the ids that `found` cites, then the entries that it repeats.
+/// The ids that `found` cites, then the entries that it repeats.
 priv fn copies_found(place: str, found: LocalFindings, index: LocalIndex, style: CopyStyle) -> Vec<LocalCopy> {
     let out: Vec<LocalCopy> = []
     for id in unique_ids(found.cited) { out.push(cited_copy(place, id, index.ids.contains(id))) }
@@ -98,14 +96,13 @@ priv fn read_hint(id: str) -> str {
     "Read the local entry with 'ari memory $id' and leave out what it holds, or keep the text in local knowledge with 'ari note --local'"
 }
 
-/// `keptIndex`: the entries that a proposal keeps local, to compare its other texts with, or nothing when
-/// it keeps none.
+/// The entries that a proposal keeps local, to compare its other texts with, or nothing when it keeps
+/// none.
 priv fn kept_index(kept: [LocalSource], tier: LocalTier) -> Option<LocalIndex> fails { clikit.Fault } {
     if kept.len == 0 { return .None }
     .Some(local_index(echo_patterns(), kept, tier.committed.texts)?)
 }
 
-/// `keptCopyMessages`.
 priv fn kept_copy_messages(texts: [Committable], kept: Option<LocalIndex>) -> Vec<str> {
     let .Some(index) = kept else { return [] }
     let out: Vec<str> = []

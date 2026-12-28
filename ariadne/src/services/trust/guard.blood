@@ -13,9 +13,9 @@ priv struct TrustContext {
     config: AriConfig
 }
 
-/// `requireTrustedConfig`: returns only when the user trusts the commands of the repository, and asks them
-/// when a person is at the terminal. Otherwise it fails with the tag `ConfigNotTrusted` and `Cannot <action>`.
-/// Whoever starts a command of the configuration or of a pack calls this first.
+/// Returns only when the user trusts the commands of the repository, and asks them when a person is at the
+/// terminal. Otherwise it fails with the tag `ConfigNotTrusted` and `Cannot <action>`. Whoever starts a
+/// command of the configuration or of a pack calls this first.
 priv fn require_trusted_config(context: TrustContext, action: str) needs { TrustPrompt } fails { clikit.Fault } {
     if trusted_by_environment() { return }
     let status = trust_status(context.root, context.config)?
@@ -32,7 +32,7 @@ priv fn require_trusted_config(context: TrustContext, action: str) needs { Trust
     )
 }
 
-/// `isTrusted`: whether ari may run each of `commands` now, without asking.
+/// Whether ari may run each of `commands` now, without asking.
 priv fn is_trusted(context: TrustContext, commands: [str]) -> bool needs { UserPlaces } fails { clikit.Fault } {
     if trusted_by_environment() { return true }
     let status = trust_status(context.root, context.config)?
@@ -43,7 +43,7 @@ priv fn is_trusted(context: TrustContext, commands: [str]) -> bool needs { UserP
     true
 }
 
-/// `commandLines`: `commands` as a person reads them, with every hidden character shown.
+/// `commands` as a person reads them, with every hidden character shown.
 priv fn trust_command_lines(commands: [TrustedCommand]) -> Vec<str> {
     let out: Vec<str> = []
     for own in commands {
@@ -58,8 +58,8 @@ priv fn shown_line(line: str) -> str {
     escape_hidden(line).replace("\n", FURTHER_LINE)
 }
 
-/// `askToTrust`: shows `commands` and asks whether the user trusts them in `root`. A cancelled question is
-/// a no, and so is one whose commands could not be shown.
+/// Shows `commands` and asks whether the user trusts them in `root`. A cancelled question is a no, and so
+/// is one whose commands could not be shown.
 priv fn ask_to_trust(root: str, commands: [TrustedCommand]) -> bool needs { clikit.Console, std.sys.Stdio } fails { clikit.Fault } {
     let shown = clikit.write_stdout("$TRUST_TITLE\n${std.text.join(trust_command_lines(commands), "\n")}\n")
     if shown != 0 { return false }

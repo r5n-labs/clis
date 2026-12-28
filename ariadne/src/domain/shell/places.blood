@@ -26,8 +26,8 @@ priv struct ShellPlaced {
     closer: Option<u64>
 }
 
-/// `expandNames`: `text` with the values of the variables that are known, and with the directory for
-/// `$PWD` when there is only one.
+/// `text` with the values of the variables that are known, and with the directory for `$PWD` when
+/// there is only one.
 priv fn shell_expanded_names(text: str, placed: ShellPlaced) -> str {
     shell_expanded_in(text, placed.names, placed.place)
 }
@@ -76,7 +76,7 @@ priv fn shell_mentioned_names(text: str) -> Vec<str> {
     out
 }
 
-/// `plainNames`: `text` with `$NAME` for `${NAME}`.
+/// `text` with `$NAME` for `${NAME}`.
 priv fn shell_plain_names(text: str) -> str {
     let out = std.text.with_capacity(text.len())
     let from: u64 = 0
@@ -99,7 +99,7 @@ priv fn is_shell_dynamic_word(text: str) -> bool {
     text.starts_with("~") || holds_shell_pattern(text) || text.contains("$$") || text.contains("`") || text.contains("{")
 }
 
-/// `singleDirectory`: the directory of `place` when there is no other one.
+/// The directory of `place` when there is no other one.
 priv fn shell_single_directory(place: ShellPlace) -> Option<str> {
     if place.unknown || place.directories.len() != 1 { .None } else { .Some(place.directories[0].clone()) }
 }
@@ -115,7 +115,7 @@ priv fn shell_within(place: ShellPlace, path: str) -> ShellPlace {
     ShellPlace { directories: unique_texts(shell_readings(path, place)), unknown: place.unknown }
 }
 
-/// `placeWithin`: the same for a word that the shell may change.
+/// The same for a word that the shell may change.
 priv fn shell_place_within(place: ShellPlace, path: str) -> ShellPlace {
     if is_shell_dynamic_word(path) { shell_anywhere() } else { shell_within(place, path) }
 }
@@ -127,7 +127,7 @@ priv fn shell_union(places: [ShellPlace]) -> ShellPlace {
     ShellPlace { directories: unique_texts(directories), unknown: places.any({ place => place.unknown }) }
 }
 
-/// `workTreePlace`: where git, which runs in `place`, looks for paths when `work_tree` is its working tree.
+/// Where git, which runs in `place`, looks for paths when `work_tree` is its working tree.
 priv fn shell_work_tree_place(mut known: KnownPlaces, place: ShellPlace, work_tree: str) -> ShellPlace needs { std.sys.Fs } {
     if is_shell_dynamic_word(work_tree) { return ShellPlace { directories: place.directories.clone(), unknown: true } }
     let directories: Vec<str> = []

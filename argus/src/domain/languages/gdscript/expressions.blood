@@ -3,8 +3,8 @@ namespace argus
 /// How many bytes of an expression that says nothing are kept to tell it from others.
 priv const SCRIPT_UNKNOWN_BYTES: u64 = 200
 
-/// An expression of a script as far as it can be followed without running it, `SourceExpression` in
-/// gdscript/symbols.ts. The expressions of a file are one list, and a number is a place in it.
+/// An expression of a script as far as it can be followed without running it. The expressions of a file
+/// are one list, and a number is a place in it.
 ///
 /// `position` is the byte at which a name starts. A value whose `text` is there is one string. The
 /// `text` of an unknown one only tells it from others.
@@ -68,9 +68,8 @@ priv fn script_expression_number(mut all: ScriptExpressions, move e: ScriptExpre
     number
 }
 
-/// The number of the expression that `n` is, `expression` in gdscript/source-symbols.ts. The nodes are
-/// read in the order of TypeScript, so that the same invalid literal is reported first; a chain of
-/// calls may be as long as the file.
+/// The number of the expression that `n` is. The nodes are read in the order of the source, so that its
+/// first invalid literal is the one that is reported; a chain of calls may be as long as the file.
 priv fn script_expression(mut all: ScriptExpressions, t: SyntaxTree, path: str, n: SyntaxNode) -> u64 fails { clikit.Fault } {
     let steps: Vec<ScriptExpressionStep> = [.Read(n)]
     let done: Vec<u64> = []

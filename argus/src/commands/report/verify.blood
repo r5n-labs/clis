@@ -34,8 +34,7 @@ priv fn import_review(loaded: LoadedConfig, verdicts: std.json.Value, move r: Re
     }
 }
 
-/// The verdict file that the person picks from the templates of `s` or names, `promptVerdictFile` in
-/// commands/verdict-prompt.ts.
+/// The verdict file that the person picks from the templates of `s`, or whose path they enter.
 priv fn ask_verdict_file(s: ReviewSnapshots) -> str needs { std.sys.Fs, std.sys.Clock, clikit.Console } fails { clikit.Fault } {
     let templates = verdict_templates(s)?
     let choices: Vec<clikit.Choice> = []

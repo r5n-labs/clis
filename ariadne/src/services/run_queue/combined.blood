@@ -8,8 +8,8 @@ priv enum CombinedTree {
     Refused { tag: str, message: str },
 }
 
-/// `verifyAgain`: judges the checks of `task` on the combined tree: the commits from `old`, the end of the branch
-/// `branch` of the run, to `head`. None when they hold.
+/// Judges the checks of `task` on the combined tree: the commits from `old`, the end of the branch `branch` of
+/// the run, to `head`. None when they hold.
 priv fn verify_again(branch: str, task: DoneTask, old: str, head: str) -> Option<StepFailure> needs { Workflow } fails { clikit.Fault } {
     let worktree = task.worktree.clone()
     match combined_tree(task, old)? {
@@ -30,7 +30,7 @@ priv fn verify_again(branch: str, task: DoneTask, old: str, head: str) -> Option
     }
 }
 
-/// `combinedReport`. What only this version of ari cannot judge stops the task as well, and not the whole run.
+/// What only this version of ari cannot judge stops the task as well, and not the whole run.
 priv fn combined_tree(task: DoneTask, old: str) -> CombinedTree needs { Workflow } fails { clikit.Fault } {
     let judged = try {
         provide { CommitAnswers.Kept } {
@@ -57,7 +57,7 @@ priv fn refusal_remedy(tag: str, branch: str, task: DoneTask) -> str {
     "Fix $CONFIG_PATH on $branch itself, because no commit on ${task_branch(task.id)} changes the configuration at the tip of $branch"
 }
 
-/// `verifyFailures`: what `report` holds against its tasks, and the changes that no task covers.
+/// What `report` holds against its tasks, and the changes that no task covers.
 priv fn verify_failures(report: VerifyReport) -> Vec<str> {
     let out: Vec<str> = []
     for entry in report.tasks {

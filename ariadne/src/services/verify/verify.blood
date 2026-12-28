@@ -76,7 +76,6 @@ priv fn mode_parts(mode: VerifyMode) -> (VerifyModeKind, Option<str>) {
     }
 }
 
-/// `windowOf`.
 priv fn window_of(root: str, mode: VerifyMode, head: str) -> VerifyWindow needs { Reading } fails { clikit.Fault } {
     match mode {
         .All => all_window(head),
@@ -85,7 +84,6 @@ priv fn window_of(root: str, mode: VerifyMode, head: str) -> VerifyWindow needs 
     }
 }
 
-/// `selectedIds`.
 priv fn selected_ids(root: str, window: VerifyWindow, readable: Map<str, Task>) -> Vec<str> needs { Reading, std.sys.Random } fails { clikit.Fault } {
     match window.mode {
         .All => done_ids(root, window.head, readable)?,
@@ -94,7 +92,7 @@ priv fn selected_ids(root: str, window: VerifyWindow, readable: Map<str, Task>) 
     }
 }
 
-/// `listingOf`. A file that only this version refuses fails the run, since TypeScript would judge the task.
+/// A file that only this version refuses fails the run, since TypeScript would judge the task.
 priv fn task_listing(root: str, config: AriConfig) -> TasksRead needs { std.sys.Fs } fails { clikit.Fault } {
     let out = TasksRead {}
     for id in task_ids(root)? {
@@ -126,7 +124,7 @@ priv fn task_plans(mut context: VerifyContext, listing: TasksRead, ids: [str], h
     out
 }
 
-/// `skippedCommands`: `plan` without the gates that start commands, which it names instead.
+/// `plan` without the gates that start commands, which it names instead.
 priv fn without_commands(plan: TaskPlan) -> TaskPlan {
     let out = plan.clone()
     out.attested.append_move(not_rerun(plan.gates.clone().filter({ gate => starts_command(gate) })))
@@ -134,8 +132,8 @@ priv fn without_commands(plan: TaskPlan) -> TaskPlan {
     out
 }
 
-/// `settleInOrder`: judges the gates that are left. When several tasks start commands, the ones that began
-/// first come first, so that a command which changes the checkout spoils only what came after it.
+/// Judges the gates that are left. When several tasks start commands, the ones that began first come
+/// first, so that a command which changes the checkout spoils only what came after it.
 priv fn settle_in_order(mut context: VerifyContext, plans: [TaskPlan]) -> Vec<TaskVerification> needs { Workflow } fails { clikit.Fault } {
     let running: u64 = 0
     for plan in plans { if plan.gates.any({ gate => starts_command(gate) }) { running += 1 } }

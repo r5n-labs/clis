@@ -80,17 +80,17 @@ priv struct Classified {
     by: Option<str>
 }
 
-/// `isComplete`: whether a code alone records the decision.
+/// Whether a code alone records the decision.
 priv fn is_complete_item(item: InboxItem) -> bool {
     item.acceptable && item.needs.is_none()
 }
 
-/// `isReadFailure`: whether `f` may become the reason why something is left out. An interruption may not.
+/// Whether `f` may become the reason why something is left out. An interruption may not.
 priv fn is_read_failure(f: clikit.Fault) -> bool {
     !is_interruption(f) && f.tag != clikit.CANCEL_TAG
 }
 
-/// `taskCandidates`: the decisions about `held` that wait for a person, in the order of `ItemKind`.
+/// The decisions about `held` that wait for a person, in the order of `ItemKind`.
 priv fn task_candidates(held: HeldTask) -> Vec<TaskCandidate> needs { Store } fails { clikit.Fault } {
     let record = held.state.stored.task.record
     let stage = item_stage(held)?
@@ -108,13 +108,13 @@ priv fn task_candidates(held: HeldTask) -> Vec<TaskCandidate> needs { Store } fa
     out
 }
 
-/// `proposalRefusal`: why a person could not accept `suggestion` for the task, if so.
+/// Why a person could not accept `suggestion` for the task, if so.
 priv fn proposal_refusal(held: HeldTask, suggestion: Suggestion) -> Option<str> needs { Programs } fails { clikit.Fault } {
     let of = Classified { held: held.clone(), stage: .None, by: .None }
     refusal_of_decision(of, PendingDecision { id: held.state.stored.task.record.id.clone(), verdict: suggested_verdict(suggestion) })?
 }
 
-/// `contractDrifted`: whether the contract is another one than the task was frozen with.
+/// Whether the contract is another one than the task was frozen with.
 priv fn contract_drifted(stored: StoredTask) -> bool {
     let .Some(frozen) = stored.task.record.contract_hash else { return false }
     hash_contract(stored.contract_text) != frozen
@@ -218,7 +218,7 @@ priv fn stale_reason(proposal: DecisionProposal) -> str {
     "the proposal is stale: the task changed after ${name_of(PROPOSAL_AUTHORS, proposal.author)} proposed it at ${proposal.proposed_at}; propose again or withdraw it"
 }
 
-/// `contractChanges`: what differs from the contract and the gates that the task was frozen with.
+/// What differs from the contract and the gates that the task was frozen with.
 priv fn contract_changes(held: HeldTask) -> Vec<str> {
     let stored = held.state.stored
     let record = stored.task.record
@@ -233,7 +233,7 @@ priv fn contract_changes(held: HeldTask) -> Vec<str> {
     out
 }
 
-/// `stageOf`: the stage that the task is at, none when it holds no stage or its pack does not say.
+/// The stage that the task is at, none when it holds no stage or its pack does not say.
 priv fn item_stage(held: HeldTask) -> Option<Stage> fails { clikit.Fault } {
     let task = held.state.stored.task
     if !is_occupying(task) { return .None }

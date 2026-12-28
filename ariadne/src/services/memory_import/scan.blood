@@ -46,9 +46,9 @@ priv struct ScannedMemory {
     privacy: Vec<PrivacyFlag> = []
 }
 
-/// `memoryFileNames`: the Markdown files in `directory`, links left out. A directory that is not there, or
-/// that ari may not look into, is a failure: no files would mean that there is nothing to import. A name
-/// that is not UTF-8 is left out, since JavaScript cannot open it either.
+/// The Markdown files in `directory`, links left out. A directory that is not there, or that ari may not
+/// look into, is a failure: no files would mean that there is nothing to import. A name that is not UTF-8
+/// is left out, since JavaScript cannot open it either.
 priv fn memory_file_names(directory: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let listing = std.sys.Fs.list_lossless(directory) catch { e => fail file_fault("scandir", directory, e) }
     let out: Vec<str> = []
@@ -61,8 +61,8 @@ priv fn memory_file_names(directory: str) -> Vec<str> needs { std.sys.Fs } fails
     out
 }
 
-/// `scanMemoryDirectory`: the files in `directory`, with what may not get into a commit already marked. A
-/// text that the search for private data gives up on is a refusal, never a text without any.
+/// The files in `directory`, with what may not get into a commit already marked. A text that the search
+/// for private data gives up on is a refusal, never a text without any.
 priv fn scan_memory_directory(directory: str) -> Vec<ScannedMemory> needs { std.sys.Fs } fails { clikit.Fault } {
     let names = memory_file_names(directory)?
     let patterns = privacy_patterns()
@@ -108,8 +108,8 @@ priv fn scanned_memory(p: PrivacyPatterns, name: str, raw: [u8], names: [str]) -
     }
 }
 
-/// `splitLenient`: what stands in front of a memory and the text behind it. A head that does not end within
-/// 50 lines is part of the text.
+/// What stands in front of a memory and the text behind it. A head that does not end within 50 lines is
+/// part of the text.
 priv fn split_memory(text: str) -> (Option<MemoryHead>, str) {
     let lines: Vec<str> = []
     for line in text.replace("\r\n", "\n").split("\n") { lines.push(line.clone()) }
@@ -162,7 +162,7 @@ priv fn without_quotes(text: str) -> str {
     text[1..text.len() - 1].clone()
 }
 
-/// `linkedFiles`: those of `names` that the links of Markdown in `text` lead to, but for `own`.
+/// Those of `names` that the links of Markdown in `text` lead to, but for `own`.
 priv fn linked_memories(text: str, names: [str], own: str) -> Vec<str> fails { clikit.Fault } {
     let link = js_pattern(r#"\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)"#, "g")
     let out: Vec<str> = []

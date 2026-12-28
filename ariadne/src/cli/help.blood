@@ -18,7 +18,6 @@ priv fn shown_flag(text: str) -> str { coloured(.Green, text) }
 
 priv fn shown_hint(text: str) -> str { coloured(.Dim, text) }
 
-/// `formatVersion`.
 priv fn version_page() -> str { "${shown_name(NAME)} ${shown_hint(VERSION)}\n" }
 
 /// The general help of a program with `commands`, as text in its colours or as a document. `all` lists the
@@ -45,8 +44,7 @@ priv fn name_below(command: clikit.CommandDoc) -> str {
     words[words.len() - 1].clone()
 }
 
-/// `commandSections`: `commands` by their tier. Those of machines take part in the width of the column only when
-/// they are listed.
+/// `commands` by their tier. Those of machines take part in the width of the column only when they are listed.
 priv fn command_sections(commands: [clikit.CommandDoc], all: bool) -> Vec<str> {
     let listed = commands.to_vec().filter({ doc => all || doc.tier != INTERNAL_TIER })
     let rows = help_columns(listed.map({ doc => (shown_command(name_below(doc)), doc.description.clone()) }))
@@ -59,8 +57,8 @@ priv fn command_sections(commands: [clikit.CommandDoc], all: bool) -> Vec<str> {
     sections
 }
 
-/// `hiddenFooter`: how to see the commands of machines among `commands`, or nothing. `asked` names the command
-/// whose page it is.
+/// How to see the commands of machines among `commands`, or nothing. `asked` names the command whose page it
+/// is.
 priv fn hidden_footer(commands: [clikit.CommandDoc], all: bool, asked: str) -> str {
     let hidden = commands.to_vec().filter({ doc => doc.tier == INTERNAL_TIER }).len()
     if all || hidden == 0 { return "" }
@@ -68,7 +66,6 @@ priv fn hidden_footer(commands: [clikit.CommandDoc], all: bool, asked: str) -> s
     "${shown_hint("Run")} ${shown_command(if asked.is_empty() { HELP_ALL.clone() } else { "$HELP_ALL $asked" })} ${shown_hint("to also list $hidden internal $noun.")}"
 }
 
-/// `formatGlobalHelp`.
 priv fn root_help(commands: [clikit.CommandDoc], suggestions: [HelpSuggestion], all: bool) -> str {
     let first = commands_below(commands, "")
     let sections: Vec<str> = [
@@ -85,7 +82,7 @@ priv fn root_help(commands: [clikit.CommandDoc], suggestions: [HelpSuggestion], 
     joined_sections(sections)
 }
 
-/// `formatCommandHelp`: the help page of `command`. One with commands below it does nothing on its own.
+/// The help page of `command`. One with commands below it does nothing on its own.
 priv fn command_help(commands: [clikit.CommandDoc], command: clikit.CommandDoc, all: bool) -> str {
     let path = "$PROGRAM ${command.name}"
     let usage = "  ${shown_command(path)}"
@@ -130,8 +127,7 @@ priv fn exit_code_section() -> str {
     help_section("Exit codes:", help_columns(ari_info().exit_codes))
 }
 
-/// `formatColumns`: `rows` below each other, the second column behind the longest text of the first. A colour takes
-/// no place.
+/// `rows` below each other, the second column behind the longest text of the first. A colour takes no place.
 priv fn help_columns(rows: [(str, str)]) -> Vec<str> {
     let widest: u64 = 0
     for (left, _) in rows { widest = std.num.max(widest, utf16_len(clikit.strip_vt(left))) }
@@ -148,7 +144,7 @@ priv fn joined_sections(sections: [str]) -> str {
     std.text.join(sections.to_vec().filter({ one => !one.is_empty() }), "\n\n")
 }
 
-/// `describeCli`: `ari --help --json` of a program with `commands`.
+/// `ari --help --json` of a program with `commands`.
 priv fn root_document(commands: [clikit.CommandDoc], suggestions: [HelpSuggestion]) -> std.json.Value {
     let info = ari_info()
     let doc = named_document()
@@ -161,7 +157,7 @@ priv fn root_document(commands: [clikit.CommandDoc], suggestions: [HelpSuggestio
     doc.finish()
 }
 
-/// `describeCommand`: `command`, which is one of `commands`, as `--help --json` describes it.
+/// `command`, which is one of `commands`, as `--help --json` describes it.
 priv fn command_document(commands: [clikit.CommandDoc], command: clikit.CommandDoc) -> std.json.Value {
     js_object([
         ("name", clikit.str_json(name_below(command))),

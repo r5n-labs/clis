@@ -106,19 +106,19 @@ priv fn starts_with_one_of(text: str, prefixes: [str]) -> bool {
     prefixes.any { prefix => text.starts_with(prefix) }
 }
 
-/// `isNonValue`: whether `value`, which stands behind `keyword` at the byte `start` of `line`, is
-/// something else than a secret.
+/// Whether `value`, which stands behind `keyword` at the byte `start` of `line`, is something else
+/// than a secret.
 priv fn is_non_value(p: ValuePatterns, value: str, keyword: str, line: str, start: u64) -> bool fails { PatternStopped } {
     if is_placeholder(p, value)? || is_code(p, value, line, start)? || js_test(p.version, value)? { return true }
     is_path_or_plain_url(value) || (is_plain_number(value) && !is_one_of(js_lower(keyword), PASSWORD_KEYWORDS))
 }
 
-/// `isSecretValue`: the same question for a value that must look like a secret as well.
+/// The same question for a value that must look like a secret as well.
 priv fn is_secret_value(p: ValuePatterns, value: str, keyword: str, line: str, start: u64) -> bool fails { PatternStopped } {
     (has_digit(value) || utf16_len(value) >= LONG_VALUE_UNITS) && !is_non_value(p, value, keyword, line, start)?
 }
 
-/// `isStatedValue`: whether the word behind "the password is" can be a password.
+/// Whether the word behind "the password is" can be a password.
 priv fn is_stated_value(p: ValuePatterns, value: str) -> bool fails { PatternStopped } {
     if utf16_len(value) < MIN_STATED_UNITS || !has_letter(value) || !has_digit(value) { return false }
     !js_test(p.version, value)? && !is_development_value(p, value)? && !is_descriptive(p, value)?
@@ -146,7 +146,7 @@ priv fn is_exempt_ipv6(address: str) -> bool {
     address == "::" || address == "::1" || address.starts_with("2001:db8:") || address.starts_with("2001:0db8:")
 }
 
-/// `isExemptHomeUser`: whether the home directory of `user` belongs to no person.
+/// Whether the home directory of `user` belongs to no person.
 priv fn is_exempt_home_user(user: str) -> bool {
     (starts_a_placeholder(user) && !user.starts_with("*")) || is_one_of(js_lower(user), SERVICE_USERS)
 }
@@ -168,7 +168,7 @@ priv fn last_label(host: str) -> str {
     host[from..].clone()
 }
 
-/// `isCode`: whether what stands at `start` is an expression or a type, at least as long as `value`.
+/// Whether what stands at `start` is an expression or a type, at least as long as `value`.
 priv fn is_code(p: ValuePatterns, value: str, line: str, start: u64) -> bool fails { PatternStopped } {
     if start > 0 && (line.byte(start - 1) == '"' || line.byte(start - 1) == '\'') { return false }
     let rest: view str = line[start..]
@@ -182,8 +182,8 @@ priv fn is_annotation(p: ValuePatterns, value: str, rest: str) -> bool fails { P
     type_.len() >= value.len() && (found.spans[2].is_some() || type_.contains("|") || type_.contains("["))
 }
 
-/// `isDescriptive`: a size such as `32-bytes`, or words and numbers with the name of an algorithm or a
-/// version among them.
+/// A size such as `32-bytes`, or words and numbers with the name of an algorithm or a version among
+/// them.
 priv fn is_descriptive(p: ValuePatterns, value: str) -> bool fails { PatternStopped } {
     if js_test(p.size, value)? { return true }
     let named = false

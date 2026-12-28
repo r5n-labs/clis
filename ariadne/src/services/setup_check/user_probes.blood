@@ -2,7 +2,7 @@ namespace ariadne
 
 priv const USER_INSTALL_COMMAND: str = "ari install --scope user"
 
-/// `userHooksFindings`: the hooks that the installation for the user wrote and that are gone or old.
+/// The hooks that the installation for the user wrote and that are gone or old.
 priv fn user_hooks_findings(input: SetupInput, mut reader: SetupReader) -> Vec<SetupFinding> needs { UserPlaces } fails { clikit.Fault } {
     let .Some(manifest) = setup_manifest(mut reader)? else { return [] }
     let out: Vec<SetupFinding> = []
@@ -21,7 +21,7 @@ priv fn user_hooks_findings(input: SetupInput, mut reader: SetupReader) -> Vec<S
     out
 }
 
-/// `userSkillFindings`: the skills that the installation for the user wrote and that are gone.
+/// The skills that the installation for the user wrote and that are gone.
 priv fn user_skill_findings(input: SetupInput, mut reader: SetupReader) -> Vec<SetupFinding> needs { UserPlaces } fails { clikit.Fault } {
     let .Some(manifest) = setup_manifest(mut reader)? else { return [] }
     let out: Vec<SetupFinding> = []
@@ -35,8 +35,8 @@ priv fn user_skill_findings(input: SetupInput, mut reader: SetupReader) -> Vec<S
     out
 }
 
-/// `manifestOf`: what the installation for the user wrote, or `.None` when there was none or the file that says
-/// so cannot be read.
+/// What the installation for the user wrote, or `.None` when there was none or the file that says so cannot be
+/// read.
 priv fn setup_manifest(mut reader: SetupReader) -> Option<UserManifest> needs { UserPlaces } fails { clikit.Fault } {
     let path = user_manifest_path()?
     let .Read { text: .Some(text) } = setup_text(mut reader, path)? else { return .None }
@@ -55,14 +55,14 @@ priv fn user_manifest_in(text: str) -> UserManifest fails { ValidationError } {
     user_manifest_of(parse_js(text) catch { _ => fail invalid("The file is not valid JSON") })?
 }
 
-/// `hooksState`: what is wrong with the hooks of ari for `agent` in the settings `text`.
+/// What is wrong with the hooks of ari for `agent` in the settings `text`.
 priv fn user_hooks_state(agent: HookAgent, text: Option<str>) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     if !user_hooks_in_text(agent, text)? { return .Some("missing") }
     if text == .Some(user_hooks_text(agent, text)?) { .None } else { .Some("outdated") }
 }
 
-/// `repairCommand`: the installation that `manifest` tells of, with an agent more for each missing skill that
-/// none of its agents reads.
+/// The installation that `manifest` tells of, with an agent more for each missing skill that none of its
+/// agents reads.
 priv fn user_repair_command(manifest: UserManifest, input: SetupInput, mut reader: SetupReader) -> str needs { UserPlaces } fails { clikit.Fault } {
     let wanted = manifest.agents.clone()
     for skill in manifest.skills {

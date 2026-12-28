@@ -54,7 +54,7 @@ priv struct SkippedRun {
     forget_agent: bool = false
 }
 
-/// `settleRun`: `ending` is how the agents ended with the task of `lease`.
+/// `ending` is how the agents ended with the task of `lease`.
 priv fn settle_run(mut q: Queue, lease: Lease, ending: WorkerReport) needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
     let id = lease.task.clone()
     match ending.outcome {
@@ -80,7 +80,7 @@ priv fn person_need(waits: Option<WaitsFor>) -> PersonNeed {
     if waits == .Some(.Contract) { .Contract } else { .Approval }
 }
 
-/// `workerFailure`: the worker of the task of `lease` failed with `f`.
+/// The worker of the task of `lease` failed with `f`.
 priv fn fail_worker(mut q: Queue, lease: Lease, f: clikit.Fault) needs { Workflow } fails { clikit.Fault } {
     stop_if_interrupted()?
     if f.tag == CONFIG_NOT_TRUSTED || f.tag == AGENT_START_FAILED { return fail_loop(mut q, lease.task, f)? }
@@ -88,7 +88,7 @@ priv fn fail_worker(mut q: Queue, lease: Lease, f: clikit.Fault) needs { Workflo
     skip_or_block(mut q, held_lease(q, lease.task)?, SkippedRun { bound: .Ended, cause: reason_of(f) })?
 }
 
-/// `inputsChanged`: whether the contract or the gates of the task of `lease` are no longer the frozen ones.
+/// Whether the contract or the gates of the task of `lease` are no longer the frozen ones.
 priv fn are_inputs_changed(lease: Lease) -> bool needs { Programs } fails { clikit.Fault } {
     match (try task_inputs_changed(lease.worktree, lease.task)) {
         .Ok(changed) => changed,
@@ -96,7 +96,7 @@ priv fn are_inputs_changed(lease: Lease) -> bool needs { Programs } fails { clik
     }
 }
 
-/// `loopFailure`: the failure `f` ended the work on the task `id`.
+/// The failure `f` ended the work on the task `id`.
 priv fn fail_loop(mut q: Queue, id: str, f: clikit.Fault) needs { Workflow } fails { clikit.Fault } {
     stop_if_interrupted()?
     let reason = reason_of(f)
@@ -114,8 +114,8 @@ priv fn fail_loop(mut q: Queue, id: str, f: clikit.Fault) needs { Workflow } fai
     q.report.reason = .Some(reason)
 }
 
-/// `boundReached`: counts a run that left the task of `lease` in the middle. `true` when there were too many in a
-/// row, and the task is not gone on with.
+/// Counts a run that left the task of `lease` in the middle. `true` when there were too many in a row, and the
+/// task is not gone on with.
 priv fn is_bound_reached(mut q: Queue, lease: Lease, how: RunResume) -> bool needs { Workflow } fails { clikit.Fault } {
     if !(how == .Interrupted || how == .Gone) || !(lease.state is .Running || lease.state is .Leftover) { return false }
     let bound: RunBound = if lease.interrupted { .Stopped } else { .Ended }
@@ -128,7 +128,7 @@ priv fn is_bound_reached(mut q: Queue, lease: Lease, how: RunResume) -> bool nee
     true
 }
 
-/// `blockOrSkip`: leaves the task of `lease` to the next run, or asks a person when that has happened too often.
+/// Leaves the task of `lease` to the next run, or asks a person when that has happened too often.
 priv fn skip_or_block(mut q: Queue, lease: Lease, skipped: SkippedRun) needs { Workflow } fails { clikit.Fault } {
     stop_if_interrupted()?
     let (id, worktree) = (lease.task.clone(), lease.worktree.clone())
@@ -150,7 +150,7 @@ priv fn skip_or_block(mut q: Queue, lease: Lease, skipped: SkippedRun) needs { W
     enter_task_with_stage(mut q, report_entry(q, left)?)?
 }
 
-/// `blockRecord`: asks `question` in the record of the task of `lease`. `false` when the record does not take it.
+/// Asks `question` in the record of the task of `lease`. `false` when the record does not take it.
 priv fn is_block_recorded(lease: Lease, question: str) -> bool needs { Workflow } fails { clikit.Fault } {
     let written = try {
         let state = task_state_directory(lease.worktree)?
@@ -191,7 +191,7 @@ priv fn settle_unavailable(mut q: Queue, id: str, cause: str) needs { Workflow }
     q.report.reason = .Some("Two tasks ended unavailable in this run, so the cause is likely not task-specific: ${std.text.join(causes, "; ")}")
 }
 
-/// `settleState`: the task `id` stays in `state` until a person has looked at it.
+/// The task `id` stays in `state` until a person has looked at it.
 priv fn settle_state(mut q: Queue, id: str, state: LeaseState, reason: Option<str>, need: PersonNeed) needs { Store } fails { clikit.Fault } {
     let updated = patch_lease(q, id, |mut own: Lease| {
         uncount_runs(mut own)
@@ -203,7 +203,7 @@ priv fn settle_state(mut q: Queue, id: str, state: LeaseState, reason: Option<st
     enter_task_with_stage(mut q, report_entry(q, updated)?)?
 }
 
-/// `waitForTrust`: the task of `lease` waits until a person trusts the configuration of its worktree.
+/// The task of `lease` waits until a person trusts the configuration of its worktree.
 priv fn wait_for_trust(mut q: Queue, lease: Lease) needs { Store } fails { clikit.Fault } {
     let updated = patch_lease(q, lease.task, |mut own: Lease| {
         own.action = person_action(lease.task, lease.worktree, .Waiting, .Config)

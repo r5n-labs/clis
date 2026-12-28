@@ -4,9 +4,8 @@ priv const PERMISSION_BITS: u16 = 0o7777
 priv const EDIT_ROOT_HINT: str = "Use a root relative to the configuration file"
 priv const CHANGE_HINT: str = "Check the field types named below"
 
-/// An open configuration editor, `ConfigEditor` in config/ConfigEditor.ts: the file, the text
-/// it held when it was read, its document in JavaScript's shape, and the bundled questions that
-/// validating it has needed.
+/// An open configuration editor: the file, the text it held when it was read, its document in
+/// JavaScript's shape, and the bundled questions that validating it has needed.
 priv struct ConfigEditor {
     path: str
     source: str
@@ -61,8 +60,7 @@ priv fn without_member(v: std.json.Value, key: str) -> std.json.Value {
     o.finish()
 }
 
-/// `inner` as a `Fault`, its message labelled with `source` when the value came from a file,
-/// `fromSource` in ConfigEditor.ts.
+/// `inner` as a `Fault`, its message labelled with `source` when the value came from a file.
 priv fn from_source(source: Option<str>, inner: Invalid) -> clikit.Fault {
     match source {
         .Some(label) => fault_of(labelled_invalid(label, inner)),
@@ -71,7 +69,7 @@ priv fn from_source(source: Option<str>, inner: Invalid) -> clikit.Fault {
 }
 
 /// Adds the presets `names`, refusing a customised question of the same id; whether anything
-/// was added, `addPresets` in ConfigEditor.ts.
+/// was added.
 priv fn add_presets(mut e: ConfigEditor, names: [str]) -> bool needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     let config = editor_config(mut e)?
     let groups = config.questions.clone()
@@ -92,7 +90,7 @@ priv fn add_presets(mut e: ConfigEditor, names: [str]) -> bool needs { std.sys.F
     changed
 }
 
-/// Adds the question `value` to `group`, `addQuestion` in ConfigEditor.ts.
+/// Adds the question `value` to `group`, which must have none with its id.
 priv fn add_question(mut e: ConfigEditor, group: str, value: std.json.Value, source: Option<str>) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     let question = parse_question(.Some(value.clone())) catch { err => fail from_source(source, err) }
     let config = editor_config(mut e)?
@@ -106,7 +104,7 @@ priv fn add_question(mut e: ConfigEditor, group: str, value: std.json.Value, sou
 }
 
 /// Patches the question `id` of `group` with `patch`; a `null` `minConcernProbability` removes
-/// it, `editQuestion` in ConfigEditor.ts.
+/// that member.
 priv fn edit_question(mut e: ConfigEditor, group: str, id: str, patch: std.json.Value, source: Option<str>) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     let members = record_of(.Some(patch.clone()), "question") catch { err => fail from_source(source, err) }
     let merged = question_json(editor_question(mut e, group, id)?)
@@ -115,7 +113,6 @@ priv fn edit_question(mut e: ConfigEditor, group: str, id: str, patch: std.json.
     replace_question(mut e, group, id, merged, source)?
 }
 
-/// Replaces the question `id` of `group` with `value`, `replaceQuestion` in ConfigEditor.ts.
 priv fn replace_question(mut e: ConfigEditor, group: str, id: str, value: std.json.Value, source: Option<str>) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     let _ = editor_question(mut e, group, id)?
     let question = parse_question(.Some(value.clone())) catch { err => fail from_source(source, err) }
@@ -128,7 +125,6 @@ priv fn replace_question(mut e: ConfigEditor, group: str, id: str, value: std.js
     save_document(mut e, with_member(e.document, "questions", questions_json(groups)))?
 }
 
-/// Removes the question `id` of `group`, `removeQuestion` in ConfigEditor.ts.
 priv fn remove_question(mut e: ConfigEditor, group: str, id: str) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     let _ = editor_question(mut e, group, id)?
     let config = editor_config(mut e)?
@@ -142,12 +138,11 @@ priv fn remove_question(mut e: ConfigEditor, group: str, id: str) needs { std.sy
     save_document(mut e, with_member(e.document, "questions", questions_json(groups)))?
 }
 
-/// Sets the setting `key` to `value`, `set` in ConfigEditor.ts.
 priv fn set_setting(mut e: ConfigEditor, key: str, value: std.json.Value) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     save_document(mut e, with_member(e.document, key, value))?
 }
 
-/// Validates `document` and its project root, `validate` in ConfigEditor.ts.
+/// Validates `document` and its project root.
 priv fn validate_change(mut e: ConfigEditor, document: std.json.Value) needs { std.sys.Fs } fails { clikit.Fault } {
     let config = parse_config_with(mut e.bundled, document) catch { err => fail fault_because("Invalid configuration change", CHANGE_HINT, err.message) }
     let root = resolve_against(parent_dir(e.path), config.root)
@@ -159,9 +154,9 @@ priv fn validate_change(mut e: ConfigEditor, document: std.json.Value) needs { s
     }
 }
 
-/// Saves `document` over the file the editor read, `save` in ConfigEditor.ts: validated first,
-/// refused when the file changed since it was read, written as two-space JSON with a newline
-/// to the file a symbolic link names, keeping that file's mode.
+/// Saves `document` over the file the editor read: validated first, refused when the file
+/// changed since it was read, written as two-space JSON with a newline to the file a symbolic
+/// link names, keeping that file's mode.
 priv fn save_document(mut e: ConfigEditor, document: std.json.Value) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     validate_change(mut e, document)?
     let save_hint = "Check file and directory permissions"

@@ -5,9 +5,8 @@ priv const CHECKED: str = "checked"
 priv const PENDING: str = "pending"
 priv const BLOCKED: str = "blocked"
 
-/// How many saved verdicts of each kind a report has, `verificationSummary` in
-/// reports/verification-summary.ts. `acceptance_rate` is the confirmed and deferred share of the
-/// settled ones.
+/// How many saved verdicts of each kind a report has. `acceptance_rate` is the confirmed and
+/// deferred share of the settled ones.
 @derive(Copy)
 priv struct VerificationSummary {
     confirmed: u64 = 0
@@ -31,9 +30,9 @@ priv struct ReportSummary {
     requests: u64 = 0
 }
 
-/// One question about one target with its answer, an item of `results` in reports/report-data.ts.
-/// `context` and `definition` are places in the lists of the report, where `contextId` and
-/// `definitionId` come from; what the context leaves unresolved, and its notes, stay in the context.
+/// One question about one target with its answer. `context` and `definition` are places in the lists
+/// of the report, where `contextId` and `definitionId` come from; what the context leaves
+/// unresolved, and its notes, stay in the context.
 priv struct ReportResult {
     review_id: str
     definition: u64
@@ -58,10 +57,9 @@ priv struct ReportResult {
     initial_evaluation: Option<Evaluation> = .None
 }
 
-/// What a run found, `Report` in reports/report-data.ts. `contexts` and `questions` hold an id and
-/// its value, each once. TypeScript orders the members of a report it read from a snapshot
-/// differently from those of one it made; `restored` and `verdict_file_saved` tell which order a
-/// document of this report has.
+/// What a run found. `contexts` and `questions` hold an id and its value, each once. The document of
+/// a report that was read from a snapshot has its members in another order than that of a new one;
+/// `restored` and `verdict_file_saved` tell which order this report has.
 priv struct Report {
     snapshot_id: Option<str> = .None
     verdict_file: Option<str> = .None
@@ -133,8 +131,8 @@ priv fn question_place(plan: ReviewPlan, i: u64, mut ids: PlanIds, mut same_id: 
     at
 }
 
-/// The report on `plan`, `reportData` in reports/report-data.ts. It takes over the contexts of the
-/// plan, whose sources can be large. `requests` counts the requests that are still needed.
+/// The report on `plan`. It takes over the contexts of the plan, whose sources can be large.
+/// `requests` counts the requests that are still needed.
 priv fn report_data(move plan: ReviewPlan, requests: u64, generated_at: str) -> Report {
     let ids = plan_ids(plan)
     let results: Vec<ReportResult> = []

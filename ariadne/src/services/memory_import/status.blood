@@ -40,8 +40,8 @@ priv struct ImportState {
     pending: u64 = 0
 }
 
-/// `readImportState`: the files at `location` with what became of each. `capped` fails with the tag
-/// `ImportReadCap` when that would take reading more than a hint is worth.
+/// The files at `location` with what became of each. `capped` fails with the tag `ImportReadCap`
+/// when that would take reading more than a hint is worth.
 priv fn read_import_state(context: ImportContext, move location: MemoryLocation, capped: bool) -> ImportState needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(directory) = location.directory else { return ImportState { location } }
     let scanned = scan_memories(directory)?
@@ -59,7 +59,7 @@ priv fn read_import_state(context: ImportContext, move location: MemoryLocation,
     out
 }
 
-/// `scanDirectory`: a memory that ari may not read is a refusal with a hint for the sandbox.
+/// A memory that ari may not read is a refusal with a hint for the sandbox.
 priv fn scan_memories(directory: str) -> Vec<ScannedMemory> needs { std.sys.Fs } fails { clikit.Fault } {
     let f = match try scan_memory_directory(directory) {
         .Ok(found) => return found,
@@ -69,7 +69,7 @@ priv fn scan_memories(directory: str) -> Vec<ScannedMemory> needs { std.sys.Fs }
     fail exit_fault("ari cannot read Claude Code's memory directory $directory (${f.message})", "If Claude Code's sandbox blocks it, add the directory with /add-dir or ask a person to run the import in a terminal")
 }
 
-/// `heldSources`: the hashes of the memories that `entries` come from.
+/// The hashes of the memories that `entries` come from.
 priv fn held_memories(entries: [KnowledgeEntry]) -> Set<str> {
     let out: Set<str> = Set.new()
     for entry in entries {
@@ -78,7 +78,7 @@ priv fn held_memories(entries: [KnowledgeEntry]) -> Set<str> {
     out
 }
 
-/// `claudeSource`: the source of an entry that comes from the memory with the hash `sha256`.
+/// The source of an entry that comes from the memory with the hash `sha256`.
 priv fn claude_source(sha256: str) -> str {
     "$CLAUDE_SOURCE_PREFIX$sha256"
 }
@@ -105,7 +105,6 @@ priv fn decided_memory(file: ScannedMemory, live: [ImportEntry], held: Set<str>)
     DecidedMemory { file: own, status: if renamed { .Changed } else { .New }, pending: true }
 }
 
-/// `requireWithinCaps`.
 priv fn require_small_import(root: str, local: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let paths: Vec<str> = []
     for name in import_ledger_files(local)? { paths.push(join_path(imports_directory(local), name)) }
@@ -130,8 +129,8 @@ priv fn import_read_cap() -> clikit.Fault {
     clikit.fault(IMPORT_READ_CAP, "The import would read more than a hint is worth", "Run '$IMPORT_COMMAND' to see it")
 }
 
-/// `importHint`: how many files nobody decided about, when Claude Code keeps its memory for this repository
-/// alone and no longer writes it. `memory_off` says the latter.
+/// How many files nobody decided about, when Claude Code keeps its memory for this repository alone and no
+/// longer writes it. `memory_off` says the latter.
 priv fn import_hint(context: ImportContext, capped: bool, memory_off: () -> bool fails E) -> Option<u64> needs { UserPlaces } fails { clikit.Fault, E } {
     if !memory_off()? { return .None }
     let location = locate_claude_memory(context, .None)?
@@ -140,7 +139,7 @@ priv fn import_hint(context: ImportContext, capped: bool, memory_off: () -> bool
     if pending > 0 { .Some(pending) } else { .None }
 }
 
-/// `importHintLines`: what the brief of a session says about it.
+/// What the brief of a session says about it.
 priv fn import_hint_lines(pending: u64) -> Vec<str> {
     [
         "Import:",

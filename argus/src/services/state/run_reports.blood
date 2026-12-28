@@ -10,8 +10,8 @@ priv struct SavedRunReport {
     failures: Vec<str>
 }
 
-/// Whether `name` is a run report name, `RUN_REPORT_NAME` in RunReports.ts:
-/// `2026-01-02T03-04-05.678Z.json`, where every `d` of `RUN_REPORT_SHAPE` is a digit.
+/// Whether `name` is a run report name, such as `2026-01-02T03-04-05.678Z.json`. Every `d` of
+/// `RUN_REPORT_SHAPE` stands for a digit.
 priv fn is_run_report_name(name: str) -> bool {
     if name.len() != RUN_REPORT_SHAPE.len() { return false }
     for i in 0..name.len() {
@@ -23,13 +23,13 @@ priv fn is_run_report_name(name: str) -> bool {
     true
 }
 
-/// The path of a run report made at `now`, `runReportPath` in RunReports.ts.
+/// The path of a run report made at `now`.
 priv fn run_report_path(state_dir: str, now: std.time.Timestamp) -> str {
     std.path.join(std.path.join(state_dir, REPORTS_DIRECTORY), "${iso_time(now).replace(":", "-")}.json")
 }
 
 /// Writes `report` to `path` as compact JSON and removes the oldest run reports beside it, so
-/// `keep` remain, `saveRunReport` in RunReports.ts.
+/// `keep` remain.
 priv fn save_run_report(path: str, report: std.json.Value, keep: u64) -> SavedRunReport needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     let _ = write_compact(path, report) catch { e => fail io_fault("Cannot save run report: $path", "Check permissions and free space in the state directory", e) }
     let directory = parent_dir(path)

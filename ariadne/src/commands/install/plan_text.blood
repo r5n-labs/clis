@@ -6,7 +6,7 @@ priv struct PlanGroup {
     lines: Vec<str>
 }
 
-/// `planText`: what an installation will do, before a person says yes.
+/// What an installation will do, before a person says yes.
 priv fn plan_text(rows: [TargetReport], state: InstallState, routing: Option<RoutingChoice>, colours: bool) -> str {
     let groups: Vec<PlanGroup> = []
     let skipped: Vec<str> = []
@@ -43,7 +43,6 @@ priv fn add_to_group(mut groups: Vec<PlanGroup>, name: str, line: str) {
     groups.push(PlanGroup { name: name.clone(), lines: [line.clone()] })
 }
 
-/// `groupName`.
 priv fn plan_group(state: InstallState, row: TargetReport) -> str {
     if row.agent is .Some(agent) { return named_agent(state, agent) }
     if row.kind == .Git { "Git hooks" } else { "Repository" }
@@ -54,7 +53,6 @@ priv fn plan_line(row: TargetReport, colours: bool) -> str {
     "$INSTALL_INDENT${action_word(row.action, true, colours)}${in_column(row.file, INSTALL_FILE_WIDTH)} $what"
 }
 
-/// `detailOf`.
 priv fn plan_detail(row: TargetReport) -> str {
     match row.kind {
         .Memory => "${row.key ?? ""} false",

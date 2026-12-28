@@ -47,8 +47,8 @@ priv fn publish(move file: std.sys.AtomicFile, move written: Result<Written, std
     }
 }
 
-/// Writes `text` to a new file beside `path` and renames it over `path`, as cli-core's
-/// `writeFileAtomically` does; the file has the permission bits `mode` whatever the umask.
+/// Writes `text` to a new file beside `path` and renames it over `path`; the file has the permission
+/// bits `mode` whatever the umask.
 priv fn write_text(path: str, text: str, mode: u32) needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
     let file = std.sys.AtomicFile.create(path, mode)?
     let written = try {
@@ -58,16 +58,15 @@ priv fn write_text(path: str, text: str, mode: u32) needs { std.sys.Fs, FileMode
     let _ = publish(move file, move written, mode)?
 }
 
-/// Writes `v` to `path` as `writeJson(path, v)` in EvaluationStore.ts does: its directories made
-/// with mode 0700, the file with mode 0600, two-space JSON with a final newline. `v` is in
-/// JavaScript's shape.
+/// Writes `v` to `path`: its directories made with mode 0700, the file with mode 0600, two-space JSON
+/// with a final newline. `v` is in JavaScript's shape.
 priv fn write_pretty(path: str, v: std.json.Value) needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
     make_state_dirs(parent_dir(path))?
     write_text(path, pretty_json(v), clikit.PRIVATE_MODE)?
 }
 
-/// Writes `v` to `path` as `writeJson(path, v, "compact")` does: like `write_pretty`, but on one
-/// line, and in pieces, because a report can be longer than any one string should be.
+/// Writes `v` to `path` like `write_pretty`, but on one line, and in pieces, because a report can be
+/// longer than any one string should be.
 priv fn write_compact(path: str, v: std.json.Value) -> Written needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
     make_state_dirs(parent_dir(path))?
     let file = std.sys.AtomicFile.create(path, clikit.PRIVATE_MODE)?
@@ -104,8 +103,8 @@ priv fn json_text(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } 
     }
 }
 
-/// The JSON at `path`, `readJson` in config/loader.ts: a file that cannot be read or is not JSON
-/// fails `Cannot read valid JSON from <path>`.
+/// The JSON at `path`: a file that cannot be read or is not JSON fails
+/// `Cannot read valid JSON from <path>`.
 priv fn read_json(path: str) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
     let text = json_text(path)?
     parse_js(text) catch { e => fail fault_because("Cannot read valid JSON from $path", "", e.format_in(std.bytes.of_str(text))) }

@@ -19,7 +19,7 @@ priv struct ArgusLocation {
     state_directory: str
 }
 
-/// `locateArgusConfig`: finds the configuration `configured`, a path from `root`.
+/// Finds the configuration `configured`, a path from `root`.
 priv fn locate_argus_config(root: str, configured: str) -> ArgusLocation needs { std.sys.Fs } fails { ArgusUnusable } {
     let config_path = resolve_path(root, configured)
     if !exists_at(config_path) { fail ArgusUnusable { why: "the argus config $configured does not exist" } }
@@ -27,8 +27,8 @@ priv fn locate_argus_config(root: str, configured: str) -> ArgusLocation needs {
     ArgusLocation { config_path, state_directory }
 }
 
-/// `requireQuietState`: refuses to run argus when it would write files into the working tree `root` that
-/// git does not ignore, because the review hashes that tree.
+/// Refuses to run argus when it would write files into the working tree `root` that git does not ignore,
+/// because the review hashes that tree.
 priv fn require_quiet_state(root: str, location: ArgusLocation) needs { Programs } fails { clikit.Fault } {
     let real_root = real_path(root)?
     for directory in ARGUS_STATE_DIRECTORIES {
@@ -49,13 +49,12 @@ priv fn surely_ignores(root: str, path: str) -> bool needs { Programs } fails { 
     is_ignored(root, path) catch { f => if is_interruption(f) { fail f } else { false } }
 }
 
-/// `watchedTree`: the hash of the working tree without what ari writes into it itself.
+/// The hash of the working tree without what ari writes into it itself.
 priv fn watched_tree(root: str) -> str needs { Programs, std.sys.Random } fails { clikit.Fault } {
     tree_hash(root, ARI_WRITES)?
 }
 
-/// `requireUnchangedTree`: refuses to go on when the working tree is not as it was at `before`. `doing` is
-/// what argus did since.
+/// Refuses to go on when the working tree is not as it was at `before`. `doing` is what argus did since.
 priv fn require_unchanged_tree(root: str, before: str, doing: str) needs { Programs, std.sys.Random } fails { clikit.Fault } {
     if watched_tree(root)? == before { return }
     fail clikit.fault(

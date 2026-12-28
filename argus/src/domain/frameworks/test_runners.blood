@@ -1,6 +1,6 @@
 namespace argus
 
-/// What a call of a test runner declares, `TestRole` in languages/typescript/testing.ts.
+/// What a call of a test runner declares.
 @derive(Copy, Eq)
 priv enum TestCallRole {
     Test
@@ -8,9 +8,9 @@ priv enum TestCallRole {
     Fixture
 }
 
-/// What the call `name` declares by the conventions of bun:test, vitest and jest, `classify` in
-/// frameworks/test-runners/TestRunnerConvention.ts. `module` is where the name is imported from. A
-/// name without any meaning in the file, `unbound`, is one of jest's globals in a test file.
+/// What the call `name` declares by the conventions of bun:test, vitest and jest. `module` is where
+/// the name is imported from. A name without any meaning in the file, `unbound`, is one of jest's
+/// globals in a test file.
 priv fn test_call_role(path: str, module: Option<str>, name: str, modifiers: [str], unbound: bool) -> Option<TestCallRole> {
     let imported: bool = match module {
         .Some(from) => is_test_runner(from),

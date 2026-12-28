@@ -15,12 +15,11 @@ priv struct WatchedState {
     diverged: bool = false
 }
 
-/// `watchSignature`: another text once anything changed that a new pass may have to do with.
+/// Another text once anything changed that a new pass may have to do with.
 priv fn watch_signature(s: WatchedState) -> str needs { UserPlaces } fails { clikit.Fault } {
     sha256_hex(std.bytes.of_str(compact_json(texts_json(watch_signature_lines(s)?))))
 }
 
-/// `signatureLines`.
 priv fn watch_signature_lines(s: WatchedState) -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
     let ref = branch_ref(s.branch)
     let launch: str = if s.diverged { watch_merge_base(s.root, ref)? ?? SIGN_MISSING } else { queue_revision(s.root, HEAD_REVISION)? ?? SIGN_MISSING }
@@ -32,7 +31,7 @@ priv fn watch_signature_lines(s: WatchedState) -> Vec<str> needs { UserPlaces } 
     lines
 }
 
-/// `leaseLines`: the lease of the task `id` and what its worktree holds.
+/// The lease of the task `id` and what its worktree holds.
 priv fn lease_lines(s: WatchedState, id: str) -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
     let lines: Vec<str> = ["lease $id ${file_digest(lease_path(s.paths, id))?}"]
     let lease = match (try read_lease(s.paths, id)) {
@@ -69,7 +68,6 @@ priv fn watch_merge_base(root: str, ref: str) -> Option<str> needs { Programs } 
     if found.exit_code == SUCCESS { .Some(js_trimmed(found.stdout)) } else { .None }
 }
 
-/// `fileDigest`.
 priv fn file_digest(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     match (try read_bytes(path)) {
         .Ok(bytes) => sha256_hex(bytes),
@@ -85,7 +83,7 @@ priv fn is_nothing_there(failure: FileFailure) -> bool {
     failure.code == "ENOENT" || failure.code == "ENOTDIR"
 }
 
-/// `directoryDigest`: the names and the contents of every file below `path`.
+/// The names and the contents of every file below `path`.
 priv fn directory_digest(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     if !exists_at(path) { return SIGN_MISSING }
     let digested = try {

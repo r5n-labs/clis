@@ -56,8 +56,8 @@ priv fn read_record(v: Option<view std.json.Value>) -> TaskRecord fails { Valida
     }
 }
 
-/// `readBase`: the commit that a task started at. git gets it as a revision, so an option of git or the name
-/// of a branch is refused.
+/// The commit that a task started at. git gets it as a revision, so an option of git or the name of a branch
+/// is refused.
 priv fn read_base(v: Option<view std.json.Value>, path: str) -> Option<str> fails { ValidationError } {
     let base = read_nullable_string(v, path)?
     if base is .Some(text) && !is_commit_hash(text) { fail invalid("$path must be a full commit hash or null, got ${js_string(text)}") }

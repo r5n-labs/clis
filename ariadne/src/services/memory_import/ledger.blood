@@ -3,17 +3,16 @@ namespace ariadne
 priv const IMPORTS_DIRECTORY: str = "imports"
 priv const IMPORT_LEDGER_HINT: str = "Restore the file from a backup, or delete it to forget that import"
 
-/// `importsDirectory`.
 priv fn imports_directory(local: str) -> str {
     join_path(local, IMPORTS_DIRECTORY)
 }
 
-/// `importLedgerFiles`: the names of the entries of the import ledger, in no order.
+/// The names of the entries of the import ledger, in no order.
 priv fn import_ledger_files(local: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     timestamped_files(imports_directory(local))?
 }
 
-/// `readImportLedger`: every entry of the import ledger, the oldest first.
+/// Every entry of the import ledger, the oldest first.
 priv fn read_import_ledger(local: str) -> Vec<ImportRecord> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<ImportRecord> = []
     for name in import_ledger_files(local)? { out.push(read_import_file(join_path(imports_directory(local), name), base_name(name, ENTRY_EXTENSION))?) }
@@ -34,14 +33,14 @@ priv fn unreadable_import(path: str, reason: str) -> clikit.Fault {
     exit_fault("The import ledger entry $path is not valid JSON ($reason)", IMPORT_LEDGER_HINT)
 }
 
-/// `undoneImports`: for each import of `records` that was taken back, the id of the last undo that did it.
+/// For each import of `records` that was taken back, the id of the last undo that did it.
 priv fn undone_imports(records: [ImportRecord]) -> Map<str, str> {
     let out: Map<str, str> = Map.new()
     for record in records { if record is .Undo { id, undo, .. } { out.insert(undo.undoes.clone(), id.clone()) } }
     out
 }
 
-/// `liveImports`: the imports of `records` that nobody took back.
+/// The imports of `records` that nobody took back.
 priv fn live_imports(records: [ImportRecord]) -> Vec<ImportEntry> {
     let undone = undone_imports(records)
     let out: Vec<ImportEntry> = []
@@ -55,7 +54,6 @@ priv fn next_import_id(local: str, at: str) -> str needs { std.sys.Fs } fails { 
     next_timestamp_id(at) { candidate => exists_at(import_path(local, candidate)) }
 }
 
-/// `writeImportEntry`.
 priv fn write_import_record(local: str, record: ImportRecord) needs { Store } fails { clikit.Fault } {
     let id = import_record_id(record)
     write_exclusively(import_path(local, id), std.bytes.of_str(stable_stringify(import_record_json(record))), plain_fault("The import ledger entry $id already exists"), .Some(PRIVATE_FILE_MODE))?

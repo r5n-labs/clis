@@ -29,7 +29,7 @@ priv fn next_action_for(root: str) -> NextAction needs { Programs } fails { clik
     next_action(NextInput { active, claimed, invalid: listing.invalid.clone(), packs: workspace.packs.clone(), tasks: listing.tasks.clone(), uncovered_locks })
 }
 
-/// `pointedTask`: the task `id`, or why ari cannot read it.
+/// The task `id`, or why ari cannot read it.
 priv fn pointed_task(workspace: Workspace, id: str) -> PointedTask needs { std.sys.Fs } fails { clikit.Fault } {
     if !task_ids(workspace.root)?.contains(id) { return .Nothing }
     match (try read_task(workspace.root, id, workspace.config)) {
@@ -41,7 +41,7 @@ priv fn pointed_task(workspace: Workspace, id: str) -> PointedTask needs { std.s
     }
 }
 
-/// `uncoveredLockGlobs`: for each task that is ready, the first glob of its lock that matches no file.
+/// For each task that is ready, the first glob of its lock that matches no file.
 priv fn uncovered_lock_globs(root: str, tasks: [Task]) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
     let globs: Vec<str> = []
     for task in tasks { if task.record.status is .Ready { globs.append_move(task.contract.lock.clone()) } }

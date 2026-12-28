@@ -26,8 +26,8 @@ priv struct VerdictTemplate {
     review_ids: Vec<str>
 }
 
-/// `readOffer`: what the reviewer may answer of `candidates`, by the template of `snapshot`. The template
-/// has to stand in the state of argus.
+/// What the reviewer may answer of `candidates`, by the template of `snapshot`. The template has to stand
+/// in the state of argus.
 priv fn read_offer(snapshot: ArgusSnapshot, candidates: [ArgusCandidate], location: ArgusLocation) -> ArgusOffered needs { std.sys.Fs } fails { ArgusUnusable } {
     let reviews = join_path(location.state_directory, ARGUS_REVIEWS_DIRECTORY)
     let unread = ArgusUnusable { why: "its verdict template ${snapshot.verdict_file} cannot be read" }
@@ -81,7 +81,7 @@ priv fn short_id_length(candidates: [ArgusCandidate]) -> u64 {
     REVIEW_ID_LENGTH
 }
 
-/// `offeredIds`: the ids of argus by the short ones, for the first `included` of `candidates`.
+/// The ids of argus by the short ones, for the first `included` of `candidates`.
 priv fn offered_ids(candidates: [ArgusCandidate], included: u64) -> Map<str, str> {
     let out: Map<str, str> = Map.new()
     for i in 0..std.num.min(included, candidates.len) {

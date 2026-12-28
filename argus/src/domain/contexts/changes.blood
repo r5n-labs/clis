@@ -32,8 +32,7 @@ priv fn change_language(v: ProjectVersions, path: str) -> str {
     PLAIN_TEXT_LANGUAGE
 }
 
-/// Adds to `e` and `gaps` what the file at `path` rests on in the version `p`, `changeReferences` in
-/// ContextBuilder.ts.
+/// Adds to `e` and `gaps` what the file at `path` rests on in the version `p`.
 priv fn add_version(mut e: ContextEvidence, mut gaps: Vec<Unresolved>, version: str, request_bytes: u64, mut p: Project, modules: [TsModule], path: str, q: ContextQuestion, expanded: bool) fails { clikit.Fault } {
     for note in p.notes { e.notes.push(note.clone()) }
     let .Some(file) = file_place(p.files, path) else { return }

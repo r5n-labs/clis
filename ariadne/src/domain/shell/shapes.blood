@@ -37,7 +37,7 @@ priv struct ShellGroup {
     depth: u64
 }
 
-/// `commandShapes`: the shape of each of `commands`.
+/// The shape of each of `commands`.
 priv fn shell_shapes(commands: [ShellCommand]) -> Vec<ShellShape> {
     let out: Vec<ShellShape> = []
     let subshells: Vec<str> = []
@@ -70,13 +70,13 @@ priv fn shell_shapes(commands: [ShellCommand]) -> Vec<ShellShape> {
     out
 }
 
-/// `closesCasePattern`: whether a closing parenthesis ends the pattern of a `case` and no subshell.
+/// Whether a closing parenthesis ends the pattern of a `case` and no subshell.
 priv fn ends_case_pattern(groups: [ShellGroup], depth: u64) -> bool {
     groups.len > 0 && groups[groups.len - 1].closer == CASE_END && groups[groups.len - 1].depth == depth
 }
 
-/// `frameChange`: what `separator` does to `subshells`, the openers of those that are open. A backtick opens
-/// one or closes it.
+/// What `separator` does to `subshells`, the openers of those that are open. A backtick opens one or closes
+/// it.
 priv fn subshell_change(mut subshells: Vec<str>, separator: str) -> SubshellChange {
     let ticked = !subshells.is_empty() && subshells[subshells.len() - 1] == BACKTICK_SIGN
     if shell_among(SUBSHELL_OPENERS, separator) || (separator == BACKTICK_SIGN && !ticked) {

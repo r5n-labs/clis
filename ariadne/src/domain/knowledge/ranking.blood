@@ -38,8 +38,8 @@ priv fn rank_tokens(text: str) -> Vec<str> {
     out
 }
 
-/// `rankBm25`: `documents` from the best to the worst answer to `query`, with those that score the same in
-/// the order of their ids.
+/// `documents` from the best to the worst answer to `query`, with those that score the same in the order
+/// of their ids.
 priv fn rank_bm25(query: str, documents: [RankDocument]) -> Vec<RankedDocument> {
     let terms = unique_sorted(rank_tokens(query))
     let indexed: Vec<IndexedDocument> = []

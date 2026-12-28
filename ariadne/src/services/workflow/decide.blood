@@ -18,7 +18,7 @@ priv struct ResolvedTask {
     knowledge_id: Option<str>
 }
 
-/// `amendTask`: a person accepts the contract of the task `id` as it is now, or moves its base.
+/// A person accepts the contract of the task `id` as it is now, or moves its base.
 priv fn amend_task(root: str, id: str, reason: str, options: AmendOptions) -> Task needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let stored = read_task(root, id, workspace.config)?
@@ -57,7 +57,7 @@ priv fn amend_task(root: str, id: str, reason: str, options: AmendOptions) -> Ta
     Task { contract: contract.clone(), record: amended }
 }
 
-/// `requireStageContinuity`: the stages that the task passed have to be the first ones of `pack`.
+/// The stages that the task passed have to be the first ones of `pack`.
 priv fn require_stage_continuity(task: Task, pack: Pack) fails { clikit.Fault } {
     let evidence = task.record.evidence
     for i in 0..evidence.len() {
@@ -66,7 +66,7 @@ priv fn require_stage_continuity(task: Task, pack: Pack) fails { clikit.Fault } 
     }
 }
 
-/// `uncoveredLock`: the first glob of `lock` that matches none of `paths`.
+/// The first glob of `lock` that matches none of `paths`.
 priv fn uncovered_lock(contract: Contract, paths: [str]) -> Option<str> {
     for glob in contract.lock {
         if !paths.any({ path => matches_any(path, [glob.clone()]) }) { return .Some(glob.clone()) }
@@ -74,7 +74,6 @@ priv fn uncovered_lock(contract: Contract, paths: [str]) -> Option<str> {
     .None
 }
 
-/// `requireLockCoverage`.
 priv fn require_lock_coverage(contract: Contract, lock_hashes: Map<str, str>) fails { clikit.Fault } {
     let .Some(glob) = uncovered_lock(contract, lock_hashes.keys_view()) else { return }
     fail exit_fault(
@@ -83,8 +82,8 @@ priv fn require_lock_coverage(contract: Contract, lock_hashes: Map<str, str>) fa
     )
 }
 
-/// `blockTask`: the active task waits for the answer of a person to `reason`, of which only what may be
-/// committed gets into the record.
+/// The active task waits for the answer of a person to `reason`, of which only what may be committed
+/// gets into the record.
 priv fn block_task(root: str, id: str, reason: str, by_run: bool) -> BlockedTask needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let task = read_task(root, id, workspace.config)?.task
@@ -96,8 +95,8 @@ priv fn block_task(root: str, id: str, reason: str, by_run: bool) -> BlockedTask
     BlockedTask { task: Task { contract: task.contract.clone(), record }, withheld: shown.withheld.clone() }
 }
 
-/// `resolveTask`: a person answers a blocked task. The question and the answer become a decision of the project,
-/// unless `ari run` asked.
+/// A person answers a blocked task. The question and the answer become a decision of the project, unless
+/// `ari run` asked.
 priv fn resolve_task(root: str, id: str, answer: str, signing: Signing) -> ResolvedTask needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let task = read_task(root, id, workspace.config)?.task
@@ -131,15 +130,14 @@ priv fn resolve_task(root: str, id: str, answer: str, signing: Signing) -> Resol
     }
 }
 
-/// `requireEntryRoom`: the limit counts the answer only. An agent wrote the question, so a person could not answer
-/// a long one otherwise.
+/// The limit counts the answer only. An agent wrote the question, so a person could not answer a long one
+/// otherwise.
 priv fn require_entry_room(text: str, limit: u64) fails { clikit.Fault } {
     if text.len() <= limit { return }
     fail exit_fault("The answer is ${text.len()} bytes, but a knowledge entry holds at most $limit", "Shorten the answer, or raise knowledge.maxEntryBytes in .ari/config.json")
 }
 
-/// `requireWritableScope`: the answer gets the scope of the task, whose globs have to be ones that an entry
-/// may have.
+/// The answer gets the scope of the task, whose globs have to be ones that an entry may have.
 priv fn require_writable_scope(id: str, scope: [str]) fails { clikit.Fault } {
     for glob in scope {
         let .Some(problem) = written_glob_problem(glob) else { continue }
@@ -151,7 +149,7 @@ priv fn require_writable_scope(id: str, scope: [str]) fails { clikit.Fault } {
     }
 }
 
-/// `approveStage`: `by` approves the present stage of the task as the working tree is now.
+/// `by` approves the present stage of the task as the working tree is now.
 priv fn approve_stage(root: str, id: str, by: str, signing: Signing) -> Task needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let stored = read_task(root, id, workspace.config)?

@@ -1,14 +1,13 @@
 namespace argus
 
-/// The gettext catalogue at `path`, `GettextAdapter.ts`: each message that it translates is a
-/// target.
+/// The gettext catalogue at `path`: each message that it translates is a target.
 priv fn parse_catalogue_file(path: str, move source: str) -> SourceFile fails { clikit.Fault } {
     let targets = translation_targets(path, source)?
     SourceFile { adapter_id: "gettext", language: "GNU gettext catalogue", path: path.clone(), source, targets }
 }
 
-/// The messages of the catalogue `source`, each with its own comments and the headers that decide
-/// how it is translated, `translationTargets` in formats/gettext/parser.ts.
+/// The messages of the catalogue `source`, each with its own comments and the headers that decide how
+/// it is translated.
 priv fn translation_targets(path: str, source: str) -> Vec<SourceTarget> fails { clikit.Fault } {
     let text = source.replace("\r\n", "\n")
     let ranges = po_ranges(path, text)?
@@ -62,8 +61,8 @@ priv fn valid_catalogue(path: str, source: str, text: str, ranges: [PoRange]) ->
     }
 }
 
-/// The line of the entry that breaks a rule for which gettext-parser names none, `failingLine` in
-/// formats/gettext/parser.ts: one that is there twice, or that fails beside the header alone.
+/// The line of the entry that breaks a rule for which gettext-parser names none: one that is there
+/// twice, or that fails beside the header alone.
 priv fn failing_line(path: str, text: str, ranges: [PoRange]) -> Option<u64> fails { clikit.Fault } {
     let header: Option<PoRange> = .None
     for range in ranges {

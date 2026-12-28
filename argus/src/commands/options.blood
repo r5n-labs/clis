@@ -1,7 +1,6 @@
 namespace argus
 
-/// Fails when one of the text options `names` was given with nothing but white space,
-/// `validateStringOptions` in commands/options.ts.
+/// Fails when one of the text options `names` was given with nothing but white space.
 priv fn refuse_blank_options(call: Call, names: [str]) fails { clikit.Fault } {
     for name in names {
         if text_for(call.words, name) is .Some(text) && is_js_blank(text) {

@@ -38,7 +38,7 @@ priv struct PlacedTask {
     rebased: bool
 }
 
-/// `commitTask`: commits all that the worktree of `task` holds, unless that is done, and gives the commit.
+/// Commits all that the worktree of `task` holds, unless that is done, and gives the commit.
 priv fn commit_task(q: Queue, task: DoneTask) -> Result<str, StepFailure> needs { Programs, std.sys.Stdio } fails { clikit.Fault } {
     if left_branch(task, q.branch)? is .Some(away) { return .Err(away) }
     let head = revision_or_fail(task.worktree, HEAD_REVISION)?
@@ -57,8 +57,8 @@ priv fn commit_task(q: Queue, task: DoneTask) -> Result<str, StepFailure> needs 
     .Err(StepFailure { step: .Commit, reason: "git commit $cause: $said; fix it in ${task.worktree}, $RUN_AGAIN" })
 }
 
-/// `integrateTask`: puts the commits of `task` on the branch of the run, judges the checks again when the branch
-/// has moved on since the task was done, and moves the branch.
+/// Puts the commits of `task` on the branch of the run, judges the checks again when the branch has moved on
+/// since the task was done, and moves the branch.
 priv fn integrate_task(mut q: Queue, task: DoneTask) -> Result<IntegratedTask, StepFailure> needs { Workflow } fails { clikit.Fault } {
     if left_branch(task, q.branch)? is .Some(away) { return .Err(away) }
     let old = revision_or_fail(q.root, branch_ref(q.branch))?
@@ -94,8 +94,8 @@ priv fn ending_step(f: clikit.Fault) -> StepFailure {
     StepFailure { step: .Swap, reason: reason_of(f), ends: .Some(f.clone()) }
 }
 
-/// `cleanUp`: removes the worktree, the branch and the trust of an integrated task, or gives the reason why git
-/// keeps the worktree.
+/// Removes the worktree, the branch and the trust of an integrated task, or gives the reason why git keeps the
+/// worktree.
 priv fn clean_up_task(q: Queue, id: str, worktree: str) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     let removed = try {
         let refusal = remove_worktree(q.root, worktree)?
@@ -110,7 +110,6 @@ priv fn clean_up_task(q: Queue, id: str, worktree: str) -> Option<str> needs { U
     .None
 }
 
-/// `changedOutsideAri`.
 priv fn changed_outside_ari(cwd: str, from: str, to: str) -> bool needs { Programs } fails { clikit.Fault } {
     tree_changes(cwd, from, to)?.any({ path => !path.starts_with("$ARI_DIRECTORY/") })
 }
@@ -122,8 +121,7 @@ priv fn tree_changes(cwd: str, from: str, to: str) -> Vec<str> needs { Programs 
     split_nul(task_git(cwd, args, GitOptions {})?.stdout)
 }
 
-/// `placeOnTip`: puts the commits of `task` behind `old`, the end of the branch of the run, when they are not
-/// there yet.
+/// Puts the commits of `task` behind `old`, the end of the branch of the run, when they are not there yet.
 priv fn place_on_tip(q: Queue, task: DoneTask, old: str, head: str) -> Result<PlacedTask, StepFailure> needs { Store } fails { clikit.Fault } {
     let (branch, worktree) = (q.branch.clone(), task.worktree.clone())
     if is_queue_ancestor(worktree, old, head)? {
@@ -155,7 +153,7 @@ priv fn place_on_tip(q: Queue, task: DoneTask, old: str, head: str) -> Result<Pl
     })
 }
 
-/// `treeDiffers`: whether the commit holds other files than `tree`, on which the gates were judged.
+/// Whether the commit holds other files than `tree`, on which the gates were judged.
 priv fn tree_differs(worktree: str, tree: Option<str>) -> bool needs { Programs } fails { clikit.Fault } {
     let .Some(judged) = tree else { return true }
     let known = task_git(worktree, ["cat-file", "-e", "$judged^{tree}"], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?
@@ -163,8 +161,8 @@ priv fn tree_differs(worktree: str, tree: Option<str>) -> bool needs { Programs 
     tree_changes(worktree, judged, "HEAD^{tree}")?.any({ path => !is_ari_state_path(path, []) })
 }
 
-/// `leftBranch`: a failure when the worktree of `task` is no longer on its branch, or that branch does not hold
-/// the commit from which it started.
+/// A failure when the worktree of `task` is no longer on its branch, or that branch does not hold the commit
+/// from which it started.
 priv fn left_branch(task: DoneTask, integration_branch: str) -> Option<StepFailure> needs { Programs } fails { clikit.Fault } {
     let branch = task_branch(task.id)
     let named = task_git(task.worktree, ["symbolic-ref", "-q", "HEAD"], GitOptions { allowed: [SUCCESS, GIT_NO, FATAL] })?

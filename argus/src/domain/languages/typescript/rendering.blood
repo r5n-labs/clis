@@ -1,8 +1,8 @@
 namespace argus
 
-/// The bytes of a module that a selection shows already, `renderedCoverage` in render-order.ts.
-/// `earlier` are the parts of former groups in the order of their starts; the units that are asked
-/// about come in the order of theirs, so each part is looked at once.
+/// The bytes of a module that a selection shows already. `earlier` are the parts of former groups
+/// in the order of their starts; the units that are asked about come in the order of theirs, so
+/// each part is looked at once.
 priv struct TsCoverage {
     earlier: Vec<(u64, u64)>
     next: u64 = 0
@@ -18,7 +18,7 @@ priv fn ts_covers(mut c: TsCoverage, start: u64, end: u64) -> bool {
 }
 
 /// The selected units in groups of one depth and one file, the nearest first, then in the order of
-/// the paths, each group in the order of the source, `renderOrder` in render-order.ts.
+/// the paths, each group in the order of the source.
 priv fn ts_render_order(mut p: TsProject, modules: [TsModule], selected: [u64]) -> Vec<Vec<u64>> {
     let keys: Vec<(u64, u64, u64, u64)> = []
     for record in selected {
@@ -35,8 +35,8 @@ priv fn ts_render_order(mut p: TsProject, modules: [TsModule], selected: [u64]) 
     groups
 }
 
-/// The selection as its reader gets it, `render` in ReferenceSelection.ts. `root` is the unit of
-/// the target, none when the target is the whole file.
+/// The selection as its reader gets it. `root` is the unit of the target, none when the target is
+/// the whole file.
 priv fn ts_rendered(mut s: TsSelection, mut p: TsProject, modules: [TsModule], m: u64, root: Option<u64>, target: SourceTarget, allowance: u64) -> ReferenceSelection {
     let primary = ts_primary(target)
     let taken = json_bytes(primary)
@@ -93,7 +93,7 @@ priv fn ts_shown_range(m: TsModule, root: Option<u64>) -> (u64, u64) {
     (0, end)
 }
 
-/// The notes of the selection by file, as far as they fit, `unresolved` in ReferenceSelection.ts.
+/// The notes of the selection by file, as far as they fit.
 priv fn ts_unresolved(s: TsSelection, p: TsProject) -> Vec<Unresolved> {
     let remaining = TS_NOTE_BYTES
     let omitted: u64 = 0

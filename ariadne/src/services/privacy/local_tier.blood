@@ -36,7 +36,7 @@ priv struct LocalTier {
     patterns: PrivacyPatterns
 }
 
-/// `committedTexts`: what the commit `revision` holds of the knowledge and the instruction files.
+/// What the commit `revision` holds of the knowledge and the instruction files.
 priv fn committed_texts(root: str, revision: str) -> CommittedTexts needs { Programs } fails { clikit.Fault } {
     committed_of(files_at(root, revision, committed_pathspecs())?)
 }
@@ -56,7 +56,7 @@ priv fn committed_of(files: Map<str, str>) -> CommittedTexts {
     CommittedTexts { paths, texts }
 }
 
-/// `exemptionSource`: an instruction file, or a file directly in the directory of the knowledge.
+/// An instruction file, or a file directly in the directory of the knowledge.
 priv fn is_exemption_source(path: str) -> bool {
     if is_instruction_file(path) { return true }
     path.starts_with(KNOWLEDGE_PREFIX) && path.ends_with(KNOWLEDGE_EXTENSION) && !path[KNOWLEDGE_PREFIX.len()..].contains("/")
@@ -66,9 +66,9 @@ priv fn is_instruction_file(path: str) -> bool {
     INSTRUCTION_FILES.any { name => name == path }
 }
 
-/// `exemptionRevision`: the commit whose texts a local entry may repeat: the base of the active task, so
-/// that nothing committed during the task excuses itself. Files of the task that hold something else count
-/// for no task, as in TypeScript; a git command or a read that fails is a failure.
+/// The commit whose texts a local entry may repeat: the base of the active task, so that nothing committed
+/// during the task excuses itself. Files of the task that hold something else count for no task, as in
+/// TypeScript; a git command or a read that fails is a failure.
 priv fn exemption_revision(root: str) -> str needs { Programs } fails { clikit.Fault } {
     let state = state_directory(root)?
     let _ = target_at(join_path(state, ACTIVE_FILE))?
@@ -84,9 +84,9 @@ priv fn base_of_active_task(root: str, state: str) -> Option<str> needs { Progra
     read_task_record(root, active.task)?.base
 }
 
-/// `filesAt`: the texts of the files that `pathspecs` name in the commit `revision`, or none when there
-/// is no such commit. Less than there is only makes the guard stricter. What starts with `-` is an option
-/// for git and no commit, and git never gets it.
+/// The texts of the files that `pathspecs` name in the commit `revision`, or none when there is no such
+/// commit. Less than there is only makes the guard stricter. What starts with `-` is an option for git
+/// and no commit, and git never gets it.
 priv fn files_at(root: str, revision: str, pathspecs: [str]) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
     if revision.starts_with("-") { return Map.new() }
     let args: Vec<str> = ["ls-tree", "-r", "-z", revision.clone(), "--"]
@@ -116,8 +116,8 @@ priv fn unique_texts(texts: [str]) -> Vec<str> {
     out
 }
 
-/// `heldLocalTier`: the local entries below `local`, for a caller that holds their lock. With `strict`
-/// an entry that cannot be read is a failure; without it ari warns and guards its text all the same.
+/// The local entries below `local`, for a caller that holds their lock. With `strict` an entry that
+/// cannot be read is a failure; without it ari warns and guards its text all the same.
 priv fn held_local_tier(local: str, committed: CommittedTexts, strict: bool) -> LocalTier needs { Guard } fails { clikit.Fault } {
     if strict {
         let entries = list_local_knowledge(local)?
@@ -141,7 +141,6 @@ priv fn sources_of(entries: [KnowledgeEntry]) -> Vec<LocalSource> {
     out
 }
 
-/// `tierOf`.
 priv fn local_tier(entries: [KnowledgeEntry], sources: [LocalSource], committed: CommittedTexts) -> LocalTier fails { clikit.Fault } {
     let compared: Vec<str> = if sources.len == 0 { [] } else { committed.texts.clone() }
     LocalTier {
@@ -159,14 +158,14 @@ priv fn has_local_tier(local: str) -> bool needs { std.sys.Fs } fails { clikit.F
     target_at(local)?.is_some()
 }
 
-/// `localTierWith`: `held_local_tier` that takes the lock.
+/// `held_local_tier` that takes the lock.
 priv fn local_tier_with(local: str, committed: CommittedTexts, strict: bool) -> LocalTier needs { Guard } fails { clikit.Fault } {
     if !has_local_tier(local)? { return local_tier([], [], committed)? }
     with_local_lock(local) { => held_local_tier(local, committed, strict)? }?
 }
 
-/// `readLocalTier`: the local entries of the clone of `root`. `revision` is the commit whose texts they
-/// may repeat, that of `exemption_revision` without one.
+/// The local entries of the clone of `root`. `revision` is the commit whose texts they may repeat, that
+/// of `exemption_revision` without one.
 priv fn read_local_tier(root: str, revision: Option<str>) -> LocalTier needs { Guard } fails { clikit.Fault } {
     let local = local_directory(root)?
     if !has_local_tier(local)? { return local_tier([], [], CommittedTexts {})? }

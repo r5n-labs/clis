@@ -43,8 +43,8 @@ priv const WILDCARDS: str = "*?[()|"
 priv const LITERAL_STOPS: str = "*?[()|!@+"
 priv const PLAIN_STOPS: str = "*?[()|!@+]{}\\"
 
-/// `globsMayOverlap`: whether `left` and `right` may match the same file. Take `scope_glob` and
-/// `scope_globs_meet` for many globs.
+/// Whether `left` and `right` may match the same file. Take `scope_glob` and `scope_globs_meet` for
+/// many globs.
 priv fn globs_may_overlap(left: str, right: str) -> bool {
     scope_globs_meet(scope_glob(left), scope_glob(right))
 }
@@ -66,7 +66,7 @@ priv fn scope_globs_meet(left: ScopeGlob, right: ScopeGlob) -> bool {
     lefts.any { a => rights.any { b => segments_meet(a.segments, b.segments) } }
 }
 
-/// `scopeSpecificity`: how much `scope` says about a task with the scope `task`.
+/// How much `scope` says about a task with the scope `task`.
 priv fn scope_specificity(scope: [str], task: [ScopeGlob]) -> ScopeRank {
     let best_near: Option<ScopeRank> = .None
     let best = UNSCOPED
@@ -106,7 +106,6 @@ priv fn plain_leading_segments(glob: str) -> u64 {
     segments.len()
 }
 
-/// `parseAlternatives`.
 priv fn scope_alternatives(glob: str) -> Option<Vec<ScopeAlternative>> {
     let .Some(expanded) = expanded_braces(scope_tokens(glob)) else { return .None }
     let out: Vec<ScopeAlternative> = []
@@ -171,8 +170,8 @@ priv fn has_star_pair(tokens: [ScopeToken]) -> bool {
     false
 }
 
-/// `segmentsMeet`: whether a path can go through both. `meets` holds, for each place in `right`, whether what
-/// is left of both from there on meets, for the segment of `left` behind the one that is looked at.
+/// Whether a path can go through both. `meets` holds, for each place in `right`, whether what is left of both
+/// from there on meets, for the segment of `left` behind the one that is looked at.
 priv fn segments_meet(left: [ScopeSegment], right: [ScopeSegment]) -> bool {
     let after: Vec<bool> = []
     for i in 0..left.len + 1 {

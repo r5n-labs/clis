@@ -23,17 +23,15 @@ priv const MS_PER_HOUR: i64 = 3_600_000
 priv const ANSWER_HOURS: i64 = 24
 priv const FAILURE_HOURS: i64 = 6
 
-/// `cachePath`.
 priv fn update_cache_path() -> str needs { UserPlaces } fails { clikit.Fault } {
     join_path(user_state()?, UPDATE_CACHE_FILE)
 }
 
-/// `lockPath`.
 priv fn update_lock_path() -> str needs { UserPlaces } fails { clikit.Fault } {
     join_path(user_state()?, UPDATE_LOCK_FILE)
 }
 
-/// `readCache`: the cache, or `.None` when there is none that ari understands.
+/// The cache, or `.None` when there is none that ari understands.
 priv fn read_update_cache() -> Option<UpdateCache> needs { UserPlaces } fails { clikit.Fault } {
     let .Some(value) = small_json(update_cache_path()?, MAX_CACHE_BYTES) else { return .None }
     let read = try update_cache_of(value)
@@ -57,7 +55,7 @@ priv fn update_cache_of(value: std.json.Value) -> UpdateCache fails { Validation
     }
 }
 
-/// `writeCache`: only the user may read the file.
+/// Only the user may read the file.
 priv fn write_update_cache(cache: UpdateCache) needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
     write_through_links(update_cache_path()?, std.bytes.of_str("${json_text(update_cache_json(cache), JsonLayout { indented: true, sorted: false })}\n"), .Some(PRIVATE_FILE_MODE))?
 }
@@ -80,7 +78,7 @@ priv fn cache_time(cache: UpdateCache) -> Option<std.time.Timestamp> {
     read
 }
 
-/// `isStale`: whether ari asks `registry` again at `now`. A cache from the future counts for nothing.
+/// Whether ari asks `registry` again at `now`. A cache from the future counts for nothing.
 priv fn is_stale_cache(cache: Option<UpdateCache>, registry: str, now: std.time.Timestamp) -> bool {
     let .Some(own) = cache else { return true }
     let .Some(asked) = cache_time(own) else { return true }
@@ -93,18 +91,16 @@ priv fn whole_ms(t: std.time.Timestamp) -> i64 {
     t.ns / NS_PER_MS.to_i64()
 }
 
-/// `attemptStamp`: the cache while ari asks. It keeps the last answer of the same registry.
+/// The cache while ari asks. It keeps the last answer of the same registry.
 priv fn attempted_cache(previous: Option<UpdateCache>, registry: str, now: std.time.Timestamp) -> UpdateCache {
     failed_cache(previous, registry, now, UNFINISHED_REFRESH)
 }
 
-/// `answeredCache`.
 priv fn answered_cache(registry: str, now: std.time.Timestamp, tags: ReleaseTags) -> UpdateCache {
     let at = iso_time(now)
     UpdateCache { attempted_at: at.clone(), checked_at: .Some(at), registry: registry.clone(), tags: tags.clone() }
 }
 
-/// `failedCache`.
 priv fn failed_cache(previous: Option<UpdateCache>, registry: str, now: std.time.Timestamp, reason: str) -> UpdateCache {
     let out = UpdateCache { attempted_at: iso_time(now), registry: registry.clone(), failure: .Some(reason.clone()) }
     if previous is .Some(own) && own.registry == registry {

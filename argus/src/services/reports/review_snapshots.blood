@@ -6,7 +6,7 @@ priv const SNAPSHOT_WRITE_HINT: str = "Check permissions and free space in the s
 priv const SNAPSHOT_READ_HINT: str = "Check permissions on the state directory"
 priv const SNAPSHOT_INDEX_HINT: str = "Run 'argus report create' and list the snapshot it saves; argus report show and argus report export still read this one without its index"
 
-/// The saved reviews of one project, `ReviewSnapshotStore` in verification/ReviewSnapshotStore.ts.
+/// The saved reviews of one project.
 priv struct ReviewSnapshots {
     root: str
     directory: str
@@ -22,14 +22,13 @@ priv fn snapshot_file(s: ReviewSnapshots, id: str, suffix: str) -> str fails { c
     std.path.join(s.directory, "$checked.$suffix")
 }
 
-/// Where the snapshot `id` is, `ReviewSnapshotStore.location`.
 priv fn snapshot_path(s: ReviewSnapshots, id: str) -> str fails { clikit.Fault } {
     snapshot_file(s, id, "json")?
 }
 
-/// Saves `r` with the hashes `files` of the project and gives `r` its snapshot id,
-/// `ReviewSnapshotStore.save`. The id follows from the content, so a snapshot that is there already
-/// stays as it is; its index and `latest.json` are written again.
+/// Saves `r` with the hashes `files` of the project and gives `r` its snapshot id. The id follows
+/// from the content, so a snapshot that is there already stays as it is; its index and
+/// `latest.json` are written again.
 priv fn save_snapshot(s: ReviewSnapshots, mut r: Report, files: [(str, str)]) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     let identity = snapshot_identity_json(snapshot_identity(r, files))
     let id = fingerprint(identity)
@@ -99,8 +98,7 @@ priv fn existing_snapshot(s: ReviewSnapshots, id: str) -> str needs { std.sys.Fs
     path
 }
 
-/// Reads the snapshot `id` and refuses one that was changed or belongs to another project,
-/// `ReviewSnapshotStore.load`.
+/// Reads the snapshot `id` and refuses one that was changed or belongs to another project.
 priv fn load_snapshot(s: ReviewSnapshots, id: str) -> CheckedSnapshot needs { std.sys.Fs } fails { clikit.Fault } {
     let raw = read_json(existing_snapshot(s, id)?)?
     check_snapshot(s.root, id, raw) catch { e => fail fault_of(e) }
@@ -119,7 +117,7 @@ priv fn check_snapshot(root: str, id: str, move raw: std.json.Value) -> CheckedS
     CheckedSnapshot { identity, report }
 }
 
-/// The report of the snapshot `wanted`, or of the latest one, `ReviewSnapshotStore.read`.
+/// The report of the snapshot `wanted`, or of the latest one.
 priv fn read_snapshot(s: ReviewSnapshots, wanted: Option<str>) -> Report needs { std.sys.Fs } fails { clikit.Fault } {
     let id = wanted_snapshot(s, wanted)?
     let CheckedSnapshot { report: saved, .. } = load_snapshot(s, id)?
@@ -128,8 +126,8 @@ priv fn read_snapshot(s: ReviewSnapshots, wanted: Option<str>) -> Report needs {
     report
 }
 
-/// The candidates of the snapshot `wanted`, or of the latest one, `ReviewSnapshotStore.readIndex`.
-/// The snapshot must exist, but it is not read.
+/// The candidates of the snapshot `wanted`, or of the latest one. The snapshot must exist, but it
+/// is not read.
 priv fn read_snapshot_index(s: ReviewSnapshots, wanted: Option<str>) -> SnapshotIndex needs { std.sys.Fs } fails { clikit.Fault } {
     let id = wanted_snapshot(s, wanted)?
     let _ = existing_snapshot(s, id)?
@@ -149,8 +147,8 @@ priv fn index_fault(message: str, f: clikit.Fault) -> clikit.Fault {
     clikit.Fault { tag: EXIT_TAG, message: message.clone(), hint: SNAPSHOT_INDEX_HINT, causes }
 }
 
-/// The verdicts that `v`, the text of a verdict file, gives, `ReviewSnapshotStore.resolve`: a
-/// submission gets the hashes that its files had when its snapshot was saved.
+/// The verdicts that `v`, the text of a verdict file, gives: a submission gets the hashes that its
+/// files had when its snapshot was saved.
 priv fn resolve_verdicts(s: ReviewSnapshots, v: std.json.Value) -> VerificationImport needs { std.sys.Fs } fails { clikit.Fault } {
     let members = record_of(.Some(v.clone()), "verification") catch { e => fail fault_of(e) }
     if number_of(member(members, "version")) != .Some(SUBMISSION_VERSION.to_f64()) {

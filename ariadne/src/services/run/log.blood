@@ -15,12 +15,12 @@ priv linear struct LogWriter {
     cut: bool
 }
 
-/// `openLog`: a new log, which only the user can read.
+/// A new log, which only the user can read.
 priv fn open_log(path: str) -> LogWriter needs { std.sys.Fs } fails { clikit.Fault } {
     open_log_as(path, .CreateNew)?
 }
 
-/// `appendLog`: the log at `path`, to write behind what it holds.
+/// The log at `path`, to write behind what it holds.
 priv fn append_log(path: str) -> LogWriter needs { std.sys.Fs } fails { clikit.Fault } {
     open_log_as(path, .Append)?
 }

@@ -1,9 +1,9 @@
 namespace argus
 
 /// Reads the files of the project at `root` that `selection` or a language wants, in the order of
-/// the walk, as `ProjectScanner.scan` does before it parses them. `needs_file` says which paths a
-/// language asks for whatever the configuration includes. Where git does not honour file modes, the
-/// mode is the one that git recorded.
+/// the walk. Nothing is parsed yet. `needs_file` says which paths a language asks for whatever the
+/// configuration includes. Where git does not honour file modes, the mode is the one that git
+/// recorded.
 priv fn read_sources(root: str, selection: Selection, snapshot: Option<GitSnapshot>, needs_file: str -> bool) -> Vec<ProjectFile> needs { std.sys.Fs } fails { clikit.Fault } {
     let project = project_root(root)?
     let walk = project_walk(root, selection.exclude)

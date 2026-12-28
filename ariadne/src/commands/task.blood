@@ -103,7 +103,7 @@ priv fn run_task(flags: TaskFlags, id: Option<str>, json: bool) -> clikit.Outcom
     }
 }
 
-/// `taskMode`: what `flags` change, nothing for a list or one task, or what is wrong with them.
+/// What `flags` change, nothing for a list or one task, or what is wrong with them.
 priv fn task_mode(flags: TaskFlags, id: Option<str>) -> Option<TaskMode> fails { clikit.Fault } {
     let modes = TASK_MODES.to_vec().filter({ own => is_mode_given(flags, own.1) })
     if modes.len() > 1 {
@@ -160,14 +160,12 @@ priv fn require_mode_text(value: Option<str>, mode: TaskMode) fails { clikit.Fau
     fail clikit.usage_error("${name_of(TASK_MODES, mode)} needs a non-empty text", "Run '${task_form(mode)}'")
 }
 
-/// `parsePriority`.
 priv fn wanted_priority(value: Option<str>) -> Option<Priority> fails { clikit.Fault } {
     let .Some(given) = value else { return .None }
     for (name, priority) in PRIORITIES { if name == given { return .Some(priority) } }
     fail clikit.usage_error("Unknown priority \"$given\"", "Choose from ${table_names(PRIORITIES)}")
 }
 
-/// `parseLabels`.
 priv fn wanted_labels(value: Option<str>) -> Option<Vec<str>> fails { clikit.Fault } {
     if value.is_none() { return .None }
     let labels = comma_list(value)
@@ -177,7 +175,7 @@ priv fn wanted_labels(value: Option<str>) -> Option<Vec<str>> fails { clikit.Fau
     .Some(labels)
 }
 
-/// `withheldWarnings`: what ari left out of a question, a line for local knowledge and one for private data.
+/// What ari left out of a question, a line for local knowledge and one for private data.
 priv fn withheld_warnings(withheld: [str]) -> Vec<str> {
     let (kinds, local): (Vec<str>, Vec<str>) = ([], [])
     for item in withheld { if is_flag_description(item) { kinds.push(item.clone()) } else { local.push(item.clone()) } }
@@ -196,13 +194,13 @@ priv fn render_created_task(root: str, created: CreatedTask) -> str needs { std.
     std.text.join(lines, "\n")
 }
 
-/// `commitHint`: what has to be committed before `ari run --all` takes the task `id`.
+/// What has to be committed before `ari run --all` takes the task `id`.
 priv fn commit_hint(root: str, id: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let branch = read_ari_config(root)?.run.branch
     "'ari run --all' runs only committed tasks: commit .ari/tasks/$id.md and .ari/tasks/$id.json on this branch (merge $branch into it first if it holds work you have not merged), and the next run carries them onto $branch"
 }
 
-/// `renderList`: a line for each task, then one for each that cannot be read.
+/// A line for each task, then one for each that cannot be read.
 priv fn render_task_list(listing: TaskListing) -> str {
     if listing.tasks.is_empty() && listing.invalid.is_empty() { return NO_TASKS_YET.clone() }
     let lines: Vec<str> = []
@@ -214,7 +212,7 @@ priv fn render_task_list(listing: TaskListing) -> str {
     std.text.join(lines, "\n")
 }
 
-/// `rowMarks`: the priority and the labels of a task, when it has any that say something.
+/// The priority and the labels of a task, when it has any that say something.
 priv fn task_marks(contract: Contract) -> str {
     let marks: Vec<str> = []
     if priority_of(contract) != DEFAULT_PRIORITY { marks.push("priority ${name_of(PRIORITIES, priority_of(contract))}") }
@@ -223,7 +221,6 @@ priv fn task_marks(contract: Contract) -> str {
     if marks.is_empty() { "" } else { "  [${std.text.join(marks, "; ")}]" }
 }
 
-/// `renderShow`.
 priv fn render_task_view(view: TaskView) -> str {
     let (contract, record) = (view.task.contract.clone(), view.task.record.clone())
     let lines: Vec<str> = [

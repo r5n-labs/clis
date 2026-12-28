@@ -1,7 +1,6 @@
 namespace argus
 
-/// Reads the project of `loaded`, `scan` in ProjectScanner.ts, and with a revision `base` what
-/// differs from it, `collectChanges` in ChangeContextBuilder.ts.
+/// Reads the project of `loaded`, and with a revision `base` what differs from it.
 priv fn scan_project(loaded: LoadedConfig, base: Option<str>) -> ProjectVersions needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, NativeTrees } fails { clikit.Fault } {
     let selection = selection_of(loaded.config)
     let modules: Vec<TsModule> = []
@@ -23,7 +22,7 @@ priv fn scan_project(loaded: LoadedConfig, base: Option<str>) -> ProjectVersions
     ProjectVersions { root: loaded.root.clone(), modules, current, baseline: .Some(baseline), changes }
 }
 
-/// Whether a file is read whatever the configuration includes, `needsFile` in AnalysisRegistry.ts.
+/// Whether a file is read whatever the configuration includes.
 priv fn needs_source(path: str) -> bool {
     has_text(GODOT_CONFIGURATION, path)
 }

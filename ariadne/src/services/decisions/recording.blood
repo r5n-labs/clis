@@ -55,8 +55,8 @@ priv fn signing_by(signer: Option<DecisionSigner>) -> Signing {
     if signer is .Some(own) { .By(own.clone()) } else { .Nobody }
 }
 
-/// `decisionSigner`: the signer for a decision about the task `id`, or `.None` when nothing has to be
-/// signed. It fails with the tag `DecisionSigningUnavailable` when git cannot sign.
+/// The signer for a decision about the task `id`, or `.None` when nothing has to be signed. It fails
+/// with the tag `DecisionSigningUnavailable` when git cannot sign.
 priv fn decision_signer(root: str, id: str) -> Option<DecisionSigner> needs { UserPlaces } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let policy = decision_policy(root, config, read_task(root, id, config)?.task.record)?
@@ -67,8 +67,8 @@ priv fn decision_signer(root: str, id: str) -> Option<DecisionSigner> needs { Us
     }
 }
 
-/// `signedDecision`: signs what `apply` makes of the record, or gives `.None` when nothing has to be
-/// signed. Nothing is written yet; `seal_decision` puts it into the record.
+/// Signs what `apply` makes of the record, or gives `.None` when nothing has to be signed. Nothing
+/// is written yet; `seal_decision` puts it into the record.
 priv fn signed_decision(input: SigningInput, apply: TaskRecord -> TaskRecord fails E) -> Option<SignedDecision> needs { DecisionSigning } fails { clikit.Fault, E } {
     let decision = Decision { applied: apply(input.record)?, prior: input.record.clone(), kind: input.kind }
     match input.signing {
@@ -81,7 +81,7 @@ priv fn signed_decision(input: SigningInput, apply: TaskRecord -> TaskRecord fai
     .None
 }
 
-/// `sealDecision`: `fresh` with the decision that `apply` makes and its signature. It fails with the tag
+/// `fresh` with the decision that `apply` makes and its signature. It fails with the tag
 /// `ApproveTaskChanged` when the task changed after the signing, because the signature is for another
 /// record then.
 priv fn seal_decision(fresh: TaskRecord, signed: Option<SignedDecision>, kind: DecisionKind, apply: TaskRecord -> TaskRecord fails E) -> TaskRecord fails { clikit.Fault, E } {

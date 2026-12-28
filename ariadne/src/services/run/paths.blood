@@ -41,7 +41,6 @@ priv fn run_paths(root: str) -> RunPaths needs { Programs } fails { clikit.Fault
     run_paths_under(common, canonical_or_given(worktrees.get_cloned(0) ?? root.clone())?)
 }
 
-/// `pathsUnder`.
 priv fn run_paths_under(common: str, main_checkout: str) -> RunPaths {
     let run = join_path(join_path(common, STATE_DIRECTORY), RUN_DIRECTORY)
     RunPaths {
@@ -66,53 +65,45 @@ priv fn canonical_or_given(path: str) -> str needs { std.sys.Fs } fails { clikit
     real_path(path)?
 }
 
-/// `workerDirectory`.
 priv fn worker_directory(paths: RunPaths, run: str) -> str {
     join_path(paths.workers, run)
 }
 
-/// `workerFiles`.
 priv fn worker_files(paths: RunPaths, run: str, id: str) -> WorkerFiles {
     let directory = worker_directory(paths, run)
     WorkerFiles { log: join_path(directory, "$id$RUN_LOG_EXTENSION"), result: join_path(directory, "$id$RUN_JSON_EXTENSION") }
 }
 
-/// `leasePath`.
 priv fn lease_path(paths: RunPaths, id: str) -> str {
     join_path(paths.tasks, "$id$RUN_JSON_EXTENSION")
 }
 
-/// `leaseLockPath`.
 priv fn lease_lock_path(paths: RunPaths, id: str) -> str {
     join_path(paths.locks, "tasks/$id.lock")
 }
 
-/// `runLockPath`: the lock `name` that the runs of a repository share.
+/// The lock `name` that the runs of a repository share.
 priv fn run_lock_path(paths: RunPaths, name: str) -> str {
     join_path(paths.locks, "$name.lock")
 }
 
-/// `reportPath`.
 priv fn run_report_path(paths: RunPaths, run: str) -> str {
     join_path(paths.reports, "$run$RUN_JSON_EXTENSION")
 }
 
-/// `runLogDirectory`.
 priv fn run_log_directory(paths: RunPaths, run: str) -> str {
     join_path(paths.logs, run)
 }
 
-/// `notifyLogPath`.
 priv fn notify_log_path(paths: RunPaths, run: str) -> str {
     join_path(run_log_directory(paths, run), NOTIFY_LOG)
 }
 
-/// `notifyOutboxPath`.
 priv fn notify_outbox_path(paths: RunPaths) -> str {
     join_path(paths.run, NOTIFY_OUTBOX)
 }
 
-/// `processLogPath`: the log of the process `n` of the task `id`.
+/// The log of the process `n` of the task `id`.
 priv fn process_log_path(paths: RunPaths, run: str, id: str, n: u64, role: AgentRole) -> str {
     let suffix = if role == .Review { "-review" } else { "" }
     join_path(run_log_directory(paths, run), "$id-$n$suffix$RUN_LOG_EXTENSION")

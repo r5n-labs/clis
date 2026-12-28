@@ -38,7 +38,7 @@ priv struct ShellRunner {
     rest: Vec<str>
 }
 
-/// `gitCall`: the subcommand behind the options of git in `args`, or none without one.
+/// The subcommand behind the options of git in `args`, or none without one.
 priv fn shell_git_call(args: [str]) -> Option<ShellGitCall> {
     let directories: Vec<str> = []
     let work_tree: Option<str> = .None
@@ -62,7 +62,7 @@ priv fn shell_among(names: [str], word: str) -> bool {
     names.any({ name => name == word })
 }
 
-/// `baseName`: what stands behind the last `/` of `word`.
+/// What stands behind the last `/` of `word`.
 priv fn shell_base_name(word: str) -> str {
     let start = word.len()
     while start > 0 && word.byte(start - 1) != '/' { start -= 1 }
@@ -87,18 +87,18 @@ priv fn is_interpreter_name(name: str) -> bool {
     INTERPRETER_NAMES.any({ own => own.len() == end && name.starts_with(own) })
 }
 
-/// `runsCode`: whether the program `name` runs code that it is given.
+/// Whether the program `name` runs code that it is given.
 priv fn shell_runs_code(name: str) -> bool {
     is_shell_name(name) || is_interpreter_name(name) || name == SHELL_EVAL
 }
 
-/// `isOption`: whether `word` starts with a hyphen.
+/// Whether `word` starts with a hyphen.
 priv fn is_shell_option(word: str) -> bool {
     word.starts_with("-")
 }
 
-/// `commandWords`: the words of `command` from its program on, without assignments and words such as
-/// `sudo` in front of it.
+/// The words of `command` from its program on, without assignments and words such as `sudo` in front
+/// of it.
 priv fn shell_command_words(command: ShellCommand) -> Vec<str> {
     for i in 0..command.words.len() {
         let word = command.words[i]
@@ -107,7 +107,7 @@ priv fn shell_command_words(command: ShellCommand) -> Vec<str> {
     []
 }
 
-/// `simpleWords`: the same with the name of the program alone instead of its path.
+/// The same with the name of the program alone instead of its path.
 priv fn shell_simple_words(command: ShellCommand) -> Vec<str> {
     let words = shell_command_words(command)
     if !words.is_empty() { words[0] = shell_base_name(words[0]) }
@@ -129,7 +129,7 @@ priv fn shell_name_end(text: str, from: u64) -> u64 {
     at
 }
 
-/// `isReader`: whether `command` only reads files and passes on what it reads.
+/// Whether `command` only reads files and passes on what it reads.
 priv fn is_shell_reader(command: ShellCommand) -> bool {
     let words = shell_simple_words(command)
     if words.is_empty() || shell_among(SHELL_DIRECTORY_PROGRAMS, words[0]) { return false }
@@ -143,7 +143,7 @@ priv fn is_shell_reader(command: ShellCommand) -> bool {
     }
 }
 
-/// `runnerOf`: the program of `command` that runs code, also behind a program such as `timeout`.
+/// The program of `command` that runs code, also behind a program such as `timeout`.
 priv fn shell_runner(command: ShellCommand) -> Option<ShellRunner> {
     let words = shell_command_words(command)
     if words.is_empty() { return .None }

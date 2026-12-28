@@ -1,7 +1,6 @@
 namespace argus
 
-/// Whether a shell reads `text` as one word without quotes, the pattern `^[\w./:=-]+$` of
-/// reports/shell.ts.
+/// Whether a shell reads `text` as one word without quotes, the pattern `^[\w./:=-]+$`.
 priv fn is_shell_word(text: str) -> bool {
     for i in 0..text.len() {
         let b = text.byte(i)
@@ -11,8 +10,7 @@ priv fn is_shell_word(text: str) -> bool {
     !text.is_empty()
 }
 
-/// `parts` as a command that a shell reads back as the same words, `shellCommand` in
-/// reports/shell.ts.
+/// `parts` as a command that a shell reads back as the same words.
 priv fn shell_command(parts: [str]) -> str {
     let out = ""
     for i in 0..parts.len() {

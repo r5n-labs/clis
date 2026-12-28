@@ -44,7 +44,7 @@ priv fn assemble_context(id: str, file: str, budget: u64, header: str, contract:
     context_pack_of(id, budget, if minimal && whole.text.len() <= cut.text.len() { whole } else { cut })
 }
 
-/// `fillSections`: those of `candidates` that fit when `start` bytes of `limit` are taken.
+/// Those of `candidates` that fit when `start` bytes of `limit` are taken.
 priv fn fill_sections(candidates: [ContextCandidate], start: i64, limit: i64) -> FilledSections {
     let filled = FilledSections {}
     let bytes = start
@@ -94,7 +94,7 @@ priv fn open_section_text(section: OpenSection) -> str {
     "${section_lead(section.name, section.preamble)}${std.text.join(section.items, "\n")}"
 }
 
-/// `sectionLead`: what stands above the first item of a section.
+/// What stands above the first item of a section.
 priv fn section_lead(name: ContextSectionName, preamble: bool) -> str {
     "${section_heading(name)}$SECTION_SEPARATOR${if preamble { "$STORED_TEXT_PREAMBLE$SECTION_SEPARATOR" } else { "" }}"
 }
@@ -115,7 +115,7 @@ priv fn omissions_of(candidates: [ContextCandidate]) -> Vec<ContextOmission> {
     out
 }
 
-/// `footerReserve`: the bytes that the last line takes at most, whatever is left out.
+/// The bytes that the last line takes at most, whatever is left out.
 priv fn footer_reserve(budget: u64, candidates: [ContextCandidate]) -> i64 {
     let worst = omissions_of(candidates)
     for i in 0..worst.len() {
@@ -148,7 +148,7 @@ priv fn context_footer(lead: str, omitted: [ContextOmission]) -> str {
     "_$lead: ${std.text.join(parts, ", ")}._"
 }
 
-/// `omittedIds`: the first of `ids`, and how many of `count` are not named.
+/// The first of `ids`, and how many of `count` are not named.
 priv fn omitted_ids(ids: [str], count: u64) -> str {
     let shown: Vec<str> = []
     for id in ids[..std.num.min(ids.len, OMITTED_RULES_SHOWN)] { shown.push(code_span(id)) }

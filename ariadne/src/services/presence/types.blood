@@ -47,13 +47,13 @@ priv fn method_words(method: PresenceMethod) -> str {
     }
 }
 
-/// `presenceUnavailable`: nobody can be asked with `method`, or in any way when there is none.
+/// Nobody can be asked with `method`, or in any way when there is none.
 priv fn presence_unavailable(method: Option<PresenceMethod>, cause: str, kept: str, hint: str) -> clikit.Fault {
     let how = if method is .Some(own) { " with ${method_words(own)}" } else { "" }
     clikit.fault("ApprovePresenceUnavailable", "Cannot confirm presence$how: $cause, so $kept", hint)
 }
 
-/// `presenceMissing`: a signature of a security key does not show a touch of the right one.
+/// A signature of a security key does not show a touch of the right one.
 priv fn presence_missing(cause: str, kept: str) -> clikit.Fault {
     clikit.fault(
         "ApprovePresenceMissing",
@@ -62,12 +62,12 @@ priv fn presence_missing(cause: str, kept: str) -> clikit.Fault {
     )
 }
 
-/// `notConfirmed`: the person was asked and did not confirm.
+/// The person was asked and did not confirm.
 priv fn not_confirmed(method: PresenceMethod, cause: str, kept: str) -> clikit.Fault {
     clikit.fault("ApproveNotConfirmed", "Presence was not confirmed with ${method_words(method)}: $cause, so $kept", "Run the command again and confirm when asked")
 }
 
-/// `agentTerminal`: the variable `name` says that an agent holds the terminal.
+/// The variable `name` says that an agent holds the terminal.
 priv fn agent_terminal(name: str) -> clikit.Fault {
     clikit.fault(
         "ApproveAgentTerminal",
@@ -76,7 +76,6 @@ priv fn agent_terminal(name: str) -> clikit.Fault {
     )
 }
 
-/// `needsTerminal`.
 priv fn needs_terminal() -> clikit.Fault {
     clikit.fault(
         "ApproveNeedsTerminal",

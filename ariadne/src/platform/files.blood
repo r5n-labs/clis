@@ -81,26 +81,26 @@ priv fn is_absence(kind: std.sys.IoKind) -> bool {
     }
 }
 
-/// `entryAt`: what stands at `path` itself, a link included, or `.None`.
+/// What stands at `path` itself, a link included, or `.None`.
 priv fn entry_at(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } fails { clikit.Fault } {
     let found = std.sys.Fs.lstat(path) catch { e => if is_absence(e.kind) { return .None } else { fail file_fault("lstat", path, e) } }
     .Some(found)
 }
 
-/// `targetAt`: what stands at the end of the links from `path`, or `.None`.
+/// What stands at the end of the links from `path`, or `.None`.
 priv fn target_at(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } fails { clikit.Fault } {
     let found = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { e => if is_absence(e.kind) { return .None } else { fail file_fault("stat", path, e) } }
     .Some(found)
 }
 
-/// `existsSync`: whether something stands at the end of the links from `path`; `false` too when that
-/// cannot be told.
+/// Whether something stands at the end of the links from `path`; `false` too when that cannot be
+/// told.
 priv fn exists_at(path: str) -> bool needs { std.sys.Fs } {
     (try std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))).is_ok()
 }
 
-/// `throughLink`: whether a directory on the way from `root` to `path`, which is relative to it, is a
-/// symbolic link. `known` keeps the answers for the directories.
+/// Whether a directory on the way from `root` to `path`, which is relative to it, is a symbolic link.
+/// `known` keeps the answers for the directories.
 priv fn through_link(root: str, path: str, mut known: Map<str, bool>) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
     let parent = dir_name(path)
     if parent == "." || parent == SEPARATOR { return false }
@@ -111,21 +111,21 @@ priv fn through_link(root: str, path: str, mut known: Map<str, bool>) -> bool ne
     linked
 }
 
-/// `realpathSync`: `path` without links, in the spelling of the file system; fails when nothing stands
-/// there. Like Node it takes `..` out of the text before it follows a link.
+/// `path` without links, in the spelling of the file system; fails when nothing stands there. Like
+/// Node it takes `..` out of the text before it follows a link.
 priv fn real_path(path: str) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let known = KnownPlaces {}
     known_real_path(mut known, path)?
 }
 
-/// `canonicalPath`: the place that the absolute `path` leads to, also when nothing stands there yet: the
-/// links on the way are followed as far as something stands.
+/// The place that the absolute `path` leads to, also when nothing stands there yet: the links on the way
+/// are followed as far as something stands.
 priv fn canonical_path(path: str) -> str needs { std.sys.Fs } {
     let known = KnownPlaces {}
     known_place(mut known, path)
 }
 
-/// `linkAt`: what the link at `path` names, or `.None` when there is no link.
+/// What the link at `path` names, or `.None` when there is no link.
 priv fn link_at(path: str) -> Option<str> needs { std.sys.Fs } {
     let read = try std.sys.Fs.read_link(path)
     if read is .Ok(target) { .Some(target.clone()) } else { .None }

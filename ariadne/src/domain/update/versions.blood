@@ -9,7 +9,7 @@ priv struct ReleaseTags {
     next: Option<str> = .None
 }
 
-/// `isSemver`: whether `version` is a whole semantic version, without a `v` before it.
+/// Whether `version` is a whole semantic version, without a `v` before it.
 priv fn is_semver(version: str) -> bool {
     let plus: u64 = version.find("+") ?? version.len()
     let dash: u64 = version[..plus].find("-") ?? plus
@@ -40,14 +40,14 @@ priv fn are_identifiers(text: str) -> bool {
     true
 }
 
-/// `isPrerelease`: whether a hyphen stands before the build data of `version`.
+/// Whether a hyphen stands before the build data of `version`.
 priv fn is_prerelease(version: str) -> bool {
     let plus: u64 = version.find("+") ?? version.len()
     version[..plus].contains("-")
 }
 
-/// `newestRelease`: the newest of `tags` that ari `current` may be offered. Only a pre-release is offered
-/// other pre-releases.
+/// The newest of `tags` that ari `current` may be offered. Only a pre-release is offered other
+/// pre-releases.
 priv fn newest_release(current: str, tags: ReleaseTags) -> Option<str> fails { clikit.Fault } {
     let early = is_semver(current) && is_prerelease(current)
     let best: Option<str> = .None
@@ -60,7 +60,7 @@ priv fn newest_release(current: str, tags: ReleaseTags) -> Option<str> fails { c
     best
 }
 
-/// `isNewer`: whether `candidate` is a later release than `current`.
+/// Whether `candidate` is a later release than `current`.
 priv fn is_newer(candidate: Option<str>, current: str) -> bool fails { clikit.Fault } {
     let .Some(version) = candidate else { return false }
     is_semver(current) && version_order(version, current)? > 0

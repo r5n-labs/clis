@@ -16,22 +16,20 @@ priv struct ContractVersion {
     contract: Option<Contract>
 }
 
-/// `shortCommit`.
 priv fn short_commit(commit: str) -> str {
     utf16_prefix(commit, SHORT_COMMIT_LENGTH)
 }
 
-/// `incarnationOf`: when the task was created. A task that is made again under the same id has another time.
+/// When the task was created. A task that is made again under the same id has another time.
 priv fn incarnation_of(record: TaskRecord) -> Option<str> {
     if record.history.is_empty() { .None } else { .Some(record.history[0].at.clone()) }
 }
 
-/// `sameIncarnation`.
 priv fn same_incarnation(left: TaskRecord, right: TaskRecord) -> bool {
     incarnation_of(left) == incarnation_of(right)
 }
 
-/// `recordAt`: the record of the task `id` in `commit`, or `.None` without one that can be read.
+/// The record of the task `id` in `commit`, or `.None` without one that can be read.
 priv fn record_at(root: str, commit: str, id: str) -> Option<TaskRecord> needs { Programs } fails { clikit.Fault } {
     record_in(file_at(root, commit, record_file(id)?)?, commit, id)?
 }
@@ -49,7 +47,7 @@ priv fn record_in(stored: Option<str>, commit: str, id: str) -> Option<TaskRecor
     readable(try parse_record(id, value))?
 }
 
-/// `contractAt`: the contract of the task `id` in `commit`, or `.None` when the commit has none.
+/// The contract of the task `id` in `commit`, or `.None` when the commit has none.
 priv fn contract_at(root: str, commit: str, id: str, config: AriConfig) -> Option<ContractVersion> needs { Programs } fails { clikit.Fault } {
     contract_in(file_at(root, commit, contract_file(id)?)?, commit, id, config)?
 }
@@ -77,8 +75,8 @@ priv fn require_matchable(contract: Contract, name: str) fails { clikit.Fault } 
     for problem in problems { if is_refused_here_alone(problem) { fail plain_fault("$name: $problem") } }
 }
 
-/// `recordVersions`: the record of the task `id` in every commit up to `head` that changed it, the oldest
-/// first. A version that cannot be read is left out.
+/// The record of the task `id` in every commit up to `head` that changed it, the oldest first. A version
+/// that cannot be read is left out.
 priv fn record_versions(root: str, id: str, head: str) -> Vec<RecordVersion> needs { Reading } fails { clikit.Fault } {
     let out: Vec<RecordVersion> = []
     for commit in record_commits(root, id, head)? {

@@ -32,24 +32,24 @@ priv fn artifact_gate(gate: Gate) -> Option<ArtifactGate> {
     }
 }
 
-/// `isStructured`: whether `gate` reads the file and not only its size.
+/// Whether `gate` reads the file and not only its size.
 priv fn is_structured(gate: ArtifactGate) -> bool {
     gate.sections.is_some() || gate.traceable
 }
 
-/// `workingArtifact`: the file at `path` in `root`, at the end of its links.
+/// The file at `path` in `root`, at the end of its links.
 priv fn working_artifact(root: str, path: str) -> Option<ArtifactFile> needs { std.sys.Fs } fails { clikit.Fault } {
     let file = join_path(root, path)
     let .Some(found) = target_at(file)? else { return .None }
     if found.kind is .File { .Some(.Working { path: file, size: found.len }) } else { .None }
 }
 
-/// `textArtifact`: a file that is not on the disk, such as one of a commit.
+/// A file that is not on the disk, such as one of a commit.
 priv fn text_artifact(text: str) -> ArtifactFile {
     .Text(text.clone())
 }
 
-/// `artifactResult`. `committable` names what in the text of a design must not be committed
+/// `committable` names what in the text of a design must not be committed
 /// (`committableFileMessages`); only a gate that reads its file asks for it.
 priv fn artifact_result(input: ArtifactInput, committable: str -> Vec<str> fails E) -> GateResult needs { std.sys.Fs } fails { clikit.Fault, E } {
     let gate = input.gate

@@ -41,7 +41,7 @@ priv struct Forbidden {
     hooks: bool = false
 }
 
-/// `shellDecision`: whether an agent may run `command` in `cwd`.
+/// Whether an agent may run `command` in `cwd`.
 priv fn shell_decision(mut finder: ProjectFinder, command: str, cwd: str) -> HookDecision needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     let commands = shell_commands(command)
     let known = shell_steps(mut finder.known, commands, cwd)?
@@ -66,7 +66,7 @@ priv fn shell_decision(mut finder: ProjectFinder, command: str, cwd: str) -> Hoo
     .Allow
 }
 
-/// `forbiddenReason`: why an agent must not run one of `commands`, whatever it writes.
+/// Why an agent must not run one of `commands`, whatever it writes.
 priv fn forbidden_reason(commands: [ShellCommand]) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     let found = Forbidden {}
     for command in commands { found.add(command.words) }
@@ -99,7 +99,7 @@ priv fn Forbidden.add(mut f: Forbidden, words: [str]) {
     f.hooks = f.hooks || skips_hooks(words)
 }
 
-/// `personalReason`: why only a person changes what `commands` change in the home directory.
+/// Why only a person changes what `commands` change in the home directory.
 priv fn personal_reason(commands: [ShellCommand]) -> Option<str> {
     let (home, presence, update) = (false, false, false)
     for command in commands {
@@ -130,7 +130,7 @@ priv fn is_ari_word(word: str) -> bool {
     ARI_PROGRAMS.any({ own => name == own || name.starts_with("$own@") })
 }
 
-/// `runsAri`: whether ari runs with `subcommand`.
+/// Whether ari runs with `subcommand`.
 priv fn runs_ari(own: AriCalls, subcommand: str) -> bool {
     own.calls.any({ call => own.words[call.1] == subcommand })
 }
@@ -141,18 +141,17 @@ priv fn runs_ari_action(own: AriCalls, subcommand: str, action: str) -> bool {
     own.calls.any({ call => own.words[call.1] == subcommand && last > call.1 + 1 })
 }
 
-/// `runsAriWithFlag`: whether ari runs with `subcommand` and the option `flag`, with a value or without one.
+/// Whether ari runs with `subcommand` and the option `flag`, with a value or without one.
 priv fn runs_ari_with_flag(own: AriCalls, subcommand: str, flag: str) -> bool {
     let last = last_word(own.words, { word => word == flag || word.starts_with("$flag=") })
     own.calls.any({ call => own.words[call.1] == subcommand && last > call.0 + 1 })
 }
 
-/// `changesPresence`.
 priv fn changes_presence(own: AriCalls) -> bool {
     runs_ari_with_flag(own, "install", "--presence") || runs_ari_with_flag(own, "uninstall", "--presence")
 }
 
-/// `changesHome`: whether ari runs with `subcommand` for the user and none of `previews`.
+/// Whether ari runs with `subcommand` for the user and none of `previews`.
 priv fn changes_home(own: AriCalls, subcommand: str, previews: [str]) -> bool {
     let user = last_word(own.words, { word => word == "--scope=user" })
     for i in 1..own.words.len() { if own.words[i - 1] == "--scope" && own.words[i] == "user" { user = std.num.max(user, i) } }
@@ -160,7 +159,6 @@ priv fn changes_home(own: AriCalls, subcommand: str, previews: [str]) -> bool {
     own.calls.any({ call => own.words[call.1] == subcommand && user > call.0 + 1 && preview <= call.0 + 1 })
 }
 
-/// `appliesUpdate`.
 priv fn applies_update(own: AriCalls) -> bool {
     let applies = last_word(own.words, { word => word == "--apply" || word.starts_with("--apply=") })
     let preview = last_word(own.words, { word => shell_among(UPDATE_PREVIEWS, word) })
@@ -174,8 +172,8 @@ priv fn last_word(words: [str], is: (str) -> bool) -> u64 {
     out
 }
 
-/// `skipsHooks`: whether git runs with `words` so that the hook of a commit does not run, or gets another
-/// place for its hooks.
+/// Whether git runs with `words` so that the hook of a commit does not run, or gets another place for its
+/// hooks.
 priv fn skips_hooks(words: [str]) -> bool {
     if words.any({ word => sets_hooks_path(word) }) { return true }
     let subcommands = git_subcommands(words)
@@ -234,7 +232,7 @@ priv fn next_words(words: [str], is: (str) -> bool) -> Vec<u64> {
     out
 }
 
-/// `namesProject`: whether a word of `command` names a place in a project of ari.
+/// Whether a word of `command` names a place in a project of ari.
 priv fn names_project(mut finder: ProjectFinder, command: str, cwd: str) -> bool needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     for word in unique_texts(shell_fragments(command)) {
         stop_if_interrupted()?
@@ -261,8 +259,7 @@ priv fn shell_fragments(text: str) -> Vec<str> {
     out
 }
 
-/// `unresolvedWriter`: the program of `command` that may write, or `>` when only the place of its output is
-/// not known.
+/// The program of `command` that may write, or `>` when only the place of its output is not known.
 priv fn unresolved_writer(command: ShellCommand, hidden_output: bool) -> Option<str> {
     let runner = shell_runner(command)
     let simple = shell_simple_words(command)

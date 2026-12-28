@@ -50,9 +50,9 @@ priv struct Removed {
     restored: Option<RestoredFrom> = .None
 }
 
-/// `installManagedFile`: writes what is ari's into the file `target` and keeps a receipt with the text that
-/// stood there before. The receipt of an earlier installation keeps its text as long as the file is the one
-/// that ari left; a file that somebody else changed since has none that could be restored.
+/// Writes what is ari's into the file `target` and keeps a receipt with the text that stood there before.
+/// The receipt of an earlier installation keeps its text as long as the file is the one that ari left; a
+/// file that somebody else changed since has none that could be restored.
 priv fn install_managed_file<T: RemovableFile + ManagedFile>(target: T) -> InstallAction needs { Store } fails { clikit.Fault } {
     let at = target.place()
     let before = settings_text(at.base, at.file)?
@@ -68,7 +68,7 @@ priv fn install_managed_file<T: RemovableFile + ManagedFile>(target: T) -> Insta
     action
 }
 
-/// `removeManagedFile`: takes what is ari's out of the file `target`, and with `forget` its receipt too.
+/// Takes what is ari's out of the file `target`, and with `forget` its receipt too.
 priv fn remove_managed_file<T: RemovableFile>(target: T, mut view: FileView, forget: bool) -> Removed needs { Store } fails { clikit.Fault } {
     let at = target.place()
     let receipt = read_receipt(at.receipts, at.file, at.store)
@@ -78,25 +78,25 @@ priv fn remove_managed_file<T: RemovableFile>(target: T, mut view: FileView, for
     removed
 }
 
-/// `removeManagedLink`: takes the link at `at` away when it is `held` by ari, and with `forget` its receipt.
+/// Takes the link at `at` away when it is `held` by ari, and with `forget` its receipt.
 priv fn remove_managed_link(at: ManagedPlace, held: bool, mut view: FileView, forget: bool) -> Removed needs { Store } fails { clikit.Fault } {
     let removed = carry_out(at.base, at.file, if held { .Delete } else { .Nothing }, mut view)?
     if forget { forget_managed_file(at)? }
     removed
 }
 
-/// `forgetManagedFile`: drops the receipt for `at`.
+/// Drops the receipt for `at`.
 priv fn forget_managed_file(at: ManagedPlace) needs { Store } fails { clikit.Fault } {
     write_receipt(at.receipts, at.file, .None, at.store)?
 }
 
-/// `managedState`: whether the file `target` holds something of ari now.
+/// Whether the file `target` holds something of ari now.
 priv fn managed_state<T: RemovableFile>(target: T) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
     let at = target.place()
     target.is_managed(settings_text(at.base, at.file)?)?
 }
 
-/// `carryOut`: does `removal` to `file`.
+/// Does `removal` to `file`.
 priv fn carry_out(base: str, file: str, removal: Removal, mut view: FileView) -> Removed needs { Store } fails { clikit.Fault } {
     match removal {
         .Nothing => Removed { action: .Unchanged },
@@ -112,7 +112,7 @@ priv fn carry_out(base: str, file: str, removal: Removal, mut view: FileView) ->
     }
 }
 
-/// `managedRemoval`: the text from before only when the file still is what ari left there.
+/// The text from before only when the file still is what ari left there.
 priv fn managed_removal<T: RemovableFile>(target: T, before: Option<str>, receipt: Option<InstallReceipt>) -> Removal fails { clikit.Fault } {
     let .Some(text) = before else { return .Nothing }
     if !target.is_managed(before)? { return .Nothing }

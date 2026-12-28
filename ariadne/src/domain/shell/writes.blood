@@ -24,7 +24,7 @@ priv struct ShellTransfer {
     sources: Vec<str>
 }
 
-/// `prefixAssignments`: the assignments in front of the program of `command`.
+/// The assignments in front of the program of `command`.
 priv fn shell_prefix_assignments(command: ShellCommand) -> Vec<str> {
     let out: Vec<str> = []
     for word in command.words {
@@ -33,8 +33,8 @@ priv fn shell_prefix_assignments(command: ShellCommand) -> Vec<str> {
     out
 }
 
-/// `gitTree`: the working tree of `call`, which `command` makes. An option wins over a variable, and the
-/// last variable over the ones before it.
+/// The working tree of `call`, which `command` makes. An option wins over a variable, and the last
+/// variable over the ones before it.
 priv fn shell_git_tree(command: ShellCommand, call: ShellGitCall) -> ShellGitTree {
     let out = ShellGitTree { work_tree: .None, git_directory: call.git_directory }
     for word in shell_prefix_assignments(command) {
@@ -45,13 +45,13 @@ priv fn shell_git_tree(command: ShellCommand, call: ShellGitCall) -> ShellGitTre
     out
 }
 
-/// `isDirectoryCommand`: whether `command` is `cd`, `pushd` or `popd`.
+/// Whether `command` is `cd`, `pushd` or `popd`.
 priv fn is_shell_directory_command(command: ShellCommand) -> bool {
     let words = shell_simple_words(command)
     !words.is_empty() && shell_among(SHELL_DIRECTORY_PROGRAMS, words[0])
 }
 
-/// `copySources`: the files that `cp` with `args` only reads, none when it may link to them.
+/// The files that `cp` with `args` only reads, none when it may link to them.
 priv fn shell_copy_sources(args: [str]) -> Vec<str> {
     if args.any({ arg => names_target_directory(arg, false) || shell_among(COPY_LINK_OPTIONS, arg) || is_copy_link_cluster(arg) }) { return [] }
     let files = shell_operands(args, TRANSFER_VALUED)
@@ -59,8 +59,7 @@ priv fn shell_copy_sources(args: [str]) -> Vec<str> {
     files
 }
 
-/// `transferredPaths`: the paths that `cp`, `ln` or `mv` with `args` writes when its last word is a
-/// directory.
+/// The paths that `cp`, `ln` or `mv` with `args` writes when its last word is a directory.
 priv fn shell_transferred_paths(args: [str]) -> Vec<str> {
     let transfer = shell_transfer(args, false)
     let .Some(into) = transfer.into else { return [] }
@@ -83,7 +82,7 @@ priv fn shell_transfer(args: [str], whole: bool) -> ShellTransfer {
     ShellTransfer { into: if single { .None } else { last }, sources }
 }
 
-/// `targetDirectory`: the directory that `args` name in front of the files.
+/// The directory that `args` name in front of the files.
 priv fn shell_target_directory(args: [str], whole: bool) -> Option<str> {
     for i in 0..args.len {
         if args[i].starts_with(TARGET_DIRECTORY_VALUE) { return .Some(args[i][TARGET_DIRECTORY_VALUE.len()..].clone()) }
@@ -120,9 +119,9 @@ priv fn holds_letter_flag(arg: str, flag: u8) -> bool {
     false
 }
 
-/// `inPlaceFiles`: the files that sed or perl with `args` changes in place, or none when it changes none.
-/// `valued` are the options that take a value; with `scripted` an option gives the script, so the first
-/// word is a file as well.
+/// The files that sed or perl with `args` changes in place, or none when it changes none. `valued` are
+/// the options that take a value; with `scripted` an option gives the script, so the first word is a file
+/// as well.
 priv fn shell_in_place_files(args: [str], valued: str, scripted: bool) -> Option<Vec<str>> {
     if !args.any({ arg => is_in_place_option(arg) }) { return .None }
     let files = without_backup_suffix(shell_operands(args, valued))

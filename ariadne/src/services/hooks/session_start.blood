@@ -8,9 +8,9 @@ priv struct SessionStart {
     notice: Option<SetupNotice> = .None
 }
 
-/// `sessionStart`: the brief or the context of the active task, the next action, the first problem of the setup, the
-/// rules and the import hint. A part that cannot be built is left out, and `warnings` says so. The hook of
-/// the user shows nothing of a project whose commands nobody has trusted.
+/// The brief or the context of the active task, the next action, the first problem of the setup, the rules and the
+/// import hint. A part that cannot be built is left out, and `warnings` says so. The hook of the user shows nothing
+/// of a project whose commands nobody has trusted.
 priv fn session_start(workspace: ActiveWorkspace, agent: HookAgent, mut warnings: Vec<str>, scope: InstallScope) -> SessionStart needs { Store, clikit.Sys } fails { clikit.Fault } {
     if scope is .User && is_untrusted(workspace)? { return SessionStart { text: fixed_session_text(UNTRUSTED_SETUP_LINE)? } }
     let first_name = if workspace.task.is_none() { "the session brief" } else { "the context pack" }
@@ -25,7 +25,7 @@ priv fn session_start(workspace: ActiveWorkspace, agent: HookAgent, mut warnings
     SessionStart { text: with_fixed_parts(parts, scope)?, notice: setup_notice(setup, workspace.root) }
 }
 
-/// `attemptPart`: what `built` gave, or `.None` and a warning that `name` is missing.
+/// What `built` gave, or `.None` and a warning that `name` is missing.
 priv fn session_part<T>(mut warnings: Vec<str>, name: str, move built: Result<T, clikit.Fault>) -> Option<T> fails { clikit.Fault } {
     match move built {
         .Ok(value) => .Some(value),
@@ -54,8 +54,7 @@ priv fn is_untrusted(workspace: ActiveWorkspace) -> bool needs { UserPlaces } fa
     }
 }
 
-/// `firstPart`: the context of the active task, or the brief unless `hooks.brief` turns it off, and the warnings of the
-/// brief.
+/// The context of the active task, or the brief unless `hooks.brief` turns it off, and the warnings of the brief.
 priv fn first_part(workspace: ActiveWorkspace) -> (Option<str>, Vec<str>) needs { Programs, FileMode } fails { clikit.Fault } {
     let .Some(task) = workspace.task else {
         if !workspace.config.hooks_brief { return (.None, []) }
@@ -67,7 +66,7 @@ priv fn first_part(workspace: ActiveWorkspace) -> (Option<str>, Vec<str>) needs 
     (.Some(build_context(workspace.root, ContextOptions { id: .Some(id.clone()) })?.text), [])
 }
 
-/// `nextLines`: the one thing to do next, and the command or the person that it takes.
+/// The one thing to do next, and the command or the person that it takes.
 priv fn next_lines(root: str) -> str needs { Programs } fails { clikit.Fault } {
     let next = next_action_for(root)?
     "Next: ${next.instruction}\n${action_line(next)}"
@@ -86,7 +85,7 @@ priv fn action_line(next: NextAction) -> str needs { std.sys.Env } {
     }
 }
 
-/// `setupPart`: the problems of the setup. An agent of `ari run` cannot repair them, so it hears of none.
+/// The problems of the setup. An agent of `ari run` cannot repair them, so it hears of none.
 priv fn setup_part(workspace: ActiveWorkspace, agent: HookAgent, mut warnings: Vec<str>, scope: InstallScope) -> Vec<SetupFinding> needs { UserPlaces } fails { clikit.Fault } {
     if inside_run() { return [] }
     let input = SetupInput { agent: .Some(agent), workspace: .Some(workspace.clone()), user_copy: scope is .User }
@@ -99,7 +98,7 @@ priv fn setup_part(workspace: ActiveWorkspace, agent: HookAgent, mut warnings: V
     }
 }
 
-/// `importPart`: the hint that the memory of Claude Code holds files that nobody decided about.
+/// The hint that the memory of Claude Code holds files that nobody decided about.
 priv fn import_part(workspace: ActiveWorkspace, mut warnings: Vec<str>) -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
     if inside_run() { return [] }
     let root = workspace.root
@@ -113,13 +112,13 @@ priv fn import_part(workspace: ActiveWorkspace, mut warnings: Vec<str>) -> Vec<s
     }
 }
 
-/// `repositoryRootOf`: the innermost repository around the absolute `path`, by the entry `.git` alone.
+/// The innermost repository around the absolute `path`, by the entry `.git` alone.
 priv fn repository_root_of(path: str) -> Option<str> needs { std.sys.Fs } {
     for directory in directories_from(path) { if exists_at(join_path(directory, GIT_ENTRY)) { return .Some(directory.clone()) } }
     .None
 }
 
-/// `ariStateAbove`: whether a directory around the absolute `path` is a project of ari.
+/// Whether a directory around the absolute `path` is a project of ari.
 priv fn is_below_project(path: str) -> bool needs { UserPlaces } fails { clikit.Fault } {
     let known = KnownPlaces {}
     for directory in directories_from(path) { if holds_project(mut known, directory)? { return true } }
@@ -131,14 +130,12 @@ priv fn directories_from(path: str) -> Vec<str> needs { std.sys.Fs } {
     directories_above(if is_directory_at(path) { path } else { dir_name(path) })
 }
 
-/// `hooksWithoutState`: whether the repository around `path` has the hooks of ari for `agent`. Settings that cannot
-/// be read have none.
+/// Whether the repository around `path` has the hooks of ari for `agent`. Settings that cannot be read have none.
 priv fn has_hooks_at(path: str, agent: HookAgent) -> bool needs { std.sys.Fs } {
     let .Some(root) = repository_root_of(path) else { return false }
     agent_hooks_installed(root, adapter_of(agent)) ?? false
 }
 
-/// `ariInstalledAt`.
 priv fn is_ari_installed_at(path: str, agent: HookAgent) -> bool needs { UserPlaces } fails { clikit.Fault } {
     is_below_project(path)? || has_hooks_at(path, agent)
 }

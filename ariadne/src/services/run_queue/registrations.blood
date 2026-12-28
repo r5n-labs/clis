@@ -17,20 +17,17 @@ priv struct Registration {
     listed: bool = true
 }
 
-/// `listedWorktrees`: the paths of those that stand there, whatever ari's own environment says about the place
-/// of the repository.
+/// The paths of those that stand there, whatever ari's own environment says about the place of the repository.
 priv fn standing_worktrees(root: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let out: Vec<str> = []
     for one in parse_registrations(queue_git(root, LIST_WORKTREES, GitOptions {})?.stdout) { if one.listed { out.push(one.path.clone()) } }
     out
 }
 
-/// `registeredWorktrees`.
 priv fn registered_worktrees(root: str) -> Vec<Registration> needs { Programs } fails { clikit.Fault } {
     parse_registrations(task_git(root, LIST_WORKTREES, GitOptions {})?.stdout)
 }
 
-/// `registrationOf`.
 priv fn registration_of(root: str, worktree: str) -> Option<Registration> needs { Programs } fails { clikit.Fault } {
     let wanted = real_path_of(worktree)?
     for one in registered_worktrees(root)? { if real_path_of(one.path)? == wanted { return .Some(one.clone()) } }
@@ -45,7 +42,7 @@ priv fn registration_locked(root: str, worktree: str) -> bool needs { Programs }
     }
 }
 
-/// `removeRegistration`: lets git forget `worktree`, whose directory is gone, or gives the reason why not.
+/// Lets git forget `worktree`, whose directory is gone, or gives the reason why not.
 priv fn remove_registration(root: str, worktree: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     let .Some(found) = registration_of(root, worktree)? else { return .None }
     let modules = left_modules(admin_directories(root)?, found.path)?
@@ -62,8 +59,8 @@ priv fn told_by_git(out: GitOutput) -> str {
     if out.stderr.is_empty() { out.stdout.clone() } else { out.stderr.clone() }
 }
 
-/// `requireVisibleLocation`: fails when `location` is gone while git still has worktrees in it, since they may
-/// lie on a volume that is not there now.
+/// Fails when `location` is gone while git still has worktrees in it, since they may lie on a volume that is
+/// not there now.
 priv fn require_visible_location(root: str, location: str) needs { Programs } fails { clikit.Fault } {
     if exists_at(location) { return }
     let place = "${linked_path_of(location)?}$SEPARATOR"
@@ -76,7 +73,7 @@ priv fn require_visible_location(root: str, location: str) needs { Programs } fa
     fail clikit.fault(RUN_WORKTREES_LOCATION, hidden_location_message(location, listed), hidden_location_hint(listed, root))
 }
 
-/// `adminDirectories`: where git keeps what it knows about each linked worktree.
+/// Where git keeps what it knows about each linked worktree.
 priv fn admin_directories(root: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let directory = task_git_path(root, LINKED_WORKTREES)?
     if !exists_at(directory) { return [] }
@@ -84,7 +81,7 @@ priv fn admin_directories(root: str) -> Vec<str> needs { Programs } fails { clik
     names.map({ name => join_path(directory, name) })
 }
 
-/// `leftModules`: where git keeps the submodules of `worktree`, when it has any.
+/// Where git keeps the submodules of `worktree`, when it has any.
 priv fn left_modules(admins: [str], worktree: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let wanted = real_path_of(worktree)?
     for admin in admins {

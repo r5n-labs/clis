@@ -55,9 +55,9 @@ priv fn shown_labels(labels: [str]) -> str {
     std.text.join(out, ", ")
 }
 
-/// `effectivePriorities`: how urgent each of `tasks` is when it counts as urgent as the most urgent task
-/// that is ready or a draft and waits for it, directly or through others. A task that is only named by
-/// others has a priority as well, and every other id has `DEFAULT_PRIORITY`.
+/// How urgent each of `tasks` is when it counts as urgent as the most urgent task that is ready or a
+/// draft and waits for it, directly or through others. A task that is only named by others has a
+/// priority as well, and every other id has `DEFAULT_PRIORITY`.
 priv fn effective_priorities(tasks: [Task]) -> Map<str, Priority> {
     let own: Map<str, Priority> = Map.new()
     let waiting: Map<str, Vec<str>> = Map.new()

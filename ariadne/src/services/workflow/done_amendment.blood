@@ -2,8 +2,8 @@ namespace ariadne
 
 priv const FOLLOW_UP: str = "create a follow-up with 'ari task --new \"<title>\"'"
 
-/// `requireDoneChange`: the contract of a task that is done may change its checks, invariants and criteria
-/// only. It is compared with the one that the task finished under, which some commit has to hold.
+/// The contract of a task that is done may change its checks, invariants and criteria only. It is compared
+/// with the one that the task finished under, which some commit has to hold.
 priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_text: str) needs { Programs } fails { clikit.Fault } {
     let id = task.contract.id
     let file = contract_file(id)?
@@ -33,7 +33,7 @@ priv fn require_done_change(root: str, config: AriConfig, task: Task, contract_t
     )
 }
 
-/// `committedContract`: the contract of the task `id` with the hash `hash` from the history of HEAD.
+/// The contract of the task `id` with the hash `hash` from the history of HEAD.
 priv fn committed_contract(root: str, id: str, hash: str, config: AriConfig) -> Option<Contract> needs { Programs } fails { clikit.Fault } {
     let file = contract_file(id)?
     let log = run_git(root, ["log", "--full-history", "--format=%H", "HEAD", "--", file.clone()], GitOptions { allowed: [SUCCESS, FATAL] })?

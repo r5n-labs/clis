@@ -55,7 +55,6 @@ priv fn ts_fields(t: SyntaxTree) -> TsFields {
     }
 }
 
-/// Whether nodes of the kind `kind` are functions, `FUNCTIONS` in languages/typescript/syntax.ts.
 priv fn ts_is_function(kind: str) -> bool {
     match kind {
         "function_declaration" | "generator_function_declaration" | "function_expression" | "generator_function" | "arrow_function" | "method_definition" => true,
@@ -91,8 +90,7 @@ priv fn ts_is_overload(kind: str) -> bool {
     }
 }
 
-/// Whether nodes of the kind `kind` declare a name without running code, `DECLARATIONS` in
-/// TypeScriptExtractor.ts.
+/// Whether nodes of the kind `kind` declare a name without running code.
 priv fn ts_is_declaration(kind: str) -> bool {
     match kind {
         "interface_declaration" | "type_alias_declaration" | "enum_declaration" => true,
@@ -100,8 +98,7 @@ priv fn ts_is_declaration(kind: str) -> bool {
     }
 }
 
-/// Whether nodes of the kind `kind` change nothing about the value inside, `VALUE_WRAPPERS` in
-/// syntax.ts.
+/// Whether nodes of the kind `kind` change nothing about the value inside.
 priv fn ts_is_wrapper(kind: str) -> bool {
     match kind {
         "parenthesized_expression" | "as_expression" | "satisfies_expression" | "type_assertion" | "non_null_expression" => true,
@@ -152,7 +149,7 @@ priv fn ts_has_child(t: SyntaxTree, n: SyntaxNode, kind: str) -> bool {
     }
 }
 
-/// The value inside parentheses, assertions and `satisfies`, `unwrapValue` in syntax.ts.
+/// The value inside parentheses, assertions and `satisfies`.
 priv fn ts_unwrapped(t: SyntaxTree, n: SyntaxNode) -> SyntaxNode {
     loop (at: SyntaxNode = n) {
         if !ts_is_wrapper(node_kind(t, at)) { break at }
@@ -162,7 +159,7 @@ priv fn ts_unwrapped(t: SyntaxTree, n: SyntaxNode) -> SyntaxNode {
     }
 }
 
-/// The outermost node that wraps the value `n`, `valueWrapper` in syntax.ts.
+/// The outermost node that wraps the value `n`.
 priv fn ts_wrapper(t: SyntaxTree, n: SyntaxNode) -> SyntaxNode {
     loop (at: SyntaxNode = n) {
         let .Some(parent) = node_parent(t, at) else { break at }
@@ -171,7 +168,7 @@ priv fn ts_wrapper(t: SyntaxTree, n: SyntaxNode) -> SyntaxNode {
     }
 }
 
-/// The value of a string, or of a template without substitutions, `literal` in syntax.ts.
+/// The value of a string, or of a template without substitutions.
 priv fn ts_literal(t: SyntaxTree, at: Option<SyntaxNode>) -> Option<str> {
     let .Some(n) = at else { return .None }
     let kind = node_kind(t, n)

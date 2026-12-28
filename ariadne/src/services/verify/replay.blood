@@ -45,7 +45,6 @@ priv fn replay(root: str, since: str) -> ReplayReport needs { Gates } fails { cl
     report
 }
 
-/// `rerunChecks`.
 priv fn replayed_checks(root: str, task: Task) -> Vec<CheckRun> needs { Gates } fails { clikit.Fault } {
     let out: Vec<CheckRun> = []
     for spec in command_specs(task.contract.checks) {
@@ -54,8 +53,8 @@ priv fn replayed_checks(root: str, task: Task) -> Vec<CheckRun> needs { Gates } 
     out
 }
 
-/// `finalExpectation`: what the last gates of `task` required of its check `name`, or else what the contract
-/// says, where a check for a regression has to pass by now.
+/// What the last gates of `task` required of its check `name`, or else what the contract says, where a check
+/// for a regression has to pass by now.
 priv fn final_expectation(task: Task, name: str) -> StageExpectation {
     let found: Option<StageExpectation> = .None
     let stages = task.record.evidence.len()

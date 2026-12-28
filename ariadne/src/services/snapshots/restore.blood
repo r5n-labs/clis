@@ -34,8 +34,8 @@ priv enum DesignPlace {
     Blocked(str),
 }
 
-/// `restoreSnapshot`: gives the designs of a task the bytes that they had in the snapshot `id`. Only a
-/// person may ask for it. `dry_run` tells what it would write.
+/// Gives the designs of a task the bytes that they had in the snapshot `id`. Only a person may ask for
+/// it. `dry_run` tells what it would write.
 priv fn restore_snapshot(root: str, id: str, dry_run: bool) -> RestoreReport needs { Store } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let state = state_directory(root)?
@@ -43,8 +43,7 @@ priv fn restore_snapshot(root: str, id: str, dry_run: bool) -> RestoreReport nee
     with_snapshot_lock(state) { => restored_from(root, state, config, id, false)? }?
 }
 
-/// `restoreFrom`. Every path is looked at before the first design is written, and once more just before its
-/// own turn.
+/// Every path is looked at before the first design is written, and once more just before its own turn.
 priv fn restored_from(root: str, state: str, config: AriConfig, id: str, dry_run: bool) -> RestoreReport needs { Store } fails { clikit.Fault } {
     let found = restorable_snapshot(root, state, config, id)?
     let report = RestoreReport { snapshot: id.clone(), task: found.task.clone(), dry_run, not_restored: found.not_restored.clone(), context: found.context.clone() }
@@ -86,8 +85,8 @@ priv fn is_design_of(now: Option<FileSnapshot>, artifact: SnapshotArtifact) -> b
     if now is .Some(file) { file.sha256 == artifact.file.sha256 } else { false }
 }
 
-/// `loadRestorable`: the snapshot `id` when it is whole, its task is not done, and neither the contract nor
-/// the pack asks for other designs now.
+/// The snapshot `id` when it is whole, its task is not done, and neither the contract nor the pack asks for
+/// other designs now.
 priv fn restorable_snapshot(root: str, state: str, config: AriConfig, id: str) -> RestorableSnapshot needs { std.sys.Fs } fails { clikit.Fault } {
     let entry = read_snapshot(state, id)?
     let .Save { plan, .. } = entry.work else { fail exit_fault("Snapshot entry $id records a restore, not a saved plan", "Restore an entry that 'ari memory --snapshots' shows as a save") }
@@ -110,7 +109,6 @@ priv fn restorable_snapshot(root: str, state: str, config: AriConfig, id: str) -
     out
 }
 
-/// `requireRestorable`.
 priv fn require_restorable(entry: SnapshotEntry, plan: SnapshotPlan, stored: StoredTask) fails { clikit.Fault } {
     let (task, id) = (entry.task.clone(), entry.id.clone())
     if stored.task.record.status is .Done {
@@ -132,8 +130,8 @@ priv fn design_place(root: str, path: str) -> DesignPlace needs { std.sys.Fs } f
     .Free(.Some(snapshot_of(read_bytes(target)?)))
 }
 
-/// `logRestore`: writes down what `report` replaced, and gives the id of the entry. The snapshot that was
-/// restored stays, however old it is.
+/// Writes down what `report` replaced, and gives the id of the entry. The snapshot that was restored
+/// stays, however old it is.
 priv fn logged_restore(state: str, config: AriConfig, report: RestoreReport, at: str) -> str needs { Store } fails { clikit.Fault } {
     let own = snapshots_of_task(state, report.task)?
     let count = own.len()
@@ -148,7 +146,7 @@ priv fn not_ordinary(problems: [str]) -> clikit.Fault {
     exit_fault("A restore would write through a path that is not an ordinary file: ${std.text.join(problems.to_vec(), "; ")}", "$NOTHING_CHANGED Replace it with a regular file or remove it, then restore again")
 }
 
-/// `stoppedMidway`: `problem` was found once some designs had been written.
+/// `problem` was found once some designs had been written.
 priv fn stopped_midway(problem: str, report: RestoreReport) -> clikit.Fault {
     let .Some(ledger) = report.ledger else { return not_ordinary([problem.clone()]) }
     let paths: Vec<str> = []
@@ -157,7 +155,7 @@ priv fn stopped_midway(problem: str, report: RestoreReport) -> clikit.Fault {
     exit_fault("A restore stopped part-way: after it had written ${std.text.join(paths, ", ")}, $problem", hint)
 }
 
-/// `approvalNotice`: what a person has to do once designs were restored, nothing when none was.
+/// What a person has to do once designs were restored, nothing when none was.
 priv fn restore_notice(report: RestoreReport) -> Option<str> {
     if report.written.is_empty() { return .None }
     .Some("An approval covers the exact bytes it was given for, so an approval of the previous bytes no longer applies to the restored files; a human runs 'ari approve ${report.task}' again after reviewing them")

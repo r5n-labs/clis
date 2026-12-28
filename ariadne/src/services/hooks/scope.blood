@@ -21,8 +21,8 @@ priv fn scope_report_json(r: ScopeReport) -> std.json.Value {
     ])
 }
 
-/// `checkScope`: whether the scope of the active task covers what changed since it started, or with `staged`
-/// what the next commit takes. A renamed file counts under both of its names.
+/// Whether the scope of the active task covers what changed since it started, or with `staged` what the next
+/// commit takes. A renamed file counts under both of its names.
 priv fn check_scope(root: str, staged: bool) -> ScopeReport needs { Programs, std.sys.Random } fails { clikit.Fault } {
     if !exists_at(join_path(root, ARI_DIRECTORY)) { return idle_scope(staged, .None) }
     let workspace = open_active_workspace(root)?
@@ -74,7 +74,7 @@ priv fn scope_report(root: str, contract: Contract, changed: [str], kind: str) -
     ScopeReport { ok: reason.is_none(), task: .Some(contract.id.clone()), staged: false, checked, outside, reason }
 }
 
-/// `artifactsOf`: the designs that the pack of `contract` asks for; none when the pack cannot be read.
+/// The designs that the pack of `contract` asks for; none when the pack cannot be read.
 priv fn artifacts_of(root: str, contract: Contract) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let found = try { resolve_pack(contract.pack, list_project_packs(root)?)? }
     match found {

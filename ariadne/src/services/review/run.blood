@@ -39,8 +39,8 @@ priv struct ReviewedChange {
     files: Vec<str>
 }
 
-/// `agentReviewGate`: the review of the change by the agent that the configuration names, or the verdict
-/// that still stands. `ledger` hears that the reviewer started.
+/// The review of the change by the agent that the configuration names, or the verdict that still stands.
+/// `ledger` hears that the reviewer started.
 priv fn agent_review_gate(input: StageInput, stage: str, mut ledger: Option<Ledger>) -> GateResult needs { Workflow } fails { clikit.Fault } {
     let review = input.config.review
     let agent = select_agent(input.config, AgentRequest { agent: review.agent.clone(), model: review.model.clone(), role: .Review })?
@@ -59,8 +59,8 @@ priv fn agent_review_gate(input: StageInput, stage: str, mut ledger: Option<Ledg
     GateResult { gate: .Review, ok: outcome.ok, summary: review_summary(outcome.agent, outcome.kind), details, checks: [outcome.evidence.clone()] }
 }
 
-/// `runReview`: has `agent` judge the change in a copy of its own. Any doubt about the answer fails the
-/// review, and a signal leaves none.
+/// Has `agent` judge the change in a copy of its own. Any doubt about the answer fails the review, and
+/// a signal leaves none.
 priv fn run_review(target: ReviewTarget, agent: AgentInvocation, mut ledger: Option<Ledger>) -> ReviewOutcome needs { Workflow } fails { clikit.Fault } {
     let root = target.root
     let task = target.task

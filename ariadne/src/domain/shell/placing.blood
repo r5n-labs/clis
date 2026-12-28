@@ -56,7 +56,7 @@ priv enum NameChange {
     Pend(str),
 }
 
-/// `startAt`: the start of a command line in the directory `cwd`.
+/// The start of a command line in the directory `cwd`.
 priv fn shell_start(cwd: str) -> ShellStart {
     ShellStart { place: ShellPlace { directories: [cwd.clone()], unknown: false }, names: Map.new(), exported: [], nested: false }
 }
@@ -67,7 +67,7 @@ priv fn ShellPlacer.take(mut p: ShellPlacer, bytes: u64) fails { clikit.Fault } 
     p.left -= bytes
 }
 
-/// `placeCommands`: where each of `commands` may run, and the variables that are known there.
+/// Where each of `commands` may run, and the variables that are known there.
 priv fn place_shell_commands(mut placer: ShellPlacer, commands: [ShellCommand], start: ShellStart) -> Vec<ShellPlaced> needs { std.sys.Fs, std.sys.Env, Interrupts } fails { clikit.Fault } {
     let shapes = shell_shapes(commands)
     let saved: Vec<ShellFrame> = []
@@ -124,8 +124,8 @@ priv fn names_for_command(mut placer: ShellPlacer, frame: ShellFrame, command: S
     (names, exported)
 }
 
-/// `childNames`: the variables of a shell that `from` starts with the assignments `assigned` in front of
-/// it. It `inherits` the exported ones unless something such as `env -i` takes them away.
+/// The variables of a shell that `from` starts with the assignments `assigned` in front of it. It
+/// `inherits` the exported ones unless something such as `env -i` takes them away.
 priv fn shell_child_names(from: ShellPlaced, assigned: [str], inherits: bool) -> (Map<str, str>, Vec<str>) {
     let names: Map<str, str> = Map.new()
     let exported: Set<str> = Set.new()
@@ -171,7 +171,7 @@ priv fn joined_places(mut placer: ShellPlacer, target: ShellPlace, kept: [ShellP
     shell_union(places)
 }
 
-/// `recordNames`: what the command at `at` does to the variables of `frame`.
+/// What the command at `at` does to the variables of `frame`.
 priv fn shell_name_changes(frame: ShellFrame, commands: [ShellCommand], shapes: [ShellShape], at: u64) -> Vec<NameChange> needs { std.sys.Env } {
     let command = commands[at].clone()
     let simple = shell_simple_words(command)
@@ -198,7 +198,7 @@ priv fn shell_name_changes(frame: ShellFrame, commands: [ShellCommand], shapes: 
     out
 }
 
-/// `forgetRebound`: a command with `words` may give each variable that it names another value.
+/// A command with `words` may give each variable that it names another value.
 priv fn forget_rebound(mut out: Vec<NameChange>, words: [str]) {
     if words.len == 0 { return }
     let keeps = shell_among(NAME_KEEPERS, words[0]) && !words[1..].any({ word => is_shell_option(word) })
@@ -222,8 +222,8 @@ priv fn ShellFrame.change_name(mut f: ShellFrame, move change: NameChange) {
     }
 }
 
-/// `assignedValue`: the value that `value` gives a variable, or none when ari does not know it. `last`
-/// says that it stands at the end of its command, where a `$` belongs to a `$(mktemp)` behind it.
+/// The value that `value` gives a variable, or none when ari does not know it. `last` says that it
+/// stands at the end of its command, where a `$` belongs to a `$(mktemp)` behind it.
 priv fn assigned_value(frame: ShellFrame, commands: [ShellCommand], at: u64, value: str, last: bool) -> Option<str> needs { std.sys.Env } {
     let flattened: Option<Vec<str>> = if last { flattened_mktemp(commands, at, value) } else { .None }
     let temporary = if flattened.is_some() { flattened } else { substituted_mktemp(value) }
@@ -260,7 +260,7 @@ priv fn ShellFrame.popped(mut f: ShellFrame, args: [str]) -> ShellPlace {
     f.stack.try_pop() ?? shell_anywhere()
 }
 
-/// `movedTo`: where `cd` or `pushd` leads, whose words are `words`.
+/// Where `cd` or `pushd` leads, whose words are `words`.
 priv fn moved_to(frame: ShellFrame, commands: [ShellCommand], roots: [str], at: u64, words: [str]) -> ShellPlace needs { std.sys.Env } {
     let changes = words[0] == "cd"
     let first: u64 = 1
@@ -284,8 +284,7 @@ priv fn is_stack_entry(word: str) -> bool {
     word.len() > 1 && (word.starts_with("+") || word.starts_with("-")) && shell_digits_end(word, 1) == word.len()
 }
 
-/// `evaluatesMove`: whether `command` is an `eval` whose code changes the directory, also through another
-/// `eval` in it.
+/// Whether `command` is an `eval` whose code changes the directory, also through another `eval` in it.
 priv fn evaluates_move(command: ShellCommand) -> bool needs { Interrupts } fails { clikit.Fault } {
     let waiting: Vec<(ShellCommand, u64)> = [(command.clone(), 0)]
     while waiting.try_pop() is .Some(next) {
@@ -302,12 +301,12 @@ priv fn evaluates_move(command: ShellCommand) -> bool needs { Interrupts } fails
     false
 }
 
-/// `standsAlone`: whether `command` runs in any case, and in the shell itself.
+/// Whether `command` runs in any case, and in the shell itself.
 priv fn shell_stands_alone(command: ShellCommand, shape: ShellShape) -> bool {
     !shape.compound && !shape.detached && !command.separators.any({ separator => shell_among(CONDITIONAL_SEPARATORS, separator) })
 }
 
-/// `joinedByAnd`: whether `command` runs in the shell itself when the one in front of it worked.
+/// Whether `command` runs in the shell itself when the one in front of it worked.
 priv fn is_joined_by_and(command: ShellCommand, shape: ShellShape) -> bool {
     if shape.compound || shape.detached || !shell_among(command.separators, AND_SEPARATOR) { return false }
     !command.separators.any({ separator => shell_among(SKIPPING_SEPARATORS, separator) })

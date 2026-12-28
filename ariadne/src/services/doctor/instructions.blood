@@ -16,8 +16,8 @@ priv const USER_INSTRUCTIONS_DIRECTORY: str = ".claude"
 priv const MAX_IMPORT_DEPTH: u64 = 5
 priv const MAX_INSTRUCTION_BYTES: u64 = 4_194_304
 
-/// `hiddenInstructions`: the files of the project `root` and of the directories above it that Claude Code reads
-/// in place of AGENTS.md. Those of the user do not count.
+/// The files of the project `root` and of the directories above it that Claude Code reads in place of
+/// AGENTS.md. Those of the user do not count.
 priv fn hidden_instructions(root: str) -> Vec<HiddenInstructions> needs { UserPlaces } fails { clikit.Fault } {
     let agents = join_path(root, AGENTS_FILE)
     let own: Vec<str> = []
@@ -36,18 +36,15 @@ priv fn hidden_instructions(root: str) -> Vec<HiddenInstructions> needs { UserPl
     out
 }
 
-/// `hiddenText`.
 priv fn hidden_text(hidden: HiddenInstructions) -> str {
     "${hidden.file} does not import $AGENTS_FILE, so Claude Code skips $AGENTS_FILE and the AGENTS.md block in it"
 }
 
-/// `hiddenFix`.
 priv fn hidden_fix(hidden: HiddenInstructions) -> str {
     "Add the line ${hidden.line} to ${hidden.file}"
 }
 
-/// `escapedText`: `text` with an escape for each character that nobody sees, and for each space but the common
-/// one.
+/// `text` with an escape for each character that nobody sees, and for each space but the common one.
 priv fn escaped_path(text: str) -> str {
     let out = std.text.with_capacity(text.len())
     for c in text.chars() {
@@ -62,7 +59,7 @@ priv fn escaped_path(text: str) -> str {
     out
 }
 
-/// `userInstructionFiles`: the instructions that Claude Code reads in every project.
+/// The instructions that Claude Code reads in every project.
 priv fn user_instruction_files() -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
     let out: Vec<str> = [join_path(home_directory()?, "$USER_INSTRUCTIONS_DIRECTORY/$USER_INSTRUCTIONS")]
     let configured: str = std.sys.Env.var(CLAUDE_HOME_VARIABLE) ?? ""
@@ -86,7 +83,7 @@ priv fn imports_file(container: str, file: str, target: str, mut seen: Vec<str>,
     false
 }
 
-/// `readInside`: the text of `path`, or `.None` when it lies outside `container`, is no file or is too large.
+/// The text of `path`, or `.None` when it lies outside `container`, is no file or is too large.
 priv fn text_inside(container: str, path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let real = real_path(path)?
     if inside(real_path(container)?, real).is_none() { return .None }
@@ -95,7 +92,7 @@ priv fn text_inside(container: str, path: str) -> Option<str> needs { std.sys.Fs
     .Some(read_file(real)?)
 }
 
-/// `realPath`: `path` without links, or as it is when nothing stands there.
+/// `path` without links, or as it is when nothing stands there.
 priv fn real_path_or_same(path: str) -> str needs { std.sys.Fs } {
     let real = try real_path(path)
     if real is .Ok(found) { found.clone() } else { path.clone() }

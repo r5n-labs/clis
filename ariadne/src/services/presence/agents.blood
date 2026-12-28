@@ -24,35 +24,32 @@ priv enum HomeMatch {
     Other(str),
 }
 
-/// `agentPermissionPath`.
 priv fn agent_permission_path() -> str needs { UserPlaces } fails { clikit.Fault } {
     home_file_path(PERMISSION_FILE)?
 }
 
-/// `readAgentPermission`.
 priv fn read_agent_permission() -> HomeFileRead<AgentPermission> needs { UserPlaces } fails { clikit.Fault } {
     read_home_file(agent_permission_path()?, "permission for agents", { value => try parse_agent_permission(value) })
 }
 
-/// `agentsMayStart`: whether agents may start the approval dialog. A damaged permission permits nothing.
+/// Whether agents may start the approval dialog. A damaged permission permits nothing.
 priv fn agents_may_start() -> bool needs { UserPlaces } fails { clikit.Fault } {
     read_agent_permission()? is .Valid(_)
 }
 
-/// `agentsMayOpenDialog`: the same for the agent that runs this ari. One of `ari run` never may.
+/// The same for the agent that runs this ari. One of `ari run` never may.
 priv fn agents_may_open_dialog() -> bool needs { UserPlaces } fails { clikit.Fault } {
     !inside_run() && agents_may_start()?
 }
 
-/// `accountHomeMatch`.
 priv fn account_home_match() -> HomeMatch needs { UserPlaces, Presence } fails { clikit.Fault } {
     let .Some(account) = Presence.account_home()? else { return .Unknown }
     let home = home_directory()?
     if account == home || (real_path(account) ?? account) == (real_path(home) ?? home) { .Same } else { .Other(account) }
 }
 
-/// `hiddenPermission`: the permission in the home of the account when `HOME` leads to another one, so that
-/// changing the variable does not get around it. One that cannot be looked at counts as present.
+/// The permission in the home of the account when `HOME` leads to another one, so that changing the
+/// variable does not get around it. One that cannot be looked at counts as present.
 priv fn hidden_permission() -> Option<str> needs { UserPlaces, Presence } fails { clikit.Fault } {
     let .Other(account) = account_home_match()? else { return .None }
     let path = join_path(join_path(account, USER_STATE), PERMISSION_FILE)
@@ -60,7 +57,7 @@ priv fn hidden_permission() -> Option<str> needs { UserPlaces, Presence } fails 
     if looked is .Err(e) && e.kind is .NotFound { .None } else { .Some(path) }
 }
 
-/// `writeAgentPermission`: records now that agents may start the dialog.
+/// Records now that agents may start the dialog.
 priv fn write_agent_permission(method: PresenceMethod, public_key: Option<str>) -> AgentPermission needs { TrustStore } fails { clikit.Fault } {
     let permission = AgentPermission { method, public_key: public_key.clone(), set_at: iso_now() }
     let path = agent_permission_path()?
@@ -75,14 +72,13 @@ priv fn write_agent_permission(method: PresenceMethod, public_key: Option<str>) 
     permission
 }
 
-/// `removeAgentPermission`: whether there was one, also a damaged one.
+/// Whether there was one, also a damaged one.
 priv fn remove_agent_permission() -> bool needs { UserPlaces } fails { clikit.Fault } {
     let present = !(read_agent_permission()? is .Absent)
     remove_file(agent_permission_path()?)?
     present
 }
 
-/// `parseAgentPermission`.
 priv fn parse_agent_permission(value: std.json.Value) -> AgentPermission fails { ValidationError } {
     let raw = read_object(.Some(value), "permission", PERMISSION_KEYS)?
     require_home_version(field(raw, "v"), "permission.v", PERMISSION_VERSION)?

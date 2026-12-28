@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `taskList`: every task, the one that something happened to last in front, until the person goes back.
+/// Every task, the one that something happened to last in front, until the person goes back.
 priv fn browse_tasks(mut s: BrowseSession) needs { Browsing } fails { clikit.Fault } {
     while true {
         let .Some(listing) = guarded(try task_notes_listing(s.root))? else { return }
@@ -14,7 +14,7 @@ priv fn browse_tasks(mut s: BrowseSession) needs { Browsing } fails { clikit.Fau
     }
 }
 
-/// `taskView`: what the task `id` left behind, with its entries and snapshots.
+/// What the task `id` left behind, with its entries and snapshots.
 priv fn browse_task(mut s: BrowseSession, id: str) needs { Browsing } fails { clikit.Fault } {
     while true {
         let .Some((own, entries)) = guarded(try viewed_task(s, id))? else { return }
@@ -42,7 +42,7 @@ priv fn viewed_task(s: BrowseSession, id: str) -> (TaskNotes, u64) needs { Progr
     (own, entries.len())
 }
 
-/// `snapshotList`: the snapshots of `task`, or of every task, the newest first.
+/// The snapshots of `task`, or of every task, the newest first.
 priv fn browse_snapshots(s: BrowseSession, task: Option<str>) needs { Browsing } fails { clikit.Fault } {
     let message = if task is .Some(id) { "Snapshots of $id in this worktree" } else { "Snapshots in this worktree" }
     while true {

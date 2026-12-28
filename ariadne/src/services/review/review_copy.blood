@@ -11,8 +11,7 @@ priv struct ReviewedTree {
     id: str
 }
 
-/// `snapshotCommit`: a commit of `reviewed` on top of its base that no ref names. The same tree gives the
-/// same commit.
+/// A commit of `reviewed` on top of its base that no ref names. The same tree gives the same commit.
 priv fn review_snapshot(root: str, reviewed: ReviewedTree) -> str needs { Programs } fails { clikit.Fault } {
     let vars: Vec<(str, Option<str>)> = []
     for own in SNAPSHOT_IDENTITY { vars.push((own.0.clone(), .Some(own.1.clone()))) }

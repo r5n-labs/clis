@@ -77,14 +77,14 @@ priv fn field(v: std.json.Value, key: str) -> Option<view std.json.Value> from {
     v.get_view(key)
 }
 
-/// `requireRecord`: refuses everything but an object.
+/// Refuses everything but an object.
 priv fn require_object(v: Option<view std.json.Value>, path: str) -> view std.json.Value from { v } fails { ValidationError } {
     let .Some(value) = v else { fail invalid("$path must be an object") }
     if !value.is_object() { fail invalid("$path must be an object") }
     value
 }
 
-/// `readObject`: an object whose keys are all among `keys`.
+/// An object whose keys are all among `keys`.
 priv fn read_object(v: Option<view std.json.Value>, path: str, keys: [str]) -> view std.json.Value from { v } fails { ValidationError } {
     let value = require_object(v, path)?
     for name in object_keys(value) {
@@ -102,8 +102,8 @@ priv fn object_keys(v: std.json.Value) -> Vec<str> {
     out
 }
 
-/// `readMap`: the members of an object whose keys are not known, with `read` called for each value,
-/// its path and its key.
+/// The members of an object whose keys are not known, with `read` called for each value, its path
+/// and its key.
 priv fn read_map<T>(v: Option<view std.json.Value>, path: str, read: (Option<view std.json.Value>, str, str) -> T fails E) -> Vec<(str, T)> fails { ValidationError, E } {
     let value = require_object(v, path)?
     let out: Vec<(str, T)> = []
@@ -124,7 +124,7 @@ priv fn map_of<T>(move entries: Vec<(str, T)>) -> Map<str, T> {
     out
 }
 
-/// `readList`: the items of an array, with `read` called for each and its path.
+/// The items of an array, with `read` called for each and its path.
 priv fn read_list<T>(v: Option<view std.json.Value>, path: str, read: (Option<view std.json.Value>, str) -> T fails E) -> Vec<T> fails { ValidationError, E } {
     let .Some(value) = v else { fail invalid("$path must be a list") }
     let .List { items } = value else { fail invalid("$path must be a list") }
@@ -133,12 +133,12 @@ priv fn read_list<T>(v: Option<view std.json.Value>, path: str, read: (Option<vi
     out
 }
 
-/// `readOptional`: `fallback` for a member that is absent. In JSON `null` is a value.
+/// `fallback` for a member that is absent. In JSON `null` is a value.
 priv fn read_optional<T>(v: Option<view std.json.Value>, move fallback: T, read: Option<view std.json.Value> -> T fails E) -> T fails E {
     if v.is_none() { fallback } else { read(v)? }
 }
 
-/// `readOptionalYaml`: `fallback` for a member that is absent or `null`.
+/// `fallback` for a member that is absent or `null`.
 priv fn read_optional_yaml<T>(v: Option<view std.json.Value>, move fallback: T, read: Option<view std.json.Value> -> T fails E) -> T fails E {
     if is_missing(v) { fallback } else { read(v)? }
 }
@@ -226,7 +226,7 @@ priv fn read_ratio(v: Option<view std.json.Value>, path: str) -> f64 fails { Val
     if x > 0.0 && x <= 1.0 { x } else { fail invalid("$path must be a number greater than 0 and at most 1") }
 }
 
-/// `readEnum`: one of `names`, each with the value that it stands for.
+/// One of `names`, each with the value that it stands for.
 priv fn read_enum<T: std.Copy>(names: [(str, T)], v: Option<view std.json.Value>, path: str) -> T fails { ValidationError } {
     if v is .Some(value) {
         if value is .Str(text) {

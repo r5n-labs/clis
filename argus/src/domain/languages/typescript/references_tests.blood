@@ -85,8 +85,7 @@ test "ts-references: every selection, usage and declaration of the sample projec
     }
 }
 
-/// `count` functions that call two others each and a name that leads nowhere, `interconnected` in
-/// typescript-scaling.test.ts.
+/// `count` functions that call two others each and a name that leads nowhere.
 priv fn ts_interconnected(count: u64) -> str {
     let out = ""
     for i in 0..count { out.push("/** Helper $i. */\nexport function h$i(value: number): number {\n  const scaled = value * 2; // scaled\n  return h${(i + 1) % count}(scaled) + h${(i + 7) % count}(value) + missing$i();\n}\n") }

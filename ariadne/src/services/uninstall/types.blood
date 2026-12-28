@@ -61,7 +61,6 @@ priv struct KeptThing {
     how: str
 }
 
-/// `keptByUninstall`.
 priv fn kept_by_uninstall(scope: InstallScope) -> Vec<KeptThing> {
     if scope == .User {
         return [KeptThing { what: "~/.ari: the trust records, the permission of 'ari install --presence' and the receipts of anything still installed", how: "Delete the directory yourself: rm -r ~/.ari" }]

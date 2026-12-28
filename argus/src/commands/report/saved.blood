@@ -1,6 +1,6 @@
 namespace argus
 
-/// A saved review as a command reads it, `openSnapshot` in commands/report/shared.ts.
+/// A saved review as a command reads it.
 priv struct SavedReview {
     loaded: LoadedConfig
     snapshots: ReviewSnapshots

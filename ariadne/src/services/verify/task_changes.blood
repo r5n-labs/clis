@@ -38,7 +38,6 @@ priv enum WindowResult {
     Unknown(str),
 }
 
-/// `taskChanges`.
 priv fn changes_of_task(input: ChangesInput) -> TaskChanges needs { Reading, std.sys.Random } fails { clikit.Fault } {
     match task_window(input)? {
         .Known(window) => TaskChanges { files: window_files(input.root, window)? },
@@ -46,7 +45,6 @@ priv fn changes_of_task(input: ChangesInput) -> TaskChanges needs { Reading, std
     }
 }
 
-/// `taskWindow`.
 priv fn task_window(input: ChangesInput) -> WindowResult needs { Reading } fails { clikit.Fault } {
     let root = input.root
     let .Some(base) = input.base else { return .Unknown("the record has no base commit") }
@@ -72,7 +70,7 @@ priv fn window_files(root: str, window: TaskWindow) -> Vec<str> needs { Programs
     files.filter({ path => own.contains(path) })
 }
 
-/// `unfinishedWindow`: the work of a task that no commit finished yet.
+/// The work of a task that no commit finished yet.
 priv fn unfinished_window(input: ChangesInput, base: str, present: bool) -> WindowResult needs { Reading } fails { clikit.Fault } {
     let root = input.root
     let reachable = present && is_known_ancestor(root, base, input.head)?
@@ -83,7 +81,7 @@ priv fn unfinished_window(input: ChangesInput, base: str, present: bool) -> Wind
     .Known(TaskWindow { from, to: input.head.clone(), working_tree: input.working_tree })
 }
 
-/// `integratedBase`: the newest commit of the target that `tip` has, when that grew from `base`.
+/// The newest commit of the target that `tip` has, when that grew from `base`.
 priv fn integrated_base(root: str, base: str, target: Option<str>, tip: str) -> str needs { Reading } fails { clikit.Fault } {
     let .Some(own) = target else { return base.clone() }
     let .Some(branch) = known_common_ancestor(root, own, tip)? else { return base.clone() }
@@ -105,7 +103,7 @@ priv fn nearest_finish(root: str, branch: str, finishes: [str], tip: str) -> str
     best
 }
 
-/// `mergedWindow`: the work of a task whose finish the target already has.
+/// The work of a task whose finish the target already has.
 priv fn merged_window(input: ChangesInput, commits: TaskCommits, base: str, reachable: bool) -> WindowResult needs { Reading } fails { clikit.Fault } {
     if !reachable && is_shallow(input.root)? { return missing_base(base) }
     let before = known_parent_of(input.root, commits.started)?

@@ -1,7 +1,7 @@
 namespace argus
 
-/// The saved verdict on the review `review_id` in `directory`, `VerificationStore.find`: none when
-/// there is none, or when a file that it rests on has changed since.
+/// The saved verdict on the review `review_id` in `directory`: none when there is none, or when a
+/// file that it rests on has changed since.
 priv fn find_verification(project: ProjectRoot, directory: str, review_id: str) -> Option<Verification> needs { std.sys.Fs } fails { clikit.Fault } {
     if !is_fingerprint(review_id) { fail fault("Expected a SHA-256 fingerprint", "") }
     let path = std.path.join(directory, "$review_id.json")

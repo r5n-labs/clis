@@ -11,7 +11,7 @@ priv struct UserStateParts {
 
 priv const USER_STATE_FILES: [str; 4] = [UPDATE_CACHE_FILE, UPDATE_LOCK_FILE, NOTICES_FILE, SEEN_FILE]
 
-/// `userStateParts`: what is there now.
+/// What is there now.
 priv fn user_state_parts() -> UserStateParts needs { UserPlaces, std.sys.Stdio } fails { clikit.Fault } {
     let base = user_state()?
     let files: Vec<str> = []
@@ -26,15 +26,15 @@ priv fn user_state_parts() -> UserStateParts needs { UserPlaces, std.sys.Stdio }
     UserStateParts { files, notify_key }
 }
 
-/// `userStateDetail`: the same as a row says it, or `.None` when there is nothing.
+/// The same as a row says it, or `.None` when there is nothing.
 priv fn user_state_detail(state: UserStateParts) -> Option<str> {
     let parts = state.files.map({ file => "~/$USER_STATE/$file" })
     if state.notify_key { parts.push("the $NOTIFY_KEY key of ~/$USER_STATE/$CLI_STATE_FILE") }
     if parts.is_empty() { .None } else { .Some("with the user state: ${std.text.join(parts, ", ")}") }
 }
 
-/// `clearUserState`: removes `state`. The other members of the state of the command line stay, and the file goes
-/// when it holds none.
+/// Removes `state`. The other members of the state of the command line stay, and the file goes when it holds
+/// none.
 priv fn clear_user_state(state: UserStateParts) needs { UserPlaces, FileMode, std.sys.Random } fails { clikit.Fault } {
     let base = user_state()?
     for file in state.files { remove_file(join_path(base, file))? }

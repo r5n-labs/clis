@@ -1,8 +1,8 @@
 namespace argus
 
 /// Runs the `pending` requests that `quota` allows, then the follow-up requests that their answers
-/// lead to, and gives the requests that are left, `run` in services/ReviewSession.ts. `refresh` gives
-/// the plan the answers of the cache and the follow-up questions after each of the two phases.
+/// lead to, and gives the requests that are left. `refresh` gives the plan the answers of the cache
+/// and the follow-up questions after each of the two phases.
 priv fn run_session(runner: ReviewRunner, mut calls: ModelCalls, mut plan: ReviewPlan, config: Config, quota: BatchQuota, pending: [RequestBatch], tell: RunUpdate -> (), refresh: (mut ReviewPlan) -> Result<(), clikit.Fault>) -> Vec<RequestBatch> needs { ModelWire, EndSignals, std.sys.Fs, FileMode, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
     let initial = select_batches(plan, pending, quota)
     if initial.is_empty() { return pending.to_vec() }

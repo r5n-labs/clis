@@ -9,8 +9,8 @@ priv struct ScaffoldedDesign {
 
 priv const DESIGN_EXISTS_TAG: str = "DesignExists"
 
-/// `scaffoldDesigns`: writes a template for each design that the stages of `pack` ask for with sections.
-/// A file that is there stays as it is. Nothing here waits, so it asks for an interruption before each file.
+/// Writes a template for each design that the stages of `pack` ask for with sections. A file that is there
+/// stays as it is. Nothing here waits, so it asks for an interruption before each file.
 priv fn scaffold_designs(root: str, pack: Pack, id: str, title: str) -> Vec<ScaffoldedDesign> needs { std.sys.Fs, std.sys.Random, Interrupts } fails { clikit.Fault } {
     let out: Vec<ScaffoldedDesign> = []
     for stage in pack.stages {

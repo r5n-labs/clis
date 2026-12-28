@@ -3,7 +3,7 @@ namespace ariadne
 priv const CHECK_NAME_WIDTH: u64 = 26
 priv const CHECK_STATUS_WIDTH: u64 = 6
 
-/// `renderChecks`: a line for each of `checks`, and one more for what a person can do about it.
+/// A line for each of `checks`, and one more for what a person can do about it.
 priv fn render_checks(checks: [DoctorCheck], colours: bool) -> Vec<str> {
     let lines: Vec<str> = []
     for check in checks {
@@ -15,7 +15,7 @@ priv fn render_checks(checks: [DoctorCheck], colours: bool) -> Vec<str> {
     lines
 }
 
-/// `renderDoctor`: the answer of `ari doctor`, with `skipped` for the checks it left out.
+/// The answer of `ari doctor`, with `skipped` for the checks it left out.
 priv fn render_doctor(checks: [DoctorCheck], skipped: [DoctorSkip], colours: bool) -> str {
     let counts = doctor_counts(checks)
     let lines = render_checks(checks, colours)

@@ -17,7 +17,7 @@ priv linear struct StartedWorker {
     files: WorkerFiles
 }
 
-/// `selfArgv`: the words that start this ari with `args`.
+/// The words that start this ari with `args`.
 priv fn self_argv(args: [str]) -> Vec<str> needs { std.sys.Process } fails { clikit.Fault } {
     let out: Vec<str> = [std.sys.Process.self_path() catch { e => fail plain_fault("Cannot tell where this ari is: ${system_words(e.kind)}") }]
     for word in args { out.push(word.clone()) }
@@ -38,7 +38,7 @@ priv fn worker_words(id: str, options: WorkerOptions) -> Vec<str> {
     out
 }
 
-/// `workerEnvironment`: the variables of ari without those that say where it works and for which run.
+/// The variables of ari without those that say where it works and for which run.
 priv fn worker_environment() -> Vec<(str, str)> needs { std.sys.Env } {
     own_environment().filter({ v => !is_withheld(v.0) })
 }
@@ -50,7 +50,7 @@ priv struct WorkerTask {
     worktree: str
 }
 
-/// `startWorker`: starts an ari for `task`.
+/// Starts an ari for `task`.
 priv fn start_worker(paths: RunPaths, task: WorkerTask, options: WorkerOptions) -> StartedWorker needs { Programs, FileMode } fails { clikit.Fault } {
     start_worker_as(paths, task, self_argv(worker_words(task.id, options))?)?
 }
@@ -92,8 +92,8 @@ priv fn make_private_file(path: str, how: std.sys.OpenHow) needs { std.sys.Fs, F
     if changed is .Err(e) { fail file_fault("fchmod", path, e) }
 }
 
-/// `stopWorkers`: tells `workers` to end, gives them fifteen seconds for it and kills those that still
-/// run. It hears no signal, since a signal is what it runs for.
+/// Tells `workers` to end, gives them fifteen seconds for it and kills those that still run. It hears
+/// no signal, since a signal is what it runs for.
 priv fn stop_workers(move workers: Vec<StartedWorker>) needs { Programs } {
     provide { Interrupts.Unheard } {
         for worker in mut workers { signal_worker(mut worker, std.os.SIGTERM) }
@@ -121,7 +121,7 @@ priv fn signal_worker(mut worker: StartedWorker, sig: i32) needs { Groups } {
     if worker_runs(mut worker) { Groups.signal(worker.pid.to_i32(), sig) ?? () }
 }
 
-/// `readWorkerResult`: what the worker wrote into the file `path`.
+/// What the worker wrote into the file `path`.
 priv fn read_worker_result(path: str) -> WorkerResult needs { std.sys.Fs } {
     let read = try read_file(path)
     if read is .Ok(text) { parse_worker_result(text) } else { .Nothing }

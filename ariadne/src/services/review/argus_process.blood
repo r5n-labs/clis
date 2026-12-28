@@ -11,8 +11,8 @@ priv struct ArgusContext {
     argus: ReviewArgus
 }
 
-/// `startArgus`: runs argus with `argv` for `step` once a person trusts the repository. An argus that does
-/// not start is no failure of ari: the answer says why.
+/// Runs argus with `argv` for `step` once a person trusts the repository. An argus that does not start is
+/// no failure of ari: the answer says why.
 priv fn start_argus(context: ArgusContext, step: ArgusStep, argv: Vec<str>, seconds: f64) -> Result<AgentRan, ArgusUnusable> needs { TrustPrompt } fails { clikit.Fault } {
     let process = TrustedProcess {
         argv: argv.clone(),

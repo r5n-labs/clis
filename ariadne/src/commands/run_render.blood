@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `renderRun`: how the agents went with one task.
+/// How the agents went with one task.
 priv fn render_run(report: RunReport) -> str {
     let lines: Vec<str> = []
     for i in 0..report.turns.len() {
@@ -14,8 +14,7 @@ priv fn render_run(report: RunReport) -> str {
     std.text.join(lines, "\n")
 }
 
-/// `renderQueue`: the report of a run over all tasks. `ahead` tells whether its branch holds work that the checkout
-/// does not have.
+/// The report of a run over all tasks. `ahead` tells whether its branch holds work that the checkout does not have.
 priv fn render_queue(report: QueueReport, ahead: bool) -> str {
     let branch = report.branch.clone()
     let tip: str = if report.tip is .Some(commit) { " at $commit" } else { "" }
@@ -43,7 +42,6 @@ priv fn render_queue(report: QueueReport, ahead: bool) -> str {
     std.text.join(lines, "\n")
 }
 
-/// `taskLines`.
 priv fn report_task_lines(task: ReportTask) -> Vec<str> {
     let stage: str = if task.stage is .Some(name) { " at $name" } else { "" }
     let lines: Vec<str> = ["${task.id}: ${name_of(QUEUE_OUTCOMES, task.outcome)}$stage${after_colon(task.reason)}"]
@@ -58,7 +56,6 @@ priv fn after_colon(reason: Option<str>) -> str {
     if reason is .Some(text) { ": $text" } else { "" }
 }
 
-/// `failingText`.
 priv fn failing_text(kinds: [GateKind]) -> str {
     if kinds.is_empty() { "" } else { " (${std.text.join(gate_names(kinds), ", ")})" }
 }

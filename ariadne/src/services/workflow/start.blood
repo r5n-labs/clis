@@ -8,8 +8,8 @@ priv struct StartedTask {
     next: StageInstruction
 }
 
-/// `startTask`: this worktree takes the task `id`. A task that is ready begins at the present commit; one
-/// that is active or blocked already goes on.
+/// This worktree takes the task `id`. A task that is ready begins at the present commit; one that is
+/// active or blocked already goes on.
 priv fn start_task(root: str, id: str) -> StartedTask needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let stored = read_task(root, id, workspace.config)?
@@ -60,7 +60,7 @@ priv fn start_draft_task(root: str, id: str) -> StartedTask needs { Workflow } f
     fail out
 }
 
-/// `adoptTask`: the worktree goes on with a task that was started before.
+/// The worktree goes on with a task that was started before.
 priv fn adopt_task(workspace: Workspace, task: Task, at: str) -> StartedTask needs { Workflow } fails { clikit.Fault } {
     let id = task.contract.id
     let held = read_active(workspace.state)? is .Some(pointer) && pointer.task == id
@@ -77,8 +77,8 @@ priv fn claimed(workspace: Workspace, id: str, claim: () -> StartedTask fails E)
     }?
 }
 
-/// `recordUnderPointer`: names the task in `pointer` as the active one, then runs `write`. The earlier
-/// pointer is back when that fails, also after a signal.
+/// Names the task in `pointer` as the active one, then runs `write`. The earlier pointer is back when
+/// that fails, also after a signal.
 priv fn record_under_pointer(state: str, pointer: ActivePointer, write: () -> Result<TaskRecord, clikit.Fault>) -> TaskRecord needs { Workflow } fails { clikit.Fault } {
     let previous = read_active(state)?
     write_active(state, pointer)?
@@ -101,13 +101,12 @@ priv fn restore_pointer(state: str, previous: Option<ActivePointer>, id: str, fa
     }
 }
 
-/// `requireClaimable`.
 priv fn require_claimable(workspace: Workspace, id: str) needs { Programs } fails { clikit.Fault } {
     require_free_worktree(workspace, id)?
     require_unclaimed(workspace, id)?
 }
 
-/// `requireFreeWorktree`: this worktree holds no other task that is active or blocked.
+/// This worktree holds no other task that is active or blocked.
 priv fn require_free_worktree(workspace: Workspace, id: str) needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(pointer) = read_active(workspace.state)? else { return }
     if pointer.task == id || !task_ids(workspace.root)?.contains(pointer.task) { return }
@@ -117,8 +116,7 @@ priv fn require_free_worktree(workspace: Workspace, id: str) needs { std.sys.Fs 
     fail exit_fault("Task \"${pointer.task}\" is already ${name_of(TASK_STATUSES, status)} in this worktree; one task runs per worktree", occupying_hint(pointer.task, status))
 }
 
-/// `requireUnclaimed`: no other worktree holds the task, and no run finished it on a branch that is not
-/// merged here.
+/// No other worktree holds the task, and no run finished it on a branch that is not merged here.
 priv fn require_unclaimed(workspace: Workspace, id: str) needs { Programs } fails { clikit.Fault } {
     if claims_elsewhere(workspace.root)?.get_cloned(id) is .Some(holder) {
         fail clikit.fault(TASK_HELD_ELSEWHERE, "Task \"$id\" is already held by the worktree at $holder", "Continue it there, or run 'ari next' here for other work")
@@ -128,7 +126,6 @@ priv fn require_unclaimed(workspace: Workspace, id: str) needs { Programs } fail
     fail clikit.fault(TASK_DONE_ON_BRANCH, "Task \"$id\" is done on $branch, which is not merged here", "Merge $branch into this branch first; 'ari run --report' shows the run")
 }
 
-/// `requireDependenciesDone`.
 priv fn require_dependencies_done(workspace: Workspace, contract: Contract) needs { std.sys.Fs } fails { clikit.Fault } {
     let ids = task_ids(workspace.root)?
     let pending: Vec<str> = []
@@ -141,7 +138,7 @@ priv fn require_dependencies_done(workspace: Workspace, contract: Contract) need
     fail exit_fault("Task \"${contract.id}\" depends on unfinished tasks: ${std.text.join(pending, ", ")}$cycles", "Finish those tasks first; 'ari next' shows the order")
 }
 
-/// `requireCleanTree`: nothing is changed that the scope gate would later count as work on the task.
+/// Nothing is changed that the scope gate would later count as work on the task.
 priv fn require_clean_tree(root: str, id: str, artifacts: [str]) needs { Programs, std.sys.Random } fails { clikit.Fault } {
     let changed = changed_files_since(root, "HEAD")?
     let dirty = outside_ari(changed)

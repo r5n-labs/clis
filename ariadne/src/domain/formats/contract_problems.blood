@@ -3,7 +3,7 @@ namespace ariadne
 /// The pack whose tasks need no criteria.
 priv const CRITERIA_EXEMPT_PACK: str = "spike"
 
-/// `contractProblems`: all that keeps the contract `c` from being ready.
+/// All that keeps the contract `c` from being ready.
 priv fn contract_problems(c: Contract, packs: [Pack]) -> Vec<str> {
     let criteria = all_criteria_problems(c)
     let out: Vec<str> = []
@@ -19,7 +19,7 @@ priv fn contract_problems(c: Contract, packs: [Pack]) -> Vec<str> {
     out
 }
 
-/// `amendableProblems`: the same for the parts that a done task may still change.
+/// The same for the parts that a done task may still change.
 priv fn amendable_problems(c: Contract, packs: [Pack]) -> Vec<str> {
     let criteria = all_criteria_problems(c)
     let out = pack_problems(c, packs, !criteria.is_empty())
@@ -28,7 +28,7 @@ priv fn amendable_problems(c: Contract, packs: [Pack]) -> Vec<str> {
     out
 }
 
-/// `criteriaProblems`: criteria without a check, and checks that the contract does not have.
+/// Criteria without a check, and checks that the contract does not have.
 priv fn criteria_problems(c: Contract) -> Vec<str> {
     let out: Vec<str> = []
     for one in c.criteria {

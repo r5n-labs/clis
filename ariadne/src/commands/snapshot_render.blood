@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `renderSave`: what a snapshot keeps, or that nothing has changed since the last one.
+/// What a snapshot keeps, or that nothing has changed since the last one.
 priv fn render_saved_snapshot(result: SavedSnapshot) -> str {
     let record = result.plan.record
     let lines: Vec<str> = []
@@ -15,7 +15,7 @@ priv fn render_saved_snapshot(result: SavedSnapshot) -> str {
     escape_hidden(std.text.join(lines, "\n"))
 }
 
-/// `renderListing`: a line for each snapshot and restore, then for each that cannot be read.
+/// A line for each snapshot and restore, then for each that cannot be read.
 priv fn render_snapshots(listing: SnapshotListing) -> str {
     let lines: Vec<str> = []
     for entry in listing.entries { lines.push(snapshot_line(entry)) }
@@ -35,7 +35,7 @@ priv fn snapshot_line(entry: SnapshotEntry) -> str {
     }
 }
 
-/// `renderView`: everything that an entry of the history holds, but the bytes of its files.
+/// Everything that an entry of the history holds, but the bytes of its files.
 priv fn render_snapshot(view: SnapshotView) -> str {
     let entry = view.entry
     let problems: Vec<str> = if view.problems.is_empty() { [] } else { ["Integrity: ${std.text.join(view.problems, "; ")}"] }
@@ -68,7 +68,7 @@ priv fn render_snapshot(view: SnapshotView) -> str {
     escape_hidden(std.text.join(lines, "\n"))
 }
 
-/// `renderRestore`: which files a restore wrote, or would write, and the context of the plan.
+/// Which files a restore wrote, or would write, and the context of the plan.
 priv fn render_restore(report: RestoreReport) -> str {
     let files = counted(report.written.len(), "file")
     let lines: Vec<str> = [if report.dry_run { "Dry run: restoring snapshot ${report.snapshot} would write $files" } else { "Restored snapshot ${report.snapshot} of task \"${report.task}\": $files written" }]

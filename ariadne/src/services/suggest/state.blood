@@ -13,7 +13,7 @@ priv struct SuggestPacks {
 /// The task that this working tree points to: it holds one, it holds none, or its files are too large.
 priv enum SuggestHeld { Held { task: StoredTask }, Free, Large }
 
-/// `textWithin`: the text of the file `path`, or `.None` when nothing stands there. A large one fails.
+/// The text of the file `path`, or `.None` when nothing stands there. A large one fails.
 priv fn suggest_text(path: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     if !exists_at(path) { return .None }
     if !is_small_file(path)? { fail over_cap() }
@@ -38,14 +38,12 @@ priv fn broken_file(file: str, f: clikit.Fault) -> clikit.Fault {
     if is_exit(f) { clikit.fault(SUGGEST_BROKEN, "$file cannot be read: ${f.message}", "") } else { f.clone() }
 }
 
-/// `readConfigWithin`.
 priv fn suggest_config(root: str) -> AriConfig needs { std.sys.Fs } fails { clikit.Fault } {
     let path = join_path(root, CONFIG_PATH)
     if exists_at(path) && !is_small_file(path)? { fail over_cap() }
     read_ari_config(root) catch { f => fail broken_file(CONFIG_PATH, f) }
 }
 
-/// `readPacksWithin`.
 priv fn suggest_packs(root: str) -> SuggestPacks needs { std.sys.Fs } fails { clikit.Fault } {
     let names = project_pack_names(root)?
     if names.len() > SUGGEST_MAX_TASKS { fail over_cap() }
@@ -67,7 +65,7 @@ priv fn size_within(paths: [str], before: u64) -> Option<u64> needs { std.sys.Fs
     if is_large || total > SUGGEST_MAX_BYTES { .None } else { .Some(total) }
 }
 
-/// `stateRow`: the next action, as far as the files of this working tree tell it.
+/// The next action, as far as the files of this working tree tell it.
 priv fn state_row(root: str, state: str, config: AriConfig, project: SuggestPacks) -> Option<HelpSuggestion> needs { std.sys.Fs } fails { clikit.Fault } {
     let packs = available_packs(project.packs)
     match suggest_held(root, state, config)? {
@@ -88,7 +86,6 @@ priv fn state_row(root: str, state: str, config: AriConfig, project: SuggestPack
     }
 }
 
-/// `pointedTask`.
 priv fn suggest_held(root: str, state: str, config: AriConfig) -> SuggestHeld needs { std.sys.Fs } fails { clikit.Fault } {
     let pointer = join_path(state, ACTIVE_FILE)
     if !exists_at(pointer) { return .Free }
@@ -101,7 +98,7 @@ priv fn suggest_held(root: str, state: str, config: AriConfig) -> SuggestHeld ne
     if holds_worktree(stored.task.record) { .Held { task: stored } } else { .Free }
 }
 
-/// `taskFilesWithin`: the ids of the contracts, or `.None` when there are too many or their files are too large.
+/// The ids of the contracts, or `.None` when there are too many or their files are too large.
 priv fn task_ids_within(root: str, pack_bytes: u64) -> Option<Vec<str>> needs { std.sys.Fs } fails { clikit.Fault } {
     let directory = join_path(root, "$ARI_DIRECTORY/$TASKS_DIRECTORY")
     let names = if exists_at(directory) { names_in(directory)? } else { [] }
@@ -114,7 +111,7 @@ priv fn task_ids_within(root: str, pack_bytes: u64) -> Option<Vec<str>> needs { 
     .Some(ids)
 }
 
-/// `actionRow`: `action` as a command with its reason.
+/// `action` as a command with its reason.
 priv fn action_row(action: NextAction, tasks: [Task], invalid: [InvalidTask]) -> Option<HelpSuggestion> fails { clikit.Fault } {
     let id: str = action.task ?? ""
     let stage: str = action.stage ?? ""

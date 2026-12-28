@@ -8,7 +8,7 @@ priv const FURTHER_ITEM_LINE: str = "\n          "
 priv const STAYS_DONE: str = "The task stays done, and 'ari verify --base <ref>' re-runs its accepted checks and invariants"
 priv const RUN_ANSWER: str = "Not a decision: the answer to the run's own question is a task note"
 
-/// `renderInbox`: the decisions `items`, and the command that records all of them that are complete.
+/// The decisions `items`, and the command that records all of them that are complete.
 priv fn render_inbox(items: [InboxItem], command: Option<str>) -> str {
     if items.is_empty() { return "$NOTHING_WAITS." }
     let lines: Vec<str> = ["${inbox_heading(items)}:"]
@@ -19,7 +19,7 @@ priv fn render_inbox(items: [InboxItem], command: Option<str>) -> str {
     std.text.join(lines, "\n")
 }
 
-/// `renderRefused`: the decisions `items`, none of which can be recorded.
+/// The decisions `items`, none of which can be recorded.
 priv fn render_refused_items(items: [InboxItem]) -> str {
     let lines: Vec<str> = ["${refused_count(items.len)}:"]
     lines.append_move(all_item_lines(items))
@@ -48,7 +48,7 @@ priv fn inbox_item_json(item: InboxItem) -> std.json.Value {
     ])
 }
 
-/// `decisionReport`: the document about decisions that were recorded together.
+/// The document about decisions that were recorded together.
 priv fn decision_report_json(decided: [Decided]) -> std.json.Value {
     let out: Vec<std.json.Value> = []
     for own in decided { out.push(reported_decision_json(own)) }
@@ -81,14 +81,13 @@ priv fn reported_decision_json(own: Decided) -> std.json.Value {
     ])
 }
 
-/// `renderDecided`.
 priv fn render_decided(decided: [Decided], colours: bool) -> str {
     let out: Vec<str> = []
     for own in decided { out.push(decided_text(own, colours)) }
     std.text.join(out, "\n")
 }
 
-/// `doneText`: what was recorded, with `subject` and what became of it below.
+/// What was recorded, with `subject` and what became of it below.
 priv fn done_text(recorded: Recorded, subject: [str], colours: bool) -> str {
     let details = subject.to_vec()
     match recorded {
@@ -161,7 +160,7 @@ priv fn waiting_item_lines(item: InboxItem) -> Vec<str> {
     out
 }
 
-/// `actionLines`: what a person does with `item`.
+/// What a person does with `item`.
 priv fn item_action(item: InboxItem) -> Option<str> {
     if item.reason is .Some(reason) { return .Some("refused: ${visible_item_text(reason)}") }
     if item.command is .Some(command) { return .Some("record it with: $command") }

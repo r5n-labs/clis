@@ -24,8 +24,8 @@ priv struct HookQuestion {
     cwd: str
 }
 
-/// `respondToHook`: the answer for the event of an agent. A failure denies an edit and a command, and lets everything
-/// else go on with a warning.
+/// The answer for the event of an agent. A failure denies an edit and a command, and lets everything else go on with
+/// a warning.
 priv fn respond_to_hook(asked: HookQuestion) -> HookResponse needs { Workflow, UserPlaces } fails { clikit.Fault } {
     let adapter = hook_adapter(asked.agent)?
     let name = asked.event.clone()
@@ -43,7 +43,7 @@ priv fn respond_to_hook(asked: HookQuestion) -> HookResponse needs { Workflow, U
     }
 }
 
-/// `requireEvent`: the event `name`, which the hooks of `adapter` have to handle.
+/// The event `name`, which the hooks of `adapter` have to handle.
 priv fn required_event(adapter: HookAdapter, name: str) -> HookEvent fails { clikit.Fault } {
     let names: Vec<str> = []
     let Option.Some(event) = hook_event_named(name) else {
@@ -64,7 +64,7 @@ priv fn answer_hook(agent: HookAgent, event: HookEvent, input: str, cwd: str) ->
     HookResponse { stdout: render_outcome(agent, event, told, payload)?, warning: told.outcome.warning.clone() }
 }
 
-/// `userSessionStart`: the answer of the hook of the user, which stands back where the agent runs those of the project.
+/// The answer of the hook of the user, which stands back where the agent runs those of the project.
 priv fn user_session_start(agent: HookAgent, payload: std.json.Value, cwd: str) -> HookResponse needs { Workflow, UserPlaces } fails { clikit.Fault } {
     let host = user_host(agent, payload)
     let given = placed_input(hook_input(host, .SessionStart, payload, cwd)?)?
@@ -79,7 +79,7 @@ priv fn user_session_start(agent: HookAgent, payload: std.json.Value, cwd: str) 
     }
 }
 
-/// `parsePayload`: the object that the agent wrote to the standard input, or an empty one when it wrote nothing.
+/// The object that the agent wrote to the standard input, or an empty one when it wrote nothing.
 priv fn hook_payload(input: str) -> std.json.Value fails { clikit.Fault } {
     if is_js_blank(input) { return js_object([]) }
     let read = try std.json.Doc.parse_with(input, std.json.ParseOptions { max_depth: DEEP_JSON_LEVELS })

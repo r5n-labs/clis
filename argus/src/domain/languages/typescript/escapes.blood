@@ -11,9 +11,8 @@ priv const TS_HALVES: u32 = 0x400
 priv const TS_FIRST_PAIR: u32 = 0x10000
 priv const TS_BACKSLASH: u32 = 92
 
-/// `text` with the escapes of a JavaScript string replaced, as `literal` in syntax.ts replaces them.
-/// Two escaped halves of a surrogate pair that meet are one character. A half on its own, which
-/// UTF-8 cannot hold, is U+FFFD.
+/// `text` with the escapes of a JavaScript string replaced. Two escaped halves of a surrogate pair
+/// that meet are one character. A half on its own, which UTF-8 cannot hold, is U+FFFD.
 priv fn ts_unescaped(text: str) -> str {
     if !text.contains("\\") { return text[0..].clone() }
     let out = ""

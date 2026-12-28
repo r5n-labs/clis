@@ -27,18 +27,17 @@ priv struct OpenFence {
     markers: u64
 }
 
-/// `upsertAgentsBlock`: writes the block of ari into the AGENTS.md of `root`.
+/// Writes the block of ari into the AGENTS.md of `root`.
 priv fn upsert_agents_block(root: str) -> InstallAction needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
     write_settings(root, AGENTS_FILE, agents_block_text(settings_text(root, AGENTS_FILE)?)?)?
 }
 
-/// `initialiseConfig`: writes the configuration of ari in `root` with the pack and the setup of runs that the
-/// person chose.
+/// Writes the configuration of ari in `root` with the pack and the setup of runs that the person chose.
 priv fn initialise_config(root: str, pack: Option<str>, run_setup: Option<Vec<str>>) -> InstallAction needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
     write_settings(root, CONFIG_PATH, config_text(settings_text(root, CONFIG_PATH)?, pack, run_setup)?)?
 }
 
-/// `configText`: the configuration `text`, or the usual one, with `pack` and `run_setup`.
+/// The configuration `text`, or the usual one, with `pack` and `run_setup`.
 priv fn config_text(text: Option<str>, pack: Option<str>, run_setup: Option<Vec<str>>) -> str fails { clikit.Fault } {
     let base: str = if text is .Some(given) { given.clone() } else { default_config_text()? }
     let settings = parse_json_object(CONFIG_PATH, base)?
@@ -60,8 +59,7 @@ priv fn config_text(text: Option<str>, pack: Option<str>, run_setup: Option<Vec<
     json_object_text(.Some(base), next)?
 }
 
-/// `agentsBlockText`: the text of AGENTS.md with the block of ari, in place of the one that stands there or at
-/// the end.
+/// The text of AGENTS.md with the block of ari, in place of the one that stands there or at the end.
 priv fn agents_block_text(existing: Option<str>) -> str fails { clikit.Fault } {
     let text = existing ?? ""
     let newline = if text.contains("\r\n") { "\r\n" } else { "\n" }

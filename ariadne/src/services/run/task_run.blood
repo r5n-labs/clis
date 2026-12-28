@@ -70,8 +70,8 @@ priv struct RunnableTask {
     claim: bool
 }
 
-/// `runAgent`: works on one task, turn after turn, until it is done, blocked, waits for a person or no agent
-/// gives a result. A signal ends it with the failure of an interruption, and nothing is recorded for it.
+/// Works on one task, turn after turn, until it is done, blocked, waits for a person or no agent gives a
+/// result. A signal ends it with the failure of an interruption, and nothing is recorded for it.
 priv fn run_agent(root: str, options: RunOptions) -> RunReport needs { Workflow, RunHooks } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     for route in planned_routes(config, options.agent) { let _ = task_agent(config, options, route)? }
@@ -124,8 +124,8 @@ priv fn take_run_step(mut s: RunSession, options: RunOptions, pending: PendingTu
     }
 }
 
-/// `settleWithoutTurn`: a person has decided, or the last reviewer gave no verdict, so the gates are judged
-/// again without an agent before them.
+/// A person has decided, or the last reviewer gave no verdict, so the gates are judged again without an
+/// agent before them.
 priv fn settle_without_turn(mut s: RunSession, stage: str, mut report: RunReport) -> LoopStep needs { Workflow } fails { clikit.Fault } {
     let started_at = iso_now()
     let started = std.sys.Clock.now()
@@ -139,9 +139,9 @@ priv fn settle_without_turn(mut s: RunSession, stage: str, mut report: RunReport
     step_after(mut s, attempt)?
 }
 
-/// `recordSettle`: writes into the turns file what a turn, or gates without one, led to: `fields`, with the
-/// attempts, the tree that was judged, and who is to blame when there is no result. `reviews` is the number
-/// of reviews before it.
+/// Writes into the turns file what a turn, or gates without one, led to: `fields`, with the attempts, the
+/// tree that was judged, and who is to blame when there is no result. `reviews` is the number of reviews
+/// before it.
 priv fn record_settle(s: RunSession, reviews: u64, attempts: Option<u64>, judged: bool, fields: SettledFields) needs { Workflow } fails { clikit.Fault } {
     let out = fields.clone()
     out.attempts = if attempts is .Some(given) { given } else { show_task(s.root, s.id)?.task.record.attempts }
@@ -152,7 +152,7 @@ priv fn record_settle(s: RunSession, reviews: u64, attempts: Option<u64>, judged
     record_settled(s.ledger, out)?
 }
 
-/// `settledProgress`: how a run goes on after `attempt`.
+/// How a run goes on after `attempt`.
 priv fn step_after(mut s: RunSession, attempt: StageAttempt) -> LoopStep needs { Interrupts } fails { clikit.Fault } {
     if attempt.outcome is .Unavailable { return count_fault(mut s, "No agent gave a verdict: ${std.text.join(unavailable_problems(attempt.gates), "; ")}", PendingTurn { resettle: true })? }
     s.faults = 0
@@ -173,7 +173,6 @@ priv fn count_fault(mut s: RunSession, cause: str, retry: PendingTurn) -> LoopSt
     .GoesOn(PendingTurn { lead: retry.lead.clone(), resettle: retry.resettle })
 }
 
-/// `resumedPending`.
 priv fn resumed_turn(root: str, id: str, resume: Option<RunResume>) -> PendingTurn needs { Programs } fails { clikit.Fault } {
     let .Some(how) = resume else { return PendingTurn {} }
     match how {
@@ -183,8 +182,7 @@ priv fn resumed_turn(root: str, id: str, resume: Option<RunResume>) -> PendingTu
     }
 }
 
-/// `settlesWithoutTurn`: whether a person has approved the stage since it failed, so that only the gates have
-/// to be judged.
+/// Whether a person has approved the stage since it failed, so that only the gates have to be judged.
 priv fn settles_without_turn(record: TaskRecord, stage: Option<Stage>, config: AriConfig) -> bool {
     let .Some(now) = stage else { return false }
     let people_review = config.review.agent.is_none() && config.review.command.is_none()
@@ -208,13 +206,13 @@ priv fn task_agent(config: AriConfig, options: RunOptions, route: Option<AgentRe
     select_agent(config, AgentRequest { agent: options.agent.clone(), model: options.model.clone(), route: route.clone(), role: .Task })?
 }
 
-/// `routeOf`: the agent that the settings name for `stage`.
+/// The agent that the settings name for `stage`.
 priv fn stage_route(config: AriConfig, stage: str) -> Option<AgentRef> {
     if config.routing.stages.get_view_str(stage) is .Some(own) { .Some(own.to_owned()) } else { config.routing.default.clone() }
 }
 
-/// `plannedRoutes`: every agent that a run may need, for a check before it starts anything. There is one
-/// without a name when the settings name none, or when a person asked for `agent`.
+/// Every agent that a run may need, for a check before it starts anything. There is one without a name
+/// when the settings name none, or when a person asked for `agent`.
 priv fn planned_routes(config: AriConfig, agent: Option<str>) -> Vec<Option<AgentRef>> {
     if agent.is_some() { return [.None] }
     let out: Vec<Option<AgentRef>> = []
@@ -224,7 +222,7 @@ priv fn planned_routes(config: AriConfig, agent: Option<str>) -> Vec<Option<Agen
     out
 }
 
-/// `stagesLeft`: the names of the stages that the task still has to pass.
+/// The names of the stages that the task still has to pass.
 priv fn stages_left(root: str, id: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let task = show_task(root, id)?.task
     let stages = resolve_pack(task.contract.pack, list_project_packs(root)?)?.stages
@@ -234,7 +232,7 @@ priv fn stages_left(root: str, id: str) -> Vec<str> needs { Programs } fails { c
     out
 }
 
-/// `runnableTask`: the task `asked` for, or the next one, or why it cannot run.
+/// The task `asked` for, or the next one, or why it cannot run.
 priv fn runnable_task(root: str, asked: Option<str>) -> RunnableTask needs { Programs } fails { clikit.Fault } {
     let .Some(id) = asked else { return next_runnable_task(root)? }
     let view = show_task(root, id)?
@@ -266,7 +264,6 @@ priv fn next_runnable_task(root: str) -> RunnableTask needs { Programs } fails {
     fail exit_fault("No task can run: ${action.instruction}", "Run ${std.text.join(commands, ", ")}")
 }
 
-/// `blockedTask`.
 priv fn blocked_task_fault(record: TaskRecord) -> clikit.Fault {
     exit_fault("Task \"${record.id}\" is blocked: ${record.question ?? "no question was recorded"}", blocked_hint(record.id))
 }
@@ -280,12 +277,10 @@ priv fn ending_of(outcome: WorkerOutcome, reason: Option<str>) -> WorkerReport {
     WorkerReport { outcome, reason: reason.clone(), waits_for: .None }
 }
 
-/// `contractEnding`.
 priv fn contract_ending(id: str) -> WorkerReport {
     WorkerReport { outcome: .Waiting, reason: .Some("The contract or gates of $id changed after they were frozen: ask a person to run '${accept_command(id)}'."), waits_for: .Some(.Contract) }
 }
 
-/// `waitingEnding`.
 priv fn waiting_ending(id: str, stage: str) -> WorkerReport {
     WorkerReport { outcome: .Waiting, reason: .Some(waiting_instruction(id, stage)), waits_for: .Some(.Approval) }
 }

@@ -22,8 +22,7 @@ priv struct ArgusSection {
     omitted: u64
 }
 
-/// `argusSection`: as many of `candidates` as fit into `max_bytes`, from the first on, or `.None` when
-/// not one does.
+/// As many of `candidates` as fit into `max_bytes`, from the first on, or `.None` when not one does.
 priv fn argus_section(candidates: [ArgusCandidate], max_bytes: u64) -> Option<ArgusSection> {
     let answering = candidates.any({ candidate => candidate.id.is_some() })
     let more: str = if answering { "\n${js_trimmed(ARGUS_ANSWERING)}" } else { "" }

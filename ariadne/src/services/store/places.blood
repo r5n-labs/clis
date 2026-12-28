@@ -28,28 +28,25 @@ pub const KNOWLEDGE_EXTENSION: str = ".md"
 pub const PACK_EXTENSION: str = ".yaml"
 priv const JOURNAL_EXTENSION: str = ".jsonl"
 
-/// `isTaskId`: also what the id of a knowledge entry looks like.
+/// Also what the id of a knowledge entry looks like.
 priv fn is_task_id(id: str) -> bool {
     is_name(id)
 }
 
-/// `requireTaskId`.
 priv fn require_task_id(id: str) -> str fails { clikit.Fault } {
     if !is_task_id(id) { fail exit_fault("\"$id\" is not a task id", "Task ids are lower-case words joined by hyphens; run 'ari task'") }
     id.clone()
 }
 
-/// `contractFile`: the contract of the task `id`, from the root of the project.
+/// The contract of the task `id`, from the root of the project.
 priv fn contract_file(id: str) -> str fails { clikit.Fault } {
     ".ari/tasks/${require_task_id(id)?}$CONTRACT_EXTENSION"
 }
 
-/// `recordFile`.
 priv fn record_file(id: str) -> str fails { clikit.Fault } {
     ".ari/tasks/${require_task_id(id)?}$RECORD_EXTENSION"
 }
 
-/// `packFile`.
 priv fn pack_file(name: str) -> str {
     ".ari/packs/$name$PACK_EXTENSION"
 }
@@ -59,7 +56,6 @@ priv fn entry_file(id: str) -> str {
     ".ari/knowledge/$id$KNOWLEDGE_EXTENSION"
 }
 
-/// `knowledgePath`.
 priv fn knowledge_path(root: str, id: str) -> str {
     join_path(root, entry_file(id))
 }
@@ -74,57 +70,54 @@ priv fn journal_path(state: str, id: str) -> str fails { clikit.Fault } {
     join_path(state, "journal/${require_task_id(id)?}$JOURNAL_EXTENSION")
 }
 
-/// `stateDirectory`: where ari keeps what only this working tree needs.
+/// Where ari keeps what only this working tree needs.
 priv fn state_directory(root: str) -> str needs { Programs } fails { clikit.Fault } {
     git_path(root, STATE_DIRECTORY)?
 }
 
-/// `claimLockPath`: the lock that all worktrees share while one of them takes a task.
+/// The lock that all worktrees share while one of them takes a task.
 priv fn claim_lock_path(root: str) -> str needs { Programs } fails { clikit.Fault } {
     common_git_path(root, "$STATE_DIRECTORY/$LOCK_DIRECTORY/$CLAIM_LOCK_FILE")?
 }
 
-/// `isAriPath`.
 priv fn is_ari_path(path: str) -> bool {
     path == ARI_DIRECTORY || path.starts_with(ARI_PREFIX)
 }
 
-/// `outsideAri`.
 priv fn outside_ari(paths: [str]) -> Vec<str> {
     paths.to_vec().filter({ path => !is_ari_path(path) })
 }
 
-/// `isAriStatePath`: whether ari itself, or the design stage of a task, writes `path`. `artifacts` are the
-/// designs that the pack of the task declares.
+/// Whether ari itself, or the design stage of a task, writes `path`. `artifacts` are the designs that the
+/// pack of the task declares.
 priv fn is_ari_state_path(path: str, artifacts: [str]) -> bool {
     if path.starts_with(DESIGNS_PREFIX) && artifacts.any({ a => a == path }) { return true }
     if glob_matches(glob_of(RECORD_GLOB), path) { return is_task_id(base_name(path, RECORD_EXTENSION)) }
     STATE_DOCUMENT_DIRECTORIES.any({ directory => is_state_document(path, directory) })
 }
 
-/// `isAriConfigPath`.
 priv fn is_ari_config_path(path: str) -> bool {
     any_glob_matches(globs_of(ARI_CONFIG_GLOBS), path)
 }
 
-/// `scopedPaths`: those of `paths` that the scope of a task has to cover.
+/// Those of `paths` that the scope of a task has to cover.
 priv fn scoped_paths(paths: [str], artifacts: [str]) -> Vec<str> {
     let config = globs_of(ARI_CONFIG_GLOBS)
     paths.to_vec().filter({ path => !is_ari_state_path(path, artifacts) && !any_glob_matches(config, path) })
 }
 
-/// `holdsAriState`: whether one of ari's own files can stand somewhere in `directory`.
+/// Whether one of ari's own files can stand somewhere in `directory`.
 priv fn holds_ari_state(directory: str, artifacts: [str]) -> bool {
     let prefix = "$directory/"
     STATE_DOCUMENT_DIRECTORIES.any({ path => path.starts_with(prefix) }) || artifacts.any({ path => path.starts_with(prefix) })
 }
 
-/// `strayAriPaths`: those of `paths` under `.ari/` that are neither ari's state nor its configuration.
+/// Those of `paths` under `.ari/` that are neither ari's state nor its configuration.
 priv fn stray_ari_paths(paths: [str], artifacts: [str]) -> Vec<str> {
     scoped_paths(paths, artifacts).filter({ path => is_ari_path(path) })
 }
 
-/// `designArtifacts`: the designs that `pack` asks the task `id` for, each once.
+/// The designs that `pack` asks the task `id` for, each once.
 priv fn design_artifacts(pack: Option<Pack>, id: str) -> Vec<str> {
     let out: Vec<str> = []
     let .Some(found) = pack else { return out }

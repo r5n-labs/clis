@@ -32,7 +32,7 @@ priv struct NotifyTarget {
     run: str
 }
 
-/// `sendEvent`: starts the command of `run.notify` with `event` on its standard input. Only a person who trusted the
+/// Starts the command of `run.notify` with `event` on its standard input. Only a person who trusted the
 /// configuration lets it start, and it gets nothing of ari's environment but the base set and what the configuration
 /// names. A signal ends it and is no failure of it.
 priv fn send_event(target: NotifyTarget, event: NotifyEvent, heading: str) -> Option<NotifyFailure> needs { AgentStarts, UserPlaces } fails { clikit.Fault } {
@@ -60,14 +60,12 @@ priv fn send_event(target: NotifyTarget, event: NotifyEvent, heading: str) -> Op
     }
 }
 
-/// `requireTrustWithoutPrompt`: fails unless a person has trusted the commands of `target`. Nobody is asked, because
-/// nobody may be there.
+/// Fails unless a person has trusted the commands of `target`. Nobody is asked, because nobody may be there.
 priv fn require_trust_unasked(target: NotifyTarget, action: str) needs { UserPlaces } fails { clikit.Fault } {
     if trusted_by_environment() || !needs_trust(trust_status(target.root, target.config)?) { return }
     fail clikit.fault(CONFIG_NOT_TRUSTED, "Cannot $action: the commands in .ari are not trusted on this machine", NOTIFY_TRUST_HINT)
 }
 
-/// `failureOf`.
 priv fn send_failure(f: clikit.Fault) -> NotifyFailure {
     if !is_exit(f) { return NotifyFailure { cause: .Error, warning: "run.notify failed: ${f.message}" } }
     if f.tag == CONFIG_NOT_TRUSTED { return NotifyFailure { cause: .Trust, warning: "run.notify did not run: ${reason_of(f)}" } }

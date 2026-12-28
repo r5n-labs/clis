@@ -3,13 +3,13 @@ namespace ariadne
 /// How long keys that were typed before the question are dropped, however many there are.
 priv const TYPE_AHEAD_NS: u64 = 100_000_000
 
-/// `hasTerminals`: whether standard input and standard output are terminals.
+/// Whether standard input and standard output are terminals.
 priv fn has_terminals() -> bool needs { std.sys.Stdio } {
     std.sys.Stdio.is_tty(0) && std.sys.Stdio.is_tty(1)
 }
 
-/// `confirmAtTerminal`: shows `screen` and waits for one key. Only a `y` that comes alone confirms: what
-/// comes in one piece with more is a paste. Everything else ends in a cancel that says what was `kept`.
+/// Shows `screen` and waits for one key. Only a `y` that comes alone confirms: what comes in one piece
+/// with more is a paste. Everything else ends in a cancel that says what was `kept`.
 priv fn confirm_at_terminal(screen: str, kept: str) needs { clikit.Console, std.sys.Stdio, std.sys.Clock, Interrupts } fails { clikit.Fault } {
     if !has_terminals() { fail needs_terminal() }
     let key = ask_for_key(screen)?
@@ -20,7 +20,7 @@ priv fn confirm_at_terminal(screen: str, kept: str) needs { clikit.Console, std.
     fail clikit.Fault { tag: clikit.CANCEL_TAG, message, code: 0, quiet: true }
 }
 
-/// `askForKey`: what the person types first after `screen` has appeared; nothing when their input ends.
+/// What the person types first after `screen` has appeared; nothing when their input ends.
 priv fn ask_for_key(screen: str) -> str needs { clikit.Console, std.sys.Clock, Interrupts } fails { clikit.Fault } {
     stop_if_interrupted()?
     let raw = clikit.Console.open() catch { e => fail terminal_fault(e) }

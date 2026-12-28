@@ -8,9 +8,9 @@ priv struct ScriptScope {
     available: u64
 }
 
-/// A variable, constant or parameter, `SourceBinding` in gdscript/symbols.ts. `value` is its type
-/// when it is `typed` and its value otherwise; `initialiser` is the value of a typed one. Numbers
-/// are places in the expressions of the file. A member of a class has no `scope`.
+/// A variable, constant or parameter. `value` is its type when it is `typed` and its value
+/// otherwise; `initialiser` is the value of a typed one. Numbers are places in the expressions of
+/// the file. A member of a class has no `scope`.
 priv struct ScriptBinding {
     name: str
     value: u64
@@ -44,7 +44,7 @@ priv struct ScriptDeclaration {
     uses: Vec<str> = []
 }
 
-/// A class of a script, the script itself or one inside it, `ClassSymbols` in gdscript/symbols.ts.
+/// A class of a script, the script itself or one inside it.
 priv struct ScriptClass {
     owner: str
     global_name: Option<str>
@@ -69,8 +69,8 @@ priv fn script_binding_places(bindings: [ScriptBinding]) -> Map<str, Vec<u64>> {
     places
 }
 
-/// The place of the binding of `m` that `name` means at the byte `position`, `localBinding` in
-/// gdscript/lexical-bindings.ts: the innermost scope decides, and in one scope the last.
+/// The place of the binding of `m` that `name` means at the byte `position`: the innermost scope
+/// decides, and in one scope the last.
 priv fn script_local_binding(m: ScriptMethod, name: str, position: u64) -> Option<u64> {
     script_scoped_binding(m.locals, m.bindings, name, position)
 }

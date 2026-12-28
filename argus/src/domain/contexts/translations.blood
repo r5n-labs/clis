@@ -1,7 +1,7 @@
 namespace argus
 
-/// Adds what helps to judge the target at `at` when it is a translation, `contribute` in
-/// AnalysisRegistry.ts. Every language of the project is asked where it uses the message.
+/// Adds what helps to judge the target at `at` when it is a translation. Every language of the
+/// project is asked where it uses the message.
 priv fn add_translations(mut support: SupportingEvidence, mut p: Project, modules: [TsModule], at: TargetPlace) fails { clikit.Fault } {
     let .Some(message) = p.files.files[at.file].targets[at.target].translation.clone() else { return }
     if p.indexes.translations.is_none() {

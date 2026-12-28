@@ -33,7 +33,7 @@ priv fn legacy_mcp_targets() -> Vec<LegacyMcpTarget> {
     ]
 }
 
-/// `legacyMcpTarget`: `.None` for an agent that ari 0.7 did not know.
+/// `.None` for an agent that ari 0.7 did not know.
 priv fn legacy_mcp_target(agent: HookAgent) -> Option<LegacyMcpTarget> {
     for target in legacy_mcp_targets() { if target.agent == agent { return .Some(target.clone()) } }
     .None
@@ -44,7 +44,7 @@ priv fn legacy_mcp_path(target: LegacyMcpTarget, scope: InstallScope) -> Option<
     if scope == .User { target.user.clone() } else { .Some(target.project.clone()) }
 }
 
-/// `legacyMcpFile`: a file with the server of ari 0.7, which ari can only take away.
+/// A file with the server of ari 0.7, which ari can only take away.
 priv struct LegacyMcpFile {
     at: ManagedPlace
     format: LegacyFormat
@@ -67,19 +67,18 @@ impl RemovableFile for LegacyMcpFile {
     }
 }
 
-/// `legacyMcpFile`.
 priv fn legacy_mcp_file(target: LegacyMcpTarget, scope: ScopeBase) -> Option<LegacyMcpFile> {
     let .Some(file) = legacy_mcp_path(target, scope.scope) else { return .None }
     .Some(LegacyMcpFile { at: ManagedPlace { base: scope.base.clone(), file, receipts: scope.receipts.clone(), store: MCP_RECEIPTS.clone() }, format: target.format })
 }
 
-/// `holdsAriServer`: whether `settings` start the server of ari 0.7.
+/// Whether `settings` start the server of ari 0.7.
 priv fn holds_ari_server(settings: std.json.Value) -> bool {
     let .Some(servers) = member_of(settings, MCP_SERVERS_KEY) else { return false }
     is_ari_server(member_value(json_members(servers), MCP_SERVER_NAME))
 }
 
-/// `isAriServer`: whether `value` runs `ari mcp serve`, with whatever options.
+/// Whether `value` runs `ari mcp serve`, with whatever options.
 priv fn is_ari_server(value: Option<std.json.Value>) -> bool {
     let .Some(server) = value else { return false }
     let command = member_value(json_members(server), "command")
@@ -90,7 +89,7 @@ priv fn is_ari_server(value: Option<std.json.Value>) -> bool {
     true
 }
 
-/// `serversOf`: the servers in the settings of `file`.
+/// The servers in the settings of `file`.
 priv fn mcp_servers(file: str, settings: std.json.Value) -> std.json.Value fails { clikit.Fault } {
     let servers = member_value(json_members(settings), MCP_SERVERS_KEY) ?? .Null
     if servers is .Null { return js_object([]) }

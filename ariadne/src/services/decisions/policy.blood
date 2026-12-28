@@ -12,8 +12,8 @@ priv struct DecisionPolicy {
     signers: Option<str>
 }
 
-/// `decisionPolicy`: what the base commit of `record` says when it requires signatures, so that no change
-/// after the start turns them off, and otherwise what the working tree says.
+/// What the base commit of `record` says when it requires signatures, so that no change after the start
+/// turns them off, and otherwise what the working tree says.
 priv fn decision_policy(root: str, config: AriConfig, record: TaskRecord) -> DecisionPolicy needs { Programs } fails { clikit.Fault } {
     if record.base is .Some(base) && signing_required_at(root, base)? {
         return DecisionPolicy { required: true, label: "the base commit ${short_commit(base)}", signers: signers_at(root, base)? }
@@ -26,9 +26,9 @@ priv fn requires_signing(signing: Option<SigningPolicy>) -> bool {
     signing == .Some(.Required)
 }
 
-/// `requiredAt`: whether the configuration in `commit` requires signatures. One that is no configuration
-/// requires nothing. One that asks for them and that only this version of ari refuses is a failure,
-/// because nobody may get out of signing by it.
+/// Whether the configuration in `commit` requires signatures. One that is no configuration requires
+/// nothing. One that asks for them and that only this version of ari refuses is a failure, because
+/// nobody may get out of signing by it.
 priv fn signing_required_at(root: str, commit: str) -> bool needs { Programs } fails { clikit.Fault } {
     let .Some(text) = file_at(root, commit, CONFIG_PATH)? else { return false }
     let .Some(value) = parse_js_loosely(text) else { return false }
@@ -51,18 +51,18 @@ priv fn is_refused_here_alone(message: str) -> bool {
     message.ends_with("which agents does not define") && RESERVED_NAMES.any({ name => message.contains("names agent \"$name\",") })
 }
 
-/// `workingSigners`: the text of the list of allowed signers in the working tree.
+/// The text of the list of allowed signers in the working tree.
 priv fn working_signers(root: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let path = join_path(root, ALLOWED_SIGNERS_PATH)
     if is_plain_file(path)? { .Some(read_file(path)?) } else { .None }
 }
 
-/// `signersAt`: the text of the list of allowed signers in `commit`.
+/// The text of the list of allowed signers in `commit`.
 priv fn signers_at(root: str, commit: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     file_at(root, commit, ALLOWED_SIGNERS_PATH)?
 }
 
-/// `isFile`: whether `path`, or what a link there leads to, is a file.
+/// Whether `path`, or what a link there leads to, is a file.
 priv fn is_plain_file(path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
     if !exists_at(path) { return false }
     if target_at(path)? is .Some(found) { found.kind is .File } else { false }

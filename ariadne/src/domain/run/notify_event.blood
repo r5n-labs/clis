@@ -57,7 +57,6 @@ priv fn is_announced(outcome: QueueOutcome) -> bool {
     outcome != .Running
 }
 
-/// `taskEvent`.
 priv fn task_event(report: QueueReport, task: ReportTask) -> NotifyEvent {
     event_of(report, .Task(notify_task(task)))
 }
@@ -74,7 +73,6 @@ priv fn notify_task(task: ReportTask) -> NotifyTask {
     }
 }
 
-/// `runEvent`.
 priv fn run_event(report: QueueReport) -> NotifyEvent {
     let outcomes: Vec<(QueueOutcome, u64)> = []
     for (_, outcome) in QUEUE_OUTCOMES { outcomes.push((outcome, report.tasks.count({ task => task.outcome == outcome }))) }
@@ -90,7 +88,6 @@ priv fn event_task(event: NotifyEvent) -> Option<NotifyTask> {
     if event.news is .Task(task) { .Some(task.clone()) } else { .None }
 }
 
-/// `readNotifyEvent`.
 priv fn read_notify_event(v: Option<view std.json.Value>, path: str) -> NotifyEvent fails { ValidationError } {
     let raw = read_object(v, path, NOTIFY_EVENT_KEYS)?
     let version = read_positive_integer(field(raw, "version"), child_path(path, "version"))?

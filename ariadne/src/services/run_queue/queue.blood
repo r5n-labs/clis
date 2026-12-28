@@ -6,9 +6,9 @@ priv const RUN_FAILED: str = "RunFailed"
 priv const RUN_IN_TASK_WORKTREE: str = "RunInTaskWorktree"
 priv const NODE_MODULES: str = "node_modules"
 
-/// `runQueue`: works on every ready task of the repository of `launch`, each in a worktree of its own, puts what is
-/// done on the branch of the run, and gives the report. A signal ends it with the failure of an interruption, after
-/// the report and the leases say so.
+/// Works on every ready task of the repository of `launch`, each in a worktree of its own, puts what is done on the
+/// branch of the run, and gives the report. A signal ends it with the failure of an interruption, after the report
+/// and the leases say so.
 priv fn run_queue(launch: str, options: QueueOptions) -> QueueReport needs { Workflow, std.sys.Stdio } fails { clikit.Fault } {
     let root = canonical_or_given(launch)?
     let paths = run_paths(root)?
@@ -57,7 +57,7 @@ priv fn work_or_end(mut q: Queue, mut pool: Vec<RunningTask>, head: str) needs {
     }?
 }
 
-/// `asExit`: `f` as the failure that ends a run.
+/// `f` as the failure that ends a run.
 priv fn run_failure(f: clikit.Fault) -> clikit.Fault {
     if is_exit(f) { return f.clone() }
     let out = clikit.fault(RUN_FAILED, "ari run --all stopped: ${f.message}", "Run 'ari run --report' to see what it reached, then 'ari run --all' again")
@@ -173,7 +173,6 @@ priv fn note_interrupted_queue(mut q: Queue) needs { Store, std.sys.Stdio } fail
     release_run_lock(q.paths, q.run)?
 }
 
-/// `drivenTasks`.
 priv fn driven_tasks(q: Queue) -> Vec<str> {
     let out: Vec<str> = []
     if q.current is .Some(id) { out.push(id.clone()) }

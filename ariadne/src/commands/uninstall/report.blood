@@ -17,7 +17,7 @@ priv struct UninstallReport {
     kept: Vec<KeptThing>
 }
 
-/// `renderUninstall`: the answer as text for a terminal without questions, a pipe or a log.
+/// The answer as text for a terminal without questions, a pipe or a log.
 priv fn render_uninstall(report: UninstallReport, colours: bool) -> str {
     let verdict = if report.dry_run { "Dry run: nothing was written" } else { removal_counts_text(report.targets) }
     if report.targets.is_empty() { return verdict }
@@ -38,14 +38,14 @@ priv fn removal_text(rows: [UninstallRow], planned: bool, colours: bool) -> str 
     std.text.join(lines, "\n")
 }
 
-/// `rowName`: what a row is about, for people.
+/// What a row is about, for people.
 priv fn removal_name(row: UninstallRow) -> str {
     let label = ""
     for (kind, name) in REMOVAL_LABELS { if kind == row.kind { label = name.clone() } }
     if row.kind != .Git && row.agent is .Some(agent) { "${name_of(HOOK_AGENTS, agent)} $label" } else { label }
 }
 
-/// `keptText`: what stays, and below each how a person removes it.
+/// What stays, and below each how a person removes it.
 priv fn kept_text(kept: [KeptThing], colours: bool) -> str {
     let lines: Vec<str> = []
     for thing in kept {
@@ -55,7 +55,6 @@ priv fn kept_text(kept: [KeptThing], colours: bool) -> str {
     std.text.join(lines, "\n")
 }
 
-/// `countsText`.
 priv fn removal_counts_text(rows: [UninstallRow]) -> str {
     let counts: Vec<str> = []
     for (name, action) in UNINSTALL_ACTIONS {

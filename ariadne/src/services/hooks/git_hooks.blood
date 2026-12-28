@@ -39,7 +39,7 @@ priv struct GitHookManager {
     runs_ari: bool
 }
 
-/// `gitHooksInstalled`: whether every git hook of ari stands in the working tree `root` and can run.
+/// Whether every git hook of ari stands in the working tree `root` and can run.
 priv fn git_hooks_installed(root: str) -> bool needs { Programs } fails { clikit.Fault } {
     let directory = git_path(root, GIT_HOOKS_DIRECTORY)?
     for (name, _) in GIT_HOOKS {
@@ -49,7 +49,7 @@ priv fn git_hooks_installed(root: str) -> bool needs { Programs } fails { clikit
     true
 }
 
-/// `installGitHooks`: writes the git hooks of ari, unless a hook manager or a hook of somebody else is there.
+/// Writes the git hooks of ari, unless a hook manager or a hook of somebody else is there.
 priv fn install_git_hooks(root: str) -> Vec<GitHookFile> needs { Store } fails { clikit.Fault } {
     let planned = plan_git_hooks(root)?
     let out: Vec<GitHookFile> = []
@@ -60,7 +60,6 @@ priv fn install_git_hooks(root: str) -> Vec<GitHookFile> needs { Store } fails {
     out
 }
 
-/// `planGitHooks`.
 priv fn plan_git_hooks(root: str) -> Vec<PlannedGitHook> needs { Programs } fails { clikit.Fault } {
     if git_hook_manager(root)? is .Some(manager) { fail exit_fault("This repository manages git hooks with ${manager.name}; ari will not write hooks beside it", manager.hint) }
     let directory = git_path(root, GIT_HOOKS_DIRECTORY)?
@@ -82,7 +81,7 @@ priv fn plan_git_hooks(root: str) -> Vec<PlannedGitHook> needs { Programs } fail
     out
 }
 
-/// `gitHookScript`: the text of the git hook `name` of ari.
+/// The text of the git hook `name` of ari.
 priv fn git_hook_script(name: str) -> Option<str> {
     for (known, command) in GIT_HOOKS {
         if known == name { return .Some(hook_script(known, command)) }
@@ -90,17 +89,16 @@ priv fn git_hook_script(name: str) -> Option<str> {
     .None
 }
 
-/// `hookManagerFile`: whether a file of a hook manager stands in `root`.
+/// Whether a file of a hook manager stands in `root`.
 priv fn hook_manager_file(root: str) -> bool needs { std.sys.Fs } {
     lefthook_file(root).is_some() || exists_at(join_path(root, HUSKY_DIRECTORY))
 }
 
-/// `gitHooksDirectory`: the directory of the git hooks, from `root`.
+/// The directory of the git hooks, from `root`.
 priv fn git_hooks_directory(root: str) -> str needs { Programs } fails { clikit.Fault } {
     relative_path(root, git_path(root, GIT_HOOKS_DIRECTORY)?)
 }
 
-/// `planGitHookRemoval`.
 priv fn plan_git_hook_removal(root: str) -> Vec<PlannedGitHook> needs { Programs } fails { clikit.Fault } {
     let directory = git_path(root, GIT_HOOKS_DIRECTORY)?
     let out: Vec<PlannedGitHook> = []
@@ -112,7 +110,7 @@ priv fn plan_git_hook_removal(root: str) -> Vec<PlannedGitHook> needs { Programs
     out
 }
 
-/// `uninstallGitHooks`: removes the git hooks of ari and no others.
+/// Removes the git hooks of ari and no others.
 priv fn uninstall_git_hooks(root: str) -> Vec<GitHookFile> needs { Programs } fails { clikit.Fault } {
     let planned = plan_git_hook_removal(root)?
     let out: Vec<GitHookFile> = []
@@ -123,8 +121,8 @@ priv fn uninstall_git_hooks(root: str) -> Vec<GitHookFile> needs { Programs } fa
     out
 }
 
-/// `gitHookManager`: the hook manager of the repository, or `.None` when git reads its hooks from the usual
-/// place and no manager has a file there.
+/// The hook manager of the repository, or `.None` when git reads its hooks from the usual place and no
+/// manager has a file there.
 priv fn git_hook_manager(root: str) -> Option<GitHookManager> needs { Programs } fails { clikit.Fault } {
     let configured = run_git(root, ["config", "--get", "core.hooksPath"], GitOptions { allowed: [SUCCESS, CONFIG_UNSET] })?
     let hooks_path = js_trimmed(configured.stdout)

@@ -47,12 +47,12 @@ pub struct GitOutput {
     stderr: str
 }
 
-/// `runGitWithoutHooks`: no hook of the repository runs.
+/// No hook of the repository runs.
 priv fn without_hooks() -> GitRunner {
     GitRunner { settings: ["-c", "core.hooksPath=/dev/null"] }
 }
 
-/// `runGit`: runs git with `args` in the directory `cwd`.
+/// Runs git with `args` in the directory `cwd`.
 priv fn run_git(cwd: str, args: [str], options: GitOptions) -> GitOutput needs { Programs } fails { clikit.Fault } {
     run_git_by(GitRunner {}, cwd, args, options)?
 }
@@ -68,7 +68,7 @@ priv fn run_git_by(runner: GitRunner, cwd: str, args: [str], options: GitOptions
     fail git_fault(words, cwd, code, js_trimmed(if js_trimmed(out.stderr).is_empty() { out.stdout } else { out.stderr }))
 }
 
-/// `gitBytes`: the bytes that git writes.
+/// The bytes that git writes.
 priv fn git_bytes(cwd: str, args: [str], options: GitOptions) -> std.bytes.Bytes needs { Programs } fails { clikit.Fault } {
     let ran = run_program(git_program(cwd, args, [], options))?
     let code = exit_number(ran.exit)
@@ -96,7 +96,7 @@ priv fn git_fault(args: [str], cwd: str, code: u64, said: str) -> clikit.Fault {
     plain_fault("git ${std.text.join(args.to_vec(), " ")} failed in $cwd with exit code $code: $reason")
 }
 
-/// `gitErrors`: what git said about its failure, on one line.
+/// What git said about its failure, on one line.
 priv fn git_errors(stderr: str) -> str {
     let lines: Vec<str> = []
     let errors: Vec<str> = []
@@ -112,7 +112,7 @@ priv fn git_errors(stderr: str) -> str {
     if said.is_empty() { NO_OUTPUT.clone() } else { said }
 }
 
-/// `splitNul`: the names in an output of git with `-z`.
+/// The names in an output of git with `-z`.
 priv fn split_nul(output: str) -> Vec<str> {
     let out: Vec<str> = []
     for name in output.split("\0") {

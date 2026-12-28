@@ -17,7 +17,6 @@ priv struct SnapshotHistory {
     unreadable: Vec<UnreadableSnapshot> = []
 }
 
-/// `snapshotDirectory`.
 priv fn snapshot_directory(state: str) -> str {
     join_path(state, SNAPSHOT_DIRECTORY)
 }
@@ -27,13 +26,12 @@ priv fn snapshot_path(state: str, id: str) -> str {
     join_path(snapshot_directory(state), "$id$ENTRY_EXTENSION")
 }
 
-/// `withSnapshotLock`: runs `use` while no other ari of this working tree changes the history.
+/// Runs `use` while no other ari of this working tree changes the history.
 priv fn with_snapshot_lock<T>(state: str, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
     with_lock(join_path(state, "$LOCK_DIRECTORY/$SNAPSHOT_LOCK_FILE"), "the snapshots", use)?
 }
 
-/// `writeSnapshotEntry`: writes down `work` for `task` at the time `at`, in a file that only the user can
-/// read.
+/// Writes down `work` for `task` at the time `at`, in a file that only the user can read.
 priv fn write_snapshot_entry(state: str, at: str, task: str, pruned: [str], work: SnapshotWork) -> SnapshotEntry needs { Store } fails { clikit.Fault } {
     restrict_directory(snapshot_directory(state))?
     let id = next_timestamp_id(at) { candidate => exists_at(snapshot_path(state, candidate)) }
@@ -42,7 +40,7 @@ priv fn write_snapshot_entry(state: str, at: str, task: str, pruned: [str], work
     entry
 }
 
-/// `readSnapshots`: the whole history. An entry that cannot be read is no failure.
+/// The whole history. An entry that cannot be read is no failure.
 priv fn read_snapshots(state: str) -> SnapshotHistory needs { std.sys.Fs } fails { clikit.Fault } {
     let out = SnapshotHistory {}
     let ids: Vec<str> = []
@@ -57,7 +55,7 @@ priv fn read_snapshots(state: str) -> SnapshotHistory needs { std.sys.Fs } fails
     out
 }
 
-/// `readSnapshot`: the entry `id`.
+/// The entry `id`.
 priv fn read_snapshot(state: str, id: str) -> SnapshotEntry needs { std.sys.Fs } fails { clikit.Fault } {
     if is_timestamp_id(id) && exists_at(snapshot_path(state, id)) { return read_snapshot_file(state, id)? }
     let history = read_snapshots(state)?
@@ -67,7 +65,6 @@ priv fn read_snapshot(state: str, id: str) -> SnapshotEntry needs { std.sys.Fs }
     fail exit_fault("The snapshot history has no entry \"$id\"", if known.is_empty() { "Run 'ari memory --snapshot' to save the first one" } else { "Known entries: ${std.text.join(known, ", ")}" })
 }
 
-/// `removeSnapshots`.
 priv fn remove_snapshots(state: str, ids: [str]) needs { std.sys.Fs } fails { clikit.Fault } {
     for id in ids { remove_file(snapshot_path(state, id))? }
 }
@@ -100,7 +97,7 @@ priv fn unreadable_snapshot(path: str, reason: str) -> clikit.Fault {
     exit_fault("The snapshot entry $path cannot be read ($reason)", SNAPSHOT_ENTRY_HINT)
 }
 
-/// `integrityProblems`: what of `entry` is no longer as it was written down.
+/// What of `entry` is no longer as it was written down.
 priv fn integrity_problems(entry: SnapshotEntry) -> Vec<str> {
     let out: Vec<str> = []
     match entry.work {

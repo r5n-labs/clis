@@ -47,7 +47,7 @@ priv fn render_not_due(facts: SleepFacts) -> str {
     "Sleep is not due: no journals of done tasks, ${facts.active_bytes} of ${facts.max_bytes} bytes of active knowledge, no stale entries, no candidates"
 }
 
-/// `renderDue`: `rendered`, the text of the pass that `facts` made due.
+/// `rendered`, the text of the pass that `facts` made due.
 priv fn render_due(facts: SleepFacts, rendered: str) -> str {
     let reasons: Vec<str> = []
     for reason in sleep_due(facts) { reasons.push(name_of(SLEEP_DUE_REASONS, reason)) }
@@ -76,7 +76,7 @@ priv fn proposal_lines(applied: AppliedProposal) -> Vec<str> {
     ["Created: ${listed_or_none(created)}", "Archived: ${listed_or_none(archived)}", "Promoted notes: ${promoted_text(applied.promoted)}"]
 }
 
-/// `renderUndone`: what an undo gave back, or would give back when `dry_run`.
+/// What an undo gave back, or would give back when `dry_run`.
 priv fn render_sleep_undo(report: UndoReport, dry_run: bool) -> str {
     let undo = report.undo
     let lines: Vec<str> = if dry_run { [DRY_RUN_NOTICE.clone()] } else { [] }
@@ -108,7 +108,7 @@ priv fn promoted_text(notes: [PromotedNotes]) -> str {
     if parts.is_empty() { NOTHING_LISTED.clone() } else { std.text.join(parts, "; ") }
 }
 
-/// `renderChanges`: each of `changes` with the lines that would come and go.
+/// Each of `changes` with the lines that would come and go.
 priv fn change_lines(changes: [EntryChange]) -> Vec<str> {
     let lines: Vec<str> = []
     for one in changes {

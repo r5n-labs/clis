@@ -25,7 +25,7 @@ priv enum ContractProblem {
     Private(str),
 }
 
-/// `createTask`: a draft with the template of its contract and of its designs.
+/// A draft with the template of its contract and of its designs.
 priv fn create_task(root: str, title: str, options: CreateOptions) -> CreatedTask needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let name = js_trimmed(title)
@@ -47,14 +47,14 @@ priv fn create_task(root: str, title: str, options: CreateOptions) -> CreatedTas
     CreatedTask { contract_path: contract_file(id)?, designs, task: Task { contract: parse_contract(id, text, workspace.config)?, record } }
 }
 
-/// `withScope`: the template with `scope` in place of its empty list.
+/// The template with `scope` in place of its empty list.
 priv fn with_scope(template: str, scope: [str]) -> str fails { clikit.Fault } {
     if scope.is_empty() { return template.clone() }
     let at = template.find(TEMPLATE_SCOPE_LINE) catch { std.NotFound { .. } => fail plain_fault("The contract template has no empty scope line") }
     "${template[..at]}\nscope: ${yaml_list(scope)}\n${template[at + TEMPLATE_SCOPE_LINE.len()..]}"
 }
 
-/// `readyTask`: a draft whose contract is complete becomes a task that can be started.
+/// A draft whose contract is complete becomes a task that can be started.
 priv fn ready_task(root: str, id: str) -> Task needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let stored = read_task(root, id, workspace.config)?
@@ -76,7 +76,7 @@ priv fn invalid_problems(problems: [str]) -> Vec<ContractProblem> {
     out
 }
 
-/// `contractCopies`: what the contract holds and must not. `revision` is as for `read_local_tier`.
+/// What the contract holds and must not. `revision` is as for `read_local_tier`.
 priv fn contract_copies(root: str, contract_text: str, revision: Option<str>) -> Vec<ContractProblem> needs { Guard } fails { clikit.Fault } {
     let texts: Vec<Committable> = [Committable { text: contract_text.clone(), place: "the contract" }]
     let tier = read_local_tier(root, revision)?
@@ -87,7 +87,6 @@ priv fn contract_copies(root: str, contract_text: str, revision: Option<str>) ->
     out
 }
 
-/// `requireNoProblems`.
 priv fn require_no_problems(id: str, problems: [ContractProblem], hint: str) fails { clikit.Fault } {
     if problems.is_empty() { return }
     let lines: Vec<str> = []
@@ -112,7 +111,6 @@ priv fn require_no_problems(id: str, problems: [ContractProblem], hint: str) fai
     fail exit_fault(message, hint)
 }
 
-/// `unknownDependencies`.
 priv fn unknown_dependencies(root: str, contract: Contract) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let ids = task_ids(root)?
     let out: Vec<str> = []
@@ -122,8 +120,8 @@ priv fn unknown_dependencies(root: str, contract: Contract) -> Vec<str> needs { 
     out
 }
 
-/// `cycleProblems`: the circle of dependencies that `contract` is in. That it depends on itself is a
-/// problem of the contract already.
+/// The circle of dependencies that `contract` is in. That it depends on itself is a problem of the
+/// contract already.
 priv fn cycle_problems(workspace: Workspace, contract: Contract) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let depends: Map<str, Vec<str>> = Map.new()
     for task in list_tasks(workspace.root, workspace.config)?.tasks { depends.insert(task.contract.id.clone(), task.contract.depends.clone()) }

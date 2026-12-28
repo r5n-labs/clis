@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// `cycleThrough`: the ids on a way from `start` back to `start` over what each task depends on, with
-/// `start` at both ends, none without such a way.
+/// The ids on a way from `start` back to `start` over what each task depends on, with `start` at both
+/// ends, none without such a way.
 priv fn cycle_through(start: str, depends_of: str -> Vec<str>) -> Option<Vec<str>> {
     let seen: Set<str> = Set.new()
     let path: Vec<str> = [start.clone()]

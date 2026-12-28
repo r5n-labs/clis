@@ -1,7 +1,7 @@
 namespace argus
 
-/// What the string literal `n` evaluates to, `stringValue` in gdscript/string-literals.ts. One with
-/// a prefix or an escape that GDScript does not have is refused rather than guessed at.
+/// What the string literal `n` evaluates to. One with a prefix or an escape that GDScript does not
+/// have is refused rather than guessed at.
 priv fn script_string(t: SyntaxTree, path: str, n: SyntaxNode) -> str fails { clikit.Fault } {
     let whole = node_text(t, n)
     let raw = whole.starts_with("r")

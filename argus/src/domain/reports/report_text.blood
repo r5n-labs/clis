@@ -11,7 +11,6 @@ priv struct ReportPlace {
     base: Option<str> = .None
 }
 
-/// `skippedLines` in reports/terminal.ts.
 priv fn skipped_lines(files: [SkippedFile]) -> Vec<str> {
     if files.len() == 0 { return [] }
     let out: Vec<str> = ["Skipped ${files.len()} ${if files.len() == 1 { "file" } else { "files" }} that Argus cannot parse; fix the syntax or add the file to exclude:"]
@@ -29,8 +28,7 @@ priv fn summary_lines(r: Report) -> Vec<str> {
     out
 }
 
-/// What `argus run --dry-run` prints, `terminalReport` in reports/terminal.ts without its details,
-/// which no command asks for.
+/// What `argus run --dry-run` prints.
 priv fn dry_run_text(r: Report) -> str {
     let lines = summary_lines(r)
     for item in r.results {
@@ -48,7 +46,7 @@ priv fn with_base(move command: Vec<str>, place: ReportPlace) -> Vec<str> {
     command
 }
 
-/// What `argus run` prints, `runSummary` in reports/terminal.ts.
+/// What `argus run` prints.
 priv fn run_summary_text(r: Report, place: ReportPlace) -> str {
     let lines = summary_lines(r)
     lines.push("${review_candidates(r, false).len()} review candidates (unchanged settled verdicts excluded)")
@@ -57,8 +55,7 @@ priv fn run_summary_text(r: Report, place: ReportPlace) -> str {
     joined(lines, "\n")
 }
 
-/// How many of the results at `candidates` each question has, `questionCounts` in
-/// reports/snapshot-summary.ts.
+/// How many of the results at `candidates` each question has.
 priv fn question_count_lines(r: Report, candidates: [u64]) -> Vec<str> {
     let counts: Map<str, u64> = Map.new()
     for at in candidates {
@@ -73,7 +70,7 @@ priv fn question_count_lines(r: Report, candidates: [u64]) -> Vec<str> {
     out
 }
 
-/// What `argus report create` prints, `snapshotSummary` in reports/snapshot-summary.ts.
+/// What `argus report create` prints.
 priv fn snapshot_summary_text(c: ReviewCatalogue, place: ReportPlace) -> str fails { Invalid } {
     let r = c.report
     let candidates = catalogue_candidates(c, .None)

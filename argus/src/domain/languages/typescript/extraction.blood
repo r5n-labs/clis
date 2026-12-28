@@ -11,9 +11,9 @@ priv struct TsText {
     variables: Vec<u64>
 }
 
-/// What the extraction of a file has found so far, the fields of `TypeScriptExtractor`. `nodes`
-/// holds the node of each unit; `scopes` holds for each node of the tree the scope around it, one
-/// more than its place, and 0 for a node that was not visited.
+/// What the extraction of a file has found so far. `nodes` holds the node of each unit; `scopes`
+/// holds for each node of the tree the scope around it, one more than its place, and 0 for a node
+/// that was not visited.
 priv struct TsExtraction {
     module: TsModule
     reader: TsReader
@@ -112,7 +112,8 @@ priv fn ts_await_types(mut x: TsExtraction, children: [SyntaxNode], scope: u64) 
     for i in 0..children.len() { x.waiting.push(.Type { node: children[children.len() - 1 - i], scope }) }
 }
 
-/// `visit` in TypeScriptExtractor.ts for one node.
+/// Visits `n`, a part of a value, in the scope `parent`: what it declares becomes a unit, and its
+/// children are left to be visited.
 priv fn ts_visit(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64, declares: bool) {
     ts_note_scope(mut x, n, parent)
     if node_first_child(s.tree, n).is_none() { return }
@@ -137,7 +138,7 @@ priv fn ts_visit(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64, dec
     ts_visit_block(mut x, s, n, parent, declares)
 }
 
-/// The rest of `visit`: a node that is no declaration, which may open a scope.
+/// Visits a node that is no declaration, which may open a scope.
 priv fn ts_visit_block(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64, declares: bool) {
     let kind = node_kind(s.tree, n)
     let is_namespace = ts_is_namespace(kind)
@@ -190,7 +191,7 @@ priv fn ts_bind_names(mut m: TsModule, scope: u64, move names: Vec<str>) {
 }
 
 /// Reserves the names that the statements in `n` declare, so that a use before the declaration does
-/// not find an outer one, `reserveNames` in TypeScriptExtractor.ts.
+/// not find an outer one.
 priv fn ts_reserve_names(mut m: TsModule, s: TsText, n: SyntaxNode, scope: u64) {
     for child in named_child_nodes(s.tree, n) {
         let declared: Option<SyntaxNode> = if node_kind(s.tree, child) == "export_statement" { child_in_field(s.tree, child, s.fields.declaration) } else { .Some(child) }
@@ -211,7 +212,7 @@ priv fn ts_reserve_names(mut m: TsModule, s: TsText, n: SyntaxNode, scope: u64) 
 }
 
 /// Reserves in `scope` the names that `var` declares anywhere in `n` but in an inner function, class
-/// or namespace, `hoistVariables` in TypeScriptExtractor.ts.
+/// or namespace.
 priv fn ts_hoist_variables(mut x: TsExtraction, s: TsText, n: SyntaxNode, scope: u64) {
     if !ts_has_var(s, n) { return }
     let waiting = named_child_nodes(s.tree, n)
@@ -258,8 +259,7 @@ priv fn ts_variable_scope(m: TsModule, scope: u64) -> u64 {
     }
 }
 
-/// The scope in which the declaration `n` gives its name a meaning, `declarationScope` in
-/// TypeScriptExtractor.ts.
+/// The scope in which the declaration `n` gives its name a meaning.
 priv fn ts_declaration_scope(m: TsModule, s: TsText, n: SyntaxNode, scope: u64) -> u64 {
     let holder: Option<SyntaxNode> = if node_kind(s.tree, n) == "variable_declarator" { .Some(n) } else { node_parent(s.tree, ts_wrapper(s.tree, n)) }
     let .Some(variable) = holder else { return scope }
@@ -269,7 +269,8 @@ priv fn ts_declaration_scope(m: TsModule, s: TsText, n: SyntaxNode, scope: u64) 
     ts_variable_scope(m, scope)
 }
 
-/// `visitType` in TypeScriptExtractor.ts for one node.
+/// Visits `n`, a part of a type, in the scope `parent`. One with type parameters opens a scope for
+/// them.
 priv fn ts_visit_type(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64) {
     ts_note_scope(mut x, n, parent)
     if node_first_child(s.tree, n).is_none() { return }

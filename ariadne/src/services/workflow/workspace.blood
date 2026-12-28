@@ -26,7 +26,6 @@ priv struct StageInstruction {
     instruction: str
 }
 
-/// `openWorkspace`.
 priv fn open_workspace(root: str) -> Workspace needs { Programs } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let project_packs = list_project_packs(root)?
@@ -34,12 +33,12 @@ priv fn open_workspace(root: str) -> Workspace needs { Programs } fails { clikit
     Workspace { root: root.clone(), config, packs, project_packs, state: state_directory(root)? }
 }
 
-/// `packOf`: the pack of `contract`, or the failure that no such pack exists.
+/// The pack of `contract`, or the failure that no such pack exists.
 priv fn contract_pack(workspace: Workspace, contract: Contract) -> Pack fails { clikit.Fault } {
     resolve_pack(contract.pack, workspace.project_packs)?
 }
 
-/// `currentGatesHash`: the hash of the gates of `contract` as they are now, none without its pack.
+/// The hash of the gates of `contract` as they are now, none without its pack.
 priv fn current_gates_hash(workspace: Workspace, contract: Contract) -> Option<str> {
     for pack in workspace.packs {
         if pack.name == contract.pack { return .Some(gates_hash(pack, workspace.config)) }
@@ -47,19 +46,18 @@ priv fn current_gates_hash(workspace: Workspace, contract: Contract) -> Option<s
     .None
 }
 
-/// `instructionFor`.
 priv fn instruction_for(task: Task, pack: Pack) -> StageInstruction fails { clikit.Fault } {
     let stage = current_stage(task, pack)?
     StageInstruction { stage: stage.name.clone(), instruction: stage_instruction(stage, task.contract.id) }
 }
 
-/// `requireActivePointer`: the id of the task that this worktree holds.
+/// The id of the task that this worktree holds.
 priv fn active_task_id(workspace: Workspace) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(pointer) = read_active(workspace.state)? else { fail exit_fault("No task is active in this worktree", NEXT_HINT) }
     pointer.task.clone()
 }
 
-/// `requireActiveTask`: the task that this worktree works on, which has to be `expected` when that is given.
+/// The task that this worktree works on, which has to be `expected` when that is given.
 priv fn active_stored_task(workspace: Workspace, expected: Option<str>) -> StoredTask needs { std.sys.Fs } fails { clikit.Fault } {
     let id = active_task_id(workspace)?
     if expected is .Some(wanted) && id != wanted {
@@ -79,7 +77,7 @@ priv fn occupying_hint(id: str, status: TaskStatus) -> str {
     if status is .Blocked { "A person answers it with '${answer_command(id, "<text>")}'" } else { "Finish it with 'ari done', or block it with '${block_command(id)}'" }
 }
 
-/// `requireFrozenGates`: the contract and its gates have to be those that the task was started with.
+/// The contract and its gates have to be those that the task was started with.
 priv fn require_frozen_gates(workspace: Workspace, stored: StoredTask) fails { clikit.Fault } {
     let contract = stored.task.contract
     let record = stored.task.record
@@ -90,8 +88,7 @@ priv fn require_frozen_gates(workspace: Workspace, stored: StoredTask) fails { c
     }
 }
 
-/// `frozenInputsChanged`: whether the active task `id` waits for a person because its contract or its gates
-/// changed.
+/// Whether the active task `id` waits for a person because its contract or its gates changed.
 priv fn frozen_inputs_changed(root: str, id: str) -> bool needs { Programs } fails { clikit.Fault } {
     let workspace = open_workspace(root)?
     let stored = read_task(root, id, workspace.config)?

@@ -14,7 +14,7 @@ priv fn project_path(reference: str) -> Option<str> {
     if reference.starts_with(RESOURCE_PREFIX) { .Some(reference[RESOURCE_PREFIX.len()..].clone()) } else { .None }
 }
 
-/// The resource or scene at `path`, `GodotResourceAdapter.ts`: the whole file is its one target.
+/// The resource or scene at `path`: the whole file is its one target.
 priv fn parse_resource_file(path: str, move source: str) -> ResourceFile needs { NativeTrees } fails { clikit.Fault } {
     let (sections, text) = parse_resource(path, move source)?
     let references = resource_paths(sections)

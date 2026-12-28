@@ -6,9 +6,9 @@ priv const LINUX_PID_NAMESPACE: str = "/proc/self/ns/pid"
 priv const DARWIN_SYSCTL: str = "/usr/sbin/sysctl"
 priv const DARWIN_BOOT_SESSION: str = "kern.bootsessionuuid"
 
-/// `processSpace`: names the machine since its last start and the space of its process numbers. A number
-/// that another space recorded says nothing here. `.None` when the system does not tell. It asks a
-/// program on macOS, so a caller that needs it often keeps it.
+/// Names the machine since its last start and the space of its process numbers. A number that another
+/// space recorded says nothing here. `.None` when the system does not tell. It asks a program on macOS,
+/// so a caller that needs it often keeps it.
 priv fn process_space() -> Option<str> needs { Programs } fails { clikit.Fault } {
     let (boot, space) = if std.os.target() is .MacOs { darwin_space()? } else { linux_space() }
     if boot.is_empty() { return .None }

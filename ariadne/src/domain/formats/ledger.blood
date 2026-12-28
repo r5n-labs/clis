@@ -129,7 +129,7 @@ priv fn ledger_record_id(record: LedgerRecord) -> str {
     }
 }
 
-/// `snapshotOf`: `bytes` as they go into a ledger.
+/// `bytes` as they go into a ledger.
 priv fn snapshot_of(move bytes: Vec<u8>) -> FileSnapshot {
     let sha256 = sha256_hex(bytes)
     FileSnapshot { bytes, sha256 }

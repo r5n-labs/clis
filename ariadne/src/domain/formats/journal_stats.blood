@@ -3,8 +3,8 @@ namespace ariadne
 priv const FAILED_ATTEMPTS_STAT: str = "failedAttempts"
 priv const FOLDED_DIGEST_STAT: str = "foldedDigest"
 
-/// `withJournalStats`: the events of `journal` counted by their type. The record keeps a digest of the
-/// journal up to the last event that it counted, so that none counts twice.
+/// The events of `journal` counted by their type. The record keeps a digest of the journal up to the
+/// last event that it counted, so that none counts twice.
 priv fn with_journal_stats(record: TaskRecord, journal: [JournalEvent]) -> TaskRecord {
     let stats: Map<str, u64> = if record.journal_stats is .Some(own) { own.clone() } else { Map.new() }
     let counts: Map<str, u64> = Map.new()

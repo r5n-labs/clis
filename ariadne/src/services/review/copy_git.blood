@@ -5,8 +5,7 @@ priv const FILTER_PREFIX: str = "filter."
 /// The settings of a filter, as they switch it off.
 priv const FILTER_OFF_SETTINGS: [(str, str); 4] = [("clean", ""), ("smudge", ""), ("process", ""), ("required", "false")]
 
-/// `copySettings`: the git settings of a review copy of `root`, with which neither a hook nor a filter
-/// runs there.
+/// The git settings of a review copy of `root`, with which neither a hook nor a filter runs there.
 priv fn copy_settings(root: str) -> Vec<(str, str)> needs { Programs } fails { clikit.Fault } {
     let listed = run_git(root, ["config", "--null", "--name-only", "--get-regexp", FILTER_KEYS.clone()], GitOptions { allowed: [SUCCESS, CONFIG_UNSET] })?
     let drivers: Vec<str> = []
@@ -40,15 +39,14 @@ priv fn filter_driver(key: str) -> Option<str> {
     .None
 }
 
-/// `settingArguments`.
 priv fn setting_arguments(settings: [(str, str)]) -> Vec<str> {
     let out: Vec<str> = []
     for own in settings { out.append_move(["-c", "${own.0}=${own.1}"]) }
     out
 }
 
-/// `copyGit`: git for the review copy in `directory`, which it works on whatever repository the
-/// environment or a configuration names.
+/// Git for the review copy in `directory`, which it works on whatever repository the environment or
+/// a configuration names.
 priv fn copy_git(settings: [(str, str)], directory: str) -> GitRunner {
     let vars = without_git_location()
     vars.push(("GIT_WORK_TREE", .Some(directory.clone())))

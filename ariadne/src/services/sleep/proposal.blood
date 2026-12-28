@@ -26,7 +26,7 @@ priv struct Proposal {
     reason: Option<str> = .None
 }
 
-/// `readProposalFile`: the proposal in the file `path` and the hash of the file.
+/// The proposal in the file `path` and the hash of the file.
 priv fn read_proposal_file(path: str, config: AriConfig) -> (Proposal, str) needs { std.sys.Fs } fails { clikit.Fault } {
     if !exists_at(path) { fail exit_fault("The proposal file $path does not exist", PROPOSAL_HINT) }
     let bytes = read_bytes(path)?
@@ -66,8 +66,8 @@ priv fn read_proposed_entry(v: Option<view std.json.Value>, path: str, limit: u6
     read_draft(field(raw, "kind"), scope, field(raw, "text"), path, limit)?
 }
 
-/// `proposalProblems`: what is wrong with the entries and notes that `proposal` names. `force` lets it retire
-/// constraints and decisions.
+/// What is wrong with the entries and notes that `proposal` names. `force` lets it retire constraints and
+/// decisions.
 priv fn proposal_problems(proposal: Proposal, entries: Map<str, KnowledgeEntry>, tasks: [Task], force: bool) -> Vec<str> {
     let problems: Vec<str> = []
     let claimed: Map<str, str> = Map.new()
@@ -116,7 +116,7 @@ priv fn notes_of_task(tasks: [Task], id: str) -> Option<Vec<Note>> {
     .None
 }
 
-/// `committedTextProblems`: why the texts of the new entries may not get into a commit.
+/// Why the texts of the new entries may not get into a commit.
 priv fn committed_text_problems(proposal: Proposal, tier: LocalTier) -> Vec<str> fails { clikit.Fault } {
     let texts: Vec<Committable> = []
     for i in 0..proposal.merges.len() { texts.append_move(proposed_texts(proposal.merges[i].entry, "merges[$i].entry")) }
@@ -128,7 +128,7 @@ priv fn proposed_texts(entry: EntryDraft, place: str) -> Vec<Committable> {
     entry_texts(entry.text, entry.scope, place, "$place.scope")
 }
 
-/// `budgetProblems`: whether the constraints and decisions would grow past `max_bytes`.
+/// Whether the constraints and decisions would grow past `max_bytes`.
 priv fn budget_problems(proposal: Proposal, entries: Map<str, KnowledgeEntry>, max_bytes: u64) -> Vec<str> {
     let retired: Set<str> = Set.new()
     let created: Vec<EntryDraft> = []

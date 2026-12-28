@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `readLease`: the lease of the task `id`, or none when no run has it.
+/// The lease of the task `id`, or none when no run has it.
 priv fn read_lease(paths: RunPaths, id: str) -> Option<Lease> needs { std.sys.Fs } fails { clikit.Fault } {
     let path = lease_path(paths, id)
     let .Some(text) = read_file_if_there(path)? else { return .None }
@@ -8,7 +8,7 @@ priv fn read_lease(paths: RunPaths, id: str) -> Option<Lease> needs { std.sys.Fs
     .Some(parse_lease(value, path)?)
 }
 
-/// `leaseIds`: the tasks that have a lease, sorted.
+/// The tasks that have a lease, sorted.
 priv fn lease_ids(paths: RunPaths) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<str> = []
     if !exists_at(paths.tasks) { return out }
@@ -27,7 +27,7 @@ priv fn list_leases(paths: RunPaths) -> Vec<Lease> needs { std.sys.Fs } fails { 
     out
 }
 
-/// `readableLeases`: the leases without those that ari does not understand.
+/// The leases without those that ari does not understand.
 priv fn readable_leases(paths: RunPaths) -> Vec<Lease> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<Lease> = []
     for id in lease_ids(paths)? {
@@ -39,13 +39,12 @@ priv fn readable_leases(paths: RunPaths) -> Vec<Lease> needs { std.sys.Fs } fail
     out
 }
 
-/// `writeLease`.
 priv fn write_lease(paths: RunPaths, lease: Lease) needs { Store } fails { clikit.Fault } {
     with_lease_lock(paths, lease.task) { => store_lease(paths, lease)? }?
 }
 
-/// `updateLease`: writes what `change` makes of the lease of the task `id` and gives it, or none when
-/// there is no lease.
+/// Writes what `change` makes of the lease of the task `id` and gives it, or none when there is no
+/// lease.
 priv fn update_lease(paths: RunPaths, id: str, change: Lease -> Lease fails E) -> Option<Lease> needs { Store } fails { clikit.Fault, E } {
     with_lease_lock(paths, id) { =>
         let next: Option<Lease> = if read_lease(paths, id)? is .Some(current) { .Some(change(current)?) } else { .None }
@@ -54,17 +53,16 @@ priv fn update_lease(paths: RunPaths, id: str, change: Lease -> Lease fails E) -
     }?
 }
 
-/// `storeLease`: writes `lease` for a caller that holds its lock.
+/// Writes `lease` for a caller that holds its lock.
 priv fn store_lease(paths: RunPaths, lease: Lease) needs { Store } fails { clikit.Fault } {
     write_atomically(lease_path(paths, lease.task), std.bytes.of_str(stable_stringify(lease_json(lease))))?
 }
 
-/// `removeLease`.
 priv fn remove_lease(paths: RunPaths, id: str) needs { Programs } fails { clikit.Fault } {
     with_lease_lock(paths, id) { => remove_file(lease_path(paths, id))? }?
 }
 
-/// `withLeaseLock`: calls `use` while no other ari changes the lease of the task `id`.
+/// Calls `use` while no other ari changes the lease of the task `id`.
 priv fn with_lease_lock<T>(paths: RunPaths, id: str, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
     with_lock(lease_lock_path(paths, id), "the run lease of task \"$id\"", use)?
 }

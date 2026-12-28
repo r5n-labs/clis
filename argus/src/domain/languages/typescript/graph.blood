@@ -1,7 +1,7 @@
 namespace argus
 
-/// A unit of a project in selections, `UnitRecord` in reference-graph.ts. `selection` is the number
-/// of the last selection that holds it, `depth` and `full` say how; the rest is worked out once.
+/// A unit of a project in selections. `selection` is the number of the last selection that holds
+/// it, `depth` and `full` say how; the rest is worked out once.
 priv struct TsRecord {
     module: u64
     unit: u64
@@ -22,15 +22,15 @@ priv enum TsLink {
     Note(u64)
 }
 
-/// A line of a report about what was not followed, `Note` in reference-graph.ts.
+/// A line of a report about what was not followed.
 priv struct TsNote {
     message: str
     bytes: u64
     selection: u64 = 0
 }
 
-/// Where the uses of a unit lead, each place once, `steps` in reference-graph.ts. They are followed
-/// once per project, however many selections hold the unit.
+/// Where the uses of a unit lead, each place once. They are followed once per project, however many
+/// selections hold the unit.
 priv fn ts_links(mut p: TsProject, modules: [TsModule], record: u64) -> Vec<TsLink> {
     if p.records[record].links is .Some(known) { return known.clone() }
     let m = p.records[record].module
@@ -85,8 +85,8 @@ priv fn ts_unit_note(mut p: TsProject, modules: [TsModule], record: u64, what: s
     ts_note(mut p, m, "$what: ${modules[m].path}:${modules[m].units[p.records[record].unit].name}")
 }
 
-/// The text of a unit with its documentation, `source` in reference-graph.ts: the whole of it, or
-/// for a class that is not `full` its heading and its fields.
+/// The text of a unit with its documentation: the whole of it, or for a class that is not `full`
+/// its heading and its fields.
 priv fn ts_record_source(p: TsProject, modules: [TsModule], record: u64, full: bool) -> str {
     let m = p.records[record].module
     let unit = p.records[record].unit

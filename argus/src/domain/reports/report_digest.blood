@@ -14,9 +14,9 @@ priv fn digest_object(mut d: Digest, keys: [str], value: (mut Digest, u64) -> ()
     digest_push(mut d, "}")
 }
 
-/// The hash that a snapshot keeps of its report, `snapshotReportHash` in ReviewSnapshotStore.ts: the
-/// members `keys` without the verdict file, the time and the snapshot's own id. The results and the
-/// contexts, whose ids are `context_ids`, are made one at a time.
+/// The hash that a snapshot keeps of its report: the members `keys` without the verdict file, the
+/// time and the snapshot's own id. The results and the contexts, whose ids are `context_ids`, are
+/// made one at a time.
 priv fn report_hash(keys: [str], context_ids: [str], results: u64, context: u64 -> std.json.Value, result: u64 -> std.json.Value, member_of: str -> std.json.Value) -> str {
     let hashed: Vec<str> = ["generatedAt", "snapshotId"]
     for key in keys {
@@ -43,7 +43,7 @@ priv fn report_hash(keys: [str], context_ids: [str], results: u64, context: u64 
     hex_of(d.first.finish())
 }
 
-/// `snapshotReportHash` of the report `r`.
+/// `report_hash` of the report `r`.
 priv fn snapshot_report_hash(r: Report) -> str {
     let ids: Vec<str> = []
     for c in r.contexts { ids.push(c.0.clone()) }

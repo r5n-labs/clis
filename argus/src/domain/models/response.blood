@@ -1,6 +1,6 @@
 namespace argus
 
-/// A checked answer of a provider, `ApiResponse` in systemone/schemas.ts.
+/// A checked answer of a provider.
 priv struct ModelResponse {
     model: str
     answers: Vec<(str, Answer)>
@@ -8,8 +8,7 @@ priv struct ModelResponse {
     output_tokens: f64
 }
 
-/// The answer `v` to a request that asked questions with the criteria `asked`, in their order,
-/// `parseResponse` in systemone/schemas.ts.
+/// The answer `v` to a request that asked questions with the criteria `asked`, in their order.
 priv fn parse_model_response(v: Option<std.json.Value>, asked: [Vec<(str, str)>]) -> ModelResponse fails { Invalid } {
     let raw = record_of(v, "API response")?
     let given = record_of(member(raw, "answers"), "answers")?

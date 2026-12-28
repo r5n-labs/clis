@@ -16,7 +16,7 @@ priv enum Provider {
     Cloudflare
 }
 
-/// A resolved review model, `ReviewModel` in models.ts. A limit of `.None` is unlimited.
+/// A resolved review model. A limit of `.None` is unlimited.
 priv struct ReviewModel {
     id: str
     provider: Provider
@@ -38,7 +38,6 @@ priv fn within(limit: Option<u64>, n: u64) -> bool {
     }
 }
 
-/// The review model `model` names, `resolveModel` in models.ts.
 priv fn resolve_model(model: str) -> ReviewModel fails { Invalid } {
     let name: str = if model.starts_with(CLOUDFLARE_PREFIX) { model[CLOUDFLARE_PREFIX.len()..].clone() } else { model.clone() }
     if name == "clef" || name == "clef-flash" {

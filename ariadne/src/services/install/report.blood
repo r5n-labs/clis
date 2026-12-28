@@ -24,7 +24,7 @@ priv struct IntegrationReport {
     git_hooks: GitHooksReport
 }
 
-/// `integrationReport`: looks at the hooks again, because `state` comes from before the installation.
+/// Looks at the hooks again, because `state` comes from before the installation.
 priv fn integration_report(state: InstallState) -> IntegrationReport needs { Programs } fails { clikit.Fault } {
     let agents: Vec<AgentReport> = []
     for info in state.agents {
@@ -38,7 +38,7 @@ priv fn integration_report(state: InstallState) -> IntegrationReport needs { Pro
     IntegrationReport { agents, git_hooks: GitHooksReport { directory: state.git_hooks_directory.clone(), manager, installed } }
 }
 
-/// `installedHooks`: a file that ari cannot read has no hooks of ari.
+/// A file that ari cannot read has no hooks of ari.
 priv fn has_hooks(root: str, adapter: HookAdapter) -> bool needs { Programs } fails { clikit.Fault } {
     agent_hooks_installed(root, adapter) catch { f => if is_interruption(f) { fail f } else { false } }
 }

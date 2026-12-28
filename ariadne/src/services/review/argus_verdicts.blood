@@ -41,8 +41,8 @@ priv struct AnswersToImport {
     model: Option<str>
 }
 
-/// `sendVerdicts`: hands the answers of the reviewer to argus, when argus asked for some and the review
-/// ended cleanly. `.None` when it did not ask.
+/// Hands the answers of the reviewer to argus, when argus asked for some and the review ended cleanly.
+/// `.None` when it did not ask.
 priv fn send_verdicts(request: VerdictsRequest) -> Option<SentVerdicts> needs { TrustPrompt, std.sys.Random } fails { clikit.Fault } {
     let .Some(offer) = request.offer else { return .None }
     let read = if request.written is .Some(value) { read_answers(.Some(value), request.offered) } else { read_answers(.None, request.offered) }
@@ -61,7 +61,7 @@ priv fn send_verdicts(request: VerdictsRequest) -> Option<SentVerdicts> needs { 
     .Some(SentVerdicts { summary, warnings })
 }
 
-/// `importAnswers`: gives argus the answers in a file that only the user can read and that is gone after it.
+/// Gives argus the answers in a file that only the user can read and that is gone after it.
 priv fn import_answers(context: ArgusContext, given: AnswersToImport) -> ImportedAnswers needs { TrustPrompt, std.sys.Random } fails { clikit.Fault } {
     let sent = given.answers.len()
     if sent == 0 { return ImportedAnswers {} }

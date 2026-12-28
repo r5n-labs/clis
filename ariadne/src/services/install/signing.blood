@@ -41,8 +41,8 @@ priv const UNSAFE_PRINCIPAL: str = ",\"*?!"
 priv const SIGNING_INSTALL_HINT: str = "Set git up to sign with SSH as for signed commits (git config --global gpg.format ssh, git config --global user.signingkey <key file>, and user.email), then run 'ari install --signing' again"
 priv const SIGNING_PRINCIPAL_HINT: str = "Set user.email to your plain address, without whitespace, commas, quotes or the pattern characters * ? !, then run 'ari install --signing' again"
 
-/// `signingEdit`: what requires signed decisions in a project with the configuration `config` and the list of allowed
-/// signers `signers`. Fails when git cannot sign with SSH here, or when the list limits the key on purpose.
+/// What requires signed decisions in a project with the configuration `config` and the list of allowed signers
+/// `signers`. Fails when git cannot sign with SSH here, or when the list limits the key on purpose.
 priv fn signing_edit(signing: SigningFound, config: Option<str>, signers: Option<str>, now: u64) -> SigningEdit fails { clikit.Fault } {
     let checked = listed_setup(signing, signers, now)?
     let signers_next = if checked.listed { (signers ?? "").clone() } else { with_signer_line(signers, checked.setup) }
@@ -56,18 +56,18 @@ priv fn signing_edit(signing: SigningFound, config: Option<str>, signers: Option
     }
 }
 
-/// `signingOffer`: what a person reads before ari asks whether to require signatures.
+/// What a person reads before ari asks whether to require signatures.
 priv fn signing_offer(setup: SigningSetup) -> str {
     visible_line("Signing lists ${setup.key_type} ${setup.fingerprint} of ${setup.principal} in $ALLOWED_SIGNERS_PATH and sets $SIGNING_KEY to $SIGNING_REQUIRED")
 }
 
-/// `usableSigning`: the setup when `signing_edit` would take it.
+/// The setup when `signing_edit` would take it.
 priv fn usable_signing(signing: SigningFound, signers: Option<str>, now: u64) -> Option<SigningSetup> {
     let checked = try listed_setup(signing, signers, now)
     if move checked is .Ok(found) { .Some(found.setup) } else { .None }
 }
 
-/// `signingProblem`: what is wrong with the row of a report that names `file` and the entry `key`.
+/// What is wrong with the row of a report that names `file` and the entry `key`.
 priv fn signing_problem(root: str, file: str, key: Option<str>) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     if file == CONFIG_PATH { return if requires_signing(read_ari_config(root)?.signing) { .None } else { .Some("does not set $SIGNING_KEY") } }
     let .Some(text) = working_signers(root)? else { return .Some("does not exist") }
@@ -76,13 +76,12 @@ priv fn signing_problem(root: str, file: str, key: Option<str>) -> Option<str> n
     if signer_lists_principal(text, principal) { .None } else { .Some("lists no key for ${escape_hidden(principal)}") }
 }
 
-/// `signingDescription`: the same for a row that is right.
+/// The same for a row that is right.
 priv fn signing_description(file: str, key: Option<str>) -> str {
     if file == CONFIG_PATH { "$SIGNING_KEY is $SIGNING_REQUIRED" } else { "$ALLOWED_SIGNERS_PATH lists ${escape_hidden(key ?? "")}" }
 }
 
-/// `checkedSetup`: a list that has the key for another time only was limited by a person, so ari does not list the key
-/// again.
+/// A list that has the key for another time only was limited by a person, so ari does not list the key again.
 priv fn listed_setup(signing: SigningFound, signers: Option<str>, now: u64) -> ListedSetup fails { clikit.Fault } {
     let setup = match signing {
         .Ready(found) => found.clone(),
@@ -107,7 +106,7 @@ priv fn is_safe_principal(principal: str) -> bool {
     true
 }
 
-/// `appendedSigner`: the list `text` with a line for `setup` at its end.
+/// The list `text` with a line for `setup` at its end.
 priv fn with_signer_line(text: Option<str>, setup: SigningSetup) -> str {
     let before = text ?? ""
     let separator = if before.is_empty() || before.ends_with("\n") { "" } else { "\n" }
@@ -124,7 +123,6 @@ priv fn signing_config_text(text: Option<str>) -> str fails { clikit.Fault } {
     json_object_text(text, next)?
 }
 
-/// `keyDetail`.
 priv fn signing_key_detail(setup: SigningSetup) -> str {
     "${setup.key_type} ${setup.fingerprint} (user.signingkey from the ${setup.key_scope} git config)"
 }

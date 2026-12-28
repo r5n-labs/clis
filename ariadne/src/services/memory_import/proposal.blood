@@ -37,8 +37,8 @@ priv struct ImportFacts {
     max_bytes: u64
 }
 
-/// `readImportProposalFile`: everything that is wrong with the form of the file is a problem, so that its
-/// author sees all of it at once.
+/// Everything that is wrong with the form of the file is a problem, so that its author sees all of it at
+/// once.
 priv fn read_import_proposal(path: str, limit: u64) -> ReadProposal needs { std.sys.Fs } fails { clikit.Fault } {
     if !exists_at(path) { fail exit_fault("The proposal file $path does not exist", IMPORT_PROPOSAL_HINT) }
     let bytes = read_bytes(path)?
@@ -174,7 +174,7 @@ priv fn import_budget_problems(proposal: ImportProposal, facts: ImportFacts, tie
     out
 }
 
-/// `committedProblems`: why `entry` may not get into a commit.
+/// Why `entry` may not get into a commit.
 priv fn uncommittable_import(entry: ProposedImport, place: str, current: Map<str, ScannedMemory>, p: PrivacyPatterns) -> Vec<str> fails { clikit.Fault } {
     let out: Vec<str> = []
     let found: Vec<str> = []
@@ -189,8 +189,7 @@ priv fn uncommittable_import(entry: ProposedImport, place: str, current: Map<str
     out
 }
 
-/// `proposalPathProblem`: refuses a proposal inside a working tree that git does not ignore, because it holds
-/// private text.
+/// Refuses a proposal inside a working tree that git does not ignore, because it holds private text.
 priv fn import_path_problem(root: str, file: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     if !exists_at(file) { return .None }
     let real = real_path(file)?

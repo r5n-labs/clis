@@ -9,7 +9,7 @@ priv const RETRYABLE_STATUSES: [u64; 8] = [408, 429, 500, 502, 503, 504, 520, 52
 priv const CREDENTIAL_STATUSES: [u64; 2] = [401, 403]
 priv const SAVED_WORK: str = "Completed evaluations are saved. No invalid answers were marked as checked."
 
-/// Why a request gave no answer that can be used, `RequestFailure` in providers/retries.ts.
+/// Why a request gave no answer that can be used.
 priv struct RequestFailure {
     message: str
     retryable: bool
@@ -18,7 +18,7 @@ priv struct RequestFailure {
     causes: Vec<str> = []
 }
 
-/// What a person is told when a request will be repeated, `RetryNotice` in providers/retries.ts.
+/// What a person is told when a request will be repeated.
 priv struct RetryNotice {
     reason: str
     retry: u64
@@ -26,8 +26,8 @@ priv struct RetryNotice {
     delay_ms: f64
 }
 
-/// The failure that the HTTP status `status` means, `httpFailure` in providers/retries.ts.
-/// `retry_after` is the header of that name, and `now` the time in milliseconds since 1970.
+/// The failure that the HTTP status `status` means. `retry_after` is the header of that name,
+/// and `now` the time in milliseconds since 1970.
 priv fn http_request_failure(status: u64, retry_after: Option<str>, now: f64, provider: str) -> RequestFailure {
     let wait: f64 = match retry_after {
         .Some(header) => retry_after_ms(header, now),
@@ -52,7 +52,7 @@ priv fn whole_seconds(ms: f64) -> str {
     js_number((ms / SECOND_MS).ceil())
 }
 
-/// What to do about `f`, `failureHint` in providers/retries.ts.
+/// What a person can do about `f`.
 priv fn request_failure_hint(f: RequestFailure, credentials: str) -> str {
     if f.status is .Some(status) && has_status(CREDENTIAL_STATUSES, status) {
         return "Check $credentials; rerunning with the same credentials cannot succeed. $SAVED_WORK"

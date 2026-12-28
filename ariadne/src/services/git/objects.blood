@@ -7,14 +7,14 @@ priv const GITLINK_MODE: str = "160000"
 priv const TREE_FIELDS: u64 = 3
 priv const NEWLINE: u8 = 0x0a
 
-/// `treeBlobs`: the blobs of the paths in the commit `commit` that `globs` match.
+/// The blobs of the paths in the commit `commit` that `globs` match.
 priv fn tree_blobs(root: str, commit: str, globs: [str]) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
     if globs.len == 0 { return Map.new() }
     matching_blobs(tree_entries(root, commit)?, globs)
 }
 
-/// `treeEntries`: the blob of every path in the commit `commit`, submodules left out. That of a symbolic
-/// link starts with `symlink `.
+/// The blob of every path in the commit `commit`, submodules left out. That of a symbolic link starts
+/// with `symlink `.
 priv fn tree_entries(root: str, commit: str) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
     let out: Map<str, str> = Map.new()
     for line in split_nul(run_git(root, ["ls-tree", "-r", "-z", "--full-tree", commit.clone()], GitOptions {})?.stdout) {
@@ -27,7 +27,7 @@ priv fn tree_entries(root: str, commit: str) -> Map<str, str> needs { Programs }
     out
 }
 
-/// `matchingBlobs`: those of `entries` whose path `globs` match.
+/// Those of `entries` whose path `globs` match.
 priv fn matching_blobs(entries: Map<str, str>, globs: [str]) -> Map<str, str> {
     let wanted = globs_of(globs)
     let out: Map<str, str> = Map.new()
@@ -37,7 +37,7 @@ priv fn matching_blobs(entries: Map<str, str>, globs: [str]) -> Map<str, str> {
     out
 }
 
-/// `checkoutHash`: the hash that `file_hashes` gives for `path` once `blob` is checked out there.
+/// The hash that `file_hashes` gives for `path` once `blob` is checked out there.
 priv fn checkout_hash(cwd: str, path: str, blob: str) -> str needs { Programs } fails { clikit.Fault } {
     if !blob.starts_with(SYMLINK_BLOB_PREFIX) {
         return sha256_hex(git_bytes(cwd, ["cat-file", "--filters", "--path=$path", blob.clone()], GitOptions {})?.view_of())
@@ -46,7 +46,7 @@ priv fn checkout_hash(cwd: str, path: str, blob: str) -> str needs { Programs } 
     "$SYMLINK_HASH_PREFIX${sha256_hex(target.view_of())}"
 }
 
-/// `readBlobs`: the texts of the blobs `objects`, in their order.
+/// The texts of the blobs `objects`, in their order.
 priv fn read_blobs(cwd: str, objects: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     read_blobs_with(cwd, objects, [])?
 }

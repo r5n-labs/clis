@@ -8,8 +8,7 @@ priv struct SnapshotFinding {
     fix: str
 }
 
-/// `checkSnapshots`: whether the snapshots of this working tree can be read, are as ari wrote them, and can get
-/// another one.
+/// Whether the snapshots of this working tree can be read, are as ari wrote them, and can get another one.
 priv fn check_snapshots(root: str) -> DoctorCheck needs { Programs } fails { clikit.Fault } {
     let state = state_directory(root)?
     let history = read_snapshots(state)?
@@ -39,7 +38,7 @@ priv fn snapshots_text(entries: u64, tasks: u64) -> str {
     "$entries ${if entries == 1 { "entry" } else { "entries" }} for $tasks ${if tasks == 1 { "task" } else { "tasks" }}, all intact; the directory can be written"
 }
 
-/// `nearestExisting`: `path`, or the first directory above it that exists.
+/// `path`, or the first directory above it that exists.
 priv fn nearest_existing(path: str) -> str needs { std.sys.Fs } {
     let current = path.clone()
     while !exists_at(current) && dir_name(current) != current { current = dir_name(current) }

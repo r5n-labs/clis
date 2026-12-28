@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// `configChanges`: the files of ari's configuration that the commits of `window` change. For the list of
-/// allowed signers it says who came and who went.
+/// The files of ari's configuration that the commits of `window` change. For the list of allowed signers
+/// it says who came and who went.
 priv fn config_changes(root: str, window: VerifyWindow) -> Vec<ConfigChange> needs { Programs } fails { clikit.Fault } {
     let out: Vec<ConfigChange> = []
     let .Some(fork) = range_fork(window) else { return out }
@@ -17,8 +17,8 @@ priv fn config_changes(root: str, window: VerifyWindow) -> Vec<ConfigChange> nee
     out
 }
 
-/// `changedPaths`: the paths below `.ari` that `window` changes, or in local mode every path, also one that
-/// a person changed in a merge.
+/// The paths below `.ari` that `window` changes, or in local mode every path, also one that a person
+/// changed in a merge.
 priv fn changed_ari_paths(root: str, window: VerifyWindow, fork: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     if window.mode != .Local {
         return split_nul(run_git(root, ["diff", "--name-only", "--no-renames", "-z", fork.clone(), window.head.clone(), "--", ARI_DIRECTORY], GitOptions {})?.stdout)

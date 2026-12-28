@@ -11,7 +11,7 @@ priv fn invalid(message: str) -> Invalid {
     Invalid { message: message.clone() }
 }
 
-/// `inner` with `label: ` before its message, `labelled` in validation.ts.
+/// `inner` with `label: ` before its message.
 priv fn labelled_invalid(label: str, inner: Invalid) -> Invalid {
     Invalid { message: "$label: ${inner.message}", hint: inner.hint.clone() }
 }

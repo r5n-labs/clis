@@ -14,8 +14,8 @@ priv struct ReceiptVerdict {
     fixes: Vec<str> = []
 }
 
-/// `checkReceipts`: whether every receipt in `scopes` is for a file that still holds what ari wrote, so that an
-/// uninstallation can restore it.
+/// Whether every receipt in `scopes` is for a file that still holds what ari wrote, so that an uninstallation
+/// can restore it.
 priv fn check_receipts(scopes: [ScopeBase]) -> DoctorCheck needs { std.sys.Fs } {
     let verdict = ReceiptVerdict {}
     for scope in scopes {
@@ -36,7 +36,6 @@ priv fn check_receipts(scopes: [ScopeBase]) -> DoctorCheck needs { std.sys.Fs } 
     doctor_pass(RECEIPTS_CHECK, "${verdict.matches} of $total match their files$edited")
 }
 
-/// `inspectStore`.
 priv fn judge_store(scope: ScopeBase, kind: ReceiptKind, store: str, mut verdict: ReceiptVerdict) needs { std.sys.Fs } {
     match inspect_receipts(scope.receipts, store) {
         .Absent => {},

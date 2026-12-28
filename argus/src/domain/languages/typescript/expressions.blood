@@ -1,7 +1,7 @@
 namespace argus
 
-/// The expressions of a module as they are read, `ExpressionReader` in syntax.ts. A node is read
-/// once, and each name is one expression, apart from the same name where a type stands.
+/// The expressions of a module as they are read. A node is read once, and each name is one
+/// expression, apart from the same name where a type stands.
 priv struct TsReader {
     expressions: Vec<TsExpression>
     known: Map<SyntaxNode, u64>
@@ -79,7 +79,6 @@ priv fn ts_read(mut r: TsReader, t: SyntaxTree, f: TsFields, node: Option<Syntax
     read
 }
 
-/// What `n` is to its expression, `interpret` in syntax.ts.
 priv fn ts_form(mut r: TsReader, t: SyntaxTree, f: TsFields, n: SyntaxNode) -> TsForm {
     match node_kind(t, n) {
         "identifier" | "this" | "super" => .Whole(ts_name(mut r, node_text(t, n))),
@@ -107,7 +106,7 @@ priv fn ts_form(mut r: TsReader, t: SyntaxTree, f: TsFields, n: SyntaxNode) -> T
     }
 }
 
-/// The names that a pattern binds, in order, `patternNames` in syntax.ts.
+/// The names that a pattern binds, in order.
 priv fn ts_pattern_names(t: SyntaxTree, f: TsFields, pattern: Option<SyntaxNode>) -> Vec<str> {
     let names: Vec<str> = []
     let .Some(whole) = pattern else { return names }

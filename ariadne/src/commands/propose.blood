@@ -87,7 +87,7 @@ priv fn run_propose(flags: ProposeFlags, id: Option<str>) -> clikit.Outcome need
     clikit.Outcome { doc: filed_proposal_json(filed), text: render_proposed(filed) }
 }
 
-/// `proposeMode`: what `flags` suggest, nothing for `--withdraw`, or what is wrong with them.
+/// What `flags` suggest, nothing for `--withdraw`, or what is wrong with them.
 priv fn propose_mode(flags: ProposeFlags, id: Option<str>) -> Option<Suggestion> fails { clikit.Fault } {
     let modes: Vec<str> = []
     if flags.answer.is_some() { modes.push("--answer") }
@@ -110,7 +110,7 @@ priv fn propose_mode(flags: ProposeFlags, id: Option<str>) -> Option<Suggestion>
     .Some(.Contract { reason, onto: flags.onto.clone() })
 }
 
-/// `requireHolding`: the working tree that holds the task `id`.
+/// The working tree that holds the task `id`.
 priv fn require_holding(root: str, id: str) -> HeldTask needs { Store, UserPlaces, std.sys.Stdio } fails { clikit.Fault } {
     let found = find_holding(root, id)?
     if found.held is .Some(held) { return held.clone() }
@@ -119,7 +119,7 @@ priv fn require_holding(root: str, id: str) -> HeldTask needs { Store, UserPlace
     fail exit_fault("Task \"$id\" was not found in any worktree that ari could read", "The warnings above name what could not be read; fix it and propose again")
 }
 
-/// `requireProposable`: a person could accept `suggestion` as it is, and it holds nothing that must stay private.
+/// A person could accept `suggestion` as it is, and it holds nothing that must stay private.
 priv fn require_proposable(held: HeldTask, suggestion: Suggestion) needs { Workflow } fails { clikit.Fault } {
     let record = held.state.stored.task.record
     if proposal_refusal(held, suggestion)? is .Some(why) { fail clikit.fault("ProposalNotApplicable", why, "Look at the task with 'ari task ${record.id}'") }
@@ -135,7 +135,7 @@ priv fn require_proposable(held: HeldTask, suggestion: Suggestion) needs { Workf
     if suggestion is .Contract { onto, .. } && onto is .Some(name) { let _ = resolve_commit(held.state.root, name)? }
 }
 
-/// `requireStorable`: the inbox can read the file of `proposal`.
+/// The inbox can read the file of `proposal`.
 priv fn require_storable(proposal: DecisionProposal) fails { clikit.Fault } {
     let size = serialise_proposal(proposal).len()
     if size <= PROPOSAL_MAX_BYTES { return }
@@ -150,7 +150,7 @@ priv fn trimmed_suggestion(suggestion: Suggestion) -> Suggestion {
     }
 }
 
-/// `codeOf`: the code with which a person accepts the proposal of `kind` for the task `id`.
+/// The code with which a person accepts the proposal of `kind` for the task `id`.
 priv fn code_of_proposal(root: str, id: str, kind: ProposalKind) -> Option<str> needs { Store, UserPlaces } fails { clikit.Fault } {
     let .Some(held) = find_holding(root, id)?.held else { return .None }
     let wanted: ItemKind = if kind is .Answer { .Answer } else { .Contract }

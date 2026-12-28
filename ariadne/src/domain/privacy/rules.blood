@@ -226,7 +226,7 @@ priv fn internal_hosts(p: PrivacyPatterns, line: str, mode: PrivacyMode) -> Vec<
     out
 }
 
-/// `isHostShaped`: whether the name at `found` is a host and not a member of an object in code.
+/// Whether the name at `found` is a host and not a member of an object in code.
 priv fn is_host_shaped(line: str, found: TextSpan) -> bool {
     let host = line[found.start..found.end].clone()
     if host.split(".").len() >= MIN_HOST_LABELS || host.contains("-") || has_digit(host) { return true }
@@ -348,7 +348,7 @@ priv fn home_findings(p: PrivacyPatterns, line: str, mode: PrivacyMode) -> Vec<P
     out
 }
 
-/// `homeMatches`: the directories of people that `pattern` finds, without the slash behind them.
+/// The directories of people that `pattern` finds, without the slash behind them.
 priv fn home_directories(pattern: JsPattern, line: str) -> Vec<PrivacyFinding> fails { PatternStopped } {
     let out: Vec<PrivacyFinding> = []
     for m in js_matches(pattern, line)? {
@@ -378,8 +378,8 @@ priv fn ends_a_path(c: u32) -> bool {
     }
 }
 
-/// `isHomeDirectory`: whether the path that starts at `path` is one of a file system, and not a
-/// relative one or that of a web page. The directory of the user starts at `start`.
+/// Whether the path that starts at `path` is one of a file system, and not a relative one or that
+/// of a web page. The directory of the user starts at `start`.
 priv fn is_home_directory(line: str, path: u64, start: u64) -> bool {
     if line.byte(path) != '/' && line.byte(path) != '\\' { return false }
     !(ends_with_web_scheme(line[..path]) && names_a_host(line[path..start + 1]))

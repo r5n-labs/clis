@@ -109,7 +109,7 @@ priv fn mode_error(message: str, mode: MemoryMode) -> clikit.Fault {
     clikit.usage_error(message, "Run '${memory_form(mode)}'")
 }
 
-/// `memoryRequest`: what `flags` and `operands` ask for. `json` says whether stdout is kept for a document.
+/// What `flags` and `operands` ask for. `json` says whether stdout is kept for a document.
 priv fn memory_request(flags: MemoryFlags, operands: [str], json: bool) -> MemoryRequest fails { clikit.Fault } {
     let mode = single_mode(flags)?
     if mode == .Some(.Browse) { return browse_request(flags, operands, json)? }
@@ -167,7 +167,7 @@ priv fn single_mode(flags: MemoryFlags) -> Option<MemoryMode> fails { clikit.Fau
     fail clikit.usage_error("--$first and --$second exclude each other", "Pass at most one mode, as in '${memory_form(mode)}' or '${memory_form(other)}'")
 }
 
-/// `requireDependentOptions`: refuses an option that `mode` does not have.
+/// Refuses an option that `mode` does not have.
 priv fn require_dependent_options(flags: MemoryFlags, mode: Option<MemoryMode>, operands: [str]) fails { clikit.Fault } {
     if flags.all && !filters_entries(mode, operands) {
         let message = "--all applies only to the list of entries and to --search"
@@ -201,7 +201,7 @@ priv fn browse_request(flags: MemoryFlags, operands: [str], json: bool) -> Memor
     .Browse
 }
 
-/// `filterRequest`: which entries the list or a search shows.
+/// Which entries the list or a search shows.
 priv fn filter_request(flags: MemoryFlags, mode: Option<MemoryMode>, operands: [str]) -> EntryFilter fails { clikit.Fault } {
     if !filters_entries(mode, operands) {
         if flags.kind.is_none() && flags.path.is_none() && flags.tier.is_none() { return EntryFilter {} }
@@ -215,7 +215,7 @@ priv fn filter_request(flags: MemoryFlags, mode: Option<MemoryMode>, operands: [
     }
 }
 
-/// `takesTaskFilter`: whether a list of entries comes out, which a filter can make shorter.
+/// Whether a list of entries comes out, which a filter can make shorter.
 priv fn filters_entries(mode: Option<MemoryMode>, operands: [str]) -> bool {
     mode == .Some(.Search) || (mode.is_none() && operands.len == 0)
 }
@@ -240,7 +240,7 @@ priv fn asked_kinds(value: str) -> Vec<KnowledgeKind> fails { clikit.Fault } {
     out
 }
 
-/// `parsePaths`: the paths and globs of a filter.
+/// The paths and globs of a filter.
 priv fn asked_paths(value: str) -> Vec<str> fails { clikit.Fault } {
     let globs = split_glob_list(value)
     let problem: Option<str> = if globs.is_empty() { .Some("it names no path") } else { .None }

@@ -3,8 +3,8 @@ namespace argus
 priv const UNRESOLVED_BYTES: u64 = 8000
 priv const SOURCE_OMISSION: str = "Omitted by context allowance: "
 
-/// How far a reference selection may go, `ReferenceOptions` in analysis/contracts.ts. A field that
-/// is `.None` was not given, which a language may tell apart from its default.
+/// How far a reference selection may go. A field that is `.None` was not given, which a language may
+/// tell apart from its default.
 @derive(Copy)
 priv struct ReferenceOptions {
     depth: Option<u64> = .None
@@ -18,8 +18,8 @@ priv struct Unresolved {
     expressions: Vec<str>
 }
 
-/// The source of a target with the sources that it rests on, `ReferenceSelection` in
-/// analysis/contracts.ts. `related` holds a path and a text, in the order of insertion.
+/// The source of a target with the sources that it rests on. `related` holds a path and a text, in the
+/// order of insertion.
 priv struct ReferenceSelection {
     source: str
     related: Vec<(str, str)> = []
@@ -27,8 +27,8 @@ priv struct ReferenceSelection {
     scope: Option<str> = .None
 }
 
-/// Evidence beside the references of a target, held to `budget` bytes, `SupportingContext` in
-/// contexts/SupportingContext.ts. Frameworks and reviews add to it.
+/// Evidence beside the references of a target, held to `budget` bytes. Frameworks and reviews add to
+/// it.
 priv struct SupportingEvidence {
     budget: u64
     bytes: u64 = 0

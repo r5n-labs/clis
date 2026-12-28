@@ -7,14 +7,14 @@ priv struct TargetPlace {
     target: u64
 }
 
-/// Where the methods of a language write each literal, `targetLiteralUsages` in
-/// analysis/literal-index.ts. Build it once for a project and ask it for every literal.
+/// Where the methods of a language write each literal. Build it once for a project and ask it for
+/// every literal.
 priv struct LiteralIndex {
     methods: Map<str, Vec<TargetPlace>>
 }
 
-/// What a use of a literal shows, `LiteralEvidence` in analysis/contracts.ts: the source around it,
-/// every string of that source once, and the paths and texts that belong to it.
+/// What a use of a literal shows: the source around it, every string of that source once, and the
+/// paths and texts that belong to it.
 priv struct LiteralEvidence {
     source: str
     strings: Vec<str>

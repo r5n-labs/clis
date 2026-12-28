@@ -26,9 +26,9 @@ priv struct Decided {
 priv const TRUST_KEPT: str = "the trust record was kept"
 priv const THIS_ONE_KEPT: str = "this decision was not recorded"
 
-/// `decideTogether`: asks the person once for all of `picked`, who confirm that they are there, and records them one
-/// after the other. A failure before anything is recorded is the failure of this call; after that it is the outcome
-/// of its decision, and the later ones are not reached.
+/// Asks the person once for all of `picked`, who confirm that they are there, and records them one after the other.
+/// A failure before anything is recorded is the failure of this call; after that it is the outcome of its decision,
+/// and the later ones are not reached.
 priv fn decide_together(here: str, picked: [Choice], json: bool) -> Vec<Decided> needs { Deciding } fails { clikit.Fault } {
     let choices = in_recording_order(picked)
     require_contracts(choices)?
@@ -44,7 +44,7 @@ priv fn decide_together(here: str, picked: [Choice], json: bool) -> Vec<Decided>
     }?
 }
 
-/// `decideOne`: the same for one decision, whose failure is the failure of this call.
+/// The same for one decision, whose failure is the failure of this call.
 priv fn decide_one(here: str, choice: TaskChoice, json: bool) -> RecordedDecision needs { Deciding } fails { clikit.Fault } {
     let id = choice.decision.id.clone()
     let decided = decide_together(here, [.Task(choice.clone())], json)?
@@ -52,7 +52,7 @@ priv fn decide_one(here: str, choice: TaskChoice, json: bool) -> RecordedDecisio
     fail plain_fault("The decision about task \"$id\" ended without a result")
 }
 
-/// `confirmRevoke`: asks the person before ari forgets that they trust the commands of `root`.
+/// Asks the person before ari forgets that they trust the commands of `root`.
 priv fn confirm_revoke(root: str, json: bool) needs { Deciding } fails { clikit.Fault } {
     let presence = resolve_presence(root)?
     let method = method_of(presence)
@@ -84,8 +84,8 @@ priv fn signing_roots(prepared: [ShownChoice]) -> Vec<str> {
     out
 }
 
-/// `confirmAll`: shows everything and waits for the person. When each decision gets a signature of their security key
-/// anyway, those touches confirm it.
+/// Shows everything and waits for the person. When each decision gets a signature of their security key anyway, those
+/// touches confirm it.
 priv fn confirm_all(here: str, prepared: [ShownChoice], presence: PresenceChoice, json: bool) needs { Deciding } fails { clikit.Fault } {
     let signing = signing_roots(prepared)
     let method = method_of(presence)
@@ -124,8 +124,8 @@ priv fn record_all(prepared: [ShownChoice], presence: PresenceChoice) -> Vec<Dec
     out
 }
 
-/// `recordOne`. `left` holds the records that the earlier decisions left: a later one about the same task is compared
-/// with that, because the record that was shown is no longer there.
+/// `left` holds the records that the earlier decisions left: a later one about the same task is compared with that,
+/// because the record that was shown is no longer there.
 priv fn record_one(shown: ShownChoice, presence: PresenceChoice, mut left: Map<str, TaskRecord>, is_first: bool) -> Recorded needs { Deciding } fails { clikit.Fault } {
     let kept: str = if is_first { NOTHING_RECORDED.clone() } else { THIS_ONE_KEPT.clone() }
     match shown.choice {
@@ -162,8 +162,7 @@ priv fn guarded_signing(own: TaskChoice, signer: Option<DecisionSigner>, record:
     .By(out)
 }
 
-/// `requireAsShown`: nothing that matters changed since the person saw it. `record` is the one that an earlier decision
-/// left, if one did.
+/// Nothing that matters changed since the person saw it. `record` is the one that an earlier decision left, if one did.
 priv fn require_as_shown(choice: Choice, record: Option<TaskRecord>, kept: str) needs { Deciding } fails { clikit.Fault } {
     match choice {
         .Trust(own) => require_same_commands(own, kept)?,
@@ -193,7 +192,7 @@ priv fn settle_choice(own: TaskChoice, record: TaskRecord) needs { Deciding } fa
     if settle_proposal(own.state.root, record, kind)? is .Some(warning) { write_warnings([warning.clone()]) }
 }
 
-/// `decisionsDigest`: the text whose digest a security key signs to confirm `choices`.
+/// The text whose digest a security key signs to confirm `choices`.
 priv fn decisions_text(choices: [Choice]) -> str {
     let all: Vec<std.json.Value> = []
     for choice in choices { all.push(digested_choice(choice)) }

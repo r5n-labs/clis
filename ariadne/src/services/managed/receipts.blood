@@ -18,19 +18,19 @@ priv enum ReceiptStore {
     Readable { path: str, receipts: Vec<(str, InstallReceipt)> },
 }
 
-/// `inspectReceipts`: the receipts in the file `store` of the state directory `state`.
+/// The receipts in the file `store` of the state directory `state`.
 priv fn inspect_receipts(state: str, store: str) -> ReceiptStore needs { std.sys.Fs } {
     let path = join_path(state, store)
     if !exists_at(path) { return .Absent }
     if read_receipts(path) is .Some(receipts) { .Readable { path, receipts: receipts.clone() } } else { .Unreadable { path } }
 }
 
-/// `readReceipt`: the receipt for `file`. A store that cannot be read has none.
+/// The receipt for `file`. A store that cannot be read has none.
 priv fn read_receipt(state: str, file: str, store: str) -> Option<InstallReceipt> needs { std.sys.Fs } {
     receipt_of(read_receipts(join_path(state, store)) ?? [], file)
 }
 
-/// `writeReceipt`: keeps `receipt` for `file`, or forgets the one that it has.
+/// Keeps `receipt` for `file`, or forgets the one that it has.
 priv fn write_receipt(state: str, file: str, receipt: Option<InstallReceipt>, store: str) needs { Store } fails { clikit.Fault } {
     let path = join_path(state, store)
     if receipt.is_none() && read_receipt(state, file, store).is_none() { return }

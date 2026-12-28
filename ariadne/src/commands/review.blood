@@ -65,7 +65,7 @@ priv fn argus_summary_json(argus: ArgusSummary) -> std.json.Value {
     js_object(members)
 }
 
-/// `renderReview`: the outcome for a person.
+/// The outcome for a person.
 priv fn render_review(report: ReviewReport) -> str {
     let own = report.outcome
     let model: str = if own.model is .Some(name) { " ($name)" } else { "" }

@@ -26,8 +26,8 @@ priv struct CheckedProposal {
     entries: Map<str, KnowledgeEntry>
 }
 
-/// `applyProposal`: does what the proposal in `file` asks for, once nothing is wrong with it. `force` lets it
-/// retire constraints and decisions, and skips the rehearsal.
+/// Does what the proposal in `file` asks for, once nothing is wrong with it. `force` lets it retire
+/// constraints and decisions, and skips the rehearsal.
 priv fn apply_proposal(root: str, file: str, force: bool) -> AppliedProposal needs { Guard, Store } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let state = state_directory(root)?
@@ -62,7 +62,7 @@ priv fn apply_proposal(root: str, file: str, force: bool) -> AppliedProposal nee
     }?
 }
 
-/// `previewProposal`: what the proposal in `file` would do now.
+/// What the proposal in `file` would do now.
 priv fn preview_proposal(root: str, file: str, force: bool) -> ProposalPreview needs { Guard } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let at = iso_now()

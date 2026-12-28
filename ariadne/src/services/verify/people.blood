@@ -17,7 +17,7 @@ priv fn person_findings(mut review: DecisionReview, passed: StageEvidence, gate:
     VerifyFindings { attested }
 }
 
-/// `reviewFindings`: who gave the review `gate`, and whether the configuration names that reviewer.
+/// Who gave the review `gate`, and whether the configuration names that reviewer.
 priv fn review_gate_findings(mut review: DecisionReview, passed: StageEvidence, gate: GateResult, references: References) -> VerifyFindings {
     let stage = passed.stage
     let machine = if references.exact is .Some(exact) { reviewer_of(exact.config) } else { matching_reviewer(gate, references) }
@@ -30,7 +30,7 @@ priv fn review_gate_findings(mut review: DecisionReview, passed: StageEvidence, 
     VerifyFindings { attested: [AttestedGate { gate: .Gate(.Review), reason: review_verdict(machine), stage: stage.clone() }] }
 }
 
-/// `eventProblems`: the approvals that no event of the history recorded.
+/// The approvals that no event of the history recorded.
 priv fn approval_event_problems(record: TaskRecord) -> Vec<str> {
     let out: Vec<str> = []
     for approval in record.approvals {
@@ -39,12 +39,11 @@ priv fn approval_event_problems(record: TaskRecord) -> Vec<str> {
     out
 }
 
-/// `reviewVerdict`.
 priv fn review_verdict(reviewer: Reviewer) -> str {
     "the verdict of ${reviewer_text(reviewer)} is not recomputed"
 }
 
-/// `matchingReviewer`: the reviewer of a configuration that `gate` names, else a person.
+/// The reviewer of a configuration that `gate` names, else a person.
 priv fn matching_reviewer(gate: GateResult, references: References) -> Reviewer {
     let configs: Vec<AriConfig> = []
     if references.fork is .Some(fork) {
@@ -68,7 +67,6 @@ priv fn is_review_by(gate: GateResult, reviewer: Reviewer) -> bool {
     }
 }
 
-/// `recordedReviewer`.
 priv fn recorded_reviewer(gate: GateResult) -> Reviewer {
     if review_summary_agent(gate.summary) is .Some(name) { return .Agent(name) }
     if gate.checks.is_empty() { .People } else { .Command(gate.checks[0].outcome.command.clone()) }
@@ -82,8 +80,8 @@ priv fn reviewer_text(reviewer: Reviewer) -> str {
     }
 }
 
-/// `omittedGateProblems`: the gates that the pack has at every commit that verify reads and that the
-/// evidence lacks. With the gates that the record froze, `structure_problems` compares them one by one.
+/// The gates that the pack has at every commit that verify reads and that the evidence lacks. With the
+/// gates that the record froze, `structure_problems` compares them one by one.
 priv fn omitted_gate_problems(task: Task, references: References) -> Vec<str> {
     let out: Vec<str> = []
     if references.exact.is_some() || references.pairs.is_empty() { return out }
@@ -108,7 +106,7 @@ priv fn omitted_gate_problems(task: Task, references: References) -> Vec<str> {
     out
 }
 
-/// `countOf`: how many gates of the kind `kind` the stage `stage` of `pair` has.
+/// How many gates of the kind `kind` the stage `stage` of `pair` has.
 priv fn defined_gates(pair: ReferencePair, stage: str, kind: GateKind) -> u64 {
     let .Some(own) = pair_stage(pair, stage) else { return 0 }
     own.gates.clone().filter({ gate => gate_kind(gate) == kind }).len()

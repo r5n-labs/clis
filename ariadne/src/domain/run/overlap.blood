@@ -10,7 +10,7 @@ priv struct Footprint {
     lock: Vec<str> = []
 }
 
-/// `staticPrefix`: the directories and the name that every path of `glob` starts with.
+/// The directories and the name that every path of `glob` starts with.
 priv fn static_prefix(glob: str) -> str {
     let kept: Vec<str> = []
     for segment in glob.split("/") {
@@ -20,19 +20,19 @@ priv fn static_prefix(glob: str) -> str {
     std.text.join(kept, "/")
 }
 
-/// `prefixesMeet`: whether one of the two leads to the other.
+/// Whether one of the two leads to the other.
 priv fn prefixes_meet(left: str, right: str) -> bool {
     if left.is_empty() || right.is_empty() || left == right { return true }
     right.starts_with("$left/") || left.starts_with("$right/")
 }
 
-/// `globsMeet`: whether a path may match both globs, judged by their beginnings alone.
+/// Whether a path may match both globs, judged by their beginnings alone.
 priv fn globs_meet(left: str, right: str) -> bool {
     prefixes_meet(static_prefix(left), static_prefix(right))
 }
 
-/// `tasksConflict`: whether one task may change what the other changes or keeps still. Two tasks may keep the
-/// same file still, and the files of ari itself never stand in the way.
+/// Whether one task may change what the other changes or keeps still. Two tasks may keep the same file still,
+/// and the files of ari itself never stand in the way.
 priv fn tasks_conflict(left: Footprint, right: Footprint) -> bool {
     let (left_scope, right_scope) = (globs_outside_state(left.scope), globs_outside_state(right.scope))
     any_globs_meet(left_scope, right_scope) || any_globs_meet(left_scope, globs_outside_state(right.lock)) || any_globs_meet(right_scope, globs_outside_state(left.lock))

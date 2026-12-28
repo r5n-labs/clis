@@ -12,8 +12,8 @@ priv struct ShellAriName {
     loose: bool
 }
 
-/// `ariName`: where `path` first names ari's directory. With `globs` the shell expands the path, so its
-/// last segment may be a pattern that matches `.ari`.
+/// Where `path` first names ari's directory. With `globs` the shell expands the path, so its last
+/// segment may be a pattern that matches `.ari`.
 priv fn shell_ari_name(path: str, globs: bool) -> Option<ShellAriName> {
     let end = path.len()
     while end > 0 && path.byte(end - 1) == '/' { end -= 1 }
@@ -62,7 +62,7 @@ priv fn holds_shell_pattern(text: str) -> bool {
     text.contains("*") || text.contains("?") || text.contains("[")
 }
 
-/// `globMatchesAri`: whether the pattern `pattern` matches `.ari`.
+/// Whether the pattern `pattern` matches `.ari`.
 priv fn pattern_names_ari(pattern: str) -> bool {
     pattern.starts_with(".") && holds_shell_pattern(pattern) && may_match(shell_segment_source(pattern, false), "i", ARI_DIRECTORY)
 }

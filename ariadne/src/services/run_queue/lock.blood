@@ -48,7 +48,7 @@ priv struct TakenLock {
     took_over: Option<RunLock>
 }
 
-/// `readRunLock`: the lock of the run that works here, or none.
+/// The lock of the run that works here, or none.
 priv fn read_run_lock(paths: RunPaths) -> Option<RunLock> needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(text) = read_file_if_there(paths.lock)? else { return .None }
     .Some(with_validation("run lock ${paths.lock}", state_file_hint(paths.lock), try read_run_lock_text(text, paths.lock))?)
@@ -76,21 +76,21 @@ priv fn read_process_space(v: Option<view std.json.Value>) -> Option<str> fails 
     .Some(space)
 }
 
-/// `refuseLiveLock`: fails with the tag `RunInProgress` while another run works here.
+/// Fails with the tag `RunInProgress` while another run works here.
 priv fn refuse_live_lock(paths: RunPaths) needs { Programs } fails { clikit.Fault } {
     let .Some(current) = read_run_lock(paths)? else { return }
     let here = current_place()?
     if lock_lives(current, here)? { fail run_in_progress(paths, current, here) }
 }
 
-/// `ownedHere`: whether the process numbers of `place` are those of `here`. A host may have got another
-/// name since, and two containers with one name are told apart by nothing else.
+/// Whether the process numbers of `place` are those of `here`. A host may have got another name since,
+/// and two containers with one name are told apart by nothing else.
 priv fn owned_here(place: LockPlace, here: LockPlace) -> bool {
     place.process_space.is_some() && place.process_space == here.process_space || place.host == here.host
 }
 
-/// `takeRunLock`: takes the lock for `claim`, also from a run that is dead. Fails with the tag
-/// `RunInProgress` while another run works here.
+/// Takes the lock for `claim`, also from a run that is dead. Fails with the tag `RunInProgress`
+/// while another run works here.
 priv fn take_run_lock(paths: RunPaths, claim: RunClaim) -> TakenLock needs { Store } fails { clikit.Fault } {
     let here = current_place()?
     let lock = placed_claim(claim, here)
@@ -108,12 +108,12 @@ priv fn take_run_lock(paths: RunPaths, claim: RunClaim) -> TakenLock needs { Sto
     }?
 }
 
-/// `takeFreeRunLock`: takes the lock for `claim` when nobody has it. A dead run keeps it.
+/// Takes the lock for `claim` when nobody has it. A dead run keeps it.
 priv fn take_free_run_lock(paths: RunPaths, claim: RunClaim) -> bool needs { Store } fails { clikit.Fault } {
     publish_run_lock(paths, placed_claim(claim, current_place()?))?
 }
 
-/// `releaseRunLock`: gives the lock back when `run` has it. One that cannot be read stays.
+/// Gives the lock back when `run` has it. One that cannot be read stays.
 priv fn release_run_lock(paths: RunPaths, run: str) needs { std.sys.Fs } fails { clikit.Fault } {
     match (try read_run_lock(paths)) {
         .Ok(lock) => if lock is .Some(own) && own.run == run { remove_file(paths.lock)? },
@@ -121,7 +121,6 @@ priv fn release_run_lock(paths: RunPaths, run: str) needs { std.sys.Fs } fails {
     }
 }
 
-/// `currentPlace`.
 priv fn current_place() -> LockPlace needs { Programs } fails { clikit.Fault } {
     let host = std.sys.Env.hostname() catch { e => fail plain_fault("Cannot tell the name of this machine: ${system_words(e.kind)}") }
     LockPlace { host, process_space: process_space()? }

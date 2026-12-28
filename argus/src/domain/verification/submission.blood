@@ -11,7 +11,7 @@ priv struct SubmittedVerdict {
     evidence: Vec<str> = []
 }
 
-/// The filled-in verdict template, `VerificationSubmission` in verification/submission.ts.
+/// The filled-in verdict template.
 priv struct Submission {
     snapshot_id: str
     reviewer: Reviewer
@@ -22,7 +22,6 @@ priv fn unknown_reviewer() -> Reviewer {
     Reviewer { model: "unknown", prompt_version: REVIEW_PROTOCOL }
 }
 
-/// `parseSubmission` in verification/submission.ts.
 priv fn parse_submission(v: Option<std.json.Value>) -> Submission fails { Invalid } {
     let members = closed(v, "verification submission", ["version", "snapshotId", "reviewer", "verdicts"])?
     if number_of(member(members, "version")) != .Some(SUBMISSION_VERSION.to_f64()) { fail invalid("Expected verification submission version 2") }
@@ -63,8 +62,7 @@ priv fn open_verdict_json(id: str) -> std.json.Value {
     item.finish()
 }
 
-/// The submission for the snapshot `snapshot_id` that a reviewer fills in, `verdictTemplate` in
-/// verification/template.ts.
+/// The submission for the snapshot `snapshot_id` that a reviewer fills in.
 priv fn verdict_template(snapshot_id: str, review_ids: [str]) -> std.json.Value {
     let verdicts = std.buf.new<std.json.Value>()
     for id in review_ids { verdicts.push(open_verdict_json(id)) }

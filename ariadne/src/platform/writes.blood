@@ -29,8 +29,8 @@ priv fn write_file_atomically(path: str, bytes: [u8], how: AtomicWrite) needs { 
     written?
 }
 
-/// `writeExclusively`: writes `path`, or fails with `exists` when something stands there. The file is
-/// complete from the first moment.
+/// Writes `path`, or fails with `exists` when something stands there. The file is complete from the
+/// first moment.
 priv fn write_exclusively(path: str, bytes: [u8], exists: clikit.Fault, mode: Option<u32>) needs { std.sys.Fs, std.sys.Random } fails { clikit.Fault } {
     let directory = dir_name(path)
     make_dirs(directory, if mode.is_some() { PRIVATE_DIRECTORY_MODE } else { DIRECTORY_MODE })?

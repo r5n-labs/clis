@@ -141,7 +141,6 @@ priv fn entry_documents(entries: [KnowledgeEntry]) -> std.json.Value {
     js_list(out)
 }
 
-/// `runSleep`.
 priv fn sleep_outcome(root: str, wanted: SleepRequest) -> clikit.Outcome needs { Guard, Store, UserPlaces } fails { clikit.Fault } {
     if wanted.undo {
         let report = if wanted.dry_run { preview_undo(root, wanted.ledger)? } else { undo_sleep(root, wanted.ledger)? }
@@ -178,7 +177,6 @@ priv fn proposal_outcome(root: str, file: str, wanted: SleepRequest) -> clikit.O
     clikit.Outcome { doc: applied_proposal_json(applied), text: render_proposal(applied) }
 }
 
-/// `runImport`.
 priv fn import_outcome(root: str, wanted: ImportRequest) -> clikit.Outcome needs { Guard, Store, UserPlaces } fails { clikit.Fault } {
     let context = import_context(root, working_directory()?)?
     match wanted {

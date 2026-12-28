@@ -5,9 +5,9 @@ priv const NO_CONFIG_REASON: str = "No .argus/config.json here or in a parent di
 priv const LIVE_LOCK_REASON: str = "Another argus process (a run or a verdict import) holds cache/run.lock"
 priv const RECLAIMED_LOCK_REASON: str = "Another argus process is replacing a stale cache/run.lock, or an earlier one left cache/run.lock.reclaim behind (remove it only when no argus process is running)"
 
-/// The commands that fit the project of the working directory, for the help page and the menu,
-/// `argusSuggestions` in help/suggestions.ts. Every global help page waits for this, so it reads local
-/// files only and starts no program. Nothing is suggested for a project that cannot be read.
+/// The commands that fit the project of the working directory, for the help page and the menu. Every
+/// global help page waits for this, so it reads local files only and starts no program. Nothing is
+/// suggested for a project that cannot be read.
 priv fn suggest_for() -> Vec<Suggestion> needs { std.sys.Fs, std.sys.Env, std.sys.Process, clikit.Sys } {
     let .Ok(cwd) = try clikit.Sys.cwd() else { return [] }
     let .Some(path) = find_config(cwd) else { return [Suggestion { command: "$PROGRAM init", reason: NO_CONFIG_REASON.clone() }] }

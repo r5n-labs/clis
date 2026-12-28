@@ -14,9 +14,9 @@ priv struct FileChange {
     after: Option<FileVersion> = .None
 }
 
-/// The unified diff of each change, `changeDiffs` in change-diff.ts. Git compares two private
-/// copies, so a file that changes meanwhile, and the attributes and settings of the project, have no
-/// part in it. The copies are always removed.
+/// The unified diff of each change. Git compares two private copies, so a file that changes
+/// meanwhile, and the attributes and settings of the project, have no part in it. The copies are
+/// always removed.
 priv fn change_diffs(changes: [FileChange]) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child } fails { clikit.Fault } {
     if changes.len() == 0 { return [] }
     let directory = private_temp_dir(DIFF_PREFIX)?

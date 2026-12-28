@@ -3,8 +3,8 @@ namespace ariadne
 priv const CHUNK_BYTES: u64 = 65_536
 priv const BATCH_EVENTS: u64 = 1000
 
-/// `journalTail`: the last `count` events of the task `id`, the oldest first. Lines that hold none are
-/// passed over, and only as much of the file is read as that takes.
+/// The last `count` events of the task `id`, the oldest first. Lines that hold none are passed over,
+/// and only as much of the file is read as that takes.
 priv fn journal_tail(state: str, id: str, count: u64) -> Vec<JournalEvent> needs { std.sys.Fs } fails { clikit.Fault } {
     let events: Vec<JournalEvent> = []
     if count == 0 { return events }
@@ -16,8 +16,8 @@ priv fn journal_tail(state: str, id: str, count: u64) -> Vec<JournalEvent> needs
     events
 }
 
-/// `journalBatches`: hands `use` the events of the task `id` from the first one on, up to a thousand at a
-/// time, so that a long journal never stands in memory as a whole.
+/// Hands `use` the events of the task `id` from the first one on, up to a thousand at a time, so that a
+/// long journal never stands in memory as a whole.
 priv fn each_journal_batch(state: str, id: str, use: [JournalEvent] -> () fails E) needs { std.sys.Fs } fails { clikit.Fault, E } {
     let .Some(file) = open_journal(journal_path(state, id)?)? else { return }
     defer std.sys.Fs.close_quiet(move file)

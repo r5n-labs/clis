@@ -93,7 +93,7 @@ priv struct HookOutcome {
     warning: Option<str> = .None
 }
 
-/// `isHookEvent`: the event with the name `name`.
+/// The event with the name `name`.
 priv fn hook_event_named(name: str) -> Option<HookEvent> {
     for (known, event) in HOOK_EVENTS {
         if known == name { return .Some(event) }

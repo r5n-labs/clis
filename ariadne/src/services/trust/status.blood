@@ -43,12 +43,11 @@ priv struct TrustWithdrawal {
     repository: Option<str>
 }
 
-/// `trustedByEnvironment`.
 priv fn trusted_by_environment() -> bool needs { std.sys.Env } {
     std.sys.Env.var(TRUST_VARIABLE) == .Some(TRUST_VARIABLE_ON)
 }
 
-/// `trustStatus`: whether the user trusts what `config` and the packs of `root` run.
+/// Whether the user trusts what `config` and the packs of `root` run.
 priv fn trust_status(root: str, config: AriConfig) -> TrustStatus needs { UserPlaces } fails { clikit.Fault } {
     let subject = trust_subject(root, config)?
     let repository = repository_directory(root)
@@ -72,13 +71,13 @@ priv fn trust_status(root: str, config: AriConfig) -> TrustStatus needs { UserPl
     TrustStatus { root: trust_key(root), repository, state, sha256: subject.sha256, trusted_sha256, trusted_at, commands: subject.commands }
 }
 
-/// `needsTrust`: whether a person has to trust these commands before ari runs one.
+/// Whether a person has to trust these commands before ari runs one.
 priv fn needs_trust(status: TrustStatus) -> bool {
     status.state is .Untrusted || status.state is .Changed
 }
 
-/// `grantTrust`: records that the user trusts the commands of `root`, which they saw as `shown`. It fails
-/// with the tag `TrustedCommandsChanged` when those are not the commands any more.
+/// Records that the user trusts the commands of `root`, which they saw as `shown`. It fails with the tag
+/// `TrustedCommandsChanged` when those are not the commands any more.
 priv fn grant_trust(root: str, config: AriConfig, shown: TrustStatus) -> TrustStatus needs { TrustStore } fails { clikit.Fault } {
     let status = trust_status(root, config)?
     if status.sha256 != shown.sha256 {
@@ -97,8 +96,8 @@ priv fn grant_trust(root: str, config: AriConfig, shown: TrustStatus) -> TrustSt
     status
 }
 
-/// `withdrawTrust`: forgets the digest `sha256`, or everything without one, for the repository of `root`
-/// and all its worktrees, and the record of `root` itself whatever it says.
+/// Forgets the digest `sha256`, or everything without one, for the repository of `root` and all its
+/// worktrees, and the record of `root` itself whatever it says.
 priv fn withdraw_trust(root: str, sha256: Option<str>) -> TrustWithdrawal needs { TrustStore } fails { clikit.Fault } {
     let repository = repository_directory(root)
     let own = trust_key(root)

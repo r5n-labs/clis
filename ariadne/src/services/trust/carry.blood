@@ -1,8 +1,8 @@
 namespace ariadne
 
-/// `carryTrust`: runs `edit`, by which ari itself changes the configuration of `root`, and trusts the
-/// result when the user trusted what stood there before, or when nothing there ran a command. It never
-/// trusts new commands of `run.setup`, which no edit of ari writes.
+/// Runs `edit`, by which ari itself changes the configuration of `root`, and trusts the result when
+/// the user trusted what stood there before, or when nothing there ran a command. It never trusts new
+/// commands of `run.setup`, which no edit of ari writes.
 priv fn carry_trust<T>(root: str, edit: () -> T fails E) -> T needs { TrustStore } fails { clikit.Fault, E } {
     let standing = trusted_setup(root)?
     let made = edit()?

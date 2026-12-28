@@ -4,7 +4,7 @@ priv const CONTEXT_QUEUE: str = "context"
 priv const FINDINGS_QUEUE: str = "findings"
 priv const INSUFFICIENT_CONTEXT: str = "insufficient_context"
 
-/// Whether an answer is worth a review, and why, `selectCandidate` in reports/selection.ts.
+/// Whether an answer is worth a review, and why.
 priv struct CandidateChoice {
     flagged: bool
     concern_probability: f64
@@ -18,7 +18,8 @@ priv fn probability_of(a: Answer, choice: str) -> f64 {
     0.0
 }
 
-/// `selectCandidate` in reports/selection.ts.
+/// Flags an answer that is one of `q.flag` and sure enough, and one that leaves the answers
+/// in `q.flag` likely enough together.
 priv fn select_candidate(q: Question, evaluation: Option<Evaluation>) -> CandidateChoice {
     let .Some(e) = evaluation else { return CandidateChoice { flagged: false, concern_probability: 0.0, reason: .None } }
     let concern: f64 = 0.0
@@ -30,7 +31,7 @@ priv fn select_candidate(q: Question, evaluation: Option<Evaluation>) -> Candida
     CandidateChoice { flagged: uncertain, concern_probability: concern, reason: if uncertain { .Some("Combined probability of concerning answers") } else { .None } }
 }
 
-/// Whether `verdict` closes a candidate, `isSettled` in reports/candidates.ts.
+/// Whether `verdict` closes a candidate.
 priv fn is_settled(verdict: Option<str>) -> bool {
     verdict is .Some(v) && v != "uncertain"
 }
@@ -49,7 +50,7 @@ priv fn queue_of_choice(r: Report, item: ReportResult, choice: str) -> Option<st
     .None
 }
 
-/// Whether somebody should look at `item`, `isReviewCandidate` in reports/candidates.ts.
+/// Whether somebody should look at `item`.
 priv fn is_review_candidate(r: Report, item: ReportResult, include_verified: bool) -> bool {
     if !include_verified && is_settled(result_verdict(item)) { return false }
     if item.flagged || item.status == BLOCKED { return true }
@@ -58,7 +59,7 @@ priv fn is_review_candidate(r: Report, item: ReportResult, include_verified: boo
     e.answer.choice == INSUFFICIENT_CONTEXT || queue_of_choice(r, item, e.answer.choice) == .Some(CONTEXT_QUEUE)
 }
 
-/// The places of the results of `r` that need a review, `reviewCandidates` in reports/llm.ts.
+/// The places of the results of `r` that need a review.
 priv fn review_candidates(r: Report, include_verified: bool) -> Vec<u64> {
     let out: Vec<u64> = []
     for i in 0..r.results.len() {
@@ -67,14 +68,14 @@ priv fn review_candidates(r: Report, include_verified: bool) -> Vec<u64> {
     out
 }
 
-/// Which of `REVIEW_QUEUES` the result `item` belongs to, `reviewQueue` in reports/queues.ts.
+/// Which of `REVIEW_QUEUES` the result `item` belongs to.
 priv fn result_queue(r: Report, item: ReportResult) -> str {
     if item.status == BLOCKED || item.status == PENDING { return CONTEXT_QUEUE }
     let .Some(e) = item.evaluation else { return FINDINGS_QUEUE }
     queue_of_choice(r, item, e.answer.choice) ?? FINDINGS_QUEUE
 }
 
-/// A candidate as `argus report list` shows it, `CandidateEntry` in reports/candidates.ts.
+/// A candidate as `argus report list` shows it.
 priv struct CandidateEntry {
     review_id: str
     queue: str
@@ -87,7 +88,6 @@ priv struct CandidateEntry {
     verification: Option<str>
 }
 
-/// `candidateEntry` in reports/candidates.ts.
 priv fn candidate_entry(r: Report, item: ReportResult) -> CandidateEntry {
     CandidateEntry {
         review_id: item.review_id.clone(),

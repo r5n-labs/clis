@@ -6,8 +6,8 @@ priv const UNREADABLE_TASK_HINT: str = "Make it a readable file there, then run 
 /// Where git keeps what belongs to one linked worktree each.
 priv const LINKED_WORKTREES: str = "worktrees"
 
-/// `inTaskWorktree`: what `asked`, an act on the task `id` in `worktree`, gave. A failure that only tells of
-/// a file becomes one that names the file and says what to do; one of a worktree that git cannot open says so.
+/// What `asked`, an act on the task `id` in `worktree`, gave. A failure that only tells of a file becomes one
+/// that names the file and says what to do; one of a worktree that git cannot open says so.
 priv fn in_task_worktree<T>(worktree: str, id: str, operation: str, move asked: Result<T, clikit.Fault>) -> T needs { Programs } fails { clikit.Fault } {
     let f = match move asked {
         .Ok(value) => return value,
@@ -35,7 +35,7 @@ priv fn in_task_worktree<T>(worktree: str, id: str, operation: str, move asked: 
     fail f
 }
 
-/// `readInTaskWorktree`: the same for an act that asks git nothing.
+/// The same for an act that asks git nothing.
 priv fn read_in_task_worktree<T>(worktree: str, id: str, operation: str, move asked: Result<T, clikit.Fault>) -> T needs { std.sys.Fs } fails { clikit.Fault } {
     let f = match move asked {
         .Ok(value) => return value,
@@ -46,17 +46,15 @@ priv fn read_in_task_worktree<T>(worktree: str, id: str, operation: str, move as
     fail named ?? broken_file_fault(worktree, operation, f, broken)
 }
 
-/// `taskView`.
 priv fn task_view(worktree: str, id: str) -> TaskView needs { Programs } fails { clikit.Fault } {
     in_task_worktree(worktree, id, "reading task \"$id\"", try show_task(worktree, id))?
 }
 
-/// `taskInputsChanged`.
 priv fn task_inputs_changed(worktree: str, id: str) -> bool needs { Programs } fails { clikit.Fault } {
     in_task_worktree(worktree, id, "comparing the frozen inputs of task \"$id\"", try frozen_inputs_changed(worktree, id))?
 }
 
-/// `committedStatus`: the status that the record of the task `id` has in `commit`, none when it has none that is a text.
+/// The status that the record of the task `id` has in `commit`, none when it has none that is a text.
 priv fn committed_status(worktree: str, commit: str, id: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     let shown = task_git(worktree, ["show", "$commit:${record_file(id)?}"], GitOptions { allowed: [SUCCESS, FATAL] })?
     if shown.exit_code != SUCCESS { return .None }
@@ -108,7 +106,7 @@ priv fn entries_if_readable(directory: str) -> Vec<str> needs { std.sys.Fs } fai
     names
 }
 
-/// `unreadableFile`: the failure for the first of `probes` that stands there and cannot be read.
+/// The failure for the first of `probes` that stands there and cannot be read.
 priv fn unreadable_file(worktree: str, operation: str, original: clikit.Fault, probes: [FileProbe]) -> Option<clikit.Fault> needs { std.sys.Fs } fails { clikit.Fault } {
     for probe in probes {
         let read = if probe.directory { probed(try listed_there(probe.path)) } else { probed(try read_bytes(probe.path)) }
@@ -133,7 +131,6 @@ priv fn probed<T>(move read: Result<T, clikit.Fault>) -> Option<clikit.Fault> {
     }
 }
 
-/// `fileFailure`.
 priv fn broken_file_fault(worktree: str, operation: str, f: clikit.Fault, broken: FileFailure) -> clikit.Fault {
     let file = if broken.path is .Some(path) { shown_task_path(worktree, path) } else { "a file" }
     unreadable_task_fault("$operation cannot access $file", worktree, f, f)

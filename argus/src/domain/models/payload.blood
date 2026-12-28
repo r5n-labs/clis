@@ -3,7 +3,7 @@ namespace argus
 priv const QUESTION_KEY_PREFIX: str = "q"
 priv const EMPTY_OBJECT_BYTES: u64 = 2
 
-/// The name of the question at `index` in a request, `questionKey` in systemone/payload.ts.
+/// The name of the question at `index` in a request.
 priv fn payload_question_key(index: u64) -> str {
     "$QUESTION_KEY_PREFIX$index"
 }
@@ -34,7 +34,7 @@ priv fn payload_state_json(c: ReviewContext) -> std.json.Value {
     o.finish()
 }
 
-/// The question of `item` as a request asks it, `ApiQuestion` in domain/question.ts.
+/// The question of `item` as a request asks it.
 priv fn payload_question_json(item: ReviewItem) -> std.json.Value {
     object_of([
         ("type", clikit.str_json("choice")),
@@ -60,13 +60,13 @@ priv fn payload_json(plan: ReviewPlan, batch: RequestBatch, model: str) -> std.j
     ])
 }
 
-/// The body of the request for `batch`, `serialisePayload` in systemone/payload.ts.
+/// The body of the request for `batch`.
 priv fn payload_text(plan: ReviewPlan, batch: RequestBatch) -> str fails { Invalid } {
     compact_json(payload_json(plan, batch, resolve_model(batch.model)?.request_model))
 }
 
-/// The bytes of a request to `model` about `context` without its questions, `envelopeBytes` in
-/// systemone/payload.ts. Nothing is built, so a planner may ask for every context.
+/// The bytes of a request to `model` about `context` without its questions. Nothing is built, so a
+/// planner may ask for every context.
 priv fn payload_envelope_bytes(model: str, context: ReviewContext) -> u64 fails { Invalid } {
     let name = resolve_model(model)?.request_model
     "{\"model\":,\"state\":,\"questions\":}".len() + EMPTY_OBJECT_BYTES + json_bytes(name) + payload_state_bytes(context)
@@ -97,8 +97,7 @@ priv fn payload_question_body_bytes(item: ReviewItem) -> u64 {
     "{\"type\":\"choice\",\"instructions\":,\"criteria\":}".len() + json_bytes(item.instructions) + criteria
 }
 
-/// The bytes that a question of `body` bytes adds to a request at the place `index`,
-/// `questionBytes` in systemone/payload.ts.
+/// The bytes that a question of `body` bytes adds to a request at the place `index`.
 priv fn payload_question_bytes(index: u64, body: u64) -> u64 {
     let separator: u64 = if index > 0 { 1 } else { 0 }
     separator + json_bytes(payload_question_key(index)) + 1 + body

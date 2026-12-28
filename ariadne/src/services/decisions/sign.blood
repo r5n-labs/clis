@@ -8,14 +8,14 @@ priv const SIGNED_FILE: str = "decision"
 priv const SIGNING_KEY_FILE: str = "key.pub"
 priv const SIGNATURE_SUFFIX: str = ".sig"
 
-/// `signDecision`: the signature of the user under `payload`.
+/// The signature of the user under `payload`.
 priv fn sign_decision(setup: SigningSetup, payload: str) -> str needs { DecisionSigning } fails { clikit.Fault } {
     sign_message(setup, DECISION_NAMESPACE, payload, "decision")?
 }
 
-/// `signMessage`: the signature of the user under `payload` in the namespace `namespace_name`; a failure
-/// calls the text the `subject`. The program may ask the user for a password or a touch, so it has their
-/// terminal and what it says is written there at once.
+/// The signature of the user under `payload` in the namespace `namespace_name`; a failure calls the text
+/// the `subject`. The program may ask the user for a password or a touch, so it has their terminal and
+/// what it says is written there at once.
 priv fn sign_message(setup: SigningSetup, namespace_name: str, payload: str, subject: str) -> str needs { DecisionSigning } fails { clikit.Fault } {
     let directory = make_temporary(SIGN_DIRECTORY_PREFIX)?
     defer remove_temporary(directory)

@@ -33,7 +33,7 @@ priv fn context_question(q: Question, p: Project) -> ContextQuestion {
     ContextQuestion { id: q.id.clone(), context: q.context.clone(), files, missing, bytes: context_question_bytes(q), reference_bytes: context_question_bytes(inner) }
 }
 
-/// The bytes of `q` as JSON without its review queues, `questionBytes` in ContextBuilder.ts.
+/// The bytes of `q` as JSON without its review queues.
 priv fn context_question_bytes(q: Question) -> u64 {
     let asked = q.clone()
     asked.review_queues = .None

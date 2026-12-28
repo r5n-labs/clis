@@ -2,8 +2,8 @@ namespace argus
 
 priv const JSON_QUOTES: u64 = 2
 
-/// The length in UTF-8 of `s` as `JSON.stringify` writes it, quotes included, `jsonBytes` in
-/// analysis/json-bytes.ts. Nothing is built, so it may measure a whole file.
+/// The length in UTF-8 of `s` as `JSON.stringify` writes it, quotes included. Nothing is built, so
+/// it may measure a whole file.
 priv fn json_bytes(s: str) -> u64 {
     let bytes = JSON_QUOTES + s.len()
     for i in 0..s.len() { bytes += json_escape_growth(s.byte(i)) }

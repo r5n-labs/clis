@@ -16,7 +16,7 @@ priv fn shell_sed_reads(args: [str]) -> bool {
     !scripts.is_empty() && scripts.all({ script => is_sed_substitution(script) || is_sed_print(script) })
 }
 
-/// `sedScripts`: the scripts that sed runs with `args`.
+/// The scripts that sed runs with `args`.
 priv fn shell_sed_scripts(args: [str]) -> Vec<str> {
     let end = args.find_index({ arg => arg == SHELL_END_OF_OPTIONS }) ?? args.len
     let scripts: Vec<str> = []
@@ -46,8 +46,7 @@ priv fn is_in_place_option(arg: str) -> bool {
     arg.starts_with(SED_IN_PLACE_OPTION) || holds_shell_flag(arg, 'i', true)
 }
 
-/// `withoutBackupSuffix`: `files` without a first word such as `.bak`, which sed on macOS takes for the
-/// ending of its copies.
+/// `files` without a first word such as `.bak`, which sed on macOS takes for the ending of its copies.
 priv fn without_backup_suffix(files: [str]) -> Vec<str> {
     if files.len > 1 && is_sed_backup_suffix(files[0]) { files[1..].to_vec() } else { files.to_vec() }
 }
@@ -120,9 +119,9 @@ priv fn is_sed_flag(b: u8) -> bool {
     }
 }
 
-/// `sedParts`: the replacement of the substitution `script` and what stands behind it, or none when it is
-/// no substitution. A character above U+FFFF separates by its first half, and the other half starts the
-/// next part, as U+FFFD: what Node makes of it on the way to the disk.
+/// The replacement of the substitution `script` and what stands behind it, or none when it is no
+/// substitution. A character above U+FFFF separates by its first half, and the other half starts the next
+/// part, as U+FFFD: what Node makes of it on the way to the disk.
 priv fn shell_sed_parts(script: str) -> Option<(str, str)> {
     if !script.starts_with("s") || script.len() < 2 { return .None }
     let (mark, width) = char_at(script, 1)

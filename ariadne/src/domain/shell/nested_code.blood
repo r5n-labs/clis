@@ -31,7 +31,7 @@ priv fn ShellCodeReader.keep(mut r: ShellCodeReader, mut out: Vec<str>, code: st
     out.push(code.clone())
 }
 
-/// `commandLines`: the commands of `text` and those of the code in it.
+/// The commands of `text` and those of the code in it.
 priv fn shell_command_lines_in(text: str) -> Vec<ShellCommand> needs { Interrupts } fails { clikit.Fault } {
     let out: Vec<ShellCommand> = []
     let reader = ShellCodeReader {}
@@ -50,7 +50,7 @@ priv fn shell_command_lines_in(text: str) -> Vec<ShellCommand> needs { Interrupt
     out
 }
 
-/// `codeOf`: the code that `command` gives a shell, and the code in its substitutions.
+/// The code that `command` gives a shell, and the code in its substitutions.
 priv fn shell_code_of(mut r: ShellCodeReader, command: ShellCommand) -> Vec<str> fails { clikit.Fault } {
     let out: Vec<str> = []
     for code in shell_inline_code(command) { r.keep(mut out, code)? }
@@ -58,7 +58,7 @@ priv fn shell_code_of(mut r: ShellCodeReader, command: ShellCommand) -> Vec<str>
     out
 }
 
-/// `shellCode`: the code that `command` gives a shell as an argument or as its input.
+/// The code that `command` gives a shell as an argument or as its input.
 priv fn shell_inline_code(command: ShellCommand) -> Vec<str> {
     let .Some(runner) = shell_runner(command) else { return [] }
     if runner.name == SHELL_EVAL { return [std.text.join(runner.rest, " ")] }
@@ -90,7 +90,7 @@ priv fn ShellCodeReader.push_substitutions(mut r: ShellCodeReader, mut out: Vec<
     }
 }
 
-/// `closingParenthesis`: where each parenthesis of `text` that opens is closed.
+/// Where each parenthesis of `text` that opens is closed.
 priv fn matching_parentheses(text: str) -> Map<u64, u64> {
     let out: Map<u64, u64> = Map.new()
     let open: Vec<u64> = []
@@ -101,8 +101,8 @@ priv fn matching_parentheses(text: str) -> Map<u64, u64> {
     out
 }
 
-/// `bracesOf`: the words that the shell makes of the braces in `word`. When they are more than ari lists,
-/// each group of braces is a sign that stands for anything.
+/// The words that the shell makes of the braces in `word`. When they are more than ari lists, each group
+/// of braces is a sign that stands for anything.
 priv fn shell_brace_forms(word: str) -> Vec<str> {
     let words = shell_brace_words(word)
     if words.len() != 1 || words[0] != word || !holds_brace_choice(word) { return words }

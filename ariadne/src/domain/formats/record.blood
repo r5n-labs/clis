@@ -20,7 +20,7 @@ priv fn new_record(id: str, at: str) -> TaskRecord {
     }
 }
 
-/// `isUntouched`: whether nothing has happened to `record` since it was made.
+/// Whether nothing has happened to `record` since it was made.
 priv fn is_untouched(record: TaskRecord) -> bool {
     let at = if record.history.is_empty() { "" } else { record.history[0].at.clone() }
     record == new_record(record.id, at)
@@ -46,8 +46,8 @@ priv fn start_record(record: TaskRecord, base: str, frozen: FrozenHashes, at: st
     out
 }
 
-/// `recordStageSuccess`: the stage passed with `evidence`. Every text of the evidence goes through
-/// `redact` before it is kept, `without_local_ids` at least; so it is below.
+/// The stage passed with `evidence`. Every text of the evidence goes through `redact` before it is
+/// kept, `without_local_ids` at least; so it is below.
 priv fn record_stage_success(record: TaskRecord, evidence: StageEvidence, stage_count: u64, next_stage_test_hashes: Map<str, str>, redact: str -> str fails E) -> TaskRecord fails { clikit.Fault, E } {
     require_status(record, [.Active], "record a passed stage for")?
     if record.stage >= stage_count { fail clikit.fault("Error", "Stage ${record.stage} of task \"${record.id}\" is outside a pack of $stage_count stages", "") }
@@ -63,7 +63,7 @@ priv fn record_stage_success(record: TaskRecord, evidence: StageEvidence, stage_
     out
 }
 
-/// `recordFailure`: the stage failed. The last attempt of `budget` blocks the task.
+/// The stage failed. The last attempt of `budget` blocks the task.
 priv fn record_failure(record: TaskRecord, attempt: FailedAttempt, budget: u64, redact: str -> str fails E) -> TaskRecord fails { clikit.Fault, E } {
     require_status(record, [.Active], "record a failed attempt for")?
     if budget == 0 { fail clikit.fault("Error", "Attempt budget must be a positive integer: $budget", "") }
@@ -84,7 +84,7 @@ priv fn record_failure(record: TaskRecord, attempt: FailedAttempt, budget: u64, 
     out
 }
 
-/// `recordWaiting`: the stage waits for a person, which costs no attempt.
+/// The stage waits for a person, which costs no attempt.
 priv fn record_waiting(record: TaskRecord, attempt: FailedAttempt, redact: str -> str fails E) -> TaskRecord fails { clikit.Fault, E } {
     require_status(record, [.Active], "record a waiting stage for")?
     let out = record.clone()
@@ -98,7 +98,7 @@ priv fn committed_attempt(attempt: FailedAttempt, redact: str -> str fails E) ->
     out
 }
 
-/// `committedText`: `gates` with every text that a command or a gate gave changed by `redact`.
+/// `gates` with every text that a command or a gate gave changed by `redact`.
 priv fn committed_text(gates: [GateResult], redact: str -> str fails E) -> Vec<GateResult> fails E {
     let out: Vec<GateResult> = []
     for gate in gates {
@@ -133,7 +133,7 @@ priv fn blocked_by_run(record: TaskRecord) -> bool {
     false
 }
 
-/// `changesAfterDone`: the amendments of a task that is done which came after its end.
+/// The amendments of a task that is done which came after its end.
 priv fn changes_after_done(record: TaskRecord) -> Vec<HistoryEvent> {
     if record.status != .Done { return [] }
     let out: Vec<HistoryEvent> = []
@@ -179,7 +179,7 @@ priv fn add_note(record: TaskRecord, text: str, at: str, by: Option<NoteAuthor>)
     out
 }
 
-/// `withKnowledgeUsed`: `ids` count as used by the task, each once and in order.
+/// `ids` count as used by the task, each once and in order.
 priv fn with_knowledge_used(record: TaskRecord, ids: [str]) -> TaskRecord {
     let out = record.clone()
     let used: Vec<str> = []
@@ -190,7 +190,7 @@ priv fn with_knowledge_used(record: TaskRecord, ids: [str]) -> TaskRecord {
     out
 }
 
-/// `markNotesPromoted`: the notes at `indices` have become knowledge.
+/// The notes at `indices` have become knowledge.
 priv fn mark_notes_promoted(record: TaskRecord, indices: [u64]) -> TaskRecord fails { clikit.Fault } {
     let hint = "Run 'ari memory --sleep' to list the unpromoted notes of \"${record.id}\""
     for index in indices {
@@ -212,7 +212,7 @@ priv fn with_promoted(record: TaskRecord, indices: [u64], promoted: bool) -> Tas
     out
 }
 
-/// `withSignature`: `entry` among the signatures of the record, which stand in the order of their times.
+/// `entry` among the signatures of the record, which stand in the order of their times.
 priv fn with_signature(record: TaskRecord, entry: SignatureEntry) -> TaskRecord {
     let out = record.clone()
     let signatures: Vec<SignatureEntry> = if record.signatures is .Some(own) { own.clone() } else { [] }

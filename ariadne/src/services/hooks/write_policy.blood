@@ -25,7 +25,7 @@ priv struct ProjectRules {
     artifacts: Option<Vec<str>> = .None
 }
 
-/// `editProblem`: why an agent must not change the file at the absolute `path`, or none.
+/// Why an agent must not change the file at the absolute `path`, or none.
 priv fn edit_problem(mut finder: ProjectFinder, path: str) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     if home_problem(mut finder, path)? is .Some(reason) { return .Some(reason) }
     let target = known_place(mut finder.known, path)
@@ -40,7 +40,7 @@ priv fn edit_problem(mut finder: ProjectFinder, path: str) -> Option<str> needs 
     .None
 }
 
-/// `writeProblems`: why an agent must not write `targets`, one reason for each of them that is guarded.
+/// Why an agent must not write `targets`, one reason for each of them that is guarded.
 priv fn write_problems(mut finder: ProjectFinder, targets: [WriteTarget]) -> Vec<str> needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     let out: Vec<str> = []
     let order: Vec<u64> = []
@@ -74,7 +74,7 @@ priv fn project_task(project: Project) -> Option<Task> {
     if project.workspace is .Some(workspace) { workspace.task.clone() } else { .None }
 }
 
-/// `projectProblems`: the reasons against `writes`, first those against what is removed.
+/// The reasons against `writes`, first those against what is removed.
 priv fn project_problems(project: Project, writes: [ProjectWrite]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let rules = project_rules(project)
     let removed: Vec<str> = []
@@ -125,12 +125,12 @@ priv fn removals_of(first: Map<str, Option<str>>, name: str) -> Vec<str> {
     out
 }
 
-/// `isProtectedState`: whether only ari writes `file`.
+/// Whether only ari writes `file`.
 priv fn is_protected_state(file: str) -> bool {
     is_ari_path(file) && !matches_any(file, AGENT_WRITABLE_ARI)
 }
 
-/// `protectedProblem`: why nobody but ari and people change `file`, whatever the scope is.
+/// Why nobody but ari and people change `file`, whatever the scope is.
 priv fn protected_problem(project: Project, rules: ProjectRules, file: str) -> Option<str> {
     if is_protected_state(file) { return .Some("$file is written only by ari; use ari commands instead of editing it") }
     let .Some(workspace) = project.workspace else { return .None }
@@ -139,7 +139,7 @@ priv fn protected_problem(project: Project, rules: ProjectRules, file: str) -> O
     if locked { .Some("$file is locked by task \"${task.contract.id}\" and must stay unchanged") } else { .None }
 }
 
-/// `fileProblem`: why the task of `project` does not let an agent change `file`.
+/// Why the task of `project` does not let an agent change `file`.
 priv fn file_problem(project: Project, mut rules: ProjectRules, file: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let covered = any_glob_matches(rules.scope, file)
     scoped_problem(project, mut rules, file, covered)?
@@ -158,7 +158,7 @@ priv fn scoped_problem(project: Project, mut rules: ProjectRules, file: str, cov
     .Some("$file is outside the scope of task \"$id\" ($scope); ask a person to change the scope and accept the change ('${accept_command(id)}')")
 }
 
-/// `taskArtifacts`: the designs that the pack of the task asks for.
+/// The designs that the pack of the task asks for.
 priv fn ProjectRules.artifacts_in(mut r: ProjectRules, project: Project) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     if r.artifacts is .Some(known) { return known.clone() }
     let task = project_task(project)
@@ -167,8 +167,8 @@ priv fn ProjectRules.artifacts_in(mut r: ProjectRules, project: Project) -> Vec<
     found
 }
 
-/// `directoryProblem`: why an agent must not write into `directory`, whose files ari does not know. One
-/// that the scope reaches, or that holds documents an agent writes, is free.
+/// Why an agent must not write into `directory`, whose files ari does not know. One that the scope
+/// reaches, or that holds documents an agent writes, is free.
 priv fn directory_problem(project: Project, mut rules: ProjectRules, directory: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let probe = "$directory/$ANY_FILE_NAME"
     if file_problem(project, mut rules, probe)?.is_none() { return .None }
@@ -203,7 +203,7 @@ priv fn without_depth(glob: str) -> str {
     "${glob[..at]}**${glob[end..]}"
 }
 
-/// `gitProblem`: why nobody but git and ari changes the file at `target`.
+/// Why nobody but git and ari changes the file at `target`.
 priv fn git_problem(projects: [Project], target: str) -> Option<str> {
     let guarded = projects.any({ project => target == join_path(project.root, GIT_ENTRY) || project.git_directories.any({ directory => guards_in_git(directory, target) }) })
     if guarded { .Some("${base_name(target, "")} belongs to git and to ari's own state; use git and ari commands instead") } else { .None }
@@ -223,8 +223,8 @@ priv fn is_git_lock(name: str) -> bool {
     true
 }
 
-/// `knownFiles`: the locked files, ari's directory and what git knows below `paths`, or `paths` themselves
-/// when git cannot tell.
+/// The locked files, ari's directory and what git knows below `paths`, or `paths` themselves when git
+/// cannot tell.
 priv fn known_files(project: Project, paths: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let out: Vec<str> = []
     if project_task(project) is .Some(task) { for file in task.record.lock_hashes.keys_view() { out.push(file.clone()) } }
@@ -236,7 +236,7 @@ priv fn known_files(project: Project, paths: [str]) -> Vec<str> needs { Programs
     out
 }
 
-/// `ignoredFiles`: which of `files` git ignores.
+/// Which of `files` git ignores.
 priv fn ignored_files(project: Project, files: [str]) -> Set<str> needs { Programs } fails { clikit.Fault } {
     let out: Set<str> = Set.new()
     if files.len == 0 { return out }

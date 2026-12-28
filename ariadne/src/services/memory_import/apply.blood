@@ -21,8 +21,8 @@ priv struct CheckedImport {
     directory: str
 }
 
-/// `applyImport`: makes the entries that the proposal in `file` asks for. It is checked before ari waits for
-/// a lock, and once more under all three.
+/// Makes the entries that the proposal in `file` asks for. It is checked before ari waits for a lock, and
+/// once more under all three.
 priv fn apply_import(context: ImportContext, file: str, from: Option<str>) -> AppliedImport needs { Guard, Store, UserPlaces } fails { clikit.Fault } {
     let (root, local) = (context.root.clone(), context.local.clone())
     let config = read_ari_config(root)?
@@ -56,7 +56,7 @@ priv fn apply_import(context: ImportContext, file: str, from: Option<str>) -> Ap
     }?
 }
 
-/// `previewImport`: what the proposal in `file` would do now.
+/// What the proposal in `file` would do now.
 priv fn preview_import(context: ImportContext, file: str, from: Option<str>) -> AppliedImport needs { Guard, UserPlaces } fails { clikit.Fault } {
     let config = read_ari_config(context.root)?
     let path_problem = import_path_problem(context.root, file)?
@@ -106,7 +106,7 @@ priv fn planned_import(context: ImportContext, proposal: ImportProposal, created
     out
 }
 
-/// `decidedFiles`: the files that the proposal decides about.
+/// The files that the proposal decides about.
 priv fn decided_files(checked: CheckedImport) -> Vec<ImportedFile> {
     let imported: Set<str> = Set.new()
     for entry in checked.proposal.entries { for hash in entry.from { imported.insert(hash.clone()) } }

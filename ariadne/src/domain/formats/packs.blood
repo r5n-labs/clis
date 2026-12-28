@@ -9,8 +9,8 @@ priv fn parse_pack(text: str, source: str) -> Pack fails { clikit.Fault } {
     with_validation(source, PACK_HINT, try read_pack(text))?
 }
 
-/// `availablePacks`: the built-in packs, each replaced by the pack of the project with its name, and the
-/// other packs of the project by name.
+/// The built-in packs, each replaced by the pack of the project with its name, and the other packs of
+/// the project by name.
 priv fn available_packs(project_packs: [Pack]) -> Vec<Pack> {
     let out = builtin_packs()
     let builtins = out.len()
@@ -23,7 +23,7 @@ priv fn available_packs(project_packs: [Pack]) -> Vec<Pack> {
     out
 }
 
-/// `resolvePack`: the pack `name`.
+/// The pack `name`.
 priv fn resolve_pack(name: str, project_packs: [Pack]) -> Pack fails { clikit.Fault } {
     let packs = available_packs(project_packs)
     let names: Vec<str> = []
@@ -34,8 +34,8 @@ priv fn resolve_pack(name: str, project_packs: [Pack]) -> Pack fails { clikit.Fa
     fail clikit.fault("Exit", "Unknown pack \"$name\"", "Use one of ${std.text.join(names, ", ")}, or add .ari/packs/$name.yaml")
 }
 
-/// `gatesHash`: the hash of all that decides whether a stage passes. A record keeps it, so its bytes must
-/// never change.
+/// The hash of all that decides whether a stage passes. A record keeps it, so its bytes must never
+/// change.
 priv fn gates_hash(pack: Pack, config: AriConfig) -> str {
     let stages: Vec<std.json.Value> = []
     for stage in pack.stages { stages.push(js_object([("gates", gates_json(stage.gates)), ("name", clikit.str_json(stage.name))])) }
@@ -54,17 +54,17 @@ priv fn gates_hash(pack: Pack, config: AriConfig) -> str {
     sha256_hex(std.bytes.of_str(stable_stringify(js_object(move judges))))
 }
 
-/// `stageInstruction`: what `stage` tells the agent that works on the task `id`.
+/// What `stage` tells the agent that works on the task `id`.
 priv fn stage_instruction(stage: Stage, id: str) -> str {
     stage.instruction.replace(TASK_ID_PLACEHOLDER, id)
 }
 
-/// `artifactFile`: the file that the `path` of an artifact gate names for the task `id`.
+/// The file that the `path` of an artifact gate names for the task `id`.
 priv fn artifact_file(path: str, id: str) -> str {
     path.replace(TASK_ID_PLACEHOLDER, id)
 }
 
-/// `currentStage`: the stage in which `task` is.
+/// The stage in which `task` is.
 priv fn current_stage(task: Task, pack: Pack) -> Stage fails { clikit.Fault } {
     if task.record.stage < pack.stages.len() { return pack.stages[task.record.stage].clone() }
     fail clikit.fault("Exit", "Task \"${task.contract.id}\" is at stage ${task.record.stage}, but pack \"${pack.name}\" has ${pack.stages.len()}", "Restore the stages of pack \"${pack.name}\", or amend the task's pack")

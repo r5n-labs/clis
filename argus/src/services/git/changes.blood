@@ -1,7 +1,7 @@
 namespace argus
 
-/// The source of the review target `changes:<path>`: what `collectChanges` in
-/// ChangeContextBuilder.ts puts together from git for one changed file.
+/// The source of the review target `changes:<path>`: what is put together from git for one changed
+/// file.
 priv struct ChangedSource {
     path: str
     source: str

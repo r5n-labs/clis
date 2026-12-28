@@ -22,7 +22,7 @@ priv struct AcceptedContract {
     contract_hash: str
 }
 
-/// `contractWhenPassed`: the contract of the task at the time `passed_at`, when a stage of it passed.
+/// The contract of the task at the time `passed_at`, when a stage of it passed.
 priv fn contract_when_passed(context: VerifyContext, history: TaskHistory, record: TaskRecord, passed_at: str) -> StageContract needs { Reading } fails { clikit.Fault } {
     let changes = accepted_contracts(record)
     let (earlier, later): (Option<str>, Vec<AcceptedContract>) = (.None, [])
@@ -61,7 +61,7 @@ priv fn is_event_time(at: str) -> bool fails { clikit.Fault } {
     false
 }
 
-/// `acceptedChanges`: the changes of the contract since the task last started.
+/// The changes of the contract since the task last started.
 priv fn accepted_contracts(record: TaskRecord) -> Vec<AcceptedContract> {
     let out: Vec<AcceptedContract> = []
     for event in record.history {
@@ -71,7 +71,7 @@ priv fn accepted_contracts(record: TaskRecord) -> Vec<AcceptedContract> {
     out
 }
 
-/// `startHash`: the hash of the contract with which the task started.
+/// The hash of the contract with which the task started.
 priv fn start_hash(history: TaskHistory, record: TaskRecord) -> Option<str> {
     for version in history.versions {
         if same_incarnation(version.record, record) && version.record.base.is_some() && accepted_contracts(version.record).is_empty() { return version.record.contract_hash.clone() }
@@ -87,8 +87,8 @@ priv fn amendment_holder(history: TaskHistory, record: TaskRecord, change: Accep
     .None
 }
 
-/// `storedContract`: the newest contract of the task `id` up to the commit `tip` whose hash `accepts` takes.
-/// A version with another hash is not parsed, so what this version cannot read there stops nothing.
+/// The newest contract of the task `id` up to the commit `tip` whose hash `accepts` takes. A version with
+/// another hash is not parsed, so what this version cannot read there stops nothing.
 priv fn stored_contract(context: VerifyContext, id: str, tip: str, accepts: str -> bool) -> Option<ContractInCommit> needs { Reading } fails { clikit.Fault } {
     let file = contract_file(id)?
     let args: Vec<str> = ["log", "--full-history", "--topo-order", "--format=%H", tip.clone(), "--", file.clone()]

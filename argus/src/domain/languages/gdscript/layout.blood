@@ -54,8 +54,7 @@ priv fn leading_script_comments(t: SyntaxTree, n: SyntaxNode) -> Vec<str> {
     out
 }
 
-/// The declaration `n` with its annotations and the comments that touch it, `declarationSource` in
-/// source-layout.ts.
+/// The declaration `n` with its annotations and the comments that touch it.
 priv fn script_declaration_source(t: SyntaxTree, n: SyntaxNode) -> str {
     let first = first_script_annotation(t, n)
     let parts: Vec<str> = []
@@ -90,7 +89,7 @@ priv fn script_names_within(t: SyntaxTree, groups: NodeGroups, n: SyntaxNode) ->
     out
 }
 
-/// What the nodes inside `n`, itself included, hold, `facts` in source-layout.ts.
+/// What the nodes inside `n`, itself included, hold.
 priv fn script_facts(t: SyntaxTree, groups: NodeGroups, path: str, n: SyntaxNode) -> ScriptFacts fails { clikit.Fault } {
     let comments: Vec<str> = []
     for comment in grouped_within(groups, t, "comments", n) { comments.push(node_text(t, comment).to_owned()) }

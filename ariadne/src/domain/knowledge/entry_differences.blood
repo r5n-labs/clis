@@ -15,7 +15,7 @@ priv const NOT_WORD: str = "not"
 priv const NEGATION_WORDS: [str; 7] = ["not", "no", "never", "nor", "none", "without", "avoid"]
 priv const APOSTROPHE: u32 = '\''
 
-/// `entryDifferences`: in what `entries` do not agree.
+/// In what `entries` do not agree.
 priv fn entry_differences(entries: [KnowledgeEntry]) -> Vec<EntryDifference> {
     let out: Vec<EntryDifference> = []
     for (_, difference) in ENTRY_DIFFERENCES {
@@ -26,7 +26,7 @@ priv fn entry_differences(entries: [KnowledgeEntry]) -> Vec<EntryDifference> {
     out
 }
 
-/// `sameScope`: whether two scopes hold the same globs, in any order.
+/// Whether two scopes hold the same globs, in any order.
 priv fn same_scope(left: [str], right: [str]) -> bool {
     scope_key(left) == scope_key(right)
 }

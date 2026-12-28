@@ -10,7 +10,7 @@ priv const HOOKS_PATH_SETTING: str = "hookspath"
 priv const INCLUDE_SECTION: str = "include"
 priv const OWNER_MAY_EXECUTE: u16 = 0o100
 
-/// `trustFindings`: commands of the project that nobody has trusted on this machine.
+/// Commands of the project that nobody has trusted on this machine.
 priv fn trust_findings(input: SetupInput) -> Vec<SetupFinding> needs { UserPlaces } fails { clikit.Fault } {
     let .Some(workspace) = input.workspace else { return [] }
     if trusted_by_environment() { return [] }
@@ -20,8 +20,8 @@ priv fn trust_findings(input: SetupInput) -> Vec<SetupFinding> needs { UserPlace
     [SetupFinding { probe: .Trust, problem, command: TRUST_COMMAND.clone() }]
 }
 
-/// `projectHooksFindings`: old hooks of ari for the agent in the settings of the project, or none at all where
-/// the hook of the user runs in their place.
+/// Old hooks of ari for the agent in the settings of the project, or none at all where the hook of the user
+/// runs in their place.
 priv fn project_hooks_findings(input: SetupInput, mut reader: SetupReader) -> Vec<SetupFinding> needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(workspace) = input.workspace else { return [] }
     let .Some(agent) = input.agent else { return [] }
@@ -67,8 +67,7 @@ priv fn project_hooks_state(adapter: HookAdapter, root: str, mut reader: SetupRe
     }
 }
 
-/// `agentsBlockFindings`: an old block of ari in the instructions of the project. One that is not there is no
-/// problem.
+/// An old block of ari in the instructions of the project. One that is not there is no problem.
 priv fn agents_block_findings(input: SetupInput, mut reader: SetupReader) -> Vec<SetupFinding> needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(workspace) = input.workspace else { return [] }
     let path = join_path(workspace.root, AGENTS_FILE)
@@ -81,8 +80,8 @@ priv fn agents_block_findings(input: SetupInput, mut reader: SetupReader) -> Vec
     [SetupFinding { probe: .AgentsBlock, problem: "the AGENTS.md block is outdated", command: BLOCK_COMMAND.clone() }]
 }
 
-/// `gitHooksFindings`: what is wrong with the git hooks of ari where 'ari install --git-hooks' can repair it: no
-/// hook manager, no other place for the hooks and no hook of someone else.
+/// What is wrong with the git hooks of ari where 'ari install --git-hooks' can repair it: no hook manager, no
+/// other place for the hooks and no hook of someone else.
 priv fn git_hooks_findings(input: SetupInput, mut reader: SetupReader) -> Vec<SetupFinding> needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(workspace) = input.workspace else { return [] }
     if hook_manager_file(workspace.root) { return [] }

@@ -65,8 +65,8 @@ priv struct LaunchedShells {
     documents: bool = false
 }
 
-/// `mentionOf`: the first guarded path that `commands` name when they may write what ari cannot resolve,
-/// and the program that may. `writer` is that program when it is known already.
+/// The first guarded path that `commands` name when they may write what ari cannot resolve, and the
+/// program that may. `writer` is that program when it is known already.
 priv fn mention_of(mut finder: ProjectFinder, commands: [ShellCommand], move query: MentionQuery, writer: Option<str>) -> Option<(Mention, str)> needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     let roots: Vec<str> = []
     let locks: Vec<LockedFiles> = []
@@ -84,7 +84,6 @@ priv fn mention_of(mut finder: ProjectFinder, commands: [ShellCommand], move que
     if search.locked is .Some(mention) { .Some((mention.clone(), program)) } else { .None }
 }
 
-/// `mentionReason`.
 priv fn mention_reason(mention: Mention, writer: str) -> str {
     if mention.task is .Some(task) { return "the command names ${mention.path}, which task \"$task\" locks, and ari does not resolve what its '$writer' writes; run it with literal paths so that ari can check it" }
     "the command names ${mention.path}, which only ari writes, and ari does not resolve what its '$writer' writes; read ari's state with 'ari task <id> --json', 'ari next --json', 'ari context', cat or jq, and change a design or a contract with your editor tool"
@@ -99,8 +98,8 @@ priv fn locked_files(root: str, task: Task) -> LockedFiles {
     out
 }
 
-/// `countList`: the first file of ari's state that `placed` name, also in the shells that they start. On
-/// the way it keeps the first locked file.
+/// The first file of ari's state that `placed` name, also in the shells that they start. On the way it
+/// keeps the first locked file.
 priv fn MentionSearch.state_in(mut s: MentionSearch, mut finder: ProjectFinder, placed: [ShellPlaced], flows: ShellFlows, depth: u64) -> Option<Mention> needs { UserPlaces, Interrupts } fails { clikit.Fault } {
     for at in 0..placed.len {
         stop_if_interrupted()?
@@ -116,7 +115,7 @@ priv fn MentionSearch.state_in(mut s: MentionSearch, mut finder: ProjectFinder, 
     .None
 }
 
-/// `countAt`: what the command at `at` names, and the code that it gives to shells.
+/// What the command at `at` names, and the code that it gives to shells.
 priv fn counted_command(mut known: KnownPlaces, placed: [ShellPlaced], flows: ShellFlows, at: u64, depth: u64) -> (Counted, Vec<(str, ShellStart)>) needs { std.sys.Fs } {
     let entry = placed[at]
     let command = entry.command.clone()
@@ -167,8 +166,8 @@ priv fn counted_texts(entry: ShellPlaced, move place: ShellPlace, texts: [Mentio
     Counted { place, shell: entry.place.clone(), tokens, checked }
 }
 
-/// `withoutData`: `texts` without what `cp` only reads and without the scripts of sed that name no file.
-/// Of the other scripts only the parts behind the pattern stay.
+/// `texts` without what `cp` only reads and without the scripts of sed that name no file. Of the other
+/// scripts only the parts behind the pattern stay.
 priv fn without_data(move texts: Vec<MentionText>, name: str, args: [str]) -> Vec<MentionText> {
     if name == "cp" { return without_texts(texts, shell_copy_sources(args)) }
     if name != "sed" { return texts }
@@ -197,8 +196,8 @@ priv fn without_texts(texts: [MentionText], data: [str]) -> Vec<MentionText> {
     out
 }
 
-/// `shellParts`: the code that the command at `at` gives to a shell: its own argument, its documents, or
-/// what it passes on to a shell behind it.
+/// The code that the command at `at` gives to a shell: its own argument, its documents, or what it
+/// passes on to a shell behind it.
 priv fn launched_shells(placed: [ShellPlaced], flows: ShellFlows, at: u64, onward: Option<u64>, quiet: bool, runner: Option<ShellRunner>) -> LaunchedShells {
     let entry = placed[at]
     if runner is .Some(own) {
@@ -224,8 +223,7 @@ priv fn launched_documents(source: ShellPlaced, shell: ShellPlaced, runner: Shel
     out
 }
 
-/// `inlineCode`: the words of `runner` that are its code, and whether it is `eval`, which runs them in the
-/// same shell.
+/// The words of `runner` that are its code, and whether it is `eval`, which runs them in the same shell.
 priv fn inline_words(runner: ShellRunner) -> (Vec<str>, bool) {
     if runner.name == SHELL_EVAL { return (runner.rest.clone(), true) }
     if !is_shell_name(runner.name) { return ([], false) }
@@ -234,12 +232,12 @@ priv fn inline_words(runner: ShellRunner) -> (Vec<str>, bool) {
     ([], false)
 }
 
-/// `readsScript`: whether `runner` is a shell that takes its code from its input.
+/// Whether `runner` is a shell that takes its code from its input.
 priv fn reads_script(runner: ShellRunner) -> bool {
     is_shell_name(runner.name) && !runner.rest.any({ word => is_shell_code_option(word) }) && shell_runner_script(runner).is_none()
 }
 
-/// `outerText`: `text` as the shell of `source` hands it on.
+/// `text` as the shell of `source` hands it on.
 priv fn outer_text(text: str, source: ShellPlaced) -> str {
     if is_verbatim(source.command, text) { text.clone() } else { shell_expanded_names(text, source) }
 }
@@ -257,7 +255,7 @@ priv fn launched_start(shell: ShellPlaced, runner: ShellRunner, nested: bool, sa
     ShellStart { place: shell.place.clone(), names, exported, nested }
 }
 
-/// `gitPlace`: where git, which `entry` starts with `args`, looks for paths.
+/// Where git, which `entry` starts with `args`, looks for paths.
 priv fn git_place(mut known: KnownPlaces, entry: ShellPlaced, args: [str]) -> ShellPlace needs { std.sys.Fs } {
     let .Some(call) = shell_git_call(args) else { return entry.place.clone() }
     let place = entry.place.clone()
@@ -270,7 +268,7 @@ priv fn git_place(mut known: KnownPlaces, entry: ShellPlaced, args: [str]) -> Sh
     place
 }
 
-/// `tokenState`: the first part of a command that names a file of ari's state.
+/// The first part of a command that names a file of ari's state.
 priv fn MentionSearch.token_state(s: MentionSearch, mut finder: ProjectFinder, entry: Counted) -> Option<Mention> needs { UserPlaces } fails { clikit.Fault } {
     let bases: Option<Vec<str>> = .None
     for token in entry.tokens {
@@ -289,8 +287,8 @@ priv fn MentionSearch.token_state(s: MentionSearch, mut finder: ProjectFinder, e
     .None
 }
 
-/// `codeBases`: the guarded projects that absolute paths in code lead to. A path that starts in the current
-/// directory may be meant for one of them.
+/// The guarded projects that absolute paths in code lead to. A path that starts in the current directory
+/// may be meant for one of them.
 priv fn code_bases(mut finder: ProjectFinder, tokens: [ShellPart]) -> Vec<str> needs { UserPlaces } fails { clikit.Fault } {
     let absolute: Vec<str> = []
     for token in tokens { if token.code && token.value.starts_with("/") && !is_unexpanded(token.value) { absolute.push(token.value.clone()) } }
@@ -311,7 +309,7 @@ priv fn MentionSearch.runs_in_guarded(s: MentionSearch, mut finder: ProjectFinde
     false
 }
 
-/// `stateAt`: the mention of the file at `path` when it is one of ari's state in a guarded project.
+/// The mention of the file at `path` when it is one of ari's state in a guarded project.
 priv fn MentionSearch.state_at(s: MentionSearch, mut finder: ProjectFinder, path: str) -> Option<Mention> needs { UserPlaces } fails { clikit.Fault } {
     let target = known_place(mut finder.known, path)
     for at in governing_projects(mut finder, target)? {
@@ -321,7 +319,7 @@ priv fn MentionSearch.state_at(s: MentionSearch, mut finder: ProjectFinder, path
     .None
 }
 
-/// `placeState`: the mention of ari's directory when the command runs in it, or names a file from there.
+/// The mention of ari's directory when the command runs in it, or names a file from there.
 priv fn MentionSearch.place_state(s: MentionSearch, mut finder: ProjectFinder, entry: Counted) -> Option<Mention> needs { UserPlaces } fails { clikit.Fault } {
     if !entry.checked { return .None }
     for directory in entry.place.directories {
@@ -341,7 +339,7 @@ priv fn MentionSearch.place_state(s: MentionSearch, mut finder: ProjectFinder, e
     .None
 }
 
-/// `lockedMention`: the first part of a command that names a file which the task of a guarded project locks.
+/// The first part of a command that names a file which the task of a guarded project locks.
 priv fn MentionSearch.locked_mention(s: MentionSearch, mut known: KnownPlaces, entry: Counted) -> Option<Mention> needs { std.sys.Fs } {
     for own in s.locks {
         let bases: Vec<str> = [own.root.clone()]
@@ -364,14 +362,14 @@ priv fn is_guarded(project: Project) -> bool {
     if project.workspace is .Some(workspace) { workspace.task.is_some() } else { false }
 }
 
-/// `stateMention`: the mention of `file` in the project at `at`, with its whole path when that project does
-/// not lie around the command.
+/// The mention of `file` in the project at `at`, with its whole path when that project does not lie around
+/// the command.
 priv fn MentionSearch.state_mention(s: MentionSearch, finder: ProjectFinder, at: u64, file: str) -> Mention {
     let shown = shown_path(file)
     Mention { path: if s.query.guarded.contains(at) { shown } else { join_path(finder.projects[at].root, shown) }, task: .None }
 }
 
-/// `shownPath`: `file` up to the first segment with signs that ari does not repeat.
+/// `file` up to the first segment with signs that ari does not repeat.
 priv fn shown_path(file: str) -> str {
     let segments = file.split("/")
     for i in 1..segments.len() { if !is_shown_segment(segments[i]) { return std.text.join(segments[..i].to_vec(), "/") } }
@@ -403,15 +401,15 @@ priv fn is_unexpanded(text: str) -> bool {
     text.contains("$$") || text.contains("`")
 }
 
-/// `namesState`: whether `file`, which may be a pattern, is one that only ari writes. File systems that do
-/// not tell small from capital letters are why both spellings are asked about.
+/// Whether `file`, which may be a pattern, is one that only ari writes. File systems that do not tell
+/// small from capital letters are why both spellings are asked about.
 priv fn names_state(file: str) -> bool {
     let lower = js_lower(file)
     if holds_shell_pattern(file) { return pattern_names_state(file) || pattern_names_state(lower) }
     protects_file(file) || protects_file(lower)
 }
 
-/// `globNamesState`: whether the pattern `file` can match ari's state. Designs and contracts are free.
+/// Whether the pattern `file` can match ari's state. Designs and contracts are free.
 priv fn pattern_names_state(file: str) -> bool {
     if !is_ari_path(file) { return false }
     let end: u64 = 0
@@ -431,7 +429,7 @@ priv fn protects_file(file: str) -> bool {
     is_protected_state(file) && is_protected_state(join_path(file, ANY_FILE_NAME))
 }
 
-/// `holdsState`: whether only ari writes the files in the directory `file`.
+/// Whether only ari writes the files in the directory `file`.
 priv fn holds_state(file: str) -> bool {
     is_protected_state(join_path(file, ANY_FILE_NAME)) || is_protected_state(join_path(js_lower(file), ANY_FILE_NAME))
 }

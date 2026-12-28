@@ -6,7 +6,7 @@ priv const TASKS_CHECK: str = "tasks"
 priv const MAX_INVALID_ROWS: u64 = 10
 priv const LIST_TASKS_COMMAND: str = "ari task"
 
-/// `checkTasks`: whether the active task of this working tree exists, and which tasks of `root` cannot be read.
+/// Whether the active task of this working tree exists, and which tasks of `root` cannot be read.
 priv fn check_tasks(root: str, config: AriConfig) -> Vec<DoctorCheck> needs { Programs } fails { clikit.Fault } {
     let state = state_directory(root)?
     let out: Vec<DoctorCheck> = [active_check(root, config, state)?]
@@ -26,7 +26,7 @@ priv fn active_check(root: str, config: AriConfig, state: str) -> DoctorCheck ne
     }
 }
 
-/// `checkPointed`: what became of the task `id`, which is the active one.
+/// What became of the task `id`, which is the active one.
 priv fn pointed_check(root: str, config: AriConfig, id: str, remove: str) -> DoctorCheck needs { std.sys.Fs } fails { clikit.Fault } {
     let named = "the pointer of this worktree names \"$id\""
     if !task_ids(root)?.contains(id) {
@@ -46,7 +46,6 @@ priv fn pointed_check(root: str, config: AriConfig, id: str, remove: str) -> Doc
     }
 }
 
-/// `checkListing`.
 priv fn task_checks(root: str, config: AriConfig) -> Vec<DoctorCheck> needs { std.sys.Fs } fails { clikit.Fault } {
     let listing = list_tasks(root, config)?
     let invalid = listing.invalid
@@ -57,7 +56,6 @@ priv fn task_checks(root: str, config: AriConfig) -> Vec<DoctorCheck> needs { st
     out
 }
 
-/// `hintFor`.
 priv fn task_hint(hint: str) -> str {
     if hint.is_empty() { LIST_TASKS_COMMAND.clone() } else { then_doctor_again(hint) }
 }

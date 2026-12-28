@@ -78,12 +78,10 @@ priv fn unpair<T: std.Clone>(mut pairs: Vec<(str, T)>, key: str) {
     pairs = pairs.filter({ pair => pair.0 != key })
 }
 
-/// `worktreeContext`.
 priv fn worktree_context(q: Queue) -> WorktreeContext {
     WorktreeContext { root: q.root.clone(), config: q.config.clone(), branch: q.branch.clone(), location: q.location.clone() }
 }
 
-/// `saveReport`.
 priv fn save_report(q: Queue) needs { Store } fails { clikit.Fault } {
     write_queue_report(q.paths, q.report)?
 }
@@ -95,14 +93,14 @@ priv fn enter_task(mut q: Queue, task: ReportTask) needs { Store } fails { cliki
     save_report(q)?
 }
 
-/// `recordWithStage`: the same with the stage in which the task is.
+/// The same with the stage in which the task is.
 priv fn enter_task_with_stage(mut q: Queue, task: ReportTask) needs { Store } fails { clikit.Fault } {
     let entry = task.clone()
     entry.stage = if task.worktree is .Some(worktree) { stage_there(worktree, task.id)? } else { .None }
     enter_task(mut q, entry)?
 }
 
-/// `stageOf`: the stage of the task `id` in `worktree`, none when nobody can tell.
+/// The stage of the task `id` in `worktree`, none when nobody can tell.
 priv fn stage_there(worktree: str, id: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     if !exists_at(worktree) { return .None }
     match (try task_view(worktree, id)) {
@@ -127,7 +125,7 @@ priv fn lost_lease(id: str) -> clikit.Fault {
     exit_fault("The run lease of task \"$id\" disappeared", "Run 'ari run --all' again")
 }
 
-/// `entryOf`: what the report says about the task of `lease`.
+/// What the report says about the task of `lease`.
 priv fn report_entry(q: Queue, lease: Lease) -> ReportTask needs { std.sys.Fs } fails { clikit.Fault } {
     let outcome = queue_outcome(lease.state)
     ReportTask {
@@ -157,14 +155,14 @@ priv fn queue_outcome(state: LeaseState) -> QueueOutcome {
     }
 }
 
-/// `totalsOf`: what the turns of the task `id` took in the run that works on it.
+/// What the turns of the task `id` took in the run that works on it.
 priv fn totals_of(q: Queue, id: str, unavailable: bool) -> LedgerTotals needs { std.sys.Fs } fails { clikit.Fault } {
     let totals = task_totals(q.paths, q.drivers.get_cloned(id) ?? q.run.clone(), id, unavailable)?
     totals.interrupted_log = q.interrupted.get_cloned(id)
     totals
 }
 
-/// `designOf`: the design that a person has to read before the approval that `lease` waits for.
+/// The design that a person has to read before the approval that `lease` waits for.
 priv fn awaited_design(lease: Lease) -> Option<str> needs { std.sys.Fs } {
     let .Some(action) = lease.action else { return .None }
     if action.command != stage_approval_command(lease.task) { return .None }

@@ -57,8 +57,8 @@ priv fn grouped_nodes(g: NodeGroups, name: str) -> [SyntaxNode] from { g } {
     g.nodes[g.place(name)][0..]
 }
 
-/// The nodes of the group `name` that start inside `n`, itself included, `within` in node-index.ts:
-/// found by bisection, in document order.
+/// The nodes of the group `name` that start inside `n`, itself included: found by bisection, in
+/// document order.
 priv fn grouped_within(g: NodeGroups, t: SyntaxTree, name: str, n: SyntaxNode) -> [SyntaxNode] from { g } {
     let place = g.place(name)
     let (start, end) = (node_start(t, n), node_end(t, n))

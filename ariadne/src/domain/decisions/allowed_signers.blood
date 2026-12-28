@@ -29,7 +29,7 @@ priv enum SignerListing {
     Unlisted(Option<SignerWindow>),
 }
 
-/// `parseSignerLine`: the line `line`, or none for a comment, an empty line and one that cannot be read.
+/// The line `line`, or none for a comment, an empty line and one that cannot be read.
 priv fn signer_line(line: str) -> Option<SignerLine> {
     let text = signer_text(line)
     if !is_signer_entry(text) { return .None }
@@ -41,8 +41,8 @@ priv fn signer_line(line: str) -> Option<SignerLine> {
     .Some(SignerLine { principals, options: rest[..end].clone(), key_type: optioned.key_type.clone(), key: optioned.key.clone() })
 }
 
-/// `keyListing`: whether `text`, an allowed signers file, lets `principal` sign decisions with
-/// `public_key` at `now`, in milliseconds since 1970.
+/// Whether `text`, an allowed signers file, lets `principal` sign decisions with `public_key` at
+/// `now`, in milliseconds since 1970.
 priv fn signer_listing(text: str, principal: str, public_key: str, now: u64) -> SignerListing {
     let .Some(wanted) = signer_key(public_key) else { return .Unlisted(.None) }
     let second = now / MS_PER_SECOND
@@ -61,7 +61,7 @@ priv fn signer_listing(text: str, principal: str, public_key: str, now: u64) -> 
     .Unlisted(window)
 }
 
-/// `windowText`: `only from <time> until <time>`.
+/// `only from <time> until <time>`.
 priv fn signer_window_text(window: SignerWindow) -> str {
     let out = "only"
     if window.from_second is .Some(from) { out.push(" from ${signer_shown_second(from)}") }
@@ -69,8 +69,8 @@ priv fn signer_window_text(window: SignerWindow) -> str {
     out
 }
 
-/// `unreadableLine`: the number of the first line of `text` that ari cannot read, or whose time
-/// names a zone, which older versions of OpenSSH refuse.
+/// The number of the first line of `text` that ari cannot read, or whose time names a zone, which
+/// older versions of OpenSSH refuse.
 priv fn signer_unreadable_line(text: str) -> Option<u64> {
     let lines = signer_file_lines(text)
     for i in 0..lines.len() {
@@ -81,7 +81,7 @@ priv fn signer_unreadable_line(text: str) -> Option<u64> {
     .None
 }
 
-/// `listsPrincipal`: whether a line of `text` names `principal`.
+/// Whether a line of `text` names `principal`.
 priv fn signer_lists_principal(text: str, principal: str) -> bool {
     for line in signer_entries(text) {
         if signer_line(line) is .Some(parsed) && signer_principal_matches(parsed.principals, principal) { return true }
@@ -89,8 +89,8 @@ priv fn signer_lists_principal(text: str, principal: str) -> bool {
     false
 }
 
-/// `signerChanges`: what a person reads about the lines that `after` has and `before` has not, then
-/// about the ones that are gone. A file that is not there is an empty text.
+/// What a person reads about the lines that `after` has and `before` has not, then about the ones
+/// that are gone. A file that is not there is an empty text.
 priv fn signer_changes(before: str, after: str) -> Vec<str> {
     let old = signer_entries(before)
     let now = signer_entries(after)

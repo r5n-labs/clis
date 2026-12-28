@@ -25,12 +25,12 @@ priv fn parse_config(v: std.json.Value) -> AriConfig fails { clikit.Fault } {
     with_validation("config", CONFIG_HINT, try read_config(.Some(v)))?
 }
 
-/// `parseVerifyPolicy`: what `ari verify` needs of a configuration that may hold more than this ari knows.
+/// What `ari verify` needs of a configuration that may hold more than this ari knows.
 priv fn parse_verify_policy(v: std.json.Value) -> VerifyPolicy fails { clikit.Fault } {
     with_validation("config", CONFIG_HINT, try read_verify_policy(.Some(v)))?
 }
 
-/// `configProblem`: what is wrong with a configuration.
+/// What is wrong with a configuration.
 priv fn config_problem(v: std.json.Value) -> Option<str> {
     if (try read_config(.Some(v))) is .Err(e) { .Some(e.message.clone()) } else { .None }
 }

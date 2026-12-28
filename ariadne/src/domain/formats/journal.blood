@@ -40,7 +40,7 @@ priv struct JournalEvent {
     detail: Map<str, JournalDetail>
 }
 
-/// `contextIds`: the entries that the contexts in `journal` held, as often as they held them.
+/// The entries that the contexts in `journal` held, as often as they held them.
 priv fn context_ids(journal: [JournalEvent]) -> Vec<str> {
     let out: Vec<str> = []
     for event in journal {

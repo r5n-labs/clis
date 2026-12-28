@@ -7,9 +7,9 @@ priv const BASE_ENVIRONMENT: [str; 15] = [
 /// The search path of a program that is given none.
 priv const DEFAULT_PATH: str = "/usr/bin:/bin"
 
-/// `minimalEnvironment`: the base variables and those that `names` lists, as far as ari has them, and
-/// nothing else. What tells git which repository to use never gets through, nor does the mark of a run;
-/// neither do the names that every object of JavaScript has.
+/// The base variables and those that `names` lists, as far as ari has them, and nothing else. What
+/// tells git which repository to use never gets through, nor does the mark of a run; neither do the
+/// names that every object of JavaScript has.
 priv fn minimal_environment(names: [str]) -> Vec<(str, str)> needs { std.sys.Env } {
     let own = own_environment()
     let out: Vec<(str, str)> = []
@@ -22,7 +22,7 @@ priv fn minimal_environment(names: [str]) -> Vec<(str, str)> needs { std.sys.Env
     out
 }
 
-/// `agentEnvironment`: what the agent `agent` gets.
+/// What the agent `agent` gets.
 priv fn agent_environment(agent: AgentConfig) -> Vec<(str, str)> needs { std.sys.Env } {
     if agent.inherit_env != .Some(true) { return minimal_environment(agent.env ?? []) }
     own_environment().filter({ v => !is_withheld(v.0) })
@@ -40,7 +40,7 @@ priv fn with_variable(vars: [(str, str)], name: str, value: str) -> Vec<(str, st
     out
 }
 
-/// `withAbsolutePath`: `vars` with only the absolute entries of the search path.
+/// `vars` with only the absolute entries of the search path.
 priv fn with_absolute_path(vars: [(str, str)]) -> Vec<(str, str)> {
     if value_in(vars, PATH_VARIABLE) is .Some(path) { with_variable(vars, PATH_VARIABLE, absolute_entries(path)) } else { vars.to_vec() }
 }

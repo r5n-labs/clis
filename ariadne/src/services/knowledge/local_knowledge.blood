@@ -22,35 +22,32 @@ priv struct LocalReading {
     unreadable: Vec<UnreadableLocal> = []
 }
 
-/// `localFixHint`.
 priv fn local_fix_hint(path: str) -> str {
     "Fix or delete $path; local entries are not in git"
 }
 
-/// `localDirectory`: where the local entries of the clone of `root` and their locks are, for all its
-/// worktrees.
+/// Where the local entries of the clone of `root` and their locks are, for all its worktrees.
 priv fn local_directory(root: str) -> str needs { Programs } fails { clikit.Fault } {
     local_directory_in(common_directory(root)?)
 }
 
-/// `localDirectoryIn`: the same for the git directory `common` that all worktrees share.
+/// The same for the git directory `common` that all worktrees share.
 priv fn local_directory_in(common: str) -> str {
     join_path(common, "$STATE_DIRECTORY/$LOCAL_DIRECTORY")
 }
 
-/// `localKnowledgeDirectory`.
 priv fn local_knowledge_directory(local: str) -> str {
     join_path(local, KNOWLEDGE_DIRECTORY)
 }
 
-/// `localPath`: the file of the local entry `id`.
+/// The file of the local entry `id`.
 priv fn local_path(local: str, id: str) -> str {
     let name: view str = if id.starts_with(LOCAL_ID_PREFIX) { id[LOCAL_ID_PREFIX.len()..] } else { id[..] }
     join_path(local_knowledge_directory(local), "$name$KNOWLEDGE_EXTENSION")
 }
 
-/// `localIds`: the ids of the local entries in the order of their files, so `-2` comes before the id
-/// without a number. It fails when it may not look into the directory, where TypeScript finds none.
+/// The ids of the local entries in the order of their files, so `-2` comes before the id without a
+/// number. It fails when it may not look into the directory, where TypeScript finds none.
 priv fn local_ids(local: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let names = names_in(local_knowledge_directory(local))?
     names.sort_by { a, b => utf16_cmp(a, b) }
@@ -67,7 +64,6 @@ priv fn is_plain_local_id(id: str) -> bool {
     local_id_end(id, 0) == id.len() && !id.is_empty() && std.text.ascii_lower_str(id) == id
 }
 
-/// `listLocalKnowledge`.
 priv fn list_local_knowledge(local: str) -> Vec<KnowledgeEntry> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<KnowledgeEntry> = []
     for id in local_ids(local)? { out.push(read_local_file(local, id)?) }
@@ -102,7 +98,7 @@ priv fn body_of_entry(text: str) -> str {
     text.clone()
 }
 
-/// `readLocalEntry`: the local entry `id`, or nothing when there is none.
+/// The local entry `id`, or nothing when there is none.
 priv fn read_local_entry(local: str, id: str) -> Option<KnowledgeEntry> needs { std.sys.Fs } fails { clikit.Fault } {
     if !is_local_id(id) || !local_ids(local)?.contains(id) { return .None }
     .Some(read_local_file(local, id)?)
@@ -113,37 +109,35 @@ priv fn read_local_file(local: str, id: str) -> KnowledgeEntry needs { std.sys.F
     parse_entry_with(id, read_file(path)?, local_fix_hint(path))?
 }
 
-/// `localIdFor`: the id of a new local entry with the text `text`, which it adds to `taken`.
+/// The id of a new local entry with the text `text`, which it adds to `taken`.
 priv fn local_id_for(text: str, mut taken: Vec<str>) -> str {
     let id = unique_id("$LOCAL_ID_PREFIX${sha256_hex(std.bytes.of_str(js_trimmed(text)))[..LOCAL_ID_DIGITS]}", taken)
     taken.push(id.clone())
     id
 }
 
-/// `writeLocalEntry`: writes a new local entry, which only the user can read.
+/// Writes a new local entry, which only the user can read.
 priv fn write_local_entry(local: str, entry: KnowledgeEntry) needs { Store } fails { clikit.Fault } {
     let path = local_path(local, entry.id)
     make_private_directory(local_knowledge_directory(local))?
     write_exclusively(path, std.bytes.of_str(serialise_entry(entry)), plain_fault("Local knowledge entry $path already exists"), .Some(PRIVATE_FILE_MODE))?
 }
 
-/// `rewriteLocalEntry`.
 priv fn rewrite_local_entry(local: str, entry: KnowledgeEntry) needs { Store } fails { clikit.Fault } {
     make_private_directory(local_knowledge_directory(local))?
     write_file_atomically(local_path(local, entry.id), std.bytes.of_str(serialise_entry(entry)), AtomicWrite { mode: .Some(PRIVATE_FILE_MODE) })?
 }
 
-/// `makePrivateDirectory`.
 priv fn make_private_directory(directory: str) needs { std.sys.Fs } fails { clikit.Fault } {
     make_dirs(directory, PRIVATE_DIRECTORY_MODE)?
 }
 
-/// `withLocalLock`: runs `use` while no other ari of this clone changes the local entries.
+/// Runs `use` while no other ari of this clone changes the local entries.
 priv fn with_local_lock<T>(local: str, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
     with_lock(locked_place(local, LOCAL_LOCK_FILE)?, LOCAL_LOCK_SUBJECT, use)?
 }
 
-/// `withImportLock`: runs `use` while no other ari of this clone imports the memory of an agent.
+/// Runs `use` while no other ari of this clone imports the memory of an agent.
 priv fn with_import_lock<T>(local: str, use: () -> T fails E) -> T needs { Programs } fails { clikit.Fault, E } {
     with_lock(locked_place(local, IMPORT_LOCK_FILE)?, "the memory import", use)?
 }
@@ -154,15 +148,13 @@ priv fn locked_place(local: str, name: str) -> str needs { std.sys.Fs } fails { 
     join_path(directory, name)
 }
 
-/// `activeTextBytes`.
 priv fn active_text_bytes(entries: [KnowledgeEntry]) -> u64 {
     let sum: u64 = 0
     for entry in entries { if entry.status is .Active { sum += entry.text.len() } }
     sum
 }
 
-/// `requireLocalBudget`: refuses `texts` when the active local entries would hold more than `most` bytes
-/// with them.
+/// Refuses `texts` when the active local entries would hold more than `most` bytes with them.
 priv fn require_local_budget(entries: [KnowledgeEntry], texts: [str], most: u64) fails { clikit.Fault } {
     let after = active_text_bytes(entries)
     for text in texts { after += text.len() }

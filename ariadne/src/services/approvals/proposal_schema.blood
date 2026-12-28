@@ -50,7 +50,6 @@ priv fn suggestion_kind(suggestion: Suggestion) -> ProposalKind {
     if suggestion is .Answer { .. } { .Answer } else { .Contract }
 }
 
-/// `parseProposal`.
 priv fn parse_decision_proposal(v: std.json.Value) -> DecisionProposal fails { ValidationError } {
     let raw = read_object(.Some(v), PROPOSAL_ROOT, PROPOSAL_KEYS)?
     if !is_proposal_version(field(raw, "v")) { fail invalid("$PROPOSAL_ROOT.v must be $PROPOSAL_VERSION") }
@@ -94,24 +93,23 @@ priv fn read_proposal_basis(v: Option<view std.json.Value>, path: str) -> Propos
     ProposalBasis { history_length, last_event_at: read_nullable_string(field(raw, "lastEventAt"), "$path.lastEventAt")? }
 }
 
-/// `refuseKeys`: `raw` may hold none of `keys`, not even as `null`.
+/// `raw` may hold none of `keys`, not even as `null`.
 priv fn refuse_members(raw: std.json.Value, keys: [str], owner: str) fails { ValidationError } {
     for key in keys { if field(raw, key).is_some() { fail invalid("$PROPOSAL_ROOT.$key does not belong to $owner") } }
 }
 
-/// `proposalBasis`.
 priv fn proposal_basis(record: TaskRecord) -> ProposalBasis {
     let history = record.history
     let last: Option<str> = if history.is_empty() { .None } else { .Some(history[history.len() - 1].at.clone()) }
     ProposalBasis { history_length: history.len(), last_event_at: last }
 }
 
-/// `isStale`: whether anything happened to the task after `proposal` was made.
+/// Whether anything happened to the task after `proposal` was made.
 priv fn is_stale_proposal(proposal: DecisionProposal, record: TaskRecord) -> bool {
     proposal.basis != proposal_basis(record)
 }
 
-/// `serialiseProposal`: the file of `proposal`.
+/// The file of `proposal`.
 priv fn serialise_proposal(proposal: DecisionProposal) -> str {
     let last = clikit.opt_json(proposal.basis.last_event_at)
     let basis = js_object([("historyLength", count_json(proposal.basis.history_length)), ("lastEventAt", last)])

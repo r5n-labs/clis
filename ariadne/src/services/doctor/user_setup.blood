@@ -7,15 +7,14 @@ priv const RAN_HINT: str = "Start a session of each agent in a repository with .
 priv const RAN_WITHIN_DAYS: i64 = 14
 priv const DAY_NS: i64 = 86_400_000_000_000
 
-/// `checkUserSetup`: whether what an installation for the user wrote is in place, and when each of their agents
-/// last ran its hook.
+/// Whether what an installation for the user wrote is in place, and when each of their agents last ran its
+/// hook.
 priv fn check_user_setup() -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
     let out = user_setup_checks()?
     out.append_move(user_hooks_checks()?)
     out
 }
 
-/// `setupCheck`.
 priv fn user_setup_checks() -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
     let listed = exists_at(user_manifest_path()?)
     let found = run_setup_probes(SetupInput {}, USER_SETUP)?
@@ -32,7 +31,6 @@ priv fn user_setup_checks() -> Vec<DoctorCheck> needs { UserPlaces } fails { cli
     [doctor_warn(USER_SETUP_CHECK, std.text.join(problems, "; "), hint)]
 }
 
-/// `ranCheck`.
 priv fn user_hooks_checks() -> Vec<DoctorCheck> needs { UserPlaces } fails { clikit.Fault } {
     let .Some(manifest) = read_user_manifest()? else { return [] }
     if manifest.agents.is_empty() { return [] }
@@ -59,7 +57,6 @@ priv fn since_noted(seen: [(str, str)], name: str, now: std.time.Timestamp) -> O
     .None
 }
 
-/// `ranText`.
 priv fn ran_text(elapsed: Option<i64>) -> str {
     let .Some(ns) = elapsed else { return "never in a repository with .ari/" }
     match ns / DAY_NS {

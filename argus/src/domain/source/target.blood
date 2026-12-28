@@ -6,9 +6,9 @@ priv struct Translation {
     context: str
 }
 
-/// One thing that a question can be asked about, `SourceTarget` in domain/source-target.ts. `group`
-/// is one of the configuration's groups. Its two versions of a change are no part of it: the
-/// planner keeps them, because each is a whole project.
+/// One thing that a question can be asked about. `group` is one of the configuration's groups. The
+/// two versions of a change are no part of it: the planner keeps them, because each is a whole
+/// project.
 priv struct SourceTarget {
     id: str
     group: str
@@ -28,7 +28,7 @@ priv struct SourceTarget {
     translation: Option<Translation> = .None
 }
 
-/// A parsed file, `SourceFile` in domain/source-target.ts.
+/// A parsed file.
 priv struct SourceFile {
     adapter_id: str
     language: str
@@ -38,7 +38,7 @@ priv struct SourceFile {
     targets: Vec<SourceTarget> = []
 }
 
-/// A selected file whose syntax was not understood, `SkippedFile` in domain/source-target.ts.
+/// A selected file whose syntax was not understood.
 priv struct SkippedFile {
     path: str
     reason: str

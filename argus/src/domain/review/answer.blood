@@ -4,14 +4,14 @@ priv const PROBABILITY_TOLERANCE: f64 = 0.015
 priv const CHOICE_TOLERANCE: f64 = 0.001
 priv const CACHE_VERSION: u64 = 1
 
-/// A model's answer to one question, `Answer` in domain/evaluation.ts.
+/// A model's answer to one question.
 priv struct Answer {
     choice: str
     confidence: f64
     probabilities: Vec<(str, f64)>
 }
 
-/// A cached evaluation, `Evaluation` in domain/evaluation.ts.
+/// A cached evaluation.
 priv struct Evaluation {
     input_hash: str
     question_hash: str
@@ -30,8 +30,7 @@ priv fn sorted_keys<T>(pairs: [(str, T)]) -> Vec<str> {
     keys
 }
 
-/// An answer, `parseAnswer` in providers/systemone/schemas.ts: checked against the question's
-/// `criteria` when they are given.
+/// An answer, checked against the question's `criteria` when they are given.
 priv fn parse_answer(v: Option<std.json.Value>, criteria: Option<Vec<(str, str)>>) -> Answer fails { Invalid } {
     let raw: Vec<(str, std.json.Value)> = if v is .Some(.List { .. }) { [] } else { record_of(v, "answer")? }
     if !(member(raw, "type") is .Some(.Str("choice"))) { fail invalid("Expected a choice answer") }
@@ -71,7 +70,7 @@ priv fn answer_json(a: Answer) -> std.json.Value {
     o.finish()
 }
 
-/// A cached evaluation, `parseEvaluation` in storage/EvaluationStore.ts.
+/// A cached evaluation, whose answer is checked against `criteria` when they are given.
 priv fn parse_evaluation(v: std.json.Value, criteria: Option<Vec<(str, str)>>) -> Evaluation fails { Invalid } {
     let raw = record_of(.Some(v.clone()), "evaluation")?
     if number_of(member(raw, "version")) != .Some(CACHE_VERSION.to_f64()) { fail invalid("version") }

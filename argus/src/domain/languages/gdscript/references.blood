@@ -1,7 +1,7 @@
 namespace argus
 
-/// The methods that call `target`, in the order of the project, `usages` in GDScriptReferences.ts.
-/// The first question looks at every method of the index once.
+/// The methods that call `target`, in the order of the project. The first question looks at every
+/// method of the index once.
 priv fn script_usages(mut index: ScriptIndex, files: SourceFiles, target: SourceTarget) -> Vec<TargetPlace> {
     if index.memo.callers.is_none() {
         let callers = script_callers(index, files)
@@ -29,8 +29,7 @@ priv fn script_callers(index: ScriptIndex, files: SourceFiles) -> Map<str, Vec<T
     callers.map_values { move places => places.items() }
 }
 
-/// The methods that the method `method` of the class at `class` calls itself, once each,
-/// `directCalls` in ReferenceSelection.ts.
+/// The methods that the method `method` of the class at `class` calls itself, once each.
 priv fn called_script_methods(index: ScriptIndex, files: SourceFiles, class: u64, method: u64) -> Vec<ScriptMethodPlace> {
     let s = script_selection(index, class, ReferenceOptions {})
     s.silent = true
@@ -44,8 +43,7 @@ priv fn called_script_methods(index: ScriptIndex, files: SourceFiles, class: u64
     calls.items()
 }
 
-/// What the script at `path` declares without its methods, for the resources that hold its data,
-/// `resourceSchema` in GDScriptReferences.ts.
+/// What the script at `path` declares without its methods, for the resources that hold its data.
 priv fn script_declarations(index: ScriptIndex, files: SourceFiles, path: str) -> Option<str> {
     let .Some(owner) = script_class_of(index, files, path) else { return .None }
     let target = script_class_target(index, files, owner)

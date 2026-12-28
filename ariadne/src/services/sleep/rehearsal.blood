@@ -27,7 +27,6 @@ priv fn rehearse(proposal: Proposal, entries: Map<str, KnowledgeEntry>, tasks: [
     out
 }
 
-/// `rehearsalMessage`.
 priv fn rehearsal_message(problem: RehearsalProblem) -> str {
     let tasks: Vec<str> = []
     for task in problem.tasks { tasks.push("\"$task\"") }
@@ -35,8 +34,7 @@ priv fn rehearsal_message(problem: RehearsalProblem) -> str {
     "\"${problem.entry}\" would no longer be active or replaced by an active entry, but $noun ${std.text.join(tasks, ", ")} used it"
 }
 
-/// `afterProposal`: `entries` as `proposal` would leave them. A new entry has no id yet and gets one that no
-/// file can have.
+/// `entries` as `proposal` would leave them. A new entry has no id yet and gets one that no file can have.
 priv fn after_proposal(proposal: Proposal, entries: Map<str, KnowledgeEntry>) -> Map<str, KnowledgeEntry> {
     let after = entries.clone()
     for i in 0..proposal.merges.len() {

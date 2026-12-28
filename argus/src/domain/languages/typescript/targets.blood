@@ -1,6 +1,6 @@
 namespace argus
 
-/// The distinct names in `n`, `references` in source-facts.ts.
+/// The distinct names in `n`.
 priv fn ts_references(s: TsText, n: SyntaxNode) -> Vec<str> {
     let names: Set<str> = Set.new()
     for entry in grouped_within(s.groups, s.tree, "uses", n) {
@@ -9,7 +9,7 @@ priv fn ts_references(s: TsText, n: SyntaxNode) -> Vec<str> {
     names.items()
 }
 
-/// What the calls in `n` call, as it is written, `calls` in source-facts.ts.
+/// What the calls in `n` call, as it is written.
 priv fn ts_calls(s: TsText, n: SyntaxNode) -> Vec<str> {
     let calls: Vec<str> = []
     for entry in grouped_within(s.groups, s.tree, "uses", n) {
@@ -22,7 +22,7 @@ priv fn ts_calls(s: TsText, n: SyntaxNode) -> Vec<str> {
     calls
 }
 
-/// The strings in `n` whose value is known, `strings` in source-facts.ts.
+/// The strings in `n` whose value is known.
 priv fn ts_strings(s: TsText, n: SyntaxNode) -> Vec<str> {
     let strings: Vec<str> = []
     for entry in grouped_within(s.groups, s.tree, "strings", n) {
@@ -45,8 +45,8 @@ priv fn ts_comments(x: TsExtraction, s: TsText, unit: u64) -> str {
     std.text.join(texts, "\n")
 }
 
-/// The target of the group `group` that reviews the unit, `target` in TypeScriptExtractor.ts.
-/// `declared` holds the declarations of each scope.
+/// The target of the group `group` that reviews the unit. `declared` holds the declarations of each
+/// scope.
 priv fn ts_target(x: TsExtraction, s: TsText, unit: u64, group: str, declared: Map<u64, Vec<u64>>) -> SourceTarget {
     let u = x.module.units[unit].clone()
     let n = x.nodes[unit]
@@ -78,7 +78,7 @@ priv fn ts_target(x: TsExtraction, s: TsText, unit: u64, group: str, declared: M
     }
 }
 
-/// The targets of every class and function, a test twice, `collectTarget` in TypeScriptExtractor.ts.
+/// Adds the targets of every class and function, a test twice.
 priv fn ts_collect_targets(mut x: TsExtraction, s: TsText) {
     let declared: Map<u64, Vec<u64>> = Map.new()
     for unit in 0..x.module.units.len() {

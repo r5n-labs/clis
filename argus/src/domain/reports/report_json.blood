@@ -26,8 +26,7 @@ priv fn push_context_notes(mut members: Vec<(str, std.json.Value)>, c: ReviewCon
 }
 
 /// How much of a result a document shows of its context: all of it, nothing because the document
-/// keeps it with the contexts (`compactContextReviews`), or the notes and how many expressions are
-/// unresolved (`reportIndex`).
+/// keeps it with the contexts, or the notes and how many expressions are unresolved.
 @derive(Copy, Eq)
 priv enum ContextDetail {
     Whole
@@ -148,8 +147,8 @@ priv fn report_summary_json(s: ReportSummary) -> std.json.Value {
     o.finish()
 }
 
-/// The document of `r` without sources, `reportIndex` in reports/report-index.ts: what
-/// `argus run --json` and `argus report create --json` print before they add a path.
+/// The document of `r` without sources: what `argus run --json` and `argus report create --json`
+/// print before they add a path.
 priv fn report_index_json(r: Report) -> std.json.Value {
     let members: Vec<(str, std.json.Value)> = []
     for key in report_keys(r) {

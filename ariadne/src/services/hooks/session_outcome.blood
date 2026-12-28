@@ -7,8 +7,8 @@ priv struct SessionOutcome {
     notice: Option<SetupNotice> = .None
 }
 
-/// `sessionOutcome`: the start of a session of `agent` in the directory of `input`. Where ari cannot read the project
-/// it says so to the agent, but only where ari is installed.
+/// The start of a session of `agent` in the directory of `input`. Where ari cannot read the project it says so to the
+/// agent, but only where ari is installed.
 priv fn session_outcome(input: HookInput, agent: HookAgent, scope: InstallScope) -> SessionOutcome needs { Store, clikit.Sys } fails { clikit.Fault } {
     let finder = ProjectFinder {}
     let place = known_place(mut finder.known, input.cwd)
@@ -31,7 +31,6 @@ priv fn session_outcome(input: HookInput, agent: HookAgent, scope: InstallScope)
     SessionOutcome { outcome: HookOutcome { decision: .Context { text: start.text }, warning: joined_warnings(warnings) }, notice: start.notice }
 }
 
-/// `stateFault`.
 priv fn session_fault(fault: str, scope: InstallScope) -> SessionOutcome needs { UserPlaces } fails { clikit.Fault } {
     let warning = "ari left the context and the next action out of the session start ($fault)"
     SessionOutcome { outcome: HookOutcome { decision: .Context { text: session_fault_text(fault, scope)? }, warning: .Some(warning) } }

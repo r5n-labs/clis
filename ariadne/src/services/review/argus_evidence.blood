@@ -61,8 +61,8 @@ priv struct ArgusSummary {
     verdicts: Option<ArgusVerdictSummary>
 }
 
-/// `collectArgusEvidence`: asks argus about the changed files, and which of its candidates the reviewer may
-/// answer. Without a report the review goes on with a warning, or fails when a person asked for argus.
+/// Asks argus about the changed files, and which of its candidates the reviewer may answer. Without a
+/// report the review goes on with a warning, or fails when a person asked for argus.
 priv fn collect_argus_evidence(input: ArgusQuestion) -> ArgusEvidence needs { TrustPrompt, Progress } fails { clikit.Fault } {
     let argus = input.request.argus
     let scoped = argus.mode is .Run || argus.verdicts
@@ -113,7 +113,7 @@ priv fn argus_summary(found: ArgusEvidence, section: Option<ArgusSection>, sendi
     }
 }
 
-/// `argusLines`: the summary for a person.
+/// The summary for a person.
 priv fn argus_lines(summary: ArgusSummary) -> Vec<str> {
     if !summary.used { return summary.warnings.clone() }
     let omitted = summary.candidates - summary.included
@@ -186,7 +186,7 @@ priv struct AskedFiles {
     warnings: Vec<str> = []
 }
 
-/// `limitedFiles`: the first of `changed`. A name with a line break cannot stand in the list for argus.
+/// The first of `changed`. A name with a line break cannot stand in the list for argus.
 priv fn asked_files(changed: [str]) -> AskedFiles {
     let usable = changed.to_vec().filter({ file => !file.contains("\n") })
     let count = std.num.min(usable.len(), MOST_ONLY_FILES)
@@ -196,15 +196,15 @@ priv fn asked_files(changed: [str]) -> AskedFiles {
     out
 }
 
-/// `escapeGlob`: a glob that matches `path` only.
+/// A glob that matches `path` only.
 priv fn escaped_glob(path: str) -> str {
     let out = path.clone()
     for own in GLOB_CHARACTERS { out = out.replace(own, "\\$own") }
     out
 }
 
-/// `sameDirectory`: whether both paths lead to one directory; without an answer of the system, whether
-/// they are the same text.
+/// Whether both paths lead to one directory; without an answer of the system, whether they are the
+/// same text.
 priv fn is_same_directory(left: str, right: str) -> bool needs { std.sys.Fs } {
     match (try real_path(left), try real_path(right)) {
         (.Ok(a), .Ok(b)) => a == b,

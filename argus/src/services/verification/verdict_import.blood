@@ -2,7 +2,7 @@ namespace argus
 
 priv const VERIFICATIONS_DIRECTORY: str = "verifications"
 
-/// The saved verdicts of one project, `VerificationStore` in verification/VerificationStore.ts.
+/// The saved verdicts of one project.
 priv struct SavedVerdicts {
     project: ProjectRoot
     directory: str
@@ -12,15 +12,15 @@ priv fn saved_verdicts(loaded: LoadedConfig) -> SavedVerdicts needs { std.sys.Fs
     SavedVerdicts { project: project_root(loaded.root)?, directory: std.path.join(loaded.state_dir, VERIFICATIONS_DIRECTORY) }
 }
 
-/// Joins the saved verdicts to `r` and counts them, `VerificationStore.apply`.
+/// Joins the saved verdicts to `r` and counts them.
 priv fn join_verdicts(s: SavedVerdicts, mut r: Report) needs { std.sys.Fs } fails { clikit.Fault } {
     for i in 0..r.results.len() { r.results[i].verification = find_verification(s.project, s.directory, r.results[i].review_id)? }
     r.verification_summary = count_verdicts(r)
 }
 
-/// Saves the verdicts of `review` on `r`, each in a file of its own, `VerificationStore.import`, and
-/// gives their number. Nothing is saved when one of them is about something else than `r`, or when a
-/// file that it rests on has changed.
+/// Saves the verdicts of `review` on `r`, each in a file of its own, and gives their number. Nothing
+/// is saved when one of them is about something else than `r`, or when a file that it rests on has
+/// changed.
 priv fn import_verdicts(s: SavedVerdicts, review: VerificationImport, r: Report, now: str) -> u64 needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     let current: Set<str> = Set.new()
     for item in r.results { current.insert(item.review_id.clone()) }

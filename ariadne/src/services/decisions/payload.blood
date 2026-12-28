@@ -39,8 +39,8 @@ priv struct DecisionFields {
     index: u64
 }
 
-/// `decisionPayload`: the text that `signer` signs for the newest event of `record`, a decision of the
-/// kind `kind` that changed `prior`.
+/// The text that `signer` signs for the newest event of `record`, a decision of the kind `kind` that
+/// changed `prior`.
 priv fn decision_payload(record: TaskRecord, kind: DecisionKind, signer: str, prior: TaskRecord) -> str fails { clikit.Fault } {
     let index = std.u64.saturating_sub(record.history.len(), 1)
     let newest = event_at(record.history, index)
@@ -75,13 +75,12 @@ priv fn decision_object(checks: [DecisionCheck]) -> std.json.Value {
     js_object(move out)
 }
 
-/// `inForceOf`.
 priv fn in_force_of(record: TaskRecord) -> DecisionInForce {
     DecisionInForce { base: record.base.clone(), contract_hash: record.contract_hash.clone(), gates_hash: record.gates_hash.clone() }
 }
 
-/// `priorInForce`: what was in force before the accepted contract that `entry` signs; `.None` for another
-/// decision and for a payload that does not say it.
+/// What was in force before the accepted contract that `entry` signs; `.None` for another decision and
+/// for a payload that does not say it.
 priv fn prior_in_force(entry: SignatureEntry) -> Option<DecisionInForce> {
     if !(entry.kind is .Contract) { return .None }
     let .Some(signed) = signed_fields(entry) else { return .None }
@@ -97,18 +96,18 @@ priv fn previous_values(fields: std.json.Value) -> DecisionInForce fails { Valid
     }
 }
 
-/// `startIndex`: where the task first started.
+/// Where the task first started.
 priv fn start_index(history: [HistoryEvent]) -> Option<u64> {
     for i in 0..history.len { if history[i].type_ is .Started { return .Some(i) } }
     .None
 }
 
-/// `payloadIndex`: the place in the history of the event that `entry` signs.
+/// The place in the history of the event that `entry` signs.
 priv fn payload_index(entry: SignatureEntry) -> Option<u64> {
     if signed_fields(entry) is .Some(signed) { .Some(signed.index) } else { .None }
 }
 
-/// `decisionKindOf`: the decision that an event of the type `type_` stands for.
+/// The decision that an event of the type `type_` stands for.
 priv fn decision_kind_of(type_: HistoryType) -> Option<DecisionKind> {
     for (kind, event) in DECISION_EVENTS { if event == type_ { return .Some(kind) } }
     .None
@@ -122,8 +121,8 @@ priv fn decision_event(kind: DecisionKind) -> HistoryType {
     }
 }
 
-/// `matchProblems`: the names of the members in the payload of `entry` that differ from the record, or
-/// from what `options` hold.
+/// The names of the members in the payload of `entry` that differ from the record, or from what
+/// `options` hold.
 priv fn decision_problems(entry: SignatureEntry, record: TaskRecord, options: DecisionMatch) -> Vec<str> {
     let .Some(signed) = signed_fields(entry) else { return [DECISION_PAYLOAD_FIELD] }
     let checks: Vec<DecisionCheck> = [
@@ -151,7 +150,7 @@ priv fn event_at(history: [HistoryEvent], index: u64) -> Option<HistoryEvent> {
     if index < history.len { .Some(history[index].clone()) } else { .None }
 }
 
-/// `kindChecks`: what a decision of the kind `kind` signs besides the common members.
+/// What a decision of the kind `kind` signs besides the common members.
 priv fn kind_checks(record: TaskRecord, kind: DecisionKind, index: u64, event: HistoryEvent, approval: Option<Approval>) -> Vec<DecisionCheck> {
     match kind {
         .Stage => {
@@ -194,8 +193,8 @@ priv fn contract_checks(record: TaskRecord, index: u64, event: HistoryEvent) -> 
     out
 }
 
-/// `priorChecks`: what the accepted contract at `index` has to say about the one before it. A start
-/// between the two froze other values, which the history does not hold.
+/// What the accepted contract at `index` has to say about the one before it. A start between the
+/// two froze other values, which the history does not hold.
 priv fn prior_checks(history: [HistoryEvent], index: u64) -> Vec<DecisionCheck> {
     let .Some(prior) = last_amended_before(history, index) else { return [] }
     if start_index(history) is .Some(start) && prior < start && start < index { return [] }
@@ -205,7 +204,7 @@ priv fn prior_checks(history: [HistoryEvent], index: u64) -> Vec<DecisionCheck> 
     out
 }
 
-/// `lastAmendedBefore`: the last accepted contract in front of the event `end`.
+/// The last accepted contract in front of the event `end`.
 priv fn last_amended_before(history: [HistoryEvent], end: u64) -> Option<u64> {
     let out: Option<u64> = .None
     for i in 0..std.num.min(end, history.len) { if history[i].type_ is .Amended { out = .Some(i) } }
@@ -216,7 +215,6 @@ priv fn in_force_checks(in_force: DecisionInForce) -> Vec<DecisionCheck> {
     [nullable_check("base", in_force.base), nullable_check("contractHash", in_force.contract_hash), nullable_check("gatesHash", in_force.gates_hash)]
 }
 
-/// `previousFields`.
 priv fn previous_checks(prior: TaskRecord) -> Vec<DecisionCheck> {
     [nullable_check("previousBase", prior.base), nullable_check("previousContractHash", prior.contract_hash), nullable_check("previousGatesHash", prior.gates_hash)]
 }
@@ -235,8 +233,8 @@ priv fn holds_value(fields: std.json.Value, check: DecisionCheck) -> bool {
     stable_line(found) == stable_line(expected)
 }
 
-/// `parsedPayload`: the members of the payload of `entry`, or `.None` unless it is written as ari writes
-/// one and holds only what its kind has.
+/// The members of the payload of `entry`, or `.None` unless it is written as ari writes one and holds
+/// only what its kind has.
 priv fn signed_fields(entry: SignatureEntry) -> Option<DecisionFields> {
     let parsed = try parse_js(entry.payload)
     let .Ok(value) = parsed else { return .None }

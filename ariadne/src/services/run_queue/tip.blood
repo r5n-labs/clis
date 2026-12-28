@@ -12,7 +12,7 @@ priv struct TipState {
     invalid: Vec<InvalidTask>
 }
 
-/// `readTip`: the state of ari in `commit`.
+/// The state of ari in `commit`.
 priv fn read_tip(root: str, commit: str) -> TipState needs { Programs } fails { clikit.Fault } {
     let files = tip_files(root, commit, ARI_DIRECTORY)?
     let config = parse_config(if tip_text(files, CONFIG_PATH) is .Some(text) { tip_json(text, CONFIG_PATH)? } else { js_object([]) })?
@@ -39,8 +39,8 @@ priv fn read_tip_task(files: [(str, str)], commit: str, id: str, config: AriConf
     Task { contract, record: parse_record(id, tip_json(text, path)?)? }
 }
 
-/// `statusesAt`: what the record of each task in `commit` says about its status; none for a record that
-/// ari cannot read, or that says something else than a text.
+/// What the record of each task in `commit` says about its status; none for a record that ari cannot
+/// read, or that says something else than a text.
 priv fn statuses_at(root: str, commit: str) -> Vec<(str, Option<str>)> needs { Programs } fails { clikit.Fault } {
     let files = tip_files(root, commit, "$ARI_DIRECTORY/$TASKS_DIRECTORY")?
     let out: Vec<(str, Option<str>)> = []
@@ -51,7 +51,7 @@ priv fn statuses_at(root: str, commit: str) -> Vec<(str, Option<str>)> needs { P
     out
 }
 
-/// `filesAt`: the path and the text of each file below `prefix` in `commit`.
+/// The path and the text of each file below `prefix` in `commit`.
 priv fn tip_files(root: str, commit: str, prefix: str) -> Vec<(str, str)> needs { Programs } fails { clikit.Fault } {
     let listed = queue_git(root, ["ls-tree", "-r", "-z", "--full-tree", commit.clone(), "--", prefix.clone()], GitOptions {})?
     let paths: Vec<str> = []

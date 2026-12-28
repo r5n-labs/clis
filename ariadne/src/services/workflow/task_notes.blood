@@ -36,7 +36,6 @@ priv struct TaskNotes {
     snapshots: Vec<SnapshotEntry>
 }
 
-/// `taskNotesListing`.
 priv fn task_notes_listing(root: str) -> TaskNotesListing needs { Programs } fails { clikit.Fault } {
     let listing = tasks_matching(root, TaskFilter {})?
     let entries = every_entry(root)?
@@ -51,7 +50,7 @@ priv fn task_notes_listing(root: str) -> TaskNotesListing needs { Programs } fai
     TaskNotesListing { tasks: rows, invalid: listing.invalid.clone() }
 }
 
-/// `taskNotes`: the notes of the task `id`, whatever its status.
+/// The notes of the task `id`, whatever its status.
 priv fn task_notes(root: str, id: str) -> TaskNotes needs { Programs } fails { clikit.Fault } {
     let task = read_task(root, id, read_ari_config(root)?)?.task.clone()
     let entries = entries_from(every_entry(root)?, task.contract.id)
@@ -59,7 +58,7 @@ priv fn task_notes(root: str, id: str) -> TaskNotes needs { Programs } fails { c
     TaskNotes { answers: task_answers(task.record), task, entries, snapshots }
 }
 
-/// `answersOf`: an answer belongs to the last question that is still open.
+/// An answer belongs to the last question that is still open.
 priv fn task_answers(record: TaskRecord) -> Vec<TaskAnswer> {
     let out: Vec<TaskAnswer> = []
     for event in record.history {

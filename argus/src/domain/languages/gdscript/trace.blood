@@ -1,7 +1,7 @@
 namespace argus
 
-/// What resolving an expression adds to a selection, and the checks of depth that decided how it went,
-/// `ResolutionEffect` and `ScopeCheck` in gdscript/resolution-trace.ts. Files and classes are places.
+/// What resolving an expression adds to a selection, and the checks of depth that decided how it went.
+/// Files and classes are places.
 @derive(Eq, Hash)
 priv enum ScriptStep {
     Class(u64)

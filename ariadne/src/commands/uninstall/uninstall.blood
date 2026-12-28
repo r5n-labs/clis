@@ -62,8 +62,8 @@ priv fn asked_uninstall(options: std.json.Value) -> UninstallRequest {
     }
 }
 
-/// `runUninstall`: takes away what ari put into the project around the working directory, or into the home of the user.
-/// With `visual` a person at the terminal sees the plan and is asked before anything goes.
+/// Takes away what ari put into the project around the working directory, or into the home of the user. With `visual` a
+/// person at the terminal sees the plan and is asked before anything goes.
 priv fn run_uninstall(request: UninstallRequest, version: str, visual: bool, colours: bool) -> clikit.Outcome needs { Installing } fails { clikit.Fault } {
     if request.presence { return disallow_agents(request.given, colours)? }
     require_outside_run(UNINSTALL_COMMAND, .None)?
@@ -91,7 +91,7 @@ priv fn run_uninstall(request: UninstallRequest, version: str, visual: bool, col
     clikit.Outcome { doc: uninstall_document(report), text: if visual { "" } else { render_uninstall(report, colours) }, code: if failed { 1 } else { 0 } }
 }
 
-/// `selectionOf`: `--skills` means those of ari 0.7 and ari's own.
+/// `--skills` means those of ari 0.7 and ari's own.
 priv fn asked_selection(request: UninstallRequest) -> UninstallSelection fails { clikit.Fault } {
     let agents: Option<Vec<HookAgent>> = if request.agent is .Some(named) { .Some(parse_agents(named, "uninstall")?) } else { .None }
     let kinds: Vec<UninstallKind> = []

@@ -37,7 +37,7 @@ priv fn export_parts(c: ReviewCatalogue, wanted: Option<u64>, queue: Option<str>
     clikit.Outcome { doc: moved_object([("snapshotId", text_or_null(c.report.snapshot_id)), ("batches", count_json(batches.len())), ("parts", moved_list(parts))]), text: "" }
 }
 
-/// `argus report export --html`, `exportViewer` in commands/report/export.ts.
+/// `argus report export --html`, with a template for all verdicts.
 priv fn export_page(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Random, clikit.Sys } fails { clikit.Fault } {
     if text_for(call.words, "queue").is_some() || has_flag(call, "includeVerified") {
         fail clikit.usage_error("--html writes every check and takes neither --queue nor --include-verified", "Filter checks inside the viewer instead")

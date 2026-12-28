@@ -4,8 +4,8 @@ priv const MAX_CODE_POINT: u32 = 0x10FFFF
 priv const SHORT_ESCAPE_DIGITS: u64 = 4
 priv const LONG_ESCAPE_DIGITS: u64 = 6
 
-/// The text that the string or StringName `n` of a Godot resource stands for, `stringValue` in
-/// godot-resource/parser.ts: escapes are read as Godot's VariantParser reads them.
+/// The text that the string or StringName `n` of a Godot resource stands for: escapes are read as
+/// Godot's VariantParser reads them.
 priv fn resource_string(t: SyntaxTree, path: str, n: SyntaxNode) -> str fails { clikit.Fault } {
     let literal = n
     if node_kind(t, n) == "string_name" {

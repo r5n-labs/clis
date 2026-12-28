@@ -64,13 +64,13 @@ priv fn install_state_with(root: str, config: Option<AriConfig>) -> InstallState
     }
 }
 
-/// `readableConfig`: `.None` for settings that ari refuses.
+/// `.None` for settings that ari refuses.
 priv fn readable_config(root: str) -> Option<AriConfig> needs { std.sys.Fs } fails { clikit.Fault } {
     let config = read_ari_config(root) catch { f => if is_exit(f) { return .None } else { fail f } }
     .Some(config)
 }
 
-/// `detectLegacyState`: what ari 0.7 left in the project `root`, when there is one, and at the user.
+/// What ari 0.7 left in the project `root`, when there is one, and at the user.
 priv fn detect_legacy_state(root: Option<str>) -> LegacyState needs { UserPlaces } fails { clikit.Fault } {
     LegacyState {
         project: if root is .Some(place) { detect_legacy(place, .Project) } else { LegacyFindings { scope: .Project } },
@@ -148,7 +148,7 @@ priv fn setting_is_missing(root: str, adapter: HookAdapter) -> bool needs { std.
     settings_pending(adapter, settings_text(root, adapter.file)?)?
 }
 
-/// `agentsMdState`: the block of ari in AGENTS.md.
+/// The block of ari in AGENTS.md.
 priv fn agents_block_state(root: str) -> TargetState needs { std.sys.Fs } fails { clikit.Fault } {
     let block = TargetState { id: AGENTS_MD_TARGET, kind: .Config, file: AGENTS_FILE, status: .Outdated }
     let text = settings_text(root, AGENTS_FILE) catch { f => return TargetState { problem: .Some(problem_of(f, AGENTS_FILE)?), ..block } }
@@ -157,7 +157,7 @@ priv fn agents_block_state(root: str) -> TargetState needs { std.sys.Fs } fails 
     TargetState { status: status_of(present, planned_action(text, next) == .Unchanged), ..block }
 }
 
-/// `gitState`: the hooks of git in `directory`.
+/// The hooks of git in `directory`.
 priv fn git_hooks_state(root: str, directory: str) -> TargetState needs { Programs } fails { clikit.Fault } {
     let hooks = TargetState { id: GIT_TARGET, kind: .Git, file: directory.clone(), status: .Outdated }
     let installed = attempt(directory, try git_hooks_installed(root))?
@@ -173,7 +173,6 @@ priv fn git_hooks_are_current(root: str) -> bool needs { Programs } fails { clik
     true
 }
 
-/// `statusOf`.
 priv fn status_of(installed: bool, current: bool) -> TargetStatus {
     if !installed { return .Missing }
     if current { .Current } else { .Outdated }
@@ -192,7 +191,6 @@ priv fn attempt(file: str, found: Result<bool, clikit.Fault>) -> Attempt fails {
     }
 }
 
-/// `problemOf`.
 priv fn problem_of(f: clikit.Fault, file: str) -> TargetProblem fails { clikit.Fault } {
     if is_exit(f) { return TargetProblem { message: f.message.clone(), hint: f.hint.clone() } }
     let .Some(code) = file_error(f) else { fail f.clone() }
@@ -206,8 +204,8 @@ priv fn file_error(f: clikit.Fault) -> Option<str> {
     .None
 }
 
-/// `untrackedFiles`: those of `files` that git neither tracks nor ignores. A file beyond a link or in a
-/// submodule belongs to another place, and one that cannot be reached is left out.
+/// Those of `files` that git neither tracks nor ignores. A file beyond a link or in a submodule belongs
+/// to another place, and one that cannot be reached is left out.
 priv fn untracked_files(root: str, files: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let links: Map<str, bool> = Map.new()
     let reachable: Vec<str> = []
@@ -236,7 +234,7 @@ priv fn is_known_to_git(entries: [IndexEntry], file: str) -> bool {
     false
 }
 
-/// `indexEntries`: what git tracks below the first directories of `files`.
+/// What git tracks below the first directories of `files`.
 priv fn index_entries(root: str, files: [str]) -> Vec<IndexEntry> needs { Programs } fails { clikit.Fault } {
     let words: Vec<str> = ["ls-files", "-z", "--stage", "--"]
     let tops: Vec<str> = []

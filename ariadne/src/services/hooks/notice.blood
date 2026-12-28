@@ -9,7 +9,7 @@ priv const CURSOR_FIELDS: [str; 2] = ["workspace_roots", "cursor_version"]
 priv const COPILOT_FIELDS: [str; 3] = ["sessionId", "initialPrompt", "timestamp"]
 priv const TRANSCRIPT_FIELD: str = "transcript_path"
 
-/// `renderOutcome`: what ari prints for `told`, with the notice when the agent shows one and it is due.
+/// What ari prints for `told`, with the notice when the agent shows one and it is due.
 priv fn render_outcome(agent: HookAgent, event: HookEvent, told: SessionOutcome, payload: std.json.Value) -> str needs { Store, clikit.Sys } fails { clikit.Fault } {
     let answer = render_decision(agent, event, told.outcome.decision)
     let .Context { text } = told.outcome.decision else { return answer }
@@ -20,8 +20,8 @@ priv fn render_outcome(agent: HookAgent, event: HookEvent, told: SessionOutcome,
     compact_json(js_object([("hookSpecificOutput", shown), ("systemMessage", clikit.str_json(notice.text))]))
 }
 
-/// `renderAsideNotice`: what ari prints when the hook of the user stands back for those of the project at `cwd`, but
-/// cannot tell whether the agent runs these.
+/// What ari prints when the hook of the user stands back for those of the project at `cwd`, but cannot tell whether
+/// the agent runs these.
 priv fn render_aside_notice(agent: HookAgent, cwd: str, payload: std.json.Value) -> str needs { Store, clikit.Sys } fails { clikit.Fault } {
     let allow = render_decision(agent, .SessionStart, .Allow)
     if notice_event(agent, .SessionStart, payload).is_none() { return allow }
@@ -31,7 +31,7 @@ priv fn render_aside_notice(agent: HookAgent, cwd: str, payload: std.json.Value)
     compact_json(js_object([("systemMessage", clikit.str_json(text))]))
 }
 
-/// `noticeEvent`: the name that `agent` gives `event`, when `payload` is its own and it shows notices.
+/// The name that `agent` gives `event`, when `payload` is its own and it shows notices.
 priv fn notice_event(agent: HookAgent, event: HookEvent, payload: std.json.Value) -> Option<str> {
     if !NOTICE_AGENTS.any({ known => known == agent }) { return .None }
     if has_member(payload, CURSOR_FIELDS) || has_member(payload, COPILOT_FIELDS) && !has_member(payload, [TRANSCRIPT_FIELD]) { return .None }

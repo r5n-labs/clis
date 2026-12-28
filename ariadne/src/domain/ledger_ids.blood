@@ -6,17 +6,17 @@ priv const FIRST_SUFFIX: u64 = 1
 priv const STAMP_LENGTH: u64 = 19
 priv const STAMP_T: u64 = 8
 
-/// `isTimestampId`: whether `id` is `20260105T100000000Z`, or that with a number behind it (`-2`).
+/// Whether `id` is `20260105T100000000Z`, or that with a number behind it (`-2`).
 priv fn is_timestamp_id(id: str) -> bool {
     stamp_parts(id).is_some()
 }
 
-/// `nextTimestampId`: the id for the time `at`, with the first number that `taken` does not know.
+/// The id for the time `at`, with the first number that `taken` does not know.
 priv fn next_timestamp_id(at: str, taken: str -> bool fails E) -> str fails E {
     first_free(stamp_of(at), FIRST_SUFFIX, taken)?
 }
 
-/// `nextTimestampIdAfter`: the same, but an id later than `newest`, also when the clock went back.
+/// The same, but an id later than `newest`, also when the clock went back.
 priv fn next_timestamp_id_after(at: str, newest: Option<str>, taken: str -> bool fails E) -> str fails { clikit.Fault, E } {
     let stamp = stamp_of(at)
     let .Some(last) = newest else { return first_free(stamp, FIRST_SUFFIX, taken)? }
@@ -27,7 +27,7 @@ priv fn next_timestamp_id_after(at: str, newest: Option<str>, taken: str -> bool
     first_free(base, counted + 1, taken)?
 }
 
-/// `compareTimestampIds`: by time, then by number.
+/// By time, then by number.
 priv fn compare_timestamp_ids(left: str, right: str) -> std.Ordering {
     let (left_base, left_number) = stamp_parts(left) ?? (left.clone(), "1")
     let (right_base, right_number) = stamp_parts(right) ?? (right.clone(), "1")

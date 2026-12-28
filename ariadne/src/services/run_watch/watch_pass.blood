@@ -59,8 +59,8 @@ priv fn pass_words(options: PassOptions) -> Vec<str> {
     out
 }
 
-/// `startPass`: runs an `ari run --all` in `root`, in the group of this ari, and reads what it prints. A signal gives it
-/// the time of a worker to stop its agents.
+/// Runs an `ari run --all` in `root`, in the group of this ari, and reads what it prints. A signal gives it the time of
+/// a worker to stop its agents.
 priv fn run_pass(root: str, options: PassOptions) -> PassResult needs { Programs } fails { clikit.Fault } {
     stop_if_interrupted()?
     let argv = self_argv(pass_words(options))?
@@ -88,7 +88,6 @@ priv fn run_pass(root: str, options: PassOptions) -> PassResult needs { Programs
     }
 }
 
-/// `readPassResult`.
 priv fn read_pass_result(text: str, exit_code: i64) -> PassResult {
     let .Ok(value) = try parse_js(text) else { return .Nothing(exit_code) }
     if !value.is_object() { return .Nothing(exit_code) }
@@ -98,7 +97,6 @@ priv fn read_pass_result(text: str, exit_code: i64) -> PassResult {
     match (try parse_report_text(text, PASS_OUTPUT)) { .Ok(report) => .Report(report.clone()), .Err(_) => .Nothing(exit_code) }
 }
 
-/// `errorOf`.
 priv fn read_pass_error(value: std.json.Value) -> PassError fails { ValidationError } {
     let raw = require_object(.Some(value), "error")?
     let hint: Option<str> = if is_missing(field(raw, "hint")) { .None } else { .Some(read_string(field(raw, "hint"), "error.hint")?) }
@@ -107,7 +105,6 @@ priv fn read_pass_error(value: std.json.Value) -> PassError fails { ValidationEr
     PassError { tag: read_string(field(raw, "_tag"), "error._tag")?, message, hint, exit_code }
 }
 
-/// `classifyPass`.
 priv fn classify_pass(result: PassResult) -> PassVerdict {
     match result {
         .Nothing(code) => .Failed { report: .None, cause: "the pass exited with code $code without a report" },
@@ -123,13 +120,12 @@ priv fn classify_pass(result: PassResult) -> PassVerdict {
     }
 }
 
-/// `didWork`: whether a pass changed something, so that the next one may find more to do.
+/// Whether a pass changed something, so that the next one may find more to do.
 priv fn did_work(report: QueueReport) -> bool {
     let worked = report.tasks.any({ task => task.outcome == .Integrated || task.totals.turn_count > 0 && task.outcome != .Unavailable && task.outcome != .Skipped })
     worked || report.recovered.any({ entry => entry.kind == .TurnSettled || entry.kind == .Committed })
 }
 
-/// `leftUnavailable`.
 priv fn left_unavailable(report: QueueReport) -> bool {
     report.tasks.any({ task => task.outcome == .Unavailable })
 }

@@ -12,8 +12,8 @@ priv enum LockState {
     Reclaiming
 }
 
-/// What the state directory of a project holds, `ReviewState` in help/state.ts. The counts are those
-/// of the newest run report, 0 without one.
+/// What the state directory of a project holds. The counts are those of the newest run report, 0
+/// without one.
 priv struct ReviewState {
     lock: LockState
     has_journals: bool
@@ -25,8 +25,7 @@ priv struct ReviewState {
     has_open_candidates: bool
 }
 
-/// Reads the state below `state_dir`, `readReviewState` in help/state.ts. What is missing, damaged or
-/// too large counts as not there.
+/// Reads the state below `state_dir`. What is missing, damaged or too large counts as not there.
 priv fn read_review_state(state_dir: str) -> ReviewState needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
     let cache = std.path.join(state_dir, CACHE_DIRECTORY)
     let reviews = std.path.join(state_dir, REVIEWS_DIRECTORY)

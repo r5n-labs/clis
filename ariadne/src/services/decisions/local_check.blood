@@ -7,8 +7,8 @@ priv struct LocalDecisions {
     record: TaskRecord
 }
 
-/// `countedApprovals`: those of `approvals` that a valid signature backs and that no later change of the
-/// contract took back, or `.None` when decisions do not have to be signed and every one counts.
+/// Those of `approvals` that a valid signature backs and that no later change of the contract took back,
+/// or `.None` when decisions do not have to be signed and every one counts.
 priv fn counted_approvals(local: LocalDecisions, approvals: [Approval]) -> Option<Vec<Approval>> needs { Programs, std.sys.Random } fails { clikit.Fault } {
     let record = local.record
     let policy = decision_policy(local.root, local.config, record)?
@@ -25,9 +25,9 @@ priv fn counted_approvals(local: LocalDecisions, approvals: [Approval]) -> Optio
     .Some(out)
 }
 
-/// `requireSignedDecisions`: fails with the tag `DecisionUnsigned` when an answer or an accepted contract
-/// after the start of the task has no valid signature, although decisions have to be signed. Approvals are
-/// left to `counted_approvals`.
+/// Fails with the tag `DecisionUnsigned` when an answer or an accepted contract after the start of the
+/// task has no valid signature, although decisions have to be signed. Approvals are left to
+/// `counted_approvals`.
 priv fn require_signed_decisions(local: LocalDecisions) needs { Programs, std.sys.Random } fails { clikit.Fault } {
     let record = local.record
     let policy = decision_policy(local.root, local.config, record)?

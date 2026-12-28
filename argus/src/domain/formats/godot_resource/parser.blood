@@ -28,8 +28,8 @@ priv struct ResourceValue {
     reference: Option<ResourceReference> = .None
 }
 
-/// A section `[kind ..]` with everything before the next one, `ResourceSection` in
-/// godot-resource/parser.ts. `strings` and `references` hold also those inside other values.
+/// A section `[kind ..]` with everything before the next one. `strings` and `references` hold also
+/// those inside other values.
 priv struct ResourceSection {
     kind: str
     header: SourceSpan
@@ -40,8 +40,7 @@ priv struct ResourceSection {
     references: Vec<ResourceReference>
 }
 
-/// The sections of the Godot resource or project file `source`, `parseResource` in
-/// godot-resource/parser.ts, and the source itself.
+/// The sections of the Godot resource or project file `source`, and the source itself.
 priv fn parse_resource(path: str, move source: str) -> (Vec<ResourceSection>, str) needs { NativeTrees } fails { clikit.Fault } {
     let t = parse_syntax(.GodotResource, path, move source)?
     (resource_sections(mut t, path)?, std.mem.take(mut t.source))

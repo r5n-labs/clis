@@ -21,7 +21,7 @@ priv struct AskedProgram {
     started_ns: u64
 }
 
-/// `detectBinary`: the first of `binaries` that is on the search path of ari, and the version that it tells.
+/// The first of `binaries` that is on the search path of ari, and the version that it tells.
 priv fn detect_binary(binaries: [str]) -> DetectedBinary needs { UserPlaces } fails { clikit.Fault } {
     detect_binaries([binaries.to_vec()])?[0].clone()
 }
@@ -53,9 +53,9 @@ priv fn first_program(binaries: [str]) -> DetectedBinary needs { UserPlaces } fa
     DetectedBinary { binary: if binaries.len == 0 { "" } else { binaries[0].clone() } }
 }
 
-/// `versionOf`: the first line that each of the programs `paths` answers to `--version`, or `.None` for one that does
-/// not start, does not succeed or takes longer than `limit_ms`. It gets the base variables only, and whatever it
-/// started ends with it.
+/// The first line that each of the programs `paths` answers to `--version`, or `.None` for one that does not start,
+/// does not succeed or takes longer than `limit_ms`. It gets the base variables only, and whatever it started ends
+/// with it.
 priv fn told_versions(paths: [str], limit_ms: u64) -> Vec<Option<str>> needs { UserPlaces } fails { clikit.Fault } {
     stop_if_interrupted()?
     let vars = minimal_environment([])

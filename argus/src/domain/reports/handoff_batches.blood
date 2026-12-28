@@ -77,10 +77,9 @@ priv fn evidence_growth(c: ReviewCatalogue, place: u64, batch: u64, mut sizes: H
     }
 }
 
-/// The candidates of `queue` in parts whose bundles stay below the limit of a part, `batches` in
-/// reports/ReviewCatalogue.ts. A check that is too long on its own is a part of its own. TypeScript
-/// writes the whole bundle again for every candidate; here the length of a bundle is the sum of its
-/// members, each measured once.
+/// The candidates of `queue` in parts whose bundles stay below the limit of a part. A check that is
+/// too long on its own is a part of its own. The length of a bundle is the sum of its members, each
+/// measured once, so no bundle is written only to be measured.
 priv fn handoff_batches(c: ReviewCatalogue, queue: Option<str>) -> HandoffBatches fails { Invalid } {
     let out = HandoffBatches {}
     let candidates = catalogue_candidates(c, queue)
@@ -112,8 +111,7 @@ priv fn filled_lists_bytes() -> u64 {
     list * 4 + verdicts
 }
 
-/// What a reviewer gets about the results at the places `results`, `bundle` in
-/// reports/ReviewCatalogue.ts.
+/// What a reviewer gets about the results at the places `results`.
 priv fn handoff_bundle(c: ReviewCatalogue, results: [u64]) -> std.json.Value fails { Invalid } {
     let r = c.report
     let snapshot_id = catalogue_snapshot_id(c)?

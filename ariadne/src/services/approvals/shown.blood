@@ -110,25 +110,24 @@ priv fn frozen_hashes_text(hashes: Map<str, str>) -> str {
     stable_stringify(hashes_json(hashes))
 }
 
-/// `lastAsked`: when the newest question of the task was asked.
+/// When the newest question of the task was asked.
 priv fn last_asked(record: TaskRecord) -> Option<str> {
     let at: Option<str> = .None
     for event in record.history { if event.type_ is .Blocked { at = .Some(event.at.clone()) } }
     at
 }
 
-/// `requireUnchanged`: fails when `change` says what changed about the task `id`.
+/// Fails when `change` says what changed about the task `id`.
 priv fn require_unchanged(id: str, change: Option<str>, kept: str, when: str) fails { clikit.Fault } {
     let .Some(what) = change else { return }
     fail clikit.fault(TASK_CHANGED_TAG, "Task \"$id\" changed $when ($what), so $kept", "Look at the task with 'ari task $id', then run the command again")
 }
 
-/// `displayedSigner`: refuses `decision` unless it is the one that the person saw.
+/// Refuses `decision` unless it is the one that the person saw.
 priv fn require_as_displayed(guard: ShownGuard, decision: Decision) fails { clikit.Fault } {
     require_unchanged(guard.shown.decision.id, displayed_change(guard.shown, decision), guard.kept, "after it was shown")?
 }
 
-/// `displayedChange`.
 priv fn displayed_change(shown: ShownDecision, decision: Decision) -> Option<str> {
     if verdict_kind(shown.decision.verdict) != decision.kind { return .Some(OTHER_KIND.clone()) }
     let parts: Vec<ShownPart> = [

@@ -6,8 +6,8 @@ priv struct FinishedStage {
     snapshot: Option<str>
 }
 
-/// `finishStage`: `complete_stage`, and a snapshot of the plan when the next stage begins. A snapshot that
-/// fails is one more warning of the completion.
+/// `complete_stage`, and a snapshot of the plan when the next stage begins. A snapshot that fails is one
+/// more warning of the completion.
 priv fn finish_stage(root: str, options: CompletionOptions, mut ledger: Option<Ledger>) -> FinishedStage needs { Workflow } fails { clikit.Fault } {
     let completion = complete_stage(root, options, mut ledger)?
     if !(completion.outcome is .Advanced) { return FinishedStage { completion, snapshot: .None } }
@@ -16,7 +16,7 @@ priv fn finish_stage(root: str, options: CompletionOptions, mut ledger: Option<L
     FinishedStage { completion, snapshot: saved.id.clone() }
 }
 
-/// `doneDocument`: what `ari done` does. Inside a run the reviews that it starts belong to the turn.
+/// What `ari done` does. Inside a run the reviews that it starts belong to the turn.
 priv fn done_document(root: str) -> FinishedStage needs { Workflow } fails { clikit.Fault } {
     let ledger = ledger_from_environment(root, .None)?
     finish_stage(root, CompletionOptions {}, mut ledger)?

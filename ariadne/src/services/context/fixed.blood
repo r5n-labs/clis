@@ -13,7 +13,7 @@ priv struct ContractText {
     body: str
 }
 
-/// `headerSection`: where the task stands.
+/// Where the task stands.
 priv fn header_section(root: str, task: Task) -> str needs { std.sys.Fs } fails { clikit.Fault } {
     let pack = resolve_pack(task.contract.pack, list_project_packs(root)?)?
     let stage = current_stage(task, pack)?
@@ -29,7 +29,6 @@ priv fn header_section(root: str, task: Task) -> str needs { std.sys.Fs } fails 
     std.text.join(lines, "\n")
 }
 
-/// `contractSection`.
 priv fn contract_section(contract: Contract) -> ContractText {
     let criteria: Vec<str> = []
     for criterion in contract.criteria {
@@ -52,7 +51,6 @@ priv fn section_heading(name: ContextSectionName) -> str {
     "## ${section_labels(name).0}"
 }
 
-/// `joinBody`.
 priv fn whole_contract(contract: ContractText) -> str {
     with_body(contract.fields, contract.body)
 }
@@ -61,8 +59,8 @@ priv fn with_body(fields: str, body: str) -> str {
     if body.is_empty() { fields.clone() } else { "$fields$SECTION_SEPARATOR$body" }
 }
 
-/// `shortenedContract`: `contract` with as many whole lines of its body as `limit` bytes hold together with
-/// `header`, and without a fence that does not end. The contract is the file `file`.
+/// `contract` with as many whole lines of its body as `limit` bytes hold together with `header`, and
+/// without a fence that does not end. The contract is the file `file`.
 priv fn shortened_contract(file: str, header: str, contract: ContractText, limit: i64) -> str {
     let whole = whole_contract(contract)
     if below_header(header, whole) <= limit { return whole }

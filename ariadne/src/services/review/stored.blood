@@ -3,8 +3,8 @@ namespace ariadne
 priv const STANDS_HEAD: str = "the tree has not changed since the review at "
 priv const STANDS_TAIL: str = "; that verdict stands"
 
-/// `storedReview`: the verdict of the last failed attempt at `stage`, when the same reviewer would judge the
-/// same tree again and nobody has decided anything since. A verdict that no reviewer gave never stands.
+/// The verdict of the last failed attempt at `stage`, when the same reviewer would judge the same tree again
+/// and nobody has decided anything since. A verdict that no reviewer gave never stands.
 priv fn stored_review(root: str, task: Task, stage: str, reviewer: AgentInvocation) -> Option<GateResult> needs { Programs, std.sys.Random } fails { clikit.Fault } {
     let .Some(last) = task.record.last_failure else { return .None }
     if last.stage != stage { return .None }

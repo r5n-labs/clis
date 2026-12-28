@@ -11,22 +11,21 @@ priv struct ImportCandidates {
     notes: Vec<str>
 }
 
-/// `importContext`: where the memory of the working tree `root` is looked for. `cwd` is what a directory
-/// that the user names is relative to.
+/// Where the memory of the working tree `root` is looked for. `cwd` is what a directory that the user
+/// names is relative to.
 priv fn import_context(root: str, cwd: str) -> ImportContext needs { Programs } fails { clikit.Fault } {
     let _ = read_ari_config(root)?
     let common = common_directory(root)?
     ImportContext { root: root.clone(), local: local_directory_in(common), main_checkout: main_checkout(common, root), cwd: cwd.clone() }
 }
 
-/// `pendingImport`: how many files a hint should name, or nothing when it should say nothing. `capped` is
-/// for a hint that nobody asked for.
+/// How many files a hint should name, or nothing when it should say nothing. `capped` is for a hint that
+/// nobody asked for.
 priv fn pending_import(root: str, cwd: str, capped: bool) -> Option<u64> needs { UserPlaces } fails { clikit.Fault } {
     let context = import_context(root, cwd)?
     import_hint(context, capped) { => auto_memory_decision_at(root, context.main_checkout)?.off }?
 }
 
-/// `importCandidates`.
 priv fn import_candidates(context: ImportContext, from: Option<str>) -> ImportCandidates needs { UserPlaces } fails { clikit.Fault } {
     let state = read_import_state(context, locate_claude_memory(context, from)?, false)?
     let memory_off = auto_memory_decision_at(context.root, context.main_checkout)?.off
@@ -49,7 +48,7 @@ priv fn import_candidates_json(found: ImportCandidates) -> std.json.Value {
     ])
 }
 
-/// `candidateFile`: only what somebody still has to judge comes with its text.
+/// Only what somebody still has to judge comes with its text.
 priv fn import_candidate_json(one: DecidedMemory) -> std.json.Value {
     let file = one.file
     let privacy: Vec<std.json.Value> = []

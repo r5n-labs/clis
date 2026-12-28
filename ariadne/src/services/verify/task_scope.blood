@@ -17,7 +17,7 @@ priv struct Companions {
     finished: u64 = 0
 }
 
-/// `windowChanges`: what `task` changed, as the window of the run sees it.
+/// What `task` changed, as the window of the run sees it.
 priv fn window_changes(context: VerifyContext, history: TaskHistory, task: Task, other_finishes: [str]) -> TaskChanges needs { Reading, std.sys.Random } fails { clikit.Fault } {
     let window = context.window
     let target = window.target.clone()
@@ -28,7 +28,7 @@ priv fn window_changes(context: VerifyContext, history: TaskHistory, task: Task,
     })?
 }
 
-/// `scopeOutcome`: whether `task` changed only what its scope holds.
+/// Whether `task` changed only what its scope holds.
 priv fn scope_outcome(mut context: VerifyContext, history: TaskHistory, task: Task, basis: ScopeBasis) -> GateOutcome needs { Reading, std.sys.Random } fails { clikit.Fault } {
     let changes = window_changes(context, history, task, basis.other_finishes)?
     if changes.problem is .Some(problem) { return GateOutcome { current: false, details: [problem.clone()] } }
@@ -45,8 +45,8 @@ priv fn scope_outcome(mut context: VerifyContext, history: TaskHistory, task: Ta
     out
 }
 
-/// `companionScopes`: the tasks that started, or for a pushed squash also finished, in the commit in which
-/// the task `id` did both.
+/// The tasks that started, or for a pushed squash also finished, in the commit in which the task `id` did
+/// both.
 priv fn companion_scopes(mut context: VerifyContext, history: TaskHistory, id: str) -> Companions needs { Reading } fails { clikit.Fault } {
     let out = Companions {}
     let .Some(commits) = history.commits else { return out }
@@ -76,7 +76,7 @@ priv fn companion_scopes(mut context: VerifyContext, history: TaskHistory, id: s
     out
 }
 
-/// `squashTasks`: what a squash did, the judged task included.
+/// What a squash did, the judged task included.
 priv fn squash_tasks(own: Companions) -> str {
     if own.started == own.tasks && own.finished == own.tasks { return "starts and finishes ${own.tasks + 1} tasks" }
     "starts ${counted_as(own.started + 1, "task", "tasks")} and finishes ${own.finished + 1}"

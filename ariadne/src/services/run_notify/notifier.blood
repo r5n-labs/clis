@@ -14,28 +14,28 @@ priv struct RunNotifier {
     replaced: Vec<OutboxEntry> = []
 }
 
-/// `runNotifier`: the notifier of the run in `report`.
+/// The notifier of the run in `report`.
 priv fn run_notifier(config: AriConfig, root: str, paths: RunPaths, run: str) -> RunNotifier needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(notify) = config.run.notify else { return RunNotifier {} }
     let (outbox, warning) = read_outbox(paths, run)?
     RunNotifier { target: .Some(NotifyTarget { config: config.clone(), notify: notify.clone(), root: root.clone(), paths: paths.clone(), run: run.clone() }), outbox, warning }
 }
 
-/// `taskEntered`: `task` stands in the report as it says.
+/// `task` stands in the report as it says.
 priv fn notify_task_entered(mut n: RunNotifier, report: QueueReport, task: ReportTask) needs { Store } fails { clikit.Fault } {
     if n.target.is_none() || !is_announced(task.outcome) { return }
     let fresh = n.started.remove(task.id)
     if queue_task_event(mut n.outbox, report, task, fresh) { persist_outbox(mut n)? }
 }
 
-/// `taskStarted`: an agent works on the task `id`.
+/// An agent works on the task `id`.
 priv fn notify_task_started(mut n: RunNotifier, id: str) needs { Store } fails { clikit.Fault } {
     if n.target.is_none() || !forget_started(mut n.outbox, id) { return }
     n.started.insert(id.clone())
     persist_outbox(mut n)?
 }
 
-/// `runEnded`: the run in `report` is over; `done` are the tasks that are done on its branch.
+/// The run in `report` is over; `done` are the tasks that are done on its branch.
 priv fn notify_run_ended(mut n: RunNotifier, report: QueueReport, done: [str]) needs { Store } fails { clikit.Fault } {
     let .Some(target) = n.target else { return }
     let leased = lease_ids(target.paths)?
@@ -77,7 +77,6 @@ priv fn persist_outbox(mut n: RunNotifier) needs { Store } fails { clikit.Fault 
     if n.warning.is_none() { n.warning = unwritten }
 }
 
-/// `writeOutbox`.
 priv fn unwritten_warning(paths: RunPaths, outbox: Outbox) -> Option<str> needs { Store } fails { clikit.Fault } {
     let .Some(cause) = store_outbox(paths, outbox)? else { return .None }
     .Some("${notify_outbox_path(paths)} cannot be written ($cause); ari keeps this run's notifications in memory")

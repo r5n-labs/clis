@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// `leaseHooks`: writes the agents of the task `id` into its lease, so that another ari finds what this one left
-/// behind. A lease that is gone is left alone.
+/// Writes the agents of the task `id` into its lease, so that another ari finds what this one left behind. A
+/// lease that is gone is left alone.
 priv layer LeaseHooks(paths: RunPaths, id: str): RunHooks needs { Store } {
     fn holds_agents() -> bool { true }
     fn on_spawn(group: GroupIdentity, mark: TurnMark) fails { clikit.Fault } {
@@ -51,14 +51,13 @@ priv fn change_lease(paths: RunPaths, id: str, change: (mut Lease) -> () from { 
     }?
 }
 
-/// `reportCleanupFailure`: a clean-up after a signal failed. Ari is about to end with the code of the signal, so it is
-/// only told.
+/// A clean-up after a signal failed. Ari is about to end with the code of the signal, so it is only told.
 priv fn tell_failed_clean_up(reason: str) needs { std.sys.Stdio } {
     clikit.write_stderr("ari could not clean up after an interrupt: $reason")
 }
 
-/// `markInterrupted`: notes in the lease of the task `id` that a signal ended the run. A failure is only told, since
-/// ari is about to end.
+/// Notes in the lease of the task `id` that a signal ended the run. A failure is only told, since ari is about to
+/// end.
 priv fn mark_interrupted(paths: RunPaths, id: str) needs { Store, std.sys.Stdio } {
     let marked = try change_lease(paths, id) { lease =>
         lease.interrupted = true
@@ -79,7 +78,7 @@ pub layer Interrupts.Marking(paths: RunPaths, id: str): Interrupts needs { Inter
     fn hears_signals() -> bool { Interrupts.hears_signals() }
 }
 
-/// `leaseOfWorktree`: the lease of the task whose worktree is `root`.
+/// The lease of the task whose worktree is `root`.
 priv fn lease_of_worktree(paths: RunPaths, root: str) -> Option<Lease> needs { std.sys.Fs } fails { clikit.Fault } {
     let here = canonical_or_given(root)?
     for lease in readable_leases(paths)? { if canonical_or_given(lease.worktree)? == here { return .Some(lease.clone()) } }
@@ -91,7 +90,7 @@ priv fn lease_owner(lease: Lease) -> ProcessIdentity {
     recorded_process(lease.pid, lease.start)
 }
 
-/// `drivenElsewhere`: whether another ari that still runs has the task of `lease`.
+/// Whether another ari that still runs has the task of `lease`.
 priv fn driven_elsewhere(lease: Lease, me: ProcessIdentity) -> bool needs { Programs } fails { clikit.Fault } {
     lease_owner(lease) != me && owner_alive(lease_owner(lease))?
 }
@@ -101,8 +100,8 @@ priv fn lease_group(agent: LeaseAgent) -> GroupIdentity {
     GroupIdentity { pid: agent.pid.to_i64(), pgid: agent.pgid.to_i64(), start: agent.start.clone() }
 }
 
-/// `claimLease`: takes the task `id` for this ari, and for `run` when there is one. None when another ari or an
-/// agent still works on it.
+/// Takes the task `id` for this ari, and for `run` when there is one. None when another ari or an agent still
+/// works on it.
 priv fn claim_lease(paths: RunPaths, id: str, me: ProcessIdentity, run: Option<str>) -> Option<Lease> needs { Store } fails { clikit.Fault } {
     with_lease_lock(paths, id) { =>
         let claimed: Option<Lease> = .None

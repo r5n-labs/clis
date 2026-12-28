@@ -4,9 +4,9 @@ priv const CLOUDFLARE_API: str = "https://api.cloudflare.com/client/v4/accounts"
 priv const ACCOUNT_ID_LENGTH: u64 = 32
 priv const BYTE_ORDER_MARK_TEXT: str = "\u{feff}"
 
-/// Where the requests to one model go and what signs them, `Provider` in
-/// systemone/SystemOneClient.ts. `name` and `credentials` are how messages call the provider and
-/// the variables that hold its key; the key itself is in no message.
+/// Where the requests to one model go and what signs them. `name` and `credentials` are how
+/// messages call the provider and the variables that hold its key; the key itself is in no
+/// message.
 priv struct ModelClient {
     model: ReviewModel
     name: str
@@ -18,14 +18,13 @@ priv struct ModelClient {
     retries: u64 = 3
 }
 
-/// The client of an endpoint that answers without an envelope, `EndpointClient` in
-/// systemone/EndpointClient.ts.
+/// The client of an endpoint that answers without an envelope.
 priv fn endpoint_model_client(model: ReviewModel, key: str, url: str) -> ModelClient fails { Invalid } {
     if !is_model_key(key) { fail invalid("Set ${model.key_variable} to a valid API key") }
     ModelClient { model: model.clone(), name: model.endpoint_name.clone(), credentials: model.key_variable.clone(), key: key.clone(), url: url.clone() }
 }
 
-/// The client of Workers AI, `CloudflareClient` in cloudflare/CloudflareClient.ts.
+/// The client of Workers AI.
 priv fn cloudflare_model_client(model: ReviewModel, account: str, key: str) -> ModelClient fails { Invalid } {
     if account.len() != ACCOUNT_ID_LENGTH || !is_hex(account) { fail invalid("Set CLOUDFLARE_ACCOUNT_ID to a valid account ID") }
     if !is_model_key(key) { fail invalid("Set CLOUDFLARE_API_TOKEN (or CLOUDFLARE_AUTH_TOKEN) to a valid Workers AI API token") }

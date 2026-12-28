@@ -14,8 +14,8 @@ priv struct TaskPlan {
     start: Option<str> = .None
 }
 
-/// `planTask`: judges everything about a task but its commands. `finishes` are the commits in which the
-/// other tasks of the run finished.
+/// Judges everything about a task but its commands. `finishes` are the commits in which the other tasks
+/// of the run finished.
 priv fn plan_task(mut context: VerifyContext, stored: StoredTask, history: TaskHistory, finishes: [str]) -> TaskPlan needs { Judging } fails { clikit.Fault } {
     let (contract, record) = (stored.task.contract.clone(), stored.task.record.clone())
     let count = record.evidence.len()
@@ -69,8 +69,8 @@ priv fn all_evidence_problems(task: Task, references: [GateReference]) -> Vec<st
     out
 }
 
-/// `referencesOf`: the packs that the evidence has to fit: with `--all` the one that the record froze, else
-/// the present one and, when that is another one, the frozen one too.
+/// The packs that the evidence has to fit: with `--all` the one that the record froze, else the present one
+/// and, when that is another one, the frozen one too.
 priv fn references_of(mut context: VerifyContext, history: TaskHistory, task: Task) -> Vec<GateReference> needs { Reading } fails { clikit.Fault } {
     let commits = [commit_in(history.authority), commit_in(history.started), commit_in(history.finish)]
     let name = task.contract.pack
@@ -84,7 +84,7 @@ priv fn references_of(mut context: VerifyContext, history: TaskHistory, task: Ta
     if frozen.pack.is_none() { [current] } else { [current, frozen] }
 }
 
-/// `acceptedChange`: that a person changed the contract after the finish.
+/// That a person changed the contract after the finish.
 priv fn accepted_after_finish(record: TaskRecord) -> Vec<AttestedGate> {
     let (changes, count) = (changes_after_done(record), record.evidence.len())
     if changes.is_empty() || count == 0 { return [] }
@@ -93,7 +93,7 @@ priv fn accepted_after_finish(record: TaskRecord) -> Vec<AttestedGate> {
     [AttestedGate { gate: .Gate(.Checks), reason, stage: record.evidence[count - 1].stage.clone() }]
 }
 
-/// `judgedStage`: the last stage that recorded a gate of the kind `kind`.
+/// The last stage that recorded a gate of the kind `kind`.
 priv fn judged_stage(record: TaskRecord, kind: GateKind) -> str {
     let count = record.evidence.len()
     for back in 1..count + 1 {
@@ -103,14 +103,13 @@ priv fn judged_stage(record: TaskRecord, kind: GateKind) -> str {
     if count > 0 { record.evidence[count - 1].stage.clone() } else { "" }
 }
 
-/// `currentStageName`.
 priv fn current_stage_name(references: References, record: TaskRecord) -> str {
     if chosen_pair(references) is .Some(pair) && record.stage < pair.pack.stages.len() { return pair.pack.stages[record.stage].name.clone() }
     let count = record.evidence.len()
     if count > 0 { record.evidence[count - 1].stage.clone() } else { "" }
 }
 
-/// `unfinishedFindings`: the scope and the locked files of a task under way, unless `gates` judge them.
+/// The scope and the locked files of a task under way, unless `gates` judge them.
 priv fn unfinished_findings(mut context: VerifyContext, history: TaskHistory, task: Task, gates: [PlannedGate], basis: ScopeBasis, stage: str) -> VerifyFindings needs { Reading, std.sys.Random } fails { clikit.Fault } {
     let out = VerifyFindings {}
     if !gates.any({ gate => gate.recorded.gate is .Scope }) { add_outcome(mut out, .Scope, scope_outcome(mut context, history, task, basis)?, stage) }

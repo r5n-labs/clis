@@ -8,8 +8,8 @@ priv fn viewer_policy(nonce: str) -> str {
     "default-src 'none'; script-src 'nonce-$nonce'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
 }
 
-/// How `inlineJson` in reports/html.ts writes the character that starts at the byte `at`, and how
-/// many bytes it takes; empty for a character that stays as it is.
+/// How the JSON in the page writes the character that starts at the byte `at`, and how many bytes it
+/// takes; empty for a character that stays as it is.
 priv fn inline_escape(text: str, at: u64) -> (str, u64) {
     let b = text.byte(at)
     if b == '<' { return ("\\u003c", 1) }
@@ -41,8 +41,8 @@ priv fn inline_json(piece: str) -> str {
     out
 }
 
-/// The page that shows `r` in a browser without any other file, `htmlReport` in reports/html.ts,
-/// piece by piece. `nonce` has to be new for every page.
+/// The page that shows `r` in a browser without any other file, piece by piece. `nonce` has to be new
+/// for every page.
 priv fn emit_viewer_page(r: Report, nonce: str, script: str, style: str, emit: view str -> () fails E) fails E {
     emit(VIEWER_HEAD)?
     emit(viewer_policy(nonce))?

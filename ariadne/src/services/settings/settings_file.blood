@@ -10,8 +10,8 @@ pub enum InstallAction { Created, Updated, Unchanged, Removed }
 
 pub const INSTALL_ACTIONS: [(str, InstallAction); 4] = [("created", .Created), ("updated", .Updated), ("unchanged", .Unchanged), ("removed", .Removed)]
 
-/// `settingsText`: the text of the settings file `file` of `root`, or `.None` when there is none. Bytes that are
-/// not UTF-8 are refused: a text with U+FFFD in their place would be written back over them.
+/// The text of the settings file `file` of `root`, or `.None` when there is none. Bytes that are not UTF-8 are
+/// refused: a text with U+FFFD in their place would be written back over them.
 priv fn settings_text(root: str, file: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let path = join_path(root, file)
     if !exists_at(path) { return .None }
@@ -22,7 +22,7 @@ priv fn settings_text(root: str, file: str) -> Option<str> needs { std.sys.Fs } 
     .Some(text)
 }
 
-/// `parseJsonObject`: the object in `text`, which may hold comments; `file` names it to the user.
+/// The object in `text`, which may hold comments; `file` names it to the user.
 priv fn parse_json_object(file: str, text: str) -> std.json.Value fails { clikit.Fault } {
     let hint = "Fix $file, then run the command again"
     let plain = without_json_comments(text)
@@ -31,7 +31,6 @@ priv fn parse_json_object(file: str, text: str) -> std.json.Value fails { clikit
     value
 }
 
-/// `readJsonObject`.
 priv fn read_json_object(root: str, file: str) -> Option<std.json.Value> needs { std.sys.Fs } fails { clikit.Fault } {
     let .Some(text) = settings_text(root, file)? else { return .None }
     .Some(parse_json_object(file, text)?)
@@ -45,18 +44,17 @@ priv fn read_state(path: str) -> Option<std.json.Value> needs { std.sys.Fs } {
     if read is .Ok(text) { parse_js_loosely(text) } else { .None }
 }
 
-/// `jsonObjectText`: the text `before` with the value `value`, or a new text.
+/// The text `before` with the value `value`, or a new text.
 priv fn json_object_text(before: Option<str>, value: std.json.Value) -> str fails { clikit.Fault } {
     let .Some(text) = before else { return "${laid_out(value, JSON_INDENT, "\n")}\n" }
     edit_json(text, value) catch { e => fail plain_fault("Cannot edit JSON: ${e.format_in(std.bytes.of_str(text))}") }
 }
 
-/// `writeJsonObject`.
 priv fn write_json_object(root: str, file: str, value: std.json.Value) -> InstallAction needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
     write_settings(root, file, json_object_text(settings_text(root, file)?, value)?)?
 }
 
-/// `writeSettings`: gives the settings file `file` the text `next`. Its permissions stay.
+/// Gives the settings file `file` the text `next`. Its permissions stay.
 priv fn write_settings(root: str, file: str, next: str) -> InstallAction needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
     let path = join_path(root, file)
     let action = planned_action(settings_text(root, file)?, next)
@@ -66,7 +64,6 @@ priv fn write_settings(root: str, file: str, next: str) -> InstallAction needs {
     action
 }
 
-/// `plannedAction`.
 priv fn planned_action(before: Option<str>, next: str) -> InstallAction {
     let .Some(text) = before else { return .Created }
     if text == next { .Unchanged } else { .Updated }

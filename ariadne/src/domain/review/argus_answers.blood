@@ -34,8 +34,8 @@ priv struct AnswerEntry {
     answer: CandidateAnswer
 }
 
-/// `readAnswers`: the answers in `v` to the candidates `offered`, which maps short ids to those of argus.
-/// One that is wrong is left out with a warning, and so is every answer to a candidate that has several.
+/// The answers in `v` to the candidates `offered`, which maps short ids to those of argus. One that is
+/// wrong is left out with a warning, and so is every answer to a candidate that has several.
 priv fn read_answers(v: Option<view std.json.Value>, offered: Map<str, str>) -> ReadAnswers {
     let out = ReadAnswers {}
     let .Some(value) = v else { return out }

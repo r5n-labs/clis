@@ -5,8 +5,7 @@ priv const SECOND_MS: f64 = 1000.0
 priv const REQUEST_INTERVAL_MS: f64 = 67.0
 priv const INPUT_BYTES_PER_SECOND: u64 = 200000
 
-/// When the next request may start, `RequestScheduler` in providers/RequestScheduler.ts. Times are
-/// milliseconds of one clock.
+/// When the next request may start. Times are milliseconds of one clock.
 priv struct RequestSchedule {
     available_at: f64 = 0.0
     recent: Vec<(f64, u64)> = []

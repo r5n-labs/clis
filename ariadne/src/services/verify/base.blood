@@ -31,7 +31,6 @@ priv struct BaseInput {
     range: Option<BaseRange>
 }
 
-/// `provenBase`.
 priv fn proven_base(input: BaseInput) -> ProvenBase needs { Reading } fails { clikit.Fault } {
     let .Some(recorded) = input.recorded else { return ProvenBase {} }
     let (tip, parent): (str, Option<str>) = if input.started is .Some(start) {
@@ -64,7 +63,7 @@ priv fn base_problem(input: BaseInput, recorded: str, tip: str) -> Option<str> n
     .Some("the base commit $short does not descend from ${short_commit(range.fork)}, the fork of this range")
 }
 
-/// `withinRange`: whether `commit` grew from the fork, or came into the range by a merge.
+/// Whether `commit` grew from the fork, or came into the range by a merge.
 priv fn within_range(root: str, range: BaseRange, commit: str) -> bool needs { Reading } fails { clikit.Fault } {
     if is_known_ancestor(root, range.fork, commit)? { return true }
     let .Some(own) = range.commits else { return false }

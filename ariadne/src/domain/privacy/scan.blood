@@ -36,7 +36,7 @@ priv fn searched<T>(place: str, move found: Result<T, PatternStopped>) -> T fail
     }
 }
 
-/// `describeFlag`: how a message names the kind `flag`.
+/// How a message names the kind `flag`.
 priv fn describe_flag(flag: PrivacyFlagName) -> str {
     match flag {
         .Email => "an e-mail address",
@@ -48,13 +48,13 @@ priv fn describe_flag(flag: PrivacyFlagName) -> str {
     }
 }
 
-/// `isFlagDescription`: whether `text` is one that `describe_flag` gives.
+/// Whether `text` is one that `describe_flag` gives.
 priv fn is_flag_description(text: str) -> bool {
     PRIVACY_FLAGS.any { named => describe_flag(named.1) == text }
 }
 
-/// `foldedLine`: `text` with the usual form of each look-alike and without characters that nobody
-/// sees, so that neither hides a secret.
+/// `text` with the usual form of each look-alike and without characters that nobody sees, so that
+/// neither hides a secret.
 priv fn folded_line(text: str) -> str {
     if is_ascii(text) { return text.clone() }
     let out = std.text.with_capacity(text.len())

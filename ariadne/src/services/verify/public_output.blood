@@ -11,7 +11,7 @@ priv const OPEN_BRACKET: u8 = 0x5b
 priv const CLOSE_BRACKET: u8 = 0x5d
 priv const REVERSE_SLASH: u8 = 0x5c
 
-/// `failingRuns`: those of `evidence` that failed, as CI may show them.
+/// Those of `evidence` that failed, as CI may show them.
 priv fn failing_runs(evidence: [CheckEvidence]) -> Vec<CheckRun> fails { clikit.Fault } {
     let out: Vec<CheckRun> = []
     for check in evidence {
@@ -23,8 +23,8 @@ priv fn failing_runs(evidence: [CheckEvidence]) -> Vec<CheckRun> fails { clikit.
     out
 }
 
-/// `publicTail`: the end of an output without what is private. A first line that was cut goes, since the
-/// search may not know the rest of a secret.
+/// The end of an output without what is private. A first line that was cut goes, since the search may
+/// not know the rest of a secret.
 priv fn public_tail(tail: str) -> str fails { clikit.Fault } {
     let lines = tail.split("\n")
     if tail.len() >= CUT_TAIL_BYTES { lines[0] = CUT_LINE.clone() }
@@ -34,7 +34,7 @@ priv fn public_tail(tail: str) -> str fails { clikit.Fault } {
     std.text.join(out, "\n")
 }
 
-/// `redactedAsShown`: `line`, or what a terminal would show of it when that holds something private.
+/// `line`, or what a terminal would show of it when that holds something private.
 priv fn redacted_as_shown(patterns: PrivacyPatterns, line: str) -> str fails { clikit.Fault } {
     let shown = without_terminal_sequences(line)
     if shown == line { return line.clone() }
