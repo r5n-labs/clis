@@ -38,17 +38,13 @@ pub struct Greeter {
     prefix: str
 }
 
-extend Greeter {
-    pub fn greet(self: &Self, name: str) -> str { "${self.prefix}, $name" }
-}
+pub fn greeting(g: Greeter, name: str) -> str { "${g.prefix}, $name" }
 BLOOD
 place "$project/atlas/src/greeter_tests.blood" <<'BLOOD'
 namespace demo
 
-@test
-fn greets_by_name() {
-    let greeter = Greeter { prefix: "Hello" }
-    assert_eq(greeter.greet("Ada"), "Hello, Ada")
+test "greet: names the person" {
+    assert greeting(Greeter { prefix: "Hello" }, "Ada") == "Hello, Ada"
 }
 BLOOD
 echo 'fn ignored() {}' | place "$project/atlas/fixtures/ignored.blood"
