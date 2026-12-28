@@ -41,8 +41,8 @@ priv fn clear_user_state(state: UserStateParts) needs { UserPlaces, FileMode, st
     if state.notify_key { drop_notify_key(join_path(base, CLI_STATE_FILE))? }
 }
 
-/// `ConfigManager.delete` of cli-core for the member about the notices. Like `set_cli_state` it reads the file again
-/// under the lock, and one that ari cannot read stays as it is.
+/// Removes the member about the notices. Like `set_cli_state` it reads the file again under the lock, and one that
+/// ari cannot read stays as it is.
 priv fn drop_notify_key(path: str) needs { Store } fails { clikit.Fault } {
     let target = canonical_path(path)
     let is_empty = with_file_lock(target) { =>

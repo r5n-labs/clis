@@ -4,10 +4,9 @@ priv const MIN_EDIT_LIMIT: u64 = 2
 priv const CHARACTERS_PER_EDIT: u64 = 3
 priv const MAX_MATCHES: u64 = 3
 
-/// What the words of a command line say before parsing, read as cli-core's `parseGlobalArgs`
-/// and `leadingWords` read them: the global flags, the command word, the words after it, the
-/// leading command words for retired paths, and the first option before the command that is no
-/// global flag.
+/// What the words of a command line say before parsing: the global flags, the command word, the
+/// words after it, the leading command words for retired paths, and the first option before the
+/// command that is no global flag.
 pub struct WordScan {
     pub json: bool = false
     pub help: bool = false
@@ -17,7 +16,7 @@ pub struct WordScan {
     pub rest: Vec<str> = []
     pub leading: Vec<str> = []
     /// The first option before the command that is not `--help`, `--json`, `--version`,
-    /// `--interactive` or a cluster of `h`, `j`, `v` and `i`, spelled as cli-core names it.
+    /// `--interactive` or a cluster of `h`, `j`, `v` and `i`, spelled as a message names it.
     pub stray: str = ""
     /// Whether `--` ended the options before any command word.
     pub ended: bool = false
@@ -46,8 +45,8 @@ priv fn chars_of(text: str) -> Vec<str> {
     out
 }
 
-/// Whether `token` is `--help`, `--json`, their `--no-` forms or a cluster of `h` and `j`, which
-/// cli-core's `leadingWords` steps over.
+/// Whether `token` is `--help`, `--json`, their `--no-` forms or a cluster of `h` and `j`, behind
+/// which more command words may follow.
 priv fn is_group_level_flag(token: str) -> bool {
     let name = clikit.flag_name(token)
     if name == "--help" || name == "--json" || token == "--no-help" || token == "--no-json" { return true }
@@ -167,8 +166,8 @@ priv fn edit_distance(a: str, b: str) -> u64 {
     row[y.len()]
 }
 
-/// The candidates close to `word`, as cli-core's `closeMatches` picks them: those it starts, then
-/// those within `max(2, len / 3)` edits, fewest edits first, at most three.
+/// The candidates close to `word`: those it starts, then those within `max(2, len / 3)` edits,
+/// fewest edits first, at most three.
 priv fn close_matches(word: str, candidates: [str]) -> Vec<str> {
     if word.is_empty() { return [] }
     let limit = std.num.max(MIN_EDIT_LIMIT, chars_of(word).len() / CHARACTERS_PER_EDIT)
@@ -188,7 +187,7 @@ priv fn close_matches(word: str, candidates: [str]) -> Vec<str> {
     out
 }
 
-/// `Did you mean "a", "b" or "c"? ` for `matches`, or nothing, as cli-core's `didYouMean` writes it.
+/// `Did you mean "a", "b" or "c"? ` for `matches`, or nothing.
 priv fn did_you_mean_text(matches: [str]) -> str {
     if matches.is_empty() { return "" }
     let quoted: Vec<str> = []
@@ -199,7 +198,7 @@ priv fn did_you_mean_text(matches: [str]) -> str {
 }
 
 /// The `Unknown option` failure for the option `flag`, with the close `--` matches among `offered`
-/// before `hint`, as cli-core's `validateKnownArgs` words it.
+/// before `hint`.
 priv fn unknown_option(flag: str, offered: [str], hint: str) -> clikit.Fault {
     let long = flag.starts_with("--") && flag.len() > 2 && flag.byte(2) != '-'
     let matches: Vec<str> = []
@@ -210,7 +209,7 @@ priv fn unknown_option(flag: str, offered: [str], hint: str) -> clikit.Fault {
     clikit.usage_error(message, "${did_you_mean_text(matches)}$hint")
 }
 
-/// The command names in the order cli-core offers them as matches: visible tiers, then internal.
+/// The command names in the order in which matches offer them: visible tiers, then internal.
 priv fn command_candidates() -> Vec<str> {
     let out: Vec<str> = []
     let commands = cli_info().commands
@@ -261,15 +260,15 @@ priv fn given_flag(tokens: [str], names: [str], short: str) -> Option<bool> {
     given
 }
 
-/// One spelling of an option and the key it names, with the flag cli-core names it by.
+/// One spelling of an option and the key it names, with the flag that messages name it by.
 pub struct OptionSpelling {
     pub spelling: str
     pub key: str
     pub flag: str
 }
 
-/// Whether cli-core's parser skips `token` as malformed: `---`, `-no-`, `-_`, or a short
-/// cluster with `_` before any `=`.
+/// Whether `token` is malformed and therefore skipped: `---`, `-no-`, `-_`, or a short cluster with
+/// `_` before any `=`.
 priv fn is_malformed_flag(token: str) -> bool {
     if token.starts_with("---") || token.starts_with("-no-") || token.starts_with("-_") { return true }
     if token.len() < 2 || token.byte(0) != '-' || token.byte(1) == '-' || token.byte(1) == '=' { return false }
@@ -314,8 +313,8 @@ priv fn command_spellings(name: str) -> Vec<OptionSpelling> {
 }
 
 /// The flag of the first option given twice among `tokens` before `--`, in any of its spellings
-/// (`--x`, `--no-x`, a short letter, the kebab or camel name), as cli-core's `validateOccurrences`
-/// finds it; `known_only` skips spellings `spellings` does not hold.
+/// (`--x`, `--no-x`, a short letter, the kebab or camel name); `known_only` skips spellings
+/// `spellings` does not hold.
 priv fn repeated_option(tokens: [str], spellings: [OptionSpelling], known_only: bool) -> Option<str> {
     let seen: Vec<str> = []
     for t in tokens {
@@ -365,14 +364,14 @@ priv fn value_spellings(name: str) -> Vec<OptionSpelling> {
     out
 }
 
-/// An option word split as cli-core reads it: the names it gives (one long name, or each letter of a
-/// short cluster) and its value after `=`.
+/// An option word: the names it gives (one long name, or each letter of a short cluster) and its
+/// value after `=`.
 priv struct OptionWord {
     names: Vec<str>
     inline: Option<str> = .None
 }
 
-/// `token` as an option word, `.None` for an operand, a negation and what cli-core skips as malformed.
+/// `token` as an option word, `.None` for an operand, a negation and a malformed one.
 priv fn option_word(token: str) -> Option<OptionWord> {
     if token.len() < 2 || !token.starts_with("-") || token.starts_with("--no-") || is_malformed_flag(token) { return .None }
     let long = token.starts_with("--")
@@ -382,9 +381,9 @@ priv fn option_word(token: str) -> Option<OptionWord> {
     .Some(OptionWord { names, inline: if at < body.len() { .Some(body[at + 1..].clone()) } else { .None } })
 }
 
-/// The flag of the first option among `tokens` before `--` that takes a value and has none, as
-/// cli-core's `prepareFlagValues` finds it: an empty value after `=`, no word or another option after
-/// it, or a letter inside a short cluster. The parser would take the next option as the value.
+/// The flag of the first option among `tokens` before `--` that takes a value and has none: an empty
+/// value after `=`, no word or another option after it, or a letter inside a short cluster. The
+/// parser would take the next option as the value.
 priv fn option_without_value(tokens: [str], options: [OptionSpelling]) -> Option<str> {
     for i in 0..tokens.len() {
         if tokens[i] == "--" { break }

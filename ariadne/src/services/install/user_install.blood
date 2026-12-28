@@ -108,8 +108,8 @@ priv fn plan_user_install(agents: Option<Vec<HookAgent>>, hooks_only: bool) -> U
     UserPlan { agents: chosen, hooks_only, targets, warnings }
 }
 
-/// `executeUserInstall(plan, "preview")`: what `apply_user_install` would do, as far as that can be told without
-/// writing. A target that fails stops the ones after it.
+/// What `apply_user_install` would do, as far as that can be told without writing. A target that fails stops the
+/// ones after it.
 priv fn preview_user_install(plan: UserPlan) -> UserExecution needs { Store } fails { clikit.Fault } {
     let view = overlay_view()
     let out = UserExecution {}
@@ -125,8 +125,8 @@ priv fn preview_user_install(plan: UserPlan) -> UserExecution needs { Store } fa
     out
 }
 
-/// `executeUserInstall(plan, "apply")`: writes the files of `plan`, and first which directories ari makes for them, so
-/// that a removal can take those away again. The lock keeps two installations from writing at once.
+/// Writes the files of `plan`, and first which directories ari makes for them, so that a removal can take those away
+/// again. The lock keeps two installations from writing at once.
 priv fn apply_user_install(plan: UserPlan) -> UserExecution needs { Store, clikit.Sys } fails { clikit.Fault } {
     let receipts = user_receipts()?
     let written: Vec<str> = []

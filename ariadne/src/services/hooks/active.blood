@@ -26,7 +26,7 @@ priv fn open_active_workspace(root: str) -> ActiveWorkspace needs { Programs } f
     active_workspace_of(root, config, GitPlace { state: state_directory(root)?, common: common_directory(root)? })?
 }
 
-/// `openActiveWorkspace` for a caller that knows the places of git, which runs no program.
+/// `open_active_workspace` for a caller that knows the places of git, which runs no program.
 priv fn open_active_workspace_at(root: str, place: GitPlace) -> ActiveWorkspace needs { std.sys.Fs } fails { clikit.Fault } {
     active_workspace_of(root, read_ari_config(root)?, place)?
 }

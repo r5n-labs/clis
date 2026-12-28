@@ -58,8 +58,7 @@ priv fn scope_area(scope: [str], files: [str]) -> ScopeArea {
     ScopeArea { globs: scope_globs(scope), files: own }
 }
 
-/// `scopesOverlap`: whether `scope` and `area` may hold the same file. A scope without a glob holds all of
-/// them.
+/// Whether `scope` and `area` may hold the same file. A scope without a glob holds all of them.
 priv fn area_meets(area: ScopeArea, scope: [str]) -> bool {
     if area.globs.is_empty() || scope.len == 0 { return true }
     let globs = scope_globs(scope)

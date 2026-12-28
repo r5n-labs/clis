@@ -106,7 +106,7 @@ priv fn days_of(year: u64, month: u64) -> u64 {
     if month == 4 || month == 6 || month == 9 || month == 11 { 30 } else { 31 }
 }
 
-/// `reasonOf`: the lines that `ssh-keygen` wrote, in one.
+/// The lines that `ssh-keygen` wrote, in one.
 priv fn refusal_reason(stderr: str, stdout: str, code: u64) -> str {
     let lines: Vec<str> = []
     for line in "$stderr\n$stdout".split("\n") {

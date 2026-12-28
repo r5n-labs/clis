@@ -66,7 +66,7 @@ priv fn fitted_text(lines: [str]) -> str {
     std.text.join(out, "\n")
 }
 
-/// `warningText` behind `label`: what is wrong, and below it what to do about it, every line beside the label.
+/// Says behind `label` what is wrong, and below it what to do about it, every line beside the label.
 priv fn say_problem(label: str, colour: Colour, message: str, fix: str, colours: bool) needs { clikit.Console } {
     let (_, columns) = clikit.Console.size()
     let margin = std.text.repeat(" ", label.len() + 1)

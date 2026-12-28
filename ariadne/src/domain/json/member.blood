@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// `updateJson` of cli-core for one change: the JSON object `text` with the text `value` under `key`. Every
-/// other member keeps its bytes. A new member comes last and looks like the first one.
+/// The JSON object `text` with the text `value` under `key`. Every other member keeps its bytes. A new member
+/// comes last and looks like the first one.
 priv fn with_text_member(text: str, key: str, value: str) -> str fails { std.json.Bad } {
     let at: u64 = 0
     let root = scan_node(text, mut at)?
@@ -19,7 +19,7 @@ priv fn with_text_member(text: str, key: str, value: str) -> str fails { std.jso
     with_member_texts(text, root, parts)
 }
 
-/// `updateJson` of cli-core for the JSON object `text` without the member `key`. Every other member keeps its bytes.
+/// The JSON object `text` without the member `key`. Every other member keeps its bytes.
 priv fn without_text_member(text: str, key: str) -> str fails { std.json.Bad } {
     let at: u64 = 0
     let root = scan_node(text, mut at)?

@@ -20,7 +20,7 @@ priv fn lease_ids(paths: RunPaths) -> Vec<str> needs { std.sys.Fs } fails { clik
     out
 }
 
-/// `listLeases`; one that cannot be read is a failure.
+/// Every lease. One that cannot be read is a failure.
 priv fn list_leases(paths: RunPaths) -> Vec<Lease> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<Lease> = []
     for id in lease_ids(paths)? { if read_lease(paths, id)? is .Some(lease) { out.push(lease.clone()) } }

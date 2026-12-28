@@ -152,8 +152,7 @@ priv fn local_tier(entries: [KnowledgeEntry], sources: [LocalSource], committed:
     }
 }
 
-/// Whether this clone has a place for local entries. It fails when that cannot be told, where
-/// `existsSync` of TypeScript says no.
+/// Whether this clone has a place for local entries. It fails when that cannot be told.
 priv fn has_local_tier(local: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
     target_at(local)?.is_some()
 }

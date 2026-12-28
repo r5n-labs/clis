@@ -95,8 +95,8 @@ priv fn survey_skill(skill: UserSkill) -> SurveyedSkill needs { UserPlaces } fai
     }
 }
 
-/// `settingsText` for a question about the absolute path `file`: bytes that are not UTF-8 become U+FFFD, since nothing
-/// writes this text back.
+/// `settings_text` for a question about the absolute path `file`: bytes that are not UTF-8 become U+FFFD, since
+/// nothing writes this text back.
 priv fn removable_text(file: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let read = try settings_text(SEPARATOR, file)
     if read is .Err(_) && loose_text(file) is .Some(text) { return .Some(text.clone()) }

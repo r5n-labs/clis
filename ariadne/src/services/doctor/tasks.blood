@@ -14,7 +14,7 @@ priv fn check_tasks(root: str, config: AriConfig) -> Vec<DoctorCheck> needs { Pr
     out
 }
 
-/// `checkActive`.
+/// What doctor says about the pointer to the active task.
 priv fn active_check(root: str, config: AriConfig, state: str) -> DoctorCheck needs { std.sys.Fs } fails { clikit.Fault } {
     let remove = "rm ${shell_quoted(join_path(state, ACTIVE_FILE))}"
     match (try read_active(state)) {

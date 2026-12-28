@@ -37,7 +37,7 @@ priv struct OptionWord {
     long: bool
 }
 
-/// `dryRun` for the option `--dry-run`: what TypeScript calls it in a document and in the code of a command.
+/// `dryRun` for the option `--dry-run`: its name in a JSON document, and another spelling of it.
 priv fn option_name(option: clikit.OptionDoc) -> str {
     let parts = option.flag[2..].clone().split("-")
     let out = parts[0].clone()

@@ -99,7 +99,7 @@ priv fn is_done_name(status: Option<str>) -> bool {
     status == .Some("done")
 }
 
-/// `isOccupying` for a status that nobody has checked.
+/// `is_occupying` for a status that nobody has checked.
 priv fn is_started_name(status: Option<str>) -> bool {
     is_done_name(status) || status == .Some("active") || status == .Some("blocked")
 }

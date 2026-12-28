@@ -46,7 +46,7 @@ priv fn list_tasks(root: str, config: AriConfig) -> TaskListing needs { std.sys.
     list_tasks_of(root, config, task_ids(root)?)?
 }
 
-/// `listTasks` for the tasks `ids`; one that cannot be read is listed with the reason.
+/// `list_tasks` for the tasks `ids`. One that cannot be read is listed with the reason.
 priv fn list_tasks_of(root: str, config: AriConfig, ids: [str]) -> TaskListing needs { std.sys.Fs } fails { clikit.Fault } {
     let listing = TaskListing {}
     for id in ids {
@@ -86,7 +86,6 @@ priv fn update_record(root: str, state: str, id: str, change: TaskRecord -> Task
     }?
 }
 
-/// `readRecord`.
 priv fn read_task_record(root: str, id: str) -> TaskRecord needs { std.sys.Fs } fails { clikit.Fault } {
     let file = record_file(id)?
     let path = join_path(root, file)

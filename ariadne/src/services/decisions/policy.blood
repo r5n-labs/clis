@@ -21,7 +21,7 @@ priv fn decision_policy(root: str, config: AriConfig, record: TaskRecord) -> Dec
     DecisionPolicy { required: requires_signing(config.signing), label: POLICY_WORKING_TREE, signers: working_signers(root)? }
 }
 
-/// `requiresSigning`, with `decisions.signing` of a configuration.
+/// Whether `signing`, the `decisions.signing` of a configuration, requires signatures.
 priv fn requires_signing(signing: Option<SigningPolicy>) -> bool {
     signing == .Some(.Required)
 }

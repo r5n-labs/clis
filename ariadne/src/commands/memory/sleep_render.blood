@@ -2,14 +2,14 @@ namespace ariadne
 
 priv const DRY_RUN_NOTICE: str = "Dry run: nothing was written"
 
-/// `renderReport` of what a pass did.
+/// What a pass did.
 priv fn render_sleep(report: SleepReport) -> str {
     let lines = sleep_lines(report)
     lines.push("Ledger entry: ${report.ledger ?? "none, nothing changed"}")
     escape_hidden(std.text.join(lines, "\n"))
 }
 
-/// `renderReport` of what a pass would do.
+/// What a pass would do.
 priv fn render_sleep_preview(preview: SleepPreview) -> str {
     let lines: Vec<str> = [DRY_RUN_NOTICE.clone()]
     lines.append_move(sleep_lines(preview.report))
@@ -42,7 +42,7 @@ priv fn sleep_lines(report: SleepReport) -> Vec<str> {
     lines
 }
 
-/// `renderDue` when no pass is due.
+/// Why no pass is due.
 priv fn render_not_due(facts: SleepFacts) -> str {
     "Sleep is not due: no journals of done tasks, ${facts.active_bytes} of ${facts.max_bytes} bytes of active knowledge, no stale entries, no candidates"
 }
@@ -54,14 +54,14 @@ priv fn render_due(facts: SleepFacts, rendered: str) -> str {
     "Sleep is due: ${std.text.join(reasons, ", ")}\n$rendered"
 }
 
-/// `renderApplied` of a proposal that was carried out.
+/// What a proposal did that was carried out.
 priv fn render_proposal(applied: AppliedProposal) -> str {
     let lines = proposal_lines(applied)
     if applied.ledger is .Some(id) { lines.push("Ledger entry: $id") }
     escape_hidden(std.text.join(lines, "\n"))
 }
 
-/// `renderApplied` of what a proposal would do.
+/// What a proposal would do.
 priv fn render_proposal_preview(preview: ProposalPreview) -> str {
     let lines: Vec<str> = [DRY_RUN_NOTICE.clone()]
     lines.append_move(proposal_lines(preview.applied))

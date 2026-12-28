@@ -41,7 +41,7 @@ priv enum PassVerdict {
     Refused(PassError),
 }
 
-/// `passArgv` without the ari in front.
+/// The arguments for ari that start a pass.
 priv fn pass_words(options: PassOptions) -> Vec<str> {
     let out: Vec<str> = ["run", "--all", "--json"]
     if options.agent is .Some(agent) {

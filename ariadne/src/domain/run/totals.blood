@@ -22,8 +22,8 @@ priv struct LedgerTotals {
     interrupted_log: Option<str> = .None
 }
 
-/// `taskTotals`, but for the end of the log: the totals of `task`, and the log of the process that is to
-/// blame when the task is `unavailable`.
+/// The totals of `task` but for the end of the log, and the log of the process that is to blame when the
+/// task is `unavailable`.
 priv fn ledger_totals(lines: [TurnLine], task: str, unavailable: bool) -> (LedgerTotals, Option<str>) {
     let totals = LedgerTotals {}
     let used: Vec<UsageTokens> = []

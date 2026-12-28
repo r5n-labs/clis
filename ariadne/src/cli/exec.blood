@@ -71,7 +71,7 @@ priv fn finished(ran: Result<u8, clikit.Fault>, json: bool) -> u8 needs { std.sy
     }
 }
 
-/// `route` of cli-core: what `args` ask of a program with `commands`.
+/// What `args` ask of a program with `commands`.
 priv fn read_request(args: [str], commands: [clikit.CommandDoc]) -> Request fails { clikit.Fault } {
     let opening = open_words(args)?
     let json = is_switched_on(opening.given, "json")

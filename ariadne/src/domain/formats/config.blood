@@ -105,8 +105,8 @@ priv fn read_regression(v: Option<view std.json.Value>) -> Vec<str> fails { Vali
     setting(raw, "regression", "setup", []) { given, path => read_list(given, path, read_non_empty_string)? }?
 }
 
-/// `readDecisions`, none without the member. Its own text, since a file that switches signing on must not be
-/// read half.
+/// The policy for signatures, none without the member. The failure has a text of its own, since a file that
+/// switches signing on must not be read half.
 priv fn read_decisions(v: Option<view std.json.Value>) -> Option<SigningPolicy> fails { ValidationError } {
     let .Some(value) = v else { return .None }
     if !value.is_object() || object_keys(value).any({ key => key != "signing" }) {

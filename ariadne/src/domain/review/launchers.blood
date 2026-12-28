@@ -97,7 +97,8 @@ priv fn last_member(v: std.json.Value, name: str) -> Option<view std.json.Value>
     .None
 }
 
-/// `isDeepStrictEqual` for values of JSON: the order of members does not count, and `-0` is not `0`.
+/// Whether two values of JSON are equal by the rules of `isDeepStrictEqual`: the order of members
+/// does not count, and `-0` is not `0`.
 priv fn is_deeply_equal(left: std.json.Value, right: std.json.Value) -> bool {
     match (left, right) {
         (.Null, .Null) => true,

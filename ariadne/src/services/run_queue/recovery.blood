@@ -195,7 +195,7 @@ priv fn record_status(lease: Lease) -> Option<TaskStatus> needs { std.sys.Fs } f
     }
 }
 
-/// `agentFate`; it stops an agent that still runs, and notes one that ari may not stop.
+/// What became of the agent of `lease`. It stops one that still runs, and notes one that ari may not stop.
 priv fn agent_fate(mut q: Queue, lease: Lease) -> AgentFate needs { Store } fails { clikit.Fault } {
     let .Some(agent) = lease.agent else { return .Absent }
     match group_state(lease_group(agent))? {

@@ -120,8 +120,7 @@ priv fn import_record_json(record: ImportRecord) -> std.json.Value {
     }
 }
 
-/// `parseImportEntry`: what the file `file` of the import ledger holds. `hint` says what to do when it is no
-/// entry.
+/// What the file `file` of the import ledger holds. `hint` says what to do when it is no entry.
 priv fn parse_import_record(v: std.json.Value, file: str, hint: str) -> ImportRecord fails { clikit.Fault } {
     with_validation("import ledger entry $file", hint, try read_import_record(.Some(v)))?
 }
@@ -176,7 +175,7 @@ priv fn read_import_removed(v: Option<view std.json.Value>, path: str) -> Import
     ImportRemoved { id, sha256, tier: read_enum(IMPORT_TIERS, field(raw, "tier"), "$path.tier")? }
 }
 
-/// `readSha256` of the import, whose message is not that of the sleep ledger.
+/// The SHA-256 of a memory. A wrong one has another message than in the sleep ledger.
 priv fn read_memory_hash(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
     let hash = read_string(v, path)?
     if hash.len() != DIGEST_DIGITS || !is_lower_hex(hash) { fail invalid("$path must be a sha256 of 64 lower-case hex digits") }

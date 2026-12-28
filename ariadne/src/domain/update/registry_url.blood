@@ -17,8 +17,8 @@ priv const PATH_ESCAPES: str = "\"#<>?^`{}"
 /// What no host name may hold, besides control characters and blanks.
 priv const HOST_REFUSED: str = "#/:<>?@[\\]^|%"
 
-/// `registryLocation` for what `ARI_UPDATE_REGISTRY` and `npm_config_registry` hold: the address of the
-/// registry, or why ari has none. The first of `configured` that is not blank counts.
+/// The address of the registry, or why ari has none. `configured` is what `ARI_UPDATE_REGISTRY` and
+/// `npm_config_registry` hold, and the first that is not blank counts.
 priv fn configured_registry(configured: [Option<str>]) -> Result<str, str> {
     let text = DEFAULT_REGISTRY.clone()
     for i in 0..configured.len {

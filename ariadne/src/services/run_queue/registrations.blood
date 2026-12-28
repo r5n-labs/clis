@@ -34,7 +34,7 @@ priv fn registration_of(root: str, worktree: str) -> Option<Registration> needs 
     .None
 }
 
-/// `registrationLocked`; `false` too when git cannot tell.
+/// Whether git keeps `worktree` locked; `false` too when git cannot tell.
 priv fn registration_locked(root: str, worktree: str) -> bool needs { Programs } fails { clikit.Fault } {
     match (try registration_of(root, worktree)) {
         .Ok(found) => if found is .Some(one) { one.locked } else { false },

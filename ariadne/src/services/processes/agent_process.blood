@@ -114,7 +114,7 @@ priv fn run_agent_process(agent: AgentInvocation, prompt: str, o: AgentProcess, 
     run_trusted_process(agent_program(agent, prompt, o)?, mut recorder) { action => require_trusted_config(trust_context(o), action)? }?
 }
 
-/// `runAgentProcess` with `onSpawn`: the agent starts only after `spawned` has written down its group.
+/// `run_agent_process` where the agent starts only after `spawned` has written down its group.
 priv fn run_held_agent(agent: AgentInvocation, prompt: str, o: AgentProcess, mut recorder: Recorder, spawned: GroupIdentity -> Result<(), clikit.Fault>) -> AgentRan needs { TrustPrompt } fails { clikit.Fault } {
     run_held_process(agent_program(agent, prompt, o)?, mut recorder, { action => require_trusted_config(trust_context(o), action)? }, spawned)?
 }

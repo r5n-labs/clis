@@ -3,7 +3,7 @@ namespace ariadne
 /// The gates that verify computes again from the record, the packs and the commits.
 priv const RECOMPUTED_GATES: [GateKind; 7] = [.Criteria, .Artifact, .Approval, .Review, .Regression, .Command, .TestsUnchanged]
 
-/// `peopleGateFindings` for a gate that a person let pass: which approvals say so.
+/// Which approvals say that a person let `gate` pass.
 priv fn person_findings(mut review: DecisionReview, passed: StageEvidence, gate: GateKind) -> VerifyFindings {
     let stage = passed.stage
     judge_person_gate(mut review, stage, passed.at)

@@ -19,8 +19,7 @@ priv struct TouchDemand {
     kept: str = NOTHING_RECORDED
 }
 
-/// `presenceSigner` and `pinnedSigner`: `signer` whose signature confirms the presence of the person too, when
-/// they do that with a security key.
+/// `signer` whose signature confirms the presence of the person too, when they do that with a security key.
 priv fn with_touch(signer: DecisionSigner, choice: PresenceChoice, kept: str) -> DecisionSigner {
     let touch: Option<TouchDemand> = match choice {
         .Key { require_verified, pinned, .. } => .Some(TouchDemand { require_verified, pinned: pinned.clone(), kept: kept.clone() }),
@@ -66,9 +65,9 @@ priv fn confirm_with_key(setup: SigningSetup, digest: str, demand: TouchDemand) 
     require_touch(signature, PRESENCE_NAMESPACE, demand)?
 }
 
-/// `requireSignaturePresence` and, for a key that was chosen for good, `pinnedSigner`: fails unless the
-/// signature `signature` is for the namespace `namespace_name` and says that the right key was touched.
-/// Whoever calls it has checked the signature, because these are only its own words.
+/// Fails unless the signature `signature` is for the namespace `namespace_name` and says that a security key
+/// was touched, which must be `demand.pinned` when a person chose that one for good. Whoever calls it has
+/// checked the signature, because these are only its own words.
 priv fn require_touch(signature: str, namespace_name: str, demand: TouchDemand) fails { clikit.Fault } {
     let evidence = signer_evidence(signature) catch { SignerRefused { why } => fail presence_missing("the signature cannot be read: $why", demand.kept) }
     if evidence.namespace_name != namespace_name { fail presence_missing("the signature is for the namespace ${evidence.namespace_name}, not $namespace_name", demand.kept) }

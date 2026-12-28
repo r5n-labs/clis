@@ -36,7 +36,7 @@ priv fn default_config_text() -> str fails { clikit.Fault } {
     stable_stringify(js_object(members))
 }
 
-/// `readConfig`.
+/// The configuration of the project `root`, with every default when there is no file.
 priv fn read_ari_config(root: str) -> AriConfig needs { std.sys.Fs } fails { clikit.Fault } {
     require_initialised(root)?
     let path = join_path(root, CONFIG_PATH)

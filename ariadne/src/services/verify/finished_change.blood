@@ -40,7 +40,7 @@ priv fn changes_after_finish(settled: TaskRecord, record: TaskRecord) -> Finishe
     FinishedChanges { changes, held: held - finished - 1 }
 }
 
-/// `startsWith`: whether `history` begins with all of `prefix`.
+/// Whether `history` begins with all of `prefix`.
 priv fn starts_with_history(history: [HistoryEvent], prefix: [HistoryEvent]) -> bool {
     if history.len < prefix.len { return false }
     for i in 0..prefix.len { if history[i] != prefix[i] { return false } }

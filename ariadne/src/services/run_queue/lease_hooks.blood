@@ -40,8 +40,8 @@ priv fn uncount_runs(mut lease: Lease) {
     lease.skipped_runs = 0
 }
 
-/// `updateLease` with the time of the change: gives what `change` made of the lease of the task `id`, or none when
-/// there is no lease.
+/// Changes the lease of the task `id` and notes the time of the change. Gives what `change` made of it, or none
+/// when there is no lease.
 priv fn change_lease(paths: RunPaths, id: str, change: (mut Lease) -> () from { change }) -> Option<Lease> needs { Store } fails { clikit.Fault } {
     update_lease(paths, id) { current =>
         let next = current.clone()

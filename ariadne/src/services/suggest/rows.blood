@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `Suggestion` of cli-core: a command that fits the project now, and why.
+/// A command that fits the project now, and why.
 @derive(std.Eq, std.Show)
 priv struct HelpSuggestion {
     command: str
@@ -72,7 +72,7 @@ priv fn suggested(command: str, reason: str) -> HelpSuggestion {
     HelpSuggestion { command: command.clone(), reason: fitted }
 }
 
-/// `repositoryRoot`: the nearest directory from `directory` upwards that holds a `.git`.
+/// The nearest directory from `directory` upwards that holds a `.git`.
 priv fn suggest_root(directory: str) -> Option<str> needs { std.sys.Fs } {
     let at = directory.clone()
     loop {

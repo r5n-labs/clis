@@ -19,8 +19,7 @@ priv fn refusal(tag: str, message: str, hint: str) -> clikit.Fault {
     clikit.Fault { tag: tag.clone(), message: message.clone(), hint: hint.clone() }
 }
 
-/// Whether `f` refuses a prepared release that can never be published from this checkout, as
-/// `isStaleReleaseError` tells.
+/// Whether `f` refuses a prepared release that can never be published from this checkout.
 priv fn is_stale_release(f: clikit.Fault) -> bool {
     f.tag == RELEASE_SOURCE_CHANGED_TAG || f.tag == RELEASE_PLAN_CHANGED_TAG || f.tag == RELEASE_VERSION_MISMATCH_TAG
 }

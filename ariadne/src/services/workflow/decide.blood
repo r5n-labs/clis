@@ -170,7 +170,7 @@ priv fn approve_stage(root: str, id: str, by: str, signing: Signing) -> Task nee
     Task { contract: task.contract.clone(), record }
 }
 
-/// `addNote`: a note on the task that this worktree holds. The caller has asked whether `text` may be
+/// Adds a note to the task that this worktree holds. The caller has asked whether `text` may be
 /// committed.
 priv fn note_on_task(root: str, text: str, by_run: bool) -> Task needs { Workflow } fails { clikit.Fault } {
     let workspace = open_workspace(root)?

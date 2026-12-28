@@ -86,7 +86,7 @@ priv fn is_stale_cache(cache: Option<UpdateCache>, registry: str, now: std.time.
     own.registry != registry || age < 0 || age >= (if own.failure.is_none() { ANSWER_HOURS } else { FAILURE_HOURS }) * MS_PER_HOUR
 }
 
-/// `getTime` of a `Date`.
+/// The time `t` in whole milliseconds, as `getTime` of a `Date` gives it.
 priv fn whole_ms(t: std.time.Timestamp) -> i64 {
     t.ns / NS_PER_MS.to_i64()
 }

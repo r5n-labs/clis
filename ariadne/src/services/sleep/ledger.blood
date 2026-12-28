@@ -28,7 +28,7 @@ priv fn write_ledger(state: str, at: str, work: LedgerWork) -> LedgerEntry needs
     entry
 }
 
-/// `writeLedger` for an undo, which is written down once it is done. Gives the id of the entry.
+/// Writes down an undo, which happens once it is done. Gives the id of the entry.
 priv fn write_undo(state: str, at: str, undo: LedgerUndo) -> str needs { Store } fails { clikit.Fault } {
     let id = next_ledger_id(state, at)?
     write_ledger_file(state, id, ledger_undo_json(id, at, undo))?

@@ -230,7 +230,7 @@ priv fn read_config_file(root: str) -> Option<ConfigFile> needs { std.sys.Fs } f
 }
 
 /// The settings for the project at `root`: the file merged over the defaults and validated, or
-/// the defaults when there is no file. Like cli-core, any failure of the file is a `ConfigError`
+/// the defaults when there is no file. Any failure of the file is a `ConfigError`
 /// `Cannot read config at <path>: <reason>` whose cause is the reason.
 priv fn load_config(root: str) -> Config needs { std.sys.Fs } fails { clikit.Fault } {
     let merged: std.json.Value = match read_config_file(root)? {
@@ -283,8 +283,8 @@ priv fn value_at(doc: std.json.Value, path: [str]) -> Option<std.json.Value> {
 /// Saves `changes` to the config file of `root` under an exclusive lock on `<path>.lock`, which
 /// is removed again before the lock is released. An existing file keeps its layout and changes only
 /// where a value does; a new file holds `$$schema` and only the settings that differ from the
-/// defaults, key by key. A symlinked config is written at the end of its links, as cli-core does.
-/// Fails with `ConfigError` when the existing file cannot be read or the new one cannot be written.
+/// defaults, key by key. A symlinked config is written at the end of its links. Fails with
+/// `ConfigError` when the existing file cannot be read or the new one cannot be written.
 priv fn save_config(root: str, changes: [ConfigChange]) needs { std.sys.Fs } fails { clikit.Fault } {
     save_with_lock(root, changes, false)?
 }

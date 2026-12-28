@@ -21,7 +21,7 @@ priv fn sgr_length(text: str, at: u64) -> u64 {
     if end < text.len() && text.byte(end) == 'm' { end + 1 - at } else { 0 }
 }
 
-/// `text` without SGR colour sequences, as cli-core's `sanitise` removes them.
+/// `text` without SGR colour sequences.
 priv fn strip_sgr(text: str) -> str {
     let out = ""
     let at: u64 = 0
@@ -40,9 +40,8 @@ priv fn strip_sgr(text: str) -> str {
     out
 }
 
-/// `text` for a terminal, as cli-core's `sanitise` (`multiline`) or `sanitiseLine` writes it: SGR
-/// colour sequences removed, and every other C0 control (but tab and line feed when `multiline`),
-/// DEL and every C1 control written as `\uXXXX`.
+/// `text` for a terminal: SGR colour sequences removed, and every other C0 control (but tab and
+/// line feed when `multiline`), DEL and every C1 control written as `\uXXXX`.
 pub fn sanitise(text: str, multiline: bool) -> str {
     let plain = strip_sgr(text)
     let out = ""

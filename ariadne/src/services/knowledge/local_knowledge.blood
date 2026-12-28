@@ -70,8 +70,7 @@ priv fn list_local_knowledge(local: str) -> Vec<KnowledgeEntry> needs { std.sys.
     out
 }
 
-/// `readLocalKnowledgeLeniently`: an entry that does not parse is no failure, but a file that cannot be
-/// opened is.
+/// The local entries. One that does not parse is no failure, but a file that cannot be opened is.
 priv fn read_local_leniently(local: str) -> LocalReading needs { std.sys.Fs } fails { clikit.Fault } {
     let reading = LocalReading {}
     for id in local_ids(local)? {

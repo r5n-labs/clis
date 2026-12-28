@@ -24,7 +24,7 @@ priv fn render_uninstall(report: UninstallReport, colours: bool) -> str {
     "${removal_text(report.targets, report.dry_run, colours)}\n\n$verdict\n\nKept\n${kept_text(report.kept, colours)}"
 }
 
-/// `planText` and `resultText`: a line for each of `rows`, and what there is to say about it below.
+/// A line for each of `rows`, and below it what there is to say about it.
 priv fn removal_text(rows: [UninstallRow], planned: bool, colours: bool) -> str {
     let lines: Vec<str> = []
     for row in rows {

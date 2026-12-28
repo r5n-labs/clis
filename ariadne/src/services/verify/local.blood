@@ -45,8 +45,8 @@ priv fn is_pushed_squash(root: str, window: VerifyWindow, commits: Option<TaskCo
     false
 }
 
-/// `localIds`: the active task, the done ones that the working tree changes, and those of the unpushed
-/// commits that no merge brought in as they are.
+/// The active task, the done ones that the working tree changes, and those of the unpushed commits that
+/// no merge brought in as they are.
 priv fn local_task_ids(root: str, window: VerifyWindow, readable: Map<str, Task>) -> Vec<str> needs { Reading, std.sys.Random } fails { clikit.Fault } {
     let head = window.head.clone()
     let active: Option<str> = if read_active(state_directory(root)?)? is .Some(pointer) { .Some(pointer.task.clone()) } else { .None }

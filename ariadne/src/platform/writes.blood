@@ -15,8 +15,8 @@ priv fn write_atomically(path: str, bytes: [u8]) needs { std.sys.Fs, FileMode, s
     write_file_atomically(path, bytes, AtomicWrite {})?
 }
 
-/// `writeFileAtomically` of cli-core: writes a new file beside `path` and gives it that name, so nobody
-/// ever reads half of it. A link at `path` is replaced, not followed.
+/// Writes a new file beside `path` and gives it that name, so nobody ever reads half of it. A link at
+/// `path` is replaced, not followed.
 priv fn write_file_atomically(path: str, bytes: [u8], how: AtomicWrite) needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
     let directory = dir_name(path)
     let temporary = join_path(directory, ".${std.sys.Process.pid()}.${random_id()?}.tmp")

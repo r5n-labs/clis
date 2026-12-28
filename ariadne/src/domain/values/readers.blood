@@ -151,7 +151,7 @@ priv fn is_missing(v: Option<view std.json.Value>) -> bool {
     }
 }
 
-/// `readRequired` without the reading: refuses a value that is absent or `null`.
+/// Refuses a value that is absent or `null`.
 priv fn required(v: Option<view std.json.Value>, path: str) -> Option<view std.json.Value> from { v } fails { ValidationError } {
     if is_missing(v) { fail invalid("$path is required") }
     v

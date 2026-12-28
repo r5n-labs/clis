@@ -72,7 +72,6 @@ priv fn run_agents_remove(name: str) -> clikit.Outcome needs { TrustStore } fail
     agent_change_outcome(change)
 }
 
-/// `renderChange` with its document.
 priv fn agent_change_outcome(change: AgentChange) -> clikit.Outcome {
     clikit.Outcome { doc: agent_change_json(change), text: "Agent \"${change.name}\" ${name_of(INSTALL_ACTIONS, change.action)} in .ari/config.json" }
 }

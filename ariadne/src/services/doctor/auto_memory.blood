@@ -78,7 +78,7 @@ priv fn check_auto_memory(root: str) -> DoctorCheck needs { UserPlaces } fails {
     }
 }
 
-/// `autoMemoryDecisionAt` for the working tree `root` of the main checkout `checkout`.
+/// The decision for the working tree `root` of the main checkout `checkout`.
 priv fn auto_memory_decision_at(root: str, checkout: str) -> AutoMemoryDecision needs { UserPlaces } fails { clikit.Fault } {
     auto_memory_decision_by(root, checkout) { base, file => read_json_object(base, file)? }?
 }

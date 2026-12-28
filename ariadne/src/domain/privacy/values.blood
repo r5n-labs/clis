@@ -141,7 +141,7 @@ priv fn is_exempt_ipv4(address: str) -> bool {
     address == "0.0.0.0" || starts_with_one_of(address, EXEMPT_IPV4_PREFIXES)
 }
 
-/// `isExemptIpv6`, for an address in lower case.
+/// Whether `address`, in lower case, is unspecified, the loopback or one for documentation.
 priv fn is_exempt_ipv6(address: str) -> bool {
     address == "::" || address == "::1" || address.starts_with("2001:db8:") || address.starts_with("2001:0db8:")
 }

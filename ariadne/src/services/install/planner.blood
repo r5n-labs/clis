@@ -51,7 +51,7 @@ priv struct WarnedTargets {
     effective: Vec<str>
 }
 
-/// `targetId` for the hooks of `agent`.
+/// The id of the target that holds the hooks of `agent`.
 priv fn hooks_target(agent: HookAgent) -> str {
     "$HOOKS_LABEL:${name_of(HOOK_AGENTS, agent)}"
 }

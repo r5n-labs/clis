@@ -26,14 +26,14 @@ priv fn agent_binaries(agent: HookAgent) -> Vec<str> {
     }
 }
 
-/// `detectInstallState(root)`: everything that an installation knows of the project `root`.
+/// Everything that an installation knows of the project `root`.
 priv fn detect_install_state(root: str) -> InstallState needs { UserPlaces } fails { clikit.Fault } {
     let config: Option<AriConfig> = if exists_at(join_path(root, CONFIG_PATH)) { readable_config(root)? } else { .None }
     install_state_with(root, config)?
 }
 
-/// `detectInstallState(root, known)`: the same with settings that were read before, or `.None` when they are
-/// missing or cannot be read.
+/// `detect_install_state` with settings that were read before, or `.None` when they are missing or cannot be
+/// read.
 priv fn install_state_with(root: str, config: Option<AriConfig>) -> InstallState needs { UserPlaces } fails { clikit.Fault } {
     let initialised = exists_at(join_path(root, CONFIG_PATH))
     let project_packs: Vec<Pack> = if exists_at(join_path(root, ARI_DIRECTORY)) { list_project_packs(root)? } else { [] }
@@ -79,7 +79,7 @@ priv fn detect_legacy_state(root: Option<str>) -> LegacyState needs { UserPlaces
     }
 }
 
-/// `detectAgentInfo` for every agent. Their programs answer at the same time.
+/// What this machine has of every agent. Their programs answer at the same time.
 priv fn detect_agents() -> Vec<AgentInfo> needs { UserPlaces } fails { clikit.Fault } {
     let names: Vec<Vec<str>> = []
     for (_, agent) in HOOK_AGENTS { names.push(agent_binaries(agent)) }

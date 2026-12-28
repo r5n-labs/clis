@@ -98,7 +98,6 @@ priv fn current_manifest(version: str) -> UserManifest needs { UserPlaces } fail
     UserManifest { agents: now.agents, skills: now.skills, ari_version: version.clone() }
 }
 
-/// `nextSteps`.
 priv fn user_next_steps(rows: [UserRow]) -> Vec<str> {
     let is_codex_new = rows.any({ row => row.subject == .Hooks(.Codex) && is_changed_action(row.action) })
     if is_codex_new { [CODEX_REVIEW, PROJECTS_NOTE] } else { [PROJECTS_NOTE] }

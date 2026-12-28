@@ -62,7 +62,7 @@ priv fn signed_revision(cwd: str, ref: str) -> str needs { Programs } fails { cl
     }
 }
 
-/// `mergeBase`.
+/// The commit from which `HEAD` and `ref` went apart, or none when they share no commit.
 priv fn watch_merge_base(root: str, ref: str) -> Option<str> needs { Programs } fails { clikit.Fault } {
     let found = queue_git(root, ["merge-base", HEAD_REVISION, ref.clone()], GitOptions { allowed: [SUCCESS, NO_MERGE_BASE] })?
     if found.exit_code == SUCCESS { .Some(js_trimmed(found.stdout)) } else { .None }

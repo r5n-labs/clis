@@ -24,7 +24,7 @@ priv fn self_argv(args: [str]) -> Vec<str> needs { std.sys.Process } fails { cli
     out
 }
 
-/// `workerArgv` without the ari in front.
+/// The arguments for ari that start a worker for the task `id`.
 priv fn worker_words(id: str, options: WorkerOptions) -> Vec<str> {
     let out: Vec<str> = ["run", "--task", id.clone(), "--json"]
     if options.agent is .Some(agent) {

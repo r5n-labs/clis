@@ -32,7 +32,6 @@ priv struct WorkerFiles {
     result: str
 }
 
-/// `runPaths(root)`.
 priv fn run_paths(root: str) -> RunPaths needs { Programs } fails { clikit.Fault } {
     let listed = run_git(root, ["rev-parse", "--git-common-dir"], GitOptions {})?
     let common = canonical_or_given(resolve_path(root, js_trimmed(listed.stdout)))?

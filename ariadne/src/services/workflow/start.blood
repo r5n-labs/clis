@@ -41,7 +41,7 @@ priv fn start_task(root: str, id: str) -> StartedTask needs { Workflow } fails {
     }?
 }
 
-/// `startDraftDocument`: `start_task` that marks a draft ready first. A refusal says that it stays so.
+/// `start_task` that marks a draft ready first. A refusal says that it stays so.
 priv fn start_draft_task(root: str, id: str) -> StartedTask needs { Workflow } fails { clikit.Fault } {
     let draft = read_task(root, id, read_ari_config(root)?)?.task.record.status is .Draft
     if !draft { return start_task(root, id)? }

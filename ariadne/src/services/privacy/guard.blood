@@ -105,8 +105,8 @@ priv fn refuse_uncommittable(texts: [Committable], tier: LocalTier) fails { clik
     if !problems.is_empty() { fail clikit.fault(PRIVATE_DATA_REFUSED, problems[0], PRIVATE_HINT) }
 }
 
-/// `withCommittable`: the guard of a write of `texts`. It reads the commit now, before the caller takes
-/// the locks of its own that `with_guard` then runs in.
+/// The guard of a write of `texts`. It reads the commit now, before the caller takes the locks of its own
+/// that `with_guard` then runs in.
 priv fn entry_guard(root: str, texts: [Committable], revision: Option<str>) -> EntryGuard needs { Programs } fails { clikit.Fault } {
     let local = local_directory(root)?
     EntryGuard { local, committed: committed_texts(root, exempt_at(root, revision)?)?, texts: texts.to_vec() }

@@ -21,7 +21,6 @@ priv fn snapshot_directory(state: str) -> str {
     join_path(state, SNAPSHOT_DIRECTORY)
 }
 
-/// `entryPath` of the snapshots.
 priv fn snapshot_path(state: str, id: str) -> str {
     join_path(snapshot_directory(state), "$id$ENTRY_EXTENSION")
 }

@@ -37,7 +37,7 @@ priv fn parse_entry(id: str, text: str) -> KnowledgeEntry fails { clikit.Fault }
     parse_entry_with(id, text, "Restore .ari/knowledge/$id.md from git")?
 }
 
-/// `parseEntry` with a `hint` of its own, for an entry that is not in the repository.
+/// `parse_entry` with a `hint` of its own, for an entry that is not in the repository.
 priv fn parse_entry_with(id: str, text: str, hint: str) -> KnowledgeEntry fails { clikit.Fault } {
     with_validation("knowledge entry \"$id\"", hint, try read_entry(id, text))?
 }

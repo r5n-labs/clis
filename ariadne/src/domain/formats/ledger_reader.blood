@@ -7,8 +7,7 @@ priv const UNDO_KEYS: [str; 8] = ["version", "id", "at", "kind", "undoes", "rest
 /// Whether the content of a file is written in base64.
 priv const SNAPSHOT_ENCODINGS: [(str, bool); 2] = [("utf8", false), ("base64", true)]
 
-/// `parseLedgerEntry`: what the file `file` of the sleep ledger holds. `hint` says what to do when it is no
-/// entry.
+/// What the file `file` of the sleep ledger holds. `hint` says what to do when it is no entry.
 priv fn parse_ledger_record(v: std.json.Value, file: str, hint: str) -> LedgerRecord fails { clikit.Fault } {
     with_validation("sleep ledger entry $file", hint, try read_ledger_record(.Some(v)))?
 }

@@ -83,8 +83,7 @@ priv fn claude_source(sha256: str) -> str {
     "$CLAUDE_SOURCE_PREFIX$sha256"
 }
 
-/// `decideFiles` for one file: what the imports `live` and the entries, which hold the memories `held`, say
-/// about it.
+/// What the imports `live` and the entries, which hold the memories `held`, say about `file`.
 priv fn decided_memory(file: ScannedMemory, live: [ImportEntry], held: Set<str>) -> DecidedMemory needs { std.sys.Fs } {
     let own = file.clone()
     let .Some(sha256) = file.sha256 else { return DecidedMemory { file: own, status: .Skipped } }

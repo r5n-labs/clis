@@ -54,8 +54,7 @@ pub fn exec(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Pro
     }
 }
 
-/// `sis help [command]`, as cli-core's `helpFor` reads its words: `--help`, `--json` and `--all`
-/// are its only options.
+/// `sis help [command]`. `--help`, `--json` and `--all` are its only options.
 priv fn help_command(tokens: [str], json: bool) -> u8 needs { std.sys.Fs, std.sys.FsSys, std.sys.Env, std.sys.Stdio, std.sys.Tty } {
     let stray = first_stray(tokens, ["help", "json", "all", "no-help", "no-json", "no-all"], ["h", "j"])
     if !stray.is_empty() { return report_fault(unknown_option(stray, ["help", "json", "all"], "Run \"$CLI_BIN help [command]\" for usage."), json) }
@@ -81,7 +80,7 @@ priv fn working_dir() -> str needs { std.sys.FsSys } fails { clikit.Fault } {
 }
 
 /// Runs `cmd`, whose command words are `tokens`. A person at the terminal is asked for what the
-/// command line leaves out, as cli-core's `interactive` has it: never beside a positional argument.
+/// command line leaves out, but never beside a positional argument.
 priv fn dispatch(cmd: Cmd, tokens: [str], json: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.FsSys, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, clikit.Console, Child } fails { clikit.Fault } {
     let can_ask = clikit.can_ask(json)
     match cmd {
@@ -186,7 +185,7 @@ priv fn missing_value(flag: str) -> clikit.Fault {
     clikit.usage_error("$flag needs a value", "Use $flag=<value>")
 }
 
-/// A refused command line as a `UsageError` worded like cli-core.
+/// The `UsageError` for a command line that the parser refused with `err`.
 priv fn parse_fault(s: cli.Spec, err: cli.ParseError) -> clikit.Fault {
     let command: str = s.command_name(err.cmd()).to_owned()
     let at_root = err.cmd() == cli.ROOT_CMD

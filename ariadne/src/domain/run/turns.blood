@@ -234,7 +234,7 @@ priv fn read_usage_amount(v: Option<view std.json.Value>, path: str) -> f64 fail
     x
 }
 
-/// `readNonNegativeInteger` for a count of any size.
+/// A whole number from 0 on, of any size.
 priv fn read_usage_count(v: Option<view std.json.Value>, path: str) -> f64 fails { ValidationError } {
     let x = given_number(v, path, "must be a non-negative integer")?
     if !x.is_finite() || x.trunc() != x || x < 0.0 { fail invalid("$path must be a non-negative integer") }

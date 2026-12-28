@@ -130,7 +130,7 @@ priv fn recompute_artifact(mut context: VerifyContext, mut walk: RecomputeWalk, 
     walk.out.gates.push(settled_gate(recorded, GateOutcome { current: outcome.ok, details }))
 }
 
-/// `artifactResult` with the private entries of this clone, when it has some.
+/// `artifact_result` with the private entries of this clone, when it has some.
 priv fn judged_artifact(input: ArtifactInput, tier: Option<LocalTier>) -> GateResult needs { std.sys.Fs } fails { clikit.Fault } {
     artifact_result(input) { text => if tier is .Some(own) { committable_file_messages(input.path, text, own)? } else { [] } }?
 }
@@ -157,7 +157,7 @@ priv fn traced_when_passed(context: VerifyContext, mut walk: RecomputeWalk, entr
     }
 }
 
-/// `artifactAt` for a commit.
+/// The artifact at `path` in `commit`, or none when it holds no such file.
 priv fn committed_artifact(root: str, commit: str, path: str) -> Option<ArtifactFile> needs { Reading } fails { clikit.Fault } {
     let .Some(text) = known_file_at(root, commit, path)? else { return .None }
     .Some(text_artifact(text))

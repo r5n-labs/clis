@@ -79,7 +79,7 @@ priv fn start_hash(history: TaskHistory, record: TaskRecord) -> Option<str> {
     .None
 }
 
-/// `holderOf`: the first commit whose record holds `change`.
+/// The first commit whose record holds `change`.
 priv fn amendment_holder(history: TaskHistory, record: TaskRecord, change: AcceptedContract) -> Option<str> {
     for version in history.versions {
         if same_incarnation(version.record, record) && version.record.history.any({ event => event.type_ is .Amended && event.at == change.at }) { return .Some(version.commit.clone()) }

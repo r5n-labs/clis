@@ -50,13 +50,11 @@ priv fn doctor_fail(name: str, detail: str, hint: str) -> DoctorCheck {
     DoctorCheck { name: name.clone(), status: .Fail, detail: detail.clone(), hint: .Some(hint.clone()) }
 }
 
-/// `fromInstallCheck`.
 priv fn doctor_check_of(check: InstallCheck, fallback_hint: str) -> DoctorCheck {
     if check.ok { return doctor_pass(check.name, check.detail) }
     doctor_fail(check.name, check.detail, check.hint ?? fallback_hint.clone())
 }
 
-/// `countChecks`.
 priv fn doctor_counts(checks: [DoctorCheck]) -> DoctorCounts {
     let counts = DoctorCounts { ok: 0, warn: 0, failed: 0 }
     for check in checks {

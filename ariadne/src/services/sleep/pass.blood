@@ -43,7 +43,7 @@ priv fn run_sleep_pass(root: str) -> SleepReport needs { Store } fails { clikit.
     }?
 }
 
-/// `previewSleep`: what a pass would do now.
+/// What a pass would do now.
 priv fn preview_sleep_pass(root: str) -> SleepPreview needs { Programs } fails { clikit.Fault } {
     let config = read_ari_config(root)?
     let state = state_directory(root)?

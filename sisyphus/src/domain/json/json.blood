@@ -125,8 +125,8 @@ priv fn with_path(v: std.json.Value, path: [str], value: std.json.Value) -> std.
     with_key(v, path[0], with_path(inner, path[1..], value))
 }
 
-/// `over` merged into `base` the way cli-core's `deepMerge` does: objects merge key by key, with
-/// the keys of `base` first and new keys after them; anything else in `over` replaces.
+/// `over` merged into `base`: objects merge key by key, with the keys of `base` first and new keys
+/// after them; anything else in `over` replaces.
 priv fn deep_merge(base: std.json.Value, over: std.json.Value) -> std.json.Value {
     if !is_object(base) || !is_object(over) { return over.clone() }
     let pairs = members(base)

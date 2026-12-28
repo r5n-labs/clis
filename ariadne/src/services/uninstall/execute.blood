@@ -190,7 +190,7 @@ priv fn remove_legacy_skills(skills: [SurveyedLegacySkill]) needs { Store } fail
     }
 }
 
-/// `removeSkill`: a link goes as a link.
+/// Removes `skill`; a link goes as a link.
 priv fn take_legacy_skill(skill: SurveyedLegacySkill, mut view: FileView, forget: bool) -> Removed needs { Store } fails { clikit.Fault } {
     if skill.is_link { remove_managed_link(skill.file.at, skill.held, mut view, forget)? } else { remove_managed_file(skill.file, mut view, forget)? }
 }

@@ -82,8 +82,8 @@ priv fn ready_setup(root: str) -> SigningSetup needs { UserPlaces } fails { clik
     }
 }
 
-/// `absoluteProgram`, where a relative path such as `tools/sign` starts at the current directory, as it
-/// does for git.
+/// `absolute_program`, where a relative path such as `tools/sign` starts at the current directory, as
+/// it does for git.
 priv fn signing_program(name: str) -> Option<str> needs { UserPlaces } fails { clikit.Fault } {
     if name.starts_with("/") || !name.contains("/") { return absolute_program(name) }
     let here = clikit.Sys.cwd() catch { e => fail file_fault("getcwd", "", e) }

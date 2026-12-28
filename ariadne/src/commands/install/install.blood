@@ -109,8 +109,8 @@ priv fn is_flag_on(options: std.json.Value, name: str) -> bool {
     member_of(options, name) is .Some(.Bool(true))
 }
 
-/// `runInstall` for the project around the working directory: "Set up ari here", for ari `version`. With `visual` a person
-/// at the terminal sees the plan and is asked for what `request` leaves open.
+/// "Set up ari here", the project around the working directory, for ari `version`. With `visual` a person at the
+/// terminal sees the plan and is asked for what `request` leaves open.
 priv fn run_install(request: InstallRequest, version: str, visual: bool, colours: bool) -> clikit.Outcome needs { Installing } fails { clikit.Fault } {
     if request.presence { return allow_agents(request.given, colours)? }
     if require_scope(request.scope)? is .User { return run_user_install(request, version, visual, colours)? }
@@ -172,7 +172,7 @@ priv fn unwritten_rows(rows: [TargetReport], dry_run: bool) -> Vec<TargetReport>
     out
 }
 
-/// `upToDate`: the outcome when what ari would choose itself is there already, so that nobody has to be asked.
+/// The outcome when what ari would choose itself is there already, so that nobody has to be asked.
 priv fn nothing_to_do(state: InstallState, mode: InstallMode) -> Option<InstallOutcome> needs { Installing } fails { clikit.Fault } {
     if !state.initialised { return .None }
     let answers = match (try unattended_answers(state, FlagAnswers {}, true)) {
