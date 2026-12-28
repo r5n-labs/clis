@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "## Why\n\n`ari next` was the one measured command that was no faster than its TypeScript version, and it needed more memory. The hook that runs at the start of every agent session had the same cost.\n\n- To choose the next action, ari copied the whole list of tasks up to seven times, records and evidence included. It now goes through the one list that it has read.\n- To see whether the `lock` of a ready task matches a file, ari read and hashed every such file, then used only the names. It now asks for the names.\n\n## Result\n\nMeasured on a repository with 400 files in `.ari/tasks`, against the build of #281, on a busy machine. Instructions vary by a few per cent between runs.\n\n| | Before | After |\n|---|---|---|\n| `ari next`, processor time | 670 ms | 295 ms |\n| `ari next`, peak memory | 163 MB | 38 MB |\n| `ari next`, instructions | 3.1 G | 1.1 G |\n| start of a session, peak memory | 165 MB | 43 MB |\n| start of a session, instructions | 4.4 G | 2.2 G |\n\nThe answers of `next`, `task`, `context`, `memory --search` and the hook are the same, byte for byte.\n\n## Changed behaviour\n\n`ari next` used to fail with `EACCES` when a ready task locks a file that ari may not read. It now names the next action, and `ari task <id> --start` still refuses that task with the same error. The difference is in `ariadne/docs/changes-from-ts.md`.\n\n## Checks\n\n- Both versions give the same answer for ten kinds of lock: a file, a link, a dangling link, an ignored file, a path behind a link, a deleted file, a directory and others. The eleventh and twelfth hold an unreadable file, as above.\n- A new test holds `files_matching` against the names in `file_hashes` for six lists of globs, and shows that it reads no file.",
+      "hash": "33a3ac8",
+      "message": "choose the next action without copying the tasks (#282)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "perf(ariadne): choose the next action without copying the tasks (#282)",
+      "type": "perf"
+    }
+  ],
+  "id": "0001-0fbd1e40",
+  "message": "Performance",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}
