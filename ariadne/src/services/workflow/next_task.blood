@@ -18,15 +18,15 @@ priv fn next_action_for(root: str) -> NextAction needs { Programs } fails { clik
         .Read(task) => if is_occupying(task) { return next_action(NextInput { active, tasks: [task.clone()], packs: workspace.packs.clone() }) },
         .Nothing => {},
     }
-    let listing = list_tasks(root, workspace.config)?
+    let TaskListing { tasks, invalid } = list_tasks(root, workspace.config)?
     let done = done_on_branch(root, workspace.config.run.branch)?
     let claimed: Set<str> = Set.new()
     for id in claims_elsewhere(root)?.keys_view() { let _ = claimed.insert(id.clone()) }
-    for task in listing.tasks {
+    for task in tasks {
         if !(task.record.status is .Done) && done.contains(task.contract.id) { let _ = claimed.insert(task.contract.id.clone()) }
     }
-    let uncovered_locks = uncovered_lock_globs(root, listing.tasks)?
-    next_action(NextInput { active, claimed, invalid: listing.invalid.clone(), packs: workspace.packs.clone(), tasks: listing.tasks.clone(), uncovered_locks })
+    let uncovered_locks = uncovered_lock_globs(root, tasks)?
+    next_action(NextInput { active, claimed, invalid, packs: workspace.packs.clone(), tasks, uncovered_locks })
 }
 
 /// The task `id`, or why ari cannot read it.
@@ -45,11 +45,11 @@ priv fn pointed_task(workspace: Workspace, id: str) -> PointedTask needs { std.s
 priv fn uncovered_lock_globs(root: str, tasks: [Task]) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
     let globs: Vec<str> = []
     for task in tasks { if task.record.status is .Ready { globs.append_move(task.contract.lock.clone()) } }
-    let paths = file_hashes(root, globs)?
+    let paths = files_matching(root, globs)?
     let out: Map<str, str> = Map.new()
     for task in tasks {
         if !(task.record.status is .Ready) { continue }
-        if uncovered_lock(task.contract, paths.keys_view()) is .Some(glob) { out.insert(task.contract.id.clone(), glob.clone()) }
+        if uncovered_lock(task.contract, paths) is .Some(glob) { out.insert(task.contract.id.clone(), glob.clone()) }
     }
     out
 }

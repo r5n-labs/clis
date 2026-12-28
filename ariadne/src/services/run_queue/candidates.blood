@@ -166,14 +166,9 @@ priv fn integration_is_due(q: Queue, lease: Lease) -> bool needs { Programs } fa
 priv fn fresh_candidates(q: Queue, tip: TipState) -> Vec<QueueCandidate> needs { Programs } fails { clikit.Fault } {
     let taken = pointed_tasks(q.root)?
     for lease in list_leases(q.paths)? { taken.insert(lease.task.clone()) }
-    let ready: Vec<Task> = []
-    for task in tip.tasks {
-        let id = task.contract.id.clone()
-        if task.record.status is .Ready && !taken.contains(id) && !q.picked.contains(id) { ready.push(task.clone()) }
-    }
     let packs = available_packs(tip.project_packs)
     let out: Vec<QueueCandidate> = []
-    for task in startable_tasks(tip.tasks, ready) {
+    for task in startable_tasks(tip.tasks, { task => !taken.contains(task.contract.id) && !q.picked.contains(task.contract.id) }) {
         let problems = contract_problems(task.contract, packs)
         let id = task.contract.id.clone()
         let work: CandidateWork = if problems.is_empty() { .Start(task.clone()) } else { .Refuse { id: id.clone(), problems: problems.clone() } }
