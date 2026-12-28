@@ -34,7 +34,7 @@ Profiles may declare `extends`. Merge the parent before the child.
 | Key | Meaning |
 | --- | --- |
 | `scope` | Globs of the files that the task may change. A file outside them fails the stage |
-| `lock` | Globs of files that must stay byte for byte as they are |
+| `lock` | Globs of files that must stay byte for byte as they are. A file that the task changes belongs in `scope`, also when [other tasks change it too](runs.md#run-it-and-take-the-result) |
 | `depends` | Tasks that must be done first |
 | `criteria` | What must be true at the end; each criterion names the checks that prove it |
 | `checks` | Shell commands with an exit status. `expect` is `pass` unless you say `fail` or `regression` |

@@ -83,6 +83,8 @@ A finished task is one commit on `ari/integration`, and CI checks it like any ot
 
 `ari run --all --workers 2` works on two tasks at once, and `run.workers` sets that for good. Tasks whose scopes or locks can meet, such as two tasks that both claim `src/app/**`, still run one after another, and every task is integrated on its own. See [Parallel workers](reference.md#parallel-workers).
 
+A file that several tasks change, such as a shared `README.md`, belongs in the `scope` of each of them: then they run one after another, and each starts from the work of the one before it. `lock` says that a file must stay as it is. A task cannot change a file that it locks, a task with that file in its `scope` waits for it or goes first, and tasks that only lock the file run side by side.
+
 `ari run --all --watch` keeps going when the queue is empty: it looks every minute whether there is new work, such as a commit with ready tasks, an approval or an answer. It runs in your terminal until you press Ctrl-C. See [Watching for new work](reference.md#watching-for-new-work).
 
 ### When a task waits for you
