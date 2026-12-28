@@ -29,7 +29,7 @@ The root `AGENTS.md` applies here. The programs are shell scripts with jq. JavaS
 | `release-units`, `npm-bootstrap-placeholder`, `file-size` | the programs above; `scripts/placeholder-registry.js` answers npm |
 | `ci-workflow`, `release-workflow`, `ariadne-verify` | triggers, rights, order and pins of the workflows, and the scripts of their steps, which run in a fixture as GitHub runs them |
 | `blood-installer` | `github/blood` with a stand-in for `curl` |
-| `packaging` | the launchers, manifests, versions and schema addresses of the five CLIs, and the digests of the generated tables of ariadne |
+| `packaging` | the launchers, manifests, versions and schema addresses of the five CLIs, the digests of the generated tables of ariadne, and that ariadne waits and writes through its `platform/` |
 | `documents` | links and headings (`scripts/links.pl`), retired commands, and what the guides must say |
 | `argus-questions` | the questions in `.argus/config.json`, and a dry run over this repository |
 | `pinned-tools` | that `npm ci` installed the pinned programs, and that sis sees the five units |

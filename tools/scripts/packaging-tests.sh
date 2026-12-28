@@ -125,4 +125,15 @@ for table in ariadne/src/domain/text/*_tables.blood; do
 done
 same "tables" "$tables" 4
 
+it "lets ariadne wait and change files through the functions of its platform/ only"
+# A wait of std.sys hears no signal, and its file calls give other modes or reach wider than ari's own.
+waits='std\.sys\.(Clock\.sleep|Process\.(run|spawn)[[:alnum:]_]*|spawn_io|Fs\.[[:alnum:]_]*lock[[:alnum:]_]*|read_fd[[:alnum:]_]*)\(|std\.sys\.Stdio\.read_[[:alnum:]_]+\('
+writes='std\.sys\.Fs\.(write(_text|_atomic[[:alnum:]_]*|_durable[[:alnum:]_]*|_os)?|remove[[:alnum:]_]*|make_dir_all|create_dir[[:alnum:]_]*)\('
+forbidden() { (cd "$1" && find . -name '*.blood' ! -name '*_tests.blood' ! -path './platform/*' ! -path './testing/*' -exec grep -nHE "$waits|$writes" {} +) || :; }
+same "calls outside platform/" "$(forbidden ariadne/src)" ""
+for call in 'std.sys.Clock.sleep(1)' 'std.sys.Process.run_status(c)' 'std.sys.spawn_io(c)' 'std.sys.Fs.try_lock(f)' 'std.sys.Stdio.read_all()' 'std.sys.Fs.write(p, b)' 'std.sys.Fs.remove(p)'; do
+  printf '    %s\n' "$call" | place "$scratch/rule/services/one.blood"
+  same "a file with $call" "$(forbidden "$scratch/rule")" "./services/one.blood:1:    $call"
+done
+
 finish
