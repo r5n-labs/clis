@@ -41,24 +41,6 @@ priv fn retry_update(delay_ms: f64) -> RunUpdate {
     .Retrying { notice: RetryNotice { reason: "Clef HTTP 429", retry: 1, retries: 3, delay_ms } }
 }
 
-priv fn shown_run_json(s: ShownRun) -> std.json.Value {
-    let updates: Vec<std.json.Value> = []
-    for u in s.updates {
-        updates.push(match u {
-            .Saved { completed, total } => json_items([count_json(completed), count_json(total)]),
-            .Retrying { notice } => parse_js(notice_text(notice)) ?? .Null,
-        })
-    }
-    object_of([
-        ("tty", .Bool(s.tty)),
-        ("columns", count_json(s.columns.to_u64())),
-        ("model", clikit.str_json("test-model")),
-        ("total", count_json(s.total)),
-        ("updates", json_items(updates)),
-        ("stopped", .Bool(s.stopped)),
-    ])
-}
-
 /// What stderr holds after `s`.
 priv fn shown_text(s: ShownRun) -> str needs { std.sys.Stdio, std.sys.Stdio.CaptureControl, std.sys.Tty } fails { std.Malformed } {
     std.sys.Stdio.Capture.set_tty(s.tty)
@@ -71,8 +53,6 @@ priv fn shown_text(s: ShownRun) -> str needs { std.sys.Stdio, std.sys.Stdio.Capt
 test "runner: progress is drawn on a terminal and told elsewhere as in TypeScript" {
     provide { std.sys.Host } {
         let r = recording("runner-progress")?
-        let dir = std.r#test.TempDir.with_prefix("argus-progress-")?
-        defer dir.close()?
         let shown: Vec<ShownRun> = [
             ShownRun { updates: [saved_update(1, 4), saved_update(4, 4)] },
             ShownRun { total: 3, tty: false, updates: [saved_update(1, 3), retry_update(1000.0), saved_update(3, 3)] },
@@ -89,13 +69,11 @@ test "runner: progress is drawn on a terminal and told elsewhere as in TypeScrip
         for i in 0u64..101u64 { all.push(saved_update(i, 100)) }
         for i in 0u64..30u64 { all.push(saved_update(i, 29)) }
         shown.push(ShownRun { total: 100, updates: all })
-        let input: Vec<std.json.Value> = []
         let lines: Vec<str> = []
         for s in shown {
-            input.push(shown_run_json(s))
             provide { std.sys.Stdio.Capture, SizedTty(if s.sized { .Some(s.columns) } else { .None }) } { lines.push(js_string(shown_text(s)?)) }
         }
-        let expected = answer(mut r, "displays", dir.path(), "runner-progress", [input_file(dir.path(), json_items(input))?])?
+        let expected = answer(mut r, "displays")?
         assert_same("progress", expected, std.text.join(lines, "\n"))
         close_recording(r)?
     }

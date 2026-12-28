@@ -7,11 +7,7 @@ priv const RACE_SCRIPT: str = r#"
 results=$1 start=$2 count=$3 cache=$4; shift 4
 i=0
 while [ "$i" -lt "$count" ]; do
-    if [ $# -gt 1 ] && [ $((i % 2)) -eq 1 ]; then
-        "$2" lock-race "$cache" "$results/$i" "$results.done" "$start" 2> /dev/null &
-    else
-        "$1" "$cache" "$results/$i" "$results.done" "$start" 2> /dev/null &
-    fi
+    "$1" "$cache" "$results/$i" "$results.done" "$start" 2> /dev/null &
     i=$((i + 1))
 done
 waited=0
@@ -114,13 +110,12 @@ priv fn lock_files(cache: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.
 }
 
 /// Lets `RACERS` processes try to lock `cache` at one moment and returns what each was told: the
-/// owner it wrote after `locked`, or the refusal. While recording, every second one is TypeScript.
+/// owner it wrote after `locked`, or the refusal.
 priv fn racing_outcomes(cache: str) -> Vec<str> needs { std.sys.Host } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let results = "$cache.results"
     std.sys.Fs.make_dir_all(results)?
     let start = std.sys.Clock.wall().ns.to_u64() / NANOS_PER_MILLI + RACE_START_DELAY_MS
     let args: Vec<str> = ["-c", RACE_SCRIPT, "race", results.clone(), "$start", "$RACERS", cache.clone(), "${package_root()?}/.build/lock-racer"]
-    if std.sys.Env.var("ARGUS_REFERENCE") is .Some(reference) { args.push(reference) }
     let ran = provide { Child.Live } { run_command(child_command("sh", args, "", .None))? }
     assert ran.code == 0
     let out: Vec<str> = []

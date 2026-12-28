@@ -95,7 +95,7 @@ priv fn values_json(source: str, values: Map<str, ResourceValue>) -> std.json.Va
     list_json(out)
 }
 
-/// `s` as `sectionFields` in scripts/reference-formats.ts writes it.
+/// `s` as the recordings hold it.
 priv fn section_json(source: str, s: ResourceSection) -> std.json.Value {
     let references: Vec<std.json.Value> = []
     for r in s.references { references.push(reference_json(r)) }
@@ -128,11 +128,9 @@ priv fn resources_text(sources: [(str, str)]) -> str needs { NativeTrees } {
 
 test "resource: a resource gives the target and the sections of TypeScript, and a malformed one its message and place" {
     provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-resource")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("resource-files")?
         for group in [("written", written_resources()), ("thrown", thrown_resources(RESOURCE_THROWS))] {
-            assert_same(group.0, answer(mut r, group.0, t.path(), "resource-files", [sources_file(t.path(), group.1)?])?, resources_text(group.1))
+            assert_same(group.0, answer(mut r, group.0)?, resources_text(group.1))
         }
         close_recording(r)?
     }

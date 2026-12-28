@@ -14,7 +14,7 @@ test "command: verdicts on the answers of argus run count in the next run and re
             puts_file("other.ts", "export function other() {\n  return \"another\";\n}\n"), asks("report verify verdicts.json", []), asks("report create --include-verified --json", []), asks("run --json", answers), asks("report create", []),
             judges("verdicts.json", "false_positive"), asks("report verify verdicts.json --json", []), asks("run", []), states(".argus/verifications"),
         ])
-        let text = assert_review_course(mut r, "verdicts", steps)?
+        let text = assert_run_course(mut r, "verdicts", steps)?
         assert text.contains("Saved 2 verification verdicts · 0 candidates remaining · 0 uncertain") && !text.contains("run.lock")
         assert requests_of(text)[..3] == [0, 2, 0]
 
@@ -25,7 +25,7 @@ test "command: verdicts on the answers of argus run count in the next run and re
             asks("report create", []), asks("report create --base missing", []), asks("run --base HEAD", [ModelRule { has: "", choice: "wrong" }]), asks("report create --base HEAD", []), judges("verdicts.json", "uncertain"),
             asks("report verify verdicts.json", []), asks("report verify verdicts.json --base missing --json", []), asks("report verify verdicts.json --base HEAD", []), asks("report create --base HEAD --json", []), asks("run --base HEAD", []), states(".argus"),
         ])
-        let changed = assert_review_course(mut r, "verdicts on changes", changes)?
+        let changed = assert_run_course(mut r, "verdicts on changes", changes)?
         assert !changed.contains("run.lock") && changed.contains(" uncertain\n")
         close_recording(r)?
     }

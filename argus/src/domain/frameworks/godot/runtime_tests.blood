@@ -2,7 +2,7 @@ namespace argus
 
 priv const RUNTIME_THROWS: u64 = 40
 
-/// A Godot project as `Given` in scripts/reference-godot.ts takes it: its files, those of them that
+/// A Godot project: its files, those of them that
 /// give evidence only, and the text of `project.godot`.
 priv struct GodotSources {
     sources: Vec<(str, str)>
@@ -65,7 +65,7 @@ priv const GODOT_BUDGETS: [u64; 3] = [100000, 150, 0]
 priv const GODOT_NAMES: [str; 9] = ["Game", "App", "toString", "constructor", "__proto__", "hasOwnProperty", "Off", "Twice", "missing"]
 priv const GODOT_NODES: [str; 20] = [".", "Child", "Child/Deep", "%Unique", "%Child", "%odd", "%%odd", "%", "Twice", "Label", "Part", "undefined", "undefined/Root", "Root", "Child/Part", "./Child", "%Part", "Child/undefined", "0", ""]
 
-/// Every answer about `p` that `godot-runtimes` in scripts/reference-godot.ts gives.
+/// Every answer about `p`, as the recordings hold them.
 priv fn godot_runtime_lines(p: GodotSources, budget: u64) -> Vec<str> needs { NativeTrees } {
     let project = match try godot_project(p) {
         .Ok(read) => read,
@@ -180,20 +180,16 @@ priv fn thrown_godot_projects(mut d: Dice, count: u64) -> Vec<GodotSources> {
 
 test "godot: autoloads, scripts on nodes and the scenes of a script are those of TypeScript" {
     provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-godot")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("godot-projects")?
         let d = Dice { state: 521288629521288629 }
         let thrown = thrown_godot_projects(mut d, RUNTIME_THROWS)
         for group in [("written", written_godot_projects()), ("thrown", thrown)] {
-            let given: Vec<std.json.Value> = []
             let lines: Vec<str> = []
             for i in 0..group.1.len() {
                 let budget = GODOT_BUDGETS[i % GODOT_BUDGETS.len()]
-                given.push(godot_sources_json(group.1[i], [("names", texts_json(GODOT_NAMES)), ("nodes", texts_json(GODOT_NODES)), ("budget", count_json(budget))]))
                 for line in godot_runtime_lines(group.1[i], budget) { lines.push(line.clone()) }
             }
-            assert_same(group.0, answer(mut r, group.0, t.path(), "godot-runtimes", [input_file(t.path(), list_json(given))?])?, std.text.join(lines, "\n"))
+            assert_same(group.0, answer(mut r, group.0)?, std.text.join(lines, "\n"))
         }
         close_recording(r)?
     }

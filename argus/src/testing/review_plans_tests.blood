@@ -96,29 +96,6 @@ priv fn varied_plan() -> ReviewPlan {
     plan
 }
 
-/// `plan` as the queries of scripts/reference-reports.ts read it. An item names its context by its
-/// place, so items that share one share it in TypeScript too.
-priv fn plan_text(plan: ReviewPlan) -> str {
-    let contexts: Vec<std.json.Value> = []
-    for c in plan.contexts { contexts.push(payload_state_json(c.1)) }
-    let items: Vec<std.json.Value> = []
-    for item in plan.items {
-        let t = plan.targets[item.target]
-        let target = moved_object([("path", clikit.str_json(t.path)), ("line", count_json(t.line)), ("owner", clikit.str_json(t.owner)), ("name", clikit.str_json(t.name)), ("group", clikit.str_json(t.group))])
-        let o: Vec<(str, std.json.Value)> = [("target", target), ("question", question_json(item.question)), ("instructions", clikit.str_json(item.instructions)), ("context", count_json(item.context)), ("inputHash", clikit.str_json(item.input_hash)), ("questionHash", clikit.str_json(item.question_hash))]
-        if item.evaluation is .Some(e) { o.push(("evaluation", evaluation_json(e))) }
-        if item.initial_evaluation is .Some(e) { o.push(("initialEvaluation", evaluation_json(e))) }
-        if item.blocked is .Some(reason) { o.push(("blocked", clikit.str_json(reason))) }
-        if item.expanded { o.push(("expanded", .Bool { value: true })) }
-        if item.context_note is .Some(note) { o.push(("contextNote", clikit.str_json(note))) }
-        items.push(moved_object(o))
-    }
-    compact_json(moved_object([
-        ("root", clikit.str_json(plan.root)), ("model", clikit.str_json(plan.model)), ("skipped", skipped_json(plan.skipped)), ("contexts", moved_list(contexts)), ("items", moved_list(items)),
-        ("files", count_json(plan.file_count)), ("targets", count_json(plan.target_count)),
-    ]))
-}
-
 /// The whole document of `r`, as `JSON.stringify` writes it.
 priv fn report_text(r: Report) -> str {
     let out = ""
@@ -141,7 +118,7 @@ priv fn varied_report() -> Report {
     r
 }
 
-/// The verdicts of `varied_report()` for the TypeScript side, by the place of their result.
+/// The verdicts in `r`, by the place of their result.
 priv fn verdicts_text(r: Report) -> str {
     let out: Vec<std.json.Value> = []
     for item in r.results { out.push(if item.verification is .Some(v) { verification_json(v) } else { .Null }) }

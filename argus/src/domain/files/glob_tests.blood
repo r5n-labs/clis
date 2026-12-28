@@ -40,12 +40,9 @@ priv fn mark(answer: bool) -> str {
 
 test "project: a glob matches the paths that Bun.Glob matches" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("argus-glob")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("project-globs")?
         let (patterns, paths) = glob_samples()
         let pairs = glob_pairs(2463534242)
-        let asked = input_file(t.path(), object_of([("patterns", texts_json(patterns)), ("paths", texts_json(paths)), ("pairs", pairs_text(pairs))]))?
         let lines: Vec<str> = []
         for pattern in patterns {
             let g = glob_of(pattern)
@@ -56,7 +53,7 @@ test "project: a glob matches the paths that Bun.Glob matches" {
         let thrown_marks = ""
         for pair in pairs { thrown_marks.push(mark(glob_matches(glob_of(pair.0), pair.1))) }
         lines.push(thrown_marks.clone())
-        let expected = answer(mut r, "globs", t.path(), "globs", [asked])?
+        let expected = answer(mut r, "globs")?
         let theirs = expected.split("\n")
         for i in 0..patterns.len() { if theirs[i] != lines[i] { std.sys.Stdio.eprintln("the pattern ${patterns[i]}") } }
         assert_same("globs", expected, std.text.join(lines, "\n"))
@@ -65,18 +62,14 @@ test "project: a glob matches the paths that Bun.Glob matches" {
         let relative: Vec<str> = []
         for path in paths { if !path.starts_with("/") { relative.push(path.clone()) } }
         let excluded: Vec<Vec<str>> = [DEFAULT_EXCLUDE.to_vec(), ["dist/**"], ["src"], ["src/"], ["**/x"], ["*.ts", "a"], [], ["!src/**"]]
-        let held: Vec<std.json.Value> = []
         let marks: Vec<str> = []
         for exclude in excluded {
-            held.push(texts_json(exclude))
             let globs = globs_of(exclude)
             let row = ""
             for path in relative { row.push(mark(is_excluded(globs, path))) }
             marks.push(row)
         }
-        let lists = std.buf.new<std.json.Value>()
-        for v in held { lists.push(v.clone()) }
-        assert_same("exclusions", answer(mut r, "exclusions", t.path(), "exclusions", [compact_json(.List { items: move lists }), query_texts(relative)])?, std.text.join(marks, "\n"))
+        assert_same("exclusions", answer(mut r, "exclusions")?, std.text.join(marks, "\n"))
         close_recording(r)?
     }
 }

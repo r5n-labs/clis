@@ -11,9 +11,6 @@ priv fn text_answer(c: ReviewCatalogue, place: ReportPlace) -> str {
 
 test "report: the texts of a run and of a snapshot are those of TypeScript" {
     provide { std.sys.Host, FileMode.Live } {
-        let t = std.r#test.TempDir.with_prefix("argus-texts")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = std.sys.Fs.resolve(t.path())?
         let r = recording("report-texts")?
         let renamed = varied_plan()
         for i in 0..renamed.items.len() { renamed.items[i].question.id = ["zeta", "Beta", "alpha", "żaba"][i % 4].clone() }
@@ -26,16 +23,14 @@ test "report: the texts of a run and of a snapshot are those of TypeScript" {
             ("empty", empty, true, ReportPlace { config: "", path: "p", base: .Some("") }, ""),
         ]
         for case in cases {
-            let text = plan_text(case.1)
-            put(std.path.join(dir, "plan"), text)?
             let report = report_data(case.1.clone(), 7, REPORT_TIME)
             if !case.4.is_empty() { report.verdict_file = .Some(case.4.clone()) }
             let place = case.3.clone()
-            let expected = answer(mut r, case.0, dir, "report-texts", ["plan", HASH_C, "${case.2}", case.4.clone(), place.config.clone(), place.path.clone(), place.base.clone() ?? ""])?
+            let expected = answer(mut r, case.0)?
             assert_same(case.0, expected, text_answer(saved_catalogue(report, case.2), place))
         }
         let words: Vec<str> = ["", "a", "a b", "it's", "''", "-x=1:/._", "é", "a\n", "$(x)", "~", "A9Z"]
-        assert_same("words", answer(mut r, "words", dir, "shell-command", [compact_json(texts_json(words))])?, shell_command(words))
+        assert_same("words", answer(mut r, "words")?, shell_command(words))
         close_recording(r)?
     }
 }

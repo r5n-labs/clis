@@ -131,7 +131,7 @@ test "planner: a cache of TypeScript, journal included, answers a plan without a
         provide { Child.Fixed(git_test_vars(home)) } {
             let config = put_versions("$home/project", "\"include\":[\"src/*.ts\",\"game/player.*\",\"texts/*\"],${sample_questions()}", base, current)?
             let c = PlannerCase { project: ContextCase { title: "cache", config, base: .Some("HEAD"), bytes: SAMPLE_REQUEST_BYTES, detail: .Contexts }, cache: "$home/cache" }
-            let expected = answer(mut r, "cache", home, "planner-cache", [input_file(home, planner_cases_json([c.clone()]))?])?.split("\n")
+            let expected = answer(mut r, "cache")?.split("\n")
             let follow_ups: u64 = 0
             let .List { items: saved } = parse_js(expected[1])? else { assert false; return }
             for i in 0..saved.len() {
@@ -147,27 +147,5 @@ test "planner: a cache of TypeScript, journal included, answers a plan without a
             assert plan.items.len() > 30 && follow_ups > 1 && expected[2] == "$follow_ups"
         }
         close_recording(r)?
-    }
-}
-
-test "planner: while recording, the projects that ARGUS_PLANNER_PROJECTS lists give the plans of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-planner")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let list: str = std.sys.Env.var("ARGUS_PLANNER_PROJECTS") ?? ""
-        let r = Recording { path: "", reference: std.sys.Env.var("ARGUS_REFERENCE") ?? "", entries: [] }
-        if list.is_empty() || !is_live(r) { return }
-        let home = std.sys.Fs.resolve(t.path())?
-        let number: u64 = 0
-        for line in std.sys.Fs.read_text(list)?.split("\n") {
-            if line.is_empty() { continue }
-            let fields = line.split("\t")
-            let base: Option<str> = if fields[1].is_empty() { .None } else { .Some(fields[1].clone()) }
-            let c = PlannerCase { project: ContextCase { title: line.clone(), config: fields[0].clone(), base, bytes: std.num.parse_u64(fields[2])?, detail: .Whole }, cache: "$home/cache-$number", root: .None }
-            if !fields[3].is_empty() { c.only = .Some([fields[3].clone()]) }
-            if !fields[4].is_empty() { c.endpoint = .Some(fields[4].clone()) }
-            assert_plans(mut r, line, home, [c])?
-            number += 1
-        }
     }
 }

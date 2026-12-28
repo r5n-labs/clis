@@ -25,8 +25,7 @@ priv fn choices_case(count: u64) -> str {
     "{\"version\":1,\"root\":\".\",\"model\":\"clef\",\"questions\":{\"methods\":[{\"id\":\"a\",\"type\":\"choice\",\"instructions\":\"Ask\",\"criteria\":{$criteria}}]}}"
 }
 
-/// What `eachCase` of the reference gives for one configuration: the document `parseConfig`
-/// returns, or its failure.
+/// What one configuration gives: the document that `parse_config` returns, or its failure.
 priv fn parsed_line(text: str) -> str fails { std.json.Bad } {
     let doc = parse_js(text)?
     let c = parse_config(doc) catch { e => return failure_line(fault_of(e), "<none>") }
@@ -34,8 +33,8 @@ priv fn parsed_line(text: str) -> str fails { std.json.Bad } {
 }
 
 /// Asserts that every configuration in `cases` is parsed as TypeScript parses it, line by line.
-priv fn assert_parses(mut r: Recording, title: str, dir: str, cases: Vec<str>) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.json.Bad } {
-    let expected = answer(mut r, title, dir, "config-parses", [query_texts(cases)])?
+priv fn assert_parses(mut r: Recording, title: str, cases: Vec<str>) needs { std.sys.Stdio } fails { clikit.Fault, std.json.Bad } {
+    let expected = answer(mut r, title)?
     let lines: Vec<str> = []
     for c in cases { lines.push(parsed_line(c)?) }
     assert_same(title, expected, std.text.join(lines, "\n"))
@@ -43,17 +42,15 @@ priv fn assert_parses(mut r: Recording, title: str, dir: str, cases: Vec<str>) n
 
 test "config: documents are parsed, completed and refused as in TypeScript, the first broken rule first" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("argus-config")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("config-parses")?
         let documents: Vec<str> = ["[]", "null", "1", "{}", "{\"version\":1,\"root\":\".\"}", "{\"version\":1,\"questions\":{}}", "{\"version\":2,\"root\":\".\",\"questions\":{}}", "{\"version\":1,\"root\":\"　\",\"questions\":{}}", "{\"root\":\"..\",\"questions\":{},\"version\":1}", "{\"version\":\"1\",\"root\":\".\",\"questions\":{}}", "{\"version\":1.0,\"root\":\".\",\"questions\":{}}", choices_case(255), choices_case(256)]
-        assert_parses(mut r, "documents", t.path(), documents)?
+        assert_parses(mut r, "documents", documents)?
 
         let settings: Vec<str> = []
         for extra in ["\"unexpected\":true", "\"model\":null", "\"$$schema\":\" \"", "\"$$schema\":\"x\"", "\"model\":\"@cf/meta/llama\"", "\"model\":\"clef\"", "\"model\":\"jev-next\"", "\"model\":5", "\"include\":\"x\"", "\"include\":[\"\",\"a\"]", "\"include\":[]", "\"exclude\":[\"a\",1]", "\"exclude\":[\"b\"]", "\"maxQuestions\":0", "\"maxQuestions\":1e2", "\"maxQuestions\":9007199254740993", "\"maxRequestBytes\":1.5", "\"maxRequestBytes\":\"5\"", "\"keepRunReports\":0", "\"keepRunReports\":1", "\"keepRunReports\":1000", "\"keepRunReports\":1001", "\"keepRunReports\":2.5", "\"keepRunReports\":\"5\"", "\"keepRunReports\":true", "\"keepRequestPayloads\":true", "\"keepRequestPayloads\":\"true\"", "\"keepRunReports\":3,\"keepRunReports\":4"] {
             settings.push(setting_case(extra))
         }
-        assert_parses(mut r, "settings", t.path(), settings)?
+        assert_parses(mut r, "settings", settings)?
 
         let questions: Vec<str> = [group_case("other", "[]"), group_case("methods", "{}"), group_case("methods", "null"), group_case("methods", "[1]"), group_case("methods", "[{$ASKED},{$ASKED}]"), group_case("files", "[{$ASKED},{\"id\":\"b\",\"type\":1}]"), group_case("tests", "[{$ASKED}]")]
         for whole in [r#"{"id":5,"type":"choice","instructions":"Ask","criteria":{"a":"One","b":"Two"}}"#, r#"{"id":"a","type":"scale","instructions":"Ask","criteria":{"a":"One","b":"Two"}}"#, r#"{"id":"a","type":"choice","instructions":"","criteria":{"a":"One","b":"Two"}}"#, r#"{"id":"a","type":"choice","instructions":"Ask","criteria":[]}"#, r#"{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One","b":" "}}"#, r#"{"id":"a","type":"choice","instructions":"Ask","criteria":{"a":"One"}}"#, r#"{"id":"a","type":"choice","instructions":"Ask","criteria":{"z":"Z","2":"Two","1":"One"}}"#, r#"{"criteria":{"b":"żółć 🦊","a":"\u0001 \"q\""},"instructions":"Ask\n","type":"choice","id":"a"}"#] {
@@ -62,15 +59,13 @@ test "config: documents are parsed, completed and refused as in TypeScript, the 
         for extra in ["\"extra\":1", "\"flag\":null", "\"flag\":[\"c\"]", "\"flag\":[\"b\",\"a\"]", "\"context\":\"unknown\"", "\"context\":\"references\"", "\"context\":5", "\"context\":[\"a\",1,null,[true]]", "\"context\":{\"a\":1}", "\"context\":1e400", "\"context\":false", "\"contextFiles\":[1]", "\"contextFiles\":[\"docs/a.md\"]", "\"include\":[\"src/**\"]", "\"hasComments\":1", "\"hasComments\":true", "\"minConfidence\":2", "\"minConfidence\":0.1", "\"minConfidence\":1e-7", "\"minConcernProbability\":-1", "\"minConcernProbability\":0.25", "\"reviewQueues\":[]", "\"reviewQueues\":{\"a\":\"inbox\"}", "\"reviewQueues\":{\"a\":7}", "\"reviewQueues\":{\"c\":\"context\"}", "\"reviewQueues\":{\"b\":\"context\",\"a\":\"findings\"}"] {
             questions.push(question_case(extra))
         }
-        assert_parses(mut r, "questions", t.path(), questions)?
+        assert_parses(mut r, "questions", questions)?
         close_recording(r)?
     }
 }
 
 test "config: bundled questions of every version are upgraded and given their queues as in TypeScript" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("argus-config")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("config-upgrades")?
         let cases: Vec<str> = []
         for text in [BundledText.Naming, .Architecture, .Translations, .Changes, .CommentContradictions, .ContractExplanations, .TestMeaningfulness, .TestPromises, .Comments, .Tests, .NamingV1, .ArchitectureV1, .TranslationsV1, .CommentsV1] {
@@ -85,7 +80,7 @@ test "config: bundled questions of every version are upgraded and given their qu
             ]
             for changed in changes { cases.push(group_case("files", "[${compact_json(changed)}]")) }
         }
-        assert_parses(mut r, "upgrades", t.path(), cases)?
+        assert_parses(mut r, "upgrades", cases)?
         close_recording(r)?
     }
 }
@@ -115,7 +110,7 @@ test "config: presets and review models are those of TypeScript" {
                 },
             }
         }
-        assert_same("presets", answer(mut r, "presets", t.path(), "presets", ["[${std.text.join(std.slice.to_vec(asked), ",")}]"])?, std.text.join(lines, "\n"))
+        assert_same("presets", answer(mut r, "presets")?, std.text.join(lines, "\n"))
 
         let names: Vec<str> = ["clef", "clef-flash", "@cf/cloudflare/clef", "@cf/cloudflare/clef-flash", "@cf/meta/llama", "@cf/cloudflare/other", "jev-1.13.0", "jev-next", "clef-2"]
         let models: Vec<str> = []
@@ -126,7 +121,7 @@ test "config: presets and review models are those of TypeScript" {
                 .Err(e) => failure_line(fault_of(e), t.path()),
             })
         }
-        assert_same("models", answer(mut r, "models", t.path(), "models", [query_texts(names)])?, std.text.join(models, "\n"))
+        assert_same("models", answer(mut r, "models")?, std.text.join(models, "\n"))
         close_recording(r)?
     }
 }

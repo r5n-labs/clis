@@ -71,7 +71,7 @@ test "command: the globs of --only are its lines that are not blank, as in TypeS
         let t = std.r#test.TempDir.with_prefix("argus-only")?
         defer std.r#test.TempDir.close_quiet(move t)
         let texts: Vec<str> = ["src/**", "a\nb", "a\r\nb\r\n", "\n\n a \n\t\n b", "a\r\r\nb", "a\rb", "\u{a0}\nä*", "\r\n x"]
-        let expected = answer(mut r, "globs", t.path(), "command-only", [query_texts(texts)])?
+        let expected = answer(mut r, "globs")?
         let lines: Vec<str> = []
         let (command, _) = find_command("run", [])?
         for text in texts {

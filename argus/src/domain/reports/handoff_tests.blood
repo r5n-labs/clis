@@ -25,7 +25,7 @@ priv fn parts_answer(c: ReviewCatalogue, queue: str) -> str {
     joined(out, "\n")
 }
 
-/// `e` as the `outcome` of scripts/reference-kit.ts says it.
+/// `e` as the recordings hold a refusal.
 priv fn refusal_line(e: Invalid) -> str {
     compact_json(texts_json(["Exit", e.message.clone(), e.hint.clone()]))
 }
@@ -40,21 +40,16 @@ priv fn entry_answer(c: ReviewCatalogue, id: str) -> str {
 
 test "handoff: parts and entries are those of TypeScript for every queue" {
     provide { std.sys.Host, FileMode.Live } {
-        let t = std.r#test.TempDir.with_prefix("argus-handoff")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = std.sys.Fs.resolve(t.path())?
         let r = recording("report-handoff")?
-        put(std.path.join(dir, "plan"), plan_text(varied_plan()))?
         for case in [("open", false, "/tmp/verdicts.json"), ("all", true, "/tmp/verdicts \"for\" żółć.json"), ("unsaved verdicts", false, "")] {
             let report = varied_report()
             if !case.2.is_empty() { report.verdict_file = .Some(case.2.clone()) }
-            let verdicts = verdicts_text(report)
             let c = saved_catalogue(report, case.1)
             let ids: Vec<str> = [HASH_A, "toString", "", c.report.results[0].review_id.clone(), c.report.results[1].review_id.clone(), c.report.results[4].review_id.clone(), c.report.results[7].review_id.clone(), c.shared.fragments[0].id.clone(), c.shared.fragments[2].id.clone()]
             let shown: Vec<str> = []
             for queue in [NO_QUEUE, "findings", "context", "documentation"] { shown.push(parts_answer(c, queue)) }
             for id in ids { shown.push(entry_answer(c, id)) }
-            let expected = answer(mut r, case.0, dir, "handoff-parts", ["plan", verdicts, HASH_C, "${case.1}", case.2.clone(), compact_json(texts_json(ids))])?
+            let expected = answer(mut r, case.0)?
             assert_same(case.0, expected, joined(shown, "\n"))
         }
         close_recording(r)?
@@ -86,9 +81,6 @@ priv fn wide_plan(count: u64, length: u64) -> ReviewPlan {
 
 test "handoff: parts end where those of TypeScript end, to the byte" {
     provide { std.sys.Host, FileMode.Live } {
-        let t = std.r#test.TempDir.with_prefix("argus-batches")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let dir = std.sys.Fs.resolve(t.path())?
         let limit = HANDOFF_PART_BYTES - HANDOFF_RESERVE_BYTES
         let pair = saved_catalogue(report_data(wide_plan(2, 1000), 7, REPORT_TIME), false)
         let room = limit - handoff_batches(pair, .None)?.batches[0].bytes
@@ -103,11 +95,9 @@ test "handoff: parts end where those of TypeScript end, to the byte" {
         assert ends == [1, 1, 1, 2]
         let d = Dice { state: 77 }
         for _ in 0..12 { plans.push(drawn_plan(mut d, 10 + roll(mut d, 60), 9000)) }
-        let texts: Vec<str> = []
         let shown: Vec<str> = []
         let split: u64 = 0
         for plan in plans {
-            texts.push(plan_text(plan))
             let c = saved_catalogue(report_data(plan.clone(), 7, REPORT_TIME), false)
             let batches = handoff_batches(c, .None)?.batches
             let line: Vec<str> = []
@@ -119,9 +109,8 @@ test "handoff: parts end where those of TypeScript end, to the byte" {
             shown.push(joined(line, " "))
         }
         assert split >= 8
-        put(std.path.join(dir, "plans"), "[${joined(texts, ",")}]")?
         let r = recording("report-batches")?
-        assert_same("batches", answer(mut r, "batches", dir, "handoff-batches", ["plans", HASH_C])?, joined(shown, "\n"))
+        assert_same("batches", answer(mut r, "batches")?, joined(shown, "\n"))
         close_recording(r)?
     }
 }

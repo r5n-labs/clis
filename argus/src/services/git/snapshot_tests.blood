@@ -53,9 +53,9 @@ test "git: the snapshot of a project is the one that TypeScript captures" {
                 ("root", repository.clone(), "HEAD"), ("below", nested, "HEAD"), ("no such revision", repository.clone(), "nowhere"), ("an option", repository.clone(), "--all"),
                 ("a tree", repository.clone(), tree), ("no repository", plain, "HEAD"), ("no commit", empty, "HEAD"),
             ]
-            for c in cases { assert_same(c.0, answer(mut r, c.0, home, "git-snapshot", [c.1.clone(), c.2.clone()])?, snapshot_said(c.1, c.2, home)) }
+            for c in cases { assert_same(c.0, answer(mut r, c.0)?, snapshot_said(c.1, c.2, home)) }
             let _ = git_in(repository, ["config", "core.filemode", "false"])?
-            assert_same("no modes", answer(mut r, "no modes", home, "git-snapshot", [repository.clone(), "HEAD"])?, snapshot_said(repository, "HEAD", home))
+            assert_same("no modes", answer(mut r, "no modes")?, snapshot_said(repository, "HEAD", home))
         }
         close_recording(r)?
     }

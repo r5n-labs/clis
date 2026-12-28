@@ -1,6 +1,6 @@
 namespace argus
 
-/// The lines that show the symbols of a module, `showSymbols` in scripts/reference-typescript.ts.
+/// The lines that show the symbols of a module, as the recordings hold them.
 /// Scopes, tables, expressions and uses get their numbers as they are met, because only what refers
 /// to what is the same in both versions.
 priv struct TsShown {
@@ -37,7 +37,7 @@ priv fn ts_bit(flag: bool) -> str {
     if flag { "1" } else { "0" }
 }
 
-/// `t` as `showTarget` in scripts/reference-typescript.ts writes it.
+/// `t` as the recordings hold it.
 priv fn ts_target_line(t: SourceTarget) -> str {
     let strings: str = match t.strings {
         .Some(items) => query_texts(items),
@@ -155,7 +155,7 @@ priv fn ts_show_scope(mut d: TsShown, m: TsModule, scope: u64) {
     }
 }
 
-/// A parsed file as `showParsed` in scripts/reference-typescript.ts writes it.
+/// A parsed file as the recordings hold it.
 priv fn ts_parsed_lines(file: SourceFile, m: TsModule) -> Vec<str> {
     let d = TsShown { scope_numbers: Map.new(), table_numbers: Map.new(), expressions: Map.new(), uses: Map.new(), units: utf16_index(m.source) }
     let head = query_texts([file.adapter_id.clone(), file.language.clone(), file.path.clone()])

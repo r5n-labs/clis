@@ -11,7 +11,7 @@ priv struct ScriptProject {
 }
 
 /// Every selection, caller, declaration and use of a literal in `p`, a line each, as
-/// `script-projects` in scripts/reference-godot.ts gives them. `scopes` holds the texts of a scope
+/// the recordings hold them. `scopes` holds the texts of a scope
 /// that came before, which are numbers from then on.
 priv fn script_project_lines(p: ScriptProject, mut scopes: Vec<str>) -> Vec<str> needs { NativeTrees } {
     let project = match try godot_project(p.given) {
@@ -45,8 +45,7 @@ priv fn script_project_lines(p: ScriptProject, mut scopes: Vec<str>) -> Vec<str>
     lines
 }
 
-/// The fields of each selection, those left out that are the ones of the selection before,
-/// `changedFields` in scripts/reference-godot.ts.
+/// The fields of each selection, those left out that are the ones of the selection before.
 priv fn changed_selections_json(selections: [Option<ReferenceSelection>], mut scopes: Vec<str>) -> std.json.Value {
     let out: Vec<std.json.Value> = []
     let former: Vec<str> = []
@@ -83,7 +82,7 @@ priv fn target_places_json(files: SourceFiles, places: [TargetPlace]) -> std.jso
 }
 
 /// What `script-projects` answers about `projects` and what this version does.
-priv fn assert_script_projects(mut r: Recording, title: str, cwd: str, projects: [ScriptProject]) needs { std.sys.Host, NativeTrees } fails { std.sys.IoError, clikit.Fault } {
+priv fn assert_script_projects(mut r: Recording, title: str, projects: [ScriptProject]) needs { std.sys.Host, NativeTrees } fails { clikit.Fault } {
     let given: Vec<std.json.Value> = []
     let lines: Vec<str> = []
     let scopes: Vec<str> = ["="]
@@ -91,7 +90,7 @@ priv fn assert_script_projects(mut r: Recording, title: str, cwd: str, projects:
         given.push(godot_sources_json(p.given, [("options", options_json(p.options)), ("literals", texts_json(SCRIPT_LITERALS))]))
         for line in script_project_lines(p, mut scopes) { lines.push(line.clone()) }
     }
-    assert_same(title, answer(mut r, title, cwd, "script-projects", [input_file(cwd, list_json(given))?])?, std.text.join(lines, "\n"))
+    assert_same(title, answer(mut r, title)?, std.text.join(lines, "\n"))
 }
 
 /// Each depth, with and without fixtures.
@@ -297,19 +296,17 @@ priv fn thrown_script_projects(mut d: Dice, count: u64) -> Vec<ScriptProject> {
 
 test "gdscript: selections, callers, declarations and uses of literals are those of TypeScript" {
     provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-scripts")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("script-selections")?
         let pinned: Vec<ScriptProject> = []
         for given in pinned_script_projects() { pinned.push(ScriptProject { given: given.clone(), options: every_script_depth() }) }
-        assert_script_projects(mut r, "pinned", t.path(), pinned)?
+        assert_script_projects(mut r, "pinned", pinned)?
         let written: Vec<ScriptProject> = []
         for given in written_script_projects() { written.push(ScriptProject { given: given.clone(), options: every_script_depth() }) }
-        assert_script_projects(mut r, "written", t.path(), written)?
-        assert_script_projects(mut r, "tight", t.path(), tight_script_projects())?
+        assert_script_projects(mut r, "written", written)?
+        assert_script_projects(mut r, "tight", tight_script_projects())?
         let d = Dice { state: 123456789362436069 }
         let thrown = thrown_script_projects(mut d, SCRIPT_PROJECT_THROWS)
-        assert_script_projects(mut r, "thrown", t.path(), thrown)?
+        assert_script_projects(mut r, "thrown", thrown)?
         close_recording(r)?
     }
 }

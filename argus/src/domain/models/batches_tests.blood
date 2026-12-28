@@ -73,7 +73,6 @@ test "runner: questions are packed into the requests of TypeScript, with its ids
         let dir = std.r#test.TempDir.with_prefix("argus-batches-")?
         defer dir.close()?
         let d = Dice { state: 20261 }
-        let input: Vec<std.json.Value> = []
         let lines: Vec<str> = []
         let asked_for: Vec<(ReviewPlan, Config)> = []
         for _ in 0..150 {
@@ -84,7 +83,6 @@ test "runner: questions are packed into the requests of TypeScript, with its ids
             for edge in edge_plans(model)? { asked_for.push(edge.clone()) }
         }
         for (plan, config) in asked_for {
-            input.push(object_of([("plan", plan_json(plan, [])), ("limits", limits_json(config))]))
             let made = try request_batches(plan, config)
             match made {
                 .Ok(batches) => {
@@ -98,7 +96,7 @@ test "runner: questions are packed into the requests of TypeScript, with its ids
                 .Err(f) => lines.push(failure_line(f, dir.path())),
             }
         }
-        let expected = answer(mut r, "random plans", dir.path(), "runner-batches", [input_file(dir.path(), json_items(input))?])?
+        let expected = answer(mut r, "random plans")?
         assert_same("batches", expected, std.text.join(lines, "\n"))
         close_recording(r)?
     }
@@ -133,36 +131,25 @@ test "runner: a request is never larger than its model takes, whatever the confi
 test "runner: a session chooses the requests of TypeScript within its limits" {
     provide { std.sys.Host } {
         let r = recording("runner-choices")?
-        let dir = std.r#test.TempDir.with_prefix("argus-batches-")?
-        defer dir.close()?
         let d = Dice { state: 777 }
-        let input: Vec<std.json.Value> = []
         let lines: Vec<str> = []
         for _ in 0..120 {
             let plan = numbered_plan("jev-1.13.0", ["", "", "", "", "", "", "", ""])
             let batches: Vec<RequestBatch> = []
-            let flags: Vec<std.json.Value> = []
             for i in 0..roll(mut d, 5) {
-                let given: Vec<std.json.Value> = []
                 for place in [2 * i, 2 * i + 1] {
                     plan.items[place].expanded = roll(mut d, 3) == 0
-                    given.push(.Bool(plan.items[place].expanded))
                 }
-                flags.push(json_items(given))
                 batches.push(RequestBatch { model: plan.model.clone(), context: 0, items: [2 * i, 2 * i + 1] })
             }
             let quota = BatchQuota { requests: roll(mut d, 5), follow_ups: roll(mut d, 4) }
-            input.push(object_of([("expanded", json_items(flags)), ("quota", quota_json(quota))]))
             let chosen: Vec<std.json.Value> = []
             for b in select_batches(plan, batches, quota) { chosen.push(count_json(b.items[0] / 2)) }
             lines.push(compact_json(json_items(chosen)))
         }
-        let expected = answer(mut r, "random batches", dir.path(), "runner-choices", [input_file(dir.path(), json_items(input))?])?
+        let expected = answer(mut r, "random batches")?
         assert_same("choices", expected, std.text.join(lines, "\n"))
         close_recording(r)?
     }
 }
 
-priv fn quota_json(q: BatchQuota) -> std.json.Value {
-    object_of([("limit", count_json(q.requests)), ("followUpLimit", count_json(q.follow_ups))])
-}

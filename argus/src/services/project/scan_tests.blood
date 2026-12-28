@@ -19,7 +19,7 @@ test "scan: the files, targets, notes and changes of the samples are those of Ty
         provide { Child.Fixed(git_test_vars(home)) } {
             let cases = sample_cases(home)?
             let said = case_sections(cases, home) { c => try scan_lines(c) }
-            assert_same("samples", answer(mut r, "samples", home, "scans", [input_file(home, cases_json(cases))?])?, said)
+            assert_same("samples", answer(mut r, "samples")?, said)
         }
         close_recording(r)?
     }
@@ -87,7 +87,7 @@ test "scan: a file with a NUL is refused, named by a question or included" {
                 cases.push(ContextCase { title: title.clone(), config: put_versions(std.path.join(home, title), more, files, files)?, base: .None, bytes: SAMPLE_REQUEST_BYTES })
             }
             let said = case_sections(cases, home) { c => try scan_lines(c) }
-            assert_same("cases", answer(mut r, "cases", home, "scans", [input_file(home, cases_json(cases))?])?, said)
+            assert_same("cases", answer(mut r, "cases")?, said)
         }
         close_recording(r)?
     }
@@ -127,7 +127,7 @@ test "scan: a file that git was told to forget is a deleted one, though it is st
             let cases: Vec<ContextCase> = [ContextCase { title: "forgotten", config: put_versions(std.path.join(home, "project"), "\"include\":[\"*.ts\"]", files, files)?, base: .Some("HEAD"), bytes: SAMPLE_REQUEST_BYTES }]
             let _ = git_in(std.path.join(home, "project"), ["rm", "--quiet", "--cached", "kept.ts"])?
             let said = case_sections(cases, home) { c => try scan_lines(c) }
-            assert_same("cases", answer(mut r, "cases", home, "scans", [input_file(home, cases_json(cases))?])?, said)
+            assert_same("cases", answer(mut r, "cases")?, said)
         }
         close_recording(r)?
     }

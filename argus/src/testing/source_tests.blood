@@ -1,10 +1,5 @@
 namespace argus
 
-/// `sources`, each a path and a text, as `eachSource` in scripts/reference-formats.ts reads them.
-priv fn sources_file(dir: str, sources: [(str, str)]) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
-    input_file(dir, pairs_text(sources))?
-}
-
 /// The members of `pairs` that have a value, as `JSON.stringify` leaves out what is undefined.
 priv fn present(pairs: [(str, Option<std.json.Value>)]) -> std.json.Value {
     let members: Vec<(str, std.json.Value)> = []
@@ -14,7 +9,7 @@ priv fn present(pairs: [(str, Option<std.json.Value>)]) -> std.json.Value {
     object_of(members)
 }
 
-/// `t` as `targetFields` in scripts/reference-formats.ts writes it.
+/// `t` as the recordings hold it.
 priv fn target_json(t: SourceTarget) -> std.json.Value {
     present([
         ("id", .Some(clikit.str_json(t.id))),
@@ -36,7 +31,7 @@ priv fn target_json(t: SourceTarget) -> std.json.Value {
     ])
 }
 
-/// `f` as `fileFields` in scripts/reference-formats.ts writes it.
+/// `f` as the recordings hold it.
 priv fn file_json(f: SourceFile) -> std.json.Value {
     let targets = std.buf.new<std.json.Value>()
     for t in f.targets { targets.push(target_json(t)) }

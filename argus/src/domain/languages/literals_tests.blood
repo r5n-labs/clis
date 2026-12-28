@@ -35,27 +35,8 @@ priv fn literal_files() -> Vec<SourceFile> {
     ]
 }
 
-/// `files` as the queries of `scripts/reference-typescript.ts` take them.
-priv fn literal_files_json(files: [SourceFile]) -> str {
-    let lines: Vec<str> = []
-    for file in files {
-        let targets: Vec<str> = []
-        for t in file.targets {
-            let strings: str = match t.strings {
-                .Some(items) => query_texts(items),
-                .None => "null",
-            }
-            targets.push("[${query_texts([t.id.clone(), t.group.clone(), t.source.clone()])},$strings]")
-        }
-        lines.push("[${js_string(file.adapter_id)},[${std.text.join(targets, ",")}]]")
-    }
-    "[${std.text.join(lines, ",")}]"
-}
-
 test "literals: a literal finds the methods that write it, each once and in the order of the project" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("argus-literals")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("literal-usages")?
         let files = literal_files()
         let literals: Vec<str> = ["zażółć 🦊", "b", "", "\n", "constructor", "toString", "missing"]
@@ -71,7 +52,7 @@ test "literals: a literal finds the methods that write it, each once and in the 
                 }
                 lines.push("[${std.text.join(usages, ",")}]")
             }
-            assert_same(adapter, answer(mut r, adapter, t.path(), "literal-usages", [literal_files_json(files), adapter.clone(), query_texts(literals)])?, std.text.join(lines, "\n"))
+            assert_same(adapter, answer(mut r, adapter)?, std.text.join(lines, "\n"))
         }
         close_recording(r)?
     }

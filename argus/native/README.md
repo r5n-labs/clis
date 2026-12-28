@@ -43,8 +43,8 @@ that end an expression (`Option.None<f32>`), a pipe closure after a call,
 The port began with tree-sitter 0.27.2. The runtime moved to 0.27.3 because the
 two releases recover differently from some syntax errors, and argus names the place
 of the first one; `syntax-errors.txt` in the fixtures pins sources that 0.27.2 reads
-in another way. Keep the runtime on the version of `web-tree-sitter` that the
-recordings come from.
+in another way. The recordings come from `web-tree-sitter` 0.27.3, so a newer runtime
+can name other places.
 
 ## Sparse tables
 
@@ -56,7 +56,7 @@ symbols and 4,137 such states, so 3 MB of its 3.45 MB were mostly zeros, and the
 release binary has a budget. The TypeScript and TSX grammars have 1,197 and 1,171
 such states and take 1 MB less together, which makes room for the Blood grammar.
 
-`sparse-tables.ts` moves the rows of the dense table into the sparse one, all but
+`sparse-tables.awk` moves the rows of the dense table into the sparse one, all but
 the first two, which tree-sitter keeps dense itself. The runtime reads both
 (`ts_language_lookup` in `tree-sitter/lib/src/language.h`), so the steps and the
 trees stay the same; only a look into the table takes longer. The script writes
@@ -64,7 +64,7 @@ the same bytes on every run and refuses a table of another form.
 
 `GENERATED` lists, for each parser that it changed, the SHA-256 of the file that
 tree-sitter had generated and the number of its dense states.
-`bun test argus/native` puts the rows back and fails unless the result has that
+`sh argus/native/verify.sh` puts the rows back and fails unless the result has that
 SHA-256: every entry is there, and nothing else.
 
 ## White space, letters and digits
@@ -81,21 +81,17 @@ that ends in U+3000, or an identifier like `iné` on the line after an expressio
 before the system's. The header has only the functions above, so a source that
 calls another one, such as `towlower`, fails to compile; add it with musl's rule.
 
-```sh
-sh argus/scripts/character-classes.sh
-```
-
-compares the functions with the ones that web-tree-sitter's runtime exports, for
-every code point, and fails when a source of `package.blood` gets another
-`<wctype.h>`, on this machine and, when Zig is installed, with the headers of
-glibc. Run it after a change to `include/`, `include_dirs` or a version below. A
-runtime built with another Emscripten can bring a newer table: tree-sitter names
-its version in `crates/loader/emscripten-version`.
+The recording `syntax-characters` holds what web-tree-sitter makes of every white
+space of musl, of its neighbours and of letters from every part of the table. Run
+`sh argus/scripts/test.sh -k syntax:` after a change to `include/`, `include_dirs` or a
+version below. A runtime built with another Emscripten can bring a newer table:
+tree-sitter names its version in `crates/loader/emscripten-version`.
 
 ## Checksums
 
 `SHA256SUMS` lists every copied file. `sh argus/native/verify.sh` checks that the
-directory holds exactly those files. The downloads that they come from:
+directory holds exactly those files, and the [sparse tables](#sparse-tables). The
+downloads that they come from:
 
 | Download | SHA-256 |
 | --- | --- |
@@ -113,20 +109,21 @@ directory holds exactly those files. The downloads that they come from:
 
 ## Generating the sources again
 
-On macOS arm64, with curl, tar, patch and Bun:
+On macOS arm64, with curl, tar, patch and Node.js 22 or later:
 
 ```sh
 sh argus/native/regenerate.sh <empty directory>
 ```
 
 It makes the downloads above, checks each against its SHA-256, applies the
-patches, runs `tree-sitter generate --abi 15 --js-runtime bun` with CLI 0.27.0 in
+patches, runs `tree-sitter generate --abi 15 --js-runtime node` with CLI 0.27.0 in
 `typescript/`, `tsx/` and the grammars of Godot resources and Blood, makes the
 [tables sparse](#sparse-tables), and fails unless the result is byte for byte what
 is here. No install script of a package runs.
 
 To move a version: change it and its SHA-256 in the script and in this file, run
 the script with `--write`, which replaces the files, `SHA256SUMS` and `GENERATED`,
-then record the syntax tests again (`argus/AGENTS.md`, Recordings), also with a list of real
-files. A runtime that needs another file fails to compile; `clang -M` names it,
-and a line for it in `SHA256SUMS` makes `--write` copy it.
+then run the syntax tests: the recordings hold what web-tree-sitter gave, and a
+difference needs a reason (`argus/AGENTS.md`, Recordings). A runtime that needs
+another file fails to compile; `clang -M` names it, and a line for it in `SHA256SUMS`
+makes `--write` copy it.

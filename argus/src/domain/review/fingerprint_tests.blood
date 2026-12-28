@@ -1,12 +1,5 @@
 namespace argus
 
-/// Writes `v` to a file in `dir` and returns its path, for a query whose input is long.
-priv fn input_file(dir: str, v: std.json.Value) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
-    let path = std.path.join(dir, "input.json")
-    put(path, compact_json(v))?
-    path
-}
-
 /// The JSON object with the members `pairs`.
 priv fn members_json(move pairs: Vec<(str, std.json.Value)>) -> std.json.Value {
     let o = std.json.object()
@@ -30,8 +23,7 @@ test "state: fingerprints of any JSON value are those of TypeScript" {
         list.push(members_json([("k", clikit.str_json(repeated("🦊", 3)))]))
         values.push(members_json([("second", clikit.str_json(repeated("🦊", 10))), ("first", clikit.str_json(repeated("a", 65535))), ("third", .List { items: move list })]))
         let r = recording("fingerprints")?
-        let input = input_file(t.path(), .List { items: values.clone() })?
-        let expected = answer(mut r, "values", t.path(), "fingerprints", [input])?
+        let expected = answer(mut r, "values")?
         let lines: Vec<str> = []
         for i in 0..values.len() { lines.push(fingerprint(values[i])) }
         assert_same("values", expected, std.text.join(lines, "\n"))
@@ -47,8 +39,7 @@ test "state: fingerprints of any JSON value are those of TypeScript" {
             ("related", .List { items: move related }),
             ("notes", texts_json(["note"])),
         ])
-        let asked = members_json([("root", clikit.str_json("/work/pröject")), ("target", clikit.str_json("methods:src/a.ts:a")), ("context", context.clone())])
-        let answered = answer(mut r, "context", t.path(), "context-identity", [input_file(t.path(), asked)?])?
+        let answered = answer(mut r, "context")?
         let identity = context_identity("/work/pröject", "methods:src/a.ts:a", context)
         assert fingerprint(context) == identity.context_id
         assert_same("context", answered, compact_json(pairs_json([("contextId", identity.context_id), ("inputHash", identity.input_hash)])))
@@ -74,13 +65,9 @@ test "state: question fingerprints follow the model, the endpoint and the upgrad
             (0, "@cf/meta/llama", .None), (1, "jev-1.13.0", .None), (2, "jev-1.13.0", .None), (3, "jev-1.13.0", .None),
             (4, "jev-1.13.0", .None), (4, "jev-next", .None),
         ]
-        let inputs = std.buf.new<std.json.Value>()
         let lines: Vec<str> = []
         for case in asked {
             let question = parse_js(questions[case.0])?
-            let given: Vec<(str, std.json.Value)> = [("question", question.clone()), ("model", clikit.str_json(case.1))]
-            if case.2 is .Some(endpoint) { given.push(("endpoint", clikit.str_json(endpoint))) }
-            inputs.push(members_json(move given))
             let hash = try question_fingerprint(parse_question(.Some(question))?, case.1, case.2)
             lines.push(match hash {
                 .Ok(text) => js_string(text),
@@ -88,7 +75,7 @@ test "state: question fingerprints follow the model, the endpoint and the upgrad
             })
         }
         let r = recording("question-fingerprints")?
-        let expected = answer(mut r, "questions", t.path(), "question-fingerprints", [compact_json(.List { items: move inputs })])?
+        let expected = answer(mut r, "questions")?
         assert_same("questions", expected, std.text.join(lines, "\n"))
         close_recording(r)?
     }

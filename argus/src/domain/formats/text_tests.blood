@@ -2,12 +2,10 @@ namespace argus
 
 test "text: a file of no other kind has neither targets nor references" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("argus-text")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("text-files")?
         let sources: Vec<(str, str)> = [("README.md", "# Żółw 🦊\nres://a.gd\n"), ("empty.txt", "")]
         let mine = files_text(sources) { path, text => .Ok(plain_text_file(path, text.clone())) }
-        assert_same("text", answer(mut r, "text", t.path(), "text-files", [sources_file(t.path(), sources)?])?, mine)
+        assert_same("text", answer(mut r, "text")?, mine)
         close_recording(r)?
     }
 }

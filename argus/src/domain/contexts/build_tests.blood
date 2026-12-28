@@ -3,21 +3,10 @@ namespace argus
 priv const THROWN_PROJECTS: u64 = 40
 priv const REQUEST_LIMITS: [u64; 5] = [13631488, 100000, 30000, 6000, 2100]
 
-/// Asserts that the contexts of `cases` are those of TypeScript. While recording, a project that
-/// differs is shown target by target and context by context.
-priv fn assert_contexts(mut r: Recording, title: str, home: str, cases: [ContextCase]) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Random, FileMode, clikit.Sys, NativeTrees } fails { clikit.Fault, std.sys.IoError } {
-    let vars = git_test_vars(home)
-    let said = provide { Child.Fixed(vars.clone()) } { case_sections(cases, home) { c => try context_lines(c) } }
-    let expected = answer(mut r, title, home, "contexts", [input_file(home, cases_json(cases))?])?
-    if is_live(r) && said != expected {
-        provide { Child.Fixed(vars) } {
-            for c in cases {
-                let whole: Vec<ContextCase> = [ContextCase { title: c.title.clone(), config: c.config.clone(), base: c.base.clone(), bytes: c.bytes, detail: .Contexts, every: c.every }]
-                let mine = case_sections(whole, home) { one => try context_lines(one) }
-                assert_same("$title: ${c.title}", reference_text(r, home, "contexts", [input_file(home, cases_json(whole))?])?, mine)
-            }
-        }
-    }
+/// Asserts that the contexts of `cases` are those of TypeScript.
+priv fn assert_contexts(mut r: Recording, title: str, home: str, cases: [ContextCase]) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Random, FileMode, clikit.Sys, NativeTrees } fails { clikit.Fault } {
+    let said = provide { Child.Fixed(git_test_vars(home)) } { case_sections(cases, home) { c => try context_lines(c) } }
+    let expected = answer(mut r, title)?
     assert_same(title, expected, said)
 }
 
@@ -111,21 +100,6 @@ test "contexts: those of thrown projects and their changes are those of TypeScri
         }
         assert_contexts(mut r, "thrown", home, cases)?
         close_recording(r)?
-    }
-}
-
-test "contexts: while recording, the projects that ARGUS_CONTEXT_PROJECTS lists give the contexts of TypeScript" {
-    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let list: str = std.sys.Env.var("ARGUS_CONTEXT_PROJECTS") ?? ""
-        let r = Recording { path: "", reference: std.sys.Env.var("ARGUS_REFERENCE") ?? "", entries: [] }
-        if list.is_empty() || !is_live(r) { return }
-        for line in std.sys.Fs.read_text(list)?.trim_end().split("\n") {
-            let fields = line.split("\t")
-            let base: Option<str> = if fields[1].is_empty() { .None } else { .Some(fields[1].clone()) }
-            assert_contexts(mut r, line, std.sys.Fs.resolve(t.path())?, [ContextCase { title: line.clone(), config: fields[0].clone(), base, bytes: std.num.parse_u64(fields[2])?, detail: .Whole, every: std.num.parse_u64(fields[3])? }])?
-        }
     }
 }
 

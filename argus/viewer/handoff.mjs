@@ -1,20 +1,34 @@
-import { isReviewCandidate } from "./candidates";
-import type { Report } from "./report";
-import { REVIEW_PROTOCOL, verdictTemplate } from "./verdict-template";
+import { isReviewCandidate } from "./results.mjs";
 
-export const LLM_PART_BYTES = 120_000;
-const HANDOFF_OVERHEAD_BYTES = 6_000;
-const SNAPSHOT_ID_WIDTH = 64;
-const UNSAVED_SNAPSHOT_ID = "<snapshot unavailable; save one with argus report create>".padEnd(SNAPSHOT_ID_WIDTH, " ");
-type Result = Report["results"][number];
+export const PART_BYTES = 120_000;
+const OVERHEAD_BYTES = 6_000;
+const SUBMISSION_VERSION = 2;
+const REVIEW_PROTOCOL = "argus-handoff-v1";
+const UNSAVED_SNAPSHOT_ID = "<snapshot unavailable; save one with argus report create>".padEnd(64, " ");
 
-export function reviewCandidates(report: Report, includeVerified = false): Result[] {
+export function reviewCandidates(report, includeVerified = false) {
   return report.results.filter((item) => isReviewCandidate(item, report.questions, includeVerified));
 }
 
-function evidenceBundle(report: Report, results: Result[]) {
-  const pick = <T>(source: Record<string, T>, keys: string[]) =>
-    Object.fromEntries([...new Set(keys)].flatMap((key) => (source[key] === undefined ? [] : [[key, source[key]]])));
+/** What a coding agent needs to verify `results`, as texts of about `PART_BYTES` that never split a check. */
+export function handoffParts(report, results = reviewCandidates(report)) {
+  const groups = [];
+  let current = [];
+  const encoder = new TextEncoder();
+  const lengthOf = (items) => encoder.encode(JSON.stringify(evidenceBundle(report, items), null, 2)).length;
+  for (const item of results) {
+    if (current.length && lengthOf([...current, item]) > PART_BYTES - OVERHEAD_BYTES) {
+      groups.push(current);
+      current = [];
+    }
+    current.push(item);
+  }
+  if (current.length) groups.push(current);
+  if (!groups.length) return ["No unverified review candidates. Use --include-verified to revisit saved verdicts."];
+  return groups.map((items, index) => handoffText(report, items, index, groups.length));
+}
+
+function evidenceBundle(report, results) {
   return {
     version: 1,
     reviewProtocol: REVIEW_PROTOCOL,
@@ -23,10 +37,12 @@ function evidenceBundle(report: Report, results: Result[]) {
     model: report.model,
     projectVerificationSummary: report.verificationSummary,
     checks: results,
-    verdictTemplate: verdictTemplate(
-      report.snapshotId ?? UNSAVED_SNAPSHOT_ID,
-      results.map((item) => item.reviewId),
-    ),
+    verdictTemplate: {
+      version: SUBMISSION_VERSION,
+      snapshotId: report.snapshotId ?? UNSAVED_SNAPSHOT_ID,
+      reviewer: { model: "unknown", promptVersion: REVIEW_PROTOCOL },
+      verdicts: results.map(({ reviewId }) => ({ reviewId, verdict: "", rationale: "", evidence: [] })),
+    },
     questions: pick(
       report.questions,
       results.map((item) => item.definitionId),
@@ -38,35 +54,13 @@ function evidenceBundle(report: Report, results: Result[]) {
   };
 }
 
-export function llmParts(report: Report, results = reviewCandidates(report)): string[] {
-  const groups: Result[][] = [];
-  let current: Result[] = [];
-  const encoder = new TextEncoder();
-  for (const item of results) {
-    const proposed = [...current, item];
-    if (
-      current.length &&
-      encoder.encode(JSON.stringify(evidenceBundle(report, proposed), null, 2)).length >
-        LLM_PART_BYTES - HANDOFF_OVERHEAD_BYTES
-    ) {
-      groups.push(current);
-      current = [];
-    }
-    current.push(item);
-  }
-  if (current.length) groups.push(current);
-  if (!groups.length) return ["No unverified review candidates. Use --include-verified to revisit saved verdicts."];
-  return groups.map((items, index) => renderBundle(report, items, index, groups.length));
+function pick(source, keys) {
+  const known = [...new Set(keys)].filter((key) => source[key] !== undefined);
+  return Object.fromEntries(known.map((key) => [key, source[key]]));
 }
 
-export function renderBundle(
-  report: Report,
-  results: Result[],
-  index: number,
-  total: number,
-  evidence: unknown = evidenceBundle(report, results),
-): string {
-  const bundle = JSON.stringify(evidence, null, 2);
+function handoffText(report, results, index, total) {
+  const bundle = JSON.stringify(evidenceBundle(report, results), null, 2);
   const longestFence = (bundle.match(/`+/g) ?? []).reduce((longest, match) => Math.max(longest, match.length), 0);
   const fence = "`".repeat(Math.max(3, longestFence + 1));
   return [
