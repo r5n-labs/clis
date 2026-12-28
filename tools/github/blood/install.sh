@@ -2,7 +2,8 @@
 set -eu
 
 repository=anomalyco/blood
-version=${BLOOD_VERSION:?set BLOOD_VERSION to the toolchain in workspace.blood}
+workspace=$(dirname -- "$0")/../../../workspace.blood
+version=${BLOOD_VERSION:-$(sed -n 's/^ *toolchain: *"\(.*\)" *$/\1/p' "$workspace")}
 root=$HOME/.blood
 
 fail() {

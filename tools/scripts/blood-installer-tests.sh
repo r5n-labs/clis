@@ -71,6 +71,13 @@ same "the default" "$(readlink "$blood_home/.blood/default")" "toolchains/v$vers
 same "the program" "$(readlink "$blood_home/.blood/bin/blood")" "../default/blood"
 same "the path of later steps" "$(cat "$scratch/blood/path")" "$blood_home/.blood/bin"
 
+it "takes the version that workspace.blood pins when nobody names one, as a person who sets up a checkout does"
+new_home
+restored "$pinned"
+install ""
+same "exit code with [$told]" "$status$calls" 0
+same "the default" "$(readlink "$blood_home/.blood/default")" "toolchains/v$version"
+
 it "downloads again over a restored toolchain with another digest, and keeps it when the download is wrong"
 new_home
 restored stale
