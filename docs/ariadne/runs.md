@@ -26,7 +26,7 @@ ari agents add gemini --role review
 Here Claude Code implements, on another model in the stage `red`; Codex reviews in the `review` stage of `sdlc` and `feature`; and `ari review` asks Gemini CLI for a second opinion and records nothing.
 
 - An agent gets a small environment: `HOME`, `PATH`, the locale and terminal variables and the `XDG_*` directories. Name any other variable that it needs, such as an API key, in its entry: `"env": ["ANTHROPIC_API_KEY"]`. `ari agents list` shows names only, never values.
-- Each agent needs its own sign-in and its own rules for the commands that it may run. ari never adds a flag that bypasses permissions, and a headless agent cannot ask you.
+- Each agent needs its own sign-in and its own rules for the commands that it may run. ari never adds a flag that bypasses permissions by itself, and a headless agent cannot ask you. Only `ari agents add opencode` takes [`--auto`](reference.md#the-opencode-preset), and ari starts that agent once you have trusted it yourself. The same place says when `--service`, for many workers at once, is worth it.
 - ari starts these commands only after you have [trusted](reference.md#trust) them: `ari approve --config` shows them, `ari approve --config --yes` records your trust on this machine.
 
 [Agent configuration](reference.md#agent-configuration) lists every key.

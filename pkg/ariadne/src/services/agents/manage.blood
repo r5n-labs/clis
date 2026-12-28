@@ -8,6 +8,7 @@ priv struct NewAgent {
     name: Option<str> = .None
     model: Option<str> = .None
     role: PresetRole = .Task
+    opencode: OpencodeOptions = OpencodeOptions {}
 }
 
 /// `AgentChange`: what happened to the agent `name`. The preset and the entry belong to an agent that was added.
@@ -37,6 +38,8 @@ priv fn add_agent(root: str, asked: NewAgent) -> AgentChange needs { Store } fai
     let preset = require_preset(asked.preset)?
     let name = asked.name ?? preset.name.clone()
     let entry = preset_entry(preset, asked.role, asked.model)?
+    require_opencode_tasks(preset, asked.opencode)?
+    entry.command = opencode_command(entry.command, asked.opencode)
     let own = agent_config_json(entry)
     let written = written_agents(root)?
     let change = AgentChange { name: name.clone(), action: .Unchanged, preset: .Some(preset.name.clone()), entry: .Some(entry) }

@@ -69,7 +69,7 @@ priv const LINES_OF_DIGEST: u64 = 20
 priv fn assert_same_digests(mut r: Recording, title: str, query: str, cwd: str, asked: std.json.Value, inputs: [str], given: [str]) needs { std.sys.Stdio } fails { clikit.Fault } {
     let expected = next_entry(mut r, title)?
     let theirs = expected.split("\n")
-    let own = line_digests(given.to_vec().map({ line => before_later_agents(line) }))
+    let own = line_digests(given.to_vec().map({ line => before_later_lists(line) }))
     for i in 0..std.num.min(theirs.len(), own.len()) {
         if theirs[i] == own[i] { continue }
         std.sys.Stdio.eprintln("$title: one of the lines ${i * LINES_OF_DIGEST + 1} to ${(i + 1) * LINES_OF_DIGEST} differs. The first input is ${js_string(excerpt(inputs[i * LINES_OF_DIGEST], 0))}")

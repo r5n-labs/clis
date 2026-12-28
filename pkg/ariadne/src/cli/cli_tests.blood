@@ -41,7 +41,7 @@ test "cli: every line of the help is one of the TypeScript help, in its order, b
             let mine = ari_transcript(words, t.path())?
             let parts: Vec<str> = if call.contains("--json") { ["\"exitCodes\"", "\"options\"", "\"alias\": \"-j\""] } else { ["Usage:", "--json", "Exit codes"] }
             for part in parts { assert mine.contains(part) }
-            for line in filled_lines(before_later_agents(mine)) {
+            for line in filled_lines(before_later_lists(mine)) {
                 if line.starts_with("Run $PROGRAM $HELP_WORD --all") { continue }
                 while at < theirs.len() && theirs[at] != line && theirs[at] != "$line," { at += 1 }
                 if at == theirs.len() { std.sys.Stdio.eprintln("TypeScript has no `$line` there") }

@@ -86,6 +86,7 @@ Every deliberate difference between Ariadne and its last version in TypeScript, 
 | A run names the directories that it leaves alone in the order of the file system | in the order of their names | the report is the same on every system |
 | A record or a contract that this version cannot read for certain (see "Values", "Patterns" and "Verify") is read | the task is skipped, or fails its integration with `verify cannot judge the combined tree of <branch>: ..`, and the run goes on with the others | what ari cannot judge is no pass, and it concerns only that task |
 | `ari agents add` and the routing flags of `ari install` offer the presets `claude`, `codex`, `gemini` and `opencode`, and `run.usage` takes five parsers | `antigravity` is a preset as well, and `antigravity-json` and `antigravity-stream-json` are parsers. An ari that does not know these two refuses a configuration that names one | see [Hooks](#hooks) |
+| `ari agents add` takes `--model`, `--name` and `--role` | `--service`, `--auto` and `--archived` change how the preset `opencode` works on tasks. With `--auto` the trust of a person is not carried over | OpenCode starts many workers faster through its background service, and an agent that approves its own actions is for a person to allow |
 
 ## Updates
 

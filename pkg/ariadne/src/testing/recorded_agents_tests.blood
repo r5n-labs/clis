@@ -36,11 +36,28 @@ priv const LATER_ENTRIES: [(str, str); 2] = [
     (r#",{"disabled":false,"hint":"not on PATH · hooks verified","label":"Antigravity CLI""#, "}"),
 ]
 
-/// `text` as it was before the later agents, wherever it lists them.
-priv fn before_later_agents(text: str) -> str {
+/// The options of `ari agents add` that ari learnt later, by flag and by their name in JSON.
+priv const LATER_OPTIONS: [(str, str); 3] = [("--service", "service"), ("--auto", "auto"), ("--archived", "archived")]
+/// How deep the options of a command stand in a page in JSON.
+priv const OPTION_INDENTS: [str; 2] = ["        ", "            "]
+
+/// How each of the later options begins and ends in the pages of the help: in JSON on one line, in JSON on many, and in
+/// the list of options with and without colours.
+priv fn later_option_entries() -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = [(r#",{"default":false,"description":"OpenCode: "#, "}")]
+    for (flag, name) in LATER_OPTIONS {
+        for indent in OPTION_INDENTS { out.push((",\n$indent{\n$indent  \"name\": \"$name\"", "\n$indent}")) }
+        for shown in ["$flag ", "\u{1B}[32m$flag\u{1B}[0m "] { out.push(("      $shown", "\n")) }
+    }
+    out
+}
+
+/// `text` as it was before the later agents and options, wherever it lists them.
+priv fn before_later_lists(text: str) -> str {
     let out = text.clone()
     for (now, then) in LATER_LISTS { out = out.replace(now, then) }
     for (start, end) in LATER_ENTRIES { out = without_entries(out, start, end) }
+    for (start, end) in later_option_entries() { out = without_entries(out, start, end) }
     out
 }
 

@@ -58,11 +58,11 @@ priv fn next_entry(mut r: Recording, title: str) -> str fails { clikit.Fault } {
     e.1
 }
 
-/// Asserts that Blood gave `answered` for the entry `title` that TypeScript answered with `expected`, but for the agents
+/// Asserts that Blood gave `answered` for the entry `title` that TypeScript answered with `expected`, but for the agents and options
 /// that ari learnt later, where a text only lists what there is,
 /// and shows the first line that differs.
 priv fn assert_same(title: str, expected: str, answered: str) needs { std.sys.Stdio } {
-    let text = before_later_agents(answered)
+    let text = before_later_lists(answered)
     if text != expected {
         let theirs = expected.split("\n")
         let mine = text.split("\n")
