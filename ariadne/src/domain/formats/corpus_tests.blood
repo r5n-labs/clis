@@ -1,19 +1,19 @@
 namespace ariadne
 
-/// The files of the corpus that have to be compared at least. Those of finished tasks do not change.
-priv const LEAST_COMPARED: u64 = 300
+/// The files of the corpus: what this repository kept below `.ari/` until 28 December 2026 and the recording knows.
+priv const CORPUS_FILES: u64 = 471
 /// The records whose contract has to have the hash at least. A contract that is being written has none.
 priv const LEAST_SAME_CONTRACTS: u64 = 150
 
-/// The records, the contracts and the knowledge of the repository that holds this package.
-priv fn corpus_files() -> Vec<str> needs { std.sys.Env, std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
-    let root = "${std.path.parent(package_root()?) ?? ""}/.ari"
+/// The records, the contracts and the knowledge of the corpus, unpacked below `root`.
+priv fn corpus_files(root: str) -> Vec<str> needs { std.sys.Env, std.sys.Fs, std.sys.Host, Groups, Interrupts } fails { clikit.Fault, std.sys.IoError } {
+    let unpacked = run_command("tar -xJf '${package_root()?}/fixtures/records.tar.xz'", root, 60.0)?
+    if !command_passed(unpacked) { fail clikit.fault("Corpus", "fixtures/records.tar.xz cannot be unpacked: ${unpacked.output_tail}", "Install tar and xz") }
     let out: Vec<str> = []
     for dir in ["tasks", "knowledge"] {
-        for entry in std.sys.Fs.list("$root/$dir")? {
-            if entry.name.ends_with(".md") || entry.name.ends_with(".json") { out.push("$root/$dir/${entry.name}") }
-        }
+        for entry in std.sys.Fs.list("$root/$dir")? { out.push("$root/$dir/${entry.name}") }
     }
+    assert out.len() == CORPUS_FILES
     out.sort()
     out
 }
@@ -39,33 +39,31 @@ priv fn corpus_line(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoErr
     "${sha256_hex(bytes)} ${sha256_hex(std.bytes.of_str(read))}"
 }
 
-test "corpus: the records, contracts and knowledge of this repository read as in TypeScript" {
-    provide { std.sys.Host } {
+test "corpus: the records, contracts and knowledge of a real repository read as in TypeScript" {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-corpus")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("corpus")?
-        let paths = corpus_files()?
+        let paths = corpus_files(t.path())?
         let known: Map<str, str> = Map.new()
-        for line in answer(mut r, "files", t.path(), "corpus", [given_json(t.path(), texts_json(paths))?])?.split("\n") {
+        for line in answer(mut r, "files", t.path(), "corpus", [])?.split("\n") {
             known.insert(line[..DIGEST_DIGITS].clone(), line.clone())
         }
-        let compared: u64 = 0
         for path in paths {
             let line = corpus_line(path)?
-            let .Some(expected) = known.lookup(line[..DIGEST_DIGITS]) else { continue }
-            assert_same(path, expected, line)
-            compared += 1
+            assert_same(path, known.lookup(line[..DIGEST_DIGITS]) ?? "no answer for these bytes", line)
         }
-        assert compared >= LEAST_COMPARED
         close_recording(r)?
     }
 }
 
 /// The hashes come from the ari that kept the records.
 test "corpus: the hash of a contract is the one that its record holds" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-corpus")?
+        defer std.r#test.TempDir.close_quiet(move t)
         let same: u64 = 0
-        for path in corpus_files()? {
+        for path in corpus_files(t.path())? {
             if !path.ends_with(".json") { continue }
             let v = parse_js(std.sys.Fs.read_text(path)?)?
             let text = std.sys.Fs.read_text("${path[..path.len() - 5]}.md")?
