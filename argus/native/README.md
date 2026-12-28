@@ -2,7 +2,7 @@
 
 Argus parses TypeScript, TSX, GDScript, Godot resources and Blood with tree-sitter's own C runtime and one generated grammar for each. `package.blood` compiles the sources in this directory into the program, so a build needs clang and no network access.
 
-`syntax.c` is Argus's own file: the few calls that `src/domain/syntax/native.blood` makes. `signals.c` is Argus's own too and has nothing to do with syntax: it is the signal handler behind `src/platform/end_signals.blood`. So is `include/wctype.h`, see [below](#white-space-letters-and-digits). Everything else is copied from the origins below, in the layout it has there, and only the files that the build reads. Never edit those files: change a patch or a version and generate them again.
+`syntax.c` is Argus's own file: the few calls that `src/domain/syntax/native.blood` makes. `signals.c` is Argus's own too and has nothing to do with syntax: it is the signal handler behind `src/platform/end_signals.blood`. So is `include/wctype.h`, see [below](#white-space-letters-and-digits). Everything else is copied from the origins below, in the layout it has there, and only the files that the build reads. Never edit those files: change a patch or a version and generate them again. `tables/` and `packed/` are Argus's own too, see [below](#packed-tables).
 
 | Directory | Origin | Licence |
 | --- | --- | --- |
@@ -27,7 +27,15 @@ A generated parser finds its next step in two tables. In the dense one every sta
 
 `sparse-tables.awk` moves the rows of the dense table into the sparse one, all but the first two, which tree-sitter keeps dense itself. The runtime reads both (`ts_language_lookup` in `tree-sitter/lib/src/language.h`), so the steps and the trees stay the same; only a look into the table takes longer. The script writes the same bytes on every run and refuses a table of another form.
 
-`GENERATED` lists, for each parser that it changed, the SHA-256 of the file that tree-sitter had generated and the number of its dense states. `sh argus/native/verify.sh` puts the rows back and fails unless the result has that SHA-256: every entry is there, and nothing else.
+`GENERATED` holds the number of dense states that each of these parsers had, so `verify.sh` can put the rows back: every entry is there, and nothing else.
+
+## Packed tables
+
+Most of a parser is six tables, 3.8 MB of numbers in the five grammars. The program holds them packed, 0.4 MB, and unpacks those of a grammar into memory when it first parses a source of that language. `packed/<grammar>.c` is what `package.blood` compiles: it includes the parser with `ARGUS_PACKED_TABLES`, under which each large table is an empty array, and it holds the bytes that `tables/unpack.c` puts into them. The bytes are blocks in the layout of LZ4, which needs a decoder of 60 lines and no library; the 32-bit numbers of `ts_small_parse_table_map` are packed as differences.
+
+`tables/guard.awk` adds the empty arrays to each parser, and takes them out again byte for byte. `tables/generate.sh` writes `packed/` with `tables/pack.c`, which includes a parser and packs the bytes that the compiler gives its tables. `verify.sh` runs `tables/check.sh`: it fails unless `packed/` is what `generate.sh` writes, and unless every table that a packed parser unpacks equals, byte for byte, the table of the vendored parser.
+
+`GENERATED` lists every parser with the SHA-256 of the file as its origin gives it. `sh argus/native/verify.sh` takes the guards out, puts the rows of the [sparse tables](#sparse-tables) back and fails unless the result has that SHA-256.
 
 ## White space, letters and digits
 
@@ -39,7 +47,7 @@ The recording `syntax-characters` holds what web-tree-sitter makes of every whit
 
 ## Checksums
 
-`SHA256SUMS` lists every copied file. `sh argus/native/verify.sh` checks that the directory holds exactly those files, and the [sparse tables](#sparse-tables). The downloads that they come from:
+`SHA256SUMS` lists every copied file. `sh argus/native/verify.sh` checks that the directory holds exactly those files, the [sparse tables](#sparse-tables) and the [packed ones](#packed-tables). The downloads that they come from:
 
 | Download | SHA-256 |
 | --- | --- |
@@ -63,6 +71,6 @@ On macOS arm64, with curl, tar, patch and Node.js 22 or later:
 sh argus/native/regenerate.sh <empty directory>
 ```
 
-It makes the downloads above, checks each against its SHA-256, applies the patches, runs `tree-sitter generate --abi 15 --js-runtime node` with CLI 0.27.0 in `typescript/`, `tsx/` and the grammars of Godot resources and Blood, makes the [tables sparse](#sparse-tables), and fails unless the result is byte for byte what is here. No install script of a package runs.
+It makes the downloads above, checks each against its SHA-256, applies the patches, runs `tree-sitter generate --abi 15 --js-runtime node` with CLI 0.27.0 in `typescript/`, `tsx/` and the grammars of Godot resources and Blood, makes the [tables sparse](#sparse-tables), adds the guards of the [packed tables](#packed-tables), and fails unless the result is byte for byte what is here. No install script of a package runs.
 
-To move a version: change it and its SHA-256 in the script and in this file, run the script with `--write`, which replaces the files, `SHA256SUMS` and `GENERATED`, then run the syntax tests. The recordings hold what web-tree-sitter gave, and nothing can record them again: a difference needs a reason, and [the guide for contributors](../AGENTS.md#recordings) says where it goes. A runtime that needs another file fails to compile; `clang -M` names it, and a line for it in `SHA256SUMS` makes `--write` copy it.
+To move a version: change it and its SHA-256 in the script and in this file, run the script with `--write`, which replaces the files, `SHA256SUMS`, `GENERATED` and `packed/`, then run the syntax tests. The recordings hold what web-tree-sitter gave, and nothing can record them again: a difference needs a reason, and [the guide for contributors](../AGENTS.md#recordings) says where it goes. A runtime that needs another file fails to compile; `clang -M` names it, and a line for it in `SHA256SUMS` makes `--write` copy it.

@@ -328,6 +328,9 @@ static const uint16_t ts_non_terminal_alias_map[] = {
   0,
 };
 
+#ifdef ARGUS_PACKED_TABLES
+static TSStateId ts_primary_state_ids[ARGUS_ELEMENTS_ts_primary_state_ids];
+#else
 static const TSStateId ts_primary_state_ids[STATE_COUNT] = {
   [0] = 0,
   [1] = 1,
@@ -435,6 +438,7 @@ static const TSStateId ts_primary_state_ids[STATE_COUNT] = {
   [103] = 98,
   [104] = 104,
 };
+#endif /* ARGUS_PACKED_TABLES */
 
 static bool ts_lex(TSLexer *lexer, TSStateId state) {
   START_LEXER();
@@ -758,6 +762,9 @@ static bool ts_lex_keywords(TSLexer *lexer, TSStateId state) {
   }
 }
 
+#ifdef ARGUS_PACKED_TABLES
+static TSLexerMode ts_lex_modes[ARGUS_ELEMENTS_ts_lex_modes];
+#else
 static const TSLexerMode ts_lex_modes[STATE_COUNT] = {
   [0] = {.lex_state = 0, .external_lex_state = 1},
   [1] = {.lex_state = 17},
@@ -865,7 +872,11 @@ static const TSLexerMode ts_lex_modes[STATE_COUNT] = {
   [103] = {.lex_state = 0, .external_lex_state = 1},
   [104] = {.lex_state = 0},
 };
+#endif /* ARGUS_PACKED_TABLES */
 
+#ifdef ARGUS_PACKED_TABLES
+static uint16_t ts_parse_table[ARGUS_ELEMENTS_ts_parse_table][SYMBOL_COUNT];
+#else
 static const uint16_t ts_parse_table[LARGE_STATE_COUNT][SYMBOL_COUNT] = {
   [STATE(0)] = {
     [ts_builtin_sym_end] = ACTIONS(1),
@@ -900,7 +911,11 @@ static const uint16_t ts_parse_table[LARGE_STATE_COUNT][SYMBOL_COUNT] = {
     [sym_path] = ACTIONS(9),
   },
 };
+#endif /* ARGUS_PACKED_TABLES */
 
+#ifdef ARGUS_PACKED_TABLES
+static uint16_t ts_small_parse_table[ARGUS_ELEMENTS_ts_small_parse_table];
+#else
 static const uint16_t ts_small_parse_table[] = {
   [0] = 11,
     ACTIONS(3), 1,
@@ -2253,7 +2268,11 @@ static const uint16_t ts_small_parse_table[] = {
     ACTIONS(248), 1,
       ts_builtin_sym_end,
 };
+#endif /* ARGUS_PACKED_TABLES */
 
+#ifdef ARGUS_PACKED_TABLES
+static uint32_t ts_small_parse_table_map[ARGUS_ELEMENTS_ts_small_parse_table_map];
+#else
 static const uint32_t ts_small_parse_table_map[] = {
   [SMALL_STATE(2)] = 0,
   [SMALL_STATE(3)] = 42,
@@ -2359,7 +2378,11 @@ static const uint32_t ts_small_parse_table_map[] = {
   [SMALL_STATE(103)] = 1796,
   [SMALL_STATE(104)] = 1803,
 };
+#endif /* ARGUS_PACKED_TABLES */
 
+#ifdef ARGUS_PACKED_TABLES
+static TSParseActionEntry ts_parse_actions[ARGUS_ELEMENTS_ts_parse_actions];
+#else
 static const TSParseActionEntry ts_parse_actions[] = {
   [0] = {.entry = {.count = 0, .reusable = false}},
   [1] = {.entry = {.count = 1, .reusable = false}}, RECOVER(),
@@ -2484,6 +2507,7 @@ static const TSParseActionEntry ts_parse_actions[] = {
   [246] = {.entry = {.count = 1, .reusable = true}}, SHIFT(37),
   [248] = {.entry = {.count = 1, .reusable = true}},  ACCEPT_INPUT(),
 };
+#endif /* ARGUS_PACKED_TABLES */
 
 enum ts_external_scanner_symbol_identifiers {
   ts_external_token_string = 0,

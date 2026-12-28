@@ -4,10 +4,10 @@
 #   sh argus/native/regenerate.sh <empty directory> [--write]
 #
 # Downloads what README.md lists into <empty directory>, checks each against its
-# SHA-256, applies the patches, generates the grammars, makes the tables of the large ones sparse, and
-# fails when a file differs from the one in the repository. With --write it replaces the repository's
-# files, SHA256SUMS and GENERATED instead. Needs macOS on arm64 (the pinned tree-sitter CLI), curl,
-# tar, patch and node.
+# SHA-256, applies the patches, generates the grammars, makes the tables of the large ones sparse, adds
+# the guards of tables/guard.awk, and fails when a file differs from the one in the repository. With
+# --write it replaces the repository's files, SHA256SUMS, GENERATED and packed/ instead. Needs macOS
+# on arm64 (the pinned tree-sitter CLI), curl, tar, patch, node and clang.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -69,12 +69,25 @@ done
 for grammar in tree-sitter-typescript/typescript tree-sitter-typescript/tsx tree-sitter-godot-resource tree-sitter-blood; do
     (cd "$work/source/$grammar" && XDG_CACHE_HOME="$work/cache" "$work/tree-sitter" generate --abi 15 --js-runtime node)
 done
-for parser in tree-sitter-blood tree-sitter-typescript/typescript tree-sitter-typescript/tsx; do
+# GENERATED lists each parser as its origin gives it, with the number of its dense states when its
+# tables are made sparse. guard.awk then adds what packed/ needs.
+for parser in tree-sitter-blood tree-sitter-typescript/typescript tree-sitter-typescript/tsx \
+    tree-sitter-gdscript tree-sitter-godot-resource; do
     parser=$parser/src/parser.c
     mv "$work/source/$parser" "$work/generated.c"
-    states=$(sed -n 's/^#define LARGE_STATE_COUNT //p' "$work/generated.c")
-    echo "$(shasum -a 256 < "$work/generated.c" | cut -c 1-64)  $states  $parser" >> "$work/source/GENERATED"
-    awk -v dense=2 -f "$here/sparse-tables.awk" "$work/generated.c" > "$work/source/$parser"
+    digest=$(shasum -a 256 < "$work/generated.c" | cut -c 1-64)
+    case $parser in
+        tree-sitter-blood/* | tree-sitter-typescript/*)
+            states=$(sed -n 's/^#define LARGE_STATE_COUNT //p' "$work/generated.c")
+            awk -v dense=2 -f "$here/sparse-tables.awk" "$work/generated.c" > "$work/changed.c"
+            ;;
+        *)
+            states=-
+            cp "$work/generated.c" "$work/changed.c"
+            ;;
+    esac
+    echo "$digest  $states  $parser" >> "$work/source/GENERATED"
+    awk -f "$here/tables/guard.awk" "$work/changed.c" > "$work/source/$parser"
 done
 
 cp -R "$here/patches" "$work/source/patches"
@@ -90,6 +103,7 @@ if [ "${2:-}" = --write ]; then
     (cd "$here" && while read -r file; do shasum -a 256 "$file"; done < "$work/files") > "$work/SHA256SUMS"
     cp "$work/SHA256SUMS" "$here/SHA256SUMS"
     cp "$work/source/GENERATED" "$here/GENERATED"
+    sh "$here/tables/generate.sh" "$here/packed"
 fi
 (cd "$work/source" && shasum -a 256 --check --quiet "$here/SHA256SUMS")
 cmp "$work/source/GENERATED" "$here/GENERATED"
