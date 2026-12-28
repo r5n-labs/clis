@@ -13,9 +13,6 @@ concurrency:
   group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-env:
-  BUN_VERSION: "1.4.5"
-
 defaults:
   run:
     shell: bash
@@ -23,7 +20,7 @@ defaults:
 jobs:
   lint:
     name: Lint
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,27 +28,24 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
-      - name: Checkout submodules
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
-          GIT_CONFIG_VALUE_0: "git@github.com:"
-        run: git submodule update --init --recursive
+      - name: Install Blood
+        uses: ./tools/github/blood
 
-      - name: Setup workspace
-        uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
+      - name: Fetch the Blood dependencies
+        run: |
+          for member in sisyphus ariadne; do
+            (cd "$member" && ~/.blood/bin/blood pkg fetch)
+          done
 
-      - name: Run linter
-        run: bun biome check
+      - name: Lint every Blood member
+        run: blood lint
 
       - name: Check file sizes
-        run: bun run lint:size
+        run: sh tools/scripts/file-size.sh
 
   typecheck:
     name: Type Check
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,20 +53,17 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
-      - name: Checkout submodules
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
-          GIT_CONFIG_VALUE_0: "git@github.com:"
-        run: git submodule update --init --recursive
+      - name: Install Blood
+        uses: ./tools/github/blood
 
-      - name: Setup workspace
-        uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
+      - name: Fetch the Blood dependencies
+        run: |
+          for member in sisyphus ariadne; do
+            (cd "$member" && ~/.blood/bin/blood pkg fetch)
+          done
 
-      - name: Run type check
-        run: bun check
+      - name: Check every Blood member
+        run: blood check
 
   test:
     name: Test
@@ -94,35 +85,6 @@ jobs:
 
       - name: Setup workspace
         uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Run tests
-        run: bun test --parallel --pass-with-no-tests --timeout 30000
-
-  linux-test:
-    name: Linux Tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-
-      - name: Checkout submodules
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
-          GIT_CONFIG_VALUE_0: "git@github.com:"
-        run: git submodule update --init --recursive
-
-      - name: Setup workspace
-        uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Install npm 11
         env:
@@ -132,8 +94,14 @@ jobs:
           npm install --prefix "$NPM_DIR" --no-fund --no-audit "npm@$NPM_VERSION" >/dev/null
           echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
 
-      - name: Run tests
-        run: bun test --parallel --pass-with-no-tests --timeout 30000
+      - name: Test the tools, the workflows and the documents
+        run: sh tools/scripts/test.sh
+
+      - name: Test the HTML viewer of argus
+        run: sh argus/viewer/test.sh
+
+      - name: Check the vendored C sources of argus
+        run: sh argus/native/verify.sh
 
   build:
     name: Build
@@ -167,18 +135,6 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
-      - name: Checkout submodules
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
-          GIT_CONFIG_VALUE_0: "git@github.com:"
-        run: git submodule update --init --recursive
-
-      - name: Setup workspace
-        uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
       - name: Download the packed packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -186,7 +142,7 @@ jobs:
           path: ${{ runner.temp }}/npm-packages
 
       - name: Install every packed package and start its commands
-        run: bun tools/blood/install-test.ts "$RUNNER_TEMP/npm-packages"
+        run: sh tools/blood/install-test.sh "$RUNNER_TEMP/npm-packages"
 
   linux-launchers:
     name: Linux Launchers
@@ -228,11 +184,6 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
-      - name: Setup workspace
-        uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
       - name: Install Blood
         uses: ./tools/github/blood
 
@@ -241,11 +192,6 @@ jobs:
           for member in sisyphus ariadne; do
             (cd "$member" && ~/.blood/bin/blood pkg fetch)
           done
-
-      - name: Check and lint every Blood member
-        run: |
-          blood check
-          blood lint
 
       - name: Check the licences that the binaries ship
         run: sh tools/blood/notices.sh --check
@@ -290,9 +236,6 @@ jobs:
 
       - name: Test the npm launcher of ariadne
         run: sh ariadne/scripts/launcher-test.sh
-
-      - name: Test what a run of the TypeScript Ariadne starts after an update
-        run: sh ariadne/scripts/entry-test.sh bun
 
       - name: Check that the launcher refuses Alpine
         if: runner.os == 'Linux'
@@ -402,17 +345,12 @@ jobs:
           fi
           sh ariadne/scripts/smoke-test.sh "$@"
 
-      - name: Update a service of Hydra 2 to the packed packages
+      - name: Update hydra under a running service
         env:
           PLATFORM: ${{ steps.release.outputs.platform }}
         run: sh hydra/scripts/upgrade-test.sh "$RUNNER_TEMP/hydra-release/hydra-$PLATFORM"
 
-      - name: Update the TypeScript Argus to the packed packages
-        env:
-          PLATFORM: ${{ steps.release.outputs.platform }}
-        run: sh argus/scripts/upgrade-test.sh "$RUNNER_TEMP/argus-release/argus-$PLATFORM"
-
-      - name: Update the TypeScript Ariadne to the packed packages
+      - name: Let ariadne update itself
         env:
           PLATFORM: ${{ steps.release.outputs.platform }}
         run: sh ariadne/scripts/upgrade-test.sh "$RUNNER_TEMP/ariadne-release/ariadne-$PLATFORM"
@@ -421,6 +359,7 @@ jobs:
         run: |
           sh atlas/scripts/pack.sh --binaries "$RUNNER_TEMP/atlas-release" --dry-run
           sh sisyphus/scripts/pack.sh --binaries "$RUNNER_TEMP/sisyphus-release" --dry-run
+          sh argus/scripts/pack.sh --binaries "$RUNNER_TEMP/argus-release" --dry-run
 
       - name: Upload the release binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -483,11 +422,9 @@ jobs:
 
       - name: Setup workspace
         uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Check for pending releases
-        run: bun release:check
+        run: node_modules/.bin/sis check
 
   ari-verify:
     name: Ariadne Verify
@@ -530,25 +467,18 @@ jobs:
         run: git fetch --no-tags "https://github.com/$BASE_REPOSITORY.git" "$BASE_SHA"
 
       - name: Extract the base commit's source
-        id: verifier
         env:
           BASE_SHA: ${{ steps.base.outputs.sha }}
         run: |
           mkdir "$RUNNER_TEMP/ari-base"
           git archive --output "$RUNNER_TEMP/ari-base.tar" "$BASE_SHA"
           tar -xf "$RUNNER_TEMP/ari-base.tar" -C "$RUNNER_TEMP/ari-base"
-          if [ -f "$RUNNER_TEMP/ari-base/packages/ariadne/src/cli.ts" ]; then
-            language=typescript
-          elif [ -f "$RUNNER_TEMP/ari-base/ariadne/package.blood" ]; then
-            language=blood
-          else
-            echo "::error title=Ariadne Verify::the base commit $BASE_SHA holds no Ariadne, neither in packages/ariadne nor in ariadne"
+          if [ ! -f "$RUNNER_TEMP/ari-base/ariadne/package.blood" ]; then
+            echo "::error title=Ariadne Verify::the base commit $BASE_SHA holds no Ariadne in ariadne"
             exit 1
           fi
-          echo "language=$language" >> "$GITHUB_OUTPUT"
 
       - name: Build the base commit's Ariadne
-        if: steps.verifier.outputs.language == 'blood'
         working-directory: ${{ runner.temp }}/ari-base/ariadne
         env:
           BLOOD_CACHE_DIR: ${{ runner.temp }}/ari-base-home/cache
@@ -577,8 +507,6 @@ jobs:
 
       - name: Setup workspace
         uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Install Blood
         uses: ./tools/github/blood
@@ -597,29 +525,9 @@ jobs:
           npm install --prefix "$NPM_DIR" --no-fund --no-audit "npm@$NPM_VERSION" >/dev/null
           echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
 
-      - name: Install the base commit's dependencies
-        if: steps.verifier.outputs.language == 'typescript'
-        working-directory: ${{ runner.temp }}/ari-base
-        run: |
-          for attempt in 1 2 3; do
-            bun install --frozen-lockfile && exit 0
-            echo "Attempt $attempt of 3 to install the base commit's dependencies failed" >&2
-            sleep 1
-          done
-          exit 1
-
       - name: Verify the pull request's ari tasks
         env:
           ARI_TRUST_CONFIG: "1"
           BASE_SHA: ${{ steps.base.outputs.sha }}
-          VERIFIER_LANGUAGE: ${{ steps.verifier.outputs.language }}
         run: |
-          case "$VERIFIER_LANGUAGE" in
-            typescript) set -- bun --no-env-file --config=/dev/null "$RUNNER_TEMP/ari-base/packages/ariadne/src/cli.ts" ;;
-            blood) set -- "$RUNNER_TEMP/ari-base/ariadne/.build/ari" ;;
-            *)
-              echo "::error title=Ariadne Verify::no verifier for the language '$VERIFIER_LANGUAGE'"
-              exit 1
-              ;;
-          esac
-          "$@" verify --base "$BASE_SHA"
+          "$RUNNER_TEMP/ari-base/ariadne/.build/ari" verify --base "$BASE_SHA"

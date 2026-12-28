@@ -9,9 +9,6 @@ concurrency:
   group: sisyphus-release-pr-${{ github.ref_name }}
   cancel-in-progress: true
 
-env:
-  BUN_VERSION: "1.4.5"
-
 defaults:
   run:
     shell: bash
@@ -36,8 +33,6 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: ./tools/github/setup
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
 
       - name: Configure git
         run: |
@@ -49,7 +44,7 @@ jobs:
         run: |
           set -eo pipefail
           REPORT="$RUNNER_TEMP/release-pr.json"
-          bun sis roll --pr --json > "$REPORT"
+          node_modules/.bin/sis roll --pr --json > "$REPORT"
           cat "$REPORT"
           STATUS=$(jq -r '.status' "$REPORT")
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"

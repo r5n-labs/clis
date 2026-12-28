@@ -1,54 +1,18 @@
 {
-  "devDependencies": {
-    "@biomejs/biome": "catalog:",
-    "@clack/prompts": "catalog:",
-    "@r5n/argus": "catalog:",
-    "@r5n/ariadne": "catalog:",
-    "@r5n/sisyphus": "catalog:",
-    "@types/bun": "catalog:",
-    "lefthook": "catalog:",
-    "typescript": "catalog:"
-  },
-  "license": "Apache-2.0",
   "name": "r5n-clis",
-  "packageManager": "bun@^1.4.5",
-  "private": true,
-  "scripts": {
-    "clean": "bun --filter '*' clean; rm -rf node_modules; bun install",
-    "deps": "bun update -r -i --latest",
-    "lint": "bun biome check --write --unsafe",
-    "lint:size": "bun tools/scripts/check-file-size.ts",
-    "package:prepare": "bun --filter '*' package:prepare",
-    "release:check": "bun sis check",
-    "release:roll": "bun sis roll",
-    "release:version": "bun sis version",
-    "sis": "sis",
-    "argus": "argus",
-    "ari": "ari",
-    "test": "bun test --parallel --timeout 30000"
-  },
   "version": "0.0.0",
-  "workspaces": {
-    "packages": ["packages/*", "argus/viewer", "tools"],
-    "catalog": {
-      "@biomejs/biome": "2.6.11",
-      "@clack/core": "1.6.0",
-      "@clack/prompts": "1.9.0",
-      "@r5n/argus": "0.9.0",
-      "@r5n/ariadne": "0.18.2",
-      "@r5n/sisyphus": "0.18.2",
-      "@types/bun": "1.5.0",
-      "@types/prismjs": "1.26.6",
-      "@types/react": "19.3.4",
-      "@types/react-dom": "19.3.0",
-      "banditypes": "0.3.0",
-      "fastest-levenshtein": "1.0.16",
-      "lefthook": "2.3.3",
-      "mri": "1.2.0",
-      "prismjs": "1.30.0",
-      "react": "19.3.1",
-      "react-dom": "19.3.1",
-      "typescript": "7.1.2"
-    }
+  "private": true,
+  "license": "Apache-2.0",
+  "workspaces": [
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@r5n/argus": "0.9.0",
+    "@r5n/ariadne": "0.19.0",
+    "@r5n/sisyphus": "0.18.2",
+    "lefthook": "2.3.3"
+  },
+  "allowScripts": {
+    "lefthook": true
   }
 }
