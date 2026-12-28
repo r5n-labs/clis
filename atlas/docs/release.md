@@ -76,7 +76,7 @@ Sisyphus treats the unit as one package named `@r5n/atlas`, with the changelog `
 - `version` in the four `atlas/npm/*/package.json` files, and the three `optionalDependencies` of the launcher package;
 - the files under `versionFiles`: `version` in `atlas/package.blood`, and `VERSION` in `atlas/src/cli/spec.blood`, which `atlas --version` prints.
 
-`tools/scripts/repository-units.test.ts` fails when another file under `atlas/`, Markdown aside, holds the version, or when a declared file has moved. `pack.sh` checks the result once more by running the binary.
+`sh tools/scripts/test.sh packaging` fails when another file under `atlas/`, Markdown aside, holds the version, or when a declared file has moved. `pack.sh` checks the result once more by running the binary.
 
 ## Publishing
 
@@ -88,7 +88,7 @@ Sisyphus treats the unit as one package named `@r5n/atlas`, with the changelog `
 
 A failed binary build publishes nothing; re-run the failed jobs. The first release goes to `latest` like every other package, because `tag` in `.sisyphus/config.json` says so. Afterwards, smoke-test the published version on each platform: `bun add -g @r5n/atlas@<version>` and `npm install -g @r5n/atlas@<version>`, then `atlas --version` and `atlas run -- true`.
 
-A new platform package needs its name on npm and a trusted publisher on npmjs.com before its first release, a member in the unit before the launcher, a mapping in the launcher and in `tools/blood/pack.sh`, and a runner in `tools/scripts/release-units.ts`.
+A new platform package needs its name on npm and a trusted publisher on npmjs.com before its first release, a member in the unit before the launcher, a mapping in the launcher and in `tools/blood/pack.sh`, and a runner in `tools/scripts/release-units.sh`.
 
 ## CI
 

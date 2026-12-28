@@ -140,7 +140,7 @@ priv fn read_property(mut r: PatternReader, negated: bool) -> Vec<u32> fails { P
         }
     }
     if name.is_empty() || !passes(mut r, "}") { fail invalid_pattern(r, "a property without a name") }
-    let .Some(ranges) = class_ranges(name) else { fail untranslated_pattern(r, "the property $name, which the tables of scripts/unicode-tables.ts do not hold") }
+    let .Some(ranges) = class_ranges(name) else { fail untranslated_pattern(r, "the property $name, which the Unicode tables of ari do not hold") }
     if negated { other_ranges(ranges, LAST_CODE_POINT) } else { ranges }
 }
 

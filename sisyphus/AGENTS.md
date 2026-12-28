@@ -128,7 +128,7 @@ What the last TypeScript sisyphus gave for the same input is recorded in `fixtur
 
 They are the members of the `sisyphus` release unit in `.sisyphus/config.json`. The `Release` workflow builds the binaries, and [atlas's release guide](../atlas/docs/release.md) covers what both CLIs share: the packages, the binaries and the publication. CI packs them with `--dry-run`, and nobody publishes them by hand.
 
-- The version is in `package.blood`, `src/version.blood` and every manifest under `npm/`. Sisyphus writes it on release; never change it by hand. When another file starts to record it, add the file to `versionFiles` in the same change: `tools/scripts/repository-units.test.ts` fails until you do.
+- The version is in `package.blood`, `src/version.blood` and every manifest under `npm/`. Sisyphus writes it on release; never change it by hand. When another file starts to record it, add the file to `versionFiles` in the same change: `sh tools/scripts/test.sh packaging` fails until you do.
 - `README.md` and `schema.json` ship in the launcher package. `packages/sisyphus/schema.json` only refers to the schema here, because the configs that earlier versions wrote name that address on `develop`: never delete it.
 - `CHANGELOG.md` is sisyphus's changelog for `@r5n/sisyphus`; the entries up to 0.17 describe the TypeScript package.
 - Every commit that touches a file in this directory releases the unit, with the bump that the commit's type gives.

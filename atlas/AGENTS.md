@@ -57,7 +57,7 @@ Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `F
 `npm/` holds the four npm packages: `npm/atlas` (`@r5n/atlas`, whose `bin/atlas` is a POSIX `sh` launcher that `exec`s the platform binary) and `npm/atlas-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. They are the members of the `atlas` release unit in `.sisyphus/config.json`, and [docs/release.md](docs/release.md) covers how it is built and published.
 
 - Never edit a version by hand. `sis roll` writes it into the four manifests, the launcher's `optionalDependencies`, and every file in the unit's `versionFiles`: `version` in `package.blood` and `VERSION` in `src/cli/spec.blood`, which `atlas --version` prints. It refuses a unit whose files disagree.
-- When one of those files moves, or another file starts to record the version, update `versionFiles` in the same change; `tools/scripts/repository-units.test.ts` fails until you do.
+- When one of those files moves, or another file starts to record the version, update `versionFiles` in the same change; `sh tools/scripts/test.sh packaging` fails until you do.
 - `CHANGELOG.md` here is sisyphus's changelog for `@r5n/atlas`; the entries up to the 0.8 line describe the TypeScript package that this one replaced.
 - Every commit that touches a file in this directory releases the unit, with the bump that the commit's type gives.
 
