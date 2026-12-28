@@ -9,8 +9,8 @@ priv const COPY_LINK_OPTIONS: [str; 2] = ["--link", "--symbolic-link"]
 priv const GIT_WORK_TREE_ASSIGNMENT: str = "GIT_WORK_TREE="
 priv const GIT_DIR_ASSIGNMENT: str = "GIT_DIR="
 
-/// Which working tree a git command changes, `GitTree` of shell-writes.ts: the one that an option or a
-/// variable in front of it names, and whether the git directory is named as well.
+/// Which working tree a git command changes: the one that an option or a variable in front of it names,
+/// and whether the git directory is named as well.
 @derive(std.Eq, std.Show)
 priv struct ShellGitTree {
     work_tree: Option<str>

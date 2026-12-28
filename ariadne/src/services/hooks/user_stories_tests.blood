@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// `user-scope.test.ts`: where the hook of the user answers, where it stands back, and what it notes about it. The
-/// settings of Codex are compared one by one in `codex_trust_tests.blood`.
+/// Where the hook of the user answers, where it stands back, and what it notes about it. The settings of Codex are
+/// compared one by one in `codex_trust_tests.blood`.
 priv const USER_STEPS: str = r#"
 ["vars",{"ARI_HOOK_SCOPE":"user"}]
 ["hook","claude","session-start",{"cwd":"<root>.home","source":"startup"}]
@@ -84,7 +84,7 @@ priv const USER_STEPS: str = r#"
 ["owned"]
 "#
 
-/// What Gemini CLI trusts in `user-scope.test.ts`, and the notice where ari cannot tell.
+/// What Gemini CLI trusts, and the notice where ari cannot tell.
 priv const GEMINI_STEPS: str = r#"
 ["vars",{"ARI_HOOK_SCOPE":"user"}]
 ["register","gemini"]
@@ -149,7 +149,7 @@ priv const GEMINI_STEPS: str = r#"
 ["owned"]
 "#
 
-/// `user-scope-review.test.ts`: commands that nobody trusts, state that cannot be read and the rules of the user.
+/// Commands that nobody trusts, state that cannot be read and the rules of the user.
 priv const REVIEW_STEPS: str = r#"
 ["vars",{"ARI_HOOK_SCOPE":"user"}]
 ["begun","Keep the app","keep-the-app",{}]
@@ -192,7 +192,7 @@ priv const REVIEW_STEPS: str = r#"
 ["owned"]
 "#
 
-/// `setup-check.test.ts`: the line about the setup, and the notice that a person sees once a day.
+/// The line about the setup, and the notice that a person sees once a day.
 priv const SETUP_STEPS: str = r#"
 ["register","claude"]
 ["sh","sed 's/\"timeout\": 30/\"timeout\": 7/' .claude/settings.json >older; cp older .claude/settings.json"]
@@ -260,7 +260,7 @@ priv const SETUP_STEPS: str = r#"
 ["hook","claude","session-start",{"cwd":"<root>"}]
 "#
 
-/// `import-hint.test.ts` at the start of a session.
+/// The hint at the start of a session that an agent has a memory to import.
 priv const IMPORT_STEPS: str = r#"
 ["sh","m=\"$HOME/.claude/projects/$(pwd -P | sed 's/[^a-zA-Z0-9]/-/g')/memory\"; mkdir -p \"$m\"; echo 'Builds run on bun.' >\"$m/a.md\"; echo 'Run the suite first.' >\"$m/b.md\""]
 ["hook","claude","session-start",{"cwd":"<root>"}]
@@ -283,9 +283,9 @@ priv const IMPORT_STEPS: str = r#"
 ["hook","claude","session-start",{"cwd":"<root>"}]
 "#
 
-/// `setup-check-update.test.ts`: the line and the notice about a new version, whose cache is an hour old. Nothing asks the
-/// registry: the answer is fresh, and at the end ari has no directory for a new one. An old answer cannot stand here,
-/// because TypeScript waits for the lock until its clock goes on, and the clock of a story stands.
+/// The line and the notice about a new version, whose cache is an hour old. Nothing asks the registry: the answer is
+/// fresh, and at the end ari has no directory for a new one. An old answer cannot stand here, because TypeScript waits
+/// for the lock until its clock goes on, and the clock of a story stands.
 priv const UPDATE_STEPS: str = r#"
 ["vars",{"ARI_UPDATE_CHECK":"1","ARI_UPDATE_REGISTRY":"http://127.0.0.1:9/","CI":"","NO_UPDATE_NOTIFIER":"","npm_config_registry":""}]
 ["own",".ari/update.lock","another\n"]

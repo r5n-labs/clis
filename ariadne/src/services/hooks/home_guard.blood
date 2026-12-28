@@ -9,8 +9,8 @@ priv const HOME_STAND_IN: str = "/.ari-hook-home"
 priv const HOME_REFERENCE: str = "$$HOME"
 priv const BRACED_HOME_REFERENCE: str = "$${HOME}"
 
-/// A path that a command may write, `HomeTarget` of home-guard.ts. `rest` are the segments behind `path`
-/// from the first one that the shell expands.
+/// A path that a command may write. `rest` are the segments behind `path` from the first one that the shell
+/// expands.
 priv struct HomeTarget {
     kind: WriteKind
     path: str

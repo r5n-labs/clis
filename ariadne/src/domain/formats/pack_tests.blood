@@ -2,8 +2,8 @@ namespace ariadne
 
 priv const RECORDED_PACKS: u64 = 300
 
-/// For each built-in pack the hash of its gates with the default configuration, as `packs.test.ts` pins
-/// it, and the hash of the whole pack as compact JSON.
+/// For each built-in pack the hash of its gates with the default configuration, and the hash of the
+/// whole pack as compact JSON.
 priv const PACK_HASHES: [(str, str, str); 8] = [
     ("basic", "58665809a835043b73e73152955dfa53993b8565e8a7724580cbde9d95dd7bab", "f0134e216185041d1ccb80d08e6fef644af85adcc335f5189661e90bce82ce5e"),
     ("sdlc", "894338bc84a77e5429dac88107b4a74a30cf433b82ac33eebc4846678e937852", "e503bfdd3d615ea5b53167391315fee1973115099c16689ab582014c3bec1712"),

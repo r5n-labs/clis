@@ -23,8 +23,8 @@ priv fn change_gates(move first: Vec<Gate>) -> Vec<Gate> {
     first
 }
 
-/// `BUILTIN_PACKS` of packs.ts, in their order. Records keep a hash of the gates, so no character of
-/// them may change; `pack_tests.blood` pins the hash of each.
+/// The built-in packs in the order in which ari lists them. Records keep a hash of the gates, so no
+/// character of them may change; `pack_tests.blood` pins the hash of each.
 priv fn builtin_packs() -> Vec<Pack> {
     let all_pass: Gate = .Checks { select: .All, expect: .Pass }
     [

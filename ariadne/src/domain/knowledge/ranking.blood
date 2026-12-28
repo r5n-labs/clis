@@ -21,7 +21,7 @@ priv const TERM_SATURATION: f64 = 1.2
 priv const LENGTH_NORMALISATION: f64 = 0.75
 priv const IDF_SMOOTHING: f64 = 0.5
 
-/// `tokenize` of bm25.ts: the words of `text`, which start with a letter or a digit.
+/// The words of `text`, which start with a letter or a digit.
 priv fn rank_tokens(text: str) -> Vec<str> {
     let out: Vec<str> = []
     let token = ""

@@ -2,8 +2,8 @@ namespace ariadne
 
 priv const CONTRACT_KEYS: [str; 11] = ["title", "pack", "priority", "labels", "scope", "lock", "depends", "criteria", "checks", "invariants", "budget"]
 
-/// `parseContract` of contract.ts: the contract `text` of the task `id`, with the pack and the time limit
-/// of `config` where it names none.
+/// The contract `text` of the task `id`, with the pack and the time limit of `config` where it names
+/// none.
 priv fn parse_contract(id: str, text: str, config: AriConfig) -> Contract fails { clikit.Fault } {
     with_validation("contract \"$id\"", "Fix the front matter of .ari/tasks/$id.md", try read_contract(id, text, config))?
 }

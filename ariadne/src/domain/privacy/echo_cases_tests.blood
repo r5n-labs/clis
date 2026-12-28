@@ -13,7 +13,7 @@ priv const SECOND_ENTRY: (str, str) = ("local:0123456789ab-2", "A second entry w
 priv const TOKEN_ENTRY_ID: str = "local:555555555555"
 priv const COMMITTED_RULE: str = "Always ask the platform team before you rotate the deploy keys."
 
-/// The texts of local-echo.test.ts with an entry of one token each: the entry and the text.
+/// The text of an entry, most with one token such as a host, and a text that may repeat it.
 priv const TOKEN_CASES: [(str, str); 45] = [
     ("The NAS is nas.lan for backups", "mount nas.lan now"),
     ("Grafana lives at grafana.acme.io today", "see grafana.acme.io."),
@@ -82,7 +82,8 @@ priv fn added_case(entries: [(str, str)], before: str, text: str) -> EchoCase {
     given
 }
 
-/// Every case of local-echo.test.ts, and places where a character changes its length.
+/// Copies and ids of entries, what committed and earlier texts excuse, the cases of
+/// `TOKEN_CASES`, and places where a character changes its length.
 priv fn echo_cases() -> Vec<EchoCase> {
     let host = HOST_ENTRY.1.clone()
     let ids: [(str, str); 2] = [HOST_ENTRY, SECOND_ENTRY]

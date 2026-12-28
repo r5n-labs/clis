@@ -29,7 +29,7 @@ priv struct DoctorCounts {
     failed: u64
 }
 
-/// `InstallCheck` of install/types.ts: what an installation says about one of its parts.
+/// What an installation says about one of its parts.
 @derive(std.Eq, std.Show)
 priv struct InstallCheck {
     name: str
@@ -38,17 +38,14 @@ priv struct InstallCheck {
     hint: Option<str> = .None
 }
 
-/// `pass` of doctor/result.ts.
 priv fn doctor_pass(name: str, detail: str) -> DoctorCheck {
     DoctorCheck { name: name.clone(), status: .Ok, detail: detail.clone() }
 }
 
-/// `warn` of doctor/result.ts.
 priv fn doctor_warn(name: str, detail: str, hint: str) -> DoctorCheck {
     DoctorCheck { name: name.clone(), status: .Warn, detail: detail.clone(), hint: .Some(hint.clone()) }
 }
 
-/// `fail` of doctor/result.ts.
 priv fn doctor_fail(name: str, detail: str, hint: str) -> DoctorCheck {
     DoctorCheck { name: name.clone(), status: .Fail, detail: detail.clone(), hint: .Some(hint.clone()) }
 }
@@ -87,7 +84,7 @@ priv fn install_check_json(check: InstallCheck) -> std.json.Value {
     js_object([("detail", clikit.str_json(check.detail)), ("hint", clikit.opt_json(check.hint)), ("name", clikit.str_json(check.name)), ("ok", .Bool(check.ok))])
 }
 
-/// `quote` of doctor/result.ts: `text` as one word of a shell.
+/// `text` as one word of a shell.
 priv fn shell_quoted(text: str) -> str {
     "'${text.replace("'", "'\\''")}'"
 }

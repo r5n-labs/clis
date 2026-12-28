@@ -27,7 +27,7 @@ priv fn governing(name: str, script: str, paths: [str]) -> GitScenario {
     GitScenario { name: name.clone(), script: script.clone(), questions: compact_json(js_list([js_list(question)])) }
 }
 
-/// The repositories of the TypeScript tests of projects.ts, and more.
+/// Repositories that are nested, linked, moved or broken, and places without one, each with paths in them.
 priv fn project_scenarios() -> Vec<GitScenario> {
     let inner = "(mkdir -p inner/src inner/.ari; cd inner; git init -q; echo '{}' >.ari/config.json; echo a >src/a.txt)\n"
     let active = "${task_script("work", "active", RECORDED_BASE, "[\"src/**\"]", "basic")}${pointer_script("work")}"

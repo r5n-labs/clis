@@ -3,7 +3,7 @@ namespace ariadne
 /// Waits for the start of a second, so that what follows happens within it.
 priv const NEXT_SECOND: str = "s=$$(date +%s); while [ \"$$(date +%s)\" = \"$$s\" ]; do :; done\n"
 
-/// The repositories of the TypeScript tests of repo.ts and git-locations.ts, and more.
+/// Repositories for the questions about changed files, the tree hash, working trees and git directories.
 priv fn git_scenarios() -> Vec<GitScenario> {
     [
         GitScenario {

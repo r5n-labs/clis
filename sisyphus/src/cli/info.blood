@@ -153,7 +153,7 @@ priv fn version_command() -> clikit.CommandDoc {
     }
 }
 
-/// The removed command paths of `retired.ts`.
+/// The command paths that were removed, and what replaces each of them.
 priv fn retired_paths() -> Vec<clikit.Retired> {
     [
         clikit.Retired { path: "stone list", replacement: "sis stone" },

@@ -37,8 +37,8 @@ priv fn preview_import_undo(context: ImportContext, id: Option<str>) -> UndoneIm
     UndoneImport { undo: planned_import_undo(context, id)? }
 }
 
-/// `planUndo` of undo.ts: the entries that are still as the import wrote them, or a failure that names the
-/// others. An entry that is gone needs no undo, unless the import was made in another working tree.
+/// The entries that are still as the import wrote them, or a failure that names the others. An entry that
+/// is gone needs no undo, unless the import was made in another working tree.
 priv fn planned_import_undo(context: ImportContext, id: Option<str>) -> ImportUndo needs { std.sys.Fs } fails { clikit.Fault } {
     let target = import_to_undo(read_import_ledger(context.local)?, id)?
     let elsewhere = real_or_given(target.worktree) != real_or_given(context.root) && exists_at(target.worktree)
@@ -64,7 +64,7 @@ priv fn planned_import_undo(context: ImportContext, id: Option<str>) -> ImportUn
     ImportUndo { undoes: target.id.clone(), removed, reopened: unique_sorted(reopened) }
 }
 
-/// `chooseTarget` of undo.ts.
+/// The import `id`, or without one the latest that is not undone yet.
 priv fn import_to_undo(records: [ImportRecord], id: Option<str>) -> ImportEntry fails { clikit.Fault } {
     let .Some(wanted) = id else {
         let live = live_imports(records)
@@ -86,7 +86,6 @@ priv fn imported_path(context: ImportContext, id: str, tier: ImportTier) -> str 
     if tier is .Local { local_path(context.local, id) } else { knowledge_path(context.root, id) }
 }
 
-/// `canonical` of undo.ts.
 priv fn real_or_given(path: str) -> str needs { std.sys.Fs } {
     real_path(path) ?? path.clone()
 }

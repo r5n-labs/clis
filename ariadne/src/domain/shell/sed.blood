@@ -102,8 +102,7 @@ priv fn is_sed_backup_suffix(word: str) -> bool {
     true
 }
 
-/// Whether `script` is one substitution such as `s/a/b/g` that neither writes a file nor runs a command:
-/// `SED_SUBSTITUTION` of shell-writes.ts.
+/// Whether `script` is one substitution such as `s/a/b/g` that neither writes a file nor runs a command.
 priv fn is_sed_substitution(script: str) -> bool {
     if !script.starts_with("s") || script.len() < 2 { return false }
     let (mark, width) = char_at(script, 1)
@@ -152,7 +151,7 @@ priv fn sed_part_end(script: str, from: u64, mark: u32) -> Option<u64> {
     .None
 }
 
-/// Whether `script` only prints or deletes lines: `SED_PRINT` of shell-writes.ts.
+/// Whether `script` only prints or deletes lines.
 priv fn is_sed_print(script: str) -> bool {
     let at: u64 = 0
     if sed_address_end(script, 0) is .Some(first) {

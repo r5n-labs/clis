@@ -18,9 +18,9 @@ priv enum SubshellChange {
     Leave,
 }
 
-/// How a command stands among the others of its line, `Shape` of shell-places.ts. `changes` has an entry
-/// for each of its separators. `compound` says that it stands in a group such as `if`, which ends at the
-/// command `closer`, and `detached` that it runs beside the shell: in a pipe or in the background.
+/// How a command stands among the others of its line. `changes` has an entry for each of its separators.
+/// `compound` says that it stands in a group such as `if`, which ends at the command `closer`, and
+/// `detached` that it runs beside the shell: in a pipe or in the background.
 @derive(std.Eq, std.Show)
 priv struct ShellShape {
     changes: Vec<SubshellChange> = []

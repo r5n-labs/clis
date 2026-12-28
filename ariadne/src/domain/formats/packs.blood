@@ -4,7 +4,7 @@ priv const PACK_HINT: str = "Fix the pack file; see the packs section of the Ari
 priv const TASK_ID_PLACEHOLDER: str = "{id}"
 priv const GATE_KEYS: [str; 8] = ["kind", "select", "expect", "path", "minBytes", "sections", "traceable", "run"]
 
-/// `parsePack` of packs.ts: the pack in the file `text`, which messages call `source`.
+/// The pack in the file `text`, which messages call `source`.
 priv fn parse_pack(text: str, source: str) -> Pack fails { clikit.Fault } {
     with_validation(source, PACK_HINT, try read_pack(text))?
 }

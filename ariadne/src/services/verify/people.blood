@@ -74,7 +74,6 @@ priv fn recorded_reviewer(gate: GateResult) -> Reviewer {
     if gate.checks.is_empty() { .People } else { .Command(gate.checks[0].outcome.command.clone()) }
 }
 
-/// `describe` of people.ts.
 priv fn reviewer_text(reviewer: Reviewer) -> str {
     match reviewer {
         .Agent(name) => "the review agent \"$name\"",

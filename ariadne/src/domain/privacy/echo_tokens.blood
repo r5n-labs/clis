@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// What makes a token of a local entry worth finding, `EchoToken` of local-echo.ts.
+/// What makes a token of a local entry worth finding.
 @derive(Copy, std.Eq, std.Show)
 priv enum EchoToken {
     Email,
@@ -79,7 +79,7 @@ priv fn matches_by_line(p: JsPattern, text: str) -> Vec<JsMatch> fails { Pattern
     out
 }
 
-/// `distinctiveTokens` of local-echo.ts: the addresses, hosts, URLs and keys in `text`, each once.
+/// The addresses, hosts, URLs and keys in `text`, each once.
 priv fn distinctive_tokens(p: EchoPatterns, text: str) -> Vec<DistinctiveToken> fails { PatternStopped } {
     let plain = folded_text(text)
     let lower = lower_in_place(plain).text

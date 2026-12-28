@@ -61,7 +61,7 @@ priv fn value_patterns() -> ValuePatterns {
     }
 }
 
-/// `isPlaceholder` of privacy-values.ts: whether `value` stands for a secret instead of being one.
+/// Whether `value` stands for a secret instead of being one.
 priv fn is_placeholder(p: ValuePatterns, value: str) -> bool fails { PatternStopped } {
     if starts_a_placeholder(value) || is_masked(value) || is_one_of(js_lower(value), PLACEHOLDER_WORDS) { return true }
     if starts_with_one_of(value, REFERENCE_PREFIXES) || is_your_placeholder(value) { return true }

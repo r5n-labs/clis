@@ -29,8 +29,8 @@ priv fn task_steps_of(text: str) -> Vec<std.json.Value> fails { std.json.Bad } {
     out
 }
 
-/// The step that writes the contract `basicFields` of workflow.test.ts with the title `title` and the members
-/// of `changed` in place of its own.
+/// The step that writes a contract with the title `title`, and with the members of `changed` in place of its
+/// usual ones.
 priv fn contract_step(id: str, title: str, changed: std.json.Value) -> std.json.Value {
     let members: Vec<(str, std.json.Value)> = [
         ("checks", js_object([("works", texts_object([("run", "test -f src/done.txt")]))])),
@@ -46,7 +46,7 @@ priv fn contract_step(id: str, title: str, changed: std.json.Value) -> std.json.
     told(["put", ".ari/tasks/$id.md", contract_of(members, "A task used by the Ariadne service tests.\n")])
 }
 
-/// `basic pack` of workflow.test.ts, and what is refused on the way.
+/// A task of the pack `basic` from its creation to its end, and what is refused on the way.
 priv const BASIC_STORY: str = r#"
 ["createTask","Add a greeting",{"scope":["src/**","src/routes/$$.tsx"]}]
 ["readyTask","add-a-greeting"]
@@ -85,7 +85,7 @@ priv const BASIC_STORY: str = r#"
 ["createTask","Compare e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 with e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",{}]
 "#
 
-/// `a failing check counts attempts` of workflow.test.ts, with the notes and the answers around it.
+/// A failing check counts attempts, with the notes and the answers around it.
 priv const BUDGET_STORY: str = r#"
 ["begun","Finish the change","finish-the-change",{"budget":{"attempts":2},"checks":{"works":{"run":"echo still broken; exit 1"}}}]
 ["addNote","The first try goes to src/a.ts",false]
@@ -117,7 +117,7 @@ priv const BUDGET_STORY: str = r#"
 ["listEntries",{"all":true}]
 "#
 
-/// `the judged tree` of workflow.test.ts.
+/// Checks that change files while they run, and the tree that the gates judge.
 priv const JUDGED_STORY: str = r#"
 ["put","src/f.txt","bad\n"]
 ["sh","git add -A; git commit -qm 'bad f'"]
@@ -132,7 +132,7 @@ priv const JUDGED_STORY: str = r#"
 ["done"]
 "#
 
-/// `change control` of workflow.test.ts.
+/// Files outside the scope, a locked file, and amendments to the contract of an active task.
 priv const CONTROL_STORY: str = r#"
 ["put","src/api.txt","v1\n"]
 ["sh","git add -A; git commit -qm api"]
@@ -168,7 +168,7 @@ priv const CONTROL_STORY: str = r#"
 ["amendTask","change-the-scope","After the end",null,false]
 "#
 
-/// `amend --onto` and `amend with another pack` of workflow.test.ts.
+/// An amendment that moves the base, and one with another pack.
 priv const ONTO_STORY: str = r#"
 ["sh","git checkout -q -b task"]
 ["begun","Move the base","move-the-base",{"pack":"tdd","budget":{"attempts":9}}]

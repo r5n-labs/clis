@@ -56,7 +56,6 @@ priv struct ActivePointer {
     since: str
 }
 
-/// `parseJournalEvent` of record-schema.ts.
 priv fn parse_journal_event(v: Option<view std.json.Value>) -> JournalEvent fails { ValidationError } {
     let raw = read_object(v, "event", ["at", "detail", "task", "type"])?
     let at = read_string(field(raw, "at"), "at")?

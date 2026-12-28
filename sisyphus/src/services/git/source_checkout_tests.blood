@@ -3,8 +3,8 @@ namespace sisyphus
 priv const CHECKOUT_FILES: u64 = 25
 priv const LARGE_CHECKOUT_FILES: u64 = 3000
 
-/// A committed repository like `release-checkout.test.ts` builds, and a `git` on the child
-/// `PATH` that logs each call to `<dir>/git-calls` before running the real one.
+/// A committed repository, and a `git` on the child `PATH` that logs each call to
+/// `<dir>/git-calls` before running the real one.
 priv fn checkout_fixture(dir: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault, std.sys.IoError } {
     let files: Vec<(str, str)> = [("\"quoted\".txt", "quoted\n"), ("line\nbreak\\tab\t.txt", "escaped\n"), ("crlf.txt", "one\r\ntwo\r\n"), (".gitattributes", "crlf.txt text eol=crlf\n")]
     for i in 0..CHECKOUT_FILES {

@@ -72,8 +72,7 @@ priv fn planned_action(before: Option<str>, next: str) -> InstallAction {
     if text == next { .Unchanged } else { .Updated }
 }
 
-/// `writeAtomically` of settings-file.ts: writes the file that `path` leads to and leaves the links on
-/// the way as they are.
+/// Writes the file that `path` leads to and leaves the links on the way as they are.
 priv fn write_through_links(path: str, bytes: [u8], mode: Option<u32>) needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
     let target = canonical_path(path)
     make_dirs(dir_name(target), DIRECTORY_MODE)?

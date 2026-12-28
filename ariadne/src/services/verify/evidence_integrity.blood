@@ -110,7 +110,7 @@ priv fn accepted_check(name: str, command: str, expect: StageExpectation) -> Che
     CheckEvidence { name: name.clone(), expect, ok: true, outcome: CommandOutcome { command: command.clone(), exit_code: .None, timed_out: false, duration_ms: 0, output_sha256: "", output_tail: "" } }
 }
 
-/// `gatesOf` of evidence-integrity.ts: the results of `kind` in all stages.
+/// The results of `kind` in all stages.
 priv fn results_of(task: Task, kind: GateKind) -> Vec<GateResult> {
     let out: Vec<GateResult> = []
     for entry in task.record.evidence { for gate in entry.gates { if gate.gate == kind { out.push(gate.clone()) } } }
@@ -230,7 +230,7 @@ priv fn expected_commands(contract: Contract, gate: Gate) -> Option<Vec<JudgedCo
     .Some(out)
 }
 
-/// `describe` of evidence-integrity.ts.
+/// `commands` as a message names them.
 priv fn judged_commands(commands: [JudgedCommand]) -> str {
     if commands.len == 0 { return "nothing" }
     let out: Vec<str> = []

@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `Gates` of finished-gates.ts: what decided about a stage at one time.
+/// What decided about a stage at one time.
 priv struct StoredGates {
     packs: Vec<Pack>
     config: AriConfig

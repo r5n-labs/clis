@@ -79,7 +79,7 @@ priv fn without_log_commands(line: str) -> str {
     line.replace(LEGACY_WORKFLOW_COMMAND, INERT_LEGACY_COMMAND)
 }
 
-/// `oneLine` of commands/memory/verify.ts: `text` on one line, with an escape for what nobody sees.
+/// `text` on one line, with an escape for what nobody sees.
 priv fn verify_line(text: str) -> str {
     escape_hidden(text).replace("\n", unicode_escape('\n'))
 }

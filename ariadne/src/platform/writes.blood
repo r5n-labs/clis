@@ -9,7 +9,7 @@ pub struct AtomicWrite {
     durable: bool = false
 }
 
-/// `writeAtomically` of store.ts: `write_file_atomically` that makes the missing directories.
+/// `write_file_atomically` that makes the missing directories.
 priv fn write_atomically(path: str, bytes: [u8]) needs { std.sys.Fs, FileMode, std.sys.Process, std.sys.Random } fails { clikit.Fault } {
     make_dirs(dir_name(path), DIRECTORY_MODE)?
     write_file_atomically(path, bytes, AtomicWrite {})?

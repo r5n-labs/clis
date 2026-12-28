@@ -6,7 +6,7 @@ priv const LABEL_ELLIPSIS: str = "…"
 /// The kinds in the order in which the browser lists them.
 priv const KIND_ORDER: [KnowledgeKind; 5] = [.Constraint, .Decision, .Gotcha, .Pattern, .Fact]
 
-/// `visible` of browse-format.ts: `text` on one line, with an escape for each character that nobody sees.
+/// `text` on one line, with an escape for each character that nobody sees.
 priv fn visible_text(text: str) -> str {
     let out = std.text.with_capacity(text.len())
     let blank = false

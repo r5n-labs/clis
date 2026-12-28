@@ -15,14 +15,13 @@ priv fn compact_json(v: std.json.Value) -> str {
     json_text(v, JsonLayout { indented: false, sorted: false })
 }
 
-/// `stableStringify` of json.ts: `v` indented, the keys of every object sorted by UTF-16 code units
-/// behind the ones that look like an array index, and a line end. The hashes of records, gates and
-/// trust cover these bytes.
+/// `v` indented, the keys of every object sorted by UTF-16 code units behind the ones that look
+/// like an array index, and a line end. The hashes of records, gates and trust cover these bytes.
 priv fn stable_stringify(v: std.json.Value) -> str {
     "${json_text(v, JsonLayout { indented: true, sorted: true })}\n"
 }
 
-/// `stableLine` of json.ts: the same on one line.
+/// The same as `stable_stringify`, but on one line.
 priv fn stable_line(v: std.json.Value) -> str {
     "${json_text(v, JsonLayout { indented: false, sorted: true })}\n"
 }

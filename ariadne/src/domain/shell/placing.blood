@@ -15,7 +15,7 @@ priv const EXPORT_PROGRAM: str = "export"
 /// Programs that name variables without a change of their values.
 priv const NAME_KEEPERS: [str; 2] = ["export", "readonly"]
 
-/// Where a list of commands starts, `PlaceStart` of shell-places.ts.
+/// Where a list of commands starts.
 priv struct ShellStart {
     place: ShellPlace
     names: Map<str, str>
@@ -36,8 +36,8 @@ priv struct ShellMove {
     target: ShellPlace
 }
 
-/// What is known at one point of a shell, `Frame` of shell-places.ts. `pending` are the variables that
-/// have a value only when the commands in front of the next separator worked.
+/// What is known at one point of a shell. `pending` are the variables that have a value only when the
+/// commands in front of the next separator worked.
 priv struct ShellFrame {
     place: ShellPlace
     previous: Option<ShellPlace> = .None

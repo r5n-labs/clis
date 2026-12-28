@@ -37,13 +37,12 @@ priv fn repository_directory(root: str) -> Option<str> needs { std.sys.Fs } {
     verified_common_directory(root) ?? .None
 }
 
-/// `mainCheckoutOf(repository)` of git-locations.ts: the working tree that holds the git directory
-/// `repository`, or `.None` for a bare one.
+/// The working tree that holds the git directory `repository`, or `.None` for a bare one.
 priv fn main_checkout_of(repository: str) -> Option<str> {
     if base_name(repository, "") == GIT_ENTRY { .Some(dir_name(repository)) } else { .None }
 }
 
-/// `worktreeRoots` of git-locations.ts: the working trees of `repository` as its files name them.
+/// The working trees of `repository` as its files name them.
 priv fn worktree_roots(repository: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let out: Vec<str> = []
     if main_checkout_of(repository) is .Some(main) { out.push(main.clone()) }

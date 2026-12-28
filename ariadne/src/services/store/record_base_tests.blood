@@ -1,7 +1,7 @@
 namespace ariadne
 
-/// The first test of `record-base.test.ts`, for what stands on a record without its command. The values that
-/// are no hash either are those of `NO_COMMITS`.
+/// No command takes part here, only what reads a record. The other values that are no hash are those of
+/// `NO_COMMITS`.
 test "record: the base of a task never reaches git as an option that writes a file and hides a change" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
         let t = std.r#test.TempDir.with_prefix("ariadne-base")?

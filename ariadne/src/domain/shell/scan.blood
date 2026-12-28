@@ -4,7 +4,7 @@ priv const CAT_SUBSTITUTION: str = "$$(cat <<"
 /// How many bytes a character above U+FFFF takes, which is two units in JavaScript.
 priv const SURROGATE_PAIR_BYTES: u64 = 4
 
-/// The next piece of a command line, an alternative of `TOKEN` of shell-words.ts.
+/// The next piece of a command line.
 @derive(std.Eq, std.Show)
 priv enum ShellToken {
     /// A line continuation, a comment, or a redirection that only copies a descriptor.

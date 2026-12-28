@@ -151,7 +151,7 @@ priv fn memory_setting_in(path: str, mut notes: Vec<str>) -> Option<str> needs {
     if named.is_empty() { .None } else { .Some(named) }
 }
 
-/// `settingsText` of locate.ts.
+/// The text of the settings file `path`. `notes` say when it is too large or cannot be read.
 priv fn small_settings_text(path: str, mut notes: Vec<str>) -> Option<str> needs { std.sys.Fs } {
     if !exists_at(path) { return .None }
     let read = try small_file(path)

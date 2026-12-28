@@ -1,8 +1,7 @@
 namespace ariadne
 
-/// `ends waiting after the design turn, starts no turn while it waits, and settles after an approval`, `gives
-/// one design turn for a person's note` and `starts no turn for a note written inside an unattended run` of
-/// run-waiting.test.ts.
+/// A run ends waiting after the design turn, starts no turn while it waits, and settles after an approval. A
+/// person's note gives one design turn, a note written inside an unattended run gives none.
 priv const RUN_WAITING_STORY: str = r#"
 ["put",".ari/packs/designed.yaml","name: designed\nstages:\n  - name: design\n    instruction: Write the design of {id}.\n    gates: [{ kind: scope }, { kind: approval }]\n  - name: implement\n    instruction: Follow the design.\n    gates: [{ kind: checks, select: all, expect: pass }]\n"]
 ["agents",{"fake":"echo design >src/design.txt; \"$HOME/bin/ari\" 2026-01-05T10:00:30.000Z note 'I wrote the design'"},{}]

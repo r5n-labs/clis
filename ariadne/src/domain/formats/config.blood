@@ -21,7 +21,6 @@ priv const RESERVED_NOTIFY_VARIABLES: [str; 8] = [
     "ARI_RUN", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_WORK_TREE",
 ]
 
-/// `parseConfig` of config.ts.
 priv fn parse_config(v: std.json.Value) -> AriConfig fails { clikit.Fault } {
     with_validation("config", CONFIG_HINT, try read_config(.Some(v)))?
 }

@@ -274,8 +274,8 @@ priv fn unresolved_writer(command: ShellCommand, hidden_output: bool) -> Option<
     if hidden_output { .Some(">") } else { .None }
 }
 
-/// The first of `words` for which `mayWrite` of shell-policy.ts is true, without its path. `program` is the
-/// name of the program that the command starts.
+/// The first of `words` that names a program which may write here, without its path. `program` is the name
+/// of the program that the command starts.
 priv fn writing_word(words: [str], program: str) -> Option<str> {
     let find_action = last_word(words, { word => shell_among(FIND_WRITES, word) })
     let git_action = last_word(words, { word => shell_among(GIT_WRITES, word) })

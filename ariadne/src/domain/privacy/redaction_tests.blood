@@ -61,7 +61,8 @@ priv fn shown_step(step: RedactedStep) -> str fails { clikit.Fault } {
     }
 }
 
-/// The cases of record-redaction.test.ts and record-local-ids.test.ts.
+/// Every step with gates and questions that hold secrets, private data, keys or a local entry, and
+/// with clean ones.
 priv fn record_case_steps(p: PrivacyPatterns) -> Vec<RedactedStep> fails { clikit.Fault } {
     let token = sample("gh·p_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
     let leaking = told_gate("0 of 1 checks passed on build-7.corp.internal", "deploy: failed as alice@acme.io on 10.20.30.40", "error: token=$token rejected for /Users/alice/repo (local:0123456789ab)")

@@ -3,7 +3,7 @@ namespace ariadne
 /// Commands inside commands are read down to this level.
 priv const MAX_SHELL_DEPTH: u64 = 1000
 
-/// One command of a command line, `ShellCommand` of shell-words.ts.
+/// One command of a command line.
 ///
 /// `before` is the separator in front of it and `separators` are all of them since the command before.
 /// `documents` are here-strings and here-documents. `expanded` are the words and documents in which the

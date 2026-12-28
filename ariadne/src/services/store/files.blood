@@ -8,7 +8,7 @@ priv fn require_initialised(root: str) needs { std.sys.Fs } fails { clikit.Fault
     if !exists_at(join_path(root, ARI_DIRECTORY)) { fail exit_fault("Ariadne is not initialised in this repository", "Run 'ari install'") }
 }
 
-/// `readJson` of store.ts: the JSON in the file `path`, which `label` names to the user.
+/// The JSON in the file `path`, which `label` names to the user.
 priv fn read_json(path: str, label: str, hint: str) -> std.json.Value needs { std.sys.Fs } fails { clikit.Fault } {
     let text = read_file(path)?
     parse_js(text) catch { e => fail exit_fault("$label is not valid JSON (${e.format_in(std.bytes.of_str(text))})", hint) }

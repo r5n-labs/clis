@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// `session-start.test.ts`: every agent, every source, the stages that wait for a person, and what cannot be read.
+/// The start of a session: every agent, every source, the stages that wait for a person, and what cannot be read.
 priv const START_STEPS: str = r#"
 ["hook","claude","session-start",{"cwd":"<root>","source":"startup"}]
 ["hook","codex","session-start",{"cwd":"<root>","source":"startup"}]
@@ -61,7 +61,7 @@ priv const START_STEPS: str = r#"
 ["owned"]
 "#
 
-/// `waiting.test.ts`: a design that waits for a person.
+/// A design that waits for a person.
 priv const DESIGN_WAITS_STEPS: str = r#"
 ["begun","Designed","designed",{"pack":"feature"}]
 ["put",".ari/designs/designed.md","\u0023 Designed\n\n## Problem\nThe page shows a list.\n\n## Context\nNo entry says more.\n\n## Options\nA list or a table.\n\n## Decision\nThe list becomes a table, because rows are compared.\n\n## Acceptance criteria\n- AC-1: The change is done\n\n## Scope\nThe page.\n\n## Risks and open questions\nNone is known.\n"]
@@ -83,8 +83,8 @@ priv const DESIGN_WAITS_STEPS: str = r#"
 ["hook","claude","session-start",{"cwd":"<root>"}]
 "#
 
-/// `brief.test.ts` and `brief-priority.test.ts`: what stands in a brief, in which order and in how many bytes. The whole
-/// one has 817 bytes before the limit is lowered.
+/// What stands in a brief, in which order and in how many bytes. The whole one has 817 bytes before the limit is
+/// lowered.
 priv const BRIEF_STEPS: str = r#"
 ["begun","Base finished","base-finished",{}]
 ["put","src/done.txt","done\n"]

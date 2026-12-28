@@ -14,7 +14,7 @@ priv const FIRST_YEAR: u64 = 1970
 /// The first second of the year 10000, which JavaScript writes with a sign and six digits.
 priv const LONG_YEAR_SECOND: u64 = 253_402_300_800
 
-/// The options of a line of an allowed signers file, `SignerOptions` of allowed-signers.ts.
+/// The options of a line of an allowed signers file.
 @derive(std.Eq, std.Show)
 priv struct SignerOptions {
     cert_authority: bool = false

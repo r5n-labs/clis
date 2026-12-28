@@ -44,8 +44,7 @@ priv fn common_directory(root: str) -> str needs { Programs } fails { clikit.Fau
     common_git_path(root, ".")?
 }
 
-/// `mainCheckoutOf(common, root)` of repo.ts: the working tree that holds the git directory `common`, or
-/// `root` when none does.
+/// The working tree that holds the git directory `common`, or `root` when none does.
 priv fn main_checkout(common: str, root: str) -> str {
     if base_name(common, "") == GIT_ENTRY { dir_name(common) } else { root.clone() }
 }
@@ -103,8 +102,7 @@ priv fn merge_base(root: str, left: str, right: str) -> str needs { Programs } f
     js_trimmed(found.stdout)
 }
 
-/// `worktreeRoots` of repo.ts: the working trees that `git worktree list` names, without bare and missing
-/// ones.
+/// The working trees that `git worktree list` names, without bare and missing ones.
 priv fn listed_worktrees(root: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let listed = run_git(root, ["worktree", "list", "--porcelain", "-z"], GitOptions {})?
     let out: Vec<str> = []

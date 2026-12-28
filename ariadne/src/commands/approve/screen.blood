@@ -148,7 +148,7 @@ priv fn screen_lines(text: str, width: u64) -> Vec<str> {
     out
 }
 
-/// `wrap` of install-render.ts: the words of one line in lines of `width` cells. A word that is wider stays whole.
+/// The words of one line in lines of `width` cells. A word that is wider stays whole.
 priv fn wrapped_words(line: str, width: u64) -> Vec<str> {
     let out: Vec<str> = []
     let row = ""

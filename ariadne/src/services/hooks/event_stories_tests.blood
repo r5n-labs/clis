@@ -1,12 +1,12 @@
 namespace ariadne
 
-/// The active task of `hooks.test.ts`.
+/// An active task with a check and a locked file.
 priv const FEATURE_STEPS: str = r#"
 ["sh","echo a >src/app.ts; echo frozen >src/locked.txt; git add src; git commit -qm files"]
 ["begun","Add the feature","add-the-feature",{"checks":{"app":{"run":"test -f src/app.ts"}},"criteria":[{"id":"AC-1","text":"The app exists","checks":["app"]}],"lock":["src/locked.txt"]}]
 "#
 
-/// `DECISIONS` of hooks.test.ts, and the shapes of a payload that no other case has.
+/// Edits and commands of each agent about which ari decides, and the shapes of a payload that no other case has.
 priv const DECISION_STEPS: str = r#"
 ["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Write","tool_input":{"file_path":"<root>/src/new.ts"}}]
 ["hook","claude","before-edit",{"cwd":"<root>","tool_name":"Edit","tool_input":{"file_path":"<root>/docs/notes.md"}}]
@@ -89,8 +89,8 @@ priv const PAYLOAD_STEPS: str = r#"
 ["hook","vim","before-lunch",{}]
 "#
 
-/// `stop` of hooks.test.ts and `sleep-on-stop.test.ts`: ari stops an agent once for the same files, not in a run, not
-/// for a task that is not active, and also when the journal cannot be written.
+/// When ari stops an agent: once for the same files, not in a run, not for a task that is not active, and also
+/// when the journal cannot be written.
 priv const STOP_STEPS: str = r#"
 ["hook","claude","stop",{"cwd":"<root>"}]
 ["put",".ari/packs/twice.yaml","name: twice\ndescription: Two passing stages\nstages:\n  - name: first\n    instruction: Do the first part.\n    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]\n  - name: second\n    instruction: Do the second part.\n    gates: [{ kind: checks, select: all, expect: pass }, { kind: scope }]\n"]
@@ -180,7 +180,7 @@ priv const SECOND_TASK_STEPS: str = r#"
 ["hook","claude","stop",{"cwd":"<root>"}]
 "#
 
-/// `other events` of hooks.test.ts: what ari notes after a tool.
+/// What ari notes after a tool.
 priv const TOOL_STEPS: str = r#"
 ["hook","claude","after-tool",{"cwd":"<root>","tool_name":"Write","tool_input":{"file_path":"<root>/src/app.ts"}}]
 ["sh","echo a >src/app.ts; mkdir docs; ln -s ../src docs/link; git add -A; git commit -qm files"]
@@ -207,7 +207,7 @@ priv const TOOL_STEPS: str = r#"
 ["hook","claude","stop",{"cwd":"<root>"}]
 "#
 
-/// `memory-events.test.ts` and `sleep-on-stop.test.ts`: the snapshot and the sleep pass that an event starts.
+/// The snapshot and the sleep pass that an event starts.
 priv const SLEEP_STEPS: str = r#"
 ["hook","claude","pre-compact",{"cwd":"<root>"}]
 ["begun","Ship it","ship-it",{}]
@@ -255,7 +255,7 @@ priv const SLEEP_STEPS: str = r#"
 ["hook","claude","pre-compact",{"cwd":"<root>"}]
 "#
 
-/// Which commands of git an event runs: none where ari looks after nothing, as in projects-git-free.test.ts.
+/// Which commands of git an event runs: none where ari looks after nothing.
 priv const EVENT_COMMANDS_STEPS: str = r#"
 ["hook","claude","before-edit",{"cwd":"<root>","tool_input":{"file_path":"src/app.ts"}}]
 ["hook","claude","before-edit",{"cwd":"<root>","tool_input":{"file_path":"docs/notes.md"}}]

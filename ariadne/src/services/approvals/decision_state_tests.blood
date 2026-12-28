@@ -62,7 +62,7 @@ priv const STATES_STORY: str = r#"
 ["every","../finish-it"]
 "#
 
-/// The cases of approve-displayed.test.ts in one task that a person signs for.
+/// Decisions on one task that a person signs for, after the task, its files or the shown hashes changed.
 priv const GUARD_STORY: str = r#"
 ["begun","Guard it","guard-it",{"budget":{"attempts":9},"lock":["src/app.txt"],"pack":"spec-driven"}]
 ["put",".ari/designs/guard-it.md","A design.\n"]
@@ -177,7 +177,8 @@ priv const SIGNED_END_STORY: str = r#"
 ["decide",null,"shown"]
 "#
 
-/// What may happen between the question and the touch, and the last case of approve-together.test.ts.
+/// What may happen between the question and the touch: the design, a locked file, the tests, the contract, the base or
+/// the question changes, or somebody else decides first.
 priv const WAITED_STORY: str = r#"
 ["sameState",null]
 ["begun","Wait for it","wait-for-it",{"lock":["src/app.txt"],"pack":"spec-driven"}]

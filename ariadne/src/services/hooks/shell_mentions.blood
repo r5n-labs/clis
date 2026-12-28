@@ -8,8 +8,7 @@ priv const CONTRACT_SUFFIX: str = ".md"
 priv const GIT_WORK_TREE_NAME: str = "GIT_WORK_TREE"
 priv const GIT_DIR_NAME: str = "GIT_DIR"
 
-/// A guarded path that a command names, `Mention` of shell-mentions.ts: a file that `task` locks, or ari's
-/// own state.
+/// A guarded path that a command names: a file that `task` locks, or ari's own state.
 @derive(std.Eq, std.Show)
 priv struct Mention {
     path: str

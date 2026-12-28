@@ -114,7 +114,7 @@ priv fn with_signer_line(text: Option<str>, setup: SigningSetup) -> str {
     "$before$separator${setup.principal} namespaces=\"$DECISION_NAMESPACE\" ${setup.public_key}\n"
 }
 
-/// `configText` of signing.ts: the configuration `text` with signatures required, as far as ari can read the result.
+/// The configuration `text` with signatures required, as far as ari can read the result.
 priv fn signing_config_text(text: Option<str>) -> str fails { clikit.Fault } {
     let .Some(before) = text else { fail exit_fault("$CONFIG_PATH does not exist, so ari cannot require signed decisions", "Run 'ari install' first; it creates .ari/config.json") }
     let settings = json_members(parse_json_object(CONFIG_PATH, before)?)

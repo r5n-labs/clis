@@ -246,7 +246,7 @@ priv fn status_of_record(root: str, id: str) -> Option<TaskStatus> needs { std.s
     }
 }
 
-/// `readPointer` of inbox.ts.
+/// The task that the active pointer names. A pointer that cannot be read is worth a warning and names none.
 priv fn held_pointer(root: str, state: str, mut warnings: Vec<str>) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     match (try read_active(state)) {
         .Ok(pointer) => if pointer is .Some(own) { .Some(own.task.clone()) } else { .None },

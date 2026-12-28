@@ -3,9 +3,8 @@ namespace ariadne
 /// Stands in a pattern for braces that stand for more words than ari lists, and for anything between them.
 priv const ANY_BRACES: u32 = 0xE000
 
-/// A path that may name ari's directory, `AriName` of shell-places.ts: `prefix` stands in front of the
-/// segment that names it, `suffix` is `.ari` and what follows. `loose` says that the segment starts with a
-/// pattern.
+/// A path that may name ari's directory: `prefix` stands in front of the segment that names it, `suffix` is
+/// `.ari` and what follows. `loose` says that the segment starts with a pattern.
 @derive(std.Eq, std.Show)
 priv struct ShellAriName {
     prefix: str

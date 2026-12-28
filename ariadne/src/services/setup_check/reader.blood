@@ -20,7 +20,7 @@ priv struct SetupReader {
 priv enum SetupText { Read { text: Option<str> }, Unreadable }
 
 priv const SETUP_READ_BUDGET: u64 = 16
-/// `SUGGEST_MAX_FILE_BYTES` of read-caps.ts.
+/// The size of the largest file that the setup check reads, the same as `SUGGEST_MAX_FILE_BYTES`.
 priv const SETUP_MAX_BYTES: u64 = 262_144
 
 /// `SetupReader.text`: the text of the file `path`. What cannot be read is noted once in `reader`.

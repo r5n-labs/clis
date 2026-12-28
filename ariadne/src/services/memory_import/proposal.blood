@@ -99,7 +99,6 @@ priv fn proposed_items(v: Option<view std.json.Value>, path: str, mut problems: 
     out
 }
 
-/// `readEntry` of proposal.ts.
 priv fn read_proposed_import(v: Option<view std.json.Value>, path: str, limit: u64, position: u64) -> ProposedImport fails { ValidationError } {
     let raw = read_object(v, path, ["kind", "scope", "text", "local", "from"])?
     let everywhere = js_list([])
@@ -111,9 +110,8 @@ priv fn read_proposed_import(v: Option<view std.json.Value>, path: str, limit: u
     ProposedImport { draft, local, from, position }
 }
 
-/// `proposalProblems` of proposal.ts: why `proposal` cannot be carried out. What would be committed must
-/// hold no private data and nothing of a local entry, neither of one that is there nor of one that the
-/// proposal itself keeps local.
+/// Why `proposal` cannot be carried out. What would be committed must hold no private data and nothing of a
+/// local entry, neither of one that is there nor of one that the proposal itself keeps local.
 priv fn import_problems(proposal: ImportProposal, facts: ImportFacts, tier: LocalTier) -> Vec<str> fails { clikit.Fault } {
     let problems: Vec<str> = []
     let current: Map<str, ScannedMemory> = Map.new()

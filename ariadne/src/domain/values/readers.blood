@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// Why a value that a person or another program wrote is refused, `ValidationError` of validate.ts.
+/// Why a value that a person or another program wrote is refused.
 @derive(std.Eq, std.Show)
 priv struct ValidationError {
     message: str

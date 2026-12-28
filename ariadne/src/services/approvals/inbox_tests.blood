@@ -3,7 +3,7 @@ namespace ariadne
 priv const RECORDED_WAITING: u64 = 24
 priv const SECONDS_OF_A_LOOK: u64 = 13
 
-/// The cases of approve-inbox.test.ts and approve-inbox-proposals.test.ts in one working tree.
+/// A question, a changed contract, proposals for both and files that cannot be read in one working tree.
 priv const INBOX_STORY: str = r#"
 ["inbox"]
 ["holder","fix-it"]

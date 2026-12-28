@@ -106,7 +106,7 @@ priv fn ignore_file_hash(path: str) -> str needs { std.sys.Fs } fails { clikit.F
     if found.kind is .File { sha256_hex(read_bytes(path)?) } else { NOT_A_FILE }
 }
 
-/// `changedPaths` of checkout.ts: the first paths that differ between two trees, and how many more there are.
+/// The first paths that differ between two trees, and how many more there are.
 priv fn changed_tree_paths(root: str, before: str, after: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
     let paths = split_nul(run_git(root, ["diff-tree", "-r", "--name-only", "--no-renames", "-z", before.clone(), after.clone()], GitOptions {})?.stdout)
     let count = paths.len()

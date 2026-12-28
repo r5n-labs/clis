@@ -2,8 +2,7 @@ namespace ariadne
 
 priv const UNWRITABLE_GLOB: str = "holds a line break or control character"
 
-/// `matchesAny` of glob.ts: whether `path` matches one of `globs`. Take `globs_of` and
-/// `any_glob_matches` for many paths.
+/// Whether `path` matches one of `globs`. Take `globs_of` and `any_glob_matches` for many paths.
 priv fn matches_any(path: str, globs: [str]) -> bool {
     globs.any { glob => glob_matches(glob_of(glob), path) }
 }

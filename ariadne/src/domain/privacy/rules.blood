@@ -133,8 +133,7 @@ priv fn patterns_of(sources: [str]) -> Vec<JsPattern> {
     out
 }
 
-/// `lineFindings` of privacy-rules.ts: where `line`, which holds no line break, has private data of
-/// the kind `flag`.
+/// Where `line`, which holds no line break, has private data of the kind `flag`.
 priv fn line_findings(p: PrivacyPatterns, line: str, mode: PrivacyMode, flag: PrivacyFlagName) -> Vec<PrivacyFinding> fails { PatternStopped } {
     match flag {
         .Email => email_findings(p, line, mode)?,
@@ -197,8 +196,7 @@ priv fn ip_addresses(p: PrivacyPatterns, line: str) -> Vec<TextSpan> fails { Pat
     out
 }
 
-/// `ipv6Runs` of privacy-rules.ts: the whole runs of hexadecimal digits and colons in `text` that have
-/// the shape of an IPv6 address.
+/// The whole runs of hexadecimal digits and colons in `text` that have the shape of an IPv6 address.
 priv fn ipv6_spans(text: str) -> Vec<TextSpan> {
     let out: Vec<TextSpan> = []
     let start: u64 = 0

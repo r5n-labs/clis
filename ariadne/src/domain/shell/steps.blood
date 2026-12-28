@@ -21,15 +21,15 @@ priv enum WriteKind {
     Removed,
 }
 
-/// `WriteTarget` of write-policy.ts: an absolute path and what happens there.
+/// An absolute path and what happens there.
 @derive(std.Eq, std.Show)
 priv struct WriteTarget {
     kind: WriteKind
     path: str
 }
 
-/// `ShellStep` of shell-writes.ts: what one command writes. `resolved` says that these are all its
-/// targets, `hidden_output` that ari cannot tell where one of its redirections leads.
+/// What one command writes. `resolved` says that these are all its targets, `hidden_output` that ari
+/// cannot tell where one of its redirections leads.
 @derive(std.Eq, std.Show)
 priv struct ShellStep {
     targets: Vec<WriteTarget> = []

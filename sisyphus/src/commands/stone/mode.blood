@@ -25,8 +25,8 @@ priv fn stone_usage_hint() -> str {
     "Run \"$CLI_BIN stone --help\" for usage."
 }
 
-/// The mode of `a`, refusing what `mode.ts` refuses: missing ids unless a person can pick stones,
-/// and a missing merge message unless one can be asked for.
+/// The mode of `a`. Missing ids are refused unless a person can pick stones, and a missing merge
+/// message unless one can be asked for.
 priv fn resolve_stone_mode(a: StoneArgs, can_pick: bool, can_ask: bool) -> StoneMode fails { clikit.Fault } {
     reject_repeated_ids(a.ids)?
     reject_verbose_with_action(a)?

@@ -107,7 +107,7 @@ test "rollpr: keeps uncommitted work on its branch without silently stashing it"
     }
 }
 
-/// The preview case of `roll-pr.test.ts`: refs, checkout and origin stay as they were.
+/// A preview leaves refs, checkout and origin as they were.
 priv fn preview_case(dir: str, detached: bool, existing: bool, fails: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = pr_fixture(dir)?
     if fails {
@@ -165,7 +165,7 @@ test "rollpr: a preview from a detached checkout keeps it" {
     }
 }
 
-/// The history case of `roll-pr.test.ts` for the changelog `filename` and `at_root`.
+/// A release that is prepared and pushed with the changelog settings `filename` and `at_root`.
 priv fn history_case(dir: str, filename: str, at_root: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
     let root = pr_fixture(dir)?
     put("$root/.sisyphus/config.json", "{\"changelog\":{\"filename\":${quote(filename)},\"root\":$at_root}}\n")?

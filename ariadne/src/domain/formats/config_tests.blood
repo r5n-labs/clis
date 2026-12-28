@@ -47,7 +47,7 @@ priv fn config_line(text: str) -> str fails { std.json.Bad } {
     "$read | ${compact_json(clikit.opt_json(config_problem(v)))} | $policy"
 }
 
-/// The cases of `config.test.ts` and `model-name.test.ts`.
+/// Values that are no configuration, and configurations whose members are valid, wrong or unknown.
 priv const CONFIG_TEXTS: [str; 64] = [
     "[]", "null", "1", "{\"chekTimeoutSeconds\":10}", "{\"$$schema\":1}", "{\"testGlobs\":\"**/*.test.*\"}", "{\"testGlobs\":[\"src/checks/\"]}", "{\"testGlobs\":[]}", "{\"hooks\":{\"digest\":true}}", "{\"snapshots\":{\"retain\":3}}",
     "{\"knowledge\":{\"mergeSimilarity\":0.99}}", "{\"knowledge\":{\"maxEntryBytes\":70000}}", "{\"knowledge\":{\"maxEntryBytes\":60000}}", "{\"knowledge\":{\"mergeSimilarity\":0.95}}", "{\"agents\":{\"claude\":{\"command\":[]}}}",

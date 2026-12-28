@@ -1,10 +1,10 @@
 namespace ariadne
 
-/// The namespace of the signatures of decisions, `DECISION_NAMESPACE` of sign.ts.
+/// The namespace of the signatures of decisions.
 priv const DECISION_NAMESPACE: str = "ari-decision"
 priv const SIGNER_COMMENT: str = "#"
 
-/// A line of an allowed signers file, `SignerLine` of allowed-signers.ts. `options` is as written.
+/// A line of an allowed signers file. `options` is as written.
 @derive(std.Eq, std.Show)
 priv struct SignerLine {
     principals: str

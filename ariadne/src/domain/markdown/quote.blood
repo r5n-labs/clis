@@ -13,7 +13,7 @@ priv const DIGEST_DIGITS: u64 = 64
 priv const MEMORY_MARK: str = "-memory:"
 priv const MAX_LIST_DIGITS: u64 = 9
 
-/// `code` of quote.ts: `text` as a code span of Markdown.
+/// `text` as a code span of Markdown.
 priv fn code_span(text: str) -> str {
     let fence = repeated("`", longest_backtick_run(text) + 1)
     let padding = if text.starts_with("`") || text.ends_with("`") { " " } else { "" }
@@ -44,7 +44,7 @@ priv fn repeated(text: str, times: u64) -> str {
     out
 }
 
-/// `indent` of quote.ts: `text` with `margin` in front of every line but the first.
+/// `text` with `margin` in front of every line but the first.
 priv fn indented(text: str, margin: str) -> str {
     text.replace("\n", "\n$margin")
 }
@@ -110,7 +110,7 @@ priv fn is_local_id(id: str) -> bool {
     id.starts_with(LOCAL_ID_PREFIX)
 }
 
-/// `withoutLocalIds` of quote.ts: `text` with `<local id>` for every id of a local entry, in any case.
+/// `text` with `<local id>` for every id of a local entry, in any case.
 priv fn without_local_ids(text: str) -> str {
     let out = std.text.with_capacity(text.len())
     let from: u64 = 0
@@ -151,7 +151,7 @@ priv fn lower_byte(b: u8) -> u8 {
     if b >= 'A' && b <= 'Z' { b + ('a' - 'A') } else { b }
 }
 
-/// `entryMarks` of quote.ts: what stands behind the entry `id` with `sources`.
+/// What stands behind the entry `id` with `sources`.
 priv fn entry_marks(id: str, sources: [str]) -> str {
     let imported = if sources.any({ source => is_imported_source(source) }) { IMPORTED_MARK } else { "" }
     "$imported${if is_local_id(id) { LOCAL_MARK } else { "" }}"

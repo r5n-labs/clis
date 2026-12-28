@@ -139,7 +139,7 @@ priv fn omission_line(count: u64) -> str {
     "Left out to fit context.briefBytes: ${counted(count, "item")}. 'ari task' and 'ari memory' show everything."
 }
 
-/// `oneLine` of brief.ts: `text` with one space for each run of white space, and none at its ends.
+/// `text` with one space for each run of white space, and none at its ends.
 priv fn brief_line(text: str) -> str {
     js_trimmed(js_collapsed(text))
 }

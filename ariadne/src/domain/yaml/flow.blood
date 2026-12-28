@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// Where a flow collection ends, and what is wrong with its keys, `FlowScan` of yaml-flow.ts.
+/// Where a flow collection ends, and what is wrong with its keys.
 priv struct FlowScan {
     end: u64
     problem: Option<str>
@@ -69,7 +69,7 @@ priv fn unquoted(token: str) -> str fails { ValidationError } {
     if v is .Str(text) { text.clone() } else { token.clone() }
 }
 
-/// `scanFlow` of yaml-flow.ts: the flow collection of `text` that starts at `start`.
+/// Reads the flow collection of `text` that starts at `start`.
 priv fn scan_flow(text: str, start: u64) -> FlowScan fails { ValidationError } {
     let open: Vec<FlowCollection> = []
     let at = start
@@ -130,7 +130,8 @@ priv fn defined_key(mut collection: FlowCollection) -> Option<str> {
     if collection.keys.insert(name.clone()) { .None } else { .Some(duplicate_key(name)) }
 }
 
-/// `tokenAt` of yaml-flow.ts.
+/// The token at `start`. With `after_json`, behind a quoted text or a collection, a colon needs no gap
+/// after it.
 priv fn flow_token(text: str, start: u64, after_json: bool) -> FlowToken {
     let b = text.byte(start)
     match b {

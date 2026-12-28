@@ -71,8 +71,8 @@ priv struct AmendedDetail {
     text: AmendedText
 }
 
-/// The detail that `amend_record` writes, `AMENDED_DETAIL` of record.ts. It ends the text, so only the last
-/// place where it could start counts.
+/// The detail that `amend_record` writes. It ends the text, so only the last place where it could start
+/// counts.
 priv fn read_amended(event: HistoryEvent) -> Option<AmendedDetail> {
     if !(event.type_ is .Amended) { return .None }
     let .Some(detail) = event.detail else { return .None }

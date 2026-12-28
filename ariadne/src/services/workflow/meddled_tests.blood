@@ -1,8 +1,8 @@
 namespace ariadne
 
-/// `an answer whose run block a person replaced before the record lock` of workflow.test.ts, and the other
-/// operations whose task changes after ari looked at it. `.git/meddle` runs before the git command that
-/// `.git/meddle.when` names.
+/// An answer whose run block a person replaced before ari locked the record, and the other operations whose
+/// task changes after ari looked at it. `.git/meddle` runs before the git command that `.git/meddle.when`
+/// names.
 priv const MEDDLED_STORY: str = r#"
 ["put",".ari/config.json","{\"knowledge\":{\"maxEntryBytes\":40}}"]
 ["sh","git add -A; git commit -qm limit"]

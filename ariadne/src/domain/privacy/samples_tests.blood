@@ -8,7 +8,7 @@ priv fn sample(pieces: str) -> str {
     pieces.replace(PIECE_MARK, "")
 }
 
-/// `REVIEW_SAMPLES` of privacy-scan.test.ts: a text and the kind that both modes find.
+/// Texts with a secret or private data, and the kind that both modes find.
 priv const REVIEW_SAMPLES: [(str, str); 16] = [
     ("AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI·K7MDENG·bPxRfiCYEXAMPLEKEY", "token"),
     ("{\"password\": \"Sup3r·SecretValue!\"}", "token"),

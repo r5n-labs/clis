@@ -33,7 +33,6 @@ priv struct KnowledgeEntry {
     text: str
 }
 
-/// `parseEntry` of knowledge.ts.
 priv fn parse_entry(id: str, text: str) -> KnowledgeEntry fails { clikit.Fault } {
     parse_entry_with(id, text, "Restore .ari/knowledge/$id.md from git")?
 }

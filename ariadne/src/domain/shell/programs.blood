@@ -21,7 +21,7 @@ priv const GIT_WORK_TREE_VALUE: str = "--work-tree="
 priv const GIT_DIR_OPTION: str = "--git-dir"
 priv const GIT_DIR_VALUE: str = "--git-dir="
 
-/// What a call of git asks for, `GitCall` of shell-words.ts. `directories` are the values of `-C`.
+/// What a call of git asks for. `directories` are the values of `-C`.
 @derive(std.Eq, std.Show)
 priv struct ShellGitCall {
     subcommand: str
@@ -31,7 +31,7 @@ priv struct ShellGitCall {
     git_directory: bool
 }
 
-/// The program that runs code and the words behind it, `Runner` of shell-writes.ts.
+/// The program that runs code and the words behind it.
 @derive(std.Eq, std.Show)
 priv struct ShellRunner {
     name: str
@@ -69,7 +69,6 @@ priv fn shell_base_name(word: str) -> str {
     word[start..].clone()
 }
 
-/// Whether `name` is a shell: `SHELL` of shell-words.ts.
 priv fn is_shell_name(name: str) -> bool {
     shell_among(SHELL_NAMES, name)
 }
@@ -81,7 +80,7 @@ priv fn is_shell_code_option(word: str) -> bool {
     true
 }
 
-/// Whether `name` runs code of a language: `INTERPRETER` of shell-words.ts.
+/// Whether `name` runs code of a language, with a version behind the name or without one.
 priv fn is_interpreter_name(name: str) -> bool {
     let end = name.len()
     while end > 0 && (is_digit(name.byte(end - 1)) || name.byte(end - 1) == '.') { end -= 1 }

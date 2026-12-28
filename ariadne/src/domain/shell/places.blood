@@ -3,16 +3,16 @@ namespace ariadne
 /// The variable that holds the directory in which a shell runs.
 priv const WORKING_DIRECTORY_NAME: str = "PWD"
 
-/// Where a command may run, `Place` of shell-places.ts: the directories that are known, as absolute
-/// paths, and whether it could be another one.
+/// Where a command may run: the directories that are known, as absolute paths, and whether it could be
+/// another one.
 @derive(std.Eq, std.Show)
 priv struct ShellPlace {
     directories: Vec<str>
     unknown: bool
 }
 
-/// A command and what is known where it runs, `Placed` of shell-places.ts. `closer` is the place of
-/// the command that ends the group in which this one stands, such as `done`.
+/// A command and what is known where it runs. `closer` is the place of the command that ends the group in
+/// which this one stands, such as `done`.
 ///
 /// `names` are the values of the variables that the command mentions. When it starts git or a program
 /// that runs code, there are also the variables of `exported` with their values, and for `eval` all that

@@ -11,8 +11,8 @@ priv const TASK_TEST: str = "test"
 priv const XARGS_FILE_OPTIONS: [str; 2] = ["-a", "--arg-file"]
 priv const XARGS_FILE_VALUE: str = "--arg-file="
 
-/// A part of a text that a program could read as one word, `Token` of shell-flow.ts. `glued` says that
-/// it follows a substitution without a gap.
+/// A part of a text that a program could read as one word. `glued` says that it follows a substitution
+/// without a gap.
 @derive(std.Eq, std.Show)
 priv struct ShellPart {
     value: str
@@ -27,8 +27,7 @@ priv struct ShellFile {
     at: u64
 }
 
-/// Where what a command prints goes, `Flow` of shell-flow.ts: into the command at `onward`, and into
-/// `outputs`.
+/// Where what a command prints goes: into the command at `onward`, and into `outputs`.
 @derive(std.Eq, std.Show)
 priv struct ShellFlow {
     onward: Option<u64>

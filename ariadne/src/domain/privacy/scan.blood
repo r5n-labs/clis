@@ -10,9 +10,9 @@ priv struct PrivacyFlag {
 priv const PRIVACY_STOPPED: str = "PrivacySearchStopped"
 priv const MAX_REDACTION_PASSES: u64 = 4
 
-/// `scanPrivacy` of privacy.ts: the kinds of secrets and private data in each line of `text`. `Commit`
-/// reads a line as `folded_line` gives it, `Import` as it stands. Fails when a search gives up, which
-/// takes a line of more than 65,536 bytes; that never means that the line holds nothing.
+/// The kinds of secrets and private data in each line of `text`. `Commit` reads a line as
+/// `folded_line` gives it, `Import` as it stands. Fails when a search gives up, which takes a line of
+/// more than 65,536 bytes; that never means that the line holds nothing.
 priv fn scan_privacy(p: PrivacyPatterns, text: str, mode: PrivacyMode) -> Vec<PrivacyFlag> fails { clikit.Fault } {
     let out: Vec<PrivacyFlag> = []
     let number: u64 = 0
@@ -64,9 +64,9 @@ priv fn folded_line(text: str) -> str {
     out
 }
 
-/// `redactPrivate` of privacy.ts: `text` with a mark such as `<redacted token>` for all secrets and
-/// private data and with `~` for home directories. A line without any keeps every byte. Fails when a
-/// search gives up, as `scan_privacy` does.
+/// `text` with a mark such as `<redacted token>` for all secrets and private data and with `~` for
+/// home directories. A line without any keeps every byte. Fails when a search gives up, as
+/// `scan_privacy` does.
 priv fn redact_private(p: PrivacyPatterns, text: str) -> str fails { clikit.Fault } {
     let out: Vec<str> = []
     for line in without_key_blocks(text).split("\n") { out.push(line_without_private_data(p, line)?) }
@@ -103,8 +103,8 @@ priv fn redacted_line(p: PrivacyPatterns, raw: str) -> str fails { clikit.Fault 
     out
 }
 
-/// `merged` of privacy.ts: `found` in the order of the line, with one finding for those that overlap.
-/// It has the kind of the first, and is a home directory only when all are.
+/// `found` in the order of the line, with one finding for those that overlap. It has the kind of the
+/// first, and is a home directory only when all are.
 priv fn merged_findings(move found: Vec<PrivacyFinding>) -> Vec<PrivacyFinding> {
     found.sort_by { a, b => if a.start == b.start { b.end.cmp(a.end) } else { a.start.cmp(b.start) } }
     let out: Vec<PrivacyFinding> = []
