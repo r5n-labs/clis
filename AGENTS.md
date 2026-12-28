@@ -17,8 +17,9 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 
 | Task | Command |
 |------|---------|
-| Install the repository's own tools, once per checkout | `npm ci` |
+| Install the pinned Blood toolchain in `~/.blood`, once per machine and after a move of the pin | `sh tools/github/blood/install.sh` |
 | Fetch the locked Blood packages, once per checkout | `~/.blood/bin/blood pkg fetch` |
+| Install the repository's own tools and the git hooks, once per checkout | `npm ci` |
 | Type check every member | `~/.blood/bin/blood check` |
 | Lint every member (must report no findings) | `~/.blood/bin/blood lint` |
 | Test a CLI or `clikit` | `sh <member>/scripts/test.sh`, such as `sh atlas/scripts/test.sh`; `-k export:` for one area |
@@ -68,7 +69,7 @@ packages/    schema.json files at addresses that configs of former versions name
 
 ## Commands and Errors
 
-- `--help/-h`, `--interactive/-i`, `--version/-v` and `--json/-j` are global. Parsing is strict; no aliases of commands, no argv forwarding.
+- `--help/-h`, `--interactive/-i`, `--version/-v` and `--json/-j` are global. Atlas has no menu, so no `-i`, and prints its version with `-V`. Parsing is strict; no aliases of commands.
 - In JSON mode stdout carries exactly one document, so logs, prompts and subprocess output go to stderr. Failures write `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }`.
 - Exit codes: 0 success or a cancelled prompt, 1 an expected failure, 2 a usage error. Commands return an `Outcome` or fail with a `Fault` that carries a specific `_tag`; only `exec` turns them into output and an exit code.
 - Removed or merged commands are listed as retired paths, which fail with exit 2, `_tag` `RetiredCommand` and the replacement.

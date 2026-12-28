@@ -2,18 +2,20 @@
 
 [Hydra](../README.md) / Upgrading from Hydra 2
 
+Later 3.x releases need no step of their own. For a fleet of Hydra 0.12 or earlier, read [upgrading from 0.12 or earlier](reference.md#upgrading-from-012-or-earlier) too.
+
 ## From 2.1 to 3.0
 
-Hydra 3.0 is a native program instead of a script that Bun runs. Commands, options, `_tag`s, JSON documents and the files of a home are the same, and [changes from the TypeScript Hydra](changes-from-ts.md) lists every exception.
+Hydra 3.0 is a native program instead of a script that Bun runs. Commands, options, `_tag`s, JSON documents and the files of a home are the same, and Hydra 2 and 3 can use one home at the same time. [Changes from the TypeScript Hydra](changes-from-ts.md) lists every exception; the plain text output is one, so scripts that read text should use `--json`.
 
-1. Update the package: `bun add -g @r5n/hydra@latest` or `npm install -g @r5n/hydra@latest`. The supervisor that runs goes on, and so do the runners.
-2. Run `hydra service install` when a service is installed; `hydra service` shows it. The definition that Hydra 2 wrote starts Bun with the package's `dist/cli.js`. That file still exists and starts the new Hydra, so nothing stops in the meantime, but the service needs Bun until you renew it. A renewal ends the old supervisor and starts the new one, and the runners keep running.
+1. Update the package with the package manager that installed it, such as `npm install -g @r5n/hydra@latest`. The supervisor that runs goes on, and so do the runners.
+2. Run `hydra service install` when a service is installed; `hydra service` shows it. The definition that Hydra 2 wrote starts Bun with the package's `dist/cli.js`. That file still exists and starts the new Hydra, so nothing stops in the meantime, but the service needs Bun until you renew it. A renewal ends the old supervisor and starts the new one, and the runners keep running. Without a terminal the command needs `--yes`.
 3. For a LaunchDaemon that you installed as root, install what `hydra service install --dry-run --daemon` prints in its place and load it again.
 4. With a GitHub App, make sure that `openssl` is on `PATH`; `hydra doctor` checks it.
 
 Until the definition is renewed, a service that is killed with `SIGKILL` leaves the supervisor running, because only Bun gets that signal. The supervisor keeps the runners alive, and those that the service manager starts beside it end with `SupervisorRunning` until it ends; `hydra service` shows its pid.
 
-There is no 3.0 for Windows, which never worked, for Intel Macs and for musl-based Linux such as Alpine. Stay on `@r5n/hydra@2` there.
+There is no 3.0 for Windows, which never worked, for Intel Macs and for musl-based Linux such as Alpine. Stay on `@r5n/hydra@2` there; it needs Bun and gets no further releases.
 
 To go back to 2.1, run `hydra service uninstall`, install `@r5n/hydra@2` and run `hydra service install` with it: Hydra 2 has no program at the path that the new definition starts.
 

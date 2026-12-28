@@ -22,7 +22,7 @@ argus run --dry-run
 argus run --limit 5
 ```
 
-Argus extracts named functions, generators, methods, constructors, accessors, arrow-function variables and fields, and classes. The grammars accept TypeScript 5 variance annotations and `const` type parameters (`<in T>`, `<out T>`, `<in out T>`, `<const T>`) and auto-accessor fields, including `static`, `override` and `abstract accessor`. It preserves complete implementation bodies, JSDoc and comments. Overload signatures, interfaces and declarations supply contract evidence; declarations without implementations are not method checks. TSX bodies retain their JSX. JavaScript files and React/Next.js runtime conventions are outside this release.
+Argus extracts named functions, generators, methods, constructors, accessors, arrow-function variables and fields, and classes. The grammars accept TypeScript 5 variance annotations and `const` type parameters (`<in T>`, `<out T>`, `<in out T>`, `<const T>`) and auto-accessor fields, including `static`, `override` and `abstract accessor`. It preserves complete implementation bodies, JSDoc and comments. Overload signatures, interfaces and declarations supply contract evidence; declarations without implementations are not method checks. TSX bodies retain their JSX. JavaScript files and the runtime conventions of React and Next.js are not supported.
 
 Static context follows lexical bindings, selected local helpers, declared parameter and return types, constructors, inherited contracts, relative imports and re-exports. Relative `.js`, `.mjs` and `.cjs` references can resolve to their TypeScript counterparts; directory imports can resolve included `index` files. TypeScript `import = require()` and identifier `export =` declarations are supported. Package exports, `tsconfig` path aliases, arbitrary CommonJS `require()` calls, dynamic dispatch and full generic/union inference are not resolved. Argus does not run the compiler, resolve installed packages or execute project configuration. Unresolved expressions and omitted bodies are labelled in the review context; reference depth and byte limits still apply. A single-line unresolved expression of at most 120 characters is quoted verbatim. A longer or multi-line expression is written on one line with the arguments of every call in it elided, such as `app.get(…).listen(…)`, and keeps only its start and end if that line still exceeds 120 characters. A shortened diagnostic therefore never repeats argument objects or callbacks.
 
@@ -32,7 +32,7 @@ Member reassignment tracking is conservative: an assignment such as `obj.value =
 
 ### Blood
 
-New configurations include Blood automatically, and so does a configuration without an `include`; add `"**/*.blood"` to `exclude` to leave it out. Existing explicit `include` arrays stay unchanged. For a Blood-only project:
+New configurations include Blood automatically, and so does a configuration without an `include`; add `"**/*.blood"` to `exclude` to leave it out. In a project with Blood code `argus init` also adds eleven [questions about it](configuration.md#blood-questions), so Argus asks about Blood without further setup. Existing explicit `include` arrays stay unchanged. For a Blood-only project:
 
 ```sh
 argus init
@@ -49,7 +49,7 @@ argus run --dry-run
 
 Constants, `bundle`s and other names for a type are evidence, not targets. The `//` and `///` comments that touch a declaration from above belong to it, and its attributes are part of its source.
 
-Blood has no imports, so Argus looks a name up as Blood does: among the locals, then in the namespace of the file, which any file may add to, then as a dotted name. A name that two packages declare is taken from the package of the file, whose `package.blood` marks it; if only others declare it several times, it stays unresolved. The type before `.name()` is known for parameters, fields, literals, annotated names and the results of functions, where that type is a plain name; behind an `Option`, a list, a closure or a pattern it is not.
+Blood has no imports, so Argus looks a name up as Blood does: among the locals, then in the namespace of the file, which any file may add to, then as a dotted name. A name that two packages declare is taken from the package of the file, whose `package.blood` marks it; if only others declare it several times, it stays unresolved. The type before `.name()` is known for parameters, fields, literals, annotated names and the results of functions, where that type is a plain name; behind an `Option`, a list, a closure or a pattern it is not. What a context lacks for this reason is no finding about the code.
 
 - A function is shown with the types and capabilities that its heading names, and what it uses. One that it calls beyond the reach of the context mode, or that does not fit, is shown by its heading alone: `needs` and `fails` say what it requires and how it fails.
 - The call of a service shows the contract of that service. Which layer answers is decided where one is provided, so Argus does not choose one.

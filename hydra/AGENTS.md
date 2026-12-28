@@ -1,8 +1,8 @@
-# Hydra (Blood) - Agent Guidelines
+# Hydra - Agent Guidelines
 
-Hydra, the fleet manager for self-hosted GitHub Actions runners, written in Blood: one package, namespace `hydra`, built to one native executable, laid out as [docs/blood-layout.md](../docs/blood-layout.md) says. The root [AGENTS.md](../AGENTS.md) still applies; this guide covers what is particular to Hydra. User-facing behaviour belongs in [README.md](README.md) and [docs/](docs).
+Hydra, the fleet manager for self-hosted GitHub Actions runners, is one Blood package, namespace `hydra`, built to one native executable, laid out as [docs/blood-layout.md](../docs/blood-layout.md) says. The root [AGENTS.md](../AGENTS.md) still applies; this guide covers what is particular to Hydra. User-facing behaviour belongs in [docs/reference.md](docs/reference.md), and in [README.md](README.md) what a new user needs.
 
-It replaced a TypeScript package of the same name (up to 2.1.4), whose sources are in the history of `packages/hydra`. Homes, scripts and services of that version are still in use, so keep the features, `_tag`s, messages, JSON documents and files on disk; [docs/changes-from-ts.md](docs/changes-from-ts.md) lists every deliberate difference with its reason.
+Hydra 2 (up to 2.1.4) was written in TypeScript. Its homes, scripts and services are still in use, so keep the features, `_tag`s, messages, JSON documents and files on disk; [docs/changes-from-ts.md](docs/changes-from-ts.md) lists every deliberate difference with its reason. Add a row there when you make another one.
 
 ## Toolchain
 
@@ -27,27 +27,27 @@ It replaced a TypeScript package of the same name (up to 2.1.4), whose sources a
 | `src/commands/` | one file per command, and what several share: `consent`, `runner_failures`, `provision`, `readiness`, `registrations`, `comparison`, `doctor_report` |
 | `src/domain/` | pure logic: the home and its paths, the strict `config.json` rules (`fields`, `config`, `alerts_config`), job hook settings, profile and runner rules, the processes of a runner (`runner_processes`), the text and the limits of alerts, the job hook scripts and their lines in `.env`, JSON helpers |
 | `src/services/` | file-system work: loading and saving `config.json`, the records update, other homes, lock files, and `dns` (what `doctor` asks this machine about hosts) |
-| `src/services/github/` | the GitHub API: `client` (requests, retries, pages), `transport` (the `gh` and `curl` processes), `credentials` and `app_key` (tokens), `runners` |
+| `src/services/github/` | the GitHub API: `client` (requests, retries, pages), `transport` (the `gh` and `curl` processes), `http_answer`, `etag_cache`, `credentials` and `app_key` (tokens), `redaction`, `runners` |
 | `src/services/runners/` | the runners of a profile: `download`, `registration` (create, record, remove), `runner_tree` (files, update), `start_stop`, `batch` (several at once), `job_hooks`, `listing`, `log_files`, `cleanup` |
 | `src/services/reconcile/` | `fleet` compares the runners here with GitHub's, `stale` deletes registrations whose runner is gone |
 | `src/services/supervisor/` | `supervise` (the loop, its signals, one pass), `tick` (runners that are down), `github_checks` (offline runners, stale registrations) |
 | `src/services/alerts/` | `queue` (what waits, goes out or is held back), `store` (`queue.json`), `sinks`, `discord`, `command_sink`, `secret_file` |
-| `src/services/host_service/` | the launchd or systemd service: `plan`, `install` (install, adopt, remove), `control` (`launchctl`, `systemctl`) |
+| `src/services/host_service/` | the launchd or systemd service: `plan`, `program` (the path that a definition names), `install` (install, adopt, remove), `installed` (reads the definitions back), `control` (`launchctl`, `systemctl`) |
 | `src/platform/` | the processes Hydra starts (the `Child` service gives them their environment), the host's processes (`ps`, and the `Groups` service that signals and reaps), files other programs read |
 | `src/testing/` | shared test helpers in `*_tests.blood` |
-| `fixtures/typescript/` | what the TypeScript Hydra gave, one file per test; see [Tests](#tests) |
+| `fixtures/typescript/` | what Hydra 2 gave, one file per test; see [Tests](#tests) |
 
 Every file uses `namespace hydra`; helpers shared by files are `priv fn`, which siblings see. Keep files under about 600 lines (1000 at most). Commands fail with a `clikit.Fault` carrying a specific `_tag`.
 
 ## Locks and records
 
-A home may be used by the TypeScript Hydra and by this one at the same time, so every file in it keeps the TypeScript name, format and protocol.
+A home may be used by Hydra 2 and by this one at the same time, so every file in it keeps the name, format and protocol of Hydra 2.
 
 - `config.json` changes one top-level key at a time through `set_config_key`, which holds `<file>.lock` beside the end of its symbolic links; the file's key order, unknown keys and mode survive.
 - Runner records change only through `update_records` (`record_runner`, `set_desired_state`, `drop_runner_records`), which holds `runner-records.lock` in the home and reads `config.json` again meanwhile.
-- `services/lock_file.blood` follows cli-core's `file-lock.ts` step by step: exclusive creation, staleness by age, a guard named after the exact file that was judged, a second look under the guard. Change neither the key nor the order of those steps, or the two versions break each other's locks.
+- `services/lock_file.blood` follows the lock protocol of Hydra 2 step by step: exclusive creation, staleness by age, a guard named after the exact file that was judged, a second look under the guard. Change neither the key nor the order of those steps, or the two versions break each other's locks.
 - A Blood lock file also carries a `flock` and the mark that says so. Take the `flock` before the mark is written, and remove the file before the `flock` is dropped: whoever finds a mark without a `flock` breaks the lock at once.
-- `services/lock_file.blood` holds every lock of Hydra and the only names of lock files; other files take and release locks through it. A runner's `.hydra.lock` (`acquire_runner_lock`) and the lock directory of a download (`acquire_download_lock`) have the TypeScript protocol alone, without a `flock`: the first names its holder by pid and is broken once that process is gone or is younger than the file.
+- `services/lock_file.blood` holds every lock of Hydra and the only names of lock files; other files take and release locks through it. A runner's `.hydra.lock` (`acquire_runner_lock`) and the lock directory of a download (`acquire_download_lock`) have the protocol of Hydra 2 alone, without a `flock`: the first names its holder by pid and is broken once that process is gone or is younger than the file.
 - A lock still held after the wait fails `ConfigLocked`; a lock file that cannot be created or read fails `ConfigError`, never `ConfigLocked`.
 
 ## GitHub
@@ -72,7 +72,7 @@ A home may be used by the TypeScript Hydra and by this one at the same time, so 
 
 ## Supervisor and service
 
-- `<home>/supervisor/.pid` is the lock of the supervisor and holds its pid alone, as TypeScript writes it: `acquire_supervisor_lock` creates it by a hard link, refuses beside a live holder and replaces one whose process is gone or started after the file was written. Neither version may add anything to that file.
+- `<home>/supervisor/.pid` is the lock of the supervisor and holds its pid alone, as Hydra 2 writes it: `acquire_supervisor_lock` creates it by a hard link, refuses beside a live holder and replaces one whose process is gone or started after the file was written. Neither version may add anything to that file.
 - A pass never fails the loop: what goes wrong is a line of the log, and the next pass tries again. The supervisor reads `config.json` afresh in every pass, and once more under the runner's lock before it starts a runner, so that a stop recorded meanwhile wins.
 - Runners are sessions of their own and outlive the supervisor. Keep it so: `AbandonProcessGroup` and `KillMode=process` in the definitions say the same to launchd and systemd.
 - `restart_policy` and `runner_comparison` are pure, and `supervise_pass` is one pass, so a test drives a supervisor pass by pass under the virtual clock.
@@ -83,7 +83,7 @@ A home may be used by the TypeScript Hydra and by this one at the same time, so 
 
 ## Alerts
 
-- `<home>/alerts/queue.json` holds all state of the alerts and is the TypeScript file, version 2. `state_in` is as strict as the TypeScript schema: a file it does not understand fails, and nothing overwrites it. The queue is opened at the start of a pass and saved after every alert raised and every message sent.
+- `<home>/alerts/queue.json` holds all state of the alerts in the format of Hydra 2, version 2. `state_in` is as strict as Hydra 2 is: a file it does not understand fails, and nothing overwrites it. The queue is opened at the start of a pass and saved after every alert raised and every message sent.
 - A webhook URL is a secret as a whole, and so is a bot token. Both are read by `read_secret_file` for each message, reach `curl` as lines on its standard input, and are part of no argument, environment, failure, log or state. `post_message` never passes on what `curl` said, because it can repeat them: `curl_failure` words its exit code. Keep the test that plays a `curl` and a Discord repeating the secret.
 - Discord is reached with `--proto =http,https` and without `--location`, and `HYDRA_DISCORD_API_URL` allows plain http on the loopback interface only.
 - The command sink gets `HOME` and a fixed `PATH`, nothing else of the environment, and no shell. It ends after 30 seconds, and what it leaves behind holds Hydra up for one second at most.
@@ -92,7 +92,7 @@ A home may be used by the TypeScript Hydra and by this one at the same time, so 
 ## Command line
 
 - `cli/commands.blood` is one table. The parser, the help pages, `--help --json`, the suggestions for a wrong word and the menu all read it, so a command or option exists once it stands there. To add one, add its `CommandSpec`, write `run_<name>(call: Call) -> Finished` in `src/commands/`, and add its arm to `dispatch` in `cli/exec.blood`. Retired paths are in the same file.
-- Hydra has a parser of its own (`cli/words.blood`) instead of the `std.cli` that [docs/blood-layout.md](../docs/blood-layout.md) asks for: `std.cli` refuses `--wait=false` and `--no-wait`, which the TypeScript Hydra takes.
+- Hydra has a parser of its own (`cli/words.blood`) instead of the `std.cli` that [docs/blood-layout.md](../docs/blood-layout.md) asks for: `std.cli` refuses `--wait=false` and `--no-wait`, which Hydra has always taken.
 - `exec` picks the home before it runs a command: `--home`, then `HYDRA_HOME`, then `~/.hydra`. A command that changes something refuses to run beside another home in the working directory unless one was chosen; `only_reads` in `cli/request.blood` lists the commands that warn instead.
 - A command returns `finished(doc)` with its JSON document, `finished_with(doc, text)` when text mode prints a report instead, and `ending_with` when it fails and still has a document. Progress goes through `say`, and what only text mode tells through `say_text`; both keep stdout free in JSON mode. Never write to stdout yourself.
 - A command that ends with an exit code but no failure (`doctor`) sets it in the outcome. A wrong command line is a `clikit.usage_error`, exit code 2.
@@ -101,20 +101,20 @@ A home may be used by the TypeScript Hydra and by this one at the same time, so 
 
 ## Tests
 
-- Name every test with its area prefix: `home:`, `config:`, `lock:`, `github:`, `runner:`, `supervise:`, `reconcile:`, `service:`, `alert:`, `cli:` (parser, help, homes) and `command:` (what a command does).
+- Name every test with its area prefix: `home:`, `config:`, `lock:`, `fault:`, `github:`, `runner:`, `supervise:`, `reconcile:`, `service:`, `alert:`, `cli:` (parser, help, homes) and `command:` (what a command does).
 - `stand_in_programs` in `testing/programs_tests.blood` gives a test a `PATH` that holds only stand-ins for `gh` and `curl` and the real `openssl`; `answer_with` leaves what they print, `call_args` and `call_env` return what they were given. Pass that environment with `provide { Child.Fixed(vars) }`, so that no test can reach the real `gh`.
 - `testing/fleet_tests.blood` has a runner that a script plays (`plant_runner`), processes with a chosen name (`spawn_named`) and `end_group`, which ends a process group only when its leader names the test's directory. The scripts also end by themselves once that directory is gone. End what a test started before its asserts: a failing assert skips what follows.
 - `testing/site_tests.blood` builds a whole home with a packed release and stand-ins for `gh`, `curl` and `config.sh`, runs commands in it (`run_site`) and prints every request, call, record and file, in the format of the recordings.
 - `testing/passes_tests.blood` plays a supervisor over such a home (`run_passes`): steps change the home, the processes or what GitHub answers, and `pass <ms>` makes a pass at that time.
 - `testing/alerts_tests.blood` plays a queue through a course of steps (`run_alert_course`) with a stand-in `curl` that prints what the real one printed for the same answers. The secrets in it are made up, and `hidden` takes them out of whatever is compared with a recording; no recording may hold one.
-- `testing/shell_tests.blood` runs the built program through a course of command lines and steps (`assert_course`) and compares every exit code, stream, request, call and record with what TypeScript did in the same site. What differs is left whole in `.build/differing`. Runners that are handled at the same time are compared with `unordered`, and a course with a `platform` compares Blood on that platform only.
+- `testing/shell_tests.blood` runs the built program through a course of command lines and steps (`assert_course`) and compares every exit code, stream, request, call and record with what Hydra 2 did in the same site. What differs is left whole in `.build/differing`. Runners that are handled at the same time are compared with `unordered`, and a course with a `platform` compares Blood on that platform only.
 - A new way out of the process needs a stand-in in `build_shell_site`: `doctor` alone starts `dscacheutil`, `getent` and `scutil`.
 - `commands/questions_tests.blood` answers questions on a terminal that `clikit.run_on_terminal` opens; what they expect is written by hand.
 - Never run the built program by hand without a temporary `HOME`: even `--help` looks at the home.
 - Threads (`std.tasks.par_map`) cannot use `std.sys.Env`, `Child` or `clikit.Sys` of the test: provide `std.sys.Env.Fixed`, `Child.Fixed` and `clikit.Sys.Fixed` inside.
 - What the stand-in `gh` prints for a scenario is what the real one printed against a server on the loopback interface.
 - Pure rules are tested directly. File-system tests run under `provide { std.sys.Host }` in a `std.r#test.TempDir`; never read the real home, config or network. Lock timeouts run under `std.sys.Clock.Test`, whose `sleep` advances the clock at once, so a 10-second wait costs nothing; `hold` in `testing/harness_tests.blood` takes a lock as another command would. The virtual clock starts in 1970, so a file must be aged with `age` under that clock to look old. A test that needs a real other process holding a lock starts one with `spawn_perl` and waits for the file it writes with `appears`; `perl` must be on PATH. `appears` says that a file is there, not that it is complete: before a test reads such a file, wait for its last line, or let the writer rename it into place.
-- Behaviour that TypeScript defined is compared with a recording: `answer` in `testing/recording_tests.blood` returns what the TypeScript Hydra printed for a query. Nothing can record them again, and nobody edits one by hand: when Hydra is meant to differ, take that part out of the comparison and assert the new behaviour in the test.
+- Behaviour that Hydra 2 defined is compared with a recording: `answer` in `testing/recording_tests.blood` returns what Hydra 2 printed for a query. Nothing can record them again, and nobody edits one by hand: when Hydra is meant to differ, take that part out of the comparison and assert the new behaviour in the test.
 - Pin every bug fix with a test that fails without it.
 
 ## Packaging
@@ -130,6 +130,6 @@ A home may be used by the TypeScript Hydra and by this one at the same time, so 
 
 ## Blood notes
 
-- Slices of a `str` are views: `.clone()` one that is kept. `str.trim()` trims ASCII only; use `js_trim` where TypeScript used `trim()`.
+- Slices of a `str` are views: `.clone()` one that is kept. `str.trim()` trims ASCII only; use `js_trim`, which also takes Unicode spaces, for what people and other programs write.
 - Closures cannot be stored in locals, and `catch` arms destructure the error (`std.sys.IoError { kind, path }`) rather than binding it.
-- A JSON `null` is a present value: an optional setting holding `null` fails as TypeScript's checks do, while a missing key is absent.
+- A JSON `null` is a present value: an optional setting holding `null` fails, as it did in Hydra 2, while a missing key is absent.

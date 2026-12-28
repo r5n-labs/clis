@@ -4,7 +4,24 @@
 
 ## Built-in checks
 
-`init --preset naming` is the default. `--preset all` additionally enables comment contradictions and missing contract explanations, architecture ownership, test meaningfulness and promised behaviour, translation quality and change regression checks. With either preset, `init` also adds the [questions about Blood](#blood-questions) when a review of the project covers a `.blood` file. When change questions are configured, pass `--base HEAD` (or another Git revision) to `run`, `run --dry-run` and `report create`. Changes include staged, unstaged, deleted and untracked selected files relative to that revision.
+A preset is a question, or a set of questions, that comes with Argus:
+
+| Preset | Group | Asks whether |
+| --- | --- | --- |
+| `naming` | `methods` | the name of a method fits what it does |
+| `comment-contradictions` | `methods` | a comment claims something that the code contradicts |
+| `contract-explanations` | `methods` | a precondition or an exception that is not obvious lacks an explanation |
+| `architecture` | `classes` | a class holds behaviour that another component is responsible for |
+| `test-meaningfulness` | `tests` | a plausible regression would fail the test |
+| `test-promises` | `tests` | a test verifies what its name and documentation promise |
+| `translations` | `translations` | a translation keeps the meaning, the placeholders and the terms of its source |
+| `changes` | `changes` | a change since `--base` brings a regression |
+| `blood` | `methods`, `classes`, `tests` | the [eleven questions about Blood code](#blood-questions), each of which is a preset of its own as well |
+| `all` | all of these | the first eight, and the questions about Blood when the project has Blood code |
+
+`argus init` starts with `naming`; `argus init --preset all` takes all. With either, `init` also adds the [questions about Blood](#blood-questions) when a review of the project covers a `.blood` file. The first eight ask about every language and format that has targets in their group, Blood included.
+
+When change questions are configured, pass `--base HEAD` (or another Git revision) to `run`, `run --dry-run` and `report create`. Changes include staged, unstaged, deleted and untracked selected files relative to that revision.
 
 Tooltip accuracy is deliberately absent: finding an effect from arbitrary descriptive text is not reliably deterministic. No manual text-to-code mapping is required by any built-in check.
 
@@ -28,7 +45,7 @@ argus config set include '["**/*.gd", "**/*.po"]'
 argus config set exclude '["addons/**", ".godot/**", ".argus/**"]'
 ```
 
-Presets are `naming`, `architecture`, `translations`, `changes`, `comment-contradictions`, `contract-explanations`, `test-meaningfulness` and `test-promises`. `all` enables these eight checks, and in a project with Blood code the [questions about Blood](#blood-questions) that are missing. `blood` adds those questions alone. The broad `comments` and `tests` presets were removed; questions that they added to an existing config stay there and keep their review queues. `argus config preset` without names opens a picker in a terminal and is a usage error without one. Identical presets are skipped. Unmodified earlier naming, comment, architecture and translation rubrics are upgraded when loading a config, without rewriting the file; `argus config --json` displays the effective questions. Shared architecture and translation rubrics are framework-, format- and locale-independent; registered integrations supply specialised evidence. Custom instructions, criteria and context choices are preserved. Upgraded rubrics invalidate their old answers. Comment reviews now also cover uncommented methods; straightforward code does not require redundant comments. A preset that conflicts with a customised question stops the entire addition without changing the file. Adding `changes` or `all` requires `--base <revision>` on subsequent review commands.
+`argus config preset <names...>` adds the [presets](#built-in-checks) that it names. `argus config preset` without names opens a picker in a terminal and is a usage error without one. Identical presets are skipped. Unmodified earlier naming, comment, architecture and translation rubrics are upgraded when loading a config, without rewriting the file; `argus config --json` displays the effective questions. Shared architecture and translation rubrics are framework-, format- and locale-independent; registered integrations supply specialised evidence. Custom instructions, criteria and context choices are preserved. Upgraded rubrics invalidate their old answers. The questions about comments cover methods without a comment as well; straightforward code does not need one. A preset that conflicts with a customised question stops the entire addition without changing the file; only `all` passes over a question about Blood that you changed. Adding `changes` or `all` requires `--base <revision>` on subsequent review commands.
 
 `argus config question <group>` adds a question and `argus config question <group> <id>` edits one. In a terminal, without `--file`, they open guided prompts for instructions, answer choices, code context, extra context files, target filters, the comments-only filter, flagged answers and confidence thresholds; without a terminal they need `--file`:
 

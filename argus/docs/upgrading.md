@@ -2,11 +2,15 @@
 
 [Argus](../README.md) / Upgrading
 
+Update with `npm install -g @r5n/argus@latest`, then read the sections from the version that you had. In every step so far the files in `.argus/` stayed valid, and `argus run --dry-run` shows what a run would ask before it costs anything. Windows, Intel Macs and Alpine have no version after [0.7](#platforms).
+
 ## From 0.9 to 0.10
 
 Nothing changes for a configuration that you have: it asks what it asked, and saved answers keep counting. If it reviews Blood code and has none of the [questions about Blood](configuration.md#blood-questions), `argus run --dry-run` names the command that adds them.
 
-A script that creates a configuration with `argus init`, or extends one with `argus config preset all`, gets the eleven questions about Blood as well when the project has Blood code, and a run asks them. To do without them, remove them with `argus config question <group> <id> --remove`, or leave Blood out of the review as [below](#from-08-to-09).
+A script that creates a configuration with `argus init`, or extends one with `argus config preset all`, gets the eleven questions about Blood as well when the project has Blood code, and a run asks them. `init` and `preset all` add only those that are missing, and a question about Blood that you changed stays as it is; both say so in one line, `init --json` in `note`. A project without Blood code gets what it got before. To do without the questions, remove them with `argus config question <group> <id> --remove`, or leave Blood out of the review as [below](#from-08-to-09).
+
+An HTML report is about 217 KB smaller, because its page is plain JavaScript now and no longer brings React. It shows the same.
 
 ## From 0.8 to 0.9
 
@@ -17,6 +21,8 @@ Argus 0.9 reads [Blood](source-and-context.md#blood). Nothing in `.argus/` has t
 | names no `include` | they are reviewed from now on, with every question of the groups `methods`, `classes`, `tests` and `files`; that costs requests |
 | has an `include`, as `argus init` writes it | nothing, unless a pattern matches them |
 | has an `include` that matches them | the questions of `files` and `changes` are asked again, because Argus read these files as plain text before, and those of `methods`, `classes` and `tests` are asked for the first time |
+
+`argus config preset blood` adds the [eleven questions about Blood code](configuration.md#blood-questions).
 
 Run `argus run --dry-run` to see how much a run would ask. To leave Blood out, add the pattern to `exclude`. `argus config set` replaces the whole list, so name the patterns that you have as well; these are the ones that hold without an `exclude`:
 
@@ -35,17 +41,17 @@ Argus 0.8 is a native program instead of a script that Bun runs. Commands, optio
 | macOS on Apple silicon; Linux on x64 and arm64 with glibc 2.36 or later | 0.8 |
 | Windows, Intel Macs, musl-based Linux such as Alpine, Linux with an older glibc | stay on 0.7 |
 
-On a platform of the second row, name the version when you install: `bun add -g @r5n/argus@0.7` or `npm install -g @r5n/argus@0.7`. It needs Bun, as before, and gets no further releases. Without the version you get 0.8, which does not run there: npm refuses to install it on Windows, on Intel Macs and Alpine `argus` exits 1 and names the platforms that it runs on, and with an older glibc the system reports the missing version.
+On a platform of the second row, name the version when you install: `npm install -g @r5n/argus@0.7`. It needs [Bun](https://bun.sh) 1.2.20 or later on the machine, as before, and gets no further releases. Without the version you get a native one, which does not run there: npm refuses to install it on Windows, on Intel Macs and Alpine `argus` exits 1 and names the platforms that it runs on, and with an older glibc the system reports the missing version.
 
 ### Steps
 
-1. Update the package: `bun add -g @r5n/argus@latest` or `npm install -g @r5n/argus@latest`.
+1. Update the package: `npm install -g @r5n/argus@latest`. If you installed 0.7 with Bun, remove that one first with `bun remove -g @r5n/argus`, so that `PATH` holds one `argus`.
 2. Make sure that `curl` is on `PATH`. `argus run` sends its requests with it. macOS has it; a slim container image may not.
 3. If a script starts `dist/cli.js` of the package, let it start `argus` instead. That file is gone.
 4. If you gave Argus a certificate through `NODE_EXTRA_CA_CERTS`, name a file in `SSL_CERT_FILE` or `CURL_CA_BUNDLE`. These take the place of the certificates that curl trusts by default, so the file has to hold every one that you need.
 5. Run `argus run --dry-run` in a project that you reviewed before. Saved answers count as checked, so it should plan no more than 0.7 did.
 
-Nothing in `.argus/` has to be converted. Both versions read what the other wrote and respect each other's lock, so you can go back with `bun add -g @r5n/argus@0.7`.
+Nothing in `.argus/` has to be converted. Both versions read what the other wrote and respect each other's lock, so you can go back with `npm install -g @r5n/argus@0.7`.
 
 ### What else is different
 

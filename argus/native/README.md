@@ -1,17 +1,8 @@
 # The C sources of the syntax engine
 
-Argus parses TypeScript, TSX, GDScript, Godot resources and Blood with
-tree-sitter's own C runtime. The grammars are the ones that the TypeScript Argus
-runs as WebAssembly, and for Blood, which that Argus does not read, the one of
-Blood's own repository. `package.blood` compiles the sources in this directory
-into the program, so a build needs clang and no network access.
+Argus parses TypeScript, TSX, GDScript, Godot resources and Blood with tree-sitter's own C runtime and one generated grammar for each. `package.blood` compiles the sources in this directory into the program, so a build needs clang and no network access.
 
-`syntax.c` is Argus's own file: the few calls that `src/domain/syntax/native.blood`
-makes. `signals.c` is Argus's own too and has nothing to do with syntax: it is the
-signal handler behind `src/platform/end_signals.blood`. So is `include/wctype.h`, see
-[below](#white-space-letters-and-digits). Everything else is copied from the origins below, in the layout it has
-there, and only the files that the build reads. Never edit those files: change a
-patch or a version and generate them again.
+`syntax.c` is Argus's own file: the few calls that `src/domain/syntax/native.blood` makes. `signals.c` is Argus's own too and has nothing to do with syntax: it is the signal handler behind `src/platform/end_signals.blood`. So is `include/wctype.h`, see [below](#white-space-letters-and-digits). Everything else is copied from the origins below, in the layout it has there, and only the files that the build reads. Never edit those files: change a patch or a version and generate them again.
 
 | Directory | Origin | Licence |
 | --- | --- | --- |
@@ -24,74 +15,31 @@ patch or a version and generate them again.
 
 The licence texts are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-The patches for TypeScript and Godot resources are the ones that the TypeScript
-Argus builds its WebAssembly grammars with. The one for TypeScript adds `export
-type * from` and `export type * as name from`, import types as array elements and
-in indexed types, variance annotations and auto-accessor fields. The one for Godot
-resources adds trailing commas in arrays and dictionaries, and dots in property
-paths. The one for Blood adds `let assert <pattern> = <value>`.
+The patch for TypeScript adds `export type * from` and `export type * as name from`, import types as array elements and in indexed types, variance annotations and auto-accessor fields. The one for Godot resources adds trailing commas in arrays and dictionaries, and dots in property paths. The one for Blood adds `let assert <pattern> = <value>`.
 
-Take the Blood grammar from `anomalyco/blood` at the tag of a release, not from
-the mirror `anomalyco/tree-sitter-blood`, which can be older than the syntax in
-use. What it still refuses in the 6,248 sources of Blood 0.0.25 are eight files:
-tagged strings such as `sql"…"` where one expression is expected, type arguments
-that end an expression (`Option.None<f32>`), a pipe closure after a call,
-`${...}` in the title of a test, and the manifest of a migration. It also reads
-`if a is .List { items } && items.len() != n() { … }` as an `if` that ends after
-`{ items }`; the source of the function is whole, but `items` is then no local.
+Take the Blood grammar from `anomalyco/blood` at the tag of a release, not from the mirror `anomalyco/tree-sitter-blood`, which can be older than the syntax in use. What it still refuses in the 6,248 sources of Blood 0.0.25 are eight files: tagged strings such as `sql"…"` where one expression is expected, type arguments that end an expression (`Option.None<f32>`), a pipe closure after a call, `${...}` in the title of a test, and the manifest of a migration. It also reads `if a is .List { items } && items.len() != n() { … }` as an `if` that ends after `{ items }`; the source of the function is whole, but `items` is then no local.
 
-The port began with tree-sitter 0.27.2. The runtime moved to 0.27.3 because the
-two releases recover differently from some syntax errors, and argus names the place
-of the first one; `syntax-errors.txt` in the fixtures pins sources that 0.27.2 reads
-in another way. The recordings come from `web-tree-sitter` 0.27.3, so a newer runtime
-can name other places.
+Releases of tree-sitter recover differently from some syntax errors, and argus names the place of the first one. The recordings in `../fixtures/typescript/` come from `web-tree-sitter` 0.27.3, the runtime of the former TypeScript Argus, and `syntax-errors.txt` there pins sources that 0.27.2 reads in another way. So a newer runtime can name other places than the recordings do.
 
 ## Sparse tables
 
-A generated parser finds its next step in two tables. In the dense one every
-state has a place for every symbol; in the sparse one a state lists only the
-symbols that it accepts. tree-sitter puts each state with more than 64 symbols
-into the dense table and offers no option for it. The Blood grammar has 369
-symbols and 4,137 such states, so 3 MB of its 3.45 MB were mostly zeros, and the
-release binary has a budget. The TypeScript and TSX grammars have 1,197 and 1,171
-such states and take 1 MB less together, which makes room for the Blood grammar.
+A generated parser finds its next step in two tables. In the dense one every state has a place for every symbol; in the sparse one a state lists only the symbols that it accepts. tree-sitter puts each state with more than 64 symbols into the dense table and offers no option for it. The Blood grammar has 369 symbols and 4,137 such states, so 3 MB of its 3.45 MB were mostly zeros, and the release binary has a budget. The TypeScript and TSX grammars have 1,197 and 1,171 such states and take 1 MB less together, which makes room for the Blood grammar.
 
-`sparse-tables.awk` moves the rows of the dense table into the sparse one, all but
-the first two, which tree-sitter keeps dense itself. The runtime reads both
-(`ts_language_lookup` in `tree-sitter/lib/src/language.h`), so the steps and the
-trees stay the same; only a look into the table takes longer. The script writes
-the same bytes on every run and refuses a table of another form.
+`sparse-tables.awk` moves the rows of the dense table into the sparse one, all but the first two, which tree-sitter keeps dense itself. The runtime reads both (`ts_language_lookup` in `tree-sitter/lib/src/language.h`), so the steps and the trees stay the same; only a look into the table takes longer. The script writes the same bytes on every run and refuses a table of another form.
 
-`GENERATED` lists, for each parser that it changed, the SHA-256 of the file that
-tree-sitter had generated and the number of its dense states.
-`sh argus/native/verify.sh` puts the rows back and fails unless the result has that
-SHA-256: every entry is there, and nothing else.
+`GENERATED` lists, for each parser that it changed, the SHA-256 of the file that tree-sitter had generated and the number of its dense states. `sh argus/native/verify.sh` puts the rows back and fails unless the result has that SHA-256: every entry is there, and nothing else.
 
 ## White space, letters and digits
 
-The scanners of the TypeScript, TSX and Godot resource grammars call `iswspace`,
-`iswalpha` and `iswdigit`, and tree-sitter's queries `iswspace` and `iswalnum`. In
-the WebAssembly builds these come from musl, which answers from Unicode tables.
-The libc of macOS and glibc know only ASCII unless the program sets a locale that
-the machine has, so a scanner compiled against them refuses valid sources: a line
-that ends in U+3000, or an identifier like `iné` on the line after an expression.
+The scanners of the TypeScript, TSX and Godot resource grammars call `iswspace`, `iswalpha` and `iswdigit`, and tree-sitter's queries `iswspace` and `iswalnum`. The grammars expect the answers of musl, which come from Unicode tables: a WebAssembly build of a grammar has them, and the recordings were made with one. The libc of macOS and glibc know only ASCII unless the program sets a locale that the machine has, so a scanner compiled against them refuses valid sources: a line that ends in U+3000, or an identifier like `iné` on the line after an expression.
 
-`include/wctype.h` gives every platform the answers of musl. `package.blood` names
-`include/` first in `include_dirs`, and a compiler searches those directories
-before the system's. The header has only the functions above, so a source that
-calls another one, such as `towlower`, fails to compile; add it with musl's rule.
+`include/wctype.h` gives every platform the answers of musl. `package.blood` names `include/` first in `include_dirs`, and a compiler searches those directories before the system's. The header has only the functions above, so a source that calls another one, such as `towlower`, fails to compile; add it with musl's rule.
 
-The recording `syntax-characters` holds what web-tree-sitter makes of every white
-space of musl, of its neighbours and of letters from every part of the table. Run
-`sh argus/scripts/test.sh -k syntax:` after a change to `include/`, `include_dirs` or a
-version below. A runtime built with another Emscripten can bring a newer table:
-tree-sitter names its version in `crates/loader/emscripten-version`.
+The recording `syntax-characters` holds what web-tree-sitter makes of every white space of musl, of its neighbours and of letters from every part of the table. Run `sh argus/scripts/test.sh -k syntax:` after a change to `include/`, `include_dirs` or a version below. A runtime built with another Emscripten can bring a newer table: tree-sitter names its version in `crates/loader/emscripten-version`.
 
 ## Checksums
 
-`SHA256SUMS` lists every copied file. `sh argus/native/verify.sh` checks that the
-directory holds exactly those files, and the [sparse tables](#sparse-tables). The
-downloads that they come from:
+`SHA256SUMS` lists every copied file. `sh argus/native/verify.sh` checks that the directory holds exactly those files, and the [sparse tables](#sparse-tables). The downloads that they come from:
 
 | Download | SHA-256 |
 | --- | --- |
@@ -115,15 +63,6 @@ On macOS arm64, with curl, tar, patch and Node.js 22 or later:
 sh argus/native/regenerate.sh <empty directory>
 ```
 
-It makes the downloads above, checks each against its SHA-256, applies the
-patches, runs `tree-sitter generate --abi 15 --js-runtime node` with CLI 0.27.0 in
-`typescript/`, `tsx/` and the grammars of Godot resources and Blood, makes the
-[tables sparse](#sparse-tables), and fails unless the result is byte for byte what
-is here. No install script of a package runs.
+It makes the downloads above, checks each against its SHA-256, applies the patches, runs `tree-sitter generate --abi 15 --js-runtime node` with CLI 0.27.0 in `typescript/`, `tsx/` and the grammars of Godot resources and Blood, makes the [tables sparse](#sparse-tables), and fails unless the result is byte for byte what is here. No install script of a package runs.
 
-To move a version: change it and its SHA-256 in the script and in this file, run
-the script with `--write`, which replaces the files, `SHA256SUMS` and `GENERATED`,
-then run the syntax tests: the recordings hold what web-tree-sitter gave, and a
-difference needs a reason (`argus/AGENTS.md`, Recordings). A runtime that needs
-another file fails to compile; `clang -M` names it, and a line for it in `SHA256SUMS`
-makes `--write` copy it.
+To move a version: change it and its SHA-256 in the script and in this file, run the script with `--write`, which replaces the files, `SHA256SUMS` and `GENERATED`, then run the syntax tests. The recordings hold what web-tree-sitter gave, and nothing can record them again: a difference needs a reason, and [the guide for contributors](../AGENTS.md#recordings) says where it goes. A runtime that needs another file fails to compile; `clang -M` names it, and a line for it in `SHA256SUMS` makes `--write` copy it.

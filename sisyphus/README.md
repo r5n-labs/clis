@@ -6,18 +6,17 @@
 
 **Small change records. One release.**
 
-Record pending package changes as **stones**: reviewable JSON files in `.sisyphus/stones/`. Roll them together to bump versions, write changelogs and create a release commit. Enable tags, pushes, npm publication and provider releases when you need them.
+Sisyphus versions and releases the npm packages of a repository, one package or a whole workspace. You record each change as a **stone**, a small JSON file in `.sisyphus/stones/` that is reviewed with the code. A release rolls the pending stones together: it bumps the versions, writes the changelogs and makes one release commit. Tags, pushes, npm publication and releases on GitHub or GitLab follow when you turn them on.
 
 [![npm](https://img.shields.io/npm/v/@r5n/sisyphus.svg)](https://www.npmjs.com/package/@r5n/sisyphus) [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/r5n-labs/clis/blob/develop/LICENSE)
-
-Sisyphus is one native executable, written in Blood, and needs no runtime such as Bun or Node. The command is `sisyphus`, or `sis` for short. Packages are discovered from your root `package.json` workspaces. Coming from 0.17 or earlier, which were written in TypeScript, read [Changes from 0.17](#changes-from-017) first.
 
 ## Install
 
 ```sh
-bun add -g @r5n/sisyphus
 npm install -g @r5n/sisyphus
 ```
+
+The command is `sisyphus`, or `sis` for short. It is one native executable and needs no runtime.
 
 | Platform | Needs |
 | --- | --- |
@@ -25,66 +24,84 @@ npm install -g @r5n/sisyphus
 | Linux x64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); any x86-64 CPU |
 | Linux arm64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
 
-There is no binary for Windows, Intel Macs or musl-based Linux such as Alpine, and Yarn Plug'n'Play is not supported. On a system without a binary, `sis` exits 1 and names the supported platforms.
+There is no binary for Windows, Intel Macs or musl-based Linux such as Alpine, and Yarn Plug'n'Play is not supported. npm refuses to install the package on Windows; on the other systems `sis` exits 1 and names the supported platforms.
 
-The package `@r5n/sisyphus` holds a small `sh` launcher and installs one of `@r5n/sisyphus-darwin-arm64`, `@r5n/sisyphus-linux-x64` or `@r5n/sisyphus-linux-arm64` as an optional dependency; the launcher replaces itself with that platform's binary. If Sisyphus reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`.
+`@r5n/sisyphus` holds a small `sh` launcher, which starts the binary from one of three optional dependencies: `@r5n/sisyphus-darwin-arm64`, `@r5n/sisyphus-linux-x64` or `@r5n/sisyphus-linux-arm64`. If Sisyphus reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`.
+
+Sisyphus runs `git`, and further programs only for what you turn on: `npm` to publish, an authenticated `gh` for GitHub, and `curl` with a [token](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/configuration.md#credentials) for GitLab.
 
 ## Quick start
+
+In a Git repository whose root `package.json` has `workspaces`:
 
 ```sh
 sis init
 sis version
+git add .sisyphus
+git commit -m "chore: record a change"
 sis check
+sis roll --dry-run
 sis roll
 ```
 
-`init` creates the configuration. `version` prompts for package bumps and a message, then saves a stone. `check` previews the release. `roll` applies the pending stones and creates a release commit. Not sure what comes next? Run `sis` on its own: help suggests up to three commands for the state of the current directory.
+- `init` writes `.sisyphus/config.json` and records the current commit as the baseline. For a repository that is one package, run `sis init --single`.
+- `version` asks which packages change and how, asks for a message, and writes a stone. Packages that depend on them through `workspace:` specifiers are released too.
+- The stone is committed with the change that it describes. `roll` refuses to start while a file that belongs to the release has uncommitted changes.
+- `check` shows the pending stones and the versions they give. `roll --dry-run` also runs every check of the release and prints the changelog entries.
+- `roll` asks once, then writes the versions and changelogs, deletes the stones and makes the release commit.
 
-**Publishing is opt-in.** By default, `roll` updates local files and creates the commit. Review the [release options](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/commands.md#sisyphus-roll) before enabling external operations.
+Every question has an option, so the same works in a script:
 
-## Everyday commands
+```sh
+sis version --minor @acme/core --message "feat: add a parser" --yes
+sis roll --yes
+```
+
+**Publishing is opt-in.** By default `roll` changes local files and makes the commit, nothing else. Turn on the rest per release (`sis roll --tags --push --npm`) or for every release (`sis init --tags --push --npm --force`).
+
+**Before you publish to npm,** look at `release.build`: an npm release builds each package with `bun run build` unless you set another command, such as `["npm", "run", "build"]`, or `[]` for packages that need no build. See [Build](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/configuration.md#build).
+
+## Commands
 
 | Task | Command |
 | --- | --- |
-| Create a stone interactively | `sis version` |
-| Preview stones from conventional commits | `sis version --from-commits --dry-run` |
-| Inspect pending changes | `sis check` |
-| List, edit, merge or delete stones | `sis stone` |
-| Preview a release and its changelog entries | `sis roll --dry-run` |
-| Resume an interrupted release | `sis roll --resume` |
-| Create a stone from a pull request | `sis version --from-pr --url <url>` |
-| Prepare the release pull request | `sis roll --pr` |
-| Install CI workflows | `sis init --ci all` |
+| Set up Sisyphus or change its settings | `sis init` |
+| Record a change, with questions | `sis version` |
+| Preview stones made from conventional commits | `sis version --from-commits --dry-run` |
+| Make a stone from a pull or merge request | `sis version --from-pr --url <url>` |
+| Show the packages, the pending stones and the versions they give | `sis check` |
+| List, show, edit, merge or delete stones | `sis stone` |
+| Check a release and show its changelog entries | `sis roll --dry-run` |
+| Release the pending stones | `sis roll` |
+| Finish or discard an interrupted release | `sis roll --resume`, `sis roll --abort` |
+| Prepare or update the release pull request | `sis roll --pr` |
+| Publish the release that a merged release pull request prepared | `sis roll --publish-only` |
+| Install the CI workflows | `sis init --ci all` |
+| Choose commands from a menu | `sis -i` |
 
-Use `sis -i` for the interactive menu and `sis <command> --help` for options. Every command takes `--json` for one machine-readable document on stdout, and exits `0` on success, `1` on failure and `2` on a usage error such as an unknown option. Without a terminal, `roll` needs `--yes` to release. See [shared behaviour](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/commands.md#behaviour-shared-by-every-command) for details, and [Migrating from 0.15](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/commands.md#migrating-from-015) for the commands that 0.16 replaced. Sisyphus follows workspace dependencies, supports prerelease channels and keeps a durable ledger so interrupted external operations can be reconciled before resuming.
+`sis` on its own prints the help and suggests up to three next commands for the state of the current directory; `sis <command> --help` lists the options. The [command reference](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/commands.md) has the details.
 
-## Guides
+## How it works
+
+- **For scripts.** Every command takes `--json` and then writes one document to stdout. Exit codes are `0` for success, `1` for a failure and `2` for a usage error, such as an unknown option. Without a terminal `roll` needs `--yes`. See [shared behaviour](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/commands.md#behaviour-shared-by-every-command).
+- **Interrupted releases.** All read-only checks run before the first file changes. A release that pushes or publishes keeps a ledger below `.git`, so `sis roll --resume` can compare it with the remote and the registry and go on from there. See [`sisyphus roll`](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/commands.md#sisyphus-roll).
+- **Release pull request.** `sis init --ci all` writes workflows for GitHub Actions or GitLab CI that turn merged pull requests into stones, keep one release pull request up to date and publish when it is merged. See [GitHub Actions](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/github-actions.md) and [CI workflows](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/commands.md#ci-workflows).
+- **Prereleases.** `sis version --tag beta` opens a channel, and a stone without a tag leaves it. See [Prereleases](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/configuration.md#prereleases).
+- **Release units.** A launcher and its native platform packages can move in lockstep as one package. See [Release units](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/configuration.md#release-units).
+
+## Documentation
 
 | Guide | Covers |
 | --- | --- |
-| [Command reference](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/commands.md) | Versioning, releases, stones, pull requests, CI workflows and migrating from 0.15 |
-| [Configuration and release model](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/configuration.md) | Config fields, stone format, dependency propagation, prereleases, builds and [Release units](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/configuration.md#release-units) of native platform packages |
-| [GitHub Actions](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/github-actions.md) | Push-based releases, trusted publishing and generated workflows |
+| [Command reference](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/commands.md) | Every command and option, JSON documents, exit codes, the release steps, and migrating from 0.15 |
+| [Configuration and release model](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/configuration.md) | Settings, credentials, self-hosted providers, stones, dependents, prereleases, builds and release units |
+| [GitHub Actions](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/github-actions.md) | The generated workflows, and a workflow that releases on every push |
+| [Changes from the TypeScript Sisyphus](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/changes-from-ts.md) | What differs from 0.17 and earlier, and why |
+| [Configuration schema](https://github.com/r5n-labs/clis/blob/develop/sisyphus/schema.json) | The JSON schema that editors use for `.sisyphus/config.json` |
 
-Configuration has an [editor schema](https://github.com/r5n-labs/clis/blob/develop/sisyphus/schema.json).
+## Upgrading
 
-## Changes from 0.17
-
-- Sisyphus is a native binary for the [platforms above](#install). On Windows, Intel Macs and Alpine only 0.17, which needs Bun, is left (`@r5n/sisyphus@0.17`), and it gets no further releases.
-- Commands, options, JSON documents and exit codes stay as they were, and so do the config, the stones, the release PR and the generated workflows. A release prepared by 0.17 still publishes, and one that 0.17 left unfinished still resumes.
-- A new project's `.sisyphus/config.json` holds only the settings that differ from the defaults.
-- Questions are drawn on stderr, so they need a terminal there as well as on stdin and stdout. Other text output has no colour, except that a terminal shows `error:` in red and dims the hint of a failure. At a terminal the help breaks its lines between words.
-- GitLab operations need `curl`.
-- `--npm=false` and the like are refused with exit code 2: use `--no-npm`.
-- `commits.skip.messagePatterns` and the version patterns of release units are PCRE instead of JavaScript regular expressions; the common syntax is the same.
-
-[docs/changes-from-ts.md](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/changes-from-ts.md) lists every difference with its reason.
-
-## Requirements
-
-- Git, and `npm` to publish. A root `workspaces` field unless using `single` mode.
-- Bun for the default build command, `bun run build`; [`release.build`](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/configuration.md) sets another one.
-- Authenticated `gh` for GitHub pull requests and releases. GitLab operations use `curl` with `GITLAB_TOKEN` or `glab`. GitHub Enterprise, self-managed GitLab and SSH host aliases need the [`provider` setting](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/configuration.md#self-hosted-providers).
+Versions up to 0.17 were written in TypeScript and needed Bun. Configs, stones and prepared releases carry over; read [what to know before you upgrade](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/changes-from-ts.md#before-you-upgrade), and coming from 0.15 also [the commands that 0.16 replaced](https://github.com/r5n-labs/clis/blob/develop/sisyphus/docs/commands.md#migrating-from-015).
 
 ## Development
 
