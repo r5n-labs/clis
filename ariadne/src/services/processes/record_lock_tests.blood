@@ -18,17 +18,14 @@ priv fn lock_fixture(dir: str) -> LockFixture needs { std.sys.Fs } fails { std.s
     f
 }
 
-/// Who takes part in a test of locks: this package's helper, or the TypeScript code while recording.
-@derive(Copy, Eq)
-priv enum LockVersion { Blood, TypeScript }
-
-priv fn lock_program(version: LockVersion) -> str needs { std.sys.Env } fails { clikit.Fault } {
-    if version == .TypeScript { std.sys.Env.var("ARIADNE_REFERENCE") ?? "" } else { "${package_root()?}/.build/helper" }
+/// The program that takes part in a test of locks.
+priv fn lock_program() -> str needs { std.sys.Env } fails { clikit.Fault } {
+    "${package_root()?}/.build/helper"
 }
 
 /// Starts a holder of the lock that stops at `pauses`.
-priv fn start_holder(f: LockFixture, version: LockVersion, name: str, pauses: str, guard_pid: str, vars: [(str, Option<str>)]) needs { Programs } fails { clikit.Fault } {
-    start_background(f.control, name, [lock_program(version)?, "lock-hold", f.lock.clone(), f.control.clone(), name.clone(), pauses.clone(), GONE_PID, guard_pid.clone()], vars)?
+priv fn start_holder(f: LockFixture, name: str, pauses: str, guard_pid: str, vars: [(str, Option<str>)]) needs { Programs } fails { clikit.Fault } {
+    start_background(f.control, name, [lock_program()?, "lock-hold", f.lock.clone(), f.control.clone(), name.clone(), pauses.clone(), GONE_PID, guard_pid.clone()], vars)?
 }
 
 /// Waits until `<name>.<point>` stands in the control directory.
@@ -151,18 +148,18 @@ test "lock: a signal ends the wait for a lock and leaves the lock to its holder"
 
 /// Two processes find that the breaker of a lock died before it removed the lock, and both judge its guard:
 /// they never hold the lock at once.
-priv fn judge_dead_breaker(dir: str, crashed: LockVersion, first: LockVersion, second: LockVersion) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+priv fn judge_dead_breaker(dir: str) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
     let f = lock_fixture(dir)?
     put(f.lock, GONE_PID)?
-    start_holder(f, crashed, "crashed", "remove", "", [])?
+    start_holder(f, "crashed", "remove", "", [])?
     must_reach(f, "crashed.remove")
     let guard_pid = "${background_pid(f.control, "crashed")?}"
     signal_background(f.control, "crashed", std.sys.SIGKILL)?
     assert background_exit(f.control, "crashed")? == 137
     assert names_in(f.locks)?.filter({ name => name.contains(GUARD_INFIX) }).len() == 1
-    start_holder(f, first, "first", "guard,remove", guard_pid, [])?
+    start_holder(f, "first", "guard,remove", guard_pid, [])?
     must_reach(f, "first.guard")
-    start_holder(f, second, "second", "guard", guard_pid, [])?
+    start_holder(f, "second", "guard", guard_pid, [])?
     must_reach(f, "second.guard")
     mark_control(f, "first.guard.go")?
     must_reach(f, "first.remove")
@@ -176,20 +173,16 @@ test "lock: two processes that judged the guard of a dead breaker never hold the
     provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-breakers")?
         defer std.r#test.TempDir.close_quiet(move t)
-        judge_dead_breaker(std.path.join(t.path(), "blood"), .Blood, .Blood, .Blood)?
-        if (std.sys.Env.var("ARIADNE_REFERENCE") ?? "").is_empty() { return }
-        judge_dead_breaker(std.path.join(t.path(), "a"), .TypeScript, .Blood, .TypeScript)?
-        judge_dead_breaker(std.path.join(t.path(), "b"), .Blood, .TypeScript, .Blood)?
-        judge_dead_breaker(std.path.join(t.path(), "c"), .TypeScript, .Blood, .Blood)?
+        judge_dead_breaker(std.path.join(t.path(), "blood"))?
     }
 }
 
 /// A holder in one time zone and one that waits in another: the start of the holder reads the same.
-priv fn hold_across_zones(dir: str, first: LockVersion, second: LockVersion) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+priv fn hold_across_zones(dir: str) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
     let f = lock_fixture(dir)?
-    start_holder(f, first, "first", "", "", [("TZ", .Some("UTC"))])?
+    start_holder(f, "first", "", "", [("TZ", .Some("UTC"))])?
     must_reach(f, "first.in")
-    start_holder(f, second, "second", "", "", [("TZ", .Some("Asia/Tokyo")), ("LC_ALL", .Some("pl_PL.UTF-8"))])?
+    start_holder(f, "second", "", "", [("TZ", .Some("Asia/Tokyo")), ("LC_ALL", .Some("pl_PL.UTF-8"))])?
     assert !appears(std.path.join(f.control, "second.in"), SETTLE_LOOKS)
     release_in_turn(f, ["first", "second"])?
 }
@@ -198,25 +191,22 @@ test "lock: a live holder in another time zone keeps its lock" {
     provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-zones")?
         defer std.r#test.TempDir.close_quiet(move t)
-        hold_across_zones(std.path.join(t.path(), "blood"), .Blood, .Blood)?
-        if (std.sys.Env.var("ARIADNE_REFERENCE") ?? "").is_empty() { return }
-        hold_across_zones(std.path.join(t.path(), "a"), .TypeScript, .Blood)?
-        hold_across_zones(std.path.join(t.path(), "b"), .Blood, .TypeScript)?
+        hold_across_zones(std.path.join(t.path(), "blood"))?
     }
 }
 
 /// Lets `racers` add to one counter under one lock that a dead process left, `rounds` times each.
-priv fn race_counter(dir: str, racers: [LockVersion], rounds: u64) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+priv fn race_counter(dir: str, racers: u64, rounds: u64) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
     let f = lock_fixture(dir)?
     let counter = std.path.join(dir, "counter")
     put(counter, "0")?
     put(f.lock, GONE_PID)?
-    for i in 0..racers.len { start_background(f.control, "racer-$i", [lock_program(racers[i])?, "lock-race", f.lock.clone(), counter.clone(), "$rounds"], [])? }
-    for i in 0..racers.len {
+    for i in 0..racers { start_background(f.control, "racer-$i", [lock_program()?, "lock-race", f.lock.clone(), counter.clone(), "$rounds"], [])? }
+    for i in 0..racers {
         let code = background_exit(f.control, "racer-$i")?
         if code != 0 { fail plain_fault(read_file(std.path.join(f.control, "racer-$i.err"))?) }
     }
-    assert read_file(counter)? == "${racers.len * rounds}"
+    assert read_file(counter)? == "${racers * rounds}"
     assert names_in(f.locks)?.is_empty()
 }
 
@@ -224,8 +214,6 @@ test "lock: processes that change one file at once lose no change" {
     provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-race")?
         defer std.r#test.TempDir.close_quiet(move t)
-        race_counter(std.path.join(t.path(), "blood"), [.Blood, .Blood, .Blood, .Blood], 20)?
-        if (std.sys.Env.var("ARIADNE_REFERENCE") ?? "").is_empty() { return }
-        race_counter(std.path.join(t.path(), "both"), [.Blood, .TypeScript, .Blood, .TypeScript, .Blood, .TypeScript], 40)?
+        race_counter(std.path.join(t.path(), "blood"), 4, 20)?
     }
 }

@@ -40,7 +40,6 @@ test "worker: ari starts itself for each task and stops what it started, as in T
 ["work","put","result.json",{"outcome":"done","reason":null,"waitsFor":null}]
 ["work","readWorkerResult","result.json"]
 ["work","readWorkerResult",".git"]"#,
-            live: r#"["work","startWorker","bin/missing","run-3","a",{}]"#,
         })?
     }
 }

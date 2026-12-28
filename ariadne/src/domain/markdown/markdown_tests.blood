@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_MARKDOWN: u64 = 400
-priv const LIVE_MARKDOWN: u64 = 60_000
 priv const QUOTE_PIECES: [str; 46] = [
     "a", "word ", " ", "\n", "\n\n", "\r\n", "\r", "\t", "\u{B}", "\u{C}", "\u{85}", "\u{2028}", "\u{2029}", "`", "``", "```", "~~~", "#", "> ", "- ", "* ", "+", "_", "<b>", "[x]", "1. ", "12)", "1234567890. ", "9", "\0", "\u{7F}", "\u{9F}", "\u{A0}", "\u{FEFF}",
     "\u{200B}", "\u{202E}", "\u{E0001}", "ż", "🦊", "local:", "LOCAL:", "0123456789ab", "0123456789AB-12", "-2", "-memory:", "claude",
@@ -33,12 +32,6 @@ test "quote: a text is quoted, fenced and escaped as TypeScript does it" {
         let lines: Vec<str> = []
         for text in texts { lines.push(quote_forms(text)) }
         assert_same_lines("texts", texts, answer(mut r, "texts", t.path(), "quote-texts", [given_json(t.path(), texts_json(texts))?])?, lines)
-        if is_live(r) {
-            let more = thrown_texts(11, live_rounds(LIVE_MARKDOWN), QUOTE_PIECES, 8)
-            let own: Vec<str> = []
-            for text in more { own.push(quote_forms(text)) }
-            assert_same_lines("more texts", more, reference_text(r, t.path(), "quote-texts", [given_json(t.path(), texts_json(more))?])?, own)
-        }
         close_recording(r)?
     }
 }
@@ -88,12 +81,6 @@ test "markdown: a document has the sections that TypeScript finds" {
         let lines: Vec<str> = []
         for text in texts { lines.push(section_forms(text)) }
         assert_same_lines("documents", texts, answer(mut r, "documents", t.path(), "markdown-sections", [given_json(t.path(), texts_json(texts))?])?, lines)
-        if is_live(r) {
-            let more = thrown_markdown(13, live_rounds(LIVE_MARKDOWN))
-            let own: Vec<str> = []
-            for text in more { own.push(section_forms(text)) }
-            assert_same_lines("more documents", more, reference_text(r, t.path(), "markdown-sections", [given_json(t.path(), texts_json(more))?])?, own)
-        }
         close_recording(r)?
     }
 }

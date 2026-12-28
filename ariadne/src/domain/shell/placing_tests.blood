@@ -1,8 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_PLACES: u64 = 700
-priv const LIVE_PLACES: u64 = 30_000
-priv const PLACES_AT_ONCE: u64 = 10_000
 /// Stands for the directory of the fixture in the texts of both sides.
 priv const PLACES_MARK: str = "<dir>"
 /// Lies between the directory of a test and its fixture, so that no recorded `cd ..` leaves the directory:
@@ -182,20 +180,8 @@ test "shell: every command runs where TypeScript puts it, with the same variable
         texts.append_move(thrown_lines(201, RECORDED_PLACES, 7, PLACE_COMMANDS, PLACE_JOINS))
         let asked = answered_texts(answer(mut r, "tested", dir, "shell-lines", [])?)
         texts.append_move(asked)
-        let rounds = live_rounds(LIVE_PLACES)
         provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
             assert_same_digests(mut r, "places", "shell-places", dir, texts_json(texts), texts, placed_lines(dir, texts)?)?
-            if is_live(r) {
-                let more = thrown_lines(202, rounds, 9, PLACE_COMMANDS, PLACE_JOINS)
-                more.append_move(thrown_flows(203, rounds))
-                more.append_move(thrown_shell_lines(204, rounds))
-                for batch in 0..more.len() / PLACES_AT_ONCE + 1 {
-                    let from = batch * PLACES_AT_ONCE
-                    let part = more[from..std.num.min(from + PLACES_AT_ONCE, more.len())].to_vec()
-                    if part.is_empty() { break }
-                    assert_same_lines("more places", part, reference_text(r, dir, "shell-places", [given_json(dir, texts_json(part))?])?, placed_lines(dir, part)?)
-                }
-            }
         }
         close_recording(r)?
     }
@@ -217,14 +203,8 @@ test "shell: every command writes what TypeScript says" {
         texts.append_move(thrown_lines(205, RECORDED_PLACES, 5, all, STEP_JOINS))
         let asked = answered_texts(answer(mut r, "tested", dir, "shell-lines", [])?)
         texts.append_move(asked)
-        let rounds = live_rounds(LIVE_PLACES)
         provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
             assert_same_digests(mut r, "steps", "shell-steps", dir, texts_json(texts), texts, stepped_lines(dir, texts)?)?
-            if is_live(r) {
-                let more = thrown_lines(206, rounds, 6, all, STEP_JOINS)
-                more.append_move(thrown_flows(207, rounds))
-                assert_same_lines("more steps", more, reference_text(r, dir, "shell-steps", [given_json(dir, texts_json(more))?])?, stepped_lines(dir, more)?)
-            }
         }
         close_recording(r)?
     }
@@ -250,10 +230,6 @@ test "shell: a path names ari's directory where TypeScript finds it" {
         for path in ARI_PATHS { paths.push(path.clone()) }
         paths.append_move(thrown_texts(208, 1500, ARI_PIECES, 6))
         assert_same_digests(mut r, "names", "shell-ari-names", t.path(), texts_json(paths), paths, ari_name_lines(paths))?
-        if is_live(r) {
-            let more = thrown_texts(209, live_rounds(LIVE_PLACES), ARI_PIECES, 7)
-            assert_same_lines("more names", more, reference_text(r, t.path(), "shell-ari-names", [given_json(t.path(), texts_json(more))?])?, ari_name_lines(more))
-        }
         close_recording(r)?
     }
 }
@@ -298,11 +274,6 @@ test "shell: copies, trees of git and the parts of a substitution are read as in
         let given = thrown_transfers(210, 2000)
         let (asked, shown) = asked_programs(given)
         assert_same_digests(mut r, "transfers", "shell-transfers", t.path(), asked, shown, transfer_lines(given))?
-        if is_live(r) {
-            let more = thrown_transfers(211, live_rounds(LIVE_PLACES))
-            let (wanted, names) = asked_programs(more)
-            assert_same_lines("more transfers", names, reference_text(r, t.path(), "shell-transfers", [given_json(t.path(), wanted)?])?, transfer_lines(more))
-        }
         close_recording(r)?
     }
 }

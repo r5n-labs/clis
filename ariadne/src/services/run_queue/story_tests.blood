@@ -1,7 +1,7 @@
 namespace ariadne
 
 /// Compares `stories`, each a title and a script behind `scripts/queue-story.sh`, with the recording `name`. Each
-/// version runs a story in an empty home of its own.
+/// story runs in an empty home of its own.
 priv fn compare_queues(name: str, stories: [(str, str)]) needs { UserPlaces, FileMode, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let r = recording(name)?
     let t = std.r#test.TempDir.with_prefix("ariadne-$name")?
@@ -9,9 +9,9 @@ priv fn compare_queues(name: str, stories: [(str, str)]) needs { UserPlaces, Fil
     let dir = real_path(t.path())?
     try {
         for (title, story) in stories {
-            let (theirs, mine) = (std.path.join(dir, "$title/typescript"), std.path.join(dir, "$title/blood"))
-            for home in [theirs.clone(), mine.clone()] { std.sys.Fs.make_dir_all(home)? }
-            let expected = answer(mut r, title, theirs, "queue-story", [story.clone()])?
+            let mine = std.path.join(dir, "$title/blood")
+            std.sys.Fs.make_dir_all(mine)?
+            let expected = answer(mut r, title, dir, "queue-story", [story.clone()])?
             if expected.contains("\nthis does not happen: ") { fail plain_fault("The story $title does not reach its end in TypeScript:\n$expected") }
             assert_same(title, expected, told_queue_story(mine, story)?)
         }

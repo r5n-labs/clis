@@ -139,7 +139,7 @@ priv fn echo_cases() -> Vec<EchoCase> {
 }
 
 /// Asks TypeScript for `cases` under the title `title` and compares what Blood gives.
-priv fn assert_echo_cases(mut r: Recording, title: str, dir: str, cases: [EchoCase]) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.json.Bad, std.sys.IoError } {
+priv fn assert_echo_cases(mut r: Recording, title: str, dir: str, cases: [EchoCase]) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.json.Bad, std.sys.IoError } {
     let p = echo_patterns()
     let given: Vec<std.json.Value> = []
     let texts: Vec<str> = []

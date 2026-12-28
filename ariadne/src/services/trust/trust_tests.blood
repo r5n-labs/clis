@@ -483,15 +483,14 @@ priv const STORY_VARIABLE: [str; 38] = [
     "files",
 ]
 
-/// Runs `lines` in an own directory for each version, and compares every answer.
-priv fn assert_same_story(mut r: Recording, title: str, dir: str, lines: [str], kept: bool) needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, PatternStopped } {
-    let (theirs, mine) = (std.path.join(dir, "$title/typescript"), std.path.join(dir, "$title/blood"))
+/// Runs `lines` in a directory of their own, and compares every answer.
+priv fn assert_same_story(mut r: Recording, title: str, dir: str, lines: [str]) needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, PatternStopped } {
+    let mine = std.path.join(dir, "$title/blood")
     let all = TRUST_START.to_vec()
     for line in lines { all.push(line.clone()) }
-    for root in [theirs.clone(), mine.clone()] { put(std.path.join(root, ".gitconfig"), FIXTURE_CONFIG)? }
+    put(std.path.join(mine, ".gitconfig"), FIXTURE_CONFIG)?
     let asked = js_object([("lines", texts_json(all)), ("names", texts_json(TRUST_NAMES))])
-    let given = given_json(theirs, asked)?
-    let expected = if kept { answer(mut r, title, theirs, "trust-story", [given])? } else { reference_text(r, theirs, "trust-story", [given])? }
+    let expected = answer(mut r, title, dir, "trust-story", [given_json(dir, asked)?])?
     let story = TrustStory { dir: mine, names: TRUST_NAMES.to_vec() }
     assert_same(title, expected, std.text.join(story_lines(mut story, all)?, "\n"))
 }
@@ -503,12 +502,12 @@ test "trust: a changed, moved, copied or unreadable configuration is not trusted
         let t = std.r#test.TempDir.with_prefix("ariadne-trust")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        assert_same_story(mut r, "refused", dir, STORY_REFUSED, true)?
-        assert_same_story(mut r, "records", dir, STORY_RECORDS, true)?
-        assert_same_story(mut r, "worktrees", dir, STORY_WORKTREES, true)?
-        assert_same_story(mut r, "carried", dir, STORY_CARRIED, true)?
-        assert_same_story(mut r, "kept", dir, STORY_KEPT, true)?
-        assert_same_story(mut r, "variable", dir, STORY_VARIABLE, true)?
+        assert_same_story(mut r, "refused", dir, STORY_REFUSED)?
+        assert_same_story(mut r, "records", dir, STORY_RECORDS)?
+        assert_same_story(mut r, "worktrees", dir, STORY_WORKTREES)?
+        assert_same_story(mut r, "carried", dir, STORY_CARRIED)?
+        assert_same_story(mut r, "kept", dir, STORY_KEPT)?
+        assert_same_story(mut r, "variable", dir, STORY_VARIABLE)?
         close_recording(r)?
     }
 }

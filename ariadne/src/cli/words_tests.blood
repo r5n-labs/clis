@@ -126,11 +126,6 @@ test "cli: words are read and refused as in TypeScript" {
             let told = answer(mut r, title, t.path(), "cli-words", [given])?
             assert_same(title, told, std.text.join(lines.map({ words => told_words(words) }), "\n"))
         }
-        if is_live(r) {
-            let lines = thrown_command_lines(WORDS_SEED + 1, live_rounds(THROWN_LINES))
-            let told = reference_text(r, t.path(), "cli-words", [given_json(t.path(), js_list(lines.map({ words => texts_json(words) })))?])?
-            assert_same("more", told, std.text.join(lines.map({ words => told_words(words) }), "\n"))
-        }
         close_recording(r)?
     }
 }

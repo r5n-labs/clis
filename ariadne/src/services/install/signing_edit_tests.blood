@@ -111,8 +111,7 @@ test "install-signing: what is wrong with a file that signing needs is that of T
         let t = std.r#test.TempDir.with_prefix("ariadne-signing-rows")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        let (root, theirs) = ("$dir/blood", "$dir/typescript")
-        std.sys.Fs.make_dir_all(theirs)?
+        let root = "$dir/blood"
         let (given, lines): (Vec<std.json.Value>, Vec<str>) = ([], [])
         let rows: Vec<(str, Option<str>, Option<str>, Option<str>)> = [(CONFIG_PATH, .None, .None, .Some(SIGNING_KEY)), (ALLOWED_SIGNERS_PATH, .None, .None, .Some(SIGNER_NAME)), (ALLOWED_SIGNERS_PATH, .None, .Some("$SIGNER_NAME ${SIGNER_KEYS[0]}\n"), .None)]
         for text in EDIT_CONFIGS { rows.push((CONFIG_PATH, .Some(text.clone()), .None, .Some(SIGNING_KEY))) }
@@ -130,7 +129,7 @@ test "install-signing: what is wrong with a file that signing needs is that of T
             }
             lines.push(without_reasons("${signing_answer_line(told)} ${signing_description(file, key)}"))
         }
-        let expected = answer(mut r, "rows", theirs, "signing-rows", [given_json(theirs, js_list(given))?])?
+        let expected = answer(mut r, "rows", dir, "signing-rows", [given_json(dir, js_list(given))?])?
         assert_same("rows", expected, std.text.join(lines, "\n").replace(root, "<dir>"))
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }

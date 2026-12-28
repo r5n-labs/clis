@@ -1,9 +1,7 @@
 namespace ariadne
 
 priv const RECORDED_GLOBS: u64 = 700
-priv const LIVE_GLOBS: u64 = 50_000
 priv const PATHS_PER_GLOB: u64 = 4
-priv const LIVE_GLOBS_ON_SHORT_PATHS: u64 = 4_000
 /// The characters in front of the bracket of a group.
 priv const GROUP_KINDS: str = "@?+*!"
 /// Pieces of patterns that people write, and of patterns whose stars could take more than Bun gives them.
@@ -115,15 +113,6 @@ test "glob: a pattern matches the paths that Bun.Glob matches" {
         assert_same_lines("classes", shown_globs(classes), answer(mut r, "classes", t.path(), "glob-matches", [given_json(t.path(), asked_globs(classes))?])?, glob_marks(classes))
         let globs = thrown_globs(6, RECORDED_GLOBS)
         assert_same_lines("thrown", shown_globs(globs), answer(mut r, "thrown", t.path(), "glob-matches", [given_json(t.path(), asked_globs(globs))?])?, glob_marks(globs))
-        if is_live(r) {
-            let more = thrown_globs(7, live_rounds(LIVE_GLOBS))
-            assert_same_lines("more", shown_globs(more), reference_text(r, t.path(), "glob-matches", [given_json(t.path(), asked_globs(more))?])?, glob_marks(more))
-            let all: Vec<(str, Vec<str>)> = []
-            for own in thrown_globs(8, 2 * live_rounds(LIVE_GLOBS_ON_SHORT_PATHS)) {
-                if all.len() % 2 == 0 || own.0.contains("**") { all.push((own.0.clone(), short_paths(4))) }
-            }
-            assert_same_lines("all", shown_globs(all), reference_text(r, t.path(), "glob-matches", [given_json(t.path(), asked_globs(all))?])?, glob_marks(all))
-        }
         close_recording(r)?
     }
 }
@@ -169,12 +158,6 @@ test "glob: a pattern that ari refuses is refused with the words of TypeScript" 
         let lines: Vec<str> = []
         for text in texts { lines.push(glob_problems(text)) }
         assert_same_lines("problems", texts, answer(mut r, "problems", t.path(), "glob-problems", [given_json(t.path(), texts_json(texts))?])?, lines)
-        if is_live(r) {
-            let more = thrown_texts(9, live_rounds(LIVE_GLOBS), GLOB_PIECES, 6)
-            let own: Vec<str> = []
-            for text in more { own.push(glob_problems(text)) }
-            assert_same_lines("more problems", more, reference_text(r, t.path(), "glob-problems", [given_json(t.path(), texts_json(more))?])?, own)
-        }
         close_recording(r)?
     }
 }

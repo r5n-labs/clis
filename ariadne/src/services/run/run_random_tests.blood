@@ -1,8 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_RUN_STEPS: u64 = 26
-priv const LIVE_RUN_STEPS: u64 = 24
-priv const LIVE_RUN_STORIES: u64 = 4
 priv const SECONDS_BETWEEN_RUNS: u64 = 60
 priv const DEEDS_OF_AN_AGENT: u64 = 7
 priv const RUN_TASKS: [str; 4] = ["one", "one", "one", "two"]
@@ -110,10 +108,7 @@ test "run: thrown agents and what people do between their runs, as in TypeScript
         let t = std.r#test.TempDir.with_prefix("ariadne-thrown-run")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        assert_same_runs(mut r, "thrown", dir, thrown_run_story(17, RECORDED_RUN_STEPS), .Kept)?
-        if is_live(r) {
-            for i in 0..live_rounds(LIVE_RUN_STORIES) { assert_same_runs(mut r, "live$i", dir, thrown_run_story(2_000 + i, LIVE_RUN_STEPS), .Live)? }
-        }
+        assert_same_runs(mut r, "thrown", dir, thrown_run_story(17, RECORDED_RUN_STEPS))?
         close_recording(r)?
     }
 }

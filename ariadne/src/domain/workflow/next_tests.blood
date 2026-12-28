@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_NEXT: u64 = 300
-priv const LIVE_NEXT: u64 = 40_000
 priv const NEXT_AT: str = "2026-11-29T10:00:00.000Z"
 priv const NEXT_IDS: [str; 9] = ["alpha", "beta", "gamma", "delta", "a-b", "a1", "9", "10", "zulu"]
 priv const NEXT_PACKS: [str; 9] = ["basic", "basic", "basic", "tdd", "sdlc", "bugfix", "feature", "spike", "gone"]
@@ -177,7 +176,7 @@ priv fn next_line(one: NextCase, packs: [Pack]) -> str {
     "${compact_json(next_action_json(next_action(input)))} ${std.text.join(ids, " ")}"
 }
 
-priv fn compare_next(mut r: Recording, dir: str, title: str, cases: [NextCase]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+priv fn compare_next(mut r: Recording, dir: str, title: str, cases: [NextCase]) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let packs = builtin_packs()
     let asked: Vec<std.json.Value> = []
     let own: Vec<str> = []
@@ -195,7 +194,6 @@ test "next: the next action and the tasks that can start are those of TypeScript
         let r = recording("next-actions")?
         compare_next(mut r, t.path(), "pinned", pinned_next())?
         compare_next(mut r, t.path(), "thrown", thrown_next(91, RECORDED_NEXT))?
-        compare_next(mut r, t.path(), LIVE_TITLE, thrown_next(92, if is_live(r) { live_rounds(LIVE_NEXT) } else { 0 }))?
         close_recording(r)?
     }
 }

@@ -261,9 +261,6 @@ test "user-install: a plan, a preview and an installation for a user are those o
         assert_same_managed(mut r, "failing", dir, steps_in(FAILING_STORY)?)?
         let g = std.rand.seeded(90)
         for i in 0..3u64 { assert_same_managed(mut r, "thrown-$i", dir, thrown_user_story(mut g, 30))? }
-        if is_live(r) {
-            for i in 0..live_rounds(20) { assert_same_turns(r, "more-$i", dir, thrown_user_story(mut g, 50), 10 + g.below(30))? }
-        }
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }

@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_NAMES: u64 = 250
-priv const LIVE_NAMES: u64 = 40_000
 priv const IMPORT_PIECES: [str; 34] = [
     "@docs/a.md", "@a", "@", "a@b.c", "é@x", "`", "`", "``", "```", "```\n", "```js\n", "~~~\n", "\n", "\n", " ", " ", "\\", "\\ ", "#frag", ".", ",;:", ")]}>", "**", "_'\"", "\u{2028}", "\u{A0}", "é", "@/abs", "@~/x", "\0", "\r\n", "x/", "🦊", "\u{FEFF}",
 ]
@@ -19,16 +18,13 @@ priv const PINNED_LAUNCHERS: [str; 38] = [
 priv const MANIFEST_VALUES: [str; 29] = [
     "\"a\"", "\"\\u0061\"", "1", "1.0", "100", "1e2", "-0", "0", "-0.0", "1e999", "-1e999", "null", "true", "false", "{}", "[]", "[1,2]", "[2,1]", "[1]", "{\"a\":1,\"b\":2}", "{\"b\":2,\"a\":1}", "{\"a\":1,\"a\":2}", "{\"a\":2}", "{\"__proto__\":1}", "{\"__proto__\":null}", "{\"a\":{\"b\":[1]}}", "{\"2\":1,\"1\":1}", "{\"1\":1,\"2\":1}", "{\"a\":1,\"b\":2,\"c\":3}",
 ]
-priv const BROKEN_MANIFESTS: [str; 8] = ["", "[]", "null", "{", "1", "\"x\"", "\u{FEFF}{}", "{\"volta\":1,}"]
-priv const SIDE_MODES: [str; 7] = ["100644", "100644", "100644", "100755", "120000", "000000", "160000"]
 
 test "review: instructions import the same paths as in TypeScript" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-imports")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("imported-paths")?
-        let live: u64 = if is_live(r) { live_rounds(LIVE_NAMES) } else { 0 }
-        for (title, texts) in [("pinned", PINNED_IMPORTS.to_vec()), ("thrown", thrown_texts(201, RECORDED_NAMES, IMPORT_PIECES, 9)), (LIVE_TITLE, thrown_texts(202, live, IMPORT_PIECES, 14))] {
+        for (title, texts) in [("pinned", PINNED_IMPORTS.to_vec()), ("thrown", thrown_texts(201, RECORDED_NAMES, IMPORT_PIECES, 9))] {
             let asked: Vec<std.json.Value> = []
             let own: Vec<str> = []
             for text in texts {
@@ -46,12 +42,11 @@ test "review: the files that choose a program are the same as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-launchers")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("launchers")?
-        let live: u64 = if is_live(r) { live_rounds(LIVE_NAMES) } else { 0 }
         let manifests: Vec<str> = ["package.json", "packages/app/package.json"]
         let known: Set<str> = Set.new()
         for path in manifests { let _ = known.insert(path.clone()) }
         let rules = launcher_rules(known)
-        for (title, seed, count) in [("pinned", 0u64, PINNED_LAUNCHERS.len * 2), ("thrown", 203, RECORDED_NAMES), (LIVE_TITLE, 204, live)] {
+        for (title, seed, count) in [("pinned", 0u64, PINNED_LAUNCHERS.len * 2), ("thrown", 203, RECORDED_NAMES)] {
             let g = std.rand.seeded(seed)
             let asked: Vec<std.json.Value> = []
             let own: Vec<str> = []
@@ -67,13 +62,6 @@ test "review: the files that choose a program are the same as in TypeScript" {
         }
         close_recording(r)?
     }
-}
-
-priv fn thrown_manifest(mut g: std.rand.Rng) -> str {
-    if g.below(12) == 0 { return BROKEN_MANIFESTS[g.below(BROKEN_MANIFESTS.len)].clone() }
-    let members: Vec<str> = []
-    for _ in 0..g.below(4) { members.push("\"${["packageManager", "devEngines", "volta", "scripts"][g.below(4)]}\":${MANIFEST_VALUES[g.below(MANIFEST_VALUES.len)]}") }
-    "{${std.text.join(members, ",")}}"
 }
 
 /// One side of a changed manifest: the mode of the file and its text.
@@ -95,10 +83,7 @@ test "review: a manifest counts as changed when another program may start, as in
         for left in MANIFEST_SIDES {
             for right in MANIFEST_SIDES { sides.push((left.clone(), right.clone())) }
         }
-        let g = std.rand.seeded(205)
-        let thrown: Vec<((str, str), (str, str))> = []
-        for _ in 0..if is_live(r) { live_rounds(LIVE_NAMES) } else { 0 } { thrown.push((thrown_side(mut g), thrown_side(mut g))) }
-        for (title, pairs) in [("values", values), ("sides", sides), (LIVE_TITLE, thrown)] {
+        for (title, pairs) in [("values", values), ("sides", sides)] {
             let asked: Vec<std.json.Value> = []
             let own: Vec<str> = []
             for (base, snapshot) in pairs {
@@ -109,10 +94,6 @@ test "review: a manifest counts as changed when another program may start, as in
         }
         close_recording(r)?
     }
-}
-
-priv fn thrown_side(mut g: std.rand.Rng) -> (str, str) {
-    (SIDE_MODES[g.below(SIDE_MODES.len)].clone(), thrown_manifest(mut g))
 }
 
 test "review: a manifest that Blood cannot hold counts as changed" {

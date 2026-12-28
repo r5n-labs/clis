@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_PROMPTS: u64 = 60
-priv const LIVE_PROMPTS: u64 = 1_500
 priv const WHOLE_PROMPT_BYTES: u64 = 4_000
 priv const PROMPT_PIECES: [str; 9] = ["a line of words\n", "é", "🦊", "\u{FFFD}", "x", " ", "\n", "> quoted\n", "\u{2028}"]
 
@@ -64,18 +63,15 @@ test "review: the prompt of a reviewer is the same as in TypeScript, at any leng
         let t = std.r#test.TempDir.with_prefix("ariadne-prompt")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("review-prompts")?
-        let live: u64 = if is_live(r) { live_rounds(LIVE_PROMPTS) } else { 0 }
-        for (title, seed, count) in [("thrown", 231u64, RECORDED_PROMPTS), (LIVE_TITLE, 232, live)] {
-            let g = std.rand.seeded(seed)
-            let asked: Vec<std.json.Value> = []
-            let own: Vec<str> = []
-            for _ in 0..count {
-                let (input, history) = thrown_prompt(mut g)
-                asked.push(prompt_input_json(input, history))
-                own.push(prompt_line(input))
-            }
-            compare_lines(mut r, t.path(), title, "review-prompts", asked, own)?
+        let g = std.rand.seeded(231)
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        for _ in 0..RECORDED_PROMPTS {
+            let (input, history) = thrown_prompt(mut g)
+            asked.push(prompt_input_json(input, history))
+            own.push(prompt_line(input))
         }
+        compare_lines(mut r, t.path(), "thrown", "review-prompts", asked, own)?
         close_recording(r)?
     }
 }

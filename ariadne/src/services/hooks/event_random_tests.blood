@@ -1,9 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_HOOKS: u64 = 60
-/// How many more stories a recording compares without keeping them, and how many steps each has.
-priv const LIVE_EVENT_STORIES: u64 = 12
-priv const LIVE_EVENTS: u64 = 60
 
 priv const THROWN_AGENTS: [str; 7] = ["claude", "claude", "claude", "codex", "gemini", "cursor", "copilot"]
 priv const THROWN_EVENTS: [str; 10] = ["before-edit", "before-edit", "before-shell", "before-shell", "after-tool", "after-tool", "stop", "stop", "pre-compact", "session-start"]
@@ -88,9 +85,6 @@ test "event: thrown events of all agents are answered as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         assert_same_tasks(mut r, "thrown", dir, thrown_event_story(71, RECORDED_HOOKS)?, .Kept)?
-        if is_live(r) {
-            for i in 0..live_rounds(LIVE_EVENT_STORIES) { assert_same_tasks(mut r, "live$i", dir, thrown_event_story(4_000 + i, LIVE_EVENTS)?, .Live)? }
-        }
         close_recording(r)?
     }
 }

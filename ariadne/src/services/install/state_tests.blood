@@ -1,7 +1,5 @@
 namespace ariadne
 
-priv const LIVE_STATE_STORIES: u64 = 8
-priv const STATE_STORY_STEPS: u64 = 25
 priv const STORY_PROGRAMS: str = "files/bin"
 
 /// What an agent answers that is asked for its version, by what is unusual about it.
@@ -378,16 +376,6 @@ priv fn assert_same_install_in(mut r: Recording, title: str, trees: (str, str), 
     assert_same(title, expected, install_lines_at_home(mine, steps)?)
 }
 
-/// `assert_same_install` for a story that no recording keeps.
-priv fn assert_same_made_up_install(r: Recording, title: str, dir: str, programs: [(str, str)], steps: [std.json.Value]) needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
-    assert_same_made_up_install_in(r, title, install_trees(dir, title, programs)?, steps)?
-}
-
-priv fn assert_same_made_up_install_in(r: Recording, title: str, trees: (str, str), steps: [std.json.Value]) needs { StoryPlaces } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
-    let (theirs, mine) = trees
-    assert_same(title, reference_text(r, theirs, "installation-steps", [given_json(theirs, js_list(steps.to_vec()))?])?, install_lines_at_home(mine, steps)?)
-}
-
 /// The steps of a story that has one on each line.
 priv fn written_steps(story: str) -> Vec<std.json.Value> fails { std.json.Bad } {
     let out: Vec<std.json.Value> = []
@@ -399,29 +387,6 @@ priv fn written_steps(story: str) -> Vec<std.json.Value> fails { std.json.Bad } 
 priv fn agent_programs(given: [(str, u64)]) -> Vec<(str, str)> {
     let out: Vec<(str, str)> = []
     for (name, at) in given { out.push((name.clone(), VERSION_SCRIPTS[at].clone())) }
-    out
-}
-
-/// Programs of agents by chance, some of them broken.
-priv fn thrown_agent_programs(mut g: std.rand.Rng) -> Vec<(str, str)> {
-    let out: Vec<(str, str)> = []
-    for name in ["claude", "codex", "copilot", "cursor", "cursor-agent", "gemini", "ari"] { if g.below(2) == 0 { out.push((name.clone(), VERSION_SCRIPTS[g.below(VERSION_SCRIPTS.len)].clone())) } }
-    out
-}
-
-/// A repository that people and ari changed by chance, with a look at it now and then.
-priv fn thrown_state_story(mut g: std.rand.Rng, steps: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
-    let pool = written_steps("$HOOK_FILES_STORY$FOUND_STORY")?
-    let out: Vec<std.json.Value> = written_steps("[\"shell\",\"git init -q\"]")?
-    for _ in 0..steps {
-        let step = pool[g.below(pool.len())].clone()
-        let name = text_at(items_of(step), 0)
-        if name == "shell" || name == "chmod" || (name == "makeDirectory" && text_at(items_of(step), 1).ends_with("pre-push")) { continue }
-        out.push(step)
-        if g.below(3) == 0 { out.push(js_list([clikit.str_json("shell"), clikit.str_json(["git add -A || true", "git reset -q", "git rm -rq --cached . || true", "printf '.c*\\n' >.gitignore", "rm -f .gitignore lefthook.yml"][g.below(5)])])) }
-        if g.below(3) == 0 { out.push(js_list([clikit.str_json("state")])) }
-    }
-    out.push(js_list([clikit.str_json("state")]))
     out
 }
 
@@ -453,13 +418,6 @@ test "installation: a project is seen as in TypeScript, whatever stands there" {
         assert_same_install(mut r, "hooks", dir, agent_programs([("claude", 3), ("codex", 4), ("cursor", 0), ("cursor-agent", 5)]), written_steps(HOOK_FILES_STORY)?)?
         assert_same_install(mut r, "checked", dir, [], written_steps(CHECKED_STORY)?)?
         assert_same_install(mut r, "places", dir, [], written_steps(PLACES_STORY)?)?
-        if is_live(r) {
-            let g = std.rand.seeded(89)
-            for i in 0..live_rounds(LIVE_STATE_STORIES) {
-                let steps = thrown_state_story(mut g, STATE_STORY_STEPS)?
-                assert_same_made_up_install(r, "more-$i", dir, thrown_agent_programs(mut g), steps)?
-            }
-        }
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }

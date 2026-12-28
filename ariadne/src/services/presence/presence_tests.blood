@@ -431,7 +431,7 @@ priv const STORY_TURN: [str; 33] = [
 ]
 
 /// The keys and signatures that the stories name, from the script that knows how a security key signs.
-priv fn made_touches(mut r: Recording, dir: str) -> Vec<(str, str)> needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault } {
+priv fn made_touches(mut r: Recording, dir: str) -> Vec<(str, str)> fails { clikit.Fault } {
     let made: [MadeTouch; 10] = [
         MadeTouch { label: "touched", flags: 1 },
         MadeTouch { label: "verified", flags: 5 },

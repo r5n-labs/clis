@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_AGENT_STEPS: u64 = 60
-priv const LIVE_AGENT_STEPS: u64 = 120
 priv const CONFIG_FILE: str = ".ari/config.json"
 /// Configurations that people write: other layouts, comments, and what ari cannot use.
 priv const PEOPLE_CONFIGS: [str; 9] = [
@@ -95,10 +94,7 @@ priv fn compare_agent_stories() needs { Seated } fails { clikit.Fault, std.sys.I
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = real_path(t.path())?
     let query = StepQuery { name: "agent-commands", places: [".ari"] }
-    for (title, steps) in [("lines", agents_story()?), ("trust", trust_in_agents_story()), ("thrown", thrown_agent_steps(3, RECORDED_AGENT_STEPS))] { assert_same_command_steps(mut r, title, dir, steps, true, query)? }
-    if is_live(r) {
-        for seed in 10..12 { assert_same_command_steps(mut r, "more-$seed", dir, thrown_agent_steps(seed, live_rounds(LIVE_AGENT_STEPS)), false, query)? }
-    }
+    for (title, steps) in [("lines", agents_story()?), ("trust", trust_in_agents_story()), ("thrown", thrown_agent_steps(3, RECORDED_AGENT_STEPS))] { assert_same_command_steps(mut r, title, dir, steps, query)? }
     close_recording(r)?
 }
 
@@ -112,7 +108,7 @@ priv fn compare_agent_homes() needs { Seated } fails { clikit.Fault, std.sys.IoE
     defer std.r#test.TempDir.close_quiet(move t)
     let steps: Vec<std.json.Value> = []
     for (name, place) in [("HOME", "/nowhere"), ("CODEX_HOME", "/nowhere/codex"), ("XDG_CONFIG_HOME", "/nowhere")] { steps.push(ran_with([(name.clone(), place.clone())], ["agents", "add", "claude"])) }
-    assert_same_command_steps(mut r, "homes", real_path(t.path())?, steps, true, StepQuery { name: "agent-commands", places: [".ari"] })?
+    assert_same_command_steps(mut r, "homes", real_path(t.path())?, steps, StepQuery { name: "agent-commands", places: [".ari"] })?
     assert r.entries[0].1.split(HOME_REFUSAL).len() == 4
     close_recording(r)?
 }

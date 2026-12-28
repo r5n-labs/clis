@@ -79,10 +79,6 @@ test "ledger: the lines of a turns file are read as in TypeScript" {
         let kept = ledger_cases(1, 40, t.path())?
         assert kept.1.filter({ line => line.len() > 1000 }).len() > 20
         assert_same_lines("files", kept.1, answer(mut r, "files", t.path(), "ledger-files", [given_json(t.path(), kept.0)?])?, kept.1)
-        if is_live(r) {
-            let more = ledger_cases(2, live_rounds(3000), t.path())?
-            assert_same_lines("more files", more.1, reference_text(r, t.path(), "ledger-files", [given_json(t.path(), more.0)?])?, more.1)
-        }
         let paths = run_paths_under(t.path(), t.path())
         assert read_turns(paths, "2026-01-05-130000")? == []
         put(turns_file(paths, CASE_RUN), LEDGER_LINES[1].replace("\"exitCode\":0", LARGE_EXIT_CODE))?

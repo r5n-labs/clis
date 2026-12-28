@@ -1,17 +1,14 @@
 namespace ariadne
 
-/// How many generated texts a recording keeps, and how many more it compares without keeping them;
-/// `ARIADNE_ROUNDS` sets another number for the second.
+/// How many generated texts a recording keeps.
 priv const RECORDED_GUARD_TEXTS: u64 = 600
-priv const LIVE_GUARD_TEXTS: u64 = 5_000
 priv const RECORDED_PAIRS: u64 = 400
-priv const LIVE_PAIRS: u64 = 4_000
 /// Has no factor in common with the number of pairs, so that its multiples go through all of them.
 priv const PAIR_STEP: u64 = 10_007
 /// As many bytes as one search reads whatever they are; a longer line can be refused.
 priv const SEARCHED_LINE: u64 = 65_536
 
-/// The flags of `text` as `scripts/reference-privacy.ts` writes them.
+/// The flags of a text as the recordings write them.
 priv fn shown_flags(found: Result<Vec<PrivacyFlag>, clikit.Fault>) -> str {
     let .Ok(flags) = found else { return "stopped" }
     let out: Vec<str> = []
@@ -106,15 +103,6 @@ priv fn long_texts() -> Vec<str> {
     [long_line(SEARCHED_LINE, 0), long_line(SEARCHED_LINE + 1, 2), long_line(SEARCHED_LINE + 4_321, 4), last]
 }
 
-/// The same with a secret in more places of lines of more lengths.
-priv fn more_long_texts() -> Vec<str> {
-    let out: Vec<str> = []
-    for length in [SEARCHED_LINE - 1, SEARCHED_LINE, SEARCHED_LINE + 1, 3 * SEARCHED_LINE] {
-        for place in 0..5 { out.push(long_line(length, place)) }
-    }
-    out
-}
-
 test "privacy: the samples have the flags and the redaction of TypeScript" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-privacy")?
@@ -155,11 +143,6 @@ test "privacy: generated texts have the flags and the redaction of TypeScript" {
         let r = recording("privacy-made")?
         let p = privacy_patterns()
         assert_guard_answers("made", answer(mut r, "made", t.path(), "privacy-made", ["1", "$RECORDED_GUARD_TEXTS"])?) { text => privacy_answer(p, text) }
-        if is_live(r) {
-            let rounds = "${live_rounds(LIVE_GUARD_TEXTS)}"
-            let more = reference_text(r, t.path(), "privacy-made", [rounds.clone(), rounds.clone()])?
-            assert_guard_answers("more", more) { text => privacy_answer(p, text) }
-        }
         close_recording(r)?
     }
 }
@@ -179,10 +162,6 @@ test "privacy: two samples side by side leave nothing behind, and a second redac
         let p = privacy_patterns()
         let texts = pair_texts(RECORDED_PAIRS)
         assert_same_lines("pairs", texts, answer(mut r, "pairs", t.path(), "privacy-texts", [given_json(t.path(), texts_json(texts))?])?, privacy_answers(p, texts))
-        if is_live(r) {
-            texts = pair_texts(live_rounds(LIVE_PAIRS))
-            assert_same_lines("more pairs", texts, reference_text(r, t.path(), "privacy-texts", [given_json(t.path(), texts_json(texts))?])?, privacy_answers(p, texts))
-        }
         for text in texts {
             let once = redact_private(p, text)?
             assert "$text ${shown_flags(try scan_privacy(p, once, .Commit))}" == "$text -"
@@ -200,10 +179,6 @@ test "privacy: a text of any length is searched as in TypeScript" {
         let texts = long_texts()
         let p = privacy_patterns()
         assert_same_lines("long", texts, answer(mut r, "long", t.path(), "privacy-texts", [given_json(t.path(), texts_json(texts))?])?, privacy_answers(p, texts))
-        if is_live(r) {
-            texts = more_long_texts()
-            assert_same_lines("longer", texts, reference_text(r, t.path(), "privacy-texts", [given_json(t.path(), texts_json(texts))?])?, privacy_answers(p, texts))
-        }
         close_recording(r)?
     }
 }

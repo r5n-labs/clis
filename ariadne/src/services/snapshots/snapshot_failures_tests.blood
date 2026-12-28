@@ -119,7 +119,7 @@ test "snapshot: savers at the same time keep the history whole" {
         let dir = real_path(t.path())?
         let f = provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } { snapshot_fixture(dir)? }
         let vars: [(str, Option<str>); 2] = [("HOME", .Some(dir.clone())), ("GIT_CONFIG_NOSYSTEM", .Some("1"))]
-        for i in 0..WRITERS { start_background(dir, "saver$i", [lock_program(.Blood)?, "snapshots", f.root.clone(), PLANNED, PLAN_PATH, "$NOTES_OF_A_WRITER"], vars)? }
+        for i in 0..WRITERS { start_background(dir, "saver$i", [lock_program()?, "snapshots", f.root.clone(), PLANNED, PLAN_PATH, "$NOTES_OF_A_WRITER"], vars)? }
         for i in 0..WRITERS { assert background_exit(dir, "saver$i")? == 0 }
         let history = read_snapshots("${f.root}/.git/ari")?
         assert history.unreadable.is_empty() && history.entries.len() > 1

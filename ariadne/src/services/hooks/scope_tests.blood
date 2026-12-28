@@ -94,7 +94,7 @@ priv fn scope_scenarios() -> Vec<GitScenario> {
         out.push(GitScenario { name: "gone-$status", script: "$SEEDED${task_script("work", status, RECORDED_BASE, "[\"src/**\"]", "basic")}${pointer_script("work")}rm .ari/tasks/work.md", questions: SCOPE_QUESTIONS.clone() })
     }
     out.push(GitScenario { name: "no-base", script: "$SEEDED${task_script("work", "active", "null", "[\"src/**\"]", "basic")}${pointer_script("work")}echo 2 >docs/d.md; git commit -qam later; echo 2 >src/a.txt", questions: SCOPE_QUESTIONS.clone() })
-    out.push(GitScenario { name: "wrong-base", script: "$SEEDED${task_script("work", "active", "\"${"0".repeat(40)}\"","[\"src/**\"]", "basic")}${pointer_script("work")}echo 2 >docs/d.md; git add docs", questions: "[[\"checkScope\",true]]", live: "[[\"checkScope\",false]]" })
+    out.push(GitScenario { name: "wrong-base", script: "$SEEDED${task_script("work", "active", "\"${"0".repeat(40)}\"","[\"src/**\"]", "basic")}${pointer_script("work")}echo 2 >docs/d.md; git add docs", questions: "[[\"checkScope\",true]]" })
     for (name, pack, more) in [
         ("sdlc", "sdlc", ""), ("unknown-pack", "nope", ""), ("own-pack", "drawn", "printf 'name: drawn\\ndescription: d\\nstages:\\n  - name: build\\n    instruction: Draw {id}.\\n    gates: [{ kind: artifact, path: \".ari/designs/{id}.svg\", minBytes: 1 }, { kind: artifact, path: \"docs/{id}.md\", minBytes: 1 }]\\n' >.ari/packs/drawn.yaml\n"),
         ("broken-pack", "sdlc", "echo 'name: [' >.ari/packs/bad.yaml\n"),
@@ -156,8 +156,8 @@ priv fn shown_workspace(w: ActiveWorkspace) -> std.json.Value {
     ])
 }
 
-priv fn hook_answer_lines(dir: str, scenarios: [GitScenario], live: bool) -> Vec<str> needs { Store, clikit.Sys } fails { std.json.Bad } {
-    answer_lines(dir, scenarios, live) { root, name, args => thrown_line(try hook_answer(root, name, args)) }?
+priv fn hook_answer_lines(dir: str, scenarios: [GitScenario]) -> Vec<str> needs { Store, clikit.Sys } fails { std.json.Bad } {
+    answer_lines(dir, scenarios) { root, name, args => thrown_line(try hook_answer(root, name, args)) }?
 }
 
 /// The git commands of each answer in one order: TypeScript starts some of them at the same time.
@@ -183,13 +183,9 @@ priv fn assert_same_hook_answers(mut r: Recording, dir: str, scenarios: [GitScen
         for s in scenarios { build_fixture(std.path.join(dir, s.name), s.script)? }
     }
     provide { std.sys.Env.Fixed(logged_git(dir)?) } {
-        let expected = answer(mut r, "answers", dir, "hook-answers", [given_json(dir, asked_git(scenarios, false)?)?])?
+        let expected = answer(mut r, "answers", dir, "hook-answers", [given_json(dir, asked_git(scenarios)?)?])?
         assert expected.contains(" git <")
-        assert_same("answers", expected, with_sorted_commands(hook_answer_lines(dir, scenarios, false)?).replace(dir, "<dir>"))
-        if is_live(r) {
-            let more = reference_text(r, dir, "hook-answers", [given_json(dir, asked_git(scenarios, true)?)?])?
-            assert_same("answers of git", more, with_sorted_commands(hook_answer_lines(dir, scenarios, true)?).replace(dir, "<dir>"))
-        }
+        assert_same("answers", expected, with_sorted_commands(hook_answer_lines(dir, scenarios)?).replace(dir, "<dir>"))
     }
 }
 

@@ -82,9 +82,8 @@ priv fn member_texts(v: std.json.Value, key: str) -> Vec<str> {
     if v.get_view(key) is .Some(value) { texts_of(value) } else { [] }
 }
 
-/// Asks both versions every one of `steps` and compares what they give. `kept` says whether the answers belong
-/// to the recording.
-priv fn assert_same_search(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+/// Asks every one of `steps` and compares what they give.
+priv fn assert_same_search(mut r: Recording, title: str, dir: str, steps: [std.json.Value]) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let asked: Vec<str> = []
     let given: Vec<str> = []
     for step in steps {
@@ -92,6 +91,5 @@ priv fn assert_same_search(mut r: Recording, title: str, dir: str, steps: [std.j
         given.push(compact_json(search_answer(step)))
     }
     let file = given_json(dir, js_list(steps.to_vec()))?
-    let theirs = if kept { answer(mut r, title, dir, "search", [file])? } else { reference_text(r, dir, "search", [file])? }
-    assert_same_lines(title, asked, theirs, given)
+    assert_same_lines(title, asked, answer(mut r, title, dir, "search", [file])?, given)
 }

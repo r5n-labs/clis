@@ -1,9 +1,7 @@
 namespace ariadne
 
 priv const RECORDED_HOME_FILES: u64 = 800
-priv const LIVE_HOME_FILES: u64 = 20_000
 priv const RECORDED_REASONS: u64 = 400
-priv const LIVE_REASONS: u64 = 20_000
 
 /// What the script of the dialog can print, and texts that it cannot.
 priv const TOUCH_ANSWERS: [str; 40] = [
@@ -46,24 +44,17 @@ test "presence: every answer of the dialog means the same as in TypeScript" {
                 assert_same_digests(mut r, title, "presence-outcomes", t.path(), js_list(asked), inputs, given)?
             }
         }
-        for (title, seed, count) in [("reasons", 21u64, RECORDED_REASONS), ("more reasons", 22, live_rounds(LIVE_REASONS))] {
-            if title != "reasons" && !is_live(r) { continue }
-            let pieces: [str; 18] = [" ", "\n", "\n", "\t", "\r", "a", "approve the design stage of ari task one", "Größe", "😀", "👩‍👩‍👧", "\u{202e}", "\u{2028}", "\u{feff}", "\u{a0}", "\u{7}", "…", "\"'\\$$`", "x y  z"]
-            let reasons = thrown_texts(seed, count, pieces, 40)
-            for length in 195..204 {
-                let whole: str = repeated("x", length)
-                reasons.push("$whole😀")
-                reasons.push("${whole}é")
-                reasons.push(whole)
-            }
-            let given: Vec<str> = []
-            for reason in reasons { given.push(js_string(presence_reason(reason))) }
-            if is_live(r) && title != "reasons" {
-                assert_same_lines(title, reasons, reference_text(r, t.path(), "presence-reasons", [given_json(t.path(), texts_json(reasons))?])?, given)
-            } else {
-                assert_same_digests(mut r, title, "presence-reasons", t.path(), texts_json(reasons), reasons, given)?
-            }
+        let pieces: [str; 18] = [" ", "\n", "\n", "\t", "\r", "a", "approve the design stage of ari task one", "Größe", "😀", "👩‍👩‍👧", "\u{202e}", "\u{2028}", "\u{feff}", "\u{a0}", "\u{7}", "…", "\"'\\$$`", "x y  z"]
+        let reasons = thrown_texts(21, RECORDED_REASONS, pieces, 40)
+        for length in 195..204 {
+            let whole: str = repeated("x", length)
+            reasons.push("$whole😀")
+            reasons.push("${whole}é")
+            reasons.push(whole)
         }
+        let given: Vec<str> = []
+        for reason in reasons { given.push(js_string(presence_reason(reason))) }
+        assert_same_digests(mut r, "reasons", "presence-reasons", t.path(), texts_json(reasons), reasons, given)?
         close_recording(r)?
     }
 }
@@ -149,41 +140,28 @@ test "presence: the files of the user are read and refused as in TypeScript" {
         let (ours, theirs) = (std.path.join(real_path(t.path())?, "ours"), std.path.join(real_path(t.path())?, "theirs"))
         std.sys.Fs.make_dir_all(theirs)?
         let r = recording("presence-files")?
-        for (title, seed, count) in [("recorded", 31u64, RECORDED_HOME_FILES), ("live", 32, live_rounds(LIVE_HOME_FILES))] {
-            if title == "live" && !is_live(r) { continue }
-            let g = std.rand.seeded(seed)
-            let (asked, texts, given): (Vec<std.json.Value>, Vec<str>, Vec<str>) = ([], [], [])
-            for i in 0..count {
-                let file: str = if i % 2 == 0 { "permission" } else { "preference" }
-                let text = thrown_home_file(mut g, file)
-                asked.push(js_object([("file", clikit.str_json(file)), ("text", clikit.str_json(text))]))
-                provide { std.sys.Env.Fixed(fixture_env(ours, [])?) } {
-                    put(std.path.join(ours, ".ari/none"), "")?
-                    require_own_home(ours)?
-                    if file == "permission" {
-                        put(agent_permission_path()?, text)?
-                        given.push(compact_json(told_read(read_agent_permission()?, permission_json)).replace(ours, "<dir>"))
-                    } else {
-                        put(presence_preference_path()?, text)?
-                        given.push(compact_json(told_read(read_presence_preference()?, preference_json)).replace(ours, "<dir>"))
-                    }
+        let g = std.rand.seeded(31)
+        let (asked, texts, given): (Vec<std.json.Value>, Vec<str>, Vec<str>) = ([], [], [])
+        for i in 0..RECORDED_HOME_FILES {
+            let file: str = if i % 2 == 0 { "permission" } else { "preference" }
+            let text = thrown_home_file(mut g, file)
+            asked.push(js_object([("file", clikit.str_json(file)), ("text", clikit.str_json(text))]))
+            provide { std.sys.Env.Fixed(fixture_env(ours, [])?) } {
+                put(std.path.join(ours, ".ari/none"), "")?
+                require_own_home(ours)?
+                if file == "permission" {
+                    put(agent_permission_path()?, text)?
+                    given.push(compact_json(told_read(read_agent_permission()?, permission_json)).replace(ours, "<dir>"))
+                } else {
+                    put(presence_preference_path()?, text)?
+                    given.push(compact_json(told_read(read_presence_preference()?, preference_json)).replace(ours, "<dir>"))
                 }
-                texts.push(text)
             }
-            assert_same_home_files(mut r, title, theirs, js_list(asked), texts, given)?
+            texts.push(text)
         }
+        assert_same_digests(mut r, "recorded", "presence-files", theirs, js_list(asked), texts, given)?
         close_recording(r)?
     }
-}
-
-/// `assert_same_digests` for a group that a recording keeps, and `assert_same_lines` for one that only a
-/// run which records compares.
-priv fn assert_same_home_files(mut r: Recording, title: str, dir: str, asked: std.json.Value, texts: [str], given: [str]) needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
-    if title == "live" {
-        assert_same_lines(title, texts, reference_text(r, dir, "presence-files", [given_json(dir, asked)?])?, given)
-        return
-    }
-    assert_same_digests(mut r, title, "presence-files", dir, asked, texts, given)?
 }
 
 /// A program in `dir` in place of the one that opens the dialog.

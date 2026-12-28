@@ -1,6 +1,5 @@
 namespace ariadne
 
-priv const LIVE_MANAGED_STORIES: u64 = 60
 priv const MANAGED_STORY_STEPS: u64 = 40
 /// The commands of hooks that the thrown settings hold: ones of ari, old and new, and ones that only look like
 /// it. `<agent>` stands for an agent.
@@ -156,20 +155,6 @@ priv fn assert_same_managed(mut r: Recording, title: str, dir: str, steps: [std.
     assert_same(title, expected, managed_lines_at_home(mine, steps)?)
 }
 
-/// Compares `steps` with TypeScript, and lets each version go on where the other one stopped after `turn` steps.
-priv fn assert_same_turns(r: Recording, title: str, dir: str, steps: [std.json.Value], turn: u64) needs { Store, clikit.Sys, std.sys.Stdio } fails { clikit.Fault, PatternStopped, std.sys.IoError, std.Malformed } {
-    let (whole, own) = managed_trees(dir, "$title-whole")?
-    let expected = reference_text(r, whole, "managed", [given_json(whole, js_list(steps.to_vec()))?])?
-    assert_same(title, expected, managed_lines_at_home(own, steps)?)
-    let rest = std.text.join(expected.split("\n")[2 * turn..].to_vec(), "\n")
-    let (theirs, mine) = managed_trees(dir, "$title-turns")?
-    let (first, second) = (js_list(steps[..turn].to_vec()), js_list(steps[turn..].to_vec()))
-    let _ = reference_text(r, theirs, "managed", [given_json(theirs, first)?])?
-    assert_same("$title, Blood after TypeScript", rest, managed_lines_at_home(theirs, steps[turn..])?)
-    let _ = managed_lines_at_home(mine, steps[..turn])?
-    assert_same("$title, TypeScript after Blood", rest, reference_text(r, mine, "managed", [given_json(mine, second)?])?)
-}
-
 /// What installing and removing must leave alone, each file with what a person wrote there.
 priv fn managed_story() -> Vec<std.json.Value> {
     let out: Vec<std.json.Value> = []
@@ -295,9 +280,6 @@ test "hookfile: hooks are put into the settings of every agent and taken out aga
         assert_same_managed(mut r, "agents", dir, managed_story())?
         let g = std.rand.seeded(41)
         for i in 0..4u64 { assert_same_managed(mut r, "thrown-$i", dir, thrown_managed_story(mut g, MANAGED_STORY_STEPS)?)? }
-        if is_live(r) {
-            for i in 0..live_rounds(LIVE_MANAGED_STORIES) { assert_same_turns(r, "more-$i", dir, thrown_managed_story(mut g, 3 * MANAGED_STORY_STEPS)?, g.below(3 * MANAGED_STORY_STEPS))? }
-        }
         close_recording(r)?
     }
 }

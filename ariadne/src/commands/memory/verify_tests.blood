@@ -213,11 +213,6 @@ priv fn compare_texts(file: str, stories: [(CallSource, str)]) needs { UserPlace
             let w = new_world(root)?
             let calls = tell_calls(source, mut w, story)?
             let told = answer(mut r, story, dir, "verify-command", [asked_calls(dir, name, calls)?])?
-            if is_live(r) {
-                std.sys.Fs.remove_tree(root)?
-                w = new_world(root)?
-                let _calls = tell_calls(source, mut w, story)?
-            }
             (told, calls)
         }
         if !is_same_report(story, told, verify_transcripts(seat, name, calls)?) { differing.push(story.clone()) }
@@ -291,7 +286,6 @@ test "verify-text: words that exclude each other are refused as in TypeScript, a
 /// The first seed of the thrown histories whose text is compared.
 priv const TEXT_SEED: u64 = 9_000
 priv const MADE_TEXT_HISTORIES: u64 = 4
-priv const LIVE_TEXT_HISTORIES: u64 = 6
 
 test "verify-text: the text about thrown and forged histories is the one of TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, CommitAnswers.Kept } {
@@ -300,19 +294,13 @@ test "verify-text: the text about thrown and forged histories is the one of Type
         let dir = canonical_path(t.path())
         let r = recording("verify-text-made")?
         let seat = verify_seat(dir)?
-        let rounds = live_rounds(LIVE_TEXT_HISTORIES)
         let reports: Vec<(str, Vec<Vec<str>>, str)> = []
         provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
             require_own_home(dir)?
-            let places = made_histories(dir, TEXT_SEED, MADE_TEXT_HISTORIES)?
-            let kept = places.len()
-            if is_live(r) { places.append_move(made_histories(dir, TEXT_SEED + LIVE_SEED, rounds)?) }
-            for i in 0..places.len() {
-                let place = places[i].clone()
+            for place in made_histories(dir, TEXT_SEED, MADE_TEXT_HISTORIES)? {
                 let calls = verify_calls(place.looks)
-                let given = asked_calls(dir, place.name, calls)?
-                let told = if i < kept { answer(mut r, place.name, dir, "verify-command", [given])? } else { reference_text(r, dir, "verify-command", [given])? }
-                reports.push((place.name, calls, told))
+                let told = answer(mut r, place.name, dir, "verify-command", [asked_calls(dir, place.name, calls)?])?
+                reports.push((place.name.clone(), calls, told))
             }
         }
         for (name, calls, told) in reports { assert is_same_report(name, told, verify_transcripts(seat, name, calls)?) }

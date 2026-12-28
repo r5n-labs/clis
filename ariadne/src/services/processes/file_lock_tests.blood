@@ -38,14 +38,14 @@ test "lock: the lock of a file is judged by its age, whoever holds it" {
 }
 
 /// Lets `racers` write `rounds` receipts each into one file at once, and looks for every one of them.
-priv fn race_receipts(state: str, control: str, racers: [LockVersion], rounds: u64) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+priv fn race_receipts(state: str, control: str, racers: u64, rounds: u64) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
     std.sys.Fs.make_dir_all(control)?
-    for i in 0..racers.len { start_background(control, "racer-$i", [lock_program(racers[i])?, "receipt-race", state.clone(), "racer-$i", "$rounds"], [])? }
-    for i in 0..racers.len {
+    for i in 0..racers { start_background(control, "racer-$i", [lock_program()?, "receipt-race", state.clone(), "racer-$i", "$rounds"], [])? }
+    for i in 0..racers {
         let code = background_exit(control, "racer-$i")?
         if code != 0 { fail plain_fault(read_file(std.path.join(control, "racer-$i.err"))?) }
     }
-    for i in 0..racers.len {
+    for i in 0..racers {
         for round in 0..rounds { assert read_receipt(state, "racer-$i-$round", "race.json") is .Some(receipt) && receipt.installed == "racer-$i" }
     }
     assert names_in(state)? == ["race.json"]
@@ -55,9 +55,7 @@ test "lock: processes that write receipts at once lose none" {
     provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-receipts")?
         defer std.r#test.TempDir.close_quiet(move t)
-        race_receipts(std.path.join(t.path(), "blood"), std.path.join(t.path(), "blood-control"), [.Blood, .Blood, .Blood, .Blood], 15)?
-        if (std.sys.Env.var("ARIADNE_REFERENCE") ?? "").is_empty() { return }
-        race_receipts(std.path.join(t.path(), "both"), std.path.join(t.path(), "both-control"), [.Blood, .TypeScript, .Blood, .TypeScript], 30)?
+        race_receipts(std.path.join(t.path(), "blood"), std.path.join(t.path(), "blood-control"), 4, 15)?
     }
 }
 
@@ -69,7 +67,7 @@ priv fn set_age(path: str, age_ms: i64) needs { std.sys.Fs, std.sys.Clock } fail
 }
 
 /// Lets `racers` want each of many abandoned locks at the same moment, and looks for one owner of each.
-priv fn race_aged_locks(dir: str, racers: [LockVersion]) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+priv fn race_aged_locks(dir: str, racers: u64) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
     let (locks, control) = (std.path.join(dir, "locks"), std.path.join(dir, "control"))
     std.sys.Fs.make_dir_all(control)?
     for i in 0..AGED_LOCKS {
@@ -77,9 +75,9 @@ priv fn race_aged_locks(dir: str, racers: [LockVersion]) needs { Programs } fail
         set_age(std.path.join(locks, "$i.lock"), AGED_LIMIT_MS + 1000)?
     }
     let start = std.sys.Clock.wall().ns / NS_PER_MS.to_i64() + RACE_HEAD_START_MS
-    for i in 0..racers.len { start_background(control, "racer-$i", [lock_program(racers[i])?, "aged-race", locks.clone(), control.clone(), "racer-$i", "$AGED_LOCKS", "$start"], [])? }
+    for i in 0..racers { start_background(control, "racer-$i", [lock_program()?, "aged-race", locks.clone(), control.clone(), "racer-$i", "$AGED_LOCKS", "$start"], [])? }
     let owners: Map<str, str> = Map.new()
-    for i in 0..racers.len {
+    for i in 0..racers {
         let code = background_exit(control, "racer-$i")?
         if code != 0 { fail plain_fault(read_file(std.path.join(control, "racer-$i.err"))?) }
         for n in read_file(std.path.join(control, "won-racer-$i"))?.split_whitespace() {
@@ -96,9 +94,7 @@ test "lock: of two processes that find one abandoned lock at once, one takes it"
     provide { std.sys.Host, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-aged")?
         defer std.r#test.TempDir.close_quiet(move t)
-        race_aged_locks(std.path.join(t.path(), "blood"), [.Blood, .Blood])?
-        if (std.sys.Env.var("ARIADNE_REFERENCE") ?? "").is_empty() { return }
-        race_aged_locks(std.path.join(t.path(), "both"), [.Blood, .TypeScript])?
+        race_aged_locks(std.path.join(t.path(), "blood"), 2)?
     }
 }
 

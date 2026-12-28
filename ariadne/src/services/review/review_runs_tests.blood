@@ -83,7 +83,7 @@ priv fn argus_report_text(rows: [std.json.Value], more: std.json.Value) -> str {
     compact_json(js_object(members))
 }
 
-/// What Blood gives for the steps of `reference-review-runs.ts` in the project `root`.
+/// What Blood gives for the steps of a story of reviews in the project `root`.
 priv fn review_act(root: str, name: str, args: [std.json.Value]) -> std.json.Value needs { Storied } fails { clikit.Fault } {
     let heard = join_path(root, ".git/heard")
     match name {

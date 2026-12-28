@@ -14,8 +14,6 @@ priv struct RegressionCourse {
     label: Option<str> = .Some("a-task regression")
     /// Variables of the environment, with `{root}` for the repository.
     vars: Vec<(str, str)> = []
-    /// Whether git itself says something in the result, which differs between its versions.
-    live: bool = false
 }
 
 /// The base commit, and a hook that no gate may run.
@@ -97,8 +95,6 @@ priv fn regression_courses() -> Vec<RegressionCourse> {
             script: "git worktree add -q -b side ../linked 2>/dev/null; git worktree add -q -b far ../missing 2>/dev/null; mv ../missing ../moved",
             checks: usual.clone(),
         },
-        RegressionCourse { name: "no-commit", revision: "0123456789012345678901234567890123456789", changed: .Some([]), checks: usual.clone(), live: true },
-        RegressionCourse { name: "no-repository", script: "mv .git ../elsewhere", changed: .Some([]), checks: usual, live: true },
     ]
 }
 
@@ -181,11 +177,6 @@ priv fn without_part(text: str, mark: str, kept: str, length: str -> u64) -> str
     }
 }
 
-/// The courses in which git itself says something, or the others.
-priv fn courses_of(courses: [RegressionCourse], live: bool) -> Vec<RegressionCourse> {
-    courses.to_vec().filter({ course => course.live == live })
-}
-
 priv fn asked_courses(courses: [RegressionCourse], side: str) -> std.json.Value {
     let out: Vec<std.json.Value> = []
     for course in courses { out.push(course_json(course, side)) }
@@ -201,23 +192,16 @@ test "regression: the checks run on the base commit and on the working tree as i
         let courses = regression_courses()
         provide { std.sys.Env.Fixed(logged_git(dir)?) } {
             for course in courses {
-                for side in ["typescript", "blood"] {
-                    let root = std.path.join(dir, "$side/${course.name}/repo")
-                    build_fixture(root, "$BASE_FILES${course.script}")?
-                    std.sys.Fs.remove(std.path.join(root, ".git/hooked")) ?? ()
-                }
+                let root = std.path.join(dir, "blood/${course.name}/repo")
+                build_fixture(root, "$BASE_FILES${course.script}")?
+                std.sys.Fs.remove(std.path.join(root, ".git/hooked")) ?? ()
             }
             for name in ["kept.test.txt", "deep/kept.test.txt"] { put(std.path.join(dir, "outside/$name"), "what the link of the base commit leads to")? }
-            for (title, live) in [("courses", false), ("courses of git", true)] {
-                if live && !is_live(r) { continue }
-                let own = courses_of(courses, live)
-                let asked = given_json(dir, asked_courses(own, "typescript"))?
-                let expected = if live { reference_text(r, dir, "regressions", [asked])? } else { answer(mut r, title, dir, "regressions", [asked])? }
-                let lines: Vec<str> = []
-                for course in own { lines.append_move(course_lines(dir, "blood", course)?) }
-                lines.push("left ${names_in(dir)?.filter({ name => name.starts_with(BASE_WORKTREE_PREFIX) }).len()}")
-                assert_same(title, expected, settled(std.text.join(lines, "\n").replace("$dir/blood", "<dir>").replace(dir, "<home>")))
-            }
+            let expected = answer(mut r, "courses", dir, "regressions", [given_json(dir, asked_courses(courses, "blood"))?])?
+            let lines: Vec<str> = []
+            for course in courses { lines.append_move(course_lines(dir, "blood", course)?) }
+            lines.push("left ${names_in(dir)?.filter({ name => name.starts_with(BASE_WORKTREE_PREFIX) }).len()}")
+            assert_same("courses", expected, settled(std.text.join(lines, "\n").replace("$dir/blood", "<dir>").replace(dir, "<home>")))
         }
         for course in courses { assert !exists_at(std.path.join(dir, "blood/${course.name}/repo/.git/hooked")) }
         assert exists_at(std.path.join(dir, "outside/kept.test.txt"))

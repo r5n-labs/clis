@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_VERDICTS: u64 = 250
-priv const LIVE_VERDICTS: u64 = 40_000
 priv const PINNED_ANSWERS: [str; 18] = [
     "", " \n\u{A0}", "pass", "{\"verdict\":\"pass\",\"findings\":[]}", "```json\n{\"verdict\":\"pass\",\"findings\":[]}\n```", "```\r\n{\"verdict\":\"pass\",\"findings\":[]}\r\n```", "``` json\n{\"verdict\":\"pass\",\"findings\":[]}\n```", "```json \t\n{\"verdict\":\"pass\",\"findings\":[]}\n\n```\n",
     "```json\n```", "```\n\n```", "```json\n{\"verdict\":\"pass\",\"findings\":[]}```", "````\n{\"verdict\":\"pass\",\"findings\":[]}\n````", "Here:\n```json\n{\"verdict\":\"pass\",\"findings\":[]}\n```", "{\"verdict\":\"escalate\",\"findings\":[],\"question\":\"  Which?\\n\"}", "{\"verdict\":\"pass\",\"findings\":[],\"question\":null}",
@@ -62,8 +61,8 @@ test "review: the verdict of a reviewer is read as in TypeScript" {
         let g = std.rand.seeded(221)
         let chosen = std.rand.seeded(222)
         let thrown_ones: Vec<str> = []
-        for _ in 0..RECORDED_VERDICTS + if is_live(r) { live_rounds(LIVE_VERDICTS) } else { 0 } { thrown_ones.push(thrown_verdict(mut g)) }
-        for (title, outputs) in [("pinned", PINNED_ANSWERS.to_vec()), ("thrown", thrown_ones.slice(0, RECORDED_VERDICTS)), (LIVE_TITLE, thrown_ones.slice(RECORDED_VERDICTS, thrown_ones.len()))] {
+        for _ in 0..RECORDED_VERDICTS { thrown_ones.push(thrown_verdict(mut g)) }
+        for (title, outputs) in [("pinned", PINNED_ANSWERS.to_vec()), ("thrown", thrown_ones)] {
             let asked: Vec<std.json.Value> = []
             let own: Vec<str> = []
             for output in outputs {

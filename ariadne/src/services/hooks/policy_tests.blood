@@ -1,14 +1,12 @@
 namespace ariadne
 
 priv const RECORDED_POLICY: u64 = 700
-priv const LIVE_POLICY: u64 = 4_000
-priv const POLICY_AT_ONCE: u64 = 4_000
 priv const POLICY_TASK: str = "add-the-feature"
 /// The home in which a person lets agents start the approval dialog.
 priv const PERMITTED_HOME: str = "permitted"
 /// The same through a link to the file of the other one.
 priv const BORROWED_HOME: str = "borrowed"
-/// The run of ari whose agent asks, `RUN_ID` of reference-policy.ts.
+/// The run of ari whose agent asks.
 priv const POLICY_RUN: str = "20261216T120000000Z"
 priv const LOCKED_HASHES: str = "\"lockHashes\":{\"src/locked.ts\":\"0000000000000000000000000000000000000000\"}"
 priv const POLICY_SEED: str = "git init -q; mkdir -p src docs lib .ari; echo a >src/app.ts; echo frozen >src/locked.ts; echo guide >docs/guide.md; echo x >lib/x.ts; echo dist/ >.gitignore; echo '{}' >.ari/config.json; git add -A; git commit -qm base; git tag base\n"
@@ -167,11 +165,6 @@ priv fn policy_answers(dir: str, groups: [PolicyGroup]) -> Vec<str> needs { User
     out
 }
 
-/// Asks TypeScript and Blood the questions of `groups` and compares every answer.
-priv fn assert_same_policy(r: Recording, title: str, dir: str, groups: [PolicyGroup]) needs { UserPlaces, Interrupts, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
-    assert_same_lines(title, shown_questions(groups), reference_text(r, dir, "policy-decisions", [given_json(dir, groups_json(groups))?])?, policy_answers(dir, groups)?)
-}
-
 /// `lines` spread over the homes and the directories of the fixture.
 priv fn spread_groups(seed: u64, lines: [str]) -> Vec<PolicyGroup> {
     let g = std.rand.seeded(seed)
@@ -208,13 +201,6 @@ test "policy: every command of the TypeScript tests gets the decision of TypeScr
         let answers = policy_answers(dir, groups)?
         assert_same_digests(mut r, "decisions", "policy-decisions", dir, groups_json(groups), shown_questions(groups), answers)?
         assert_same("reasons that no command gets", "", std.text.join(missing_reasons(answers), " | "))
-        if is_live(r) {
-            let more: Vec<PolicyGroup> = [PolicyGroup { home: "home", questions: shell_questions("work", tested), fresh: true }, PolicyGroup { home: PERMITTED_HOME, questions: shell_questions("work", tested), run: true }, PolicyGroup { home: "home", questions: shell_questions("work", placed) }]
-            for (home, cwd) in RARER_PLACES { more.push(PolicyGroup { home: home.clone(), questions: shell_questions(cwd, tested) }) }
-            for home in ["linked", "inward", "my home", "bare", "away", "gone"] { more.push(PolicyGroup { home: home.clone(), questions: shell_questions("plain", tested) }) }
-            for cwd in ["other", "outer", "outer/inner", "tree", "blocked", "ready", "designs", "drawn", "trunk", "", "gone/deep", "work/.ari/designs"] { more.push(PolicyGroup { home: "home", questions: shell_questions(cwd, tested) }) }
-            for g in more { assert_same_policy(r, "more decisions", dir, [g.clone()])? }
-        }
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
@@ -231,18 +217,6 @@ test "policy: made command lines get the decisions of TypeScript" {
         lines.append_move(changed_lines(302, RECORDED_POLICY, tested))
         let groups = spread_groups(303, lines)
         assert_same_digests(mut r, "decisions", "policy-decisions", dir, groups_json(groups), shown_questions(groups), policy_answers(dir, groups)?)?
-        if is_live(r) {
-            let rounds = live_rounds(LIVE_POLICY)
-            let made = policy_lines(304, rounds)
-            made.append_move(changed_lines(305, rounds, tested))
-            made.append_move(changed_lines(306, rounds, policy_lines(307, rounds)))
-            for batch in 0..made.len() / POLICY_AT_ONCE + 1 {
-                let from = batch * POLICY_AT_ONCE
-                let part = made[from..std.num.min(from + POLICY_AT_ONCE, made.len())].to_vec()
-                if part.is_empty() { break }
-                assert_same_policy(r, "made decisions", dir, spread_groups(308 + batch, part))?
-            }
-        }
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }

@@ -44,7 +44,6 @@ git rm -q $r; keep removed
 git checkout -q -b side draft; echo y >y.txt; keep side
 git checkout -q --orphan alone; keep alone; git checkout -q main"#,
             questions: "[${std.text.join(ask, ",")},[\"statusAt\",\"nope\",\"parser\"],[\"statusAt\",\"done\",\"missing\"],[\"statusAt\",\"done\",\"No Id\"],[\"fileAt\",\"draft\",\"x.txt\"],[\"fileAt\",\"draft\",\"y.txt\"],[\"fileAt\",\"nope\",\"x.txt\"],[\"fileAt\",\"draft\",\".ari\"],[\"hasCommit\",\"HEAD\"],[\"hasCommit\",\"done\"],[\"hasCommit\",\"nope\"],[\"hasCommit\",\"--all\"],[\"hasCommit\",\"HEAD:x.txt\"],[\"hasCommit\",\"0123456789012345678901234567890123456789\"],[\"parentOf\",\"draft\"],[\"parentOf\",\"done\"],[\"parentOf\",\"none\"],[\"parentOf\",\"nope\"],[\"isAncestor\",\"draft\",\"side\"],[\"isAncestor\",\"side\",\"draft\"],[\"isAncestor\",\"side\",\"side\"],[\"isAncestor\",\"alone\",\"side\"],[\"commonAncestor\",\"main\",\"side\"],[\"commonAncestor\",\"alone\",\"side\"],[\"commitsBetween\",\"draft\",\"main\"],[\"commitsBetween\",\"main\",\"side\"],[\"commitsBetween\",\"main\",\"main\"],[\"isShallow\"]]",
-            live: "[[\"isAncestor\",\"nope\",\"side\"],[\"commonAncestor\",\"nope\",\"side\"],[\"commitsBetween\",\"nope\",\"side\"]]",
         },
         GitScenario {
             name: "shallow",
@@ -56,7 +55,6 @@ git checkout -q --orphan alone; keep alone; git checkout -q main"#,
             script: "git init -q",
             questions: "[[\"hasCommit\",\"HEAD\"],[\"parentOf\",\"HEAD\"],[\"fileAt\",\"HEAD\",\"x\"],[\"statusAt\",\"HEAD\",\"parser\"],[\"isShallow\"]]",
         },
-        GitScenario { name: "outside", script: ":", questions: "[]", live: "[[\"hasCommit\",\"HEAD\"],[\"isShallow\"],[\"fileAt\",\"HEAD\",\"x\"],[\"commitsBetween\",\"a\",\"b\"]]" },
     ]
 }
 

@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_ENTRIES: u64 = 300
-priv const LIVE_ENTRIES: u64 = 30_000
 priv const ENTRY_BASES: [str; 2] = [
     "{\"kind\":\"constraint\",\"scope\":[\"packages/atlas/src/**\"],\"sources\":[\"add-profile\"],\"status\":\"active\",\"supersedes\":[],\"supersededBy\":null,\"created\":\"2026-11-29\"}",
     "{\"kind\":\"gotcha\",\"status\":\"archived\",\"supersededBy\":\"older\",\"supersedes\":[\"a\",\"b\"],\"created\":\"2026-01-02\"}",
@@ -53,10 +52,6 @@ test "knowledge: an entry is read, written and refused as in TypeScript" {
         }
         texts.append_move(mangled_entries(61, RECORDED_ENTRIES)?)
         assert_same_lines("entries", texts, without_parser_words(answer(mut r, "entries", t.path(), "entry-texts", [given_json(t.path(), asked_entries(texts))?])?), entry_lines(texts))
-        if is_live(r) {
-            let more = mangled_entries(62, live_rounds(LIVE_ENTRIES))?
-            assert_same_lines("more", more, without_parser_words(reference_text(r, t.path(), "entry-texts", [given_json(t.path(), asked_entries(more))?])?), entry_lines(more))
-        }
         close_recording(r)?
     }
 }
