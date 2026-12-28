@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-28 - @r5n/argus@0.10.2, @r5n/ariadne@0.19.3, @r5n/atlas@0.11.2, @r5n/hydra@3.1.2, @r5n/sisyphus@0.19.2
+
+**Packages**
+- 🐛 `@r5n/argus` 0.10.1 → 0.10.2
+- 🐛 `@r5n/ariadne` 0.19.2 → 0.19.3
+- 🐛 `@r5n/atlas` 0.11.1 → 0.11.2
+- 🐛 `@r5n/hydra` 3.1.1 → 3.1.2
+- 🐛 `@r5n/sisyphus` 0.19.1 → 0.19.2
+
+### 🪨 Refactoring
+**Packages:** `@r5n/argus` · `@r5n/ariadne` · `@r5n/atlas` · `@r5n/hydra` · `@r5n/sisyphus`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`9848968`](https://github.com/r5n-labs/clis/commit/9848968) refactor: move the packages to pkg and what they share beside it (#284)
+
+</details>
+
 ## 2026-12-28 - @r5n/ariadne@0.19.2
 
 **Packages**
