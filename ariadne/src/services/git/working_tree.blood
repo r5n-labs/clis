@@ -81,13 +81,31 @@ priv fn tree_hash_by(runner: GitRunner, root: str, excludes: [str]) -> str needs
 /// is none of them.
 priv fn file_hashes(root: str, globs: [str]) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
     let out: Map<str, str> = Map.new()
+    for path in paths_matching(root, globs)? {
+        if path_hash(join_path(root, path))? is .Some(hash) { out.insert(path.clone(), hash.clone()) }
+    }
+    out
+}
+
+/// The files of `file_hashes`, for a caller that needs no hash: none of them is read.
+priv fn files_matching(root: str, globs: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    for path in paths_matching(root, globs)? {
+        if entry_at(join_path(root, path))? is .Some(found) && (found.kind is .File || found.kind is .Symlink) { out.push(path.clone()) }
+    }
+    out
+}
+
+/// The paths that `globs` match and git does not ignore, whatever stands there now. A path behind a
+/// symbolic link is none of them.
+priv fn paths_matching(root: str, globs: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let out: Vec<str> = []
     if globs.len == 0 { return out }
     let listed = run_git(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], GitOptions {})?
     let wanted = globs_of(globs)
     let links: Map<str, bool> = Map.new()
     for path in unique_sorted(split_nul(listed.stdout)) {
-        if !any_glob_matches(wanted, path) || through_link(root, path, mut links)? { continue }
-        if path_hash(join_path(root, path))? is .Some(hash) { out.insert(path.clone(), hash.clone()) }
+        if any_glob_matches(wanted, path) && !through_link(root, path, mut links)? { out.push(path.clone()) }
     }
     out
 }

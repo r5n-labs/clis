@@ -31,26 +31,29 @@ priv struct TaskOrder {
 }
 
 /// The one thing to do next.
-priv fn next_action(input: NextInput) -> NextAction {
-    let tasks = input.tasks.clone()
-    tasks.sort_by { a, b => utf16_cmp(a.contract.id, b.contract.id) }
+priv fn next_action(move given: NextInput) -> NextAction {
+    let input = move given
+    input.tasks.sort_by { a, b => utf16_cmp(a.contract.id, b.contract.id) }
     if input.active is .Some(pointer) {
-        for task in tasks {
+        for task in input.tasks {
             if task.contract.id == pointer.task && is_occupying(task) { return held_action(task, input.packs) }
         }
     }
-    let free = tasks.clone().filter({ task => !input.claimed.contains(task.contract.id) })
-    for task in free {
-        if !is_occupying(task) { continue }
+    for task in input.tasks {
+        if !is_free(input, task) || !is_occupying(task) { continue }
         if (try stage_at(task, input.packs)) is .Ok(stage) { return adopt_action(task, stage) }
     }
-    let broken = broken_contracts(free, input)
-    let sound = free.clone().filter({ task => !broken.any({ fix => fix.id == task.contract.id }) })
-    let startable = startable_tasks(tasks, sound)
+    let broken = broken_contracts(input)
+    let startable = startable_tasks(input.tasks, { task => is_free(input, task) && !broken.any({ fix => fix.id == task.contract.id }) })
     if !startable.is_empty() { return start_action(startable[0], input.packs) }
-    if first_fix(tasks, free, input, broken) is .Some(fix) { return fix_action(fix) }
-    if first_draft(tasks) is .Some(draft) { return ready_action(draft) }
+    if first_fix(input, broken) is .Some(fix) { return fix_action(fix) }
+    if first_draft(input.tasks) is .Some(draft) { return ready_action(draft) }
     NextAction { action: .New, task: .None, stage: .None, instruction: "Create a task and write its contract: scope, criteria and checks.", commands: [NEW_TASK_COMMAND.clone()] }
+}
+
+/// Whether no other working tree holds `task`.
+priv fn is_free(input: NextInput, task: Task) -> bool {
+    !input.claimed.contains(task.contract.id)
 }
 
 /// Whether a working tree has to hold `task`.
@@ -117,11 +120,11 @@ priv fn stage_at(task: Task, packs: [Pack]) -> Stage fails { StageProblem } {
     }
 }
 
-/// The ready tasks whose contract can no longer start.
-priv fn broken_contracts(free: [Task], input: NextInput) -> Vec<TaskFix> {
+/// The free ready tasks whose contract can no longer start.
+priv fn broken_contracts(input: NextInput) -> Vec<TaskFix> {
     let out: Vec<TaskFix> = []
-    for task in free {
-        if !(task.record.status is .Ready) { continue }
+    for task in input.tasks {
+        if !(task.record.status is .Ready) || !is_free(input, task) { continue }
         let id = task.contract.id.clone()
         let problems = contract_problems(task.contract, input.packs)
         if input.uncovered_locks.get_view(id) is .Some(glob) { problems.push("lock glob ${js_string(glob)} matches no file that git tracks or would track") }
@@ -131,15 +134,15 @@ priv fn broken_contracts(free: [Task], input: NextInput) -> Vec<TaskFix> {
 }
 
 /// Of all tasks that nobody can start as they are, the first one by its id.
-priv fn first_fix(tasks: [Task], free: [Task], input: NextInput, broken: [TaskFix]) -> Option<TaskFix> {
+priv fn first_fix(input: NextInput, broken: [TaskFix]) -> Option<TaskFix> {
     let found: Vec<TaskFix> = []
     for own in input.invalid { found.push(TaskFix { id: own.id.clone(), instruction: "${own.problem}. ${own.hint}" }) }
-    for task in free {
-        if !is_occupying(task) { continue }
+    for task in input.tasks {
+        if !is_occupying(task) || !is_free(input, task) { continue }
         if (try stage_at(task, input.packs)) is .Err(problem) { found.push(TaskFix { id: task.contract.id.clone(), instruction: "${problem.message}. ${problem.hint}" }) }
     }
     for fix in broken { found.push(fix.clone()) }
-    found.append_move(dependency_fixes(tasks, free, input.invalid))
+    found.append_move(dependency_fixes(input))
     let best: Option<TaskFix> = .None
     for fix in found {
         if !(best is .Some(own) && !(utf16_cmp(fix.id, own.id) is .Less)) { best = .Some(fix.clone()) }
@@ -147,15 +150,15 @@ priv fn first_fix(tasks: [Task], free: [Task], input: NextInput, broken: [TaskFi
     best
 }
 
-/// The ready tasks that depend on a task that does not exist, or on themselves over others.
-priv fn dependency_fixes(tasks: [Task], free: [Task], invalid: [InvalidTask]) -> Vec<TaskFix> {
+/// The free ready tasks that depend on a task that does not exist, or on themselves over others.
+priv fn dependency_fixes(input: NextInput) -> Vec<TaskFix> {
     let depends: Map<str, Vec<str>> = Map.new()
-    for task in tasks { depends.insert(task.contract.id.clone(), task.contract.depends.clone()) }
+    for task in input.tasks { depends.insert(task.contract.id.clone(), task.contract.depends.clone()) }
     let out: Vec<TaskFix> = []
-    for task in free {
-        if !(task.record.status is .Ready) { continue }
+    for task in input.tasks {
+        if !(task.record.status is .Ready) || !is_free(input, task) { continue }
         let id = task.contract.id.clone()
-        if task.contract.depends.find_index({ name => !depends.contains(name) && !invalid.any({ own => own.id == name }) }) is .Some(at) {
+        if task.contract.depends.find_index({ name => !depends.contains(name) && !input.invalid.any({ own => own.id == name }) }) is .Some(at) {
             out.push(TaskFix { id: id.clone(), instruction: "depends names the unknown task \"${task.contract.depends[at]}\". Fix the depends of .ari/tasks/$id.md" })
             continue
         }
@@ -166,44 +169,44 @@ priv fn dependency_fixes(tasks: [Task], free: [Task], invalid: [InvalidTask]) ->
 
 /// The most urgent draft.
 priv fn first_draft(tasks: [Task]) -> Option<Task> {
-    let drafts = tasks.to_vec().filter({ task => task.record.status is .Draft })
+    let drafts: Vec<Task> = []
+    for task in tasks { if task.record.status is .Draft { drafts.push(task.clone()) } }
     if drafts.is_empty() { return .None }
     let order = TaskOrder { ranks: effective_priorities(tasks), depths: Map.new() }
     drafts.sort_by { a, b => task_cmp(order, a, b) }
     .Some(drafts[0].clone())
 }
 
-/// Those of `candidates` that are ready and whose dependencies are done, the most urgent first, then those
-/// with the fewest dependencies in a row.
-priv fn startable_tasks(tasks: [Task], candidates: [Task]) -> Vec<Task> {
-    let by_id: Map<str, Task> = Map.new()
-    for task in tasks { by_id.insert(task.contract.id.clone(), task.clone()) }
+/// Those of `tasks` that `is_candidate` takes, that are ready and whose dependencies are done, the most
+/// urgent first, then those with the fewest dependencies in a row.
+priv fn startable_tasks(tasks: [Task], is_candidate: Task -> bool) -> Vec<Task> {
+    let places: Map<str, u64> = Map.new()
+    for i in 0..tasks.len { places.insert(tasks[i].contract.id.clone(), i) }
     let depths: Map<str, u64> = Map.new()
     for task in tasks {
         let visiting: Vec<str> = []
-        let _ = dependency_depth(task.contract.id, by_id, mut depths, mut visiting)
+        let _ = dependency_depth(task.contract.id, tasks, places, mut depths, mut visiting)
     }
     let out: Vec<Task> = []
-    for task in candidates {
-        let done = task.contract.depends.all({ name => by_id.get_view(name) is .Some(other) && other.record.status is .Done })
-        if task.record.status is .Ready && done { out.push(task.clone()) }
+    for task in tasks {
+        if !(task.record.status is .Ready) || !is_candidate(task) { continue }
+        if task.contract.depends.all({ name => places.lookup(name) is .Some(at) && tasks[at].record.status is .Done }) { out.push(task.clone()) }
     }
     let order = TaskOrder { ranks: effective_priorities(tasks), depths }
     out.sort_by { a, b => task_cmp(order, a, b) }
     out
 }
 
-/// How many tasks in a row have to come before the task `id`. `visiting` are the ones on the way to it: in
-/// a cycle the way ends there.
-priv fn dependency_depth(id: str, tasks: Map<str, Task>, mut depths: Map<str, u64>, mut visiting: Vec<str>) -> u64 {
+/// How many tasks in a row have to come before the task `id`. `places` says where each task is in `tasks`,
+/// `visiting` are the ones on the way to it: in a cycle the way ends there.
+priv fn dependency_depth(id: str, tasks: [Task], places: Map<str, u64>, mut depths: Map<str, u64>, mut visiting: Vec<str>) -> u64 {
     if depths.lookup(id) is .Some(known) { return known }
-    let .Some(task) = tasks.get_view(id) else { return 0 }
+    let .Some(at) = places.lookup(id) else { return 0 }
     if visiting.contains(id) { return 0 }
     visiting.push(id.clone())
     let depth: u64 = 0
-    for name in task.contract.depends {
-        let needed = name.clone()
-        let own = dependency_depth(needed, tasks, mut depths, mut visiting) + 1
+    for name in tasks[at].contract.depends {
+        let own = dependency_depth(name, tasks, places, mut depths, mut visiting) + 1
         if own > depth { depth = own }
     }
     visiting.truncate(visiting.len() - 1)

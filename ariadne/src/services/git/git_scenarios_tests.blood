@@ -198,6 +198,26 @@ priv fn assert_same_git(dir: str, title: str, expected: str, lines: [str]) needs
     assert_same(title, expected, std.text.join(lines.to_vec(), "\n").replace(dir, "<dir>"))
 }
 
+test "git: the files that globs match are those with a hash, and none of them is read" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-matching")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let root = std.path.join(dir, "work")
+            build_fixture(root, "git init -q; mkdir -p src/dir; echo a >src/a.txt; echo b >src/dir/b.txt; echo c >src/gone.txt; git add -A; rm src/gone.txt; echo d >new.txt; echo out.txt >.gitignore; echo e >out.txt; ln -s a.txt src/link; ln -s nowhere src/dangling; ln -s src through")?
+            let lists: Vec<Vec<str>> = [["**"], ["src/*"], ["through", "through/*"], ["src/dir", "src/gone.txt", "out.txt"], ["new.txt", "src/dir/**"], []]
+            for globs in lists {
+                assert files_matching(root, globs)? == file_hashes(root, globs)?.keys()
+            }
+            assert files_matching(root, ["src/**"])? == ["src/a.txt", "src/dangling", "src/dir/b.txt", "src/link"]
+            build_fixture(root, "chmod 0 src/a.txt")?
+            assert files_matching(root, ["src/a.txt"])? == ["src/a.txt"]
+            build_fixture(root, "chmod 600 src/a.txt")?
+        }
+    }
+}
+
 test "git: the copy of an index is older than every file, and gone afterwards" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-index")?

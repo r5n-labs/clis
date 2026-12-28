@@ -38,6 +38,7 @@ Every deliberate difference between Ariadne and its last version in TypeScript, 
 | A pack may ask for a section named `constructor` or another property that every JavaScript object has; writing the template of a design then fails with a `TypeError` | the template says `Fill this section.` there, as for every other section without words of its own | TypeScript finds the property of the object instead of an instruction |
 | A directory without the right to write, which a check left in the worktree of the base commit, makes its removal fail: the gate ends with `ENOTEMPTY`, and the directory stays | ari gives itself the right and removes it | the worktree has to go on every path, and the directory is ari's own |
 | When git is stopped while it makes that worktree, `.git/worktrees` keeps an entry for it | ari looks for the entry that names its directory and removes it | nothing of a gate should stay after a signal |
+| `ari next` fails with `EACCES` when the `lock` of a ready task matches a file that ari may not read | it names the next action; `ari task <id> --start` still fails for that task | `ari next` needs only the names of the locked files, so it reads none of them |
 
 ## Reviews
 

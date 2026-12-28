@@ -281,6 +281,7 @@ No signal handler of ari does anything: `main` holds SIGHUP, SIGINT and SIGTERM 
 | git | `run_git(cwd, args, GitOptions { vars, allowed, input })` gives `GitOutput { exit_code, stdout, stderr }`; `git_bytes`, `git_errors`, `split_nul`; `run_git_by(without_hooks(), ..)` or another `GitRunner` |
 | the repository and its worktrees | `listed_worktrees(root)`, `main_checkout(common, root)`; without git `git_locations(root)`, `worktree_roots(repository)`, `main_checkout_of(repository)` |
 | the state of the working tree | `tree_hash`, and `tree_hash_by(runner, ..)` for a runner of your own |
+| the files that globs match | `file_hashes(root, globs)`; `files_matching(root, globs)` when their names are enough, since it reads none of them |
 | the files of ari | `read_ari_config`, `read_task`, `list_tasks` or `list_tasks_of`, `read_task_record`, `update_record(root, state, id) { record => .. }`, `create_task_files`, `taken_task_ids` |
 | homes | `user_home()`, `claude_home()`, `user_state()` and the others of `services/user/homes.blood`; `home_directory()`, `account_home()`; the environment is always `std.sys.Env` |
 | who runs ari, and the time | `agent_variable()`, `inside_run()`, `iso_now()` |
@@ -315,7 +316,7 @@ No signal handler of ari does anything: `main` holds SIGHUP, SIGINT and SIGTERM 
 | a design | `design_template(title, required)`, `design_report(DesignReading { .. })`, `scaffold_designs(root, pack, id, title)` |
 | what a stage came to | `domain/workflow/outcomes.blood`, with the enums `StageClass` and `GateClass` |
 | the limit of a review | `review_limit(config, agent)`, `review_limit_detail` |
-| what comes next | `next_action(NextInput { .. })`, `startable_tasks(tasks, candidates)`, and `next_action_json` for the document |
+| what comes next | `next_action(NextInput { .. })`, `startable_tasks(tasks) { task => .. }` with the condition for a candidate, and `next_action_json` for the document |
 | commands and their evidence | `run_specs(specs, expect, cwd, label)`; `command_specs(checks)` makes the commands of a contract; `check_run_json` |
 | what a person hears meanwhile | the label of `run_specs`, `.None` for silence, and the service `Progress`: a command that has somewhere to write provides a layer of it, every other one has `Progress.Said(.Nobody)` from `main` |
 | the worktree of a base commit | `with_base_worktree(root, base, settings) { directory => .. }` |

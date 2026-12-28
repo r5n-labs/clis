@@ -170,10 +170,9 @@ priv fn next_line(one: NextCase, packs: [Pack]) -> str {
     if one.active is .Some(id) { input.active = .Some(ActivePointer { task: id.clone(), since: NEXT_AT.clone() }) }
     for id in one.claimed { input.claimed.insert(id.clone()) }
     for own in one.uncovered { input.uncovered_locks.insert(own.0.clone(), own.1.clone()) }
-    let candidates = one.tasks.clone().filter({ task => !one.claimed.contains(task.contract.id) })
     let ids: Vec<str> = []
-    for task in startable_tasks(one.tasks, candidates) { ids.push(task.contract.id.clone()) }
-    "${compact_json(next_action_json(next_action(input)))} ${std.text.join(ids, " ")}"
+    for task in startable_tasks(one.tasks, { task => !one.claimed.contains(task.contract.id) }) { ids.push(task.contract.id.clone()) }
+    "${compact_json(next_action_json(next_action(move input)))} ${std.text.join(ids, " ")}"
 }
 
 priv fn compare_next(mut r: Recording, dir: str, title: str, cases: [NextCase]) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {

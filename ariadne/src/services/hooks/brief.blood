@@ -35,12 +35,12 @@ priv fn session_brief(workspace: ActiveWorkspace) -> SessionBrief needs { std.sy
     let warnings: Vec<str> = []
     let listing = brief_part(mut warnings, "tasks", try list_tasks(workspace.root, workspace.config))?
     let entries = brief_part(mut warnings, "knowledge", try all_knowledge(workspace))? ?? []
-    let all: Vec<Task> = if listing is .Some(known) { known.tasks.clone() } else { [] }
+    let all: [Task] = if listing is .Some(known) { known.tasks } else { [] }
     let active: Vec<Task> = []
     for task in all { if task.record.status is .Active { active.push(task.clone()) } }
     let items: Vec<BriefItem> = []
     for task in active { items.push(BriefItem { part: .Tasks, text: task_line(task) }) }
-    for task in startable_tasks(all, all) { items.push(BriefItem { part: .Tasks, text: task_line(task) }) }
+    for task in startable_tasks(all, { _ => true }) { items.push(BriefItem { part: .Tasks, text: task_line(task) }) }
     let listed = items.len()
     let snapshot = brief_part(mut warnings, "snapshots", try latest_snapshot_line(workspace.state, active))?
     if snapshot is .Some(.Some(line)) { items.push(BriefItem { part: .Snapshot, text: line.clone() }) }
