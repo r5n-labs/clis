@@ -1,5 +1,31 @@
 # @r5n/ariadne
 
+## ✨ 0.19.0 (2026-12-28)
+
+### 🪨 Features
+
+- [`0caa609`](https://github.com/r5n-labs/clis/commit/0caa609) feat(ariadne): run ari as a native Blood program (#275)
+  <details>
+  <summary>Details</summary>
+
+  Ariadne becomes a native program written in Blood, like atlas, sisyphus, hydra and argus. It needs neither Bun nor Node to run.
+  
+  **What stays the same.** All 19 commands, their options, exit codes, `_tag`s and JSON documents, the files in `.ari/` and `~/.ari/`, and the installed hooks. Every deliberate difference is in `ariadne/docs/changes-from-ts.md`. The stories of the tests were recorded from the TypeScript program.
+  
+  **What is new**
+  
+  - `ariadne/`: the program, its tests and its documents, with `docs/upgrading.md` for people who come from 0.18.
+  - npm: a launcher and one package per platform (macOS arm64, Linux x64 and arm64), as for the other CLIs. Windows, Intel Macs and musl-based Linux stay on 0.18.
+  - `clikit`, and with it all five programs: help, failures and lists fit the width of a terminal and use colour there. Output into a file or a pipe is as before.
+  
+  **CI**
+  
+  - `Build` packs every npm package and `Integration Tests` installs them and starts their commands.
+  - The release binary of ariadne takes a task from its title to `ari done`.
+  - Every step now fails when any command of a pipe fails. Four steps that build release binaries ended green after a failure before.
+  - `Blood (macos-15)` has 75 minutes, and the binary of ariadne a budget of 8 MiB; Linux x64 needs 6.5 MB and more.
+  </details>
+
 ## 🐛 0.18.2 (2026-12-27)
 
 ### 🪨 Build

@@ -1,5 +1,59 @@
 # @r5n/argus
 
+## ✨ 0.10.0 (2026-12-28)
+
+### 🪨 Features
+
+- [`0caa609`](https://github.com/r5n-labs/clis/commit/0caa609) feat(ariadne): run ari as a native Blood program (#275)
+  <details>
+  <summary>Details</summary>
+
+  Ariadne becomes a native program written in Blood, like atlas, sisyphus, hydra and argus. It needs neither Bun nor Node to run.
+  
+  **What stays the same.** All 19 commands, their options, exit codes, `_tag`s and JSON documents, the files in `.ari/` and `~/.ari/`, and the installed hooks. Every deliberate difference is in `ariadne/docs/changes-from-ts.md`. The stories of the tests were recorded from the TypeScript program.
+  
+  **What is new**
+  
+  - `ariadne/`: the program, its tests and its documents, with `docs/upgrading.md` for people who come from 0.18.
+  - npm: a launcher and one package per platform (macOS arm64, Linux x64 and arm64), as for the other CLIs. Windows, Intel Macs and musl-based Linux stay on 0.18.
+  - `clikit`, and with it all five programs: help, failures and lists fit the width of a terminal and use colour there. Output into a file or a pipe is as before.
+  
+  **CI**
+  
+  - `Build` packs every npm package and `Integration Tests` installs them and starts their commands.
+  - The release binary of ariadne takes a task from its title to `ari done`.
+  - Every step now fails when any command of a pipe fails. Four steps that build release binaries ended green after a failure before.
+  - `Blood (macos-15)` has 75 minutes, and the binary of ariadne a budget of 8 MiB; Linux x64 needs 6.5 MB and more.
+  </details>
+- [`576da4f`](https://github.com/r5n-labs/clis/commit/576da4f) feat(argus): ask the questions about Blood out of the box (#272)
+  <details>
+  <summary>Details</summary>
+
+  The eleven questions about Blood code came with argus 0.9.0, but only `argus config preset blood` turned them on. `argus init` asked a Blood project one general question, and `--preset all` left them out.
+  
+  - `argus init`, with every preset, adds the eleven questions when a review of the project covers Blood code. One line says so and names how to take each out again; `--json` has that line as `note`.
+  - `argus config preset all` follows the same rule and adds only the questions that are missing, so one that was changed by hand stays.
+  - An existing configuration asks nothing new and costs nothing new. `argus run --dry-run` names `argus config preset blood` when Blood code is reviewed and none of the questions is configured.
+  - Without Blood code the written configuration is byte for byte that of 0.9.0. `.blood` files that `exclude` covers do not count.
+  - When a directory cannot be read, `init` still writes the configuration and says that it could not look.
+  
+  Tried with the built program in three small projects: with Blood code (11 questions, 10 checks planned for one file), without any, and with Blood code only below `node_modules`. No decision model was called.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`a838283`](https://github.com/r5n-labs/clis/commit/a838283) fix(launchers): refuse an empty program file (#274)
+  <details>
+  <summary>Details</summary>
+
+  An interrupted installation can leave an empty program file. Some shells run an empty executable as a script that succeeds, so `atlas`, `sis`, `hydra` and `argus` did nothing and ended with 0.
+  
+  - The four launchers take an empty program file for a missing one: they look further up, and otherwise say that the platform package is not installed, and end with 1.
+  - The launcher test has both cases, an empty program alone and an empty one below a whole one, and gives every program that it starts a home of its own.
+  
+  All four launcher tests and `blood-packaging.test.ts` pass on macOS, with sh and with dash; Linux runs in CI. Each of the three rules was broken on purpose once, and the tests noticed.
+  </details>
+
 ## ✨ 0.9.0 (2026-12-27)
 
 ### 🪨 Features

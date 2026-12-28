@@ -1,5 +1,62 @@
 # @r5n/tools
 
+## ✨ 0.15.0 (2026-12-28)
+
+### 🪨 Features
+
+- [`0caa609`](https://github.com/r5n-labs/clis/commit/0caa609) feat(ariadne): run ari as a native Blood program (#275)
+  <details>
+  <summary>Details</summary>
+
+  Ariadne becomes a native program written in Blood, like atlas, sisyphus, hydra and argus. It needs neither Bun nor Node to run.
+  
+  **What stays the same.** All 19 commands, their options, exit codes, `_tag`s and JSON documents, the files in `.ari/` and `~/.ari/`, and the installed hooks. Every deliberate difference is in `ariadne/docs/changes-from-ts.md`. The stories of the tests were recorded from the TypeScript program.
+  
+  **What is new**
+  
+  - `ariadne/`: the program, its tests and its documents, with `docs/upgrading.md` for people who come from 0.18.
+  - npm: a launcher and one package per platform (macOS arm64, Linux x64 and arm64), as for the other CLIs. Windows, Intel Macs and musl-based Linux stay on 0.18.
+  - `clikit`, and with it all five programs: help, failures and lists fit the width of a terminal and use colour there. Output into a file or a pipe is as before.
+  
+  **CI**
+  
+  - `Build` packs every npm package and `Integration Tests` installs them and starts their commands.
+  - The release binary of ariadne takes a task from its title to `ari done`.
+  - Every step now fails when any command of a pipe fails. Four steps that build release binaries ended green after a failure before.
+  - `Blood (macos-15)` has 75 minutes, and the binary of ariadne a budget of 8 MiB; Linux x64 needs 6.5 MB and more.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`a838283`](https://github.com/r5n-labs/clis/commit/a838283) fix(launchers): refuse an empty program file (#274)
+  <details>
+  <summary>Details</summary>
+
+  An interrupted installation can leave an empty program file. Some shells run an empty executable as a script that succeeds, so `atlas`, `sis`, `hydra` and `argus` did nothing and ended with 0.
+  
+  - The four launchers take an empty program file for a missing one: they look further up, and otherwise say that the platform package is not installed, and end with 1.
+  - The launcher test has both cases, an empty program alone and an empty one below a whole one, and gives every program that it starts a home of its own.
+  
+  All four launcher tests and `blood-packaging.test.ts` pass on macOS, with sh and with dash; Linux runs in CI. Each of the three rules was broken on purpose once, and the tests noticed.
+  </details>
+
+### 🪨 CI
+
+- [`b73cdf9`](https://github.com/r5n-labs/clis/commit/b73cdf9) ci(ariadne): verify with the base commit's ariadne in either language (#270)
+  <details>
+  <summary>Details</summary>
+
+  `Ariadne Verify` judges a pull request with the ariadne of its base commit. Once `packages/ariadne` is gone, that commit holds only the Blood source and no built program, so the required check would have nothing to run.
+  
+  - A base with `packages/ariadne/src/cli.ts` is verified as today, also when `ariadne/` lies beside it.
+  - A base with only `ariadne/package.blood` builds that source with the base's own installer and toolchain pin, before anything of the head runs. The build has a home and a cache of its own below `runner.temp`, and refuses any other home.
+  - A base with neither, a failed build and an unknown language fail the job.
+  
+  The base commit's source is now extracted before the head's workspace is set up. The tests of this job move from `workflows.test.ts`, which was close to the limit of 1000 lines, to `ariadne-verify.test.ts`. They run each step in an environment made for it and refuse every place outside their fixture.
+  
+  Tested locally: the 40 tests of the new file, and 15 deliberately broken rules, each of which failed at least one test. The Blood branch has only run with a stand-in compiler in the tests; no base commit takes it yet.
+  </details>
+
 ## ✨ 0.14.0 (2026-12-27)
 
 ### 🪨 Features

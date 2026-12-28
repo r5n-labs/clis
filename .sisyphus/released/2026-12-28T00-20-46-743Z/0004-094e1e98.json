@@ -1,0 +1,23 @@
+{
+  "commits": [
+    {
+      "body": "`Ariadne Verify` judges a pull request with the ariadne of its base commit. Once `packages/ariadne` is gone, that commit holds only the Blood source and no built program, so the required check would have nothing to run.\n\n- A base with `packages/ariadne/src/cli.ts` is verified as today, also when `ariadne/` lies beside it.\n- A base with only `ariadne/package.blood` builds that source with the base's own installer and toolchain pin, before anything of the head runs. The build has a home and a cache of its own below `runner.temp`, and refuses any other home.\n- A base with neither, a failed build and an unknown language fail the job.\n\nThe base commit's source is now extracted before the head's workspace is set up. The tests of this job move from `workflows.test.ts`, which was close to the limit of 1000 lines, to `ariadne-verify.test.ts`. They run each step in an environment made for it and refuse every place outside their fixture.\n\nTested locally: the 40 tests of the new file, and 15 deliberately broken rules, each of which failed at least one test. The Blood branch has only run with a stand-in compiler in the tests; no base commit takes it yet.",
+      "hash": "b73cdf9",
+      "message": "verify with the base commit's ariadne in either language (#270)",
+      "packages": [
+        "@r5n/tools"
+      ],
+      "scope": "ariadne",
+      "subject": "ci(ariadne): verify with the base commit's ariadne in either language (#270)",
+      "type": "ci"
+    }
+  ],
+  "dependency": [
+    "@r5n/cli-core"
+  ],
+  "id": "0004-094e1e98",
+  "message": "CI",
+  "patch": [
+    "@r5n/tools"
+  ]
+}

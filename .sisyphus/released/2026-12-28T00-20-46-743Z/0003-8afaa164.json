@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "The test of a killed supervisor failed once on Linux arm64 with nothing wrong in hydra. It searched the log of the next supervisor for `r-1`, the name of its runner, but the first line of that log names the home. A temporary directory is called `.blood-tmp-<process number>-<random number>`, both in base 36, so about one run in 136 has `r-1` in its path.\n\n- The test compares every line of the log now, and prints the log when it differs. One extra line about a runner still fails it.\n- The log of the supervisor before is removed first. Both write to one file, so a test could take the line of the old one for the start of the new one and send its signal too early.\n\nBrought about on purpose in a directory whose name holds `r-1`: the old check fails there exactly as in CI, and the new one passes. A slow `ps` and a clock that jumps ahead start no second runner. Only the test changes. All 12 `supervise:` tests pass here; the whole suite runs in CI.",
+      "hash": "d5104ea",
+      "message": "compare the whole log of the supervisor that takes over (#273)",
+      "packages": [
+        "@r5n/hydra"
+      ],
+      "scope": "hydra",
+      "subject": "test(hydra): compare the whole log of the supervisor that takes over (#273)",
+      "type": "test"
+    }
+  ],
+  "id": "0003-8afaa164",
+  "message": "Tests",
+  "patch": [
+    "@r5n/hydra"
+  ]
+}
