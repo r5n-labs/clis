@@ -414,7 +414,7 @@ priv fn thrown_user_removals(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Va
     if g.below(3) == 0 { out.append_move(removal_steps("[\"old\",\"user\",\"mcp,skills\"]")?) }
     for step in thrown_user_story(mut g, count) {
         out.push(copied(step))
-        if g.below(5) == 0 { out.push(words_step("installUser ${HOOK_AGENTS[g.below(HOOK_AGENTS.len)].0}")) }
+        if g.below(5) == 0 { out.push(words_step("installUser ${HOOK_AGENTS[g.below(RECORDED_AGENTS)].0}")) }
         if g.below(8) == 0 {
             let (file, text) = USER_STATE_CHANGES[g.below(USER_STATE_CHANGES.len)].clone()
             out.push(text_step("put", "files/home/.ari/$file", text))
@@ -431,7 +431,7 @@ priv fn thrown_project_removals(mut g: std.rand.Rng, count: u64) -> Vec<std.json
     for _ in 0..count {
         let place = PROJECT_FILE_PLACES[g.below(PROJECT_FILE_PLACES.len)]
         out.push(match g.below(12) {
-            0 | 1 => words_step("installHere ${HOOK_AGENTS[g.below(HOOK_AGENTS.len)].0}"),
+            0 | 1 => words_step("installHere ${HOOK_AGENTS[g.below(RECORDED_AGENTS)].0}"),
             2 => words_step("installGitHooksHere"),
             3 => text_step("put", place, USER_FILE_TEXTS[g.below(USER_FILE_TEXTS.len)]),
             4 => edit_step(place, ["ari", "\n", "{", "false"][g.below(4)], ["my", "\r\n", "{ ", "true"][g.below(4)]),

@@ -54,7 +54,7 @@ impl ManagedFile for UserSkillFile {
 priv fn user_skill_readers(skill: UserSkill) -> Vec<HookAgent> {
     match skill {
         .Claude => [.Claude],
-        .Agents => [.Codex, .Gemini, .Copilot],
+        .Agents => [.Codex, .Gemini, .Copilot, .Antigravity],
     }
 }
 
@@ -62,7 +62,7 @@ priv fn user_skill_readers(skill: UserSkill) -> Vec<HookAgent> {
 priv fn user_skill_label(skill: UserSkill) -> str {
     match skill {
         .Claude => "Claude Code",
-        .Agents => "Codex, Gemini CLI and Copilot CLI",
+        .Agents => "Codex, Gemini CLI, Copilot CLI and Antigravity CLI",
     }
 }
 

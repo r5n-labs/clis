@@ -42,11 +42,14 @@ priv enum UsageParser {
     CodexJsonl,
     GeminiJson,
     GeminiStreamJson,
+    AntigravityJson,
+    AntigravityStreamJson,
 }
 
 /// `USAGE_PARSERS`: the forms of the output in which an agent says what it used.
-priv const USAGE_PARSERS: [(str, UsageParser); 5] = [
+priv const USAGE_PARSERS: [(str, UsageParser); 7] = [
     ("claude-json", .ClaudeJson), ("claude-stream-json", .ClaudeStreamJson), ("codex-jsonl", .CodexJsonl), ("gemini-json", .GeminiJson), ("gemini-stream-json", .GeminiStreamJson),
+    ("antigravity-json", .AntigravityJson), ("antigravity-stream-json", .AntigravityStreamJson),
 ]
 
 @derive(Copy, std.Eq, std.Show)

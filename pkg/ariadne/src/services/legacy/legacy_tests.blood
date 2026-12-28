@@ -255,7 +255,7 @@ test "legacy: the files of ari 0.7 are found and taken away as in TypeScript, al
         let t = std.r#test.TempDir.with_prefix("ariadne-legacy")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        for (agent, _) in HOOK_AGENTS { if agent != "copilot" { assert_same_managed(mut r, "servers of $agent", dir, legacy_mcp_story(agent))? } }
+        for (agent, _) in recorded_agents() { if agent != "copilot" { assert_same_managed(mut r, "servers of $agent", dir, legacy_mcp_story(agent))? } }
         assert_same_managed(mut r, "skills", dir, steps_in(LEGACY_SKILL_STORY)?)?
         assert_same_managed(mut r, "claude state", dir, steps_in(CLAUDE_STATE_STORY)?)?
         provide { std.sys.Env.Fixed(fixture_env(dir, [("HOME", dir.clone()), ("CLAUDE_CONFIG_DIR", "")])?) } { assert claude_state_files()? == [join_path(dir, ".claude.json")] }

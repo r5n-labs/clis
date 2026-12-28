@@ -6,7 +6,7 @@ ari can start agents itself: to work on one task, to go through every ready task
 
 ## Configure the agents
 
-`ari agents add` writes an agent from a preset into `.ari/config.json`, with non-interactive flags that grant as little as its job needs. The presets are `claude` (Claude Code), `codex` (Codex CLI), `gemini` (Gemini CLI) and `opencode` (OpenCode, for tasks only, because it has [no read-only mode](reference.md#the-opencode-preset) for a reviewer).
+`ari agents add` writes an agent from a preset into `.ari/config.json`, with non-interactive flags that grant as little as its job needs. The presets are `claude` (Claude Code), `codex` (Codex CLI), `gemini` (Gemini CLI), `opencode` (OpenCode, for tasks only, because it has [no read-only mode](reference.md#the-opencode-preset) for a reviewer) and `antigravity` (Antigravity CLI, whose [commands you allow yourself](reference.md#the-antigravity-preset)). Gemini CLI serves no personal account since 18 June 2026, only paid API keys and Standard and Enterprise licences.
 
 ```sh
 ari agents add claude
@@ -66,7 +66,7 @@ Your checkout's branch, index and files never change. ari never pushes, fetches 
    `ari install --run-setup "npm ci"` writes one such command for you. A setup command must leave only files that git ignores. When one fails, only that task is skipped, and it starts afresh once you have fixed the command. With `git submodule update --init` among them, ari leaves each finished worktree for you to remove, because git removes a worktree with submodules only with `--force`; the report lists it under `kept` with the commands.
 2. **Trust the commands** with `ari approve --config` and `ari approve --config --yes`. Setup commands are part of what you trust.
 3. **Commit the configuration and the tasks.** A run reads both from the branch and not from your working tree. For each task, run `ari task <id> --ready` and commit `.ari/tasks/<id>.md` and `.ari/tasks/<id>.json`. If `ari/integration` holds work that you have not merged, merge it first. The report lists ready tasks that are not on the branch under `notOnBranch`.
-4. **Let the agents trust the new directories.** ari never grants this. For Gemini CLI, set `GEMINI_CLI_TRUST_WORKSPACE=true` where you start `ari run --all` and list the name in the agent's `env`. For Codex, trust the location of the worktrees in its project trust.
+4. **Let the agents trust the new directories.** ari never grants this. For Gemini CLI, set `GEMINI_CLI_TRUST_WORKSPACE=true` where you start `ari run --all` and list the name in the agent's `env`. For Codex, trust the location of the worktrees in its project trust. Antigravity CLI needs nothing, because it asks for no trust with `-p`.
 
 `run.worktrees` puts the worktrees elsewhere and `run.branch` names another integration branch. Do not use `.claude/worktrees`, because Claude Code treats that directory as its own.
 

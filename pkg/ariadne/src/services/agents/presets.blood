@@ -6,6 +6,9 @@ priv enum PresetRole { Task, Review, Both }
 
 priv const PRESET_ROLES: [(str, PresetRole); 3] = [("task", .Task), ("review", .Review), ("both", .Both)]
 priv const PRESET_MODEL_FLAG: str = "--model"
+/// What a reviewer in the Antigravity CLI may not do, whatever the settings of the user allow. Its plan mode only asks the
+/// agent for a plan, and `unsandboxed` holds for the scripts of its workflows.
+priv const ANTIGRAVITY_REVIEW_RULES: str = r#"{"permissions":{"deny":["write_file(*)","command(*)","unsandboxed(*)","mcp(*)","read_url(*)","execute_url(*)"]}}"#
 
 /// An agent that ari knows how to start, with the least that it needs and without a question to a person.
 @derive(std.Eq, std.Show)
@@ -37,6 +40,11 @@ priv fn agent_presets() -> Vec<AgentPreset> {
             review_command: .Some(["gemini", "--approval-mode", "plan", "-p", PROMPT_PLACEHOLDER]),
         },
         AgentPreset { name: "opencode", label: "OpenCode", binary: "opencode", command: ["opencode", "run", "--standalone", "--agent", "build", PROMPT_PLACEHOLDER] },
+        AgentPreset {
+            name: "antigravity", label: "Antigravity CLI", binary: "agy",
+            command: ["agy", "--mode", "accept-edits", "-p", PROMPT_PLACEHOLDER],
+            review_command: .Some(["agy", "--settings", ANTIGRAVITY_REVIEW_RULES, "-p", PROMPT_PLACEHOLDER]),
+        },
     ]
 }
 

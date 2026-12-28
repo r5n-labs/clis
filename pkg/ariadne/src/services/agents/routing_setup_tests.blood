@@ -27,7 +27,7 @@ priv fn routing_choice(task: str, task_model: Option<str>, review: str, review_m
 /// the routing and of the review in every form.
 priv fn routing_configs() -> Vec<str> fails { clikit.Fault } {
     let out: Vec<str> = [default_config_text()?, "{}", "{\n\t// ours\n\t\"agents\": {}\n}\n", "[]", "{", "{\"agents\":null,\"routing\":null,\"review\":null}", "{\"routing\":{\"stages\":{\"plan\":\"claude\"}},\"agents\":{\"claude\":{\"command\":[\"mine\",\"{prompt}\"]}}}"]
-    for preset in agent_presets() {
+    for preset in recorded_presets() {
         for role in preset_roles(preset) {
             for model in PRESET_MODELS {
                 let entry = agent_config_json(preset_entry(preset, role, model)?)
@@ -109,7 +109,7 @@ priv fn preset_lines(names: [Option<str>], refs: [AgentRef]) -> str {
     let roles: Vec<str> = []
     for (name, _) in PRESET_ROLES { roles.push(name.clone()) }
     let lines: Vec<str> = [compact_json(texts_json(roles))]
-    for preset in agent_presets() {
+    for preset in recorded_presets() {
         let review: std.json.Value = if preset.review_command is .Some(command) { texts_json(command) } else { .Null }
         lines.push(compact_json(js_object([("binary", clikit.str_json(preset.binary)), ("command", texts_json(preset.command)), ("label", clikit.str_json(preset.label)), ("modelFlag", clikit.str_json(PRESET_MODEL_FLAG)), ("name", clikit.str_json(preset.name)), ("reviewCommand", review)])))
         let offered: Vec<str> = []
@@ -161,4 +161,12 @@ test "agents: no command of a preset lets an agent work without permission" {
         if preset.review_command is .Some(more) { words.append_move(more.clone()) }
         for flag in BYPASS_FLAGS { assert !words.any({ word => word.contains(flag) }) }
     }
+}
+
+test "agents: Antigravity edits files for a task, and changes nothing and starts nothing as a reviewer" {
+    let preset = agent_presets().filter({ p => p.name == "antigravity" })[0].clone()
+    assert preset.label == "Antigravity CLI" && preset.command == ["agy", "--mode", "accept-edits", "-p", PROMPT_PLACEHOLDER]
+    let review = preset.review_command ?? []
+    assert review.len() == 5 && review[1] == "--settings" && review[4] == PROMPT_PLACEHOLDER
+    assert compact_json(parse_js(review[2])?) == r#"{"permissions":{"deny":["write_file(*)","command(*)","unsandboxed(*)","mcp(*)","read_url(*)","execute_url(*)"]}}"#
 }

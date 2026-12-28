@@ -1,0 +1,227 @@
+namespace ariadne
+
+/// The hooks of a person in the file that Antigravity reads. It has no comments, because Antigravity reads none.
+priv const OWN_NAMED_HOOKS: str = r#"{
+    "lint": {"PostToolUse": [{"matcher": "edit_file", "hooks": [{"command": "./lint.sh", "timeout": 10}]}]},
+    "off":  {"enabled": false, "Stop": [ {"command": "true"} ], "note": "keep"}
+}
+"#
+/// What stands in a `hooks.json`, and whether Antigravity 1.6.4 ran the other hooks of a file that held it.
+priv const HOOK_FILE_CASES: [(str, bool); 24] = [
+    ("{}", true), ("{\"x\":null}", true), ("{\"x\":{\"Nope\":[{\"command\":\"true\"}]}}", true), ("{\"x\":{\"note\":\"text\"}}", true), ("{\"x\":{\"enabled\":null,\"Stop\":null}}", true),
+    ("{\"x\":{\"Stop\":[{\"type\":\"prompt\"}]}}", true), ("{\"x\":{\"Stop\":[{\"command\":\"true\",\"timeout\":-1}]}}", true), ("{\"x\":{\"PreToolUse\":[{\"command\":\"true\"}]}}", true),
+    ("{\"x\":{\"PreToolUse\":[{\"matcher\":\"(\",\"hooks\":[{\"command\":\"true\"}]}]}}", true), ("{ // c\n}", false), ("{\"x\":{},}", false), ("{\"x\":\"text\"}", false), ("{\"x\":[]}", false),
+    ("{\"x\":{\"enabled\":\"no\"}}", false), ("{\"x\":{\"Stop\":{}}}", false), ("{\"x\":{\"stop\":{}}}", false), ("{\"x\":{\"Stop\":[\"true\"]}}", false), ("{\"x\":{\"Stop\":[{\"type\":\"command\"}]}}", false),
+    ("{\"x\":{\"Stop\":[{\"command\":5}]}}", false), ("{\"x\":{\"Stop\":[{\"command\":\"true\",\"timeout\":\"5\"}]}}", false), ("{\"x\":{\"Stop\":[{\"command\":\"true\",\"timeout\":1e1}]}}", false),
+    ("{\"x\":{\"PreToolUse\":[{\"matcher\":5}]}}", false), ("{\"x\":{\"PreToolUse\":[{\"hooks\":{}}]}}", false), ("{\"x\":{\"PreToolUse\":[\"true\"]}}", false),
+]
+/// Where Antigravity runs the hook of the user beside those of a project.
+priv const NAMED_STEPS: str = r#"
+["vars",{"ARI_HOOK_SCOPE":"user"}]
+["hook","antigravity","session-start",{"cwd":"<root>","conversationId":"a","rootConversationId":"a"}]
+["register","antigravity"]
+["hook","antigravity","session-start",{"cwd":"<root>","conversationId":"a","rootConversationId":"a"}]
+["sh","sed 's/\"ari\": {/\"ari\": {\"enabled\": false,/' .agents/hooks.json >off; cat off >.agents/hooks.json; rm off"]
+["hook","antigravity","session-start",{"cwd":"<root>"}]
+["register","antigravity"]
+["own",".gemini/config/hooks.json","{\"ari\":{\"enabled\":false}}"]
+["hook","antigravity","session-start",{"cwd":"<root>"}]
+["own",".gemini/config/hooks.json","{\"ari-user\":{\"enabled\":false}}"]
+["hook","antigravity","session-start",{"cwd":"<root>"}]
+["sh","echo '// a comment' >>.agents/hooks.json"]
+["hook","antigravity","session-start",{"cwd":"<root>"}]
+"#
+/// A task in a project, as an agent of Antigravity meets it.
+priv const GUARDED_STEPS: str = r#"
+["begun","Keep the app","keep-the-app",{}]
+["hook","antigravity","before-edit",{"cwd":"<root>","toolCall":{"name":"write_file","args":{"Path":"<root>/other.txt"}}}]
+["hook","antigravity","before-edit",{"cwd":"","workspacePaths":["<root>"],"toolCall":{"name":"edit_file","args":{"Path":".ari/config.json"}}}]
+["hook","antigravity","before-edit",{"cwd":"<root>","toolCall":{"name":"write_file","args":{}}}]
+["hook","antigravity","before-edit","broken"]
+["hook","antigravity","before-edit",{"cwd":"<root>","conversationId":"b","rootConversationId":"a","toolCall":{"name":"write_file","args":{"Path":"other.txt"}}}]
+["hook","antigravity","before-shell",{"cwd":"<root>","toolCall":{"name":"run_command","args":{"CommandLine":"ari approve keep-the-app"}}}]
+["hook","antigravity","before-shell",{"cwd":"<root>","toolCall":{"name":"run_command","args":{"CommandLine":"ari next"}}}]
+["put","src/app.txt","new\n"]
+["hook","antigravity","after-tool",{"cwd":"<root>","toolCall":{"name":"write_file","args":{"Path":"src/app.txt"}},"result":"ok"}]
+["hook","antigravity","stop",{"cwd":"<root>","conversationId":"b","rootConversationId":"a","terminationReason":"NO_TOOL_CALL"}]
+["hook","antigravity","stop",{"cwd":"<root>","conversationId":"a","rootConversationId":"a","terminationReason":"USER_CANCELED"}]
+["hook","antigravity","stop",{"cwd":"<root>","conversationId":"a","rootConversationId":"a","terminationReason":"ERROR"}]
+["hook","antigravity","stop",{"cwd":"<root>","conversationId":"a","rootConversationId":"a","terminationReason":"NO_TOOL_CALL"}]
+["hook","antigravity","session-start",{"cwd":"<root>","conversationId":"b","rootConversationId":"a"}]
+"#
+
+/// What the hooks of the story `steps` print, in the order of its steps, once it is clear that none gave a warning but
+/// about the payload that is no JSON.
+priv fn hook_answers(dir: str, title: str, steps: str) -> Vec<str> needs { Storied } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let home = std.path.join(dir, title)
+    let root = std.path.join(home, "blood")
+    std.sys.Fs.make_dir_all(home)?
+    let vars = story_user(home, .Kept)?
+    std.sys.Fs.remove(std.path.join(home, "bin/git"))?
+    provide { std.sys.Env.Fixed(vars), CommandConsole(true) } {
+        require_own_home(home)?
+        build_fixture(root, TASK_FIXTURE)?
+        let lines = task_lines(root, task_steps_of("$HOME_STEPS$steps")?)?
+        let out: Vec<str> = []
+        for i in 0..lines.len() {
+            if !lines[i].starts_with("[\"hook\",") { continue }
+            assert lines[i + 1].starts_with("ok ")
+            let line = lines[i + 1][3..].clone()
+            let shown = parse_js(line)?
+            let told = items_of(shown)
+            assert told[1] is .Null || lines[i].contains("broken")
+            out.push((told[0].as_str() ?? "").replace(root, "<root>"))
+        }
+        out
+    }
+}
+
+/// The kind of each of `answers`, by the first member that Antigravity finds there.
+priv fn answer_kinds(answers: [str]) -> Vec<str> fails { std.json.Bad } {
+    let out: Vec<str> = []
+    for answer in answers {
+        let value = parse_js(answer)?
+        out.push(if member_of(value, "injectSteps").is_some() { "context" } else { text_member(value, "decision") ?? answer.clone() })
+    }
+    out
+}
+
+test "hookfile: Antigravity gets its hooks under a name of their own, and a guard that ari does not answer refuses" {
+    let adapter = hook_adapter("antigravity")?
+    assert adapter.label == "Antigravity CLI" && adapter.support is .Verified && adapter.file == ".agents/hooks.json"
+    let text = agent_hooks_text(adapter, .None)?
+    let hooks = parse_js(text)?
+    assert json_members(hooks).len() == 1
+    let own = json_members(member_value(json_members(hooks), "ari") ?? .Null)
+    assert own.map({ entry => entry.0.clone() }) == ["PreToolUse", "PostToolUse", "Stop", "SessionStart"]
+    assert compact_json(member_value(own, "Stop") ?? .Null) == r#"[{"command":"ari hook antigravity stop","timeout":120,"type":"command"}]"#
+    assert compact_json(member_value(own, "SessionStart") ?? .Null) == r#"[{"command":"ari hook antigravity session-start","timeout":30,"type":"command"}]"#
+    assert compact_json(member_value(own, "PostToolUse") ?? .Null) == r#"[{"hooks":[{"command":"ari hook antigravity after-tool","timeout":30,"type":"command"}],"matcher":"write_file|edit_file|run_command"}]"#
+    let guards = list_items(member_value(own, "PreToolUse") ?? .Null) ?? []
+    assert guards.map({ guard => text_member(guard, "matcher") ?? "" }) == ["write_file|edit_file", "run_command"]
+    for i in 0..guards.len() {
+        let event = ["before-edit", "before-shell"][i]
+        let handlers = list_items(member_value(json_members(guards[i]), HOOKS_KEY) ?? .Null) ?? []
+        let command = text_member(handlers[0], "command") ?? ""
+        assert command == "ari hook antigravity $event || echo '$UNANSWERED_REFUSAL'"
+    }
+    assert !UNANSWERED_REFUSAL.contains("'") && text_member(parse_js(UNANSWERED_REFUSAL)?, "decision") == .Some("deny")
+    assert unreadable_hooks(text).is_none() && agent_hooks_text(adapter, .Some(text.clone()))? == text
+}
+
+test "hookfile: the hook of a user for Antigravity stays byte for byte as it is" {
+    let text = hook_set_text(user_hooks(.Antigravity, "hooks.json"), .None)?
+    assert compact_json(parse_js(text)?) == r#"{"ari-user":{"SessionStart":[{"command":"command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook antigravity session-start","timeout":30,"type":"command"}]}}"#
+}
+
+test "hookfile: named hooks of a person stay, and those of ari come and go without another change" {
+    for set in [project_hooks(adapter_of(.Antigravity)), user_hooks(.Antigravity, "hooks.json")] {
+        let name = if set.owner is .User { USER_HOOK_NAME } else { PROJECT_HOOK_NAME }
+        let text = hook_set_text(set, .Some(OWN_NAMED_HOOKS.clone()))?
+        assert !hook_set_in_text(set, .Some(OWN_NAMED_HOOKS.clone()))? && hook_set_in_text(set, .Some(text.clone()))?
+        let members = json_members(parse_js(text)?)
+        assert members.map({ hook => hook.0.clone() }) == ["lint", "off", name.clone()]
+        assert members[1].1 == json_members(parse_js(OWN_NAMED_HOOKS)?)[1].1
+        assert json_object_text(.Some(text.clone()), without_hook_set(set, text)?)? == OWN_NAMED_HOOKS
+        let switched = text.replace("\"$name\": {", "\"$name\": {\"enabled\": false, \"note\": 1,")
+        assert switched != text && json_members(parse_js(switched)?).len() == 3
+        let again = member_value(json_members(parse_js(hook_set_text(set, .Some(switched))?)?), name) ?? .Null
+        assert member_of(again, ENABLED_KEY).is_none() && member_of(again, "note").is_some()
+        let moved = text.replace("\"$name\": {", "\"mine\": {")
+        assert json_members(without_hook_set(set, moved)?).map({ hook => hook.0.clone() }) == ["lint", "off"]
+    }
+    let project = agent_hooks_text(adapter_of(.Antigravity), .None)?
+    assert !hook_set_in_text(user_hooks(.Antigravity, "hooks.json"), .Some(project))?
+}
+
+test "hookfile: ari writes no hook into a file that Antigravity cannot read, and takes its own out of it" {
+    let set = project_hooks(adapter_of(.Antigravity))
+    for (text, is_read) in HOOK_FILE_CASES {
+        assert unreadable_hooks(text).is_none() == is_read
+        let written = try hook_set_text(set, .Some(text.clone()))
+        if is_read {
+            assert written.is_ok()
+            continue
+        }
+        let f = refused(written)
+        let is_json = (try parse_json_object(set.file, text)).is_ok()
+        let said: str = if is_json { "Antigravity CLI runs no hook of .agents/hooks.json: " } else { ".agents/hooks.json is not valid JSON" }
+        assert f.message.starts_with(said) && f.hint == "Fix .agents/hooks.json, then run the command again"
+    }
+    let commented = "// mine\n${agent_hooks_text(adapter_of(.Antigravity), .None)?}"
+    assert hook_set_in_text(set, .Some(commented.clone()))? && json_members(without_hook_set(set, commented)?).is_empty()
+}
+
+@timeout(ms: 600000)
+test "session: the hook of a user answers Antigravity where it does not run those of the project" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-named")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let answers = hook_answers(real_path(t.path())?, "named", NAMED_STEPS)?
+        assert answer_kinds(answers)? == ["context", "{}", "context", "context", "{}", "context"]
+        assert answers[0].contains("No ari project hook guards this session")
+    }
+}
+
+@timeout(ms: 600000)
+test "event: a task guards the edits, the commands and the end of a session of Antigravity" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-guarded")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let answers = hook_answers(real_path(t.path())?, "guarded", GUARDED_STEPS)?
+        assert answer_kinds(answers)? == ["deny", "deny", "deny", "deny", "deny", "deny", "allow", "{}", "{}", "{}", "{}", "continue", "{}"]
+        assert answers[0].contains("outside the scope") && answers[5].contains("ari approve") && answers[11].contains("ari done")
+    }
+}
+
+test "managed: an installation for Antigravity gives a project and a home back as they were" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-agy")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = real_path(t.path())?
+        let state = join_path(root, "state")
+        let adapter = adapter_of(.Antigravity)
+        provide { std.sys.Env.Fixed(fixture_env(root, [("HOME", join_path(root, TEST_HOME))])?) } {
+            require_user_files_inside(root)?
+            let own = user_hooks_file(.Antigravity)?
+            assert own.file == join_path(root, "$TEST_HOME/.gemini/config/hooks.json")
+            for before in [Option<str>.None, .Some(OWN_NAMED_HOOKS.clone())] {
+                let project = join_path(root, adapter.file)
+                provide { FencedFiles(root) } {
+                    if before is .Some(text) { for path in [project.clone(), own.file.clone()] { put(path, text)? } }
+                    let action = install_agent_hooks(root, adapter, state)?.action
+                    assert if before is .Some(_) { action is .Updated } else { action is .Created }
+                    assert install_agent_hooks(root, adapter, state)?.action is .Unchanged
+                    let _ = install_managed_file(own)?
+                    assert agent_hooks_installed(root, adapter)? && user_hooks_in_text(.Antigravity, .Some(read_file(own.file)?))?
+                    let _ = uninstall_agent_hooks(root, adapter, state)?
+                    let view = disk_view()
+                    let _ = remove_managed_file(own, mut view, true)?
+                }
+                for path in [project, own.file.clone()] {
+                    assert if before is .Some(text) { read_file(path)? == text } else { !exists_at(path) }
+                }
+            }
+            require_unfenced(root)?
+        }
+    }
+}
+
+test "cli: only a hook file of Antigravity asks for the hooks of ari, not the directory that agents share" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-agy-row")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        std.sys.Fs.make_dir_all("${t.path()}/.agents/skills")?
+        assert hooks_row(t.path())?.is_none()
+        std.sys.Fs.write("${t.path()}/.agents/hooks.json", std.bytes.of_str(OWN_NAMED_HOOKS))?
+        let row = hooks_row(t.path())? ?? suggested("", "")
+        assert row.command == "ari install --agent antigravity --hooks" && row.reason == "ari's hooks are missing for Antigravity CLI"
+    }
+}
+
+test "hook: the skill of a user, a command and the copy of a reviewer know Antigravity" {
+    assert user_skill_readers(.Agents).contains(.Antigravity) && user_skill_label(.Agents) == "Codex, Gemini CLI, Copilot CLI and Antigravity CLI"
+    provide { std.sys.Env.Fixed(std.sys.EnvMap.from([("ANTIGRAVITY_AGENT", "1")])?) } { assert agent_variable() == .Some("ANTIGRAVITY_AGENT") }
+    for name in [".agents", ".agent", "_agents", "_Agent"] { assert is_agent_config(name) }
+    assert !is_agent_config("agents") && !is_agent_config("_agentic")
+}

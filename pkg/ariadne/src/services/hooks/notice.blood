@@ -3,7 +3,7 @@ namespace ariadne
 /// How long ari keeps quiet about a notice that it has shown.
 priv const NOTICE_INTERVAL_NS: i64 = 86_400_000_000_000
 /// The agents that show a person a message of a hook.
-priv const NOTICE_AGENTS: [HookAgent; 3] = [.Claude, .Codex, .Gemini]
+priv const NOTICE_AGENTS: [HookAgent; 4] = [.Claude, .Codex, .Gemini, .Antigravity]
 /// What stands only in a payload of Cursor or of Copilot, which also run the hooks of Claude Code.
 priv const CURSOR_FIELDS: [str; 2] = ["workspace_roots", "cursor_version"]
 priv const COPILOT_FIELDS: [str; 3] = ["sessionId", "initialPrompt", "timestamp"]
@@ -16,6 +16,7 @@ priv fn render_outcome(agent: HookAgent, event: HookEvent, told: SessionOutcome,
     let .Some(notice) = told.notice else { return answer }
     let .Some(name) = notice_event(agent, event, payload) else { return answer }
     if !is_notice_due(notice)? { return answer }
+    if agent is .Antigravity { return injected_message(text, .Some(notice.text.clone())) }
     let shown = js_object([("additionalContext", clikit.str_json(text)), ("hookEventName", clikit.str_json(name))])
     compact_json(js_object([("hookSpecificOutput", shown), ("systemMessage", clikit.str_json(notice.text))]))
 }
@@ -35,9 +36,10 @@ priv fn render_aside_notice(agent: HookAgent, cwd: str, payload: std.json.Value)
 priv fn notice_event(agent: HookAgent, event: HookEvent, payload: std.json.Value) -> Option<str> {
     if !NOTICE_AGENTS.any({ known => known == agent }) { return .None }
     if has_member(payload, CURSOR_FIELDS) || has_member(payload, COPILOT_FIELDS) && !has_member(payload, [TRANSCRIPT_FIELD]) { return .None }
+    let field: str = if agent is .Antigravity { "hookEventName" } else { "hook_event_name" }
     for r in adapter_of(agent).registrations {
         if r.event != event { continue }
-        return if string_field(payload, "hook_event_name") == .Some(r.agent_event.clone()) { .Some(r.agent_event.clone()) } else { .None }
+        return if string_field(payload, field) == .Some(r.agent_event.clone()) { .Some(r.agent_event.clone()) } else { .None }
     }
     .None
 }

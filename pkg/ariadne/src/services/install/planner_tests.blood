@@ -11,7 +11,8 @@ priv struct PlanCase {
     answers: InstallAnswers
 }
 
-/// A project that is set up, on a machine with the agents `on_path`.
+/// A project that is set up, on a machine with the agents `on_path`. It names every agent, but has targets only for those
+/// of the recordings, because chance deals with one target after the other.
 priv fn planned_state(on_path: [HookAgent]) -> InstallState {
     let agents: Vec<AgentInfo> = []
     let targets: Vec<TargetState> = [TargetState { id: AGENTS_MD_TARGET, kind: .Config, file: AGENTS_FILE, status: .Missing }]
@@ -24,7 +25,7 @@ priv fn planned_state(on_path: [HookAgent]) -> InstallState {
             info.version = .Some("1.0.0")
         }
         agents.push(info)
-        targets.push(TargetState { id: hooks_target(agent), agent: .Some(agent), kind: .Hooks, file: adapter_of(agent).file, status: .Missing })
+        if is_recorded_agent(agent) { targets.push(TargetState { id: hooks_target(agent), agent: .Some(agent), kind: .Hooks, file: adapter_of(agent).file, status: .Missing }) }
     }
     targets.push(TargetState { id: GIT_TARGET, kind: .Git, file: ".git/hooks", status: .Missing })
     InstallState {

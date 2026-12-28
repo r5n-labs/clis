@@ -163,7 +163,7 @@ test "user-install: the skill of a user is that of TypeScript to the byte" {
         let shown: Vec<std.json.Value> = []
         for (name, skill) in USER_SKILLS {
             let readers: Vec<str> = []
-            for reader in user_skill_readers(skill) { readers.push(name_of(HOOK_AGENTS, reader)) }
+            for reader in user_skill_readers(skill) { if is_recorded_agent(reader) { readers.push(name_of(HOOK_AGENTS, reader)) } }
             shown.push(js_list([clikit.str_json(name), clikit.str_json(user_skill_label(skill)), texts_json(readers)]))
         }
         let own = compact_json(js_list([js_list(shown), .Bool(is_user_skill(.Some(USER_SKILL_TEXT.clone()))), clikit.str_json(USER_SKILL_TEXT)]))

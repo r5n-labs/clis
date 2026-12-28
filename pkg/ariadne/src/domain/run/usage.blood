@@ -45,8 +45,8 @@ priv struct UsageReader {
 
 priv fn reads_lines(parser: UsageParser) -> bool {
     match parser {
-        .ClaudeJson | .GeminiJson => false,
-        .ClaudeStreamJson | .CodexJsonl | .GeminiStreamJson => true,
+        .ClaudeJson | .GeminiJson | .AntigravityJson => false,
+        .ClaudeStreamJson | .CodexJsonl | .GeminiStreamJson | .AntigravityStreamJson => true,
     }
 }
 
@@ -85,7 +85,8 @@ priv fn note_usage_line(mut r: UsageReader, value: std.json.Value) {
         .ClaudeStreamJson => note_claude_line(mut r, value),
         .CodexJsonl => note_codex_line(mut r, value),
         .GeminiStreamJson => note_gemini_line(mut r, value),
-        .ClaudeJson | .GeminiJson => (),
+        .AntigravityStreamJson => note_antigravity_line(mut r, value),
+        .ClaudeJson | .GeminiJson | .AntigravityJson => (),
     }
 }
 
@@ -97,13 +98,18 @@ priv fn finish_usage(mut r: UsageReader, exit_code: u64) -> Option<Usage> {
         return match r.parser {
             .ClaudeStreamJson => claude_stream_usage(r),
             .CodexJsonl => codex_usage(r),
+            .AntigravityStreamJson => antigravity_stream_usage(r),
             _ => gemini_stream_usage(r, exit_code),
         }
     }
     if r.dropped { return .None }
     let .Some(value) = parse_js_loosely(decoded(r.pending)) else { return .None }
     if !value.is_object() { return .None }
-    if r.parser is .ClaudeJson { if is_claude_result(value) { .Some(claude_usage(r.parser, value)) } else { .None } } else { gemini_usage(value, exit_code) }
+    match r.parser {
+        .ClaudeJson => if is_claude_result(value) { .Some(claude_usage(r.parser, value)) } else { .None },
+        .AntigravityJson => if text_member(value, "conversation_id").is_some() { .Some(antigravity_usage(r.parser, value)) } else { .None },
+        _ => gemini_usage(value, exit_code),
+    }
 }
 
 priv fn note_claude_line(mut r: UsageReader, value: std.json.Value) {
@@ -217,6 +223,39 @@ priv fn gemini_usage(value: std.json.Value, exit_code: u64) -> Option<Usage> {
     let tokens = UsageTokens { input: summed_members(models, "input"), output: summed_members(models, "candidates"), cache_read: summed_members(models, "cached"), reasoning: summed_members(models, "thoughts") }
     let status: UsageStatus = if exit_code == GEMINI_TURN_LIMIT_EXIT { .TurnLimit } else if !is_missing(field(value, "error")) || exit_code != 0 { .Error } else { .Finished }
     .Some(Usage { parser: .GeminiJson, session_id: text_member(value, "session_id"), status, tokens: if models.is_empty() { .None } else { .Some(tokens) } })
+}
+
+priv fn note_antigravity_line(mut r: UsageReader, value: std.json.Value) {
+    if says(value, "event", "init") && r.session_id.is_none() { r.session_id = text_member(value, "conversation_id") }
+    if !says(value, "event", "result") { return }
+    if object_member(value, "result") is .Some(result) { r.result = .Some(copied(result)) }
+}
+
+/// The last line of the stream holds the document that the other form prints.
+priv fn antigravity_stream_usage(r: UsageReader) -> Option<Usage> {
+    if r.result is .Some(result) { return .Some(antigravity_usage(r.parser, result)) }
+    if r.session_id.is_none() { return .None }
+    .Some(Usage { parser: r.parser, session_id: r.session_id.clone(), status: .Unknown })
+}
+
+/// The count of turns in `value` is that of the person's prompts, so ari leaves it out.
+priv fn antigravity_usage(parser: UsageParser, value: std.json.Value) -> Usage {
+    let status: UsageStatus = match text_member(value, "status") ?? "" {
+        "SUCCESS" => .Finished,
+        "ERROR" | "CANCELED" | "INTERRUPTED" | "INVALID" => .Error,
+        _ => .Unknown,
+    }
+    let session = text_member(value, "conversation_id")
+    let tokens: Option<UsageTokens> = .None
+    if object_member(value, "usage") is .Some(usage) {
+        tokens = .Some(UsageTokens {
+            input: count_member(usage, "input_tokens"),
+            output: count_member(usage, "output_tokens"),
+            cache_read: count_member(usage, "cache_read_tokens"),
+            reasoning: count_member(usage, "thinking_tokens"),
+        })
+    }
+    Usage { parser, session_id: if session == .Some("") { .None } else { session }, status, tokens }
 }
 
 /// Whether the member `key` of `value` is the text `text`.

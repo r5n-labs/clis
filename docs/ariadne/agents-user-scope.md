@@ -1,6 +1,6 @@
 # Agents at user scope
 
-This page records how each agent that ari supports runs hooks from the person's home directory, and which user-level instruction and skill files it reads. `ari install --scope user` and the user-scope hook runtime are built on it. It was checked on 2026-12-21. A claim marked **unverified** could not be confirmed from the agent's documentation or source, and ari must not rely on it.
+This page records how each agent that ari supports runs hooks from the person's home directory, and which user-level instruction and skill files it reads. `ari install --scope user` and the user-scope hook runtime are built on it. It was checked on 2026-12-21, and Antigravity CLI on 2026-12-28. A claim marked **unverified** could not be confirmed from the agent's documentation or source, and ari must not rely on it.
 
 How each claim was checked:
 
@@ -9,8 +9,9 @@ How each claim was checked:
 - **Gemini CLI**: the documentation and the `google-gemini/gemini-cli` source at commit `153967b39552`, against gemini 0.74.1 installed on macOS.
 - **Cursor**: the documentation only, because Cursor is not installed on the machine that checked it. `cursor.com/docs` now redirects to `docs.grok.com/build/agents-window`, which documents the Agents Window.
 - **GitHub Copilot CLI**: the documentation only, because Copilot CLI is not installed on the machine that checked it.
+- **Antigravity CLI**: the documentation, the hook guide and the changelog inside the binary, and experiments with agy 1.6.4 installed on macOS.
 
-No agent session was started, and no hook was run by an agent.
+No session of the first five agents was started, and none of them ran a hook. agy ran hooks in sessions with a local program in the place of its model; no account and no model of Google was used.
 
 ## Summary
 
@@ -21,6 +22,7 @@ No agent session was started, and no hook was run by an agent.
 | gemini | `$GEMINI_CLI_HOME/.gemini/settings.json`, else `~/.gemini/settings.json` | `bash -c <command>` | merged; de-duplicated by `name` and `command` | `systemMessage` |
 | cursor | `~/.cursor/hooks.json` | a shell string, run in `~/.cursor/` | all run, responses merged | none documented |
 | copilot | `$COPILOT_HOME/hooks/*.json`, else `~/.copilot/hooks/*.json` | the `bash` key; how it is run is **unverified** | all run | none (`additionalContext` only) |
+| antigravity | `~/.gemini/config/hooks.json` | `sh -c <command>`, in the directory of the file | all run, also two hooks with the same name | `metadata.user_markdown` beside the context (**unverified**) |
 
 ## Claude Code
 
@@ -89,17 +91,47 @@ No agent session was started, and no hook was run by an agent.
 - **User skills:** `~/.copilot/skills/<name>/SKILL.md` and `~/.agents/skills/<name>/SKILL.md`. A project skill wins over a personal one with the same name.
 - **Sources:** https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-hooks-reference, https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference, https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills
 
+## Antigravity CLI
+
+Antigravity CLI (`agy`) is what Google moves the users of Gemini CLI to. Since 18 June 2026 Gemini CLI serves no personal account any more, be it free, AI Pro or AI Ultra; it goes on with paid API keys and with Standard and Enterprise licences. ari supports both.
+
+What is marked **experiment** was seen in agy 1.6.4 on macOS, in a home directory made for it, without an account, and with a local program in the place of the model. So the hooks were run by agy itself, and no model of Google took part.
+
+- **User hook file:** `~/.gemini/config/hooks.json` (documentation, experiment). The Antigravity App reads the same file (documentation). Other pages name `~/.gemini/antigravity-cli/hooks.json`: that is the older place. On its first start agy moves a file from there to `~/.gemini/config/`, over one that is there already, and leaves a symbolic link (experiment). No variable moves the directory: `GEMINI_CLI_HOME`, `GEMINI_DIR`, `ANTIGRAVITY_GEMINI_DIR` and `ANTIGRAVITY_APP_DATA_DIR` changed nothing (experiment).
+- **Project hook file:** `.agents/hooks.json`, looked for from the working directory up to the repository root. The folders `.agent/`, `_agents/` and `_agent/` count as well (documentation, experiment). ari writes `.agents/hooks.json` only.
+- **Format:** the file maps names to hooks, and each hook maps events to handlers. `PreToolUse` and `PostToolUse` hold groups of a `matcher` and `hooks`; the other events list their handlers directly.
+- **Switching off:** `"enabled": false` in a hook switches off that name in every file, so one in the home reaches the project's hook of the same name and the other way round (experiment). ari therefore calls the project's hook `ari` and the person's hook `ari-user`.
+- **Mistakes:** agy reads the file as plain JSON. A comment, a comma behind the last item, a member of the wrong type or a handler without a command, in any hook of the file, switches off every hook in it, and only a line in agy's log says so (experiment). ari refuses to write its hooks into such a file, and does not count hooks in one as set up.
+- **Command execution:** `sh -c <command>` on macOS and Linux, in the directory of `hooks.json` (documentation, experiment). The directory of the session is `cwd` in the payload, which is empty without a workspace.
+- **Layers:** every hook of every file runs, also when a user hook and a project hook have the same name and neither is switched off (experiment).
+- **Session start:** once for a new conversation, and not again with `--continue` (experiment). The payload names no source. The text in `injectSteps[].systemMessage.systemMessage` reaches the model (experiment). `metadata.user_markdown` beside it does not reach the model (experiment); that the person sees it is what the guide inside agy says, and is **unverified**.
+- **Tools:** a matcher is compared with the whole active name of a tool. The writing tools are `write_file` and `edit_file`, with the path in `Path`, and the shell is `run_command`, with the command in `CommandLine`. `write_to_file`, `replace_file_content` and `view_file` are retired names that match nothing.
+- **Decisions:** `{"decision":"deny","reason":"…"}` stops the tool, also under `--dangerously-skip-permissions`, and the model gets the reason. `allow` grants nothing that the permissions of agy would refuse. `{"decision":"continue","reason":"…"}` at `Stop` keeps the agent working, ten times at most (all documentation and experiment).
+- **Exit and timeout:** "execution failures are logged and ignored": a missing program, another exit code than 0, a timeout, or output that is not the expected JSON lets the tool run. The documentation asks a safety gate to print the refusal itself in that case. The default timeout is 30 seconds.
+- **Subagents:** they run the same hooks with their own `conversationId`; `rootConversationId` names the conversation of the person (documentation, experiment).
+- **Compaction:** there is no event before it.
+- **Project hooks load:** always, where a session runs at all.
+  - With `-p` they run in a folder that nobody has trusted (experiment).
+  - In a terminal agy asks for trust when it starts, exits when the person declines, and keeps the answer in `trustedWorkspaces` of `~/.gemini/antigravity-cli/settings.json` (documentation). This is **unverified**, because the terminal interface asks for consent to its terms first, and nobody gave that for the check.
+  - The Antigravity App reads the same files, and holds project hooks back in its Restricted Mode, while user hooks go on. ari supports the CLI, so the user copy steps aside there too and the session has no context until the person trusts the folder.
+- **User instruction files:** `~/.gemini/AGENTS.md` and `~/.gemini/GEMINI.md`. In a repository it reads `AGENTS.md` and `GEMINI.md` from the working directory up to the root (documentation, experiment), so ari's block in `AGENTS.md` reaches it and it needs no file of its own.
+- **User skills:** `~/.agents/skills/<name>/SKILL.md` and `~/.gemini/config/skills/<name>/SKILL.md`; the second wins (documentation; that both are read: experiment).
+- **Who started a command:** `ANTIGRAVITY_AGENT=1` is set for the commands that agy runs (experiment). A hook does not get it.
+- **Not checked:** a real model or account, the prompts of the terminal interface, `Stop` after a cancelled turn or an error (documentation only), Linux, Windows, the App and the IDE.
+- **Sources:** https://antigravity.google/docs/hooks/, https://antigravity.google/docs/customization-discovery/, https://antigravity.google/docs/permissions/, https://antigravity.google/docs/workspace-trust/, https://antigravity.google/docs/cli/headless/, https://antigravity.google/docs/cli/modes/, https://antigravity.google/docs/cli/gcli-migration/, the hook guide and the changelog inside the binary of agy 1.6.4, and for Gemini CLI https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/ and https://developers.google.com/gemini-code-assist/docs/deprecations/code-assist-individuals
+
 ## What ari takes from this
 
 1. **Registration.** User hooks register session start only. The guarded command is `command -v ari >/dev/null 2>&1 || exit 0; ARI_HOOK_SCOPE=user exec ari hook <agent> session-start`.
-   - Claude, Gemini, Cursor and Copilot run that text through a POSIX shell.
+   - Claude, Gemini, Cursor, Copilot and Antigravity run that text through a POSIX shell.
    - Codex gets `sh -c '<the same text>'`, because Codex runs it through the person's login shell, which may be fish or nushell. The text holds no single quote.
 2. **Codex re-review.** Codex skips a changed user entry until the person reviews it in `/hooks`. The registrations are frozen and pinned byte for byte, and a change to them is a deliberate bump.
-3. **No de-duplication to rely on.** No agent merges a user copy into the project copy: Claude and Gemini de-duplicate only identical handlers, and Codex, Cursor and Copilot run every layer. The user copy must therefore step aside when the repository registers ari for the host, and when the host loads project hooks there:
+3. **No de-duplication to rely on.** No agent merges a user copy into the project copy: Claude and Gemini de-duplicate only identical handlers, and Codex, Cursor, Copilot and Antigravity run every layer. The user copy must therefore step aside when the repository registers ari for the host, and when the host loads project hooks there:
    - Claude, Cursor and Copilot always load project hooks.
    - Codex loads them when `config.toml` marks the directory or the repository root `trusted`.
    - Gemini loads them when folder trust is off or the folder is trusted.
+   - Antigravity loads them, unless the project's file or the person's switches off the name `ari`, or agy cannot read the project's file. The user copy answers there.
    - When ari cannot tell, it steps aside.
 4. **Cursor as host.** Cursor runs a Claude user copy too, with its own payload. A payload with `workspace_roots` or `cursor_version` means Cursor is the host: ari reads the project from that payload and answers in Cursor's format. A project that registers ari for Claude counts as registered for Cursor and Copilot, because both import the repository's `.claude/settings.json`.
-5. **Person channels.** Claude, Codex and Gemini have a person channel at session start (`systemMessage`). Cursor and Copilot have none.
-6. **Skills.** `~/.claude/skills/<name>/SKILL.md` (under `CLAUDE_CONFIG_DIR` when set) is a verified user skill location for Claude Code. `~/.agents/skills/<name>/SKILL.md` is verified for Codex and Gemini, and documented for Copilot CLI. Cursor has no verified user skill location of its own.
+5. **Person channels.** Claude, Codex and Gemini have a person channel at session start (`systemMessage`). Antigravity has one by its own guide (`metadata.user_markdown`), and ari uses it: should it not work, the person misses a notice and nothing else. Cursor and Copilot have none.
+6. **Skills.** `~/.claude/skills/<name>/SKILL.md` (under `CLAUDE_CONFIG_DIR` when set) is a verified user skill location for Claude Code. `~/.agents/skills/<name>/SKILL.md` is verified for Codex, Gemini and Antigravity, and documented for Copilot CLI. Cursor has no verified user skill location of its own.

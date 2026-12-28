@@ -1,7 +1,7 @@
 namespace ariadne
 
 /// The variables that agents set for the commands they run.
-pub const AGENT_VARIABLES: [str; 9] = ["CLAUDECODE", "CODEX_THREAD_ID", "CODEX_CI", "CODEX_SANDBOX", "GEMINI_CLI", "COPILOT_CLI", "CURSOR_AGENT", "OPENCODE", "AI_AGENT"]
+pub const AGENT_VARIABLES: [str; 10] = ["CLAUDECODE", "CODEX_THREAD_ID", "CODEX_CI", "CODEX_SANDBOX", "GEMINI_CLI", "COPILOT_CLI", "CURSOR_AGENT", "OPENCODE", "AI_AGENT", "ANTIGRAVITY_AGENT"]
 /// The variable that `ari run` sets for its agents.
 pub const RUN_VARIABLE: str = "ARI_RUN"
 

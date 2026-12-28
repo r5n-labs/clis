@@ -23,6 +23,7 @@ priv fn agent_binaries(agent: HookAgent) -> Vec<str> {
         .Gemini => ["gemini"],
         .Cursor => ["cursor-agent", "cursor"],
         .Copilot => ["copilot"],
+        .Antigravity => ["agy"],
     }
 }
 
