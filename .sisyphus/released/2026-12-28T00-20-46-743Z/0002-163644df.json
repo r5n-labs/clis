@@ -1,0 +1,31 @@
+{
+  "commits": [
+    {
+      "body": "An interrupted installation can leave an empty program file. Some shells run an empty executable as a script that succeeds, so `atlas`, `sis`, `hydra` and `argus` did nothing and ended with 0.\n\n- The four launchers take an empty program file for a missing one: they look further up, and otherwise say that the platform package is not installed, and end with 1.\n- The launcher test has both cases, an empty program alone and an empty one below a whole one, and gives every program that it starts a home of its own.\n\nAll four launcher tests and `blood-packaging.test.ts` pass on macOS, with sh and with dash; Linux runs in CI. Each of the three rules was broken on purpose once, and the tests noticed.",
+      "hash": "a838283",
+      "message": "refuse an empty program file (#274)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/atlas",
+        "@r5n/hydra",
+        "@r5n/sisyphus",
+        "@r5n/tools"
+      ],
+      "scope": "launchers",
+      "subject": "fix(launchers): refuse an empty program file (#274)",
+      "type": "fix"
+    }
+  ],
+  "dependency": [
+    "@r5n/cli-core"
+  ],
+  "id": "0002-163644df",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/argus",
+    "@r5n/atlas",
+    "@r5n/hydra",
+    "@r5n/sisyphus",
+    "@r5n/tools"
+  ]
+}

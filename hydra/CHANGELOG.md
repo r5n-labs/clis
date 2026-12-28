@@ -1,5 +1,59 @@
 # @r5n/hydra
 
+## ✨ 3.1.0 (2026-12-28)
+
+### 🪨 Features
+
+- [`0caa609`](https://github.com/r5n-labs/clis/commit/0caa609) feat(ariadne): run ari as a native Blood program (#275)
+  <details>
+  <summary>Details</summary>
+
+  Ariadne becomes a native program written in Blood, like atlas, sisyphus, hydra and argus. It needs neither Bun nor Node to run.
+  
+  **What stays the same.** All 19 commands, their options, exit codes, `_tag`s and JSON documents, the files in `.ari/` and `~/.ari/`, and the installed hooks. Every deliberate difference is in `ariadne/docs/changes-from-ts.md`. The stories of the tests were recorded from the TypeScript program.
+  
+  **What is new**
+  
+  - `ariadne/`: the program, its tests and its documents, with `docs/upgrading.md` for people who come from 0.18.
+  - npm: a launcher and one package per platform (macOS arm64, Linux x64 and arm64), as for the other CLIs. Windows, Intel Macs and musl-based Linux stay on 0.18.
+  - `clikit`, and with it all five programs: help, failures and lists fit the width of a terminal and use colour there. Output into a file or a pipe is as before.
+  
+  **CI**
+  
+  - `Build` packs every npm package and `Integration Tests` installs them and starts their commands.
+  - The release binary of ariadne takes a task from its title to `ari done`.
+  - Every step now fails when any command of a pipe fails. Four steps that build release binaries ended green after a failure before.
+  - `Blood (macos-15)` has 75 minutes, and the binary of ariadne a budget of 8 MiB; Linux x64 needs 6.5 MB and more.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`a838283`](https://github.com/r5n-labs/clis/commit/a838283) fix(launchers): refuse an empty program file (#274)
+  <details>
+  <summary>Details</summary>
+
+  An interrupted installation can leave an empty program file. Some shells run an empty executable as a script that succeeds, so `atlas`, `sis`, `hydra` and `argus` did nothing and ended with 0.
+  
+  - The four launchers take an empty program file for a missing one: they look further up, and otherwise say that the platform package is not installed, and end with 1.
+  - The launcher test has both cases, an empty program alone and an empty one below a whole one, and gives every program that it starts a home of its own.
+  
+  All four launcher tests and `blood-packaging.test.ts` pass on macOS, with sh and with dash; Linux runs in CI. Each of the three rules was broken on purpose once, and the tests noticed.
+  </details>
+
+### 🪨 Tests
+
+- [`d5104ea`](https://github.com/r5n-labs/clis/commit/d5104ea) test(hydra): compare the whole log of the supervisor that takes over (#273)
+  <details>
+  <summary>Details</summary>
+
+  The test of a killed supervisor failed once on Linux arm64 with nothing wrong in hydra. It searched the log of the next supervisor for `r-1`, the name of its runner, but the first line of that log names the home. A temporary directory is called `.blood-tmp-<process number>-<random number>`, both in base 36, so about one run in 136 has `r-1` in its path.
+  
+  - The test compares every line of the log now, and prints the log when it differs. One extra line about a runner still fails it.
+  - The log of the supervisor before is removed first. Both write to one file, so a test could take the line of the old one for the start of the new one and send its signal too early.
+  
+  Brought about on purpose in a directory whose name holds `r-1`: the old check fails there exactly as in CI, and the new one passes. A slow `ps` and a clock that jumps ahead start no second runner. Only the test changes. All 12 `supervise:` tests pass here; the whole suite runs in CI.
+  </details>
+
 ## 🐛 3.0.2 (2026-12-27)
 
 ### 🪨 Bug fixes

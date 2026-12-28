@@ -1,0 +1,44 @@
+{
+  "commits": [
+    {
+      "body": "Ariadne becomes a native program written in Blood, like atlas, sisyphus, hydra and argus. It needs neither Bun nor Node to run.\n\n**What stays the same.** All 19 commands, their options, exit codes, `_tag`s and JSON documents, the files in `.ari/` and `~/.ari/`, and the installed hooks. Every deliberate difference is in `ariadne/docs/changes-from-ts.md`. The stories of the tests were recorded from the TypeScript program.\n\n**What is new**\n\n- `ariadne/`: the program, its tests and its documents, with `docs/upgrading.md` for people who come from 0.18.\n- npm: a launcher and one package per platform (macOS arm64, Linux x64 and arm64), as for the other CLIs. Windows, Intel Macs and musl-based Linux stay on 0.18.\n- `clikit`, and with it all five programs: help, failures and lists fit the width of a terminal and use colour there. Output into a file or a pipe is as before.\n\n**CI**\n\n- `Build` packs every npm package and `Integration Tests` installs them and starts their commands.\n- The release binary of ariadne takes a task from its title to `ari done`.\n- Every step now fails when any command of a pipe fails. Four steps that build release binaries ended green after a failure before.\n- `Blood (macos-15)` has 75 minutes, and the binary of ariadne a budget of 8 MiB; Linux x64 needs 6.5 MB and more.",
+      "hash": "0caa609",
+      "message": "run ari as a native Blood program (#275)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/ariadne",
+        "@r5n/atlas",
+        "@r5n/hydra",
+        "@r5n/sisyphus",
+        "@r5n/tools"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): run ari as a native Blood program (#275)",
+      "type": "feat"
+    },
+    {
+      "body": "The eleven questions about Blood code came with argus 0.9.0, but only `argus config preset blood` turned them on. `argus init` asked a Blood project one general question, and `--preset all` left them out.\n\n- `argus init`, with every preset, adds the eleven questions when a review of the project covers Blood code. One line says so and names how to take each out again; `--json` has that line as `note`.\n- `argus config preset all` follows the same rule and adds only the questions that are missing, so one that was changed by hand stays.\n- An existing configuration asks nothing new and costs nothing new. `argus run --dry-run` names `argus config preset blood` when Blood code is reviewed and none of the questions is configured.\n- Without Blood code the written configuration is byte for byte that of 0.9.0. `.blood` files that `exclude` covers do not count.\n- When a directory cannot be read, `init` still writes the configuration and says that it could not look.\n\nTried with the built program in three small projects: with Blood code (11 questions, 10 checks planned for one file), without any, and with Blood code only below `node_modules`. No decision model was called.",
+      "hash": "576da4f",
+      "message": "ask the questions about Blood out of the box (#272)",
+      "packages": [
+        "@r5n/argus"
+      ],
+      "scope": "argus",
+      "subject": "feat(argus): ask the questions about Blood out of the box (#272)",
+      "type": "feat"
+    }
+  ],
+  "dependency": [
+    "@r5n/cli-core"
+  ],
+  "id": "0001-16e0c4bb",
+  "message": "Features",
+  "minor": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/atlas",
+    "@r5n/hydra",
+    "@r5n/sisyphus",
+    "@r5n/tools"
+  ]
+}
