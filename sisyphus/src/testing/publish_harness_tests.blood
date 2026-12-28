@@ -1,38 +1,35 @@
 namespace sisyphus
 
-/// A registry served by `bun` on `127.0.0.1` that accepts `npm publish`. It reads its mode
+/// A registry served by `node` on `127.0.0.1` that accepts `npm publish`. It reads its mode
 /// from the file `mode` and its packuments from the file `docs` on every request, so a test can
 /// change both while it runs: each upload is logged by name to `log` and, in `publish` mode,
 /// stored into `docs`; `conflict` refuses uploads as npm's registry refuses a published version
 /// and reports every package missing, `unavailable` fails every read, and `reject <name>` fails
 /// the uploads of one package without logging them. It runs until its standard input closes.
 priv const PUBLISH_REGISTRY_SCRIPT: str = "import { appendFileSync, readFileSync, writeFileSync } from \"node:fs\";
+import { createServer } from \"node:http\";
 const [modeFile, log, file] = process.argv.slice(2);
-const server = Bun.serve({
-  hostname: \"127.0.0.1\",
-  port: 0,
-  async fetch(request) {
-    const mode = readFileSync(modeFile, \"utf8\").trim();
-    const docs = JSON.parse(readFileSync(file, \"utf8\"));
-    const name = decodeURIComponent(new URL(request.url).pathname.slice(1));
-    if (request.method === \"PUT\") {
-      if (mode === \"reject \" + name) return Response.json({ error: \"registry unavailable\" }, { status: 500 });
-      const { _attachments, ...packument } = await request.json();
-      appendFileSync(log, name + \" \" + (packument.access ?? \"\") + \"\\n\");
-      if (mode === \"conflict\") return Response.json({ error: \"You cannot publish over the previously published versions: 1.0.1.\" }, { status: 403 });
-      docs[name] = packument;
-      writeFileSync(file, JSON.stringify(docs));
-      return Response.json({ ok: true }, { status: 201 });
-    }
-    if (mode === \"unavailable\") return Response.json({ error: \"unavailable\" }, { status: 500 });
-    const doc = mode === \"conflict\" ? undefined : docs[name];
-    return doc ? Response.json(doc) : Response.json({ error: \"not found\" }, { status: 404 });
-  },
+const server = createServer(async (request, response) => {
+  request.setEncoding(\"utf8\");
+  let body = \"\";
+  for await (const part of request) body += part;
+  const answer = (status, value) => response.writeHead(status, { \"content-type\": \"application/json\" }).end(JSON.stringify(value));
+  const mode = readFileSync(modeFile, \"utf8\").trim();
+  const docs = JSON.parse(readFileSync(file, \"utf8\"));
+  const name = decodeURIComponent(new URL(request.url, \"http://localhost\").pathname.slice(1));
+  if (request.method === \"PUT\") {
+    if (mode === \"reject \" + name) return answer(500, { error: \"registry unavailable\" });
+    const { _attachments, ...packument } = JSON.parse(body);
+    appendFileSync(log, name + \" \" + (packument.access ?? \"\") + \"\\n\");
+    if (mode === \"conflict\") return answer(403, { error: \"You cannot publish over the previously published versions: 1.0.1.\" });
+    docs[name] = packument;
+    writeFileSync(file, JSON.stringify(docs));
+    return answer(201, { ok: true });
+  }
+  if (mode === \"unavailable\") return answer(500, { error: \"unavailable\" });
+  return mode !== \"conflict\" && docs[name] ? answer(200, docs[name]) : answer(404, { error: \"not found\" });
 });
-console.log(server.url.href);
-for await (const _ of process.stdin) {}
-server.stop(true);
-"
+$SERVE_SCRIPT"
 
 priv const PUBLIC_PKG: str = "@fixture/public"
 priv const PUBLIC_DIR: str = "packages/public"
@@ -51,7 +48,7 @@ priv struct PublishRegistry {
 
 /// Starts the publish registry in `dir` in `mode`, serving the packuments of `docs`.
 priv fn start_publish_registry(dir: str, mode: str, docs: str) -> (PublishRegistry, std.sys.PipeChild) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault, std.sys.IoError } {
-    let script = std.path.join(dir, "publish-registry.ts")
+    let script = std.path.join(dir, "publish-registry.mjs")
     let file = std.path.join(dir, "registry-docs.json")
     let mode_file = std.path.join(dir, "registry-mode")
     let log = std.path.join(dir, "uploads.log")
@@ -59,7 +56,7 @@ priv fn start_publish_registry(dir: str, mode: str, docs: str) -> (PublishRegist
     put(file, docs)?
     put(mode_file, mode)?
     put(log, "")?
-    let child = std.sys.spawn_stdin(bun_command(dir, [script, mode_file.clone(), log.clone(), file.clone()]))?
+    let child = std.sys.spawn_stdin(node_command(dir, [script, mode_file.clone(), log.clone(), file.clone()])?)?
     let out = std.bytes.Bytes.new()
     loop {
         let n: u64 = child.read_some(mut out) ?? 0

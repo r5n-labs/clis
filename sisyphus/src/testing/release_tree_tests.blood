@@ -9,12 +9,8 @@ priv fn tree_texts(root: str, rev: str) -> Vec<(str, str)> needs { std.sys.Fs, s
     out
 }
 
-/// The files of the release branch TypeScript left, which are all of `r`: recorded from `theirs`
-/// while it is live.
-priv fn recorded_tree(mut r: Recording, theirs: [(str, str)]) -> Vec<(str, str)> needs { std.sys.Stdio } fails { clikit.Fault } {
-    for f in theirs {
-        settle(mut r, .TypeScript, f.0, f.1)?
-    }
+/// The files of the release branch TypeScript left, which are all of `r`.
+priv fn recorded_tree(mut r: Recording) -> Vec<(str, str)> {
     r.at = r.entries.len()
     r.entries.clone()
 }
@@ -63,7 +59,7 @@ priv fn planted_repo(root: str, files: [(str, str)]) -> str needs { std.sys.Fs, 
     root.clone()
 }
 
-/// A prepared release as `scripts/reference.ts` prints one: the packages and the stones.
+/// A prepared release in one line: the packages and the stones.
 priv fn prepared_text(p: PreparedRelease) -> str {
     let packages: Vec<str> = []
     for pkg in p.packages {
@@ -76,9 +72,7 @@ priv fn prepared_text(p: PreparedRelease) -> str {
     "${join(packages, ",")} ${join(stones, ",")}"
 }
 
-/// Asserts that the prepared release in `root` is `expected` to Blood, and to TypeScript while it is
-/// live.
-priv fn assert_prepared(r: Recording, root: str, expected: str) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
+/// Asserts that the prepared release in `root` is `expected`.
+priv fn assert_prepared(root: str, expected: str) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
     assert prepared_text(load_at(root)?) == expected
-    if is_live(r) { assert reference_text(r, root, "prepared-release", [])? == expected }
 }

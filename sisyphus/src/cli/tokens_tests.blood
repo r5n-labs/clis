@@ -42,7 +42,7 @@ test "cli: command lines are routed and refused as cli-core routes them" {
             ]
             let r = recording("cli-command-lines")?
             for args in cases {
-                let _ = assert_recorded(mut r, root, args)?
+                let _ = step(mut r, root, args)?
             }
             close_recording(r)?
             assert text_error(sis(root, ["chek"])?) == "2 error: Unknown command: chek\nhint: Did you mean \"check\"? Run \"sis --help\" for usage."
@@ -76,14 +76,12 @@ test "cli: an option that takes a value refuses an empty one and never takes the
             ]
             let r = recording("cli-option-values")?
             for args in refused {
-                assert assert_recorded(mut r, root, args)?.stderr.contains(" needs a value\n")
+                assert step(mut r, root, args)?.stderr.contains(" needs a value\n")
             }
             assert file_text("$root/.sisyphus/stones/$STONE_A.json") == stone
             for args in [["stone", STONE_A, "-m=fix: one"], ["stone", STONE_A, "-m=-"], ["stone", STONE_A, "-m=--x=y"]] {
-                for side in sides(r) {
-                    assert run_side(r, side, root, args)?.code == 0
-                    settle(mut r, side, "the stone file after ${command_title(args)}", file_text("$root/.sisyphus/stones/$STONE_A.json"))?
-                }
+                assert sis(root, args)?.code == 0
+                settle(mut r, "the stone file after ${command_title(args)}", file_text("$root/.sisyphus/stones/$STONE_A.json"))?
                 assert str_field(clikit.doc_of(file_text("$root/.sisyphus/stones/$STONE_A.json")), "message") == args[2][3..]
             }
             close_recording(r)?
@@ -121,8 +119,8 @@ test "cli: JSON failures drop terminal control sequences as stripVTControlCharac
             expected.push(clikit.str_json(clikit.strip_vt(s)))
         }
         let script = "const { stripVTControlCharacters } = require(\"node:util\");\nprocess.stdout.write(JSON.stringify([${join(quoted, ", ")}].map(stripVTControlCharacters)));"
-        provide { Child.Fixed(bun_env(t.path())) } {
-            let .List { items } = clikit.doc_of(bun_eval(t.path(), script)?) else { fail clikit.fault("Error", "bun printed no list", "") }
+        provide { Child.Fixed(home_env(t.path())) } {
+            let .List { items } = clikit.doc_of(node_eval(t.path(), script)?) else { fail clikit.fault("Error", "node printed no list", "") }
             assert items.len() == samples.len()
             for i in 0..samples.len() {
                 if items[i] != expected[i] { std.sys.Stdio.eprintln("sample $i\nNode: ${std.json.encode(items[i])}\nBlood: ${std.json.encode(expected[i])}") }

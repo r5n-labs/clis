@@ -18,33 +18,27 @@ if (row.stderr) writeSync(2, row.stderr);
 process.exit(row.code ?? 0);
 "
 
-/// A GitLab API served by `bun` on `127.0.0.1`: it logs each request as a JSON line (method,
+/// A GitLab API served by `node` on `127.0.0.1`: it logs each request as a JSON line (method,
 /// path with query, the auth header, content type and body) and answers from a JSON object of
 /// routes keyed `<METHOD> <path>`, re-read on every request; an unknown route is a 404. It runs
 /// until its standard input closes.
 priv const FAKE_GITLAB_SCRIPT: str = "import { appendFileSync, readFileSync } from \"node:fs\";
+import { createServer } from \"node:http\";
 const [routesFile, log] = process.argv.slice(2);
-const server = Bun.serve({
-  hostname: \"127.0.0.1\",
-  port: 0,
-  async fetch(request) {
-    const url = new URL(request.url);
-    const path = url.pathname + url.search;
-    const body = await request.text();
-    const auth = [\"private-token\", \"job-token\", \"authorization\"].filter((h) => request.headers.has(h)).map((h) => h + \"=\" + request.headers.get(h)).join(\",\");
-    appendFileSync(log, JSON.stringify({ method: request.method, path, auth, type: request.headers.get(\"content-type\") ?? \"\", body }) + \"\\n\");
-    const routes = JSON.parse(readFileSync(routesFile, \"utf8\"));
-    const route = routes[request.method + \" \" + path];
-    if (!route) return new Response(JSON.stringify({ message: \"404 Not Found\" }), { status: 404, statusText: \"Not Found\" });
-    const headers = { \"content-type\": \"application/json\" };
-    if (route.location) headers.location = route.location.replace(\"{origin}\", url.origin);
-    return new Response(route.body ?? \"\", { status: route.status ?? 200, statusText: route.reason ?? \"OK\", headers });
-  },
+const server = createServer(async (request, response) => {
+  request.setEncoding(\"utf8\");
+  let body = \"\";
+  for await (const part of request) body += part;
+  const { method, url: path, headers } = request;
+  const auth = [\"private-token\", \"job-token\", \"authorization\"].filter((h) => h in headers).map((h) => h + \"=\" + headers[h]).join(\",\");
+  appendFileSync(log, JSON.stringify({ method, path, auth, type: headers[\"content-type\"] ?? \"\", body }) + \"\\n\");
+  const route = JSON.parse(readFileSync(routesFile, \"utf8\"))[method + \" \" + path];
+  if (!route) return response.writeHead(404, \"Not Found\").end(JSON.stringify({ message: \"404 Not Found\" }));
+  const answered = { \"content-type\": \"application/json\" };
+  if (route.location) answered.location = route.location.replace(\"{origin}\", \"http://\" + headers.host);
+  return response.writeHead(route.status ?? 200, route.reason ?? \"OK\", answered).end(route.body ?? \"\");
 });
-console.log(server.url.href);
-for await (const _ of process.stdin) {}
-server.stop(true);
-"
+$SERVE_SCRIPT"
 
 priv const FIXTURE_GITLAB_TOKEN: str = "fixture-gitlab-placeholder"
 
@@ -59,18 +53,19 @@ priv struct ProviderFakes {
 }
 
 /// Stand-in `gh` and `glab` and a logging `curl` in `dir/bin`; `glab` runs `glab_body`.
-priv fn provider_fakes(dir: str, glab_body: str) -> ProviderFakes needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+priv fn provider_fakes(dir: str, glab_body: str) -> ProviderFakes needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
     let bin = std.path.join(dir, "bin")
-    let script = std.path.join(dir, "fake-gh.ts")
+    let script = std.path.join(dir, "fake-gh.mjs")
     let table = std.path.join(dir, "gh-table.json")
     let gh_log = std.path.join(dir, "gh.log")
     let curl_log = std.path.join(dir, "curl.log")
     let real: str = std.sys.Env.var("PATH") ?? "/usr/bin:/bin"
+    let node = std.path.join(node_bin_dir()?, "node")
     put(script, FAKE_GH_SCRIPT)?
     put(table, "[]")?
     put(gh_log, "")?
     put(curl_log, "")?
-    put_script(std.path.join(bin, "gh"), "#!/bin/sh\nPATH='$real' exec bun '$script' '$table' '$gh_log' \"$@\"\n")?
+    put_script(std.path.join(bin, "gh"), "#!/bin/sh\nexec '$node' '$script' '$table' '$gh_log' \"$@\"\n")?
     put_script(std.path.join(bin, "glab"), "#!/bin/sh\n$glab_body\n")?
     put_script(std.path.join(bin, "curl"), "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '$curl_log'\nPATH='$real' exec curl \"$@\"\n")?
     ProviderFakes { dir: dir.clone(), bin, table, gh_log, curl_log }
@@ -126,13 +121,13 @@ priv struct FakeGitLab {
 
 /// Starts the fake GitLab in `dir` with `routes` (a JSON object).
 priv fn start_fake_gitlab(dir: str, routes: str) -> (FakeGitLab, std.sys.PipeChild) needs { std.sys.Process, std.sys.Fs, Child } fails { clikit.Fault, std.sys.IoError } {
-    let script = std.path.join(dir, "fake-gitlab.ts")
+    let script = std.path.join(dir, "fake-gitlab.mjs")
     let file = std.path.join(dir, "gitlab-routes.json")
     let log = std.path.join(dir, "gitlab.log")
     put(script, FAKE_GITLAB_SCRIPT)?
     put(file, routes)?
     put(log, "")?
-    let child = std.sys.spawn_stdin(bun_command(dir, [script, file.clone(), log.clone()]))?
+    let child = std.sys.spawn_stdin(node_command(dir, [script, file.clone(), log.clone()])?)?
     let out = std.bytes.Bytes.new()
     loop {
         let n: u64 = child.read_some(mut out) ?? 0

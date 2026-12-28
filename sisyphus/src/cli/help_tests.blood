@@ -9,7 +9,7 @@ test "cli: --help --json is the TypeScript document, generated from the option t
             let r = recording("cli-help-json")?
             let mine = sis(t.path(), ["--help", "--json"])?
             assert mine.code == 0 && mine.stderr.is_empty()
-            let theirs = clikit.doc_of(answer(mut r, "sis --help --json", t.path(), "sis", ["--help", "--json"])?)
+            let theirs = clikit.doc_of(next_entry(mut r, "sis --help --json")?)
             assert without_keys(stdout_doc(mine), ["version"]) == without_keys(theirs, ["version"])
             close_recording(r)?
             let commands = items_at(theirs, ["commands"])
@@ -29,9 +29,9 @@ test "cli: help text has the TypeScript layout for the root and every command" {
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(cli_env(t.path())) } {
             let r = recording("cli-help-text")?
-            let _ = assert_recorded(mut r, t.path(), ["--help"])?
+            let _ = step(mut r, t.path(), ["--help"])?
             for doc in cli_info().commands {
-                let page = assert_recorded(mut r, t.path(), [doc.name.clone(), "--help"])?.stdout
+                let page = step(mut r, t.path(), [doc.name.clone(), "--help"])?.stdout
                 assert sis(t.path(), ["help", doc.name.clone()])?.stdout == page
             }
             close_recording(r)?

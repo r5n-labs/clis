@@ -1,9 +1,8 @@
 namespace sisyphus
 
-/// Where one side of a recorded release works: a publish workspace whose GitHub `origin` is routed
+/// Where a recorded release works: a publish workspace whose GitHub `origin` is routed
 /// to a local bare remote, a stand-in `gh` and a publish registry.
 priv struct RollLane {
-    side: Side = Side.Blood
     root: str
     fakes: ProviderFakes
     registry: PublishRegistry
@@ -48,15 +47,15 @@ priv fn lane_env(dir: str, registry: str, fakes: ProviderFakes) -> Vec<str> need
     built
 }
 
-/// `sis <args>` of the lane's side, with its exit code and report settled.
+/// `sis <args>` in the lane, with its exit code and report settled.
 priv fn lane_step(mut r: Recording, l: RollLane, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault } {
-    provide { Child.Fixed(l.env.clone()) } { step_in(mut r, l.side, l.root, args, l.fakes.dir)? }
+    provide { Child.Fixed(l.env.clone()) } { step_in(mut r, l.root, args, l.fakes.dir)? }
 }
 
 /// Settles what the steps so far left in the lane.
 priv fn settle_lane(mut r: Recording, l: RollLane) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault } {
     let state = lane_state(l)?
-    settle(mut r, l.side, "the lane", normalised(state, l.fakes.dir))?
+    settle(mut r, "the lane", normalised(state, l.fakes.dir))?
     state
 }
 
@@ -102,15 +101,13 @@ priv fn shown(message: str, hint: str) -> clikit.Fault needs { std.sys.Stdio } {
     clikit.fault("Error", message, hint)
 }
 
-/// The lane of `side` in `dir`, with its registry in `mode`; the lane and the registry process.
-priv fn started_lane(side: Side, dir: str, mode: str) -> (RollLane, std.sys.PipeChild) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
-    let place = "$dir/${side_name(side)}"
-    let (lane, registry) = roll_lane(place, mode) catch {
+/// A lane in `dir`, with its registry in `mode`; the lane and the registry process.
+priv fn started_lane(dir: str, mode: str) -> (RollLane, std.sys.PipeChild) needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let place = "$dir/blood"
+    roll_lane(place, mode) catch {
         std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not start the lane in $place: ${kind.message()}", ""),
         _ => ?,
     }
-    lane.side = side
-    (lane, registry)
 }
 
 /// Writes `text` to `path`, failing the scenario when it cannot.
@@ -136,12 +133,10 @@ test "cli: roll publishes, pushes and creates provider releases as TypeScript do
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
             let r = recording("roll-full")?
-            for side in sides(r) {
-                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
-                let done = try full_scenario(mut r, lane)
-                stop_fake_registry(move registry)
-                if done is .Err(f) { fail shown(f.message, f.hint) }
-            }
+            let (lane, registry) = started_lane(t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+            let done = try full_scenario(mut r, lane)
+            stop_fake_registry(move registry)
+            if done is .Err(f) { fail shown(f.message, f.hint) }
             close_recording(r)?
         }
     }
@@ -167,12 +162,10 @@ test "cli: roll keeps an incomplete release after a failed publish and resumes i
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
             let r = recording("roll-resume")?
-            for side in sides(r) {
-                let (lane, registry) = started_lane(side, t.path(), "conflict") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
-                let done = try resume_scenario(mut r, lane)
-                stop_fake_registry(move registry)
-                if done is .Err(f) { fail shown(f.message, f.hint) }
-            }
+            let (lane, registry) = started_lane(t.path(), "conflict") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+            let done = try resume_scenario(mut r, lane)
+            stop_fake_registry(move registry)
+            if done is .Err(f) { fail shown(f.message, f.hint) }
             close_recording(r)?
         }
     }
@@ -197,12 +190,10 @@ test "cli: roll aborts a release whose push was rejected as TypeScript does" {
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
             let r = recording("roll-abort")?
-            for side in sides(r) {
-                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
-                let done = try abort_scenario(mut r, lane)
-                stop_fake_registry(move registry)
-                if done is .Err(f) { fail shown(f.message, f.hint) }
-            }
+            let (lane, registry) = started_lane(t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+            let done = try abort_scenario(mut r, lane)
+            stop_fake_registry(move registry)
+            if done is .Err(f) { fail shown(f.message, f.hint) }
             close_recording(r)?
         }
     }
@@ -266,12 +257,10 @@ test "cli: roll publishes a prepared release with npm and provider releases as T
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
             let r = recording("roll-publish-only")?
-            for side in sides(r) {
-                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
-                let done = try publish_only_scenario(mut r, lane)
-                stop_fake_registry(move registry)
-                if done is .Err(f) { fail shown(f.message, f.hint) }
-            }
+            let (lane, registry) = started_lane(t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+            let done = try publish_only_scenario(mut r, lane)
+            stop_fake_registry(move registry)
+            if done is .Err(f) { fail shown(f.message, f.hint) }
             close_recording(r)?
         }
     }
@@ -301,12 +290,10 @@ test "cli: roll rolls back a refused release commit and previews a release pull 
         defer std.r#test.TempDir.close_quiet(move t)
         provide { Child.Fixed(git_test_env()) } {
             let r = recording("roll-rollback")?
-            for side in sides(r) {
-                let (lane, registry) = started_lane(side, t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
-                let done = try refused_commit_scenario(mut r, lane)
-                stop_fake_registry(move registry)
-                if done is .Err(f) { fail shown(f.message, f.hint) }
-            }
+            let (lane, registry) = started_lane(t.path(), "serve") catch { clikit.Fault { message, hint, .. } => fail shown(message, hint) }
+            let done = try refused_commit_scenario(mut r, lane)
+            stop_fake_registry(move registry)
+            if done is .Err(f) { fail shown(f.message, f.hint) }
             close_recording(r)?
         }
     }

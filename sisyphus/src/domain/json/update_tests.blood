@@ -113,11 +113,11 @@ test "writer: updateJson gives the TypeScript text for every pair of many layout
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-update-json")?
         defer std.r#test.TempDir.close_quiet(move t)
-        provide { Child.Fixed(bun_env(t.path())) } {
+        provide { Child.Fixed(home_env(t.path())) } {
             let r = recording("json-updates")?
             let differing: u64 = 0
             for text in texts {
-                let lines = answer(mut r, quote(text), t.path(), "update-json", [text.clone(), std.json.encode(jstrs(values))])?
+                let lines = next_entry(mut r, quote(text))?
                 let expected = strs_of(clikit.doc_of("[${join(lines.split("\n"), ",")}]"))
                 assert expected.len() == values.len()
                 for i in 0..values.len() {
