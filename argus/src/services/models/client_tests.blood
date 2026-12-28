@@ -9,7 +9,7 @@ priv struct ClientCase {
     asked: str = ""
 }
 
-/// What the variables of `c` make of its model, as the query `model-clients` writes it.
+/// What the variables of `c` make of its model, as the recordings hold it.
 priv fn client_lines(c: ClientCase, dir: str) -> Vec<str> needs { std.sys.Fs, Child } fails { std.Malformed } {
     let vars = std.sys.EnvMap.from(c.vars)?
     provide { std.sys.Env.Fixed(vars) } {
@@ -79,13 +79,11 @@ test "models: the variables of a model choose its endpoint, its key and its fail
             ClientCase { model: "clef", vars: [("CLEF_API_URL", "ftp://llm.example.com"), ("CLEF_API_KEY", "key")] },
             ClientCase { model: "@cf/meta/llama", vars: [] },
         ]
-        let input: Vec<std.json.Value> = []
         let lines: Vec<str> = []
         for c in cases {
-            input.push(object_of([("model", clikit.str_json(c.model)), ("env", pairs_json(c.vars)), ("asked", clikit.str_json(c.asked))]))
             provide { Child.Fixed(["PATH=${std.sys.Env.var("PATH") ?? ""}"]) } { lines.push(std.text.join(client_lines(c, dir.path())?, "\n")) }
         }
-        let expected = answer(mut r, "variables of every model", dir.path(), "model-clients", [compact_json(json_items(input))])?
+        let expected = answer(mut r, "variables of every model")?
         assert_same("clients", expected, std.text.join(lines, "\n"))
         close_recording(r)?
     }
@@ -125,8 +123,6 @@ priv fn answer_text(choice: str, probabilities: str) -> str {
 test "models: an answer is accepted or refused for the reason that TypeScript gives" {
     provide { std.sys.Host } {
         let r = recording("model-answers")?
-        let dir = std.r#test.TempDir.with_prefix("argus-models-")?
-        defer dir.close()?
         let good = answer_text("a", "{\"a\":0.7,\"b\":0.3}")
         let usage = "\"usage\":{\"input_tokens\":1,\"output_tokens\":2}"
         let plain: Vec<str> = [
@@ -139,12 +135,9 @@ test "models: an answer is accepted or refused for the reason that TypeScript gi
             good.replace("{\"model\"", "{\"extra\":[1],\"model\""), good.replace("\"m\"", "\"other\""), "{\"success\":true,\"result\":$good}",
         ]
         let asked: Vec<(str, str)> = [("a", "A"), ("b", "B")]
-        let input: Vec<std.json.Value> = []
         let lines: Vec<str> = []
-        let questions = object_of([("q0", object_of([("criteria", pairs_json(asked))]))])
         let typesafe = endpoint_model_client(resolve_model("jev-1.13.0")?, "key", TYPESAFE_URL)?
         for body in plain {
-            input.push(object_of([("model", clikit.str_json("jev-1.13.0")), ("env", pairs_json([("TYPESAFE_API_KEY", "key")])), ("questions", questions.clone()), ("body", clikit.str_json(body))]))
             lines.push(answer_line(typesafe, body, asked))
         }
         let inner = good.replace("\"m\"", "\"clef\"")
@@ -153,13 +146,11 @@ test "models: an answer is accepted or refused for the reason that TypeScript gi
             inner, "{\"success\":true}", "{\"success\":true,\"result\":null}", "{\"success\":true,\"result\":[]}", "{\"success\":true,\"result\":{}}", "{\"success\":true,\"result\":${good.replace("\"m\"", "\"clef-flash\"")}}", "{\"success\":true,\"result\":$good}", "{\"success\":true,\"result\":${good.replace("\"m\"", "\"@cf/meta/llama\"")}}",
             "{\"success\":\"true\",\"result\":$inner}", "{\"success\":1,\"result\":$inner}", "[]", "nothing",
         ]
-        let vars: Vec<(str, str)> = [("CLOUDFLARE_ACCOUNT_ID", SAMPLE_ACCOUNT.clone()), ("CLOUDFLARE_API_TOKEN", "token")]
         let cloudflare = cloudflare_model_client(resolve_model("clef")?, SAMPLE_ACCOUNT, "token")?
         for body in enveloped {
-            input.push(object_of([("model", clikit.str_json("clef")), ("env", pairs_json(vars)), ("questions", questions.clone()), ("body", clikit.str_json(body))]))
             lines.push(answer_line(cloudflare, body, asked))
         }
-        let expected = answer(mut r, "bodies of a plain answer and of one in an envelope", dir.path(), "model-answers", [compact_json(json_items(input))])?
+        let expected = answer(mut r, "bodies of a plain answer and of one in an envelope")?
         assert_same("answers", expected, std.text.join(lines, "\n"))
         close_recording(r)?
     }
@@ -179,8 +170,8 @@ test "models: the head of an answer ends at an empty line, not at a short one" {
     assert http_head(std.bytes.of_str("HTTP/1.1 200 OK\nx\n")).is_none()
 }
 
-/// What `body` answers to one question with the criteria `asked`, as the query `model-answers`
-/// writes it. Where TypeScript passes on an error of JavaScript, Argus has words of its own.
+/// What `body` answers to one question with the criteria `asked`, as the recordings
+/// hold it. Where TypeScript passed on an error of JavaScript, Argus has words of its own.
 priv fn answer_line(client: ModelClient, body: str, asked: Vec<(str, str)>) -> str {
     let read = try read_model_answer(client, body, [asked.clone()])
     match read {

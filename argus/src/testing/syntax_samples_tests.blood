@@ -27,14 +27,7 @@ priv fn bl(path: str, text: str) -> Sample {
     Sample { language: .Blood, path: path.clone(), text: text.clone() }
 }
 
-/// `samples` as the queries of `scripts/reference-syntax.ts` take them.
-priv fn samples_json(samples: [Sample]) -> str {
-    let items: Vec<str> = []
-    for s in samples { items.push("[${js_string(language_label(s.language))},${js_string(s.path)},${js_string(s.text)}]") }
-    "[${std.text.join(items, ",")}]"
-}
-
-/// The text of `n` marks as `flags` in `scripts/reference-syntax.ts` writes them.
+/// The marks of `n` as the recordings hold them.
 priv fn flag_marks(t: SyntaxTree, n: SyntaxNode) -> str {
     let out = ""
     if node_is_named(t, n) { out.push("n") }
@@ -66,7 +59,7 @@ priv fn field_place(t: SyntaxTree, children: [SyntaxNode], n: SyntaxNode) -> str
     "@${node_utf16_start(t, n)}-${node_utf16_end(t, n)}"
 }
 
-/// One line for each node of `t`, `describe` in `scripts/reference-syntax.ts`: what the public
+/// One line for each node of `t`, as the recordings hold it: what the public
 /// navigation says of it, with offsets and columns in UTF-16 code units.
 priv fn tree_lines(t: SyntaxTree, fields: [str]) -> Vec<str> {
     let lines: Vec<str> = []
@@ -108,7 +101,7 @@ priv fn field_names(t: SyntaxTree) -> Vec<str> {
     names
 }
 
-/// `lines` counted and hashed, `digest` in `scripts/reference-syntax.ts`.
+/// `lines` counted and hashed.
 priv fn lines_digest(lines: Vec<str>) -> str {
     "${lines.len()} ${checksum(std.bytes.of_str(std.text.join(lines, "\n")))}"
 }

@@ -3,7 +3,7 @@ namespace ariadne
 priv const HELPER_POLL: std.time.Duration = std.time.Duration { ns: 5_000_000 }
 priv const HELPER_LOOKS: u64 = 12_000
 
-/// One of the processes that the tests start; `reference-locks.ts` has the TypeScript ones for locks:
+/// One of the processes that the tests start:
 /// - `lock-hold <lock> <control> <name> <pauses> <lock pid> <guard pid>` holds the lock until the file
 ///   `<control>/<name>.release` exists, and stops on the way where `pauses` says.
 /// - `lock-race <lock> <counter> <rounds>` adds one to the number in the file `<counter>` under the lock.

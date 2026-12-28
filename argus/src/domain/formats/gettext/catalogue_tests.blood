@@ -133,11 +133,9 @@ priv fn catalogues_text(sources: [(str, str)]) -> str {
 
 test "gettext: a catalogue gives the targets of TypeScript, and a broken one its message, line and reason" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("argus-gettext")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("gettext-targets")?
         for group in [("written", written_catalogues()), ("thrown", thrown_catalogues(PO_THROWS))] {
-            assert_same(group.0, answer(mut r, group.0, t.path(), "gettext-files", [sources_file(t.path(), group.1)?])?, catalogues_text(group.1))
+            assert_same(group.0, answer(mut r, group.0)?, catalogues_text(group.1))
         }
         close_recording(r)?
     }

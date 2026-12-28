@@ -14,8 +14,7 @@ test "project: names are sorted as localeCompare sorts them" {
         for name in names { if known.insert(name.replace("\u{1}", "")) { once.push(name.clone()) } }
         let sorted: Vec<str> = []
         for place in sorted_places(once) { sorted.push(js_string(once[place])) }
-        let asked = input_file(t.path(), texts_json(once))?
-        let expected = answer(mut r, "names", t.path(), "names", [asked])?
+        let expected = answer(mut r, "names")?
         let theirs: Vec<str> = []
         if parse_js(expected)? is .List { items } {
             for i in 0..items.len() { if items[i] is .Str(name) { theirs.push(js_string(name)) } }

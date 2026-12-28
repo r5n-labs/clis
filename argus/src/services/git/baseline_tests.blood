@@ -28,9 +28,9 @@ test "git: baseline blobs are read with their exact contents, and one that is mi
             let tree: Vec<str> = [git_in(root, ["rev-parse", "HEAD^{tree}"])?]
             let cases: Vec<(str, Vec<str>)> = [("blobs", ids.clone()), ("none", []), ("missing", lost), ("a tree", tree)]
             for c in cases {
-                assert_same(c.0, answer(mut r, c.0, home, "git-blobs", [root.clone(), query_texts(c.1)])?, said(try blobs_json(root, c.1), home))
+                assert_same(c.0, answer(mut r, c.0)?, said(try blobs_json(root, c.1), home))
             }
-            assert_same("no repository", answer(mut r, "no repository", home, "git-blobs", [home.clone(), query_texts([ids[0].clone()])])?, said(try blobs_json(home, [ids[0].clone()]), home))
+            assert_same("no repository", answer(mut r, "no repository")?, said(try blobs_json(home, [ids[0].clone()]), home))
         }
         close_recording(r)?
     }

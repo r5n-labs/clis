@@ -28,7 +28,7 @@ pub layer ModelWire.Choosing(move choices: Vec<str>): ModelWire, AskedBodies nee
     fn bodies() -> Vec<str> { std.sync.Shared.with_mutex<Vec<str>, Vec<str>>(asked, |mut bodies: Vec<str>| -> Vec<str> { bodies.clone() }) }
 }
 
-/// The answer to the request `body`, `response` in scripts/reference-planner.ts.
+/// The answer to the request `body`.
 priv fn chosen_answers(body: str, choice: str) -> str fails { std.json.Bad } {
     let request = parse_js(body)?
     let answers: Vec<(str, std.json.Value)> = []
@@ -81,18 +81,7 @@ priv fn session_cases(home: str, steps: [SessionStep]) -> Vec<PlannerCase> needs
     out
 }
 
-priv fn session_json(title: str, cases: [PlannerCase], steps: [SessionStep]) -> std.json.Value {
-    let items: Vec<std.json.Value> = []
-    for i in 0..cases.len() {
-        let members = planner_members(cases[i], "${cases[i].cache}-typescript")
-        members.push(("choices", texts_json(steps[i].choices)))
-        members.push(("quota", object_of([("limit", count_json(steps[i].requests)), ("followUpLimit", count_json(steps[i].follow_ups))])))
-        items.push(moved_object(members))
-    }
-    moved_list([object_of([("title", clikit.str_json(title)), ("steps", moved_list(items))])])
-}
-
-/// Plays `step` on the project of `c` and adds what the query `planner-sessions` prints for it.
+/// Plays `step` on the project of `c` and adds what the recordings hold of it.
 priv fn play_step(c: PlannerCase, step: SessionStep, mut lines: Vec<str>) -> PlayedStep needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, std.sys.Clock, EndSignals, FileMode, Child, clikit.Sys, NativeTrees } fails { clikit.Fault, Invalid, std.json.Bad } {
     let (planner, plan, config) = planned_case(c)?
     let before = plan.clone()
@@ -135,6 +124,6 @@ priv fn play_session(mut r: Recording, title: str, steps: [SessionStep]) -> Vec<
             out.push(play_step(cases[i], steps[i], mut lines)?)
         }
     }
-    assert_same(title, answer(mut r, title, home, "planner-sessions", [input_file(home, session_json(title, cases, steps))?])?, std.text.join(lines, "\n"))
+    assert_same(title, answer(mut r, title)?, std.text.join(lines, "\n"))
     out
 }

@@ -184,9 +184,6 @@ test "user-install: the skills, the manifest and the made directories of a user 
         assert_same_managed(mut r, "manifests", dir, manifest_story())?
         let g = std.rand.seeded(77)
         for i in 0..2u64 { assert_same_managed(mut r, "thrown-$i", dir, thrown_install_story(mut g, 40))? }
-        if is_live(r) {
-            for i in 0..live_rounds(40) { assert_same_turns(r, "more-$i", dir, thrown_install_story(mut g, 60), g.below(40))? }
-        }
         close_recording(r)?
     }
 }

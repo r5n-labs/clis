@@ -60,7 +60,6 @@ test "alert: a queue file is read, and refused when it is damaged, as in TypeScr
         defer std.r#test.TempDir.close_quiet(move t)
         let home = std.path.join(t.path(), ".hydra")
         assert queue_text(std.json.encode(state_json(load_queue(home)?))) == r#"{"messages":[],"reasons":{},"stopped":{},"version":2,"windows":{}}"#
-        let texts: Vec<str> = []
         let mine: Vec<str> = []
         for q in QUEUE_TEXTS {
             let text = full_queue(q)
@@ -69,10 +68,9 @@ test "alert: a queue file is read, and refused when it is damaged, as in TypeScr
                 .Ok(state) => queue_text(std.json.encode(state_json(state))),
                 .Err(f) => told(f, t.path()),
             })
-            texts.push(text)
         }
         let r = recording("alert-queue-files")?
-        assert_same("files", answer(mut r, "files", t.path(), "alert-queue-file", [std.json.encode(jstrs(texts))])?, std.text.join(mine, "\n"))
+        assert_same("files", answer(mut r, "files")?, std.text.join(mine, "\n"))
         close_recording(r)?
         std.sys.Fs.remove(alert_queue_path(home))?
         std.sys.Fs.create_dir(alert_queue_path(home))?
@@ -90,26 +88,17 @@ test "alert: each version goes on with the queue that the other left" {
         let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("alert-handover")?
-        let theirs = std.path.join(t.path(), "theirs")
         let mine = std.path.join(t.path(), "mine")
         let both = std.path.join(t.path(), "both")
-        build_alerts(theirs, COMMAND_ALERTS)?
         build_alerts(mine, COMMAND_ALERTS)?
         build_alerts(both, COMMAND_ALERTS)?
-        let left = answer(mut r, "the file after the first half", theirs, "alert-queue-left", [FIRST_HALF.clone()])?
-        build_alerts(theirs, COMMAND_ALERTS)?
-        put(alert_queue_path(std.path.join(theirs, ".hydra")), left)?
-        let expected = answer(mut r, "the second half", theirs, "alert-course", [SECOND_HALF.clone()])?
-        build_alerts(both, COMMAND_ALERTS)?
+        let left = answer(mut r, "the file after the first half")?
+        let expected = answer(mut r, "the second half")?
         put(alert_queue_path(std.path.join(both, ".hydra")), left)?
         assert_same("Blood after TypeScript", expected, run_alert_course(both, SECOND_HALF, [])?)
         let _ = run_alert_course(mine, FIRST_HALF, [])?
         let kept = text_at(alert_queue_path(std.path.join(mine, ".hydra")))
         assert_same("the file", queue_text(left), queue_text(plain(kept, mine)))
-        if is_live(r) {
-            build_alerts(mine, COMMAND_ALERTS)?
-            assert_same("TypeScript after Blood", expected, reference_text(r, mine, "alert-course", [SECOND_HALF.clone()])?)
-        }
         close_recording(r)?
     }
 }
@@ -131,11 +120,6 @@ test "alert: a sink that refused stays stopped for the other version, and the qu
             std.sys.Fs.remove_tree(std.path.join(root, "bin"))?
             let silent = run_alert_course(root, r#"{"steps":[["advance",60000],["deliver"]]}"#, [])?
             assert call_count(root, "curl") == 0 && !silent.contains("\"failed\"")
-            let r = recording("alert-stopped")?
-            if is_live(r) {
-                let theirs = reference_text(r, root, "alert-course", [again.clone()])?
-                assert !theirs.contains("POST")
-            }
         }
         let bot = r#"[{"botTokenFile":"/b","channelId":"1"},"2:3"]"#
         assert is_same_signature(bot, r#"[{"channelId":"1","botTokenFile":"/b"},"2:3"]"#)

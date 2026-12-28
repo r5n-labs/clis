@@ -22,7 +22,7 @@ clikit/                    shared library: the CLI shell every Blood CLI uses
   package.blood            Package { name, version, entry: "<cli>.main", src: "src", deps: [clikit with allow_ffi] }
   AGENTS.md  README.md
   docs/  npm/  scripts/    release notes, npm packages and launcher, build/test/pack scripts
-  fixtures/                files that tests read, such as recorded output (sisyphus, hydra and argus)
+  fixtures/                files that tests read, such as recorded output
   native/                  C that is compiled in, with its origins and checksums (argus)
   src/
     main.blood             <cli>.main: provides the live services and calls exec
@@ -115,6 +115,6 @@ Package {
 ## CI and scripts
 
 - `tools/github/blood` reads `toolchain` from `workspace.blood`, installs that release and checks it against the digests pinned in `install.sh`.
-- The `Blood` job runs `blood check` and `blood lint` at the repository root, which covers every member, then `sh clikit/scripts/test.sh` and each CLI's `scripts/test.sh`, and for a published CLI its launcher test, release build and pack dry run. Before that it sets up Bun, the workspace and npm 11, which the sisyphus tests need, and fetches the locked packages.
+- The `Blood` job runs `blood check` and `blood lint` at the repository root, which covers every member, then `sh clikit/scripts/test.sh` and each CLI's `scripts/test.sh`, and for a published CLI its launcher test, release build and pack dry run. Before that it installs the pinned npm tools and npm 11, which the sisyphus tests need, and fetches the locked packages.
 - `Ariadne Verify` and the release workflow's binary jobs install the same Blood and fetch the same packages.
 - A new CLI joins by adding its directory to `members`, its steps to the `Blood` job and its commands to the root `AGENTS.md` Quick Reference.

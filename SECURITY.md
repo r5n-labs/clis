@@ -12,7 +12,7 @@ This policy covers every package in [r5n-labs/clis](https://github.com/r5n-labs/
 | [`@r5n/argus`](argus) | the latest release |
 | [`@r5n/ariadne`](ariadne) | the latest release |
 
-Fixes ship as a new release of the affected package; older releases do not get backports. That includes the last versions for platforms that a later one dropped, such as Hydra 2, Argus 0.7 and Ariadne 0.18. `@r5n/cli-core` and `@r5n/tools` are private and part of no published package.
+Fixes ship as a new release of the affected package; older releases do not get backports. That includes the last versions for platforms that a later one dropped, such as Hydra 2, Argus 0.7 and Ariadne 0.18.
 
 ## Reporting a vulnerability
 

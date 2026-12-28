@@ -1,7 +1,6 @@
 namespace sisyphus
 
 priv const MANIFEST_ROOT: str = "{\"catalog\": {\"a\": \"0.1.0\", \"b\": \"2.0.0\"}, \"workspaces\": {\"packages\": [\"packages/*\"], \"catalog\": {\"a\": \"1.0.0\", \"zod\": \"^3.0.0\"}, \"catalogs\": {\"named\": {\"react\": \"19.0.0\"}}}, \"catalogs\": {\"named\": {\"react\": \"18.0.0\", \"vue\": \"3\"}, \"other\": {\"x\": \"1\"}}}"
-priv const MANIFEST_VERSIONS_TS: str = "{\"@fixture/core\": {\"version\": \"1.2.3\", \"isPrivate\": false}, \"@fixture/priv\": {\"version\": \"1.0.0\", \"isPrivate\": true}, \"@fixture/nover\": {\"version\": null, \"isPrivate\": false}}"
 priv const TAB_MANIFEST: str = "{\n\t\"name\": \"@fixture/app\",\n\t\"version\": \"1.0.0\",\n\t\"bin\": {\"app\": \"./bin.js\"},\n\t\"dependencies\": {\"zod\": \"catalog:\", \"react\": \"catalog:named\", \"@fixture/core\": \"workspace:*\", \"plain\": \"^1.0.0\"},\n\t\"devDependencies\": {\"@fixture/priv\": \"workspace:*\"},\n\t\"peerDependencies\": {\"@fixture/core\": \"workspace:^\"},\n\t\"optionalDependencies\": {\"@fixture/core\": \"workspace:~\", \"b\": \"catalog:default\"},\n\t\"files\": [\"dist\", \"bin.js\"],\n\t\"meta\": {\"b\": 1, \"10\": true, \"2\": null, \"a\": [], \"o\": {}}\n}\n"
 
 priv fn manifest_versions() -> Vec<WorkspaceVersion> {
@@ -96,10 +95,10 @@ test "npm: renders every publish manifest exactly as the TypeScript renderer doe
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-npm-manifest")?
         defer std.r#test.TempDir.close_quiet(move t)
-        provide { Child.Fixed(bun_env(t.path())) } {
+        provide { Child.Fixed(home_env(t.path())) } {
             let r = recording("publish-manifests")?
             for text in manifest_cases() {
-                let expected = answer(mut r, quote(text), t.path(), "publish-manifest", [text.clone(), MANIFEST_ROOT, MANIFEST_VERSIONS_TS])?
+                let expected = next_entry(mut r, quote(text))?
                 let ours = render_outcome(text)
                 if ours != expected { std.sys.Stdio.eprintln("${quote(text)}\nTypeScript: ${quote(expected)}\n     Blood: ${quote(ours)}") }
                 assert ours == expected

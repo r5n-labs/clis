@@ -173,9 +173,9 @@ test "guard: what ari commits is refused, withheld and compared as in TypeScript
         let t = std.r#test.TempDir.with_prefix("ariadne-guard")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        assert_same_guard(mut r, "writes", dir, writes_story(), true)?
-        assert_same_guard(mut r, "changes", dir, changes_story(), true)?
-        assert_same_guard(mut r, "unreadable", dir, unreadable_story(), true)?
+        assert_same_guard(mut r, "writes", dir, writes_story())?
+        assert_same_guard(mut r, "changes", dir, changes_story())?
+        assert_same_guard(mut r, "unreadable", dir, unreadable_story())?
         close_recording(r)?
     }
 }

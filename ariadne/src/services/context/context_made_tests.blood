@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_CONTEXT_STEPS: u64 = 90
-priv const LIVE_CONTEXT_STEPS: u64 = 900
 priv const CONTEXT_IDS: [str; 12] = ["app-rule", "app", "z", "builds-use-bun", "a-rule-with-an-identifier-that-is-long-enough-to-matter", "another-rule-with-an-identifier-that-is-longer-than-the-first-one", "r1", "r2", "r3", "r4", "r5", "r10"]
 priv const CONTEXT_TASKS: [str; 3] = ["guarded", "second", "third"]
 priv const CONTEXT_WORDS: [str; 30] = [
@@ -103,12 +102,7 @@ test "context: made-up tasks and knowledge give the context that TypeScript give
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let g = std.rand.seeded(21)
-        assert_same_memory(mut r, "made", dir, thrown_context_steps(mut g, RECORDED_CONTEXT_STEPS), true)?
-        if is_live(r) {
-            let rounds = live_rounds(LIVE_CONTEXT_STEPS)
-            let more = std.rand.seeded(rounds + 1)
-            assert_same_memory(mut r, "more", dir, thrown_context_steps(mut more, rounds), false)?
-        }
+        assert_same_memory(mut r, "made", dir, thrown_context_steps(mut g, RECORDED_CONTEXT_STEPS))?
         close_recording(r)?
     }
 }

@@ -2,12 +2,11 @@ namespace ariadne
 
 /// What happens to repositories of one user, who has nothing else. `script` makes them in the home of the
 /// user. Each line of `acts` is a JSON list: the directory, what happens there, and its arguments. What
-/// git itself says differs between its versions, so the acts of `live` happen only while recording. `vars`
-/// is what the environment has beside the one of a fixture, with `<dir>` for the home of the user.
+/// git itself says differs between its versions, so no act asks for that. `vars` is what the environment
+/// has beside the one of a fixture, with `<dir>` for the home of the user.
 priv struct QueueStory {
     script: str
     acts: str
-    live: str = ""
     vars: Vec<(str, str)> = []
 }
 
@@ -30,32 +29,20 @@ priv layer OnHost(host: str): std.sys.Env needs { std.sys.Env } {
     fn arg_bytes(i: u64) -> Option<std.bytes.Bytes> { std.sys.Env.arg_bytes(i) }
 }
 
-/// Lets `story` happen under TypeScript and under Blood, each in a home of its own, and compares what
-/// comes of every act.
+/// Lets `story` happen in a home of its own, and compares what comes of every act.
 priv fn assert_same_queue_story(name: str, story: QueueStory) needs { TrustPrompt } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
-    let vars: Vec<std.json.Value> = []
-    for v in story.vars { vars.push(texts_json([v.0.clone(), v.1.clone()])) }
-    let inputs: Vec<str> = ["input.json", compact_json(js_list(move vars))]
     let t = std.r#test.TempDir.with_prefix("ariadne-queue")?
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = real_path(t.path())?
-    let theirs = std.path.join(dir, "typescript")
     let own = std.path.join(dir, "blood")
     provide { std.sys.Env.Fixed(story_env(own, story.vars)?) } {
         require_own_home(own)?
-        for root in story_roots(own, "${story.acts}\n${story.live}")? { require_inside(own, root)? }
+        for root in story_roots(own, story.acts)? { require_inside(own, root)? }
     }
     let r = recording(name)?
-    put(std.path.join(theirs, "input.json"), "[${acts_json(story.acts)}]")?
-    if is_live(r) { make_scene(theirs, story.script)? }
     make_scene(own, story.script)?
-    let expected = provide { std.sys.Env.Fixed(story_env(theirs, story.vars)?) } { answer(mut r, "acts", theirs, "queue-acts", inputs)? }
+    let expected = answer(mut r, "acts", dir, "queue-acts", ["[${acts_json(story.acts)}]"])?
     assert_same_acts(name, story, story.acts, expected, own)?
-    if is_live(r) && !story.live.is_empty() {
-        put(std.path.join(theirs, "input.json"), "[${acts_json(story.live)}]")?
-        let more = provide { std.sys.Env.Fixed(story_env(theirs, story.vars)?) } { reference_text(r, theirs, "queue-acts", inputs)? }
-        assert_same_acts(name, story, story.live, more, own)?
-    }
     close_recording(r)?
 }
 

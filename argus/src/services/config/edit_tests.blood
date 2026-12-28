@@ -3,8 +3,8 @@ namespace argus
 priv const PLAIN_CONFIG: str = r#"{"version":1,"root":"..","questions":{"methods":[]},"maxQuestions":5}"#
 priv const QUESTION_Q: str = r#"{"id":"q","type":"choice","instructions":"Is it clear?","criteria":{"yes":"Clear","no":"Unclear"},"flag":["no"],"minConcernProbability":0.25}"#
 
-/// Makes the edit `step`, an object as the `config-edits` query of the reference takes it, and
-/// returns what `outcome` there says about it.
+/// Makes the edit `step`, an object with its name and its inputs, and returns what the
+/// recordings hold of it.
 priv fn edit_step(mut e: ConfigEditor, step: std.json.Value, dir: str) -> str needs { std.sys.Fs, FileMode } {
     let run = clikit.str_at(step, "run")
     let (group, id) = (clikit.str_at(step, "group"), clikit.str_at(step, "id"))
@@ -61,9 +61,8 @@ test "config: a course of edits answers and writes what the TypeScript editor do
             r#"{"run":"removeQuestion","group":"methods","id":"missing"}"#,
             r#"{"run":"removeQuestion","group":"methods","id":"naming-accuracy"}"#,
         ]
-        let list = "[${std.text.join(steps, ",")}]"
         let r = recording("config-edits")?
-        let expected = answer(mut r, "edits", project, "config-edits", [js_string(PLAIN_CONFIG), list])?
+        let expected = answer(mut r, "edits")?
         let path = std.path.join(project, ".argus/config.json")
         put(path, PLAIN_CONFIG)?
         let editor = open_editor(.Some(path.clone()))?

@@ -130,11 +130,9 @@ test "runner: runners are created, updated and removed with the files, calls and
         for c in courses() {
             let t = std.r#test.TempDir.with_prefix("hydra-provision")?
             defer std.r#test.TempDir.close_quiet(move t)
-            let theirs = std.path.join(t.path(), "typescript")
             let mine = std.path.join(t.path(), "blood")
-            if is_live(r) { build_course(theirs, c)? }
             build_course(mine, c)?
-            let expected = answer(mut r, c.title, theirs, "provision", [steps_json(c.steps)])?
+            let expected = answer(mut r, c.title)?
             let done = provide { Child.Fixed(site_vars(mine)) } { run_site(mine, c.steps)? }
             assert_same(c.title, expected, done)
             assert !done.contains(TEST_TOKEN)

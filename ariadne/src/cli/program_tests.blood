@@ -79,27 +79,23 @@ priv fn compare_program_calls() needs { Seated } fails { clikit.Fault, std.sys.I
     provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
         require_own_home(dir)?
         put("$dir/.gitconfig", FIXTURE_CONFIG)?
-        let roots: Vec<str> = []
-        for side in ["blood", "typescript"] {
-            let root = std.path.join(dir, "$side/work")
-            // The steps have the directory beside the project as their home, and Git guesses no author on every machine.
-            put("$dir/$side/.gitconfig", FIXTURE_CONFIG)?
-            build_fixture(root, "git init -q; mkdir .ari; echo '{}' >.ari/config.json; git add -A; git commit -qm first")?
-            let steps = kinds_steps()
-            steps.append_move(planned_task("sdlc"))
-            prepared(root, steps)?
-            put_program_inputs(dir_name(root))?
-            roots.push(root)
-        }
+        let root = std.path.join(dir, "blood/work")
+        // The steps have the directory beside the project as their home, and Git guesses no author on every machine.
+        put("$dir/blood/.gitconfig", FIXTURE_CONFIG)?
+        build_fixture(root, "git init -q; mkdir .ari; echo '{}' >.ari/config.json; git add -A; git commit -qm first")?
+        let steps = kinds_steps()
+        steps.append_move(planned_task("sdlc"))
+        prepared(root, steps)?
+        put_program_inputs(dir_name(root))?
         let asked: Vec<std.json.Value> = []
         let own: Vec<str> = []
         for i in 0..calls.len() {
             let call = calls[i].clone()
             asked.push(texts_json([call.line.clone(), call.input.clone(), call.place.clone()]))
-            own.push("$$ ari ${call.line} <${call.input}\n${program_transcript(programs[i], roots[0], call)?}")
+            own.push("$$ ari ${call.line} <${call.input}\n${program_transcript(programs[i], root, call)?}")
         }
-        let expected = answer(mut r, "calls", dir, "program", [given_json(dir, js_list(asked))?, roots[1].clone()])?
-        let told = std.text.join(own, "\n").replace(roots[0], "<root>").replace(dir_name(roots[0]), "<beside>").replace(encoded_project_name(roots[0]), "<encoded root>").replace(dir, "<home>")
+        let expected = answer(mut r, "calls", dir, "program", [given_json(dir, js_list(asked))?, root.clone()])?
+        let told = std.text.join(own, "\n").replace(root, "<root>").replace(dir_name(root), "<beside>").replace(encoded_project_name(root), "<encoded root>").replace(dir, "<home>")
         for (part, mark) in PASSING { told = js_replaced(js_pattern(part, "g"), told, mark)? }
         assert_same("calls", expected, told)
     }

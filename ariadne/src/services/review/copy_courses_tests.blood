@@ -227,21 +227,15 @@ priv fn reviewed_course(root: str, reviewer: str) -> (str, bool) needs { Program
     (seen, changed)
 }
 
-/// Runs `courses` on both sides and compares them; `title` is `LIVE_TITLE` for those that are not kept.
+/// Runs `courses` and compares them.
 priv fn compare_copies(mut r: Recording, dir: str, title: str, courses: [CopyCourse]) needs { Programs, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault, std.Malformed, std.sys.IoError } {
-    let kept = title != LIVE_TITLE
-    if courses.len == 0 || !kept && !is_live(r) { return }
     provide { std.sys.Env.Fixed(logged_git(dir)?) } {
         let asked: Vec<std.json.Value> = []
         for course in courses {
-            for side in ["typescript", "blood"] {
-                if side == "typescript" && !is_live(r) { continue }
-                build_fixture(std.path.join(dir, "$side/${course.name}/repo"), "${COPY_TOOLS}git init -q; w README.md r\n${course.before}git add -A; git commit -qm base; git tag base\n${course.change}")?
-            }
-            asked.push(copy_course_json(course, "typescript"))
+            build_fixture(std.path.join(dir, "blood/${course.name}/repo"), "${COPY_TOOLS}git init -q; w README.md r\n${course.before}git add -A; git commit -qm base; git tag base\n${course.change}")?
+            asked.push(copy_course_json(course, "blood"))
         }
-        let given = given_json(dir, list_json([js_list(asked), clikit.str_json(COPY_AFTERMATH)]))?
-        let expected = if kept { answer(mut r, title, dir, "review-copies", [given])? } else { reference_text(r, dir, "review-copies", [given])? }
+        let expected = answer(mut r, title, dir, "review-copies", [given_json(dir, list_json([js_list(asked), clikit.str_json(COPY_AFTERMATH)]))?])?
         let lines: Vec<str> = []
         for course in courses { lines.append_move(copy_course_lines(dir, "blood", course)?) }
         lines.push("left ${names_in(dir)?.filter({ name => name.starts_with(BASE_WORKTREE_PREFIX) || name.starts_with("ari-index-") }).len()}")
@@ -267,9 +261,7 @@ test "review: copies of random repositories are those of TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("review-copies-made")?
         let dir = real_path(t.path())?
-        let live: u64 = if is_live(r) { live_rounds(LIVE_COPIES) } else { 0 }
-        compare_copies(mut r, dir, "thrown", thrown_copies(301, RECORDED_COPIES, false))?
-        compare_copies(mut r, dir, LIVE_TITLE, thrown_copies(302 + live, live, true))?
+        compare_copies(mut r, dir, "thrown", thrown_copies(301, RECORDED_COPIES))?
         close_recording(r)?
     }
 }

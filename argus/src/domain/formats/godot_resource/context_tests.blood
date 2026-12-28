@@ -2,7 +2,7 @@ namespace argus
 
 priv const RESOURCE_PROJECT_THROWS: u64 = 12
 
-/// A project of resources and other files as `ResourceCase` in scripts/reference-formats.ts takes it.
+/// A project of resources and other files.
 /// The files `context` give evidence only, and `declarations` stand for what scripts declare.
 priv struct ResourceProject {
     sources: Vec<(str, str)>
@@ -16,28 +16,18 @@ priv fn optional_count(n: Option<u64>) -> std.json.Value {
     if n is .Some(count) { count_json(count) } else { .Null }
 }
 
-/// `options` as `Options` in scripts/reference-formats.ts.
+/// `options` as the recordings hold them.
 priv fn options_json(options: [ReferenceOptions]) -> std.json.Value {
     let out: Vec<std.json.Value> = []
     for o in options { out.push(list_json([optional_count(o.depth), .Bool { value: o.fixtures }, optional_count(o.source_bytes)])) }
     list_json(out)
 }
 
-priv fn resource_project_json(p: ResourceProject) -> std.json.Value {
-    object_of([
-        ("sources", pairs_text(p.sources)),
-        ("context", texts_json(p.context)),
-        ("declarations", pairs_text(p.declarations)),
-        ("options", options_json(p.options)),
-        ("literals", texts_json(p.literals)),
-    ])
-}
-
 priv fn selection_json(s: ReferenceSelection) -> std.json.Value {
     list_json(selection_fields(s))
 }
 
-/// The fields of `s` as `selectionFields` in scripts/reference-formats.ts writes them.
+/// The fields of `s` as the recordings hold them.
 priv fn selection_fields(s: ReferenceSelection) -> Vec<std.json.Value> {
     let unresolved: std.json.Value = .Null
     if s.unresolved is .Some(entries) {
@@ -199,18 +189,13 @@ priv fn thrown_resource_projects(count: u64) -> Vec<ResourceProject> {
 
 test "resource: references are selected, and uses of a literal shown, as TypeScript does" {
     provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-resources")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("resource-selections")?
         for group in [("written", written_resource_projects()), ("tight", [tight_resource_project()]), ("thrown", thrown_resource_projects(RESOURCE_PROJECT_THROWS))] {
-            let given: Vec<std.json.Value> = []
             let lines: Vec<str> = []
             for p in group.1 {
-                given.push(resource_project_json(p))
                 for line in resource_project_lines(p)? { lines.push(line.clone()) }
             }
-            let file = input_file(t.path(), list_json(given))?
-            assert_same(group.0, answer(mut r, group.0, t.path(), "resource-projects", [file])?, std.text.join(lines, "\n"))
+            assert_same(group.0, answer(mut r, group.0)?, std.text.join(lines, "\n"))
         }
         close_recording(r)?
     }

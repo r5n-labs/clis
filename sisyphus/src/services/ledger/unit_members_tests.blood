@@ -118,8 +118,7 @@ test "ledger: records a unit as its members in configured order with a tag and a
             }
             assert operations == [UNIT_DARWIN, UNIT_LAUNCHER, LEDGER_PKG]
             let recorded = recording("ledger-unit")?
-            let theirs = if is_live(recorded) { unit_ledger_repo("${t.path()}/typescript")? } else { "" }
-            let expected = answer(mut recorded, "created with a unit", theirs, "ledger", ["unit"])?
+            let expected = next_entry(mut recorded, "created with a unit")?
             let text = file_text(ledger_active_path(s.ledger))
             if numbered_hashes(text) != numbered_hashes(expected) { std.sys.Stdio.eprintln("--- TypeScript\n$expected\n--- Blood\n$text") }
             assert numbered_hashes(text) == numbered_hashes(expected)

@@ -1,9 +1,7 @@
 namespace ariadne
 
-/// How many thrown histories the recording keeps a digest of, and how many more a run that records compares.
+/// How many thrown histories the recording keeps a digest of.
 priv const MADE_HISTORIES: u64 = 10
-priv const LIVE_HISTORIES: u64 = 12
-priv const LIVE_SEED: u64 = 1_000
 priv const MADE_IDS: [str; 3] = ["one", "two", "three"]
 priv const MADE_BRANCHES: [str; 3] = ["main", "feature", "other"]
 priv const MADE_PACKS: [str; 5] = ["basic", "basic", "tdd", "sdlc", "gated"]
@@ -197,17 +195,10 @@ test "verify: thrown and forged histories read the same as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = canonical_path(t.path())
         let r = recording("verify-made-histories")?
-        let rounds = live_rounds(LIVE_HISTORIES)
         provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
             let places = made_histories(dir, 1, MADE_HISTORIES)?
             let own = history_lines(dir, places)?
             assert_same_digests(mut r, "made", "verify-history", dir, looked_at_json(places), own, own)?
-            if is_live(r) {
-                let more = made_histories(dir, LIVE_SEED, rounds)?
-                let mine = history_lines(dir, more)?
-                std.sys.Stdio.eprintln("Compared ${more.len()} more histories in ${mine.len()} lines")
-                assert_same_lines("more", mine, reference_text(r, dir, "verify-history", [given_json(dir, looked_at_json(more))?])?, mine)
-            }
         }
         close_recording(r)?
     }

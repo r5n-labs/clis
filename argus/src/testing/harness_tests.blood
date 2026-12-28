@@ -59,7 +59,7 @@ priv fn refused<T>(r: Result<T, clikit.Fault>) -> clikit.Fault {
     }
 }
 
-/// `f` as `failure` in scripts/reference-kit.ts writes it, with `<dir>` for `dir`.
+/// `f` as the recordings hold a failure, with `<dir>` for `dir`.
 priv fn failure_line(f: clikit.Fault, dir: str) -> str {
     compact_json(texts_json([f.tag.clone(), f.message.clone(), f.hint.clone()])).replace(dir, "<dir>")
 }

@@ -1,9 +1,7 @@
 namespace ariadne
 
 priv const RECORDED_SHOWN: u64 = 24
-priv const LIVE_SHOWN: u64 = 20
 priv const SECONDS_OF_A_DECISION: u64 = 11
-priv const LIVE_SHOWN_STORIES: u64 = 4
 /// How many steps of `SIGNED_STORY` make a project that asks for signatures.
 priv const SIGNING_STEPS: u64 = 4
 priv const NO_SUCH_HASH: str = "0000000000000000000000000000000000000000000000000000000000000000"
@@ -375,9 +373,6 @@ test "approvals-decisions: thrown decisions about three tasks go as in TypeScrip
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         assert_same_tasks(mut r, "thrown", dir, thrown_shown_story(141, RECORDED_SHOWN)?, .Kept)?
-        if is_live(r) {
-            for i in 0..live_rounds(LIVE_SHOWN_STORIES) { assert_same_tasks(mut r, "live$i", dir, thrown_shown_story(2_000 + i, LIVE_SHOWN)?, .Live)? }
-        }
         close_recording(r)?
     }
 }

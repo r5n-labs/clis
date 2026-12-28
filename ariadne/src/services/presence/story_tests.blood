@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// The operations of the query `decision-story` that `reference-presence.ts` has.
+/// The operations of the query `decision-story` that are about presence.
 priv const PRESENCE_ACTS: [str; 16] = ["ask", "challenge", "confirm", "evidence", "forbid", "home", "keys", "may", "permission", "permit", "pinned", "preference", "resolve", "show", "touch-id", "turn"]
 priv const PRESENCE_SAID: str = "said"
 priv const TOLD_TIME: str = "\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z"

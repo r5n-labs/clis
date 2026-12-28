@@ -13,13 +13,10 @@ priv fn report_answer(r: Report) -> str {
 
 test "report: a plan gives the report, the index, the candidates and the queues of TypeScript" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("argus-report")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("report-data")?
         let empty = ReviewPlan { root: PLAN_ROOT, model: "clef-1", file_count: 3 }
         for plan in [("varied", varied_plan()), ("empty", empty)] {
-            put(t.join(plan.0), plan_text(plan.1))?
-            let expected = answer(mut r, plan.0, t.path(), "report-data", [plan.0.clone(), "7"])?
+            let expected = answer(mut r, plan.0)?
             assert_same(plan.0, expected, report_answer(report_data(plan.1.clone(), 7, REPORT_TIME)))
         }
         close_recording(r)?

@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_PACKS: u64 = 300
-priv const LIVE_PACKS: u64 = 30_000
 
 /// For each built-in pack the hash of its gates with the default configuration, as `packs.test.ts` pins
 /// it, and the hash of the whole pack as compact JSON.
@@ -82,10 +81,6 @@ test "pack: the file of a pack is read or refused as in TypeScript" {
         for gates in GATE_EDGES { texts.push("name: x\nstages: [{name: a, instruction: b, gates: [$gates]}]") }
         texts.append_move(mangled_texts(51, RECORDED_PACKS, PACK_BASES, PACK_POOL, PACK_NAMES)?)
         assert_same_lines("packs", texts, without_parser_words(answer(mut r, "packs", t.path(), "pack-texts", [given_json(t.path(), texts_json(texts))?])?), pack_lines(texts))
-        if is_live(r) {
-            let more = mangled_texts(52, live_rounds(LIVE_PACKS), PACK_BASES, PACK_POOL, PACK_NAMES)?
-            assert_same_lines("more", more, without_parser_words(reference_text(r, t.path(), "pack-texts", [given_json(t.path(), texts_json(more))?])?), pack_lines(more))
-        }
         close_recording(r)?
     }
 }

@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_DESIGNS: u64 = 250
-priv const LIVE_DESIGNS: u64 = 40_000
 priv const DESIGN_LINES: [str; 52] = [
     "## Problem", "## Context", "## Options", "## Decision", "## Acceptance criteria", "## Acceptance criteria", "## Acceptance criteria", "## Scope", "## Risks and open questions", "##   decision   ##  ", "## RISKS  AND OPEN QUESTIONS",
     "## Rollout", "### Options", "# Title", "Text.", "Text.", "Text.", "", " ", "\t\u{A0}", "TODO(ari): write this section", "Text TODO(ari): write this section", "<!-- TODO(ari): write this section -->", "<!--", "-->", "<!-- note -->",
@@ -100,7 +99,7 @@ priv fn thrown_designs(seed: u64, count: u64) -> Vec<DesignReading> {
 }
 
 /// Asks the query `design-reports` for `readings` and compares.
-priv fn compare_designs(mut r: Recording, dir: str, title: str, readings: [DesignReading]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+priv fn compare_designs(mut r: Recording, dir: str, title: str, readings: [DesignReading]) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let asked: Vec<std.json.Value> = []
     let own: Vec<str> = []
     for reading in readings {
@@ -118,7 +117,6 @@ test "design: a report names what TypeScript names in a design" {
         let pinned = pinned_designs()
         compare_designs(mut r, t.path(), "pinned", pinned)?
         compare_designs(mut r, t.path(), "thrown", thrown_designs(81, RECORDED_DESIGNS))?
-        compare_designs(mut r, t.path(), LIVE_TITLE, thrown_designs(82, if is_live(r) { live_rounds(LIVE_DESIGNS) } else { 0 }))?
         close_recording(r)?
         assert design_report(pinned[0]) == DesignReport { problems: [], filled: 7, traced: 2 }
         assert design_report(pinned[1]).filled == 0

@@ -1,6 +1,5 @@
 namespace ariadne
 
-priv const TIMED_ROUNDS: u64 = 20_000
 priv const EVIDENCE_CODES: [Option<u64>; 11] = [.None, .Some(0), .Some(1), .Some(2), .Some(125), .Some(126), .Some(127), .Some(128), .Some(130), .Some(137), .Some(255)]
 priv const RUN_TEXTS: [str; 6] = ["true", "bun test 'a b'\nnext", "", "ż🦊 \"x\"", "$$HOME \\n", "a\tb"]
 priv const LIMITS: [f64; 6] = [300.0, 0.5, 1e21, 1800.25, 1.0, 0.0000001]
@@ -33,17 +32,15 @@ test "gate: the evidence of a command is told and shown as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("announced-checks")?
         let g = std.rand.seeded(111)
-        for (title, count) in [("checks", 160u64), (LIVE_TITLE, live_rounds(TIMED_ROUNDS))] {
-            let asked: Vec<std.json.Value> = []
-            let own: Vec<str> = []
-            for i in 0..count {
-                let ms: u64 = if title == LIVE_TITLE { i * 25 } else { i * 50 + g.below(2) }
-                let (spec, evidence) = thrown_evidence(mut g, ms)
-                asked.push(announced_case("a-task checks", spec, evidence))
-                own.push(announced_line("a-task checks", spec, evidence))
-            }
-            compare_lines(mut r, t.path(), title, "announced-checks", asked, own)?
+        let asked: Vec<std.json.Value> = []
+        let own: Vec<str> = []
+        for i in 0..160u64 {
+            let ms = i * 50 + g.below(2)
+            let (spec, evidence) = thrown_evidence(mut g, ms)
+            asked.push(announced_case("a-task checks", spec, evidence))
+            own.push(announced_line("a-task checks", spec, evidence))
         }
+        compare_lines(mut r, t.path(), "checks", "announced-checks", asked, own)?
         close_recording(r)?
     }
 }

@@ -15,8 +15,7 @@ priv fn suggestion_lines(r: GitResult) -> Vec<str> {
 /// directory holds, and returns it. `dir` is the temporary directory of the test.
 priv fn same_suggestions(mut r: Recording, state: str, cwd: str, dir: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let ours = suggestion_lines(sis(cwd, ["--help", "--json"])?)
-    if is_live(r) { settle(mut r, .TypeScript, state, normalised(join(suggestion_lines(reference_run(r, cwd, "sis", ["--help", "--json"])?), "\n"), dir))? }
-    settle(mut r, .Blood, state, normalised(join(ours, "\n"), dir))?
+    settle(mut r, state, normalised(join(ours, "\n"), dir))?
     ours
 }
 

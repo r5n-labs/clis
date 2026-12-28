@@ -1,6 +1,5 @@
 namespace ariadne
 
-priv const LIVE_JOURNALS: u64 = 240
 priv const JOURNAL_ID: str = "parser"
 priv const TAIL_COUNTS: [u64; 7] = [0, 1, 2, 7, 999, 1000, 100_000]
 priv const JOURNAL_LINES: [str; 17] = [
@@ -110,20 +109,12 @@ test "journal: the last events and all of them are read as in TypeScript" {
             for line in journal_reading(state, id, count) { given.push(line.clone()) }
         }
         assert_same("odd", answer(mut r, "odd", dir, "journal-lines", [compact_json(js_list(odd))])?, std.text.join(given, "\n").replace(dir, "<dir>"))
-        if is_live(r) {
-            let rounds = live_rounds(LIVE_JOURNALS) / 40
-            for round in 0..rounds {
-                let more: Vec<(str, std.bytes.Bytes)> = []
-                for i in 0..40u64 { more.push(("more-$round-$i", thrown_journal(mut g, "more-$round-$i", [5u64, 60, 2500][i % 3]))) }
-                assert_same_journals(mut r, "", dir, more)?
-            }
-        }
         close_recording(r)?
     }
 }
 
-/// Reads each of `journals` with every number of events, and compares; only `title` is kept.
-priv fn assert_same_journals(mut r: Recording, title: str, dir: str, journals: [(str, std.bytes.Bytes)]) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+/// Reads each of `journals` with every number of events, and compares.
+priv fn assert_same_journals(mut r: Recording, title: str, dir: str, journals: [(str, std.bytes.Bytes)]) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let state = std.path.join(dir, "state")
     let asked: Vec<std.json.Value> = []
     let given: Vec<str> = []
@@ -135,9 +126,7 @@ priv fn assert_same_journals(mut r: Recording, title: str, dir: str, journals: [
             for line in journal_reading(state, id, count) { given.push(line.clone()) }
         }
     }
-    let words = [compact_json(js_list(asked))]
-    let expected = if title.is_empty() { reference_text(r, dir, "journal-lines", words)? } else { answer(mut r, title, dir, "journal-lines", words)? }
-    assert_same("journals", expected, std.text.join(given, "\n"))
+    assert_same("journals", answer(mut r, title, dir, "journal-lines", [compact_json(js_list(asked))])?, std.text.join(given, "\n"))
 }
 
 priv const LEDGER_TIMES: [str; 5] = ["2026-01-05T10:00:00.000Z", "2026-01-05T10:00:00.001Z", "2026-02-05T10:00:00.000Z", "2025-12-31T23:59:59.999Z", "+010000-01-01T00:00:00.000Z"]
@@ -153,26 +142,22 @@ test "journal: entries of a ledger are named and ordered as in TypeScript" {
         let r = recording("ledger-names")?
         let t = std.r#test.TempDir.with_prefix("ariadne-ledger")?
         defer std.r#test.TempDir.close_quiet(move t)
-        for (title, count) in [("thrown", 120u64), ("more", 20_000)] {
-            if title == "more" && !is_live(r) { continue }
-            let g = std.rand.seeded(count)
-            let asked: Vec<std.json.Value> = []
-            let inputs: Vec<str> = []
-            let given: Vec<str> = []
-            for _ in 0..count {
-                let at = LEDGER_TIMES[g.below(LEDGER_TIMES.len)].clone()
-                let newest: Option<str> = if g.below(4) == 0 { .None } else { .Some(LEDGER_IDS[g.below(VALID_LEDGER_IDS)].clone()) }
-                let taken: Vec<str> = []
-                for _ in 0..g.below(6) { taken.push(LEDGER_IDS[g.below(LEDGER_IDS.len)].clone()) }
-                let question = js_list([clikit.str_json(at), clikit.opt_json(newest), texts_json(taken)])
-                inputs.push(compact_json(question))
-                asked.push(question)
-                given.push(ledger_line(at, newest, taken)?)
-            }
-            let file = given_json(t.path(), js_list(asked))?
-            let expected = if title == "more" { reference_text(r, t.path(), "ledger-names", [file])? } else { answer(mut r, title, t.path(), "ledger-names", [file])? }
-            assert_same_lines(title, inputs, expected, given)
+        let g = std.rand.seeded(120)
+        let asked: Vec<std.json.Value> = []
+        let inputs: Vec<str> = []
+        let given: Vec<str> = []
+        for _ in 0..120u64 {
+            let at = LEDGER_TIMES[g.below(LEDGER_TIMES.len)].clone()
+            let newest: Option<str> = if g.below(4) == 0 { .None } else { .Some(LEDGER_IDS[g.below(VALID_LEDGER_IDS)].clone()) }
+            let taken: Vec<str> = []
+            for _ in 0..g.below(6) { taken.push(LEDGER_IDS[g.below(LEDGER_IDS.len)].clone()) }
+            let question = js_list([clikit.str_json(at), clikit.opt_json(newest), texts_json(taken)])
+            inputs.push(compact_json(question))
+            asked.push(question)
+            given.push(ledger_line(at, newest, taken)?)
         }
+        let file = given_json(t.path(), js_list(asked))?
+        assert_same_lines("thrown", inputs, answer(mut r, "thrown", t.path(), "ledger-names", [file])?, given)
         close_recording(r)?
     }
 }

@@ -125,7 +125,7 @@ priv fn step_signing(root: str, id: str, how: str, kept: Option<str>) -> Signing
     .By(signer)
 }
 
-/// The steps of `approvalActs` in `scripts/reference-approvals.ts`; `.None` when TypeScript returns nothing.
+/// What Blood gives for the steps of a story about approvals; `.None` when TypeScript returned nothing.
 priv fn approval_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
     let a = text_at(args, 0)
     match name {

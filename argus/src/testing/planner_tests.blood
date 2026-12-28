@@ -22,23 +22,6 @@ priv fn choice_or_null(e: Option<Evaluation>) -> std.json.Value {
     if e is .Some(given) { clikit.str_json(given.answer.choice) } else { .Null }
 }
 
-/// The members of the queries of scripts/reference-planner.ts for `c`, with `cache` as its cache.
-priv fn planner_members(c: PlannerCase, cache: str) -> Vec<(str, std.json.Value)> {
-    let members = case_members(c.project)
-    members.push(("cache", clikit.str_json(cache)))
-    members.push(("root", text_or_null(c.root)))
-    members.push(("endpoint", text_or_null(c.endpoint)))
-    members.push(("only", if c.only is .Some(globs) { texts_json(globs) } else { .Null }))
-    members
-}
-
-/// The input of the queries `plans` and `planner-cache`. TypeScript gets a cache beside that of Blood.
-priv fn planner_cases_json(cases: [PlannerCase]) -> std.json.Value {
-    let items: Vec<std.json.Value> = []
-    for c in cases { items.push(moved_object(planner_members(c, "${c.cache}-typescript"))) }
-    moved_list(items)
-}
-
 /// The project of `c` with its planner and its plan.
 priv fn planned_case(c: PlannerCase) -> (ReviewPlanner, ReviewPlan, Config) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, clikit.Sys, NativeTrees } fails { clikit.Fault } {
     let loaded = load_config(.Some(c.project.config.clone()))?
@@ -51,7 +34,7 @@ priv fn planned_case(c: PlannerCase) -> (ReviewPlanner, ReviewPlan, Config) need
     (planner, plan, config)
 }
 
-/// What `shownPlan` in scripts/reference-planner.ts prints for `plan`.
+/// `plan` as the recordings hold it.
 priv fn plan_lines(plan: ReviewPlan, detail: CaseDetail) -> Vec<str> {
     let used: Set<str> = Set.new()
     let items: Vec<str> = []
@@ -88,8 +71,7 @@ priv fn is_tidy(plan: ReviewPlan) -> bool {
 }
 
 /// Saves an answer to three of five open questions of `plan`: one asks for more context, the others
-/// give the first choice, `answers` in scripts/reference-planner.ts. The other two wait for a later
-/// round.
+/// give the first choice. The other two wait for a later round.
 priv fn answer_in_turn(store: EvaluationStore, plan: ReviewPlan, round: u64) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
     for i in 0..plan.items.len() {
         let item = plan.items[i]
@@ -106,7 +88,7 @@ priv fn answer_in_turn(store: EvaluationStore, plan: ReviewPlan, round: u64) nee
     }
 }
 
-/// What the query `plans` prints for `c`: its plan, the plan after two rounds of answers, a new plan
+/// What the recordings hold of `c`: its plan, the plan after two rounds of answers, a new plan
 /// from the same cache, and that one after a round.
 priv fn plan_rounds(c: PlannerCase) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, clikit.Sys, NativeTrees } fails { clikit.Fault } {
     let (planner, plan, _) = planned_case(c)?
@@ -145,22 +127,9 @@ priv fn planner_sections(cases: [PlannerCase], dir: str, run: view PlannerCase -
     std.text.join(out, "\n")
 }
 
-/// Asserts that `plan_rounds` gives for `cases` what TypeScript gives. While recording, a case that
-/// differs is shown item by item.
-priv fn assert_plans(mut r: Recording, title: str, home: str, cases: [PlannerCase]) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Random, FileMode, clikit.Sys, NativeTrees } fails { clikit.Fault, std.sys.IoError } {
-    let vars = git_test_vars(home)
-    let said = provide { Child.Fixed(vars.clone()) } { planner_sections(cases, home) { c => try plan_rounds(c) } }
-    let expected = answer(mut r, title, home, "plans", [input_file(home, planner_cases_json(cases))?])?
-    if is_live(r) && said != expected {
-        provide { Child.Fixed(vars) } {
-            for i in 0..cases.len() {
-                let whole = cases[i].clone()
-                whole.cache = "${whole.cache}-whole"
-                whole.project.detail = .Contexts
-                let mine = planner_sections([whole.clone()], home) { c => try plan_rounds(c) }
-                assert_same("$title: ${whole.project.title}", reference_text(r, home, "plans", [input_file(home, planner_cases_json([whole]))?])?, mine)
-            }
-        }
-    }
+/// Asserts that `plan_rounds` gives for `cases` what TypeScript gave.
+priv fn assert_plans(mut r: Recording, title: str, home: str, cases: [PlannerCase]) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Random, FileMode, clikit.Sys, NativeTrees } fails { clikit.Fault } {
+    let said = provide { Child.Fixed(git_test_vars(home)) } { planner_sections(cases, home) { c => try plan_rounds(c) } }
+    let expected = answer(mut r, title)?
     assert_same(title, expected, said)
 }

@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_SIGNATURES: u64 = 900
-priv const LIVE_SIGNATURES: u64 = 40_000
 priv const SIGNATURE_LINE: u64 = 70
 priv const SIGNED_MESSAGE: str = "ari presence challenge\n"
 priv const SIGNED_NAMESPACE: str = "ari-presence"
@@ -249,11 +248,6 @@ test "signer: a signature says of itself what TypeScript reads in it" {
         let _ = assert_same_signatures("cut inside", inner, answer(mut r, "cut inside", t.path(), "signature-texts", [given_json(t.path(), texts_json(inner))?])?)
         let thrown = thrown_signatures(71, RECORDED_SIGNATURES, bases)
         let _ = assert_same_signatures("thrown", thrown, answer(mut r, "thrown", t.path(), "signature-texts", [given_json(t.path(), texts_json(thrown))?])?)
-        if is_live(r) {
-            let more = thrown_signatures(72, live_rounds(LIVE_SIGNATURES), bases)
-            more.append_move(odd_names(75, live_rounds(LIVE_SIGNATURES)))
-            let _ = assert_same_signatures("more", more, reference_text(r, t.path(), "signature-texts", [given_json(t.path(), texts_json(more))?])?)
-        }
         close_recording(r)?
     }
 }
@@ -273,11 +267,6 @@ test "signer: a signature that ssh-keygen makes with a throwaway key is read who
         let cuts: Vec<str> = []
         for size in 0..blobs[0].len() { cuts.push(armoured_signature(blobs[0][..size])) }
         let _ = assert_same_signatures("cut", cuts, answer(mut r, "cut", t.path(), "signature-texts", [given_json(t.path(), texts_json(cuts))?])?)
-        if is_live(r) {
-            let more = thrown_signatures(73, live_rounds(LIVE_SIGNATURES), blobs)
-            for blob in blobs { for size in 0..blob.len() { more.push(armoured_signature(blob[..size])) } }
-            let _ = assert_same_signatures("more", more, reference_text(r, t.path(), "signature-texts", [given_json(t.path(), texts_json(more))?])?)
-        }
         close_recording(r)?
     }
 }

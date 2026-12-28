@@ -37,7 +37,7 @@ priv fn given_time(text: str) -> std.time.Timestamp fails { ValidationError } {
     std.time.parse_rfc3339(text) catch { _ => fail invalid("$text is no time") }
 }
 
-/// What the act `name` gives, as `notify-outbox` of `scripts/reference-notify.ts` answers it.
+/// What the act `name` gives, in the shape that the query `notify-outbox` shows.
 priv fn outbox_act(mut c: OutboxCase, name: str, args: [std.json.Value]) -> std.json.Value needs { Store } fails { clikit.Fault, ValidationError, std.sys.IoError } {
     let first = act_text(args[0]) ?? ""
     match name {

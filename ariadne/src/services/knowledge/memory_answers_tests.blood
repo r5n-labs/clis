@@ -261,35 +261,34 @@ priv fn step_lines(root: str, steps: [std.json.Value], query: StepQuery) -> Vec<
 }
 
 /// Runs `steps` of the query `memory`, as `assert_same_steps` does.
-priv fn assert_same_memory(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
-    assert_same_steps(mut r, title, dir, steps, kept, StepQuery { name: "memory", places: WATCHED_PLACES.to_vec() })?
+priv fn assert_same_memory(mut r: Recording, title: str, dir: str, steps: [std.json.Value]) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    assert_same_steps(mut r, title, dir, steps, StepQuery { name: "memory", places: WATCHED_PLACES.to_vec() })?
 }
 
-/// Runs `steps` in a new repository for each version, and compares everything that `step_lines` gives.
-/// `kept` says whether the answers belong to the recording.
-priv fn assert_same_steps(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool, query: StepQuery) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+/// Runs `steps` in a new repository, and compares everything that `step_lines` gives.
+priv fn assert_same_steps(mut r: Recording, title: str, dir: str, steps: [std.json.Value], query: StepQuery) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let home = std.path.join(dir, title)
     std.sys.Fs.make_dir_all(home)?
     provide { std.sys.Env.Fixed(logged_git(home)?) } {
-        let mine = new_projects(home)?
+        let mine = new_project(home)?
         let lines = step_lines(mine, steps, query)?
-        assert_same_told(mut r, title, home, steps, kept, query, lines)?
+        assert_same_told(mut r, title, home, steps, query, lines)?
     }
 }
 
-/// Makes a repository for each version in `home`, and returns that of Blood.
-priv fn new_projects(home: str) -> str needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+/// Makes a repository in `home` and returns it.
+priv fn new_project(home: str) -> str needs { Programs } fails { clikit.Fault, std.sys.IoError } {
     let mine = std.path.join(home, "blood")
-    for root in [std.path.join(home, "typescript"), mine.clone()] { build_fixture(root, "git init -q; git commit -q --allow-empty -m first; git tag base; mkdir .ari; echo '{}' >.ari/config.json")? }
+    build_fixture(mine, "git init -q; git commit -q --allow-empty -m first; git tag base; mkdir .ari; echo '{}' >.ari/config.json")?
     std.sys.Fs.remove(std.path.join(home, "git.log"))?
     mine
 }
 
 /// Compares `lines`, what Blood gave for `steps` in `home`, with the answer of TypeScript.
-priv fn assert_same_told(mut r: Recording, title: str, home: str, steps: [std.json.Value], kept: bool, query: StepQuery, lines: Vec<str>) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+priv fn assert_same_told(mut r: Recording, title: str, home: str, steps: [std.json.Value], query: StepQuery, lines: Vec<str>) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let mine = std.path.join(home, "blood")
     let given = given_json(home, js_list(steps.to_vec()))?
-    let expected = if kept { answer(mut r, title, home, query.name, [given])? } else { reference_text(r, home, query.name, [given])? }
+    let expected = answer(mut r, title, home, query.name, [given])?
     let given_back = std.text.join(lines, "\n").replace(mine, "<root>")
     if query.named { for (mark, value) in import_names(mine) { given_back = given_back.replace(value, mark) } }
     assert_same(title, expected, given_back)

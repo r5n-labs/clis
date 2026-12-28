@@ -177,10 +177,10 @@ test "sleep: a proposal is checked and carried out as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        assert_same_sleep(mut r, "applied", dir, apply_story(), true)?
-        assert_same_sleep(mut r, "refused", dir, refused_story(), true)?
-        assert_same_sleep(mut r, "guarded", dir, guarded_proposal_story(), true)?
-        assert_same_sleep(mut r, "rehearsed", dir, rehearsal_story(), true)?
+        assert_same_sleep(mut r, "applied", dir, apply_story())?
+        assert_same_sleep(mut r, "refused", dir, refused_story())?
+        assert_same_sleep(mut r, "guarded", dir, guarded_proposal_story())?
+        assert_same_sleep(mut r, "rehearsed", dir, rehearsal_story())?
         close_recording(r)?
     }
 }

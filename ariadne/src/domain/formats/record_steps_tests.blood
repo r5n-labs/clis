@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_STEPS: u64 = 80
-priv const LIVE_STEPS: u64 = 8_000
 priv const STEP_NAMES: [str; 15] = ["ready", "start", "failure", "success", "waiting", "block", "resolve", "approve", "amend", "note", "signature", "stats", "used", "promoted", "unpromoted"]
 priv const STEP_TEXTS: [str; 9] = ["Fix it", " padded\u{A0}\n", "", " \n\u{FEFF}", "see local:0123456789ab, then go on", "Zażółć 🦊", "a (contract x)", "local:0123456789ab", "two\nlines"]
 priv const STEP_STAGES: [str; 4] = ["red", "green", "design", "local:0123456789ab"]
@@ -218,10 +217,6 @@ test "record: every step gives the record of TypeScript or is refused with its w
         let r = recording("record-steps")?
         let (asked, lines) = stepped_tasks(71, RECORDED_STEPS)
         assert_same("steps", answer(mut r, "steps", t.path(), "record-steps", [given_json(t.path(), js_list(asked))?])?, std.text.join(lines, "\n"))
-        if is_live(r) {
-            let (more, own) = stepped_tasks(72, live_rounds(LIVE_STEPS))
-            assert_same("more steps", reference_text(r, t.path(), "record-steps", [given_json(t.path(), js_list(more))?])?, std.text.join(own, "\n"))
-        }
         close_recording(r)?
     }
 }

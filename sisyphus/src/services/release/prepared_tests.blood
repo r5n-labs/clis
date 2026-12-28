@@ -185,14 +185,13 @@ test "prepared: a release Blood prepares has the hashes TypeScript gives it, whi
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-prepared-interop")?
         defer std.r#test.TempDir.close_quiet(move t)
-        provide { Child.Fixed(bun_env(t.path())) } {
+        provide { Child.Fixed(home_env(t.path())) } {
             let root = prepared_repo(t.path(), [("@app/core", "1.0.1")], core_only(), PREPARED_STONE)?
             let r = recording("prepared-release")?
             let current = load_at(root)?.current
-            assert current.source_hash == answer(mut r, "the source hash", root, "source-hash", [])?
-            let release = std.json.encode(without_key(current_json(current), "planHash"))
-            assert current.plan_hash == answer(mut r, "the plan hash", root, "plan-hash", [release, "[$PREPARED_STONE]"])?
-            assert prepared_text(load_at(root)?) == answer(mut r, "the prepared release", root, "prepared-release", [])?
+            assert current.source_hash == next_entry(mut r, "the source hash")?
+            assert current.plan_hash == next_entry(mut r, "the plan hash")?
+            assert prepared_text(load_at(root)?) == next_entry(mut r, "the prepared release")?
             close_recording(r)?
         }
     }

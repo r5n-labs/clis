@@ -81,16 +81,6 @@ priv fn workspace_lists(seed: u64) -> Vec<Vec<str>> {
     out
 }
 
-/// What the TypeScript scanner finds in `root` for each of `lists`, a line for each. With `short` a file is
-/// written as the place of its directory in `planted_dirs`.
-priv fn asked_scans(mut r: Recording, title: str, dir: str, root: str, lists: [Vec<str>], short: bool) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault, std.sys.IoError } {
-    let asked: Vec<std.json.Value> = []
-    for list in lists { asked.push(jstrs(list)) }
-    let names: Vec<(str, str)> = if short { short_names() } else { [] }
-    let input = query_file(dir, "scans", from_members([("lists", jlist(move asked)), ("names", jstr_map(names))]))?
-    answer(mut r, title, root, "workspace-files", [input])?
-}
-
 priv fn short_names() -> Vec<(str, str)> {
     let dirs = planted_dirs()
     let out: Vec<(str, str)> = []
@@ -98,7 +88,8 @@ priv fn short_names() -> Vec<(str, str)> {
     out
 }
 
-/// What this build finds in `root` for each of `lists`, as `asked_scans` writes it.
+/// What this build finds in `root` for each of `lists`, a line for each. With `short` a file is
+/// written as the place of its directory in `planted_dirs`.
 priv fn found_lines(root: str, lists: [Vec<str>], short: bool) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let names: Vec<(str, str)> = if short { short_names() } else { [] }
     let out: Vec<str> = []
@@ -126,9 +117,9 @@ test "glob: a scan finds the packages that the TypeScript scanner finds with Bun
             let root = "${t.path()}/tree"
             plant_tree(root)?
             let samples = workspace_samples()
-            assert_lines(list_titles(samples), found_lines(root, samples, false)?, asked_scans(mut r, "samples", t.path(), root, samples, false)?)
+            assert_lines(list_titles(samples), found_lines(root, samples, false)?, next_entry(mut r, "samples")?)
             let lists = workspace_lists(362436069)
-            let theirs = asked_scans(mut r, "thrown lists", t.path(), root, lists, true)?
+            let theirs = next_entry(mut r, "thrown lists")?
             assert_lines(list_titles(lists), found_lines(root, lists, true)?, theirs)
             let finding: u64 = 0
             for line in theirs.split("\n") { if !line.is_empty() { finding += 1 } }
@@ -150,64 +141,5 @@ test "glob: a scan never opens a directory that no pattern reaches, and fails on
         for closed in ["packages/skip/deep", "packages/node_modules", "other"] { chmod("755", "$root/$closed")? }
         assert found? == ["packages/a/package.json", "packages/skip/package.json"]
         assert fault_of(move reached).message.starts_with("Could not list packages/skip/deep: ")
-    }
-}
-
-/// The pairs that may differ are those of docs/changes-from-ts.md.
-@timeout(ms: 600000)
-test "glob: while recording, as many more pairs and scans as SIS_GLOB_ROUNDS says give what Bun.Glob gives" {
-    provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("sis-glob-rounds")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let rounds = std.num.parse_u64(std.sys.Env.var("SIS_GLOB_ROUNDS") ?? "0")?
-        let r = Recording { path: "", reference: std.sys.Env.var("SIS_REFERENCE") ?? "", entries: [] }
-        if rounds == 0 || !is_live(r) { return }
-        provide { Child.Fixed(cli_env(t.path())) } {
-            let root = "${t.path()}/tree"
-            plant_tree(root)?
-            let wrong: u64 = 0
-            for kind in ["plain", "groups", "stars", "!(..) in repetitions"] {
-                let matching: u64 = 0
-                let different: u64 = 0
-                for round in 0..rounds {
-                    let seed = 7919 * (round + 1)
-                    let pairs = match kind {
-                        "plain" => glob_pairs(seed),
-                        "stars" => star_pairs(seed),
-                        _ => group_pairs(seed, kind != "groups"),
-                    }
-                    let theirs = asked_globs(mut r, "$kind $round", t.path(), [], [], pairs)?[0].clone()
-                    for i in 0..pairs.len() {
-                        if theirs.byte(i) == '1' { matching += 1 }
-                        if mark(glob_matches(glob_of(pairs[i].0), pairs[i].1)).byte(0) == theirs.byte(i) { continue }
-                        different += 1
-                        let known = match kind {
-                            "stars" => pairs[i].0.contains("{[!"),
-                            "!(..) in repetitions" => pairs[i].0.contains("!("),
-                            _ => false,
-                        }
-                        if known { continue }
-                        wrong += 1
-                        std.sys.Stdio.eprintln("${pairs[i].0} and '${pairs[i].1}'")
-                    }
-                }
-                std.sys.Stdio.eprintln("$kind: ${rounds * GLOB_PAIRS} pairs, $matching match, $different differ")
-            }
-            let finding: u64 = 0
-            let unlike: u64 = 0
-            for round in 0..rounds {
-                let lists = workspace_lists(104729 * (round + 1))
-                let theirs = asked_scans(mut r, "scans $round", t.path(), root, lists, true)?.split("\n")
-                let ours = found_lines(root, lists, true)?
-                for i in 0..lists.len() {
-                    if !theirs[i].is_empty() { finding += 1 }
-                    if theirs[i] == ours[i] { continue }
-                    unlike += 1
-                    std.sys.Stdio.eprintln("${join(lists[i], "  ")}\n  TypeScript ${theirs[i]}\n  Blood      ${ours[i]}")
-                }
-            }
-            std.sys.Stdio.eprintln("scans: ${rounds * SCANNED_LISTS} lists, $finding find something, $unlike differ")
-            assert wrong + unlike == 0
-        }
     }
 }

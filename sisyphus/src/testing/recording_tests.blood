@@ -7,21 +7,10 @@ priv const WORKFLOW_BYTES: u64 = 500
 /// that changes between runs.
 priv const DIGEST_START: u64 = 16
 
-/// Who takes a step of a recorded scenario: the built executable, or the reference command, which
-/// runs the TypeScript code and takes part only while recording.
-@derive(Copy)
-priv enum Side {
-    Blood,
-    TypeScript,
-}
-
 /// What the TypeScript code gave one test, as titled texts in the order the test asks for them.
-/// They are read from `fixtures/typescript/<name>.txt`. When `SIS_REFERENCE` names a reference
-/// command, `scripts/record.sh` is recording: the TypeScript side then runs beside the Blood side,
-/// both must agree, and `close_recording` writes what TypeScript gave.
+/// They are read from `fixtures/typescript/<name>.txt`, and nothing can record them again.
 priv struct Recording {
     path: str
-    reference: str
     entries: Vec<(str, str)>
     at: u64 = 0
 }
@@ -35,27 +24,8 @@ priv fn package_root() -> str needs { std.sys.Env } fails { clikit.Fault } {
 /// Opens the recording `name`.
 priv fn recording(name: str) -> Recording needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
     let path = "${package_root()?}/fixtures/typescript/$name.txt"
-    let reference: str = std.sys.Env.var("SIS_REFERENCE") ?? ""
-    let entries: Vec<(str, str)> = if reference.is_empty() { recorded_entries(file_text(path)) } else { [] }
-    Recording { path, reference, entries }
-}
-
-/// Whether the TypeScript side runs.
-priv fn is_live(r: Recording) -> bool {
-    !r.reference.is_empty()
-}
-
-/// The sides a scenario runs for, TypeScript first, because the Blood side is compared with it.
-priv fn sides(r: Recording) -> Vec<Side> {
-    if is_live(r) { [Side.TypeScript, Side.Blood] } else { [Side.Blood] }
-}
-
-/// The name of the directory a side works in.
-priv fn side_name(side: Side) -> str {
-    match side {
-        .Blood => "blood",
-        .TypeScript => "typescript",
-    }
+    let entries = recorded_entries(file_text(path))
+    Recording { path, entries }
 }
 
 /// The entries of a recording: a line `=== <title>`, then the text and one line end.
@@ -77,9 +47,9 @@ priv fn recorded_entries(file: str) -> Vec<(str, str)> {
     out
 }
 
-/// The text of the next entry, which must have `title`.
+/// What TypeScript gave next, exactly as it was written, which must have `title`.
 priv fn next_entry(mut r: Recording, title: str) -> str fails { clikit.Fault } {
-    let hint = "Record the test again with scripts/record.sh when its steps changed"
+    let hint = "A recording has one entry for each step of its test"
     if r.at >= r.entries.len() { fail clikit.fault("Recording", "${r.path} ends before `$title`", hint) }
     let e = r.entries[r.at].clone()
     if e.0 != title { fail clikit.fault("Recording", "${r.path} has `${e.0}` where the test asks for `$title`", hint) }
@@ -87,30 +57,16 @@ priv fn next_entry(mut r: Recording, title: str) -> str fails { clikit.Fault } {
     e.1
 }
 
-/// Records `text` under `title` for the TypeScript side, and asserts for the Blood side that it is
-/// what TypeScript gave there.
-priv fn settle(mut r: Recording, side: Side, title: str, text: str) needs { std.sys.Stdio } fails { clikit.Fault } {
-    if side is .TypeScript {
-        if "\n$text".contains("\n=== ") || title.contains("\n") { fail clikit.fault("Recording", "`$title` cannot be told from an entry line", "") }
-        r.entries.push((title.clone(), text.clone()))
-        return
-    }
+/// Asserts that `text` is what TypeScript gave under `title`.
+priv fn settle(mut r: Recording, title: str, text: str) needs { std.sys.Stdio } fails { clikit.Fault } {
     let expected = next_entry(mut r, title)?
     if text != expected { std.sys.Stdio.eprintln("${r.path}: $title\n--- TypeScript\n$expected\n--- Blood\n$text") }
     assert text == expected
 }
 
-/// Ends the test's use of `r`: every entry was asked for, and a new recording is written.
-priv fn close_recording(r: Recording) needs { std.sys.Fs } fails { clikit.Fault } {
-    if r.at != r.entries.len() || r.at == 0 { fail clikit.fault("Recording", "${r.path} has ${r.entries.len()} entries and the test asked for ${r.at}", "Record it with scripts/record.sh") }
-    if !is_live(r) { return }
-    let text = ""
-    for e in r.entries {
-        text.push("=== ${e.0}\n${e.1}\n")
-    }
-    put(r.path, text) catch {
-        std.sys.IoError { kind, .. } => fail clikit.fault("Recording", "Could not write ${r.path}: ${kind.message()}", ""),
-    }
+/// Ends the test's use of `r`: every entry was asked for.
+priv fn close_recording(r: Recording) fails { clikit.Fault } {
+    if r.at != r.entries.len() || r.at == 0 { fail clikit.fault("Recording", "${r.path} has ${r.entries.len()} entries and the test asked for ${r.at}", "") }
 }
 
 /// `sis <args>` as a title, with the arguments a shell would split or drop in quotes.
@@ -127,55 +83,16 @@ priv fn command_title(args: [str]) -> str {
     join(words, " ")
 }
 
-/// Runs `sis <args>` of `side` in `cwd` under the `Child` environment.
-priv fn run_side(r: Recording, side: Side, cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
-    match side {
-        .Blood => sis(cwd, args)?,
-        .TypeScript => reference_run(r, cwd, "sis", args)?,
-    }
-}
-
-/// `run_side`, and settles its exit code and stdout, normalised against `dir`.
-priv fn step_in(mut r: Recording, side: Side, cwd: str, args: [str], dir: str) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    let result = run_side(r, side, cwd, args)?
-    settle(mut r, side, command_title(args), "exit ${result.code}\n${normalised(result.stdout, dir)}")?
+/// `sis <args>` in `cwd`, whose exit code and stdout, normalised against `dir`, are what TypeScript gave.
+priv fn step_in(mut r: Recording, cwd: str, args: [str], dir: str) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let result = sis(cwd, args)?
+    settle(mut r, command_title(args), "exit ${result.code}\n${normalised(result.stdout, dir)}")?
     result
 }
 
-/// `step_in` with `cwd` as the directory that differs between the sides.
-priv fn step(mut r: Recording, side: Side, cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    step_in(mut r, side, cwd, args, cwd)?
-}
-
-/// Asserts that `sis <args>` in `root` exits and writes stdout as TypeScript does in the same
-/// place, and returns the Blood run. For commands that change nothing in `root`.
-priv fn assert_recorded(mut r: Recording, root: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    if is_live(r) { let _ = step(mut r, .TypeScript, root, args)? }
-    step(mut r, .Blood, root, args)?
-}
-
-/// Runs the reference command in `cwd`: `sis` with its arguments, or a query of
-/// `scripts/reference.ts` with its inputs.
-priv fn reference_run(r: Recording, cwd: str, query: str, inputs: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
-    let args: Vec<str> = [query.clone()]
-    for i in inputs {
-        args.push(i.clone())
-    }
-    command_run(r.reference, args, cwd)?
-}
-
-/// What a query of `scripts/reference.ts` prints in `cwd`; only for a live recording.
-priv fn reference_text(r: Recording, cwd: str, query: str, inputs: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
-    let run = reference_run(r, cwd, query, inputs)?
-    if run.code != 0 { fail clikit.fault("Recording", "The query $query failed: ${js_trim(run.stderr)}", "") }
-    run.stdout
-}
-
-/// What the TypeScript code answers to `query` in `cwd`, exactly as it printed it. `title` tells
-/// several uses of one query apart.
-priv fn answer(mut r: Recording, title: str, cwd: str, query: str, inputs: [str]) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, Child } fails { clikit.Fault } {
-    if is_live(r) { settle(mut r, .TypeScript, title, reference_text(r, cwd, query, inputs)?)? }
-    next_entry(mut r, title)?
+/// `step_in` with `cwd` as the directory that changes from run to run.
+priv fn step(mut r: Recording, cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    step_in(mut r, cwd, args, cwd)?
 }
 
 /// The SHA-256 of `text` in hexadecimal digits.
@@ -336,7 +253,7 @@ priv fn replaced_words(named: str, only_hashes: bool) -> str {
 }
 
 test "cli: a recording keeps each text exactly, and refuses another order or a missing step" {
-    let r = Recording { path: "x.txt", reference: "", entries: recorded_entries("=== sis check\nexit 0\n{}\n\n=== empty\n\n=== last\nno line end\n") }
+    let r = Recording { path: "x.txt", entries: recorded_entries("=== sis check\nexit 0\n{}\n\n=== empty\n\n=== last\nno line end\n") }
     assert r.entries == [("sis check", "exit 0\n{}\n"), ("empty", ""), ("last", "no line end")]
     assert fault_of(try next_entry(mut r, "last")).message == "x.txt has `sis check` where the test asks for `last`"
     assert next_entry(mut r, "sis check")? == "exit 0\n{}\n" && next_entry(mut r, "empty")? == ""

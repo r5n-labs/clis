@@ -37,8 +37,6 @@ priv fn import_text(verdicts: str) -> str {
 
 test "verification: verdicts and submissions are read, and refused, as TypeScript does it" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("argus-verdicts")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("verification-formats")?
         let one = verdict_text(HASH_A, "[]")
         let imports: Vec<str> = [
@@ -49,7 +47,7 @@ test "verification: verdicts and submissions are read, and refused, as TypeScrip
         ]
         let shown: Vec<str> = []
         for text in imports { shown.push(import_outcome(text)) }
-        assert_same("imports", answer(mut r, "imports", t.path(), "verification-imports", [query_texts(imports)])?, std.text.join(shown, "\n"))
+        assert_same("imports", answer(mut r, "imports")?, std.text.join(shown, "\n"))
 
         let head = "{\"version\":2,\"snapshotId\":\"$HASH_A\""
         let item = "{\"reviewId\":\"$HASH_A\",\"verdict\":\"\",\"rationale\":\"\",\"evidence\":[]}"
@@ -61,11 +59,11 @@ test "verification: verdicts and submissions are read, and refused, as TypeScrip
         ]
         let parsed: Vec<str> = []
         for text in submissions { parsed.push(submission_outcome(text)) }
-        assert_same("submissions", answer(mut r, "submissions", t.path(), "submissions", [query_texts(submissions)])?, std.text.join(parsed, "\n"))
+        assert_same("submissions", answer(mut r, "submissions")?, std.text.join(parsed, "\n"))
         for unclear in ["$head,\"verdicts\":[${item.replace("\"rationale\":\"\"", "\"rationale\":1")}]}", "$head,\"verdicts\":[${item.replace("\"rationale\":\"\",", "")}]}"] {
             assert submission_outcome(unclear) == "[\"Exit\",\"rationale must be a string\",\"\"]"
         }
-        assert_same("template", answer(mut r, "template", t.path(), "verdict-template", [HASH_C, query_texts([HASH_A, HASH_B])])?, pretty_json(verdict_template(HASH_C, [HASH_A, HASH_B])).trim_end())
+        assert_same("template", answer(mut r, "template")?, pretty_json(verdict_template(HASH_C, [HASH_A, HASH_B])).trim_end())
         close_recording(r)?
     }
 }
@@ -92,10 +90,10 @@ test "verification: a saved verdict counts until its evidence changes, and captu
         put(std.path.join(root, "secret"), "x")?
         change_mode(std.path.join(root, "secret"), 0)?
         let captured = pairs_json(capture_files(load_config(.Some(config.clone()))?)?)
-        assert_same("captured", answer(mut r, "captured", real, "captured-files", [config])?, compact_json(js_value(captured)))
+        assert_same("captured", answer(mut r, "captured")?, compact_json(js_value(captured)))
         put(std.path.join(root, "config.json"), "{\"version\":1,\"root\":\".\",\"questions\":{}}")?
         let inner = pairs_json(capture_files(load_config(.Some(std.path.join(root, "config.json")))?)?)
-        assert_same("captured beside the state", answer(mut r, "captured beside the state", real, "captured-files", [std.path.join(root, "config.json")])?, compact_json(js_value(inner)))
+        assert_same("captured beside the state", answer(mut r, "captured beside the state")?, compact_json(js_value(inner)))
 
         let saved = std.path.join(root, ".argus/verifications")
         let good: str = hash_project_text(project_root(root)?, "src/a.ts")? ?? ""
@@ -119,7 +117,7 @@ test "verification: a saved verdict counts until its evidence changes, and captu
         ids.push("../config")
         let shown: Vec<str> = []
         for id in ids { shown.push(said(try found_verdict(root, saved, id), real)) }
-        assert_same("saved", answer(mut r, "saved", real, "saved-verdicts", [root, saved, query_texts(ids)])?, std.text.join(shown, "\n"))
+        assert_same("saved", answer(mut r, "saved")?, std.text.join(shown, "\n"))
         close_recording(r)?
     }
 }

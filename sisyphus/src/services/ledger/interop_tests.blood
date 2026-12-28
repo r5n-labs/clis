@@ -3,8 +3,7 @@ namespace sisyphus
 /// The steps of a release in the order a ledger goes through them.
 priv const LEDGER_STEPS: [str; 5] = ["created", "configured", "local-ready", "external", "completed"]
 
-/// Takes `step` on the ledger of `root`, as `ledger <step>` of `scripts/reference.ts` does, and
-/// returns the text of the ledger file.
+/// Takes `step` on the ledger of `root` and returns the text of the ledger file.
 priv fn ledger_step(root: str, step: str, own: OwnProcess) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault } {
     if step == "created" { return file_text(ledger_active_path(new_ledger(ledger_input(true, true, true), root, own)?)) }
     let l = active_ledger(root, own, true)?
@@ -62,14 +61,11 @@ test "ledger: Blood writes what TypeScript writes at every step of a release, an
         provide { Child.Fixed(dated_env(t.path())), FixedWall(TEST_WALL_NS) } {
             let r = recording("ledger")?
             let root = ledger_repo("${t.path()}/blood")?
-            let theirs = if is_live(r) { ledger_repo("${t.path()}/typescript")? } else { "" }
-            for dir in [root.clone(), theirs.clone()] {
-                if !dir.is_empty() { put("$dir/public.tgz", "artifact")? }
-            }
+            put("$root/public.tgz", "artifact")?
             let own = own_process()?
             let recorded: Vec<str> = []
             for step in LEDGER_STEPS {
-                let expected = answer(mut r, step, theirs, "ledger", [step.clone()])?
+                let expected = next_entry(mut r, step)?
                 let ours = ledger_step(root, step, own)?
                 if numbered_hashes(ours) != numbered_hashes(expected) { std.sys.Stdio.eprintln("$step\n--- TypeScript\n$expected\n--- Blood\n$ours") }
                 assert numbered_hashes(ours) == numbered_hashes(expected)
@@ -120,18 +116,18 @@ test "ledger: registries and push destinations are normalised and refused as the
         defer std.r#test.TempDir.close_quiet(move t)
         let registries: [str; 8] = ["https://Registry.NPMJS.org:443/", "https://registry.example", "https://r.example/a b/%7e?", "http://bücher.example/x", "https://r.example/#", "https://user@r.example/", "registry.example", "http://r.example:8080/npm/../x/"]
         let destinations: [str; 8] = ["https://github.com/o/r.git", "ssh://git@github.com/o/r.git", "git+ssh://git@host.example/o/r", "https://user@github.com/o/r", "https://github.com/o/r?x=1", "https://github.com/o/r#f", "ssh://git:pw@host.example/r", "not a url"]
-        provide { Child.Fixed(bun_env(t.path())) } {
+        provide { Child.Fixed(home_env(t.path())) } {
             let r = recording("ledger-urls")?
             let ours: Vec<str> = []
             for url in registries {
                 ours.push("$url -> ${registry_outcome(url)}")
             }
-            assert join(ours, "\n") == answer(mut r, "npm registries", t.path(), "registries", [std.json.encode(jstrs(registries))])?
+            assert join(ours, "\n") == next_entry(mut r, "npm registries")?
             ours = []
             for url in destinations {
                 ours.push("$url -> ${destination_outcome(url)}")
             }
-            assert join(ours, "\n") == answer(mut r, "push destinations", t.path(), "push-destinations", [std.json.encode(jstrs(destinations))])?
+            assert join(ours, "\n") == next_entry(mut r, "push destinations")?
             close_recording(r)?
         }
     }
@@ -142,20 +138,17 @@ test "ledger: Blood holds the ledger write lock as TypeScript does, and refuses 
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-ledger-interop")?
         defer std.r#test.TempDir.close_quiet(move t)
-        provide { Child.Fixed(bun_env(t.path())) } {
+        provide { Child.Fixed(home_env(t.path())) } {
             let r = recording("lock-ledger")?
             let root = ledger_repo("${t.path()}/blood")?
-            let theirs = ledger_repo("${t.path()}/typescript")?
             let own = own_process()?
             let lock_path = "${ledger_paths(root)?.release_dir}/.write.lock"
-            for repo in [root.clone(), theirs.clone()] {
-                std.sys.Fs.make_dir_all(ledger_paths(repo)?.release_dir)?
-            }
+            std.sys.Fs.make_dir_all(ledger_paths(root)?.release_dir)?
             let lock = acquire_file_lock(lock_path, test_subject(), own) catch {
                 LockHeld { message } => fail clikit.fault("Error", message, ""),
                 _ => ?,
             }
-            assert_same_lock(mut r, "hold-ledger-lock", theirs, "${ledger_paths(theirs)?.release_dir}/.write.lock", lock_path)?
+            settle_lock(mut r, lock_path)?
             close_recording(r)?
             release_file_lock(lock)?
             let holder = plant_live_lock(lock_path, r.entries[0].1, own.hostname)?

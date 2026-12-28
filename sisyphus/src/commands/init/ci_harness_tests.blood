@@ -8,6 +8,40 @@ priv struct GeneratedFile {
     doc: std.json.Value
 }
 
+/// The YAML document `text` as JSON: a plain word that JSON reads as a number, `true`, `false` or
+/// `null` is that value, and every other scalar is a text.
+priv fn workflow_doc(text: str) -> std.json.Value fails { clikit.Fault } {
+    let doc = yaml.Doc.parse(text) catch {
+        yaml.Error { line, msg, .. } => fail clikit.fault("Error", "Not YAML, line $line: $msg", ""),
+    }
+    let .Some(root) = doc.root_id() else { fail clikit.fault("Error", "An empty workflow", "") }
+    yaml_value(doc, root)
+}
+
+priv fn yaml_value(doc: yaml.Doc, id: yaml.NodeId) -> std.json.Value {
+    let children: Vec<std.json.Value> = []
+    let next = doc.first_child(id)
+    while next is .Some(child) {
+        children.push(yaml_value(doc, child))
+        next = doc.next_child(id, child)
+    }
+    match doc.kind(id) {
+        .Map => {
+            let pairs: Vec<(str, std.json.Value)> = []
+            for i in 0..children.len() / 2 { pairs.push((children[2 * i].as_str() ?? "", children[2 * i + 1].clone())) }
+            from_members(pairs)
+        },
+        .Seq => jlist(move children),
+        .Alias => if doc.resolve(id) is .Some(target) { yaml_value(doc, target) } else { .Null },
+        .Scalar | .Doc => {
+            let word: str = doc.as_str(id) ?? ""
+            let plain = doc.scalar_style(id) is .Plain
+            if plain && word.is_empty() { return .Null }
+            if plain { parse_json(word) ?? clikit.str_json(word) } else { clikit.str_json(word) }
+        },
+    }
+}
+
 /// The workflow files `sis init --ci all` writes into a new repository in `dir` whose origin is
 /// `origin`, by their paths in it.
 priv fn generated_files(dir: str, origin: str, files: [str]) -> Vec<GeneratedFile> needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
@@ -20,7 +54,7 @@ priv fn generated_files(dir: str, origin: str, files: [str]) -> Vec<GeneratedFil
         for file in files {
             let text = file_text("$root/$file")
             assert !text.is_empty() && !text.contains(VERSION_PLACEHOLDER)
-            let doc = clikit.doc_of(bun_eval(root, "process.stdout.write(JSON.stringify(Bun.YAML.parse(await Bun.file(${quote(file)}).text())))")?)
+            let doc = workflow_doc(text)?
             out.push(GeneratedFile { text, doc })
         }
         out

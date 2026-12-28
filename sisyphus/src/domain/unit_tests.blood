@@ -70,7 +70,7 @@ test "units: the scan adds one package per unit, named after its launcher, and k
             assert filtered.names == ["@fixture/uses-atlas", UNIT_LAUNCHER]
             let plain = scan_workspace(root, "", false, [])?
             assert plain.names == ["@fixture/foo", "@fixture/uses-atlas"]
-            let _ = assert_recorded(mut r, root, ["check", "--json"])?
+            let _ = step(mut r, root, ["check", "--json"])?
             close_recording(r)?
         }
     }
@@ -87,7 +87,6 @@ test "units: the scan refuses unreadable members and members owned twice as Type
             unit_repo(missing, unit_config(atlas_unit("")))?
             std.sys.Fs.remove("$missing/$UNIT_LINUX_FILE")?
             let refused = sis(missing, ["check", "--json"])?
-            if is_live(r) { let _ = step(mut r, .TypeScript, missing, ["check", "--json"])? }
             let reference = next_entry(mut r, "sis check --json")?
             let error: std.json.Value = field(stdout_doc(refused), "error") ?? std.json.Value.Null
             let expected: std.json.Value = field(recorded_doc(reference), "error") ?? std.json.Value.Null
@@ -96,23 +95,23 @@ test "units: the scan refuses unreadable members and members owned twice as Type
             let unversioned = "${t.path()}/unversioned"
             unit_repo(unversioned, unit_config(atlas_unit("")))?
             put("$unversioned/$UNIT_DARWIN_FILE", "{ \"name\": ${quote(UNIT_DARWIN)} }\n")?
-            let _ = assert_recorded(mut r, unversioned, ["check", "--json"])?
+            let _ = step(mut r, unversioned, ["check", "--json"])?
             let named = "${t.path()}/named"
             unit_repo(named, unit_config(atlas_unit("")))?
             put("$named/$UNIT_DARWIN_FILE", "{ \"name\": \"@fixture/foo\", \"version\": ${quote(UNIT_VERSION)} }\n")?
-            let _ = assert_recorded(mut r, named, ["check", "--json"])?
+            let _ = step(mut r, named, ["check", "--json"])?
             let launcher = "${t.path()}/launcher"
             unit_repo(launcher, unit_config(atlas_unit("")))?
             put("$launcher/$UNIT_LAUNCHER_FILE", "{ \"name\": \"@fixture/uses-atlas\", \"version\": ${quote(UNIT_VERSION)} }\n")?
-            let _ = assert_recorded(mut r, launcher, ["check", "--json"])?
+            let _ = step(mut r, launcher, ["check", "--json"])?
             let twice = "${t.path()}/twice"
             let second = "\"atlas-copy\": { \"root\": \"atlas\", \"members\": [${quote(UNIT_LINUX_FILE)}], \"versionFiles\": [], \"prebuilt\": { \"command\": [\"true\"], \"tarballs\": \"atlas/out\" } }"
             unit_repo(twice, unit_config("${atlas_unit("")}, $second"))?
-            let _ = assert_recorded(mut r, twice, ["check", "--json"])?
+            let _ = step(mut r, twice, ["check", "--json"])?
             let file_owned = "${t.path()}/file-owned"
             let packages_unit = "\"pkgs\": { \"root\": \"packages\", \"members\": [\"packages/foo/package.json\"], \"versionFiles\": [], \"prebuilt\": { \"command\": [\"true\"], \"tarballs\": \"packages/out\" } }"
             unit_repo(file_owned, unit_config(packages_unit))?
-            let _ = assert_recorded(mut r, file_owned, ["check", "--json"])?
+            let _ = step(mut r, file_owned, ["check", "--json"])?
             close_recording(r)?
         }
     }
@@ -150,8 +149,8 @@ test "units: commits under the root, changelogs, stones and dependents go throug
             put_cli_stone(root, "0002-foo", "Fix foo", [], ["@fixture/foo"], [])?
             let _ = tgit(root, ["add", "-A"])?
             let _ = tgit(root, ["commit", "-q", "-m", "chore: add stones"])?
-            let _ = assert_recorded(mut r, root, ["roll", "--dry-run", "--json"])?
-            let _ = assert_recorded(mut r, root, ["roll", "--dry-run", "--json", "--no-changelog"])?
+            let _ = step(mut r, root, ["roll", "--dry-run", "--json"])?
+            let _ = step(mut r, root, ["roll", "--dry-run", "--json", "--no-changelog"])?
             close_recording(r)?
         }
     }
@@ -180,14 +179,12 @@ test "units: roll releases a unit locally with a tag per member, and blocks one 
             put_cli_stone(base, "0001-atlas", "Ship atlas", [UNIT_LAUNCHER], [], [])?
             let _ = tgit(base, ["add", "-A"])?
             let _ = tgit(base, ["commit", "-q", "-m", "chore: add stone"])?
-            let _ = assert_recorded(mut r, base, ["roll", "--dry-run", "--json", "--tags"])?
-            for side in sides(r) {
-                let root = "${t.path()}/${side_name(side)}"
-                let _ = tgit(t.path(), ["clone", "-q", base.clone(), root.clone()])?
-                init_repo(root)?
-                assert step(mut r, side, root, ["roll", "--yes", "--json", "--tags"])?.code == 0
-                settle(mut r, side, "the repository", normalised(unit_state(root)?, root))?
-            }
+            let _ = step(mut r, base, ["roll", "--dry-run", "--json", "--tags"])?
+            let root = "${t.path()}/blood"
+            let _ = tgit(t.path(), ["clone", "-q", base.clone(), root.clone()])?
+            init_repo(root)?
+            assert step(mut r, root, ["roll", "--yes", "--json", "--tags"])?.code == 0
+            settle(mut r, "the repository", normalised(unit_state(root)?, root))?
             let ours = "${t.path()}/blood"
             for member in [UNIT_DARWIN, UNIT_LINUX, UNIT_LAUNCHER] {
                 assert tgit(ours, ["rev-parse", "refs/tags/$member@0.10.0"])? == tgit(ours, ["rev-parse", "HEAD"])?
@@ -198,10 +195,10 @@ test "units: roll releases a unit locally with a tag per member, and blocks one 
             init_repo(drifted)?
             put("$drifted/$UNIT_LINUX_FILE", "{\n  \"name\": ${quote(UNIT_LINUX)},\n  \"version\": \"0.8.0\"\n}\n")?
             let _ = tgit(drifted, ["commit", "-q", "-am", "chore: drift"])?
-            let _ = assert_recorded(mut r, drifted, ["roll", "--dry-run", "--json"])?
+            let _ = step(mut r, drifted, ["roll", "--dry-run", "--json"])?
             let blocked = sis(drifted, ["roll", "--dry-run", "--json"])?
             assert blocked.code == 1 && str_field(stdout_doc(blocked), "status") == "blocked"
-            let _ = assert_recorded(mut r, drifted, ["roll", "--yes", "--json"])?
+            let _ = step(mut r, drifted, ["roll", "--yes", "--json"])?
             close_recording(r)?
         }
     }
@@ -219,12 +216,9 @@ test "units: version selects the launcher, refuses a platform member and maps co
             let _ = assert_recorded_json(mut r, root, ["version", "--minor", UNIT_LAUNCHER, "--message", "feat: ship atlas", "--dry-run"])?
             let _ = assert_recorded_json(mut r, root, ["version", "--patch", UNIT_LINUX, "--message", "fix: linux", "--dry-run"])?
             let _ = assert_recorded_json(mut r, root, ["version", "--bump", "patch", "--all", "--message", "fix: all", "--dry-run"])?
-            if is_live(r) { let _ = tgit(t.path(), ["clone", "-q", root.clone(), "${t.path()}/typescript"])? }
-            for side in sides(r) {
-                let own_root = "${t.path()}/${side_name(side)}"
-                assert step(mut r, side, own_root, ["version", "--minor", UNIT_LAUNCHER, "--message", "feat: ship atlas", "--json"])?.code == 0
-                settle(mut r, side, "the stones", join(saved_stones(own_root)?, "\n"))?
-            }
+            let own_root = "${t.path()}/blood"
+            assert step(mut r, own_root, ["version", "--minor", UNIT_LAUNCHER, "--message", "feat: ship atlas", "--json"])?.code == 0
+            settle(mut r, "the stones", join(saved_stones(own_root)?, "\n"))?
             let commits = "${t.path()}/commits"
             let base = tgit(root, ["rev-parse", "HEAD"])?
             let _ = tgit(t.path(), ["clone", "-q", root.clone(), commits.clone()])?
@@ -271,7 +265,7 @@ test "units: roll --pr stages every unit file, and the prepared unit is checked 
             let prepared = load_prepared_release(root, load_config(root)?)?
             assert prepared.packages.len() == 1 && prepared.packages[0].pkg.name == UNIT_LAUNCHER && prepared.packages[0].pkg.version == UNIT_VERSION
             assert prepared.packages[0].new_version == .Some("0.10.0") && prepared.packages[0].pkg.unit is .Some(_)
-            let _ = assert_recorded(mut r, root, ["roll", "--publish-only", "--dry-run", "--json", "--tags"])?
+            let _ = step(mut r, root, ["roll", "--publish-only", "--dry-run", "--json", "--tags"])?
             close_recording(r)?
             put("$root/atlas/package.blood", "Package {\n    version: \"0.9.0\"\n}\n")?
             let _ = tgit(root, ["commit", "-q", "-am", "chore: drift"])?

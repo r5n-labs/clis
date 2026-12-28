@@ -108,7 +108,7 @@ test "snapshot: a snapshot or an index that was changed is refused as in TypeScr
         shown.push("whole\n${read_answer(ReviewSnapshots { root: "/work/other", directory: whole.directory.clone() }, .Some(id.clone()), dir)}")
         put(std.path.join(dir, "cases"), compact_json(moved_list(asked)))?
         let r = recording("report-damage")?
-        assert_same("damage", answer(mut r, "damage", dir, "report-read-hashes", ["cases"])?, hashed_documents(std.text.join(shown, "\n")))
+        assert_same("damage", answer(mut r, "damage")?, hashed_documents(std.text.join(shown, "\n")))
         close_recording(r)?
     }
 }

@@ -107,35 +107,3 @@ test "alert: the secrets of Discord reach curl's standard input alone, whatever 
         }
     }
 }
-
-test "alert: Discord receives the same request from the real curl" {
-    provide { std.sys.Host, clikit.Sys.Live } {
-        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let r = recording("alert-courses")?
-        if !is_live(r) { return }
-        let answers = r#"[{"status":200,"headers":{},"body":"{\"id\":\"1\"}"},{"status":302,"headers":{"location":"/elsewhere"},"body":""}]"#
-        for alerts in [WEBHOOK_ALERTS, BOT_ALERTS] {
-            let root = std.path.join(t.path(), if alerts == BOT_ALERTS { "one" } else { "other" })
-            build_alerts(root, alerts)?
-            spawn_background(root, [r.reference.clone(), "discord-serve", answers.clone()])?
-            let url_file = std.path.join(root, "server.url")
-            assert appears(url_file)
-            let text = "one \"two\" \\ three\n· × … ż 😀 \t$$HOME"
-            provide { Child.Fixed(["PATH=${std.sys.Env.var("PATH") ?? ""}", "HOME=$root", "$DISCORD_API_ENV=${text_at(url_file)}"]) } {
-                let sink = configured_sinks(load_config(std.path.join(root, ".hydra"))?.alerts, .None)?
-                assert send_alert(mut sink[0], text) is .Delivered { message_id: .Some("1"), .. }
-                assert send_alert(mut sink[0], text) is .Failed { detail: "Discord returned 302", .. }
-            }
-            let received = served_requests(root)?
-            assert received.len() == 2 && received[0] == received[1]
-            let vars = alert_vars(root)?
-            answer_with(root, "curl", 1, 0, "HTTP/1.1 200 OK\r\n\r\n", "")?
-            provide { Child.Fixed(vars) } {
-                let sink = configured_sinks(load_config(std.path.join(root, ".hydra"))?.alerts, .None)?
-                let _ = send_alert(mut sink[0], text)
-            }
-            assert_same("request", received[0].replace(VERSION, "<version>"), hidden(request_text(text_at(std.path.join(root, "curl.1.input")))))
-        }
-    }
-}

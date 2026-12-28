@@ -121,7 +121,6 @@ priv const CODEX_SIGNS: [str; 34] = [
     "", "", "", "", "\"", "'", "\"\"\"", "[", "]", "{", "}", ".", ",", "=", "#", "\n", "\r", "\r\n", "\t", " ", "\\", "\\u0074", "\\n", "\0", "\u{7f}", "\u{a0}", "\u{2028}", "ż", "@", "%", "-", "_", "1", "\u{feff}",
 ]
 priv const RECORDED_CODEX: u64 = 100
-priv const LIVE_CODEX: u64 = 4_000
 priv const CODEX_REPOSITORY: str = "git init -q; mkdir src ../other; ln -s work ../link"
 
 /// What ari and TypeScript are asked: the directory of the session below the home, what stands in the place of the
@@ -214,7 +213,6 @@ test "codex: ari takes a project as trusted where TypeScript does" {
         let t = std.r#test.TempDir.with_prefix("ariadne-codex-trust")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        let rounds = live_rounds(LIVE_CODEX)
         provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
             require_own_home(dir)?
             build_fixture("$dir/work", CODEX_REPOSITORY)?
@@ -234,10 +232,6 @@ test "codex: ari takes a project as trusted where TypeScript does" {
             let deeper: Vec<TrustCase> = [nested_case(MOST_NESTED + 1), nested_case(3_000)]
             assert answer(mut r, "deeper", dir, "codex-trust", [given_json(dir, trust_cases_json(deeper))?])? == "aside\naside"
             assert trust_lines(dir, deeper)? == ["unsure", "unsure"]
-            if is_live(r) {
-                let cases = thrown_codex(98, rounds)
-                assert_same_trust("more thrown", dir, cases, reference_text(r, dir, "codex-trust", [given_json(dir, trust_cases_json(cases))?])?)?
-            }
         }
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }

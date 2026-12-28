@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_OUTCOMES: u64 = 250
-priv const LIVE_OUTCOMES: u64 = 40_000
 priv const OUTCOME_GATES: [GateKind; 8] = [.Approval, .Approval, .Review, .Review, .Review, .Scope, .Checks, .Artifact]
 priv const OUTCOME_DETAILS: [str; 9] = ["question: Which API?", "question: ", "question: \u{A0}", "question:x", " question: x", "Question: x", "question: \u{FEFF}two\nlines ", "the reviewer left", ""]
 priv const SUMMARY_PIECES: [str; 24] = [
@@ -128,7 +127,7 @@ priv fn worded_outcomes() -> Vec<OutcomeCase> {
     out
 }
 
-priv fn compare_outcomes(mut r: Recording, dir: str, title: str, cases: [OutcomeCase]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+priv fn compare_outcomes(mut r: Recording, dir: str, title: str, cases: [OutcomeCase]) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let asked: Vec<std.json.Value> = []
     let own: Vec<str> = []
     for one in cases {
@@ -146,7 +145,6 @@ test "outcome: gates, stages and waiting tasks are classified as in TypeScript" 
         compare_outcomes(mut r, t.path(), "mixed", mixed_outcomes())?
         compare_outcomes(mut r, t.path(), "worded", worded_outcomes())?
         compare_outcomes(mut r, t.path(), "thrown", thrown_outcomes(101, RECORDED_OUTCOMES))?
-        compare_outcomes(mut r, t.path(), LIVE_TITLE, thrown_outcomes(102, if is_live(r) { live_rounds(LIVE_OUTCOMES) } else { 0 }))?
         close_recording(r)?
     }
 }

@@ -180,10 +180,6 @@ test "propose: every combination of the options of both commands is refused or t
         let asked = sampled(1, approves)
         asked.append_move(sampled(2, proposes))
         assert_same_tasks(mut r, "sampled", dir, usage_steps(asked), .Kept)?
-        if is_live(r) {
-            assert_same_tasks(mut r, "approves", dir, usage_steps(approves), .Live)?
-            assert_same_tasks(mut r, "proposes", dir, usage_steps(proposes), .Live)?
-        }
         close_recording(r)?
     }
 }

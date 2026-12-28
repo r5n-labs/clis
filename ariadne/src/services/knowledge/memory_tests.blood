@@ -212,10 +212,10 @@ test "memory: notes, lists, archives and superseded entries are those of TypeScr
         let t = std.r#test.TempDir.with_prefix("ariadne-memory")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        assert_same_memory(mut r, "notes", dir, notes_story(), true)?
-        assert_same_memory(mut r, "successors", dir, successor_story(), true)?
-        assert_same_memory(mut r, "superseded", dir, supersede_story(), true)?
-        assert_same_memory(mut r, "parts", dir, parts_story(), true)?
+        assert_same_memory(mut r, "notes", dir, notes_story())?
+        assert_same_memory(mut r, "successors", dir, successor_story())?
+        assert_same_memory(mut r, "superseded", dir, supersede_story())?
+        assert_same_memory(mut r, "parts", dir, parts_story())?
         close_recording(r)?
     }
 }

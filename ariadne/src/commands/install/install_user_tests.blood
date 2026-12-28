@@ -113,36 +113,6 @@ priv const USER_HALF_WAY_STORY: str = r##"
 ["person",["Yes"],"--scope","user","--agent","gemini"]
 "##
 
-/// The words that made-up command lines for a user have behind `--scope user`.
-priv const THROWN_USER_WORDS: str = r##"
-["--yes"]
-["--yes"]
-["--hooks"]
-["--agent","claude"]
-["--agent","claude,codex"]
-["--agent","cursor, claude"]
-["--agent","gemini,copilot"]
-["--agent","cursor"]
-["--agent","codex,nobody"]
-["--dry-run"]
-["--dry-run"]
-["--check"]
-["--check"]
-["--no-signing"]
-["--git-hooks"]
-["--pack","tdd"]
-"##
-
-/// Texts that settings of an agent can have, whole or not what ari expects. None is broken JSON, because each version
-/// words that in its own way.
-priv const THROWN_USER_SETTINGS: [str; 9] = [
-    "", "{}", "[]", "{\n  \"a\": 1\n}\n", "{\"hooks\":{}}", "{\"hooks\":[]}", "{ // mine\n\t\"b\": [1, 2],\n}\n", "{\"hooks\":7}", "{\"hooks\":{\"SessionStart\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"echo\"}]}]}}\r\n",
-]
-priv const THROWN_USER_SKILLS: [str; 3] = ["", "# mine\n", "old <!-- ari:user-skill -->\n"]
-priv const LIVE_USER_INSTALLATIONS: u64 = 8
-priv const USER_INSTALLATIONS_SEED: u64 = 6_301
-priv const USER_INSTALLATION_STEPS: u64 = 12
-
 /// Two trees for a story, that of TypeScript first, whose paths have `USER_TREE_LENGTH` bytes.
 priv fn user_trees(dir: str, title: str, programs: [(str, str)]) -> (str, str) needs { std.sys.Fs, std.sys.Env, FileMode } fails { clikit.Fault, std.sys.IoError } {
     let start = "$dir/$title-"
@@ -154,27 +124,6 @@ priv fn user_trees(dir: str, title: str, programs: [(str, str)]) -> (str, str) n
         add_story_programs(root, programs)?
     }
     (theirs, mine)
-}
-
-/// Command lines, answers and changes by chance, in the home of a user.
-priv fn thrown_user_installation(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
-    let options = written_steps(THROWN_USER_WORDS)?
-    let out: Vec<std.json.Value> = []
-    for _ in 0..count {
-        if g.below(3) == 0 {
-            let place = USER_FILE_PLACES[g.below(USER_FILE_PLACES.len)]
-            let texts: Vec<str> = if place.ends_with("SKILL.md") { THROWN_USER_SKILLS.to_vec() } else { THROWN_USER_SETTINGS.to_vec() }
-            out.push(if g.below(4) == 0 { plain_step("remove", place) } else { text_step("put", place, texts[g.below(texts.len())]) })
-        }
-        let is_person = g.below(4) != 0
-        let step: Vec<std.json.Value> = [clikit.str_json("${if g.below(12) == 0 { "run-" } else { "" }}${if is_person { "person" } else { "ari" }}")]
-        if is_person { step.push(js_list([if g.below(5) == 0 { std.json.Value.Null } else { clikit.str_json(["Yes", "Yes", "Yes", "No"][g.below(4)]) }])) }
-        step.append_move([clikit.str_json("--scope"), clikit.str_json("user")])
-        if g.below(4) == 0 { step.push(clikit.str_json(JSON_FLAG)) }
-        for _ in 0..g.below(4) { for word in items_of(options[g.below(options.len())]) { step.push(copied(word)) } }
-        out.push(js_list(step))
-    }
-    out
 }
 
 @timeout(ms: 900000)
@@ -190,13 +139,6 @@ test "installing: a home gets what TypeScript would give it, and only after a pe
         assert_same_install_in(mut r, "nobody", user_trees(dir, "nobody", [])?, written_steps(USER_NOBODY_STORY)?)?
         assert_same_install_in(mut r, "handmade", user_trees(dir, "handmade", agents)?, written_steps(USER_HANDMADE_STORY)?)?
         assert_same_install_in(mut r, "half way", user_trees(dir, "half", agents)?, written_steps(USER_HALF_WAY_STORY)?)?
-        if is_live(r) {
-            let g = std.rand.seeded(USER_INSTALLATIONS_SEED)
-            for round in 0..live_rounds(LIVE_USER_INSTALLATIONS) {
-                let steps = thrown_user_installation(mut g, USER_INSTALLATION_STEPS)?
-                assert_same_made_up_install_in(r, "thrown-$round", user_trees(dir, "thrown-$round", thrown_agent_programs(mut g))?, steps)?
-            }
-        }
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } } } }
 }

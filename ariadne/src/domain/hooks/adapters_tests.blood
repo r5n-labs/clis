@@ -123,15 +123,10 @@ test "hook: a payload of an agent is read as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         provide { clikit.Sys = clikit.Sys.Fixed(dir.clone(), 0, Map.new()) } {
-            for live in [false, true] {
-                if live && !is_live(r) { continue }
-                let asked = if live { payload_texts(live_rounds(2000)) } else { payload_texts(60) }
-                let given: Vec<str> = []
-                for text in asked { given.push(payload_line(text, "$dir/fallback").replace(dir, "<dir>").replace(dir_name(dir), "<above>")) }
-                let input = [given_json(dir, texts_json(asked))?]
-                let expected = if live { reference_text(r, dir, "hook-payloads", input)? } else { answer(mut r, "payloads", dir, "hook-payloads", input)? }
-                assert_same_lines("payloads", asked, expected, given)
-            }
+            let asked = payload_texts(60)
+            let given: Vec<str> = []
+            for text in asked { given.push(payload_line(text, "$dir/fallback").replace(dir, "<dir>").replace(dir_name(dir), "<above>")) }
+            assert_same_lines("payloads", asked, answer(mut r, "payloads", dir, "hook-payloads", [given_json(dir, texts_json(asked))?])?, given)
         }
         close_recording(r)?
     }

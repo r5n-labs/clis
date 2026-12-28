@@ -114,15 +114,15 @@ test "update: an old cache lets one child ask, with the environment that TypeScr
 priv const REFRESH_ROUNDS: u64 = 40
 
 /// Lets `racers` find the same old cache at once, again and again, and looks for one that asks.
-priv fn race_refreshes(dir: str, racers: [LockVersion]) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+priv fn race_refreshes(dir: str, racers: u64) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
     for i in 0..REFRESH_ROUNDS { std.sys.Fs.make_dir_all(std.path.join(dir, "homes/$i"))? }
     let start = std.sys.Clock.wall().ns / NS_PER_MS.to_i64() + RACE_HEAD_START_MS
     let vars: Vec<(str, Option<str>)> = refresh_vars(dir, []).map({ v => (v.0.clone(), .Some(v.1.clone())) })
     vars.push(("PATH", std.sys.Env.var("PATH")))
     for name in ["CI", "NO_UPDATE_NOTIFIER", "ARI_UPDATE_CHECK", "ARI_RUN", "GIT_CONFIG_GLOBAL", "XDG_CONFIG_HOME"] { vars.push((name.clone(), .None)) }
-    for i in 0..racers.len { start_background(dir, "racer-$i", [lock_program(racers[i])?, "refresh-race", dir.clone(), "racer-$i", "$REFRESH_ROUNDS", "$start"], vars)? }
+    for i in 0..racers { start_background(dir, "racer-$i", [lock_program()?, "refresh-race", dir.clone(), "racer-$i", "$REFRESH_ROUNDS", "$start"], vars)? }
     let askers: Map<str, str> = Map.new()
-    for i in 0..racers.len {
+    for i in 0..racers {
         let code = background_exit(dir, "racer-$i")?
         if code != 0 { fail plain_fault(read_file(std.path.join(dir, "racer-$i.err"))?) }
         for n in read_file(std.path.join(dir, "won-racer-$i"))?.split_whitespace() {
@@ -138,9 +138,7 @@ test "update: of several processes that find an old cache at once, one asks" {
         let t = std.r#test.TempDir.with_prefix("ariadne-refreshes")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        race_refreshes(std.path.join(dir, "blood"), [.Blood, .Blood, .Blood])?
-        if (std.sys.Env.var("ARIADNE_REFERENCE") ?? "").is_empty() { return }
-        race_refreshes(std.path.join(dir, "both"), [.Blood, .TypeScript, .Blood])?
+        race_refreshes(std.path.join(dir, "blood"), 3)?
     }
 }
 

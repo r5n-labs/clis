@@ -104,8 +104,6 @@ priv fn indented_ifs(depth: u64) -> str {
 
 test "syntax: every node of a tree is what web-tree-sitter gives, in UTF-16 code units" {
     provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-syntax")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("syntax-trees")?
         let samples = recorded_samples()
         let shown: Vec<str> = []
@@ -113,15 +111,13 @@ test "syntax: every node of a tree is what web-tree-sitter gives, in UTF-16 code
             let tree = sample_tree(s)?
             shown.push("# ${s.path}\n${std.text.join(tree_lines(tree, field_names(tree)), "\n")}")
         }
-        assert_same("trees", answer(mut r, "trees", t.path(), "syntax-trees", [samples_json(samples)])?, std.text.join(shown, "\n"))
+        assert_same("trees", answer(mut r, "trees")?, std.text.join(shown, "\n"))
         close_recording(r)?
     }
 }
 
 test "syntax: empty, blank, odd and deep sources give the trees of web-tree-sitter" {
     provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-syntax")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("syntax-edges")?
         let samples = edge_samples()
         let shown: Vec<str> = []
@@ -129,7 +125,7 @@ test "syntax: empty, blank, odd and deep sources give the trees of web-tree-sitt
             let tree = sample_tree(s)?
             shown.push("${s.path} ${lines_digest(tree_lines(tree, field_names(tree)))}")
         }
-        assert_same("edges", answer(mut r, "edges", t.path(), "syntax-digests", [samples_json(samples)])?, std.text.join(shown, "\n"))
+        assert_same("edges", answer(mut r, "edges")?, std.text.join(shown, "\n"))
         close_recording(r)?
     }
 }
@@ -182,30 +178,3 @@ test "syntax: a field is found by its name, and a grammar without that field fin
     }
 }
 
-/// The language that a list of files calls `label`.
-priv fn language_named(label: str) -> SyntaxLanguage {
-    match label {
-        "TypeScript" => .TypeScript,
-        "TSX" => .Tsx,
-        "GDScript" => .GDScript,
-        _ => .GodotResource,
-    }
-}
-
-test "syntax: while recording, the files of ARGUS_SYNTAX_CORPUS give the trees of web-tree-sitter" {
-    provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-syntax")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let list: str = std.sys.Env.var("ARGUS_SYNTAX_CORPUS") ?? ""
-        let r = Recording { path: "", reference: std.sys.Env.var("ARGUS_REFERENCE") ?? "", entries: [] }
-        if list.is_empty() || !is_live(r) { return }
-        let shown: Vec<str> = []
-        for line in std.sys.Fs.read_text(list)?.trim_end().split("\n") {
-            let tab = line.find("\t")?
-            let path = line[tab + 1..].clone()
-            let tree = syntax_tree(language_named(line[..tab]), std.sys.Fs.read_text(path)?)?
-            shown.push("$path ${lines_digest(tree_lines(tree, field_names(tree)))}")
-        }
-        assert_same("files", answer(mut r, "files", t.path(), "syntax-files", [list])?, std.text.join(shown, "\n"))
-    }
-}

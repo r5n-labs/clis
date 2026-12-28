@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_RECORDS: u64 = 700
-priv const LIVE_RECORDS: u64 = 30_000
 priv const RECORDED_EVENTS: u64 = 300
 /// Records with every member, one as a new ari writes it and one of an ari that knew fewer.
 priv const RECORD_BASES: [str; 2] = [
@@ -49,10 +48,6 @@ test "record: a record of any version is read or refused as in TypeScript" {
         for base in [repeated("0123456789", 4), repeated("0123456789abcdef", 4)] { texts.push(RECORD_BASES[0].replace("\"$FULL_HASH\"", js_string(base))) }
         texts.append_move(mangled_texts(81, RECORDED_RECORDS, RECORD_BASES, RECORD_POOL, RECORD_NAMES)?)
         assert_same_lines("records", texts, answer(mut r, "records", t.path(), "record-values", [given_json(t.path(), asked_records(texts))?])?, record_lines(texts)?)
-        if is_live(r) {
-            let more = mangled_texts(82, live_rounds(LIVE_RECORDS), RECORD_BASES, RECORD_POOL, RECORD_NAMES)?
-            assert_same_lines("more", more, reference_text(r, t.path(), "record-values", [given_json(t.path(), asked_records(more))?])?, record_lines(more)?)
-        }
         close_recording(r)?
     }
 }

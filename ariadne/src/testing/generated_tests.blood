@@ -32,8 +32,8 @@ priv fn members_json(members: [(str, std.json.Value)]) -> std.json.Value {
     js_object(members.to_vec())
 }
 
-/// What a query of `scripts/reference-kit.ts` writes for a call that may fail: `ok` and the value,
-/// or `refused` and the message, without line breaks.
+/// What the recordings hold for a call that may fail: `ok` and the value, or `refused` and the message,
+/// without line breaks.
 priv fn outcome_line(outcome: Result<std.json.Value, ValidationError>) -> str {
     match outcome {
         .Ok(v) => "ok ${compact_json(v)}",
@@ -65,19 +65,14 @@ priv fn assert_same_lines(title: str, inputs: [str], expected: str, given: [str]
 priv const LINES_OF_DIGEST: u64 = 20
 
 /// `answer` and `assert_same_lines` for many made inputs whose answers nobody reads: the recording keeps a
-/// digest for every `LINES_OF_DIGEST` lines of the answer to `asked`. A run that records compares each line.
-priv fn assert_same_digests(mut r: Recording, title: str, query: str, cwd: str, asked: std.json.Value, inputs: [str], given: [str]) needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
-    if is_live(r) {
-        let told = reference_text(r, cwd, query, [given_json(cwd, asked)?])?
-        assert_same_lines(title, inputs, told, given)
-        r.entries.push((title.clone(), std.text.join(line_digests(told.split("\n")), "\n")))
-    }
+/// digest for every `LINES_OF_DIGEST` lines of the answer to `asked`.
+priv fn assert_same_digests(mut r: Recording, title: str, query: str, cwd: str, asked: std.json.Value, inputs: [str], given: [str]) needs { std.sys.Stdio } fails { clikit.Fault } {
     let expected = next_entry(mut r, title)?
     let theirs = expected.split("\n")
     let own = line_digests(given)
     for i in 0..std.num.min(theirs.len(), own.len()) {
         if theirs[i] == own[i] { continue }
-        std.sys.Stdio.eprintln("$title: scripts/record.sh shows which of the lines ${i * LINES_OF_DIGEST + 1} to ${(i + 1) * LINES_OF_DIGEST} differ. The first input is ${js_string(excerpt(inputs[i * LINES_OF_DIGEST], 0))}")
+        std.sys.Stdio.eprintln("$title: one of the lines ${i * LINES_OF_DIGEST + 1} to ${(i + 1) * LINES_OF_DIGEST} differs. The first input is ${js_string(excerpt(inputs[i * LINES_OF_DIGEST], 0))}")
         break
     }
     assert_same(title, expected, std.text.join(own, "\n"))

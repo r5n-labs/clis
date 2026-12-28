@@ -181,14 +181,12 @@ test "update: the command answers, refuses and updates as in TypeScript" {
             let i = own.len()
             own.push(update_story_line(s, std.path.join(dir, "blood-$i"), story)?)
             let root = std.path.join(dir, "ts-$i")
-            let vars = if is_live(r) { build_rig(root, story, s.url)? } else { [] }
             shown.push("${story.entry} ${std.text.join(story.args, " ")} (${story.reply}, story $i)")
             asked.push(js_object([
                 ("root", clikit.str_json(root)),
                 ("entry", clikit.str_json(story.entry)),
                 ("seat", clikit.str_json(if story.terminal { "terminal" } else { "pipe" })),
                 ("args", texts_json(story.args)),
-                ("vars", js_object(vars.map({ v => (v.0.clone(), clikit.str_json(v.1)) }))),
             ]))
         }
         let expected = answer(mut r, "stories", dir, "update-commands", [given_json(dir, js_list(asked))?, s.control.clone(), s.url.clone()])?

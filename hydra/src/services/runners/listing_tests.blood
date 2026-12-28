@@ -2,8 +2,6 @@ namespace hydra
 
 test "runner: a .runner file is read as the TypeScript code reads it" {
     provide { std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("hydra-registration")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let texts = [
             r#"{"agentId":7,"agentName":"a","gitHubUrl":"https://github.com/x/y"}"#,
             "\u{feff}{\"agentId\":7,\"agentName\":\"a\"}",
@@ -16,7 +14,7 @@ test "runner: a .runner file is read as the TypeScript code reads it" {
             "{",
         ]
         let r = recording("runner-registrations")?
-        let expected = answer(mut r, "registrations", t.path(), "runner-registrations", [std.json.encode(jstrs(texts))])?
+        let expected = answer(mut r, "registrations")?
         let mine: Vec<str> = []
         for text in texts {
             let found = parse_registration(text)

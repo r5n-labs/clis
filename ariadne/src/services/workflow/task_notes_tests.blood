@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_NOTE_STEPS: u64 = 40
-priv const LIVE_NOTE_STEPS: u64 = 200
 priv const NOTED_TASKS: [str; 4] = ["guarded", "second", "third", "a-fourth"]
 priv const ENTRY_IDS: [str; 5] = ["app-rule", "builds-use-bun", "app", "z", "releases"]
 priv const EVENT_TYPES: [HistoryType; 8] = [.Blocked, .Blocked, .Blocked, .Resolved, .Resolved, .Resolved, .Amended, .Failed]
@@ -125,12 +124,6 @@ test "task-notes: what tasks left behind is listed and shown as in TypeScript" {
         assert_same_tasks(mut r, "notes", dir, task_steps_of(NOTES_STORY)?, .Kept)?
         let g = std.rand.seeded(57)
         assert_same_tasks(mut r, "made", dir, thrown_note_steps(mut g, RECORDED_NOTE_STEPS), .Kept)?
-        if is_live(r) {
-            for i in 0..live_rounds(2) {
-                let more = std.rand.seeded(1_000 + i)
-                assert_same_tasks(mut r, "live$i", dir, thrown_note_steps(mut more, LIVE_NOTE_STEPS), .Live)?
-            }
-        }
         close_recording(r)?
     }
 }

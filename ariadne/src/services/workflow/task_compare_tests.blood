@@ -22,8 +22,6 @@ priv enum StoryKind {
     Kept,
     /// So do the git commands of each step.
     Commands,
-    /// Only a live run compares it.
-    Live,
 }
 
 /// The user of a story, whose home is `home` and whose git may be meddled with.
@@ -45,7 +43,7 @@ priv fn meddles(steps: [std.json.Value]) -> bool {
     steps.any({ step => compact_json(step).contains(".git/meddle") })
 }
 
-/// Runs `steps` in a new repository for each version, and compares everything that `task_lines` gives.
+/// Runs `steps` in a new repository, and compares everything that `task_lines` gives.
 priv fn assert_same_tasks(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kind: StoryKind) needs { Storied } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let home = std.path.join(dir, title)
     let mine = std.path.join(home, "blood")
@@ -55,11 +53,9 @@ priv fn assert_same_tasks(mut r: Recording, title: str, dir: str, steps: [std.js
     if !(kind is .Commands || meddles(steps)) { std.sys.Fs.remove(std.path.join(home, "bin/git"))? }
     provide { std.sys.Env.Fixed(vars), JsonConsole } {
         require_own_home(home)?
-        let roots: Vec<str> = if is_live(r) { [std.path.join(home, "typescript"), mine.clone()] } else { [mine.clone()] }
-        for root in roots { build_fixture(root, TASK_FIXTURE)? }
+        build_fixture(mine, TASK_FIXTURE)?
         std.sys.Fs.remove(log) ?? ()
-        let given = given_json(home, js_list(steps.to_vec()))?
-        let expected = if kind is .Live { reference_text(r, home, "tasks", [given])? } else { answer(mut r, title, home, "tasks", [given])? }
+        let expected = answer(mut r, title, home, "tasks", [given_json(home, js_list(steps.to_vec()))?])?
         assert_same(title, expected, timeless(std.text.join(task_lines(mine, steps)?, "\n").replace(mine, "<root>").replace(home, "<dir>")))
     }
 }

@@ -10,7 +10,6 @@ priv fn git_scenarios() -> Vec<GitScenario> {
             name: "changes",
             script: "git init -q; echo ignored.txt >.gitignore; for f in unstaged staged deleted same; do echo one >$$f.txt; done; git add -A; git commit -qm base; git tag base\necho two >unstaged.txt; echo two >staged.txt; git add staged.txt; rm deleted.txt; mkdir untracked; echo new >untracked/new.txt; echo i >ignored.txt; touch -d 2026-01-01T00:00:00 same.txt",
             questions: "[[\"repositoryRoot\"],[\"changedFilesSince\",\"base\"],[\"changedFilesBetween\",\"base\",\"HEAD\"],[\"treeHash\",[]],[\"treeHash\",[\"*.txt\"]],[\"treeHash\",[\"**/*.txt\",\"nothing/**\"]],[\"fileHashes\",[\"**\"]],[\"fileHashes\",[]],[\"fileHashes\",[\"untracked/**\",\"!x\"]],[\"isIgnored\",\"ignored.txt\"],[\"isIgnored\",\"same.txt\"],[\"ignoredByRules\",\"ignored.txt\"],[\"ignoredByRules\",\"same.txt\"],[\"gitUserName\"],[\"headCommit\"],[\"gitPath\",\"index\"],[\"gitPath\",\"ari\"],[\"commonGitPath\",\"ari/locks/tasks.claim.lock\"],[\"commonDirectory\"],[\"hiddenFiles\"],[\"unpushedBoundary\"],[\"listedRoots\"],[\"gitLocations\"],[\"repositoryDirectory\"],[\"linkedRoots\"],[\"changedLines\",[\"rev-parse\",\"--abbrev-ref\",\"HEAD\"],[0]],[\"changedLines\",[\"diff\",\"--quiet\"],[0,1]],[\"changedLines\",[\"hash-object\",\"--stdin\"],[0],\"text é\\n\"]]",
-            live: "[[\"changedFilesSince\",\"nope\"],[\"changedFilesBetween\",\"base\",\"nope\"],[\"changedLines\",[\"diff\",\"--quiet\"],[0]],[\"changedLines\",[\"no-such-command\"],[0]],[\"changedLines\",[\"rev-parse\",\"nope\"],[0,1]],[\"treeEntries\",\"nope\"],[\"checkoutHash\",\"same.txt\",\"nope\"],[\"unpushedBoundary\",\"nope\"]]",
         },
         GitScenario {
             name: "renames",
@@ -108,12 +107,6 @@ priv fn git_scenarios() -> Vec<GitScenario> {
             questions: "[[\"treeBlobs\",\"HEAD\",[\"vendor/**\"]],[\"changedFilesSince\",\"HEAD\"]]",
         },
         GitScenario {
-            name: "embedded",
-            script: "git init -q; echo a >a.txt; git add -A; git commit -qm base; git init -q inner; echo x >inner/x.txt",
-            questions: "[]",
-            live: "[[\"treeHash\",[]],[\"changedFilesSince\",\"HEAD\"]]",
-        },
-        GitScenario {
             name: "unpushed",
             script: "git init -q; echo a >a.txt; git add -A; git commit -qm base; git tag pushed; git init -q --bare ../unpushed-origin.git; git remote add origin ../unpushed-origin.git; git push -q origin HEAD:refs/heads/main",
             questions: "[[\"unpushedBoundary\"],[\"unpushedBoundary\",\"pushed\"]]",
@@ -137,7 +130,6 @@ priv fn git_scenarios() -> Vec<GitScenario> {
             name: "settings",
             script: "git init -q; git config user.name '  Ada  '; git config ari.empty ''; git config ari.tab \"$$(printf 'a\\tb')\"; git config ari.lines \"$$(printf 'a\\nb\\n\\nx')\"; git config ari.end \"$$(printf 'a\\r')\"; git config --add ari.many one; git config --add ari.many two",
             questions: "[[\"gitUserName\"],[\"gitConfigEntry\",\"user.name\"],[\"gitConfigEntry\",\"user.email\"],[\"gitConfigEntry\",\"ari.empty\"],[\"gitConfigEntry\",\"ari.tab\"],[\"gitConfigEntry\",\"ari.lines\"],[\"gitConfigEntry\",\"ari.end\"],[\"gitConfigEntry\",\"ari.many\"],[\"gitConfigEntry\",\"ari.none\"],[\"headCommit\"],[\"treeHash\",[]],[\"fileHashes\",[\"**\"]],[\"unpushedBoundary\"],[\"changedLines\",[\"config\",\"--get\",\"ari.many\"],[0,1]]]",
-            live: "[[\"gitConfigEntry\",\"no-dot\"],[\"changedFilesSince\",\"HEAD\"],[\"mergeBase\",\"HEAD\",\"HEAD\"]]",
         },
         GitScenario {
             name: "nameless",
@@ -171,13 +163,6 @@ priv fn git_scenarios() -> Vec<GitScenario> {
             name: "outside",
             script: "echo x >x.txt",
             questions: "[[\"repositoryRoot\"],[\"repositoryDirectory\"],[\"gitLocations\"],[\"gitErrors\",\"\"],[\"gitErrors\",\"warning: a\\n error: b\\n\\nfatal: error: c\\nhint: d\"],[\"gitErrors\",\" one \\n\\n two\"],[\"gitErrors\",\"error:x\"],[\"indexDirectoryPrefix\",\"/\"],[\"indexDirectoryPrefix\",\"/no/such/place\"]]",
-            live: "[[\"treeHash\",[]],[\"changedFilesSince\",\"HEAD\"],[\"headCommit\"],[\"listedRoots\"],[\"gitUserName\"],[\"fileHashes\",[\"**\"]],[\"indexDirectoryPrefix\",\"\"],[\"readBlobs\",[\"x\"]],[\"checkoutHash\",\"a\",\"b\"]]",
-        },
-        GitScenario {
-            name: "missing-directory",
-            script: "rmdir ../missing-directory",
-            questions: "[]",
-            live: "[[\"repositoryDirectory\"],[\"gitLocations\"]]",
         },
     ]
 }
@@ -190,13 +175,9 @@ priv fn assert_same_git_answers(mut r: Recording, dir: str, scenarios: [GitScena
         for s in scenarios { build_fixture(std.path.join(dir, s.name), s.script)? }
     }
     provide { std.sys.Env.Fixed(logged_git(dir)?) } {
-        let expected = answer(mut r, "answers", dir, "git-answers", [given_json(dir, asked_git(scenarios, false)?)?])?
+        let expected = answer(mut r, "answers", dir, "git-answers", [given_json(dir, asked_git(scenarios)?)?])?
         assert expected.contains(" git <--no-optional-locks> <--no-replace-objects> ")
-        assert_same_git(dir, "answers", expected, git_answer_lines(dir, scenarios, false)?)
-        if is_live(r) {
-            let more = reference_text(r, dir, "git-answers", [given_json(dir, asked_git(scenarios, true)?)?])?
-            assert_same_git(dir, "answers of git", more, git_answer_lines(dir, scenarios, true)?)
-        }
+        assert_same_git(dir, "answers", expected, git_answer_lines(dir, scenarios)?)
     }
 }
 
