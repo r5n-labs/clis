@@ -1,5 +1,44 @@
 # @r5n/ariadne
 
+## 🐛 0.19.2 (2026-12-28)
+
+### 🪨 Performance
+
+- [`33a3ac8`](https://github.com/r5n-labs/clis/commit/33a3ac8) perf(ariadne): choose the next action without copying the tasks (#282)
+  <details>
+  <summary>Details</summary>
+
+  ## Why
+  
+  `ari next` was the one measured command that was no faster than its TypeScript version, and it needed more memory. The hook that runs at the start of every agent session had the same cost.
+  
+  - To choose the next action, ari copied the whole list of tasks up to seven times, records and evidence included. It now goes through the one list that it has read.
+  - To see whether the `lock` of a ready task matches a file, ari read and hashed every such file, then used only the names. It now asks for the names.
+  
+  ## Result
+  
+  Measured on a repository with 400 files in `.ari/tasks`, against the build of #281, on a busy machine. Instructions vary by a few per cent between runs.
+  
+  | | Before | After |
+  |---|---|---|
+  | `ari next`, processor time | 670 ms | 295 ms |
+  | `ari next`, peak memory | 163 MB | 38 MB |
+  | `ari next`, instructions | 3.1 G | 1.1 G |
+  | start of a session, peak memory | 165 MB | 43 MB |
+  | start of a session, instructions | 4.4 G | 2.2 G |
+  
+  The answers of `next`, `task`, `context`, `memory --search` and the hook are the same, byte for byte.
+  
+  ## Changed behaviour
+  
+  `ari next` used to fail with `EACCES` when a ready task locks a file that ari may not read. It now names the next action, and `ari task <id> --start` still refuses that task with the same error. The difference is in `ariadne/docs/changes-from-ts.md`.
+  
+  ## Checks
+  
+  - Both versions give the same answer for ten kinds of lock: a file, a link, a dangling link, an ignored file, a path behind a link, a deleted file, a directory and others. The eleventh and twelfth hold an unreadable file, as above.
+  - A new test holds `files_matching` against the names in `file_hashes` for six lists of globs, and shows that it reads no file.
+  </details>
+
 ## 🐛 0.19.1 (2026-12-28)
 
 ### 🪨 Performance
