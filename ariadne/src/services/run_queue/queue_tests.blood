@@ -366,7 +366,8 @@ test "queue: a command of the configuration ends, says and leaves what it does u
             let vars: Vec<(str, Option<str>)> = []
             if words[1] is .Object { keys, values } { for i in 0..keys.len() { vars.push((keys[i].clone(), act_text(values[i]))) } }
             let argv: Vec<str> = [helper.clone(), "limited", own.clone(), compact_json(words[0])]
-            for word in words[2..] { argv.push(act_text(word) ?? "") }
+            // A signal can end `sleep` before its shell, which must not go on then.
+            for word in words[2..] { argv.push((act_text(word) ?? "").replace("; echo over", " && echo over")) }
             provide { std.sys.Env.Fixed(fixture_env(own, [])?) } {
                 let ran = run_program(Program { argv, cwd: own.clone(), vars })?
                 shown.push("${compact_json(case)}\n${decoded(ran.stdout.view_of())}\n${js_string(decoded(ran.stderr.view_of()))}")
