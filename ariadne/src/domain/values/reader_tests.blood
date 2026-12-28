@@ -146,3 +146,10 @@ test "value: an id is made of a title as TypeScript makes it" {
         close_recording(r)?
     }
 }
+
+test "value: a hash under a reserved name, or one that is no text, is refused under its path" {
+    for (key, value, wanted) in [("toString", clikit.str_json("1"), "lockHashes.toString uses a reserved name"), ("src/a.ts", std.json.Value.Null, "lockHashes[\"src/a.ts\"] must be a string")] {
+        let e = refused(try with_validation("record", "Fix it", try read_hashes(.Some(js_object([(key.clone(), value.clone())])), "lockHashes")))
+        assert e.message == "Invalid record: $wanted"
+    }
+}

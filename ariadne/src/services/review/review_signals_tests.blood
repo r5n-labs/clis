@@ -42,7 +42,7 @@ test "review: a signal at any moment of a review is no verdict and leaves no cop
         let home = real_path(t.path())?
         let root = std.path.join(home, "root")
         let signal = std.path.join(root, ".git/signal")
-        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
             require_own_home(home)?
             let program = std.path.join(home, "bin/git")
             put(program, read_file(program)?.replace(MEDDLE, SIGNAL_AT_COMMAND))?

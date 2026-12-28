@@ -74,7 +74,7 @@ priv fn assert_same_acts(name: str, story: QueueStory, acts: str, expected: str,
     let pid = std.sys.Process.pid().to_u64()
     let scene = QueueScene { home: home.clone(), here, pid, start: start_token(pid.to_i64())? ?? "" }
     let lines: Vec<str> = []
-    provide { std.sys.Env.Fixed(story_env(home, story.vars)?), OnHost(scene.here.host.clone()), JsonConsole } {
+    provide { std.sys.Env.Fixed(story_env(home, story.vars)?), OnHost(scene.here.host.clone()), CommandConsole(true) } {
         for act in items_of(parse_js("[${acts_json(acts)}]")?) {
             let words = items_of(act)
             let (place, what) = (words[0].as_str() ?? "", words[1].as_str() ?? "")

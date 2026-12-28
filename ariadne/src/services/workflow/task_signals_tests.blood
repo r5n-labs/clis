@@ -51,7 +51,7 @@ test "task: a signal at any git command of an operation is no answer and changes
         let home = real_path(t.path())?
         let root = std.path.join(home, "root")
         let signal = std.path.join(root, ".git/signal")
-        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
             require_own_home(home)?
             let program = std.path.join(home, "bin/git")
             put(program, read_file(program)?.replace(MEDDLE, SIGNAL_AT_COMMAND))?
@@ -107,7 +107,7 @@ test "gate: a signal while a command of a gate runs is neither a pass nor a fail
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
         let root = std.path.join(home, "root")
-        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
             require_own_home(home)?
             build_fixture(root, TASK_FIXTURE)?
             let pack = "name: shot\nstages:\n  - name: shot\n    instruction: Shoot.\n    gates:\n      - { kind: review }\n      - { kind: checks, select: all, expect: pass }\n      - { kind: invariants }\n"

@@ -5,7 +5,7 @@ namespace ariadne
 pub fn main() -> u8 {
     provide { std.sys.Host, std.os.Libc, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live } {
         try {
-            provide { Interrupts.Live, LocalWarnings.Once, Presence.Live, Progress.Quiet } { exec(std.os.args()) }
+            provide { Interrupts.Live, LocalWarnings.Once, Presence.Live, Progress.Said(.Nobody) } { exec(std.os.args()) }
         } catch {
             std.sys.IoError { kind, .. } => clikit.report_fault(plain_fault("Cannot listen for signals: ${kind.message()}"), false),
         }

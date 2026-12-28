@@ -8,7 +8,10 @@ priv fn emit_js_string(s: str, emit: view str -> () fails E) fails E {
     emit("\"")?
     let from: u64 = 0
     for i in 0..s.len() {
-        let escape = json_escape(s.byte(i))
+        let b = s.byte(i)
+        // Most bytes are written as they are, and `json_escape` costs a call and a string.
+        if b >= CONTROL_LIMIT && b != QUOTE && b != BACKSLASH { continue }
+        let escape = json_escape(b)
         if escape.is_empty() { continue }
         emit(s[from..i])?
         emit(escape)?

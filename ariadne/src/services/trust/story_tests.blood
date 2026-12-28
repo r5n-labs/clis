@@ -36,7 +36,7 @@ priv fn trust_act(mut s: TrustStory, name: str, words: [str]) -> Option<std.json
         _ => {
             let vars: Vec<(str, str)> = [("HOME", "${s.dir}/${s.home}")]
             if s.variable is .Some(value) { vars.push((TRUST_VARIABLE, value.clone())) }
-            let answer: Option<std.json.Value> = provide { std.sys.Env.Fixed(fixture_env(s.dir, vars)?), std.sys.Clock.Test, JsonConsole } {
+            let answer: Option<std.json.Value> = provide { std.sys.Env.Fixed(fixture_env(s.dir, vars)?), std.sys.Clock.Test, CommandConsole(true) } {
                 std.sys.Clock.Test.advance(std.time.millis(s.clock_ms))
                 require_own_home(s.dir)?
                 trust_answer(mut s, place, name, words)?

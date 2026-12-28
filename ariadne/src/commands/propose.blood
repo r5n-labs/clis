@@ -75,7 +75,7 @@ priv fn run_propose(flags: ProposeFlags, id: Option<str>) -> clikit.Outcome need
     require_storable(proposal)?
     let _ = write_proposal(root, proposal)?
     let kind = suggestion_kind(suggestion)
-    let code = code_of_proposal(root, task, kind)?
+    let code = code_of_proposal(held, kind)?
     let filed = FiledProposal {
         task,
         kind,
@@ -150,11 +150,20 @@ priv fn trimmed_suggestion(suggestion: Suggestion) -> Suggestion {
     }
 }
 
-/// The code with which a person accepts the proposal of `kind` for the task `id`.
-priv fn code_of_proposal(root: str, id: str, kind: ProposalKind) -> Option<str> needs { Store, UserPlaces } fails { clikit.Fault } {
-    let .Some(held) = find_holding(root, id)?.held else { return .None }
+/// The code with which a person accepts the proposal of `kind` for the task that `held` holds. Only the
+/// task and the proposals can have changed since `held` was read, so only they are read again: a second
+/// survey would read every task of every worktree.
+priv fn code_of_proposal(held: HeldTask, kind: ProposalKind) -> Option<str> needs { Store, UserPlaces } fails { clikit.Fault } {
+    let state = held.state
+    let id = state.stored.task.contract.id
+    let fresh = held.clone()
+    fresh.state.stored = match move (try read_task(state.root, id, state.config)) {
+        .Ok(stored) => move stored,
+        .Err(f) => if is_exit(f) { return .None } else { fail f },
+    }
+    fresh.proposals = proposals_of(read_proposals(state.root)?.proposals, id)
     let wanted: ItemKind = if kind is .Answer { .Answer } else { .Contract }
-    for candidate in task_candidates(held)? { if candidate.item.kind == wanted && candidate.item.proposal.is_some() { return candidate.item.code.clone() } }
+    for candidate in task_candidates(fresh)? { if candidate.item.kind == wanted && candidate.item.proposal.is_some() { return candidate.item.code.clone() } }
     .None
 }
 

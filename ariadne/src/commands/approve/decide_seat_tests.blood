@@ -75,7 +75,7 @@ test "decide: at a terminal one key confirms, and every other key or a signal re
         let t = std.r#test.TempDir.with_prefix("ariadne-seated")?
         defer std.r#test.TempDir.close_quiet(move t)
         let (home, helper) = (real_path(t.path())?, "${package_root()?}/.build/helper")
-        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
             require_own_home(home)?
             let root = seated_project(home)?
             let before = task_files(root)?
@@ -107,7 +107,7 @@ test "decide: the form at a terminal keeps every line in its frame, takes no emp
             let t = std.r#test.TempDir.with_prefix("ariadne-picked")?
             defer std.r#test.TempDir.close_quiet(move t)
             let (home, helper) = (real_path(t.path())?, "${package_root()?}/.build/helper")
-            provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+            provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
                 require_own_home(home)?
                 let root = seated_project(home)?
                 let before = task_files(root)?

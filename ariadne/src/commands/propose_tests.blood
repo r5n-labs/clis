@@ -190,7 +190,7 @@ test "propose: a file that the inbox could not read is not written, and the earl
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
         let root = std.path.join(home, "root")
-        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
             require_own_home(home)?
             build_fixture(root, TASK_FIXTURE)?
             for line in task_lines(root, task_steps_of(r#"
@@ -211,6 +211,32 @@ test "propose: a file that the inbox could not read is not written, and the earl
                 assert read_file(path)?.len() == PROPOSAL_MAX_BYTES
                 assert listed_inbox(root)?.candidates.any({ own => item_of(own).proposal.is_some() })
             }
+        }
+    }
+}
+
+test "propose: filing a proposal looks through the worktrees once" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-surveys")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        provide { std.sys.Env.Fixed(story_user(home, .Commands)?), CommandConsole(true) } {
+            require_own_home(home)?
+            build_fixture(root, TASK_FIXTURE)?
+            for line in task_lines(root, task_steps_of(r#"
+["begun","Answer it","answer-it",{}]
+["blockTask","answer-it","Which format?",true]
+"#)?)? { assert !line.starts_with("refused") }
+            let log = std.path.join(home, "git.log")
+            std.sys.Fs.remove(log) ?? ()
+            let owners: Map<str, u32> = Map.new()
+            provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners) } {
+                let filed = run_propose(ProposeFlags { answer: .Some("Plain") }, .Some("answer-it"))?
+                // The answer still names the code with which a person accepts it.
+                assert filed.text.contains("--accept ")
+            }
+            assert read_file(log)?.split("\n").filter({ line => line.contains(" <worktree> <list>") }).len() == 1
         }
     }
 }

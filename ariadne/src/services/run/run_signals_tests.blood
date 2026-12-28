@@ -31,7 +31,7 @@ test "run: a signal ends a run during a turn, between two turns and while the ga
         let root = std.path.join(home, "root")
         let log = std.path.join(home, HOOK_LOG)
         let shot = "kill -TERM ${std.sys.Process.pid()}"
-        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
             require_own_home(home)?
             build_fixture(root, TASK_FIXTURE)?
             for step in loop_steps_of(SIGNALLED_TASK.replace("PARENT", shot))? {

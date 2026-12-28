@@ -143,6 +143,7 @@ Every deliberate difference between Ariadne and its last version in TypeScript, 
 | A changed design, contract or knowledge entry whose name is not UTF-8 is not searched | refused: `<path> cannot be searched for private data, because its name is not UTF-8` | ari cannot open it by the name that git gives, and would commit it unread |
 | A symbolic link whose target is not UTF-8 is searched with U+FFFD in its place | a failure that names the link | what is committed is not what was searched |
 | A search never gives up, so there is no such refusal | the refusal starts with the place of the text: `The note: The search for secrets and private data gave up on line 2, ..` | the author has to find it |
+| Before it searches the files of ari that changed, git is asked for every changed path | git is asked only about `AGENTS.md`, `CLAUDE.md`, `.ari/tasks`, `.ari/designs` and `.ari/knowledge` | the same files are searched, and git no longer compares every file of the repository a second time |
 
 ## Hooks
 

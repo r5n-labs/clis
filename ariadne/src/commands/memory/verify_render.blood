@@ -8,11 +8,6 @@ priv const REPLAY_GUTTER: str = "    | "
 priv const LEGACY_WORKFLOW_COMMAND: str = "##["
 priv const INERT_LEGACY_COMMAND: str = "##\u{ff3b}"
 
-/// Tells on standard error which commands `ari verify` runs, a line for each message.
-pub layer Progress.Verifying: Progress needs { std.sys.Stdio } {
-    fn tell(message: str) { clikit.write_stderr("$VERIFY_PROGRESS_PREFIX${without_log_commands(verify_line(message))}") }
-}
-
 priv fn render_verify(report: VerifyReport) -> str {
     if report.tasks.is_empty() && report.config_changes.is_empty() && report.uncovered.is_empty() { return "No task to verify" }
     let lines = verified_task_lines(report)

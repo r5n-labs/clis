@@ -220,7 +220,7 @@ test "approvals-proposals: a signal while a proposal is settled is a signal, and
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
         let root = std.path.join(home, "root")
-        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
             require_own_home(home)?
             build_fixture(root, TASK_FIXTURE)?
             let record = record_at_times(PROPOSAL_TIMES[..1])

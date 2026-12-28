@@ -102,6 +102,10 @@ priv fn object_keys(v: std.json.Value) -> Vec<str> {
     out
 }
 
+priv fn is_reserved_name(key: str) -> bool {
+    RESERVED_NAMES.any({ name => name == key })
+}
+
 /// The members of an object whose keys are not known, with `read` called for each value, its path
 /// and its key.
 priv fn read_map<T>(v: Option<view std.json.Value>, path: str, read: (Option<view std.json.Value>, str, str) -> T fails E) -> Vec<(str, T)> fails { ValidationError, E } {
@@ -111,7 +115,7 @@ priv fn read_map<T>(v: Option<view std.json.Value>, path: str, read: (Option<vie
     for i in 0..keys.len() {
         let key = keys[i].clone()
         let place = child_path(path, key)
-        if RESERVED_NAMES.any({ name => name == key }) { fail invalid("$place uses a reserved name") }
+        if is_reserved_name(key) { fail invalid("$place uses a reserved name") }
         out.push((key.clone(), read(.Some(values[i]), place, key)?))
     }
     out

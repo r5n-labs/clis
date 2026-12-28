@@ -37,7 +37,7 @@ test "decide: a security key signs the digest of the text that stands for the de
         let root = std.path.join(home, "root")
         let story = "${REFUSING_KEY.replace("<touch-key>", ECDSA_TOUCH_KEY)}${TWO_ANSWERS.trim_start()}"
         let vars = std.sys.EnvMap.set(story_user(home, .Kept)?, STAND_IN_VARIABLE, "unavailable")?
-        provide { std.sys.Env.Fixed(vars), JsonConsole } {
+        provide { std.sys.Env.Fixed(vars), CommandConsole(true) } {
             require_own_home(home)?
             build_fixture(root, TASK_FIXTURE)?
             for line in task_lines(root, task_steps_of(story)?)? { assert !line.starts_with("refused") }

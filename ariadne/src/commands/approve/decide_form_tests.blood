@@ -155,7 +155,7 @@ test "decide: a question that the default branch has settled is not listed, but 
         defer std.r#test.TempDir.close_quiet(move t)
         let home = real_path(t.path())?
         let root = std.path.join(home, "root")
-        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), JsonConsole } {
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
             require_own_home(home)?
             build_fixture(root, TASK_FIXTURE)?
             let lines = task_lines(root, batch_steps([], [SETTLED_STORY])?)?

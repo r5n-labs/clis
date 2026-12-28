@@ -79,7 +79,7 @@ What ari remembers between tasks, and the commands `ari note`, `ari context` and
 | the notes of tasks | `render_notes_listing(listing)`, `render_task_notes(notes)`, over what `task_notes_listing` and `task_notes` of `services/workflow/` give |
 
 - Each `run_` function gives a `clikit.Outcome`. In JSON mode the program writes `doc`, otherwise `text` with a line break behind it, or as it is when `raw` is set. Failures are for `clikit.report_fault`.
-- `run_memory` needs `clikit.Console`: `answered` provides `JsonConsole` when stdout is kept for a document. On a terminal the list writes itself, because the pointer to the browser comes on stderr behind it.
+- `run_memory` needs `clikit.Console`: `run_on_console` provides `CommandConsole` with `json` when stdout is kept for a document. On a terminal the list writes itself, because the pointer to the browser comes on stderr behind it.
 - `memory_request` decides before anything is read. A new mode or option belongs into `MEMORY_MODES` and into `memory_command()`, with a test of its own.
 - **Only people run `ari memory --restore`.** It refuses inside of an `ari run`, as do `--superseded-by` and `ari note --supersedes`. A test runs it only in a fixture with a home of its own. The browser neither offers nor names it.
 - The browser archives a constraint or a decision only after a yes, and the pointer starts on No. Escape goes back by one question. `guarded` shows why something failed and goes on; a signal and a fault of ari itself end the browser. One `BrowseSession` goes through all lists, because the filter that a person sets in one of them, or that the view of a task sets, holds in the others.

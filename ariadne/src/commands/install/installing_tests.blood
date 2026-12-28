@@ -345,7 +345,7 @@ priv fn installing_step(root: str, name: str, args: [std.json.Value]) -> std.jso
     let words = if is_person { args[1..].to_vec() } else { args.to_vec() }
     let json = words.any({ word => word.as_str() == .Some(JSON_FLAG) })
     provide { clikit.Sys.Fixed(join_path(root, TEST_PROJECT), clikit.Sys.euid(), owners), std.sys.Stdio.Capture } {
-        if !is_person { return provide { JsonConsole } { js_object(install_answer(try run_install_words(takes, words, json, false), json)) } }
+        if !is_person { return provide { CommandConsole(true) } { js_object(install_answer(try run_install_words(takes, words, json, false), json)) } }
         let script: Vec<str> = []
         for answer in items_of(args[0]) { script.push(compact_json(answer)) }
         provide { ScriptedSeat(script, root, SEAT_COLUMNS) } {

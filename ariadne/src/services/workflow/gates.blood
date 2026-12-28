@@ -44,7 +44,8 @@ priv fn with_ari_file_problems(move results: Vec<GateResult>, input: StageInput,
         if artifact_gate(gate) is .Some(own) && is_structured(own) { except.push(artifact_file(own.path, input.task.contract.id)) }
     }
     let base = base_of_gates(input.task)?
-    let found = changed_ari_file_problems(input.root, base, changed_files_since(input.root, base)?, except)?
+    // Asked anew: a file that appeared since the scope gate asked has to be judged too.
+    let found = changed_ari_file_problems(input.root, base, guarded_changes_since(input.root, base)?, except)?
     if found.problems.is_empty() || results.is_empty() { return results }
     let held: Vec<str> = []
     if found.local > 0 { held.push(ari_files_held(found.local, .LocalText)) }

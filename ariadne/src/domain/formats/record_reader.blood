@@ -77,7 +77,18 @@ priv fn is_null_member(raw: std.json.Value, key: str) -> bool {
 }
 
 priv fn read_hashes(v: Option<view std.json.Value>, path: str) -> Map<str, str> fails { ValidationError } {
-    map_of(read_map(v, path) { item, place, _ => read_string(item, place)? }?)
+    let value = require_object(v, path)?
+    let .Object { keys, values } = value else { return Map.new() }
+    let out: Map<str, str> = Map.with_capacity(keys.len())
+    for i in 0..keys.len() {
+        // A record holds thousands of hashes, and every command that lists tasks reads them all, so
+        // the path of an entry is put together only for a refusal.
+        let key = keys[i].clone()
+        if is_reserved_name(key) { fail invalid("${child_path(path, key)} uses a reserved name") }
+        let .Str(text) = values[i] else { fail invalid("${child_path(path, key)} must be a string") }
+        out.insert(key, text.clone())
+    }
+    out
 }
 
 priv fn read_signature(v: Option<view std.json.Value>, path: str) -> SignatureEntry fails { ValidationError } {

@@ -51,12 +51,12 @@ priv fn assert_same_tasks(mut r: Recording, title: str, dir: str, steps: [std.js
     std.sys.Fs.make_dir_all(home)?
     let vars = story_user(home, kind)?
     if !(kind is .Commands || meddles(steps)) { std.sys.Fs.remove(std.path.join(home, "bin/git"))? }
-    provide { std.sys.Env.Fixed(vars), JsonConsole } {
+    provide { std.sys.Env.Fixed(vars), CommandConsole(true) } {
         require_own_home(home)?
         build_fixture(mine, TASK_FIXTURE)?
         std.sys.Fs.remove(log) ?? ()
         let expected = answer(mut r, title, home, "tasks", [given_json(home, js_list(steps.to_vec()))?])?
-        assert_same(title, expected, timeless(std.text.join(task_lines(mine, steps)?, "\n").replace(mine, "<root>").replace(home, "<dir>")))
+        assert_same(title, expected, timeless(without_guarded_places(std.text.join(task_lines(mine, steps)?, "\n")).replace(mine, "<root>").replace(home, "<dir>")))
     }
 }
 
@@ -69,4 +69,11 @@ priv fn step_commands(log: str) -> Vec<str> needs { std.sys.Fs } {
     std.sys.Fs.remove(log) ?? ()
     out.sort_by({ a, b => utf16_cmp(a, b) })
     out
+}
+
+/// `lines` without the paths that the guard of ari's files asks git about, which leave the comparison:
+/// TypeScript asks about every path (docs/changes-from-ts.md), and `guarded_gate_tests.blood` holds them.
+priv fn without_guarded_places(lines: str) -> str {
+    let places = std.text.join(GUARDED_PLACES.to_vec().map({ place => " <$place>" }), "")
+    lines.replace(" <-z> <-->$places", " <-z>").replace(" <-->$places", " <-->")
 }

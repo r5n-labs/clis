@@ -1,0 +1,94 @@
+namespace ariadne
+
+/// A repository with a file at each place that the guard searches, and one outside of them.
+priv const GUARDED_FIXTURE: str = "git init -q; mkdir -p .ari/knowledge .ari/tasks .ari/designs src; echo a >.ari/knowledge/a.md; echo t >.ari/tasks/t.md; echo d >.ari/designs/d.md; echo s >src/s; echo g >AGENTS.md; git add -A; git commit -qm first; git tag base"
+
+/// A change of the tree, the directory below the fixture that ari asks about, and paths that the answer
+/// has to hold on every file system.
+priv struct Change {
+    script: str
+    at: str = "."
+    held: Vec<str> = []
+}
+
+priv fn guarded_of(paths: [str]) -> Vec<str> {
+    let wanted = globs_of(CHECKED_ARI)
+    paths.to_vec().filter({ path => is_guarded_path(wanted, path) })
+}
+
+/// What the full question and the one about the places of the guard say, after `change`, with the
+/// variables `more`.
+priv fn both_answers(change: Change, more: [(str, str)]) -> (Vec<str>, Vec<str>) needs { Programs, FileMode, std.sys.Random } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let t = std.r#test.TempDir.with_prefix("ariadne-guarded")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let home = real_path(t.path())?
+    let root = std.path.join(home, "root")
+    provide { std.sys.Env.Fixed(logged_git(home)?) } {
+        build_fixture(root, "$GUARDED_FIXTURE\n${change.script}")?
+    }
+    provide { std.sys.Env.Fixed(fixture_env(home, more)?) } {
+        let at = resolve_path(root, change.at)
+        (changed_files_since(at, "base")?, guarded_changes_since(at, "base")?)
+    }
+}
+
+priv fn assert_same_guarded(change: Change, more: [(str, str)]) needs { Programs, FileMode, std.sys.Random, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let (full, limited) = both_answers(change, more)?
+    let (wanted, given) = (guarded_of(full), guarded_of(limited))
+    if wanted != given || !change.held.clone().all({ path => given.contains(path) }) {
+        clikit.write_stderr("after ${change.script}: the whole tree gives ${std.text.join(wanted, " ")}; the places of the guard give ${std.text.join(given, " ")}")
+    }
+    assert wanted == given
+    assert change.held.clone().all({ path => given.contains(path) })
+    assert !limited.contains("src/s")
+}
+
+test "guard: every file that the guard searches lies at one of the places that it asks git about" {
+    for glob in CHECKED_ARI { assert GUARDED_PLACES.any({ place => glob.starts_with("$place/") }) }
+    for name in INSTRUCTION_FILES { assert GUARDED_PLACES.any({ place => place == name }) }
+}
+
+@timeout(ms: 600000)
+test "guard: asked about its places alone, git names the same changed files for the guard" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live } {
+        let changes: Vec<Change> = [
+            // Renames into and out of the folders.
+            Change { script: "echo more >>src/s; git mv src/s .ari/knowledge/in.md", held: [".ari/knowledge/in.md"] },
+            Change { script: "echo x >>src/s; git mv .ari/knowledge/a.md src/out.md", held: [".ari/knowledge/a.md"] },
+            // Deleted, untracked, only staged and committed since the base.
+            Change { script: "echo x >>src/s; rm .ari/tasks/t.md; git rm -q .ari/designs/d.md", held: [".ari/tasks/t.md", ".ari/designs/d.md"] },
+            Change { script: "echo x >>src/s; mkdir .ari/designs/deep; echo n >.ari/designs/deep/n.md; echo n >CLAUDE.md", held: [".ari/designs/deep/n.md", "CLAUDE.md"] },
+            Change { script: "echo x >>src/s; echo staged >>.ari/knowledge/a.md; git add .ari/knowledge/a.md; echo a >.ari/knowledge/a.md", held: [".ari/knowledge/a.md"] },
+            Change { script: "echo x >>src/s; echo c >>AGENTS.md; git commit -qam later", held: ["AGENTS.md"] },
+            // Ignored files, also one that is tracked all the same.
+            Change { script: "echo x >>src/s; printf '.ari/knowledge/no.md\\n.ari/knowledge/kept.md\\n' >.gitignore; echo n >.ari/knowledge/no.md; echo k >.ari/knowledge/kept.md; git add -f .ari/knowledge/kept.md", held: [".ari/knowledge/kept.md"] },
+            // A folder or a link where a file or a folder was.
+            Change { script: "echo x >>src/s; rm .ari/knowledge/a.md; mkdir .ari/knowledge/a.md; echo n >.ari/knowledge/a.md/inner.md", held: [".ari/knowledge/a.md", ".ari/knowledge/a.md/inner.md"] },
+            Change { script: "echo x >>src/s; rm -r .ari/knowledge; echo f >.ari/knowledge", held: [".ari/knowledge/a.md"] },
+            Change { script: "echo x >>src/s; rm .ari/tasks/t.md; ln -s ../../src/s .ari/tasks/t.md; ln -s ../../src .ari/designs/link", held: [".ari/tasks/t.md", ".ari/designs/link"] },
+            Change { script: "echo x >>src/s; mv .ari/knowledge kept; ln -s ../kept .ari/knowledge", held: [".ari/knowledge/a.md"] },
+            Change { script: "echo x >>src/s; mv .ari ../moved; ln -s ../moved .ari; echo n >.ari/knowledge/n.md", held: [".ari/knowledge/a.md", ".ari/tasks/t.md"] },
+            Change { script: "echo x >>src/s; rm -r .ari; echo f >.ari", held: [".ari/knowledge/a.md"] },
+            // Names that git or a shell could read as something else.
+            Change {
+                script: "echo x >>src/s; cd .ari/knowledge; for n in 'with space' 'qu\"ote' 'st*r' 'q?' '[x]' ':colon' '-dash' 'é' \"$$(printf 'li\\nne')\"; do echo n >\"$$n.md\"; done",
+                held: [".ari/knowledge/with space.md", ".ari/knowledge/qu\"ote.md", ".ari/knowledge/st*r.md", ".ari/knowledge/[x].md", ".ari/knowledge/:colon.md", ".ari/knowledge/li\nne.md"],
+            },
+            // Changes that git was told not to look for.
+            Change { script: "git update-index --assume-unchanged .ari/knowledge/a.md; git update-index --skip-worktree .ari/tasks/t.md; echo x >>src/s; echo x >>.ari/knowledge/a.md; echo x >>.ari/tasks/t.md", held: [".ari/knowledge/a.md", ".ari/tasks/t.md"] },
+            // A linked worktree and a detached HEAD.
+            Change { script: "git worktree add -q -b other ../wt; cd ../wt; echo x >>src/s; echo x >>.ari/knowledge/a.md; echo n >.ari/designs/n.md", at: "../wt", held: [".ari/knowledge/a.md", ".ari/designs/n.md"] },
+            Change { script: "git checkout -q --detach; echo c >>AGENTS.md; git commit -qam detached; echo x >>src/s; echo x >>.ari/tasks/t.md", held: ["AGENTS.md", ".ari/tasks/t.md"] },
+            // Another case of a name. A file system that ignores case keeps the files under the old names.
+            Change { script: "echo x >>src/s; mv .ari .ARI; echo x >>.ARI/knowledge/a.md; echo x >>.ARI/tasks/t.md; echo x >>.ARI/designs/d.md; echo n >.ARI/knowledge/n.md", held: [".ari/knowledge/a.md", ".ari/tasks/t.md", ".ari/designs/d.md"] },
+            Change { script: "echo x >>src/s; mv .ari/knowledge .ari/Knowledge; echo x >>.ari/Knowledge/a.md; echo n >.ari/Knowledge/n.md", held: [".ari/knowledge/a.md"] },
+            Change { script: "echo x >>src/s; mv AGENTS.md agents.md; echo x >>agents.md", held: ["AGENTS.md"] },
+            // Repositories inside.
+            Change { script: "echo x >>src/s; cd .ari/knowledge; git init -q sub; cd sub; echo f >f; git add f; git commit -qm x", held: [] },
+            Change { script: "echo x >>src/s; rm -r .ari/knowledge; git init -q .ari/knowledge; echo n >.ari/knowledge/n.md", held: [".ari/knowledge/a.md", ".ari/knowledge/n.md"] },
+        ]
+        for change in changes { assert_same_guarded(change, [])? }
+        let plain = Change { script: "echo x >>src/s; echo n >.ari/knowledge/n.md; echo x >>.ari/tasks/t.md", held: [".ari/knowledge/n.md", ".ari/tasks/t.md"] }
+        for variable in ["GIT_LITERAL_PATHSPECS", "GIT_ICASE_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS"] { assert_same_guarded(plain, [(variable.clone(), "1")])? }
+    }
+}

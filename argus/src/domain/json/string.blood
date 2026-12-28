@@ -2,6 +2,8 @@ namespace argus
 
 priv const HEX_DIGITS: str = "0123456789abcdef"
 priv const CONTROL_LIMIT: u8 = 32
+priv const QUOTE: u8 = 34
+priv const BACKSLASH: u8 = 92
 
 /// The escape `JSON.stringify` writes for the ASCII byte `b`, or `""` when it writes `b` as it is.
 priv fn json_escape(b: u8) -> str {

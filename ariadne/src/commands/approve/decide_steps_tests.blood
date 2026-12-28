@@ -74,7 +74,7 @@ priv fn decided_answer(root: str, args: [std.json.Value]) -> std.json.Value need
     provide { std.sys.Stdio.Capture } {
         std.sys.Stdio.Capture.set_tty(is_terminal)
         provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), Progress.Quiet, Presence.StandIn, std.os.Libc, ScriptedSeat(script, root, columns) } {
-            let ran = if json || !is_terminal { provide { JsonConsole } { try run_words(words) } } else { try run_words(words) }
+            let ran = if json || !is_terminal { provide { CommandConsole(true) } { try run_words(words) } } else { try run_words(words) }
             let seen = clikit.captured(0)
             let err = ("err", clikit.str_json(without_breaks(unpainted(seen.err), root)))
             match ran {
@@ -146,7 +146,7 @@ priv fn deciding_act(root: str, name: str, args: [std.json.Value]) -> Option<std
     if name == "ari" { return .Some(decided_answer(root, args)?) }
     let owners: Map<str, u32> = Map.new()
     provide { std.sys.Stdio.Capture } {
-        provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), Progress.Quiet, Presence.StandIn, std.os.Libc, JsonConsole } {
+        provide { clikit.Sys.Fixed(root.clone(), clikit.Sys.euid(), owners), Progress.Quiet, Presence.StandIn, std.os.Libc, CommandConsole(true) } {
             if name == "pictured" { return .Some(texts_json(pictured_texts(root, with_codes(args, code_names(root), root))?)) }
             let out: Vec<std.json.Value> = []
             for line in args { out.push(usage_answer(texts_of(line))) }

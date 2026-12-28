@@ -24,7 +24,7 @@ priv fn help_with_trust(args: [str]) -> u8 needs { TrustPrompt } fails { clikit.
     let context = TrustContext { root: root.clone(), config: read_ari_config(root)? }
     match args[0] {
         "ask" => require_trusted_config(context, "run an agent")?,
-        "json" => provide { JsonConsole } { require_trusted_config(context, "run an agent")? },
+        "json" => provide { CommandConsole(true) } { require_trusted_config(context, "run an agent")? },
         "swap" => provide { SwappingConsole(args[2], args[3]) } { require_trusted_config(context, "run an agent")? },
         "show" | "report" => {
             let report = show_or_grant_trust(root, args[0] == "report", false)?
