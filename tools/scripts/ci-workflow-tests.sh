@@ -17,7 +17,7 @@ holds "concurrency" "$ci" '.concurrency == { "cancel-in-progress": true, group: 
 
 it "gives every check that the ruleset requires one job, on pull requests and on dispatched runs"
 for check in Build Lint "Type Check" Test "Integration Tests" "Release Check" "Ariadne Verify"; do
-  holds "$check" "$ci" --arg check "$check" --arg on_review "$on_review" '[.jobs[] | select(.name == $check)] | length == 1 and (.[0].if == null or .[0].if == $on_review) and .[0]["continue-on-error"] == null'
+  holds "$check" "$ci" --arg check "$check" --arg on_review "$on_review" '[.jobs[] | select(([.name] + [.strategy.matrix.include[]?.name] | index($check)) != null)] | length == 1 and (.[0].if == null or .[0].if == $on_review) and .[0]["continue-on-error"] == null'
 done
 
 it "checks out the pull request's own head commit in every job, without its credentials"
@@ -36,6 +36,10 @@ for command in "blood lint" "blood check" tools/scripts/test.sh tools/scripts/fi
 done
 holds "Blood before the commands that need it" "$ci" '
   [.jobs.lint, .jobs.typecheck, .jobs.blood | [.steps[] | .name] | index("Install Blood") < index("Fetch the Blood dependencies")] | all'
+
+it "tests the tools on macOS and on Linux, where the release plans its binaries"
+holds "the matrix" "$ci" '.jobs.test | .name == "${{ matrix.name }}" and .["runs-on"] == "${{ matrix.os }}"
+  and .strategy == { "fail-fast": false, matrix: { include: [{ name: "Test", os: "macos-latest" }, { name: "Linux Tests", os: "ubuntu-latest" }] } }'
 
 it "installs in Integration Tests the very packages that Build packs"
 holds "the hand-over" "$ci" '

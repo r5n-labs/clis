@@ -16,7 +16,7 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. Run `actionlint` and `sh tool
 |-----|------|
 | `Lint` | `blood lint` over all members and `tools/scripts/file-size.sh` |
 | `Type Check` | `blood check` over all members |
-| `Test` | `tools/scripts/test.sh`, the report of argus in Node.js (`argus/viewer/test.sh`) and its grammars (`argus/native/verify.sh`) |
+| `Test` and `Linux Tests` | on macOS and on Linux: `tools/scripts/test.sh`, the report of argus in Node.js (`argus/viewer/test.sh`) and its grammars (`argus/native/verify.sh`) |
 | `Build` | packs every npm package with stand-in programs (`tools/blood/pack-stand-ins.sh`); fails when a package lacks a file or holds one too many |
 | `Integration Tests` | installs those tarballs with npm from a registry on the loopback address and starts every command (`tools/blood/install-test.sh`) |
 | `Release Check` | `sis check` |
@@ -24,7 +24,7 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. Run `actionlint` and `sh tool
 | `Blood (<runner>)` | tests of `clikit` and the five CLIs, their launchers, release binaries, smoke tests and updates, on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`; Blood 0.0.25 cannot link for Linux on macOS |
 | `Linux Launchers` | the entry files that services of Hydra 2 and runs of Ariadne 0.18 still start, in the images of `BUN_IMAGES` |
 
-- The ruleset `develop only through checked pull requests` requires the first seven by name. Renaming one blocks every pull request until the ruleset changes. `Release Check` and `Ariadne Verify` run on pull requests and dispatched runs, the others on every event.
+- The ruleset `develop only through checked pull requests` requires the jobs of the first seven rows by name, except `Linux Tests`. Renaming one blocks every pull request until the ruleset changes. `Release Check` and `Ariadne Verify` run on pull requests and dispatched runs, the others on every event.
 - A new CLI joins `Build` and `Integration Tests` through its `release.conf`.
 - `Blood` and `Ariadne Verify` install npm 11, because the tests of sisyphus pack and publish with it.
 - Only a Linux runner shows two things: the launcher of atlas refuses Alpine and names the supported platforms, and the release binaries for x64 start on a CPU without AVX (`qemu-x86_64 -cpu qemu64`), for which `build-release.sh` sets `BLOOD_CPU=generic`.
