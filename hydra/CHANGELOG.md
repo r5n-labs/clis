@@ -1,5 +1,219 @@
 # @r5n/hydra
 
+## 🐛 3.1.1 (2026-12-28)
+
+### 🪨 Chores
+
+- [`bcc12c5`](https://github.com/r5n-labs/clis/commit/bcc12c5) chore: remove the TypeScript code and its toolchain (#276)
+  <details>
+  <summary>Details</summary>
+
+  * chore(ari): plan the removal of the TypeScript code and its toolchain
+  
+  * refactor: delete the TypeScript that nothing runs any more
+  
+  The former shared package, its builder, the publishing of TypeScript
+  packages and the scripts that recorded what the TypeScript programs
+  answered. The recordings stay, the Blood tests read them. The branch
+  old/legacy keeps all of it.
+  
+  * test(sisyphus): compare with the recordings only, without Bun or TypeScript
+  
+  The stand-in servers run on Node, which npm needs anyway, and the generated
+  workflows are read with the yaml package of Blood. The code that asked the
+  TypeScript sisyphus for new recordings is gone, and with it the one test that
+  did nothing without it.
+  
+  * docs: describe a repository of Blood programs without a TypeScript toolchain
+  
+  * test(hydra): compare with the recordings only, without TypeScript
+  
+  The code that asked the TypeScript hydra for new recordings is gone, with the
+  inputs and the second homes that only it used. Two GitHub tests compared a
+  recording with a constant unless they were recording; they now run the client
+  against the stand-in gh and curl. The test of a real curl against a server of
+  the TypeScript code could only run while recording and is deleted.
+  
+  * refactor(argus): draw the HTML report with plain JavaScript
+  
+  The viewer was written in React and TypeScript and needed Bun, one pinned
+  release of it, to be bundled into the program. It is now a few JavaScript
+  modules and a stylesheet that a browser runs as they are. `embed.sh` joins
+  them into the one script of the page and writes the Blood source, and a
+  test fails while that source is older than the modules.
+  
+  The page shows, filters, sorts, pages and copies the same; its style is
+  the same file. Prism stays, as an unchanged copy of the 31 components in
+  use with its licence. React and banditypes are gone from the page, which
+  makes every report about 217 KB smaller.
+  
+  The tests run with `node --test` and no package.
+  
+  * test(argus): drop the mode that recorded the TypeScript Argus
+  
+  The reference scripts that answered while recording are gone, so nothing
+  can record again. Seven tests ran only then and returned at once
+  otherwise; they go with the inputs, plans and temporary directories that
+  only the TypeScript side read. What compares the program with a recording
+  stays as it was, and no recording changes.
+  
+  * refactor(argus): check scripts and grammars without Bun
+  
+  `sparse-tables` is awk now. `verify.sh` proves with it, on every run, that
+  the three sparse parsers give back what tree-sitter generated, which
+  `bun test` did before. `regenerate.sh` lets tree-sitter run the grammars
+  with Node.js.
+  
+  The smoke test has the questions of its project answered by a stand-in
+  for the model and refuses a second run that asks again. With an older
+  Argus in ARGUS_BEFORE that one asks first, which replaces
+  `answers-test.ts`.
+  
+  `upgrade-test` goes: it proved the step from the TypeScript Argus, which
+  people left with 0.8.
+  
+  * docs(argus): describe the viewer and the recordings as they are now
+  
+  The guide named the recorder, the reference scripts and the bundler,
+  which are gone. It says how to change the page, that recordings are never
+  written again, and what to compare instead after a change.
+  
+  * test(ariadne): drop the mode that ran the TypeScript code beside Blood
+  
+  With ARIADNE_REFERENCE set, the tests of ariadne ran the TypeScript code
+  too and wrote the recordings anew. The scripts behind that variable are
+  deleted, so the mode could never run again. The recordings stay as they
+  are, and every test reads all of its entries as before.
+  
+  - `testing/recording_tests.blood` only reads: `is_live`, the reference
+    command and the writing are gone.
+  - The cases that only a recording run compared are gone, with their
+    seeds, limits, titles and generators, and ARIADNE_ROUNDS with them.
+  - The tests of locks, leases, records and refreshes race the helper of
+    this package alone. The two that let both versions take turns keep the
+    part that ran without the variable, under names that say what it is.
+  - Comments and the guides below `src/` no longer name deleted scripts.
+  
+  No test is deleted.
+  
+  * refactor(tools): install the packed packages without Bun
+  
+  The install test becomes a shell script with a registry in plain Node, which
+  every machine with npm has. The registry, the fixture for npm and the terminal
+  stand in files of their own, because the upgrade tests need the same.
+  
+  Installing the packages with Bun is no longer tested.
+  
+  * refactor(tools): turn the release and size programs into shell scripts
+  
+  The plan and the check of the release binaries, the reservation of an npm
+  name and the limit on file sizes no longer need Bun. They refuse what the
+  TypeScript programs refused, with the same words, and give the workflows the
+  same outputs. The limit of 1000 lines now covers Blood, shell and JavaScript
+  files; generated files are left out.
+  
+  `sh tools/scripts/test.sh` runs their tests, each in a home of its own.
+  
+  * build!: install, check and release without Bun and Biome
+  
+  The root package holds only the released ari, argus and sis and lefthook, and
+  `npm ci` installs them from a lock file. Nothing in the repository is written
+  in TypeScript any more, so its compiler, its linter and its runtime only cost
+  time in every job.
+  
+  The checks that the ruleset of develop requires keep their names and get work
+  of their own: Lint runs `blood lint` and the limit on file sizes, Type Check
+  runs `blood check`, Test runs the tests of the tools and of the report of
+  argus. The Blood job no longer repeats them. The job Linux Tests is gone.
+  
+  Ariadne Verify builds the Blood ariadne of the base commit and fails when the
+  base has none. The workflows start sis from node_modules/.bin, since npx would
+  hand its settings to the npm that sis starts.
+  
+  The tests of the workflows, the installer of Blood and the packaging are shell
+  scripts that run the scripts of the workflow steps in a fixture.
+  
+  * chore: ask argus only the questions that concern Blood
+  
+  No file is left that the questions about TypeScript could match. The 15
+  questions that stay plan exactly what they planned before for every Blood
+  file; `old/legacy` keeps the others.
+  
+  * docs(tools): describe the tools and workflows as they are now
+  
+  The guides of tools/ and .github/ name the shell programs, the work of each
+  required check and the settings outside the repository, and leave out what
+  only concerned TypeScript, Bun and Biome. Tests check the links of every
+  document, the commands that the guides must name, and that `npm ci` installed
+  the pinned programs.
+  
+  * test(hydra,ariadne): update between native versions with npm only
+  
+  The upgrade tests started from the TypeScript programs and needed Bun. Now
+  hydra is updated while its supervisor runs a job from the definition that
+  `hydra service install` wrote, and ariadne updates itself with `ari update
+  --apply` at a terminal, which renews the installation for a user.
+  
+  * docs(hydra): drop the recorder and Bun from the guide
+  
+  The recordings can no longer be made again, so the guide says how a wanted
+  difference is tested instead.
+  
+  * docs(ariadne): describe the recordings and tables as fixed
+  
+  Nothing can record the answers of the TypeScript Ariadne again, and the script
+  that wrote the Unicode tables needs the engine of Bun: the perl of macOS knows
+  Unicode 13, the tables hold 17. The guide says where the tables came from and how
+  a wanted difference is tested.
+  
+  * test(tools): plan the argus questions over code that argus can read
+  
+  * ci: test the tools on Linux too, where the release plans its binaries
+  
+  * docs: name the scripts that replaced the TypeScript ones
+  
+  * test(sisyphus): run the scripts of generated workflows without Bun on the machine
+  
+  * test(ariadne): do not let a shell outlive the child that a signal ended
+  
+  A signal reaches the processes of a group one after another. When it ended
+  `sleep` first, the shell of a stand-in went on and ended with 0, so a test
+  failed now and then although ari had stopped the program. The stand-ins end
+  by the same signal now, and one that nobody stops still ends with 0.
+  
+  * fix(tools): install the pinned Blood toolchain without a variable
+  
+  The setup in the README stopped at its first command, because the installer took the version from BLOOD_VERSION only. It now reads the pin of workspace.blood when nobody names a version.
+  
+  * docs: say in comments what the code does, not which TypeScript file it came from
+  
+  The files are gone from this branch. Only comments change.
+  
+  * docs: take the names of former files and functions off the comments
+  
+  About 2,300 comments named the TypeScript file or function that a piece of code came from. They now say what the code does, or are gone where the name and the signature say it. Only comments change.
+  
+  * docs: write the READMEs and guides for the native programs
+  
+  Each README now installs, starts and explains its tool on a page or two, and links to guides for the rest. The references of atlas and argus have files of their own, lists of changes between versions stand in the upgrade guides, and the guides for contributors no longer describe the TypeScript code. Commands and quick starts were run with the built programs.
+  
+  * docs: say what the last comments about former functions meant
+  
+  * docs(ariadne): split the README into guides
+  
+  The README is 157 lines instead of 524. Setup, tasks, memory and unattended runs have guides of their own, and the guide for contributors names what stands in the tree today. The rule that ari waits and changes files through its platform/ only is tested again: its test was TypeScript and went with the rest.
+  
+  * build: lock the released tools that work on this repository
+  
+  argus 0.10.0, ariadne 0.19.0 and sisyphus 0.19.0 are native programs, so npm ci is all that a checkout needs.
+  
+  * chore(ari): finish the task that removes the TypeScript code
+  
+  * test(tools): give a step under test a pipe for its stderr
+  
+  On Linux tee /dev/stderr opens the file behind stderr again and empties it, so the message of a failed release build was lost in the test. GitHub reads a step through pipes, and so does the test now.
+  </details>
+
 ## ✨ 3.1.0 (2026-12-28)
 
 ### 🪨 Features

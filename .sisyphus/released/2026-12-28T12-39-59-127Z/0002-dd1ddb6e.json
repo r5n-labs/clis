@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "Two tests of ariadne compared the real task records in this repository's `.ari/` with what the TypeScript version read in them. #279 removed `.ari/`, so both fail on `develop`.\n\n- `ariadne/fixtures/records.tar.xz` (710 KB) holds the 471 records, contracts and notes that the recording knows. The tests unpack it into a temporary directory.\n- The comparison is stricter: every file must have an answer in the recording. Files that it did not know used to be passed over.\n\nBoth tests pass on macOS, and the first fails when one byte of one file changes.",
+      "hash": "10c14b8",
+      "message": "keep the real records that two tests read as a fixture (#280)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "test(ariadne): keep the real records that two tests read as a fixture (#280)",
+      "type": "test"
+    }
+  ],
+  "id": "0002-dd1ddb6e",
+  "message": "Tests",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}

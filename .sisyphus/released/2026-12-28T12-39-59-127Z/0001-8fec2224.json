@@ -1,0 +1,21 @@
+{
+  "commits": [
+    {
+      "body": "Makes the programs smaller and faster without changing what they do.\n\n**argus**\n- The large parse tables are packed and unpacked in memory for the language that a run needs: 6,002,321 → 2,733,041 bytes on macOS arm64, and the size budget goes from 7 to 4 MiB. `argus/native/verify.sh` proves that they equal the vendored tables, every parse step included.\n- `run --dry-run` hashes a context once for the questions that share it: 12.7 → 7.6 s without changed files, 28.0 → 20.9 s with 639 (processor time, median of 15 pairs).\n- A small run needs about 13 MB of memory instead of 8 MB.\n\n**ariadne**\n- Every command runs under one console layer and one progress layer. Blood compiles what runs below a layer once for each type of it, so `--json` was a second copy of nearly every command: 5,273,317 → 5,005,605 bytes on macOS arm64.\n- Listing tasks no longer puts together the path of every hash in every record.\n- `ari propose` reads one task again after it filed a proposal, not every task of every worktree.\n- The guard of the files of ari asks git only about the places that it searches, so git no longer hashes the whole project a second time for it. It still asks anew after every gate; a test compares both questions in 25 kinds of repository.\n- `propose --contract` 1,379 → 669 ms, `task` 471 → 367 ms on a repository with 560 task files (processor time, median of 15 pairs).",
+      "hash": "74b691c",
+      "message": "smaller and faster argus and ariadne (#281)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/ariadne"
+      ],
+      "subject": "perf: smaller and faster argus and ariadne (#281)",
+      "type": "perf"
+    }
+  ],
+  "id": "0001-8fec2224",
+  "message": "Performance",
+  "patch": [
+    "@r5n/argus",
+    "@r5n/ariadne"
+  ]
+}
