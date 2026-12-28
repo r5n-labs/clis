@@ -118,12 +118,20 @@ run_step() {
   run in_step "$step_directory" "$@" bash --noprofile --norc -eo pipefail -c "$script"
 }
 
+# A step writes its stderr to a pipe, as on GitHub. On Linux `tee /dev/stderr` would empty a file.
 in_step() {
   (
     cd "$1"
     shift
-    exec env -i HOME="$scratch/home" TMPDIR="$scratch/tmp" PATH="$bin:/usr/bin:/bin" \
-      GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=2 \
-      GIT_CONFIG_KEY_0=protocol.allow GIT_CONFIG_VALUE_0=never GIT_CONFIG_KEY_1=protocol.file.allow GIT_CONFIG_VALUE_1=user "$@"
+    {
+      {
+        ended=0
+        env -i HOME="$scratch/home" TMPDIR="$scratch/tmp" PATH="$bin:/usr/bin:/bin" \
+          GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=2 \
+          GIT_CONFIG_KEY_0=protocol.allow GIT_CONFIG_VALUE_0=never GIT_CONFIG_KEY_1=protocol.file.allow GIT_CONFIG_VALUE_1=user "$@" 2>&1 >&3 3>&- || ended=$?
+        echo "$ended" > "$scratch/ended"
+      } | cat >&2
+    } 3>&1
   )
+  return "$(cat "$scratch/ended")"
 }

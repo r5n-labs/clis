@@ -70,6 +70,11 @@ holds "npm 11 for the tests of sisyphus" "$ci" '[.jobs.blood.steps[].name] | ind
 holds "one way to install npm 11" "$ci" '[.jobs[].steps[] | select(.name == "Install npm 11")] | length > 2 and (unique | length == 1)'
 holds "the licences" "$ci" '[.jobs.blood.steps[].run] | index("sh tools/blood/notices.sh --check") != null'
 
+it "gives a step a pipe for its stderr, as GitHub does"
+printf '{"jobs":{"a":{"steps":[{"name":"b","run":"[ -p /dev/stderr ] && echo pipe; echo told >&2; exit 7"}]}}}' | place "$scratch/pipe.json"
+run_step "$scratch/pipe.json" a b "$scratch"
+same "the step" "$status $said $told" "7 pipe told"
+
 it "fails when a release binary cannot be built or is too large, and reports no size"
 for unit in atlas sisyphus hydra argus ariadne; do
   echo "echo \"error: \$1 $over_budget\" >&2; exit 1" | place "$scratch/over/$unit/scripts/build-release.sh"
