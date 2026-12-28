@@ -163,9 +163,9 @@ test "import: the memory of Claude Code is found and read as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-import")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        assert_same_imports(mut r, "location", dir, location_story(), true)?
-        assert_same_imports(mut r, "candidates", dir, candidates_story(), true)?
-        assert_same_imports(mut r, "values", dir, import_values_story(), true)?
+        assert_same_imports(mut r, "location", dir, location_story())?
+        assert_same_imports(mut r, "candidates", dir, candidates_story())?
+        assert_same_imports(mut r, "values", dir, import_values_story())?
         close_recording(r)?
     }
 }
@@ -176,10 +176,10 @@ test "import: a proposal and its undo change what they change in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-import")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        assert_same_imports(mut r, "applied", dir, applied_import_story(), true)?
-        assert_same_imports(mut r, "refused", dir, refused_import_story(), true)?
-        assert_same_imports(mut r, "undone", dir, import_undo_story(), true)?
-        assert_same_imports(mut r, "hints", dir, hint_story(), true)?
+        assert_same_imports(mut r, "applied", dir, applied_import_story())?
+        assert_same_imports(mut r, "refused", dir, refused_import_story())?
+        assert_same_imports(mut r, "undone", dir, import_undo_story())?
+        assert_same_imports(mut r, "hints", dir, hint_story())?
         close_recording(r)?
     }
 }

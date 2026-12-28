@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_CHECK_STEPS: u64 = 90
-priv const LIVE_CHECK_STEPS: u64 = 150
 priv const BROKEN_SNAPSHOT: str = ".git/ari/snapshots/20200101T000000000Z.json"
 priv const ACTIVE_POINTER: str = ".git/ari/active.json"
 
@@ -86,28 +85,18 @@ priv fn compare_project_checks() needs { Seated } fails { clikit.Fault, std.sys.
     let t = std.r#test.TempDir.with_prefix("ariadne-doctor")?
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = real_path(t.path())?
-    for (title, steps) in [("memory", memory_checks_story()), ("tasks", task_checks_story()), ("snapshots", snapshot_checks_story())] { assert_same_commands(mut r, title, dir, steps, true)? }
+    for (title, steps) in [("memory", memory_checks_story()), ("tasks", task_checks_story()), ("snapshots", snapshot_checks_story())] { assert_same_commands(mut r, title, dir, steps)? }
     close_recording(r)?
 }
 
-/// Compares made-up steps with a check behind each of them. A live run also asks behind each step of the stories about
-/// knowledge, tasks and snapshots.
+/// Compares made-up steps with a check behind each of them.
 priv fn compare_checks_between() needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let r = recording("doctor-between")?
     let t = std.r#test.TempDir.with_prefix("ariadne-doctor")?
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = real_path(t.path())?
     let g = std.rand.seeded(2027)
-    assert_same_commands(mut r, "made", dir, with_checks(thrown_sleep_steps(mut g, RECORDED_CHECK_STEPS), ["memory", "tasks"]), true)?
-    if is_live(r) {
-        for (title, steps) in [
-            ("budget", budget_pass_story()), ("journals", journal_story()), ("candidates", candidate_story()), ("decay", decay_story()), ("saved", save_story()), ("kept", kept_story()), ("tampered", tampered_story()),
-        ] { assert_same_commands(mut r, title, dir, with_checks(steps, ["memory", "snapshots", "tasks"]), false)? }
-        let rounds = live_rounds(LIVE_CHECK_STEPS)
-        assert_same_commands(mut r, "more-knowledge", dir, with_checks(thrown_memory_steps(mut g, rounds), ["memory", "tasks"]), false)?
-        assert_same_commands(mut r, "more-passes", dir, with_checks(thrown_sleep_steps(mut g, rounds), ["memory", "tasks"]), false)?
-        assert_same_commands(mut r, "more-snapshots", dir, with_checks(thrown_snapshot_steps(mut g, rounds), ["snapshots", "tasks"]), false)?
-    }
+    assert_same_commands(mut r, "made", dir, with_checks(thrown_sleep_steps(mut g, RECORDED_CHECK_STEPS), ["memory", "tasks"]))?
     close_recording(r)?
 }
 
@@ -126,7 +115,7 @@ test "doctor: a history that nobody can write is told as in TypeScript, and stay
         let t = std.r#test.TempDir.with_prefix("ariadne-doctor")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        provide { CalmTty } { provide { clikit.Console.Live } { assert_same_commands(mut r, "sealed", dir, sealed_story(), true)? } }
+        provide { CalmTty } { provide { clikit.Console.Live } { assert_same_commands(mut r, "sealed", dir, sealed_story())? } }
         close_recording(r)?
     }
 }

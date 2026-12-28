@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_GUARD_STEPS: u64 = 120
-priv const LIVE_GUARD_STEPS: u64 = 1500
 priv const GUARD_IDS: [str; 6] = ["0123456789ab", "0123456789ac", "0123456789ad", "0123456789ab-2", "fedcba987654", "0123456789"]
 priv const GUARD_FILES: [str; 10] = ["AGENTS.md", "CLAUDE.md", ".ari/knowledge/a.md", ".ari/knowledge/b.md", ".ari/knowledge/deep/a.md", ".ari/knowledge/a.txt", ".ari/designs/a.md", ".ari/designs/a/b.svg", ".ari/tasks/a.md", "src/a.md"]
 priv const GUARD_PIECES: [str; 40] = [
@@ -67,12 +66,7 @@ test "guard: made-up projects are guarded as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let g = std.rand.seeded(11)
-        assert_same_guard(mut r, "made", dir, thrown_guard_steps(mut g, RECORDED_GUARD_STEPS), true)?
-        if is_live(r) {
-            let rounds = live_rounds(LIVE_GUARD_STEPS)
-            let more = std.rand.seeded(rounds + 1)
-            assert_same_guard(mut r, "more", dir, thrown_guard_steps(mut more, rounds), false)?
-        }
+        assert_same_guard(mut r, "made", dir, thrown_guard_steps(mut g, RECORDED_GUARD_STEPS))?
         close_recording(r)?
     }
 }

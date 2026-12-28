@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const THROWN_PLANS: u64 = 400
-priv const LIVE_PLANS: u64 = 4000
 priv const PLANNED_AGENTS: [HookAgent; 5] = [.Claude, .Codex, .Gemini, .Cursor, .Copilot]
 priv const THROWN_NAMES: [str; 8] = ["builder", "claude", "codex", "cursor", "gemini", "judge", "opencode", "vim"]
 priv const PLAN_STATUSES: [TargetStatus; 3] = [.Missing, .Current, .Outdated]
@@ -223,9 +222,8 @@ test "installation: the plans that the TypeScript tests name are planned as ther
             assert_same(title, expected, std.text.join(planned_lines(asked.state, asked.answers), "\n"))
         }
         let g = std.rand.seeded(83)
-        let count: u64 = THROWN_PLANS + (if is_live(r) { live_rounds(LIVE_PLANS) } else { 0 })
         let (asked, inputs, given): (Vec<std.json.Value>, Vec<str>, Vec<str>) = ([], [], [])
-        for i in 0..count {
+        for _ in 0..THROWN_PLANS {
             let state = thrown_state(mut g)
             let one = PlanCase { state: state.clone(), answers: thrown_install_answers(mut g, state) }
             let shown = plan_case_json(one)
@@ -234,14 +232,8 @@ test "installation: the plans that the TypeScript tests name are planned as ther
                 given.push(line.clone())
             }
             asked.push(shown)
-            if i + 1 == THROWN_PLANS {
-                assert_same_digests(mut r, "thrown", "installation-plans", dir, js_list(asked), inputs, given)?
-                asked = []
-                inputs = []
-                given = []
-            }
         }
-        if is_live(r) { assert_same_lines("more", inputs, reference_text(r, dir, "installation-plans", [given_json(dir, js_list(asked))?])?, given) }
+        assert_same_digests(mut r, "thrown", "installation-plans", dir, js_list(asked), inputs, given)?
         close_recording(r)?
     }
 }

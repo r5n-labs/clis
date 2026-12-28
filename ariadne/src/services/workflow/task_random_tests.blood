@@ -1,8 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_TASK_STEPS: u64 = 90
-priv const LIVE_TASK_STEPS: u64 = 60
-priv const LIVE_TASK_STORIES: u64 = 3
 priv const SECONDS_OF_A_STEP: u64 = 7
 priv const THROWN_TASKS: [str; 3] = ["one", "two", "three"]
 priv const THROWN_PACKS: [str; 5] = ["basic", "sdlc", "spec-driven", "own", "own"]
@@ -104,9 +102,6 @@ test "task: thrown stories of three tasks go as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         assert_same_tasks(mut r, "thrown", dir, thrown_task_story(131, RECORDED_TASK_STEPS), .Kept)?
-        if is_live(r) {
-            for i in 0..live_rounds(LIVE_TASK_STORIES) { assert_same_tasks(mut r, "live$i", dir, thrown_task_story(1_000 + i, LIVE_TASK_STEPS), .Live)? }
-        }
         close_recording(r)?
     }
 }

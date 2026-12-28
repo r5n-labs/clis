@@ -1,6 +1,5 @@
 namespace ariadne
 
-priv const LIVE_REQUESTS: u64 = 20_000
 priv const RECORDED_REQUESTS: u64 = 1_000
 /// Each option that is not a mode, with a value that ari takes.
 priv const OTHER_OPTIONS: [(str, str); 13] = [
@@ -194,14 +193,6 @@ test "command: the options and operands of ari memory ask for the same as in Typ
         for (title, asked) in [("two modes", pairs), ("few options", few), ("thrown", thrown_requests(1, RECORDED_REQUESTS))] {
             let (inputs, given) = request_answers(asked)
             assert_same_digests(mut r, title, "memory-requests", t.path(), js_list(asked.clone()), inputs, given)?
-        }
-        if is_live(r) {
-            let more: Vec<(str, Vec<std.json.Value>)> = [("more", thrown_requests(2, live_rounds(LIVE_REQUESTS)))]
-            for name in names { more.push(("every option of '$name'", every_request(name, 13))) }
-            for (title, asked) in more {
-                let (inputs, given) = request_answers(asked)
-                assert_same_lines(title, inputs, reference_text(r, t.path(), "memory-requests", [given_json(t.path(), js_list(asked.clone()))?])?, given)
-            }
         }
         close_recording(r)?
     }

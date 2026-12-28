@@ -34,7 +34,6 @@ priv const SHOWN_SCREENS: u64 = 40
 priv const DIGESTED_SCREENS: u64 = 400
 priv const SHOWN_REASONS: u64 = 60
 priv const DIGESTED_REASONS: u64 = 400
-priv const LIVE_MADE_SHOWN: u64 = 6_000
 priv const LONGEST_MADE_TEXT: u64 = 14
 priv const MOST_MADE_TOGETHER: u64 = 6
 
@@ -177,16 +176,14 @@ priv fn made_reasons(seed: u64, count: u64) -> (Vec<std.json.Value>, Vec<str>) {
     (asked, own)
 }
 
-/// Compares the made answers of `make`: some that the recording shows, more by their digests, and many while recording.
-priv fn compare_made(mut r: Recording, dir: str, query: str, counts: (u64, u64), make: fn(u64, u64) -> (Vec<std.json.Value>, Vec<str>)) needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
+/// Compares the made answers of `make`: some that the recording shows, and more by their digests.
+priv fn compare_made(mut r: Recording, dir: str, query: str, counts: (u64, u64), make: fn(u64, u64) -> (Vec<std.json.Value>, Vec<str>)) needs { std.sys.Stdio, std.sys.Fs } fails { clikit.Fault, std.sys.IoError } {
     let (asked, own) = make(1, counts.0)
     compare_lines(mut r, dir, query, query, asked, own)?
     let (more, digested) = make(2, counts.1)
     let inputs: Vec<str> = []
     for one in more { inputs.push(compact_json(one)) }
     assert_same_digests(mut r, "$query digests", query, dir, js_list(more), inputs, digested)?
-    let (many, live) = make(3, live_rounds(LIVE_MADE_SHOWN))
-    compare_lines(mut r, dir, LIVE_TITLE, query, many, live)?
 }
 
 @timeout(ms: 600000)

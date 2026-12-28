@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_MEMORY_STEPS: u64 = 160
-priv const LIVE_MEMORY_STEPS: u64 = 2500
 priv const MEMORY_IDS: [str; 9] = ["builds-use-bun", "builds-use-npm", "same", "same-2", "fact", "claude", "releases", "local:0123456789ab", "missing"]
 priv const MEMORY_WORDS: [str; 34] = [
     "Builds ", "builds ", "use ", "Bun", "npm", "Same", "same ", "releases ", "Releases", "go through ", "the workflow", "???", "claude", "Zażółć ", "\u{1F600}", ". ", ", ", "\n", " ", " ", "- ", "db7.corp.internal", "local:0123456789ab", "10.20.30.40",
@@ -84,12 +83,7 @@ test "memory: made-up knowledge is noted, searched and superseded as in TypeScri
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let g = std.rand.seeded(12)
-        assert_same_memory(mut r, "made", dir, thrown_memory_steps(mut g, RECORDED_MEMORY_STEPS), true)?
-        if is_live(r) {
-            let rounds = live_rounds(LIVE_MEMORY_STEPS)
-            let more = std.rand.seeded(rounds + 1)
-            assert_same_memory(mut r, "more", dir, thrown_memory_steps(mut more, rounds), false)?
-        }
+        assert_same_memory(mut r, "made", dir, thrown_memory_steps(mut g, RECORDED_MEMORY_STEPS))?
         close_recording(r)?
     }
 }

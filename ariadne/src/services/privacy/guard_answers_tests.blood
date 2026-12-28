@@ -160,17 +160,15 @@ priv fn guard_line(outcome: Result<Option<std.json.Value>, clikit.Fault>) -> str
     }
 }
 
-/// Runs `steps` in a new repository for each version, and compares everything that `guard_lines` gives.
-/// `kept` says whether the answers belong to the recording.
-priv fn assert_same_guard(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Guard, Store } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+/// Runs `steps` in a new repository, and compares everything that `guard_lines` gives.
+priv fn assert_same_guard(mut r: Recording, title: str, dir: str, steps: [std.json.Value]) needs { Guard, Store } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let home = std.path.join(dir, title)
     let mine = std.path.join(home, "blood")
     std.sys.Fs.make_dir_all(home)?
     provide { std.sys.Env.Fixed(logged_git(home)?) } {
-        for root in [std.path.join(home, "typescript"), mine.clone()] { build_fixture(root, "git init -q; git commit -q --allow-empty -m first; git tag base")? }
+        build_fixture(mine, "git init -q; git commit -q --allow-empty -m first; git tag base")?
         std.sys.Fs.remove(std.path.join(home, "git.log"))?
-        let given = given_json(home, js_list(steps.to_vec()))?
-        let expected = if kept { answer(mut r, title, home, "guard", [given])? } else { reference_text(r, home, "guard", [given])? }
+        let expected = answer(mut r, title, home, "guard", [given_json(home, js_list(steps.to_vec()))?])?
         assert_same(title, expected, std.text.join(guard_lines(mine, steps)?, "\n").replace(mine, "<root>"))
     }
 }

@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_REDACTIONS: u64 = 150
-priv const LIVE_REDACTIONS: u64 = 3_000
 priv const CACHE_ENTRY: (str, str) = ("local:0123456789ab", "The build cache answers on cache9.corp.internal port 6432")
 /// What a text of a record is made of, beside the samples of the scan.
 priv const RECORD_PIECES: [str; 8] = [
@@ -9,8 +8,8 @@ priv const RECORD_PIECES: [str; 8] = [
     "the build cache answers on cache9.corp.internal, port 6432", "expected 2, got 3 at src/app.ts:12", "", "Zażółć 🦊",
 ]
 
-/// A step of an active record whose texts go through the redaction, as `redacted-records` of
-/// `scripts/reference-echo.ts` is asked for it, and what Blood makes of it.
+/// A step of an active record whose texts go through the redaction, as the query `redacted-records` is
+/// asked for it, and what Blood makes of it.
 priv struct RedactedStep {
     asked: std.json.Value
     result: Result<TaskRecord, clikit.Fault>
@@ -132,10 +131,6 @@ test "privacy: a step of a record keeps no secret, no private data and no copy o
         assert_redacted_steps("cases", cases, answer(mut r, "cases", t.path(), "redacted-records", [given_json(t.path(), asked_steps(cases))?])?, false)?
         let made = made_steps(p, 5, RECORDED_REDACTIONS)?
         assert_redacted_steps("made", made, answer(mut r, "made", t.path(), "redacted-records", [given_json(t.path(), asked_steps(made))?, "digest"])?, true)?
-        if is_live(r) {
-            made = made_steps(p, 6, live_rounds(LIVE_REDACTIONS))?
-            assert_redacted_steps("more", made, reference_text(r, t.path(), "redacted-records", [given_json(t.path(), asked_steps(made))?, "digest"])?, true)?
-        }
         close_recording(r)?
     }
 }

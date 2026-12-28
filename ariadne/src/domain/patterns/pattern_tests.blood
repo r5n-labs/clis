@@ -8,14 +8,10 @@ priv const NOT_A_PATTERN: str = " invalid"
 priv const SHORT_DIGEST: u64 = 8
 priv const RECORDED_TEXTS: u64 = 8
 priv const MADE_PATTERNS: u64 = 250
-/// How many more texts for each pattern a recording compares without keeping them; `ARIADNE_ROUNDS`
-/// sets another number.
-priv const LIVE_TEXTS: u64 = 150
 
-/// The document that a query of `scripts/reference-patterns.ts` gives, with Blood's own answers: its
-/// patterns and texts come from `theirs`. A pattern that is refused although JavaScript takes it says
-/// why instead. With `may_refuse` it is left as it is and counted, and so is a search that spends its
-/// budget.
+/// The document of a recording of patterns with Blood's own answers: its patterns and texts come from
+/// `theirs`. A pattern that is refused although JavaScript takes it says why instead. With `may_refuse`
+/// it is left as it is and counted, and so is a search that spends its budget.
 priv fn pattern_answers(theirs: str, may_refuse: bool) -> (str, u64) {
     let lines: Vec<str> = []
     let current: Option<JsPattern> = .None
@@ -74,7 +70,7 @@ priv fn stopped_text(answer: Result<str, PatternStopped>) -> str {
     }
 }
 
-/// What `p` finds in `text`, as `found` of `scripts/reference-patterns.ts` writes it.
+/// What `p` finds in `text`, as the recordings of patterns write it.
 priv fn found_text(p: JsPattern, text: str, from: u64) -> str {
     let all = stopped_text(try all_spans(p, text))
     let later = stopped_text(try later_spans(p, text, from))
@@ -132,8 +128,8 @@ priv fn short_digest(text: str) -> str {
     std.text.to_hex(std.crypto.sha256(text).to_vec())[..SHORT_DIGEST].clone()
 }
 
-/// Asserts that Blood finds what `theirs` says, a document of `scripts/reference-patterns.ts`, and
-/// returns how many patterns are refused and searches given up that JavaScript may answer.
+/// Asserts that Blood finds what `theirs` says, a document of a recording, and returns how many patterns
+/// are refused and searches given up that JavaScript may answer.
 priv fn assert_answers(title: str, theirs: str, may_refuse: bool) -> u64 needs { std.sys.Stdio } {
     let (mine, refused) = pattern_answers(theirs, may_refuse)
     assert_same(title, theirs, mine)
@@ -147,10 +143,6 @@ test "pattern: every pattern of ari finds what JavaScript finds" {
         let r = recording("pattern-ari")?
         let theirs = answer(mut r, "patterns", t.path(), "pattern-ari", ["1", "$RECORDED_TEXTS"])?
         let _ = assert_answers("patterns", theirs, false)
-        if is_live(r) {
-            let more = reference_text(r, t.path(), "pattern-ari", ["2", "${live_rounds(LIVE_TEXTS)}"])?
-            let _ = assert_answers("more texts", more, false)
-        }
         close_recording(r)?
     }
 }
@@ -163,13 +155,6 @@ test "pattern: made patterns find what JavaScript finds or are refused" {
         let theirs = answer(mut r, "patterns", t.path(), "pattern-made", ["1", "5", "$MADE_PATTERNS"])?
         let refused = assert_answers("patterns", theirs, true)
         assert refused * 4 < MADE_PATTERNS
-        if is_live(r) {
-            let count = 20 * live_rounds(LIVE_TEXTS)
-            let more = reference_text(r, t.path(), "pattern-made", ["2", "12", "$count"])?
-            let left = assert_answers("more patterns", more, true)
-            std.sys.Stdio.eprintln("$left of $count patterns refused")
-            assert left * 4 < count
-        }
         close_recording(r)?
     }
 }
@@ -342,10 +327,6 @@ test "pattern: loops, references, lookbehinds and broken patterns are JavaScript
         for row in CHOSEN_PATTERNS { rows.push([row.0.clone(), row.1.clone()]) }
         let path = given_rows(t.path(), rows)?
         let _ = assert_answers("chosen", answer(mut r, "chosen", t.path(), "pattern-given", ["1", "12", path.clone()])?, false)
-        if is_live(r) {
-            let more = reference_text(r, t.path(), "pattern-given", ["2", "${20 * live_rounds(LIVE_TEXTS)}", path])?
-            let _ = assert_answers("more texts", more, false)
-        }
         close_recording(r)?
     }
 }

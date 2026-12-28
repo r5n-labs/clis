@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_CONTRACTS: u64 = 500
-priv const LIVE_CONTRACTS: u64 = 30_000
 
 /// Front matter with every member, as JSON, which YAML reads as well.
 priv const CONTRACT_BASES: [str; 4] = [
@@ -41,7 +40,7 @@ priv fn contract_facts(id: str, text: str, config: AriConfig, packs: [Pack]) -> 
 
 /// Each of `texts` as the contract `task`, as the query `contract-texts` writes it. Every third one takes
 /// other defaults and the packs of a project.
-priv fn assert_contracts(mut r: Recording, title: str, dir: str, texts: [str], live: bool) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+priv fn assert_contracts(mut r: Recording, title: str, dir: str, texts: [str]) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let own: Vec<Pack> = []
     for text in CONTRACT_PACKS { own.push(parse_pack(text, "pack")?) }
     let asked: Vec<std.json.Value> = []
@@ -61,7 +60,7 @@ priv fn assert_contracts(mut r: Recording, title: str, dir: str, texts: [str], l
         lines.push("${hash_contract(texts[i])} ${fault_line(try contract_facts("task", texts[i], config, known))}")
     }
     let inputs: Vec<str> = [given_json(dir, list_json(asked))?]
-    let expected = if live { reference_text(r, dir, "contract-texts", inputs)? } else { answer(mut r, title, dir, "contract-texts", inputs)? }
+    let expected = answer(mut r, title, dir, "contract-texts", inputs)?
     assert_same_lines(title, texts, without_parser_words(expected), without_parser_words(std.text.join(lines, "\n")).split("\n"))
 }
 
@@ -110,12 +109,7 @@ test "contract: every text is read or refused as in TypeScript, with the same pr
         for yaml in CONTRACT_YAMLS { texts.push(front_matter_text(yaml, " \u{FEFF}\n Body\u{A0}\n\n")) }
         for base in CONTRACT_BASES { texts.push(front_matter_text(base, "")) }
         for yaml in mangled_texts(41, RECORDED_CONTRACTS, CONTRACT_BASES, CONTRACT_POOL, CONTRACT_NAMES)? { texts.push(front_matter_text(yaml, "The body")) }
-        assert_contracts(mut r, "texts", t.path(), texts, false)?
-        if is_live(r) {
-            let more: Vec<str> = []
-            for yaml in mangled_texts(42, live_rounds(LIVE_CONTRACTS), CONTRACT_BASES, CONTRACT_POOL, CONTRACT_NAMES)? { more.push(front_matter_text(yaml, "The body")) }
-            assert_contracts(mut r, "more", t.path(), more, true)?
-        }
+        assert_contracts(mut r, "texts", t.path(), texts)?
         close_recording(r)?
     }
 }

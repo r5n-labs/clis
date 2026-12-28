@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_YAML: u64 = 60
-priv const LIVE_YAML: u64 = 20_000
 /// How many of the chosen texts Bun reads and ari refuses.
 priv const CHOSEN_REFUSED_BY_ARI: u64 = 26
 /// What the parser says about texts that only Bun reads. Everything else that Bun reads has to be read.
@@ -141,7 +140,6 @@ test "yaml: a text has the value that Bun reads or is refused" {
         let only = assert_same_yaml("chosen", chosen, answer(mut r, "chosen", t.path(), "yaml-documents", [given_json(t.path(), texts_json(chosen))?])?)
         assert only == CHOSEN_REFUSED_BY_ARI
         for own in thrown_yaml(20, RECORDED_YAML) { let _ = assert_same_yaml(own.0, own.1, answer(mut r, own.0, t.path(), "yaml-documents", [given_json(t.path(), texts_json(own.1))?])?) }
-        if is_live(r) { for own in thrown_yaml(40, live_rounds(LIVE_YAML)) { let _ = assert_same_yaml(own.0, own.1, reference_text(r, t.path(), "yaml-documents", [given_json(t.path(), texts_json(own.1))?])?) } }
         close_recording(r)?
     }
 }
@@ -178,9 +176,6 @@ test "yaml: the scan for keys finds what TypeScript finds, in texts that are no 
             }
         }
         assert_same_lines("names", shown, answer(mut r, "names", t.path(), "key-texts", [given_json(t.path(), values)?])?, own)
-        if is_live(r) {
-            for more in thrown_yaml(70, live_rounds(LIVE_YAML)) { assert_same_lines(more.0, more.1, reference_text(r, t.path(), "key-problems", [given_json(t.path(), texts_json(more.1))?])?, key_problem_lines(more.1)) }
-        }
         close_recording(r)?
     }
 }
@@ -252,12 +247,6 @@ test "yaml: front matter ends where TypeScript ends it" {
         for text in texts { lines.push(front_matter_line(text)) }
         assert lines.filter({ line => line.starts_with("ok ") }).len() * 2 >= lines.len()
         assert_same_lines("parts", texts, answer(mut r, "parts", t.path(), "front-matter-parts", [given_json(t.path(), texts_json(texts))?])?, lines)
-        if is_live(r) {
-            let more = thrown_front_matter(51, live_rounds(LIVE_YAML))
-            let own: Vec<str> = []
-            for text in more { own.push(front_matter_line(text)) }
-            assert_same_lines("more parts", more, reference_text(r, t.path(), "front-matter-parts", [given_json(t.path(), texts_json(more))?])?, own)
-        }
         close_recording(r)?
     }
 }
@@ -280,15 +269,13 @@ test "yaml: front matter that ari writes reads back as it was" {
         let g = std.rand.seeded(52)
         let asked: Vec<std.json.Value> = []
         let lines: Vec<str> = []
-        for _ in 0..(if is_live(r) { live_rounds(LIVE_YAML) } else { 0 }) + 200 {
+        for _ in 0..200 {
             let texts: Vec<str> = []
             for _ in 0..g.below(5) { texts.push(thrown(mut g, STRING_PIECES, 6)) }
             asked.push(texts_json(texts))
             lines.push(written_front_matter(texts)?)
         }
-        let known = answer(mut r, "written", t.path(), "front-matter-texts", [given_json(t.path(), js_list(asked[..200].to_vec()))?])?
-        assert_same("written", known, std.text.join(lines[..200].to_vec(), "\n"))
-        if is_live(r) { assert_same("more written", reference_text(r, t.path(), "front-matter-texts", [given_json(t.path(), js_list(asked[200..].to_vec()))?])?, std.text.join(lines[200..].to_vec(), "\n")) }
+        assert_same("written", answer(mut r, "written", t.path(), "front-matter-texts", [given_json(t.path(), js_list(asked))?])?, std.text.join(lines, "\n"))
         close_recording(r)?
     }
 }

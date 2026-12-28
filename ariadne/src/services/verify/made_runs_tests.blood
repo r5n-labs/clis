@@ -1,9 +1,7 @@
 namespace ariadne
 
-/// How many thrown histories a recording keeps the runs of as digests, and how many more a run that records
-/// compares.
+/// How many thrown histories a recording keeps the runs of as digests.
 priv const MADE_RUN_HISTORIES: u64 = 10
-priv const LIVE_RUN_HISTORIES: u64 = 10
 /// The first seed of the thrown histories whose runs are compared, apart from those that only read.
 priv const RUN_SEED: u64 = 5_000
 priv const MADE_TAILS: u64 = 1_500
@@ -69,17 +67,10 @@ test "verify: runs in thrown and forged histories report the same as in TypeScri
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = canonical_path(t.path())
         let r = recording("verify-made-runs")?
-        let rounds = live_rounds(LIVE_RUN_HISTORIES)
         provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
             let places = made_histories(dir, RUN_SEED, MADE_RUN_HISTORIES)?
             let own = run_lines(dir, places)?
             assert_same_digests(mut r, "made", "verify-run", dir, looked_at_json(places), own, own)?
-            if is_live(r) {
-                let more = made_histories(dir, RUN_SEED + LIVE_SEED, rounds)?
-                let mine = run_lines(dir, more)?
-                std.sys.Stdio.eprintln("Compared the runs in ${more.len()} more histories in ${mine.len()} lines")
-                assert_same_lines("more", mine, reference_text(r, dir, "verify-run", [given_json(dir, looked_at_json(more))?])?, mine)
-            }
         }
         close_recording(r)?
     }

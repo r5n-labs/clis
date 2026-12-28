@@ -122,18 +122,13 @@ test "git-hooks: the hooks of git are planned, written and removed as in TypeScr
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let scenarios = git_hook_scenarios()
-        let (theirs, mine) = (std.path.join(dir, "typescript"), std.path.join(dir, "blood"))
-        for tree in [theirs.clone(), mine.clone()] {
-            std.sys.Fs.make_dir_all(tree)?
-            build_hook_trees(tree, scenarios)?
-        }
-        let expected = ""
-        provide { std.sys.Env.Fixed(logged_git(theirs)?) } {
-            expected = answer(mut r, "answers", theirs, "git-hooks", [given_json(theirs, asked_git(scenarios, false)?)?])?
-        }
+        let mine = std.path.join(dir, "blood")
+        std.sys.Fs.make_dir_all(mine)?
+        build_hook_trees(mine, scenarios)?
+        let expected = answer(mut r, "answers", dir, "git-hooks", [given_json(dir, asked_git(scenarios)?)?])?
         assert expected.contains(" git <")
         provide { std.sys.Env.Fixed(logged_git(mine)?) } {
-            let lines = answer_lines(mine, scenarios, false) { root, name, args => thrown_line(try git_hook_answer(root, name, args)) }?
+            let lines = answer_lines(mine, scenarios) { root, name, args => thrown_line(try git_hook_answer(root, name, args)) }?
             assert_same("answers", expected, std.text.join(lines, "\n").replace(mine, "<dir>"))
         }
         assert git_hook_script("pre-merge").is_none()

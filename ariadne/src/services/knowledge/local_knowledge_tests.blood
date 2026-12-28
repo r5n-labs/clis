@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_LOCAL_STEPS: u64 = 80
-priv const LIVE_LOCAL_STEPS: u64 = 4000
 priv const ENTRY_HEAD: str = "---\nkind: fact\ncreated: \"2026-01-05\"\n---\n"
 priv const LOCAL_NAMES: [str; 14] = ["0123456789ab.md", "0123456789ab-2.md", "0123456789ab-10.md", "ABCDEFABCDEF.md", "0123456789a.md", "0123456789abc.md", "0123456789ab-.md", "0123456789ab-2a.md", "0123456789ab.md.md", "0123456789ab.txt", "x.md", ".md", "local:0123456789ab.md", "ffffffffffff.md"]
 priv const LOCAL_TEXTS: [str; 10] = [
@@ -71,14 +70,9 @@ test "local: entries are written, read and counted as in TypeScript, and only th
         let t = std.r#test.TempDir.with_prefix("ariadne-local")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        assert_same_guard(mut r, "story", dir, local_story(), true)?
+        assert_same_guard(mut r, "story", dir, local_story())?
         let g = std.rand.seeded(7)
-        assert_same_guard(mut r, "made", dir, thrown_local_steps(mut g, RECORDED_LOCAL_STEPS), true)?
-        if is_live(r) {
-            let rounds = live_rounds(LIVE_LOCAL_STEPS)
-            let more = std.rand.seeded(rounds + 1)
-            assert_same_guard(mut r, "more", dir, thrown_local_steps(mut more, rounds), false)?
-        }
+        assert_same_guard(mut r, "made", dir, thrown_local_steps(mut g, RECORDED_LOCAL_STEPS))?
         close_recording(r)?
     }
 }

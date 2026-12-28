@@ -106,7 +106,7 @@ priv fn propose_now(root: str, task: str, given: std.json.Value) needs { Storied
     let _ = write_proposal(root, DecisionProposal { task: task.clone(), worktree: root.clone(), author: called(PROPOSAL_AUTHORS, member_text(given, "author")), suggestion, basis, proposed_at: iso_now() })?
 }
 
-/// The steps of `inboxActs` in `scripts/reference-inbox.ts`. The step `inbox` also fails when the list that a person reads differs, which it does only with a default branch.
+/// What Blood gives for the steps of a story about the inbox. The step `inbox` also fails when the list that a person reads differs, which it does only with a default branch.
 priv fn inbox_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
     match name {
         "accept" => {

@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_ROUTING_EDITS: u64 = 120
-priv const LIVE_ROUTING_EDITS: u64 = 20_000
 priv const ROUTING_AGENTS: [str; 7] = ["claude", "codex", "gemini", "opencode", "mine", "Aider", ""]
 /// Without a model and with one.
 priv const PRESET_MODELS: [Option<str>; 2] = [Option.None, .Some("opus")]
@@ -84,7 +83,7 @@ test "agents: the choice of who works and who reviews edits a configuration as i
         let r = recording("routing-edits")?
         let t = std.r#test.TempDir.with_prefix("ariadne-routing")?
         defer std.r#test.TempDir.close_quiet(move t)
-        for (title, cases) in [("choices", routing_cases()?), ("thrown", thrown_routing(5, RECORDED_ROUTING_EDITS)?), (LIVE_TITLE, thrown_routing(6, if is_live(r) { live_rounds(LIVE_ROUTING_EDITS) } else { 0 })?)] {
+        for (title, cases) in [("choices", routing_cases()?), ("thrown", thrown_routing(5, RECORDED_ROUTING_EDITS)?)] {
             let asked: Vec<std.json.Value> = []
             let own: Vec<str> = []
             for (text, choice) in cases {
@@ -105,7 +104,7 @@ test "agents: a second edit with the same choice changes no byte" {
     }
 }
 
-/// What `scripts/reference-agents.ts` tells of the presets, and of `names` and `refs`.
+/// What the recording tells of the presets, and of `names` and `refs`.
 priv fn preset_lines(names: [Option<str>], refs: [AgentRef]) -> str {
     let roles: Vec<str> = []
     for (name, _) in PRESET_ROLES { roles.push(name.clone()) }

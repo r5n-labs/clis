@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_SNAPSHOT_STEPS: u64 = 160
-priv const LIVE_SNAPSHOT_STEPS: u64 = 1200
 priv const SNAPSHOT_TASKS: [str; 3] = ["one", "two", "ghost"]
 priv const SNAPSHOT_PACKS: [str; 5] = ["sdlc", "basic", "two-designs", "write-up", "nope"]
 priv const SNAPSHOT_TEXTS: [str; 6] = ["", "v1\n", "v2\n", "v3\r\n", "\u{1F600} Zażółć", "\u{1B}[2K\u{0}"]
@@ -71,12 +70,7 @@ test "snapshot: made-up plans are saved and restored as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         let g = std.rand.seeded(41)
-        assert_same_snapshots(mut r, "made", dir, thrown_snapshot_steps(mut g, RECORDED_SNAPSHOT_STEPS), true)?
-        if is_live(r) {
-            let rounds = live_rounds(LIVE_SNAPSHOT_STEPS)
-            let more = std.rand.seeded(rounds + 3)
-            assert_same_snapshots(mut r, "more", dir, thrown_snapshot_steps(mut more, rounds), false)?
-        }
+        assert_same_snapshots(mut r, "made", dir, thrown_snapshot_steps(mut g, RECORDED_SNAPSHOT_STEPS))?
         close_recording(r)?
     }
 }

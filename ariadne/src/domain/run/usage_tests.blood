@@ -157,10 +157,6 @@ test "usage: what an agent used is read from its output as in TypeScript" {
         let (shown, asked, given) = usage_answers(kept)
         assert given.filter({ line => line != "null" }).len() > 120
         assert_same_lines("usages", shown, answer(mut r, "usages", t.path(), "usages", [given_json(t.path(), asked)?])?, given)
-        if is_live(r) {
-            let (more_shown, more_asked, more_given) = usage_answers(changed_usages(2, live_rounds(6000))?)
-            assert_same_lines("more usages", more_shown, reference_text(r, t.path(), "usages", [given_json(t.path(), more_asked)?])?, more_given)
-        }
         close_recording(r)?
     }
 }

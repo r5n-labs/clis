@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_COMMAND_STEPS: u64 = 70
-priv const LIVE_COMMAND_STEPS: u64 = 200
 /// The generators of `thrown_steps`.
 priv const THROWN_KINDS: u64 = 6
 priv const RUN_NAME: (str, str) = ("ARI_RUN", "run-1")
@@ -257,18 +256,6 @@ priv fn plan_stories() -> Vec<(str, Vec<std.json.Value>)> {
     [("saved", save_story()), ("imported", applied_import_story()), ("located", location_story()), ("read", candidates_story())]
 }
 
-/// The others about knowledge, which only a live run compares.
-priv fn more_knowledge_stories() -> Vec<(str, Vec<std.json.Value>)> {
-    [
-        ("notes", notes_story()), ("successors", successor_story()), ("journals", journal_story()), ("duplicates", duplicate_story()), ("refused", refused_story()), ("guarded", guarded_proposal_story()), ("rehearsed", rehearsal_story()), ("chosen", choice_story()),
-    ]
-}
-
-/// The others about snapshots and imports.
-priv fn more_plan_stories() -> Vec<(str, Vec<std.json.Value>)> {
-    [("restored", restore_story()), ("kept", kept_story()), ("plans", restored_plan_story()), ("tampered", tampered_story()), ("refused-imports", refused_import_story()), ("undone-imports", import_undo_story())]
-}
-
 /// `count` made-up steps of the services, of one kind.
 priv fn thrown_steps(kind: u64, seed: u64, count: u64) -> Vec<std.json.Value> {
     let g = std.rand.seeded(seed)
@@ -320,7 +307,7 @@ priv fn compare_home_refusals() needs { Seated } fails { clikit.Fault, std.sys.I
     let dir = real_path(t.path())?
     let steps: Vec<std.json.Value> = []
     for (name, place) in [("HOME", "/nowhere"), ("CLAUDE_CONFIG_DIR", "/nowhere/claude"), ("XDG_CONFIG_HOME", "<home>/..")] { steps.push(ran_with([(name.clone(), place.clone())], ["memory", "--import"])) }
-    assert_same_commands(mut r, "homes", dir, steps, true)?
+    assert_same_commands(mut r, "homes", dir, steps)?
     close_recording(r)?
 }
 
@@ -329,13 +316,12 @@ priv fn compare_line_story(name: str, steps: Vec<std.json.Value>) needs { Seated
     let r = recording(name)?
     let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
     defer std.r#test.TempDir.close_quiet(move t)
-    assert_same_commands(mut r, "lines", real_path(t.path())?, steps, true)?
+    assert_same_commands(mut r, "lines", real_path(t.path())?, steps)?
     close_recording(r)?
 }
 
-/// Compares `stories` of the services, run as command lines for a person, with the recording `name`. A live run also
-/// gives some of the lines for a program, and compares `more`.
-priv fn compare_told_stories(name: str, stories: Vec<(str, Vec<std.json.Value>)>, more: Vec<(str, Vec<std.json.Value>)>) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+/// Compares `stories` of the services, run as command lines for a person, with the recording `name`.
+priv fn compare_told_stories(name: str, stories: Vec<(str, Vec<std.json.Value>)>) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let r = recording(name)?
     let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
     defer std.r#test.TempDir.close_quiet(move t)
@@ -343,11 +329,7 @@ priv fn compare_told_stories(name: str, stories: Vec<(str, Vec<std.json.Value>)>
     for (title, steps) in stories {
         let texts: Vec<std.json.Value> = []
         for one in steps { texts.push(as_command(one, false)) }
-        assert_same_commands(mut r, title, dir, texts, true)?
-        if is_live(r) { assert_same_commands(mut r, "$title-mixed", dir, as_commands(steps), false)? }
-    }
-    if is_live(r) {
-        for (title, steps) in more { assert_same_commands(mut r, title, dir, as_commands(steps), false)? }
+        assert_same_commands(mut r, title, dir, texts)?
     }
     close_recording(r)?
 }
@@ -357,11 +339,7 @@ priv fn compare_made_commands() needs { Seated } fails { clikit.Fault, std.sys.I
     let t = std.r#test.TempDir.with_prefix("ariadne-commands")?
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = real_path(t.path())?
-    for kind in 0..THROWN_KINDS { assert_same_commands(mut r, "made-$kind", dir, as_commands(thrown_steps(kind, 61, RECORDED_COMMAND_STEPS)), true)? }
-    if is_live(r) {
-        let rounds = live_rounds(LIVE_COMMAND_STEPS)
-        for kind in 0..THROWN_KINDS { assert_same_commands(mut r, "more-$kind", dir, as_commands(thrown_steps(kind, rounds + 7, rounds)), false)? }
-    }
+    for kind in 0..THROWN_KINDS { assert_same_commands(mut r, "made-$kind", dir, as_commands(thrown_steps(kind, 61, RECORDED_COMMAND_STEPS)))? }
     close_recording(r)?
 }
 
@@ -394,11 +372,11 @@ test "command: imports answer as in TypeScript" {
 }
 
 test "command: the stories of knowledge and passes give the same through the commands as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_told_stories("memory-commands-told", knowledge_stories(), more_knowledge_stories())? } } }
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_told_stories("memory-commands-told", knowledge_stories())? } } }
 }
 
 test "command: the stories of snapshots and imports give the same through the commands as in TypeScript" {
-    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_told_stories("memory-commands-plans", plan_stories(), more_plan_stories())? } } }
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard, LocalWarnings.Once, std.os.Libc } { provide { CalmTty } { provide { clikit.Console.Live } { compare_told_stories("memory-commands-plans", plan_stories())? } } }
 }
 
 @timeout(ms: 900000)

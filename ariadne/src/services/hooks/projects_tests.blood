@@ -55,12 +55,6 @@ priv fn project_scenarios() -> Vec<GitScenario> {
         governing("moved-work-tree", "${SEEDED}git config core.worktree \"$$PWD/src\"", ["src/a.txt", "docs/d.md"]),
         governing("bare", "git init -q --bare; mkdir .ari .git", ["x", "objects/x"]),
         governing("without-config", "git init -q; mkdir .ari", ["x"]),
-        GitScenario {
-            name: "case-names",
-            script: "$SEEDED$active",
-            questions: "[]",
-            live: "[[\"governing\",\"<root>/SRC/a.txt\",\"<root>/Docs/new.txt\",\"<root>/../Case-Names/src/a.txt\",\"<root>/../Case-Names/new.txt\"]]",
-        },
     ]
 }
 

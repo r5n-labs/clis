@@ -52,18 +52,14 @@ priv fn thrown_menus(seed: u64, count: u64) -> Vec<std.json.Value> {
     out
 }
 
-/// Compares what a person sees of the menu of the commands `names` in a repository of its own for each version.
+/// Compares what a person sees of the menu of the commands `names` in a repository.
 priv fn compare_menus(mut r: Recording, title: str, dir: str, names: [str], scripts: [std.json.Value]) needs { Seated } fails { clikit.Fault, std.sys.IoError } {
-    let roots: Vec<str> = []
-    for side in ["typescript", "blood"] {
-        let root = std.path.join(dir, "$title/$side/work")
-        build_fixture(root, "git init -q; mkdir .ari; echo '{}' >.ari/config.json; git add -A; git commit -qm first")?
-        roots.push(root)
-    }
+    let root = std.path.join(dir, "$title/blood/work")
+    build_fixture(root, "git init -q; mkdir .ari; echo '{}' >.ari/config.json; git add -A; git commit -qm first")?
     let commands = commands_of(names)
     let own: Vec<str> = []
-    for script in scripts { own.push(menu_line(roots[1], commands, script).replace(roots[1], "<dir>")) }
-    let expected = answer(mut r, title, roots[0], "cli-menus", [given_json(dir, js_object([("commands", texts_json(names)), ("scripts", js_list(scripts.to_vec()))]))?])?
+    for script in scripts { own.push(menu_line(root, commands, script).replace(root, "<dir>")) }
+    let expected = answer(mut r, title, root, "cli-menus", [given_json(dir, js_object([("commands", texts_json(names)), ("scripts", js_list(scripts.to_vec()))]))?])?
     assert_same_lines(title, scripts.to_vec().map({ script => compact_json(script) }), expected, own)
 }
 

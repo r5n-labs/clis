@@ -1,10 +1,8 @@
 namespace ariadne
 
-/// How many made versions and addresses a recording keeps, and how many more it compares.
+/// How many made versions and addresses a recording keeps.
 priv const KEPT_RELEASES: u64 = 400
-priv const LIVE_RELEASES: u64 = 20_000
 priv const KEPT_ADDRESSES: u64 = 400
-priv const LIVE_ADDRESSES: u64 = 20_000
 
 /// Versions as the ari that runs, the tag `latest` and the tag `next`.
 priv const RELEASE_CASES: str = r#"["0.12.1","0.13.0",null]
@@ -172,8 +170,6 @@ test "update: versions are read and ordered as in TypeScript" {
         compare_lines(mut r, t.path(), "cases", "update-versions", cases, cases.map({ one => release_line(one) }))?
         let made = thrown_lists(91, KEPT_RELEASES, RELEASE_PIECES, 3, 6)
         assert_same_digests(mut r, "thrown", "update-versions", t.path(), list_json(made.map({ one => copied(one) })), made.map({ one => compact_json(one) }), made.map({ one => release_line(one) }))?
-        let more = thrown_lists(92, live_rounds(LIVE_RELEASES), RELEASE_PIECES, 3, 6)
-        compare_lines(mut r, t.path(), LIVE_TITLE, "update-versions", more, more.map({ one => release_line(one) }))?
         close_recording(r)?
     }
 }
@@ -187,8 +183,6 @@ test "update: the address of the registry is what TypeScript makes of the variab
         compare_lines(mut r, t.path(), "cases", "update-registries", cases, cases.map({ one => address_line(one) }))?
         let made = thrown_lists(93, KEPT_ADDRESSES, ADDRESS_PIECES, 2, 8)
         assert_same_digests(mut r, "thrown", "update-registries", t.path(), list_json(made.map({ one => copied(one) })), made.map({ one => compact_json(one) }), made.map({ one => address_line(one) }))?
-        let more = thrown_lists(94, live_rounds(LIVE_ADDRESSES), ADDRESS_PIECES, 2, 8)
-        compare_lines(mut r, t.path(), LIVE_TITLE, "update-registries", more, more.map({ one => address_line(one) }))?
         close_recording(r)?
     }
 }

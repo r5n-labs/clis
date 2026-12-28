@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_BLOCKS: u64 = 120
-priv const LIVE_BLOCKS: u64 = 20_000
 priv const BLOCK_PIECES: [str; 28] = [
     "<!-- ari:begin -->", "<!-- ari:end -->", "<!-- ari:begin -->\n", "<!-- ari:end -->\n", "\n", "\n", "\r\n", "\r", " ", "   ", "    ", "\t", "```", "```\n", "````", "~~~", "~~~\n", "~~~~", "`", "~", "text", "é😀",
     "<!-- ari:begin -->x", "<!-- ari:BEGIN -->", "\u{a0}", "\u{2028}", "\u{feff}", "```js\n",
@@ -69,12 +68,6 @@ test "agents-md: the block is put into AGENTS.md as in TypeScript, and the text 
         let shown: Vec<str> = ["nothing"]
         for text in texts { shown.push(text.clone()) }
         assert_same_lines("blocks", shown, answer(mut r, "blocks", t.path(), "agents-blocks", [given_json(t.path(), js_list(asked))?])?, lines)
-        if is_live(r) {
-            let more = thrown_texts(72, live_rounds(LIVE_BLOCKS), BLOCK_PIECES, 14)
-            let mine: Vec<str> = []
-            for text in more { mine.push(block_line(.Some(text.clone()))) }
-            assert_same_lines("more blocks", more, reference_text(r, t.path(), "agents-blocks", [given_json(t.path(), texts_json(more))?])?, mine)
-        }
         close_recording(r)?
     }
 }

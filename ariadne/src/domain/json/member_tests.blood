@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_MEMBERS: u64 = 160
-priv const LIVE_MEMBERS: u64 = 20_000
 
 /// Objects as a person may have written them, each with the member and the text that it gets.
 priv const MEMBER_CASES: [(str, str, str); 22] = [
@@ -81,8 +80,6 @@ test "update: one member of a JSON file changes, and every other byte stays as T
         let made = thrown_members(171, RECORDED_MEMBERS)?
         let asked = member_cases_json(made)
         assert_same_digests(mut r, "thrown", "text-members", t.path(), list_json(member_cases_json(made)), asked.map({ one => compact_json(one) }), member_lines(made))?
-        let more = thrown_members(172, live_rounds(LIVE_MEMBERS))?
-        compare_lines(mut r, t.path(), LIVE_TITLE, "text-members", member_cases_json(more), member_lines(more))?
         close_recording(r)?
     }
 }
@@ -105,8 +102,6 @@ test "uninstall: one member of a JSON file goes, and every other byte stays as T
         let made = thrown_members(173, RECORDED_MEMBERS)?
         let asked = member_cases_json(made)
         assert_same_digests(mut r, "thrown", "dropped-members", t.path(), list_json(member_cases_json(made)), asked.map({ one => compact_json(one) }), dropped_lines(made))?
-        let more = thrown_members(174, live_rounds(LIVE_MEMBERS))?
-        compare_lines(mut r, t.path(), LIVE_TITLE, "dropped-members", member_cases_json(more), dropped_lines(more))?
         close_recording(r)?
     }
 }

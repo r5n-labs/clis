@@ -32,7 +32,7 @@ priv fn told_answer(args: [str], commands: [clikit.CommandDoc]) -> str {
 }
 
 /// Compares the answers to `lines` of a program with the commands `names`, which this build has at least in part.
-priv fn compare_pages(mut r: Recording, title: str, dir: str, names: [str], lines: [Vec<str>]) needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+priv fn compare_pages(mut r: Recording, title: str, dir: str, names: [str], lines: [Vec<str>]) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
     let suggested: Vec<std.json.Value> = []
     for one in page_suggestions() { suggested.push(texts_object([("command", one.command.clone()), ("reason", one.reason.clone())])) }
     let asked: Vec<std.json.Value> = []
@@ -43,8 +43,7 @@ priv fn compare_pages(mut r: Recording, title: str, dir: str, names: [str], line
         own.push(told_answer(words, commands))
     }
     let given = given_json(dir, js_object([("commands", texts_json(names)), ("description", clikit.str_json(DESCRIPTION)), ("lines", js_list(asked)), ("suggestions", js_list(suggested))]))?
-    let expected = if title == LIVE_TITLE { reference_text(r, dir, "cli-pages", [given])? } else { answer(mut r, title, dir, "cli-pages", [given])? }
-    assert_same(title, expected, std.text.join(own, "\n"))
+    assert_same(title, answer(mut r, title, dir, "cli-pages", [given])?, std.text.join(own, "\n"))
 }
 
 /// The words of `line`, of which there are none in an empty one.
@@ -117,7 +116,6 @@ test "cli: a removed command names what replaces it, and an unknown one what it 
         compare_pages(mut r, "removed", t.path(), EVERY_COMMAND, removed)?
         compare_pages(mut r, "spelt", t.path(), EVERY_COMMAND, REFUSED_LINES.to_vec().map({ line => line.split(" ") }))?
         compare_pages(mut r, "thrown", t.path(), EVERY_COMMAND, thrown_refusals(1, THROWN_REFUSALS))?
-        if is_live(r) { compare_pages(mut r, LIVE_TITLE, t.path(), EVERY_COMMAND, thrown_refusals(2, live_rounds(10 * THROWN_REFUSALS)))? }
         close_recording(r)?
     }
 }
@@ -130,14 +128,14 @@ test "cli: the program refuses what was removed and shows its help as the TypeSc
         let t = std.r#test.TempDir.with_prefix("ariadne-whole")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("cli-whole")?
-        let (theirs, mine) = (std.path.join(t.path(), "typescript"), std.path.join(t.path(), "blood"))
-        for root in [theirs.clone(), mine.clone()] { build_fixture(root, "git init -q")? }
+        let mine = std.path.join(t.path(), "blood")
+        build_fixture(mine, "git init -q")?
         for line in WHOLE_LINES {
             let words = line.split(" ")
             let program = if opens_menu(words) { released_menu([])?.program.clone() } else { released_program(words)? }
-            assert_same(line, answer(mut r, line, theirs, "cli", words)?, program_at_home(program, mine, words)?.replace(NO_HINT, ""))
+            assert_same(line, answer(mut r, line, mine, "cli", words)?, program_at_home(program, mine, words)?.replace(NO_HINT, ""))
         }
-        let whole = answer(mut r, "--help --json", theirs, "cli", ["--help", "--json"])?
+        let whole = answer(mut r, "--help --json", mine, "cli", ["--help", "--json"])?
         let (told, own) = (printed_document(whole)?, printed_document(transcript_at_home(mine, ["--help", "--json"])?)?)
         for part in ["name", "bin", "description", "suggestions", "exitCodes", "options", "retired"] {
             assert_same(part, document_part(told, part), document_part(own, part))

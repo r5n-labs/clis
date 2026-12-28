@@ -224,16 +224,16 @@ priv fn as_commands(steps: [std.json.Value]) -> Vec<std.json.Value> {
 }
 
 /// Runs `steps` of the query `memory-commands`, as `assert_same_steps` does.
-priv fn assert_same_commands(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
-    assert_same_command_steps(mut r, title, dir, steps, kept, StepQuery { name: "memory-commands", places: COMMAND_PLACES.to_vec(), sorted: true, named: true })?
+priv fn assert_same_commands(mut r: Recording, title: str, dir: str, steps: [std.json.Value]) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+    assert_same_command_steps(mut r, title, dir, steps, StepQuery { name: "memory-commands", places: COMMAND_PLACES.to_vec(), sorted: true, named: true })?
 }
 
 /// Runs `steps` of a query that knows the step `ari`, as `assert_same_steps` does.
-priv fn assert_same_command_steps(mut r: Recording, title: str, dir: str, steps: [std.json.Value], kept: bool, query: StepQuery) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+priv fn assert_same_command_steps(mut r: Recording, title: str, dir: str, steps: [std.json.Value], query: StepQuery) needs { Seated } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let home = std.path.join(dir, title)
     std.sys.Fs.make_dir_all(home)?
     provide { std.sys.Env.Fixed(logged_git(home)?) } {
-        let root = new_projects(home)?
+        let root = new_project(home)?
         let lines: Vec<str> = []
         let time = std.time.parse_rfc3339(FIRST_TIME)?
         let before = files_in(root, query.places)?
@@ -249,6 +249,6 @@ priv fn assert_same_command_steps(mut r: Recording, title: str, dir: str, steps:
             provide { StandingClock(time) } { lines.push(without_reasons(guard_line(try command_act(root, name, words[1..].to_vec())))) }
             lines.append_move(step_traces(root, query, mut before)?)
         }
-        assert_same_told(mut r, title, home, steps, kept, query, lines)?
+        assert_same_told(mut r, title, home, steps, query, lines)?
     }
 }

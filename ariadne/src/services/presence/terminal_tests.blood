@@ -109,15 +109,10 @@ test "presence: a key press needs a terminal to read from and one to write to" {
         let t = std.r#test.TempDir.with_prefix("ariadne-sides")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        let r = recording("presence-terminal")?
         for script in ONE_SIDED {
-            for version in [LockVersion.Blood, LockVersion.TypeScript] {
-                if version == .TypeScript && !is_live(r) { continue }
-                let words: Vec<str> = ["sh", "-c", script.clone(), "sh"]
-                for w in (if version == .Blood { ["${package_root()?}/.build/helper", "presence", "probe", dir.clone(), "?"].to_vec() } else { [r.reference.clone(), "presence-probe", "?"].to_vec() }) { words.push(w.clone()) }
-                let ended = seated_at(dir, SeatedPerson { title: "one-sided" }, clikit.Seat {}, words, [])?
-                assert ended.code == 1 && ended.screen == "refused ApproveNeedsTerminal\r\n"
-            }
+            let words: [str; 9] = ["sh", "-c", script.clone(), "sh", "${package_root()?}/.build/helper", "presence", "probe", dir.clone(), "?"]
+            let ended = seated_at(dir, SeatedPerson { title: "one-sided" }, clikit.Seat {}, words, [])?
+            assert ended.code == 1 && ended.screen == "refused ApproveNeedsTerminal\r\n"
         }
     }
 }

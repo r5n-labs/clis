@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_STORE_STEPS: u64 = 250
-priv const LIVE_STORE_STEPS: u64 = 3000
 priv const MIXED_STORE_ROUNDS: u64 = 12
 priv const MIXED_STORE_STEPS: u64 = 15
 
@@ -163,13 +162,11 @@ priv fn thrown_acts(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
     out
 }
 
-/// Runs `acts` in an own copy of the empty project for each version, and compares every answer and every
-/// file that is left.
-priv fn assert_same_store(mut r: Recording, title: str, dir: str, acts: [std.json.Value], kept: bool) needs { Store, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
-    let (theirs, mine) = (std.path.join(dir, "$title/typescript"), std.path.join(dir, "$title/blood"))
-    for root in [theirs.clone(), mine.clone()] { std.sys.Fs.make_dir_all(std.path.join(root, ".ari"))? }
-    let given = given_json(theirs, js_list(acts.to_vec()))?
-    let expected = if kept { answer(mut r, title, theirs, "store", [given])? } else { reference_text(r, theirs, "store", [given])? }
+/// Runs `acts` in an empty project, and compares every answer and every file that is left.
+priv fn assert_same_store(mut r: Recording, title: str, dir: str, acts: [std.json.Value]) needs { Store, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError } {
+    let mine = std.path.join(dir, "$title/blood")
+    std.sys.Fs.make_dir_all(std.path.join(mine, ".ari"))?
+    let expected = answer(mut r, title, dir, "store", [given_json(dir, js_list(acts.to_vec()))?])?
     let lines = store_lines(mine, acts)
     for file in project_files(mine)? { lines.push(file.clone()) }
     assert_same(title, expected, std.text.join(lines, "\n").replace(mine, "<dir>"))
@@ -183,17 +180,15 @@ test "store: a project goes through the same steps as in TypeScript" {
         let dir = real_path(t.path())?
         let story: Vec<std.json.Value> = []
         for line in STORE_STORY { story.push(parse_js(line)?) }
-        assert_same_store(mut r, "story", dir, story, true)?
+        assert_same_store(mut r, "story", dir, story)?
         let g = std.rand.seeded(3)
-        assert_same_store(mut r, "steps", dir, thrown_acts(mut g, RECORDED_STORE_STEPS), true)?
-        if is_live(r) { assert_same_store(mut r, "more-steps", dir, thrown_acts(mut g, LIVE_STORE_STEPS), false)? }
+        assert_same_store(mut r, "steps", dir, thrown_acts(mut g, RECORDED_STORE_STEPS))?
         close_recording(r)?
     }
 }
 
-test "store: both versions take turns with one project" {
+test "store: two projects that go through the same steps stay the same" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
-        let r = Recording { path: "", reference: std.sys.Env.var("ARIADNE_REFERENCE") ?? "", entries: [] }
         let t = std.r#test.TempDir.with_prefix("ariadne-turns")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
@@ -205,14 +200,9 @@ test "store: both versions take turns with one project" {
             let expected = store_lines(alone, acts)
             for file in project_files(alone)? { expected.push(file.clone()) }
             let shown = std.text.join(expected, "\n").replace(alone, "<dir>")
-            let given = given_json(dir, js_list(acts.clone()))?
-            if round % 2 == 0 && is_live(r) {
-                assert_same("turn $round", reference_text(r, mixed, "store", [given])?, shown)
-            } else {
-                let lines = store_lines(mixed, acts)
-                for file in project_files(mixed)? { lines.push(file.clone()) }
-                assert_same("turn $round", std.text.join(lines, "\n").replace(mixed, "<dir>"), shown)
-            }
+            let lines = store_lines(mixed, acts)
+            for file in project_files(mixed)? { lines.push(file.clone()) }
+            assert_same("turn $round", std.text.join(lines, "\n").replace(mixed, "<dir>"), shown)
         }
     }
 }
@@ -248,14 +238,14 @@ test "store: a file that is written atomically gets its mode whatever the umask,
 }
 
 /// Lets `racers` change one record that a dead process locked, `rounds` times each.
-priv fn race_record(dir: str, racers: [LockVersion], rounds: u64) needs { Store } fails { clikit.Fault, std.sys.IoError } {
+priv fn race_record(dir: str, racers: u64, rounds: u64) needs { Store } fails { clikit.Fault, std.sys.IoError } {
     let (root, state, control) = (std.path.join(dir, "root"), std.path.join(dir, "state"), std.path.join(dir, "control"))
     std.sys.Fs.make_dir_all(control)?
     write_record(root, new_record("race", "2026-01-05T10:00:00.000Z"))?
     put(record_lock_path(state, "race")?, GONE_PID)?
-    for i in 0..racers.len { start_background(control, "racer-$i", [lock_program(racers[i])?, "record-race", root.clone(), state.clone(), "race", "$rounds"], [])? }
-    for i in 0..racers.len { assert background_exit(control, "racer-$i")? == 0 }
-    assert read_task_record(root, "race")?.attempts == racers.len * rounds
+    for i in 0..racers { start_background(control, "racer-$i", [lock_program()?, "record-race", root.clone(), state.clone(), "race", "$rounds"], [])? }
+    for i in 0..racers { assert background_exit(control, "racer-$i")? == 0 }
+    assert read_task_record(root, "race")?.attempts == racers * rounds
     assert names_in(std.path.join(state, "locks"))?.is_empty() && names_in(std.path.join(root, ".ari/tasks"))? == ["race.json"]
 }
 
@@ -263,8 +253,6 @@ test "store: processes that change one record at once lose no change" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-records")?
         defer std.r#test.TempDir.close_quiet(move t)
-        race_record(std.path.join(t.path(), "blood"), [.Blood, .Blood, .Blood, .Blood], 20)?
-        if (std.sys.Env.var("ARIADNE_REFERENCE") ?? "").is_empty() { return }
-        race_record(std.path.join(t.path(), "both"), [.Blood, .TypeScript, .Blood, .TypeScript], 30)?
+        race_record(std.path.join(t.path(), "blood"), 4, 20)?
     }
 }

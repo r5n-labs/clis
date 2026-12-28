@@ -138,11 +138,11 @@ test "sleep: what a pass or a proposal did is taken back as in TypeScript" {
         let t = std.r#test.TempDir.with_prefix("ariadne-sleep")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        assert_same_sleep(mut r, "undone", dir, undo_story(), true)?
-        assert_same_sleep(mut r, "chosen", dir, choice_story(), true)?
-        assert_same_sleep(mut r, "restored", dir, restore_story(), true)?
-        assert_same_sleep(mut r, "kept", dir, ledger_story(), true)?
-        assert_same_sleep(mut r, "values", dir, ledger_values(), true)?
+        assert_same_sleep(mut r, "undone", dir, undo_story())?
+        assert_same_sleep(mut r, "chosen", dir, choice_story())?
+        assert_same_sleep(mut r, "restored", dir, restore_story())?
+        assert_same_sleep(mut r, "kept", dir, ledger_story())?
+        assert_same_sleep(mut r, "values", dir, ledger_values())?
         close_recording(r)?
     }
 }

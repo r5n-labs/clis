@@ -10,7 +10,6 @@ priv const CASE_LOOKS: u64 = 3000
 priv const UNSTABLE_MEMBERS: [str; 5] = ["at", "durationMs", "pgid", "pid", "start"]
 
 /// Runs the stand-in for an agent that `given` describes in JSON, in `root`, and tells what came of it.
-/// The query `agent-processes` of `scripts/reference-run.ts` reads and writes the same.
 priv fn run_agent_case(given: std.json.Value, root: str) -> str needs { AgentStarts } fails { clikit.Fault } {
     make_dirs(root, PRIVATE_DIRECTORY_MODE)?
     let paths = run_paths_under(root, root)

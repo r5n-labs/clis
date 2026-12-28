@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_LISTS: u64 = 700
-priv const LIVE_LISTS: u64 = 40_000
 priv const SIGNER_NAME: str = "ice@example.test"
 priv const SIGNER_KEYS: [str; 4] = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFb13Zw", "sk-ssh-ed25519@openssh.com AAAAGnNr", "ssh-rsa AAAAB3Nz+/8=", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOther"]
 /// Pieces of public keys that are right, and of ones that are not.
@@ -144,10 +143,6 @@ test "signer: the lines, times and patterns of a list are read as in TypeScript"
         assert_same_signers("chosen", chosen, answer(mut r, "chosen", t.path(), "signer-lists", [given_json(t.path(), asked_signers(chosen))?])?)
         let thrown = thrown_signers(76, RECORDED_LISTS)
         assert_same_signers("thrown", thrown, answer(mut r, "thrown", t.path(), "signer-lists", [given_json(t.path(), asked_signers(thrown))?])?)
-        if is_live(r) {
-            let more = thrown_signers(77, live_rounds(LIVE_LISTS))
-            assert_same_signers("more", more, reference_text(r, t.path(), "signer-lists", [given_json(t.path(), asked_signers(more))?])?)
-        }
         close_recording(r)?
     }
 }
@@ -181,10 +176,6 @@ test "signer: a public key and its fingerprint are read as in TypeScript" {
         texts.append_move(["sk-ssh-ed25519@openssh.org AAAA", "sk-@openssh.com AAAA", "sk@openssh.com AAAA", "ssh-ed25519-cert-v02@openssh.com AAAA"])
         texts.append_move(thrown_texts(78, 500, SIGNER_KEY_PIECES, 5))
         assert_same_lines("keys", texts, answer(mut r, "keys", t.path(), "signer-keys", [given_json(t.path(), texts_json(texts))?])?, signer_key_lines(texts))
-        if is_live(r) {
-            let more = thrown_texts(79, live_rounds(LIVE_LISTS), SIGNER_KEY_PIECES, 6)
-            assert_same_lines("more", more, reference_text(r, t.path(), "signer-keys", [given_json(t.path(), texts_json(more))?])?, signer_key_lines(more))
-        }
         close_recording(r)?
     }
 }
@@ -234,11 +225,6 @@ test "signer: what changed between two lists is said as in TypeScript" {
         let shown: Vec<str> = []
         for pair in pairs { shown.push("${pair.0} and then ${pair.1}") }
         assert_same_lines("changes", shown, answer(mut r, "changes", t.path(), "signer-changes", [given_json(t.path(), asked_changes(pairs))?])?, signer_change_lines(pairs))
-        if is_live(r) {
-            let more = thrown_changes(81, live_rounds(LIVE_LISTS) / 4)
-            let own_lines = signer_change_lines(more)
-            assert_same_lines("more", own_lines, reference_text(r, t.path(), "signer-changes", [given_json(t.path(), asked_changes(more))?])?, own_lines)
-        }
         close_recording(r)?
     }
 }

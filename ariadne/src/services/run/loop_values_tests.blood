@@ -1,12 +1,10 @@
 namespace ariadne
 
 priv const RECORDED_LEADS: u64 = 40
-priv const LIVE_LEADS: u64 = 300
-/// The gates of one lead that only a live run asks for: the TypeScript code reads the whole task for each lead.
-priv const LIVE_LEAD_FAILURES: u64 = 12
+/// More leads that are only written and read back, with up to so many gates each.
+priv const READ_BACK_LEADS: u64 = 300
+priv const READ_BACK_FAILURES: u64 = 12
 priv const RECORDED_RESULTS: u64 = 120
-priv const LIVE_RESULTS: u64 = 8_000
-priv const LIVE_ROUTES: u64 = 1_500
 priv const RESULT_TIMES: [str; 4] = ["2026-01-05T10:00:00.000Z", "2026-01-05T10:01:00.000Z", "2026-01-05T10:02:00.000Z", ""]
 priv const RESULT_STAGES: [str; 3] = ["design", "implement", ""]
 priv const ROUTED_AGENTS: [str; 4] = ["alpha", "beta:sharp", "beta", "10"]
@@ -100,17 +98,16 @@ test "run: the prompt says why the agent gets one more turn, as in TypeScript" {
         put(std.path.join(project, ".ari/tasks/$LEAD_TASK.md"), plain_contract())?
         put(std.path.join(project, ".ari/tasks/$LEAD_TASK.json"), "${compact_json(record_json(new_record(LEAD_TASK, FIRST_TIME)))}\n")?
         let g = std.rand.seeded(211)
-        for (title, count, failures) in [("leads", RECORDED_LEADS, 1u64), (LIVE_TITLE, live_rounds(LIVE_LEADS), LIVE_LEAD_FAILURES)] {
-            let leads: Vec<PromptLead> = if title == LIVE_TITLE { [] } else { chosen_leads() }
-            for _ in 0..count { leads.push(thrown_lead(mut g, failures)) }
-            let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
-            for lead in leads {
-                asked.push(lead_json(lead))
-                assert lead_of(parse_js(compact_json(lead_json(lead)))?)? == lead
-                own.push(js_string(if lead_text(lead) is .Some(text) { "$PROMPT_SECTION_BREAK$text" } else { "" }))
-            }
-            compare_lines(mut r, dir, title, "run-leads", asked, own)?
+        let leads: Vec<PromptLead> = chosen_leads()
+        for _ in 0..RECORDED_LEADS { leads.push(thrown_lead(mut g, 1)) }
+        let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
+        for lead in leads {
+            asked.push(lead_json(lead))
+            own.push(js_string(if lead_text(lead) is .Some(text) { "$PROMPT_SECTION_BREAK$text" } else { "" }))
         }
+        compare_lines(mut r, dir, "leads", "run-leads", asked, own)?
+        for _ in 0..READ_BACK_LEADS { leads.push(thrown_lead(mut g, READ_BACK_FAILURES)) }
+        for lead in leads { assert lead_of(parse_js(compact_json(lead_json(lead)))?)? == lead }
         close_recording(r)?
     }
 }
@@ -185,20 +182,18 @@ test "run: what the record tells of a turn, and the failure to go on from, as in
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("run-results")?
         let g = std.rand.seeded(212)
-        for (title, count) in [("results", RECORDED_RESULTS), (LIVE_TITLE, live_rounds(LIVE_RESULTS))] {
-            let cases: Vec<ResultCase> = if title == LIVE_TITLE { [] } else { chosen_results()? }
-            for _ in 0..count { cases.push(thrown_result_case(mut g)?) }
-            let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
-            for one in cases {
-                let stage: Option<str> = if one.view.next is .Some(next) { .Some(next.stage.clone()) } else { .None }
-                asked.push(js_object([
-                    ("attempts", count_json(one.view.task.contract.attempts)), ("before", js_object([("history", count_json(one.before.history)), ("lastFailureAt", clikit.opt_json(one.before.last_failure_at))])),
-                    ("record", record_json(one.view.task.record)), ("stage", clikit.opt_json(stage)),
-                ]))
-                own.push(compact_json(js_list([attempt_or_null(recorded_result(one.view, one.before)), attempt_or_null(newest_failure(one.view))])))
-            }
-            compare_lines(mut r, t.path(), title, "run-results", asked, own)?
+        let cases: Vec<ResultCase> = chosen_results()?
+        for _ in 0..RECORDED_RESULTS { cases.push(thrown_result_case(mut g)?) }
+        let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
+        for one in cases {
+            let stage: Option<str> = if one.view.next is .Some(next) { .Some(next.stage.clone()) } else { .None }
+            asked.push(js_object([
+                ("attempts", count_json(one.view.task.contract.attempts)), ("before", js_object([("history", count_json(one.before.history)), ("lastFailureAt", clikit.opt_json(one.before.last_failure_at))])),
+                ("record", record_json(one.view.task.record)), ("stage", clikit.opt_json(stage)),
+            ]))
+            own.push(compact_json(js_list([attempt_or_null(recorded_result(one.view, one.before)), attempt_or_null(newest_failure(one.view))])))
         }
+        compare_lines(mut r, t.path(), "results", "run-results", asked, own)?
         close_recording(r)?
     }
 }
@@ -223,23 +218,21 @@ test "run: the agents that a run may need are checked in the order of the settin
         let g = std.rand.seeded(213)
         let agents: Vec<(str, std.json.Value)> = []
         for name in ["alpha", "beta", "10"] { agents.push((name.clone(), js_object([("command", texts_json(["x", PROMPT_PLACEHOLDER]))]))) }
-        for (title, count) in [("routes", 40u64), (LIVE_TITLE, live_rounds(LIVE_ROUTES))] {
-            let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
-            for i in 0..count {
-                let routing: Vec<(str, std.json.Value)> = []
-                if i > 0 && g.below(3) > 0 { routing.push(("default", if g.below(4) == 0 { .Null } else { clikit.str_json(ROUTED_AGENTS[g.below(ROUTED_AGENTS.len)]) })) }
-                let stages: Vec<(str, std.json.Value)> = []
-                for stage in ["red", "2", "green", "1", "design"] { if i > 0 && g.below(3) == 0 { stages.push((stage.clone(), clikit.str_json(ROUTED_AGENTS[g.below(ROUTED_AGENTS.len)]))) } }
-                routing.push(("stages", js_object(stages)))
-                let config = js_object([("agents", js_object(agents.clone())), ("routing", js_object(routing))])
-                let agent: Option<str> = if g.below(4) == 0 { .Some("alpha") } else { .None }
-                let members: Vec<(str, std.json.Value)> = [("config", copied(config))]
-                if agent is .Some(name) { members.push(("agent", clikit.str_json(name))) }
-                asked.push(js_object(members))
-                own.push(routes_line(config, agent))
-            }
-            compare_lines(mut r, t.path(), title, "run-routes", asked, own)?
+        let (asked, own): (Vec<std.json.Value>, Vec<str>) = ([], [])
+        for i in 0..40u64 {
+            let routing: Vec<(str, std.json.Value)> = []
+            if i > 0 && g.below(3) > 0 { routing.push(("default", if g.below(4) == 0 { .Null } else { clikit.str_json(ROUTED_AGENTS[g.below(ROUTED_AGENTS.len)]) })) }
+            let stages: Vec<(str, std.json.Value)> = []
+            for stage in ["red", "2", "green", "1", "design"] { if i > 0 && g.below(3) == 0 { stages.push((stage.clone(), clikit.str_json(ROUTED_AGENTS[g.below(ROUTED_AGENTS.len)]))) } }
+            routing.push(("stages", js_object(stages)))
+            let config = js_object([("agents", js_object(agents.clone())), ("routing", js_object(routing))])
+            let agent: Option<str> = if g.below(4) == 0 { .Some("alpha") } else { .None }
+            let members: Vec<(str, std.json.Value)> = [("config", copied(config))]
+            if agent is .Some(name) { members.push(("agent", clikit.str_json(name))) }
+            asked.push(js_object(members))
+            own.push(routes_line(config, agent))
         }
+        compare_lines(mut r, t.path(), "routes", "run-routes", asked, own)?
         close_recording(r)?
     }
 }

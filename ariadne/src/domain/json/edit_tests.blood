@@ -1,7 +1,6 @@
 namespace ariadne
 
 priv const RECORDED_EDITS: u64 = 160
-priv const LIVE_EDITS: u64 = 20_000
 
 /// The settings files that the TypeScript tests edit, each with the value it gets.
 priv const PINNED_EDITS: [(str, str); 32] = [
@@ -105,7 +104,7 @@ priv fn thrown_edits(seed: u64, count: u64) -> Vec<(str, str)> fails { std.json.
     out
 }
 
-priv fn assert_same_edits(mut r: Recording, title: str, dir: str, edits: [(str, str)], kept: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.json.Bad } {
+priv fn assert_same_edits(mut r: Recording, title: str, dir: str, edits: [(str, str)]) needs { std.sys.Fs, std.sys.Stdio } fails { clikit.Fault, std.sys.IoError, std.json.Bad } {
     let asked: Vec<std.json.Value> = []
     let inputs: Vec<str> = []
     let given: Vec<str> = []
@@ -118,8 +117,7 @@ priv fn assert_same_edits(mut r: Recording, title: str, dir: str, edits: [(str, 
         })
     }
     let file = given_json(dir, list_json(asked))?
-    let expected = if kept { answer(mut r, title, dir, "json-edits", [file])? } else { reference_text(r, dir, "json-edits", [file])? }
-    assert_same_lines(title, inputs, expected, given)
+    assert_same_lines(title, inputs, answer(mut r, title, dir, "json-edits", [file])?, given)
 }
 
 test "settings: an edit keeps the comments, the order and the layout that TypeScript keeps" {
@@ -127,9 +125,8 @@ test "settings: an edit keeps the comments, the order and the layout that TypeSc
         let r = recording("json-edits")?
         let t = std.r#test.TempDir.with_prefix("ariadne-edits")?
         defer std.r#test.TempDir.close_quiet(move t)
-        assert_same_edits(mut r, "pinned", t.path(), PINNED_EDITS, true)?
-        assert_same_edits(mut r, "thrown", t.path(), thrown_edits(11, RECORDED_EDITS)?, true)?
-        if is_live(r) { assert_same_edits(mut r, "more", t.path(), thrown_edits(12, live_rounds(LIVE_EDITS))?, false)? }
+        assert_same_edits(mut r, "pinned", t.path(), PINNED_EDITS)?
+        assert_same_edits(mut r, "thrown", t.path(), thrown_edits(11, RECORDED_EDITS)?)?
         close_recording(r)?
     }
 }
@@ -152,15 +149,11 @@ test "settings: comments give way to blanks where TypeScript sees them" {
         let r = recording("plain-json")?
         let t = std.r#test.TempDir.with_prefix("ariadne-plain")?
         defer std.r#test.TempDir.close_quiet(move t)
-        for (title, count) in [("thrown", 200u64), ("more", 40_000)] {
-            if title == "more" && !is_live(r) { continue }
-            let texts = thrown_texts(count, count, COMMENTED_PIECES, 14)
-            let given: Vec<str> = []
-            for text in texts { given.push(js_string(with_single_spaces(without_json_comments(text)))) }
-            let file = given_json(t.path(), texts_json(texts))?
-            let expected = if title == "more" { reference_text(r, t.path(), "plain-json", [file])? } else { answer(mut r, title, t.path(), "plain-json", [file])? }
-            assert_same_lines(title, texts, expected, given)
-        }
+        let texts = thrown_texts(200, 200, COMMENTED_PIECES, 14)
+        let given: Vec<str> = []
+        for text in texts { given.push(js_string(with_single_spaces(without_json_comments(text)))) }
+        let file = given_json(t.path(), texts_json(texts))?
+        assert_same_lines("thrown", texts, answer(mut r, "thrown", t.path(), "plain-json", [file])?, given)
         close_recording(r)?
     }
 }

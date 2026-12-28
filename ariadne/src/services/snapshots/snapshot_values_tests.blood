@@ -55,7 +55,7 @@ test "snapshot: a file of the history is read or refused as in TypeScript" {
         let r = recording("snapshot-values")?
         let t = std.r#test.TempDir.with_prefix("ariadne-snapshot")?
         defer std.r#test.TempDir.close_quiet(move t)
-        assert_same_snapshots(mut r, "values", real_path(t.path())?, snapshot_values(), true)?
+        assert_same_snapshots(mut r, "values", real_path(t.path())?, snapshot_values())?
         close_recording(r)?
     }
 }

@@ -116,7 +116,7 @@ priv fn timed_as_nothing(report: RunReport) -> RunReport {
     out
 }
 
-/// What Blood gives for the steps of `loopActs` in `scripts/reference-loop.ts`, or for one of `document_act`.
+/// What Blood gives for the steps of a story with agents, or for one of `document_act`.
 priv fn loop_act(root: str, name: str, args: [std.json.Value]) -> Option<std.json.Value> needs { Storied } fails { clikit.Fault } {
     .Some(match name {
         "doneDocument" => {
@@ -186,24 +186,23 @@ priv fn agent_settings(agents: std.json.Value, others: std.json.Value) -> std.js
     js_object(settings)
 }
 
-/// The program that the agents of a story call as `"$HOME/bin/ari" <time> ..`. The checkout that it is
-/// started in says which version answers. An agent gets few variables, so it sets what keeps git and the
-/// temporary files of ari in the fixture. It tells no durations, because the turns file counts what it prints.
-priv fn stand_in_program(reference: str) -> str needs { std.sys.Env } fails { clikit.Fault } {
+/// The program that the agents of a story call as `"$HOME/bin/ari" <time> ..`. An agent gets few variables, so
+/// it sets what keeps git and the temporary files of ari in the fixture. It tells no durations, because the
+/// turns file counts what it prints.
+priv fn stand_in_program() -> str needs { std.sys.Env } fails { clikit.Fault } {
     let lines: Vec<str> = [
-        "#!/bin/sh", "export GIT_CONFIG_NOSYSTEM=1 GIT_CEILING_DIRECTORIES=\"$$HOME\" TMPDIR=\"$$HOME\"", "case \"$$(pwd -P)\" in", "*/typescript) set -- '$reference' loop-ari \"$$@\" ;;", "*) set -- '${package_root()?}/.build/helper' loop-ari \"$$@\" ;;",
-        "esac", "told=$$(\"$$@\") || { echo 'the stand-in for ari failed' >&2; exit 70; }", "printf '%s\\n' \"$${told#* }\" | sed 's/\"durationMs\":[0-9]*/\"durationMs\":0/g'", "exit \"$${told%% *}\"", "",
+        "#!/bin/sh", "export GIT_CONFIG_NOSYSTEM=1 GIT_CEILING_DIRECTORIES=\"$$HOME\" TMPDIR=\"$$HOME\"", "set -- '${package_root()?}/.build/helper' loop-ari \"$$@\"",
+        "told=$$(\"$$@\") || { echo 'the stand-in for ari failed' >&2; exit 70; }", "printf '%s\\n' \"$${told#* }\" | sed 's/\"durationMs\":[0-9]*/\"durationMs\":0/g'", "exit \"$${told%% *}\"", "",
     ]
     std.text.join(lines, "\n")
 }
 
-/// Runs a story with agents in a new repository for each version, and compares everything that `task_lines`
-/// gives.
-priv fn assert_same_runs(mut r: Recording, title: str, dir: str, story: str, kind: StoryKind) needs { Storied } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
+/// Runs a story with agents in a new repository, and compares everything that `task_lines` gives.
+priv fn assert_same_runs(mut r: Recording, title: str, dir: str, story: str) needs { Storied } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     let program = std.path.join(dir, "$title/bin/ari")
-    put(program, stand_in_program(r.reference)?)?
+    put(program, stand_in_program()?)?
     change_mode(program, 0o755)?
-    assert_same_tasks(mut r, title, dir, loop_steps_of(story)?, kind)?
+    assert_same_tasks(mut r, title, dir, loop_steps_of(story)?, .Kept)?
 }
 
 /// Compares `stories`, each a title and its steps, with the recording `name`. Tests run side by side, so stories
@@ -214,7 +213,7 @@ priv fn compare_runs(name: str, stories: [(str, str)]) needs { Storied } fails {
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = real_path(t.path())?
     try {
-        for (title, story) in stories { assert_same_runs(mut r, title, dir, story, .Kept)? }
+        for (title, story) in stories { assert_same_runs(mut r, title, dir, story)? }
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? }
 }

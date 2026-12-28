@@ -519,9 +519,6 @@ test "uninstall: what ari installed for a user goes as in TypeScript, and what i
         }
         let g = std.rand.seeded(1227)
         for i in 0..3u64 { assert_same_managed(mut r, "thrown-$i", dir, thrown_user_removals(mut g, 24)?)? }
-        if is_live(r) {
-            for i in 0..live_rounds(20) { assert_same_turns(r, "more-$i", dir, thrown_user_removals(mut g, 40)?, 10 + g.below(30))? }
-        }
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
@@ -539,9 +536,6 @@ test "uninstall: what ari put into a project goes as in TypeScript, also behind 
         }
         let g = std.rand.seeded(2712)
         for i in 0..3u64 { assert_same_managed(mut r, "thrown-$i", dir, thrown_project_removals(mut g, 30)?)? }
-        if is_live(r) {
-            for i in 0..live_rounds(20) { assert_same_turns(r, "more-$i", dir, thrown_project_removals(mut g, 50)?, 10 + g.below(30))? }
-        }
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }

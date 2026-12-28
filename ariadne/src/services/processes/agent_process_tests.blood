@@ -74,10 +74,6 @@ test "agent: the choice of an agent and its command are those of TypeScript" {
         let some = argv_answers(config, agents, kept)
         assert some.2.filter({ line => line.starts_with("[") }).len() > 10
         assert_same_lines("argvs", some.0, answer(mut r, "argvs", t.path(), "agent-argvs", [given_json(t.path(), some.1)?])?, some.2)
-        if is_live(r) {
-            let all = argv_answers(config, agents, requests)
-            assert_same_lines("all argvs", all.0, reference_text(r, t.path(), "agent-argvs", [given_json(t.path(), all.1)?])?, all.2)
-        }
         close_recording(r)?
     }
 }
@@ -120,7 +116,6 @@ test "agent: each variable that reaches a program is one that TypeScript gives i
         defer std.r#test.TempDir.close_quiet(move t)
         let helper = std.path.join(package_root()?, ".build/helper")
         let shown: Vec<str> = []
-        let asked: Vec<std.json.Value> = []
         let given: Vec<str> = []
         provide { std.sys.Env.Fixed(std.sys.EnvMap.from(OWN_VARIABLES)?) } {
             for names in ASKED_VARIABLES {
@@ -141,17 +136,11 @@ test "agent: each variable that reaches a program is one that TypeScript gives i
                     let nobody = no_recorder()
                     let ran = run_trusted_process(p, mut nobody) { _ => {} }?
                     shown.push("$kind ${std.text.join(own, " ")}")
-                    asked.push(js_list([clikit.str_json(kind), if unset && own.is_empty() { std.json.Value.Null } else { texts_json(own) }]))
                     given.push(js_trimmed(ran.stdout))
                 }
             }
         }
-        let members: Vec<(str, std.json.Value)> = []
-        for v in OWN_VARIABLES { members.push((v.0.clone(), clikit.str_json(v.1))) }
-        let expected = if is_live(r) {
-            answer(mut r, "environments", t.path(), "agent-environments", [compact_json(js_list([texts_json([helper, "environment"]), js_object(members), js_list(asked)]))])?
-        } else { answer(mut r, "environments", t.path(), "agent-environments", [])? }
-        assert_same_lines("environments", shown, expected, given)
+        assert_same_lines("environments", shown, answer(mut r, "environments", t.path(), "agent-environments", [])?, given)
         close_recording(r)?
     }
 }

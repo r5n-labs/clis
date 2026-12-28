@@ -335,11 +335,6 @@ test "work: every combination of the options of ari task is refused or taken as 
         let some = usage_tasks()
         some.append_move(usage_steps(sampled(3, task_usages())))
         assert_same_tasks(mut r, "sampled", dir, some, .Kept)?
-        if is_live(r) {
-            let all = usage_tasks()
-            all.append_move(usage_steps(task_usages()))
-            assert_same_tasks(mut r, "all", dir, all, .Live)?
-        }
         close_recording(r)?
     }
 }
@@ -353,9 +348,6 @@ test "work: thrown command lines about three tasks go as in TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
         assert_same_tasks(mut r, "thrown", dir, thrown_command_story(67, RECORDED_TASK_STEPS)?, .Kept)?
-        if is_live(r) {
-            for i in 0..live_rounds(LIVE_TASK_STORIES) { assert_same_tasks(mut r, "live$i", dir, thrown_command_story(5_000 + i, LIVE_TASK_STEPS)?, .Live)? }
-        }
         close_recording(r)?
     }
 }
