@@ -16,11 +16,6 @@ priv fn review_command() -> clikit.CommandDoc {
     }
 }
 
-/// Tells on standard error what happens while a review runs, a line for each message.
-pub layer Progress.Reviewing: Progress needs { std.sys.Stdio } {
-    fn tell(message: str) { clikit.write_stderr(message) }
-}
-
 /// `ari review`, with the options as they were typed.
 priv fn run_review_command(asked: ReviewOptions) -> clikit.Outcome needs { Workflow } fails { clikit.Fault } {
     let root = project_root()?

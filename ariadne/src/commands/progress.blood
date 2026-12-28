@@ -1,0 +1,24 @@
+namespace ariadne
+
+/// What a command says on standard error while it works.
+@derive(Copy)
+enum Voice {
+    /// Nothing: every command that has nothing of its own to say.
+    Nobody,
+    /// A line for each message of a review.
+    Review,
+    /// The commands that `ari verify` runs, a line for each message.
+    Verify,
+}
+
+/// Every command of the program says it through this layer. A layer type of its own for each of them
+/// would be another copy of everything that runs below it, as with `CommandConsole`.
+pub layer Progress.Said(voice: Voice): Progress needs { std.sys.Stdio } {
+    fn tell(message: str) {
+        match voice {
+            .Nobody => {},
+            .Review => clikit.write_stderr(message),
+            .Verify => clikit.write_stderr("$VERIFY_PROGRESS_PREFIX${without_log_commands(verify_line(message))}"),
+        }
+    }
+}
