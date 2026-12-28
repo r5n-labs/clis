@@ -162,7 +162,7 @@ priv fn thrown_scripts(count: u64) -> Vec<(str, str)> {
     out
 }
 
-/// The expression `number` as `expressionFields` in scripts/reference-gdscript.ts writes it.
+/// The expression `number` as the recordings hold it.
 priv fn script_expression_json(f: ScriptFile, units: Utf16Index, number: u64) -> std.json.Value {
     match f.symbols.expressions[number] {
         .Name { name, position } => list_json([clikit.str_json("name"), clikit.str_json(name), count_json(utf16_offset(units, f.file.source, position))]),
@@ -241,11 +241,9 @@ priv fn scripts_text(sources: [(str, str)]) -> str needs { NativeTrees } {
 
 test "gdscript: a script gives the targets and symbols of TypeScript, and a malformed one its message and place" {
     provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-gdscript")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("script-files")?
         for group in [("written", written_scripts()), ("thrown", thrown_scripts(SCRIPT_THROWS))] {
-            assert_same(group.0, answer(mut r, group.0, t.path(), "script-files", [sources_file(t.path(), group.1)?])?, scripts_text(group.1))
+            assert_same(group.0, answer(mut r, group.0)?, scripts_text(group.1))
         }
         close_recording(r)?
     }

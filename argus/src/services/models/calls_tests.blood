@@ -6,8 +6,7 @@ priv struct ScenarioCall {
     steps: Vec<WireStep>
 }
 
-/// Requests that `width` workers make one after the other, as the query `model-schedules` plays
-/// them.
+/// Requests that `width` workers make one after the other.
 priv struct Scenario {
     width: u64
     retries: u64 = 3
@@ -151,7 +150,7 @@ test "models: requests start, wait, repeat and end at the times of TypeScript" {
         }
         let file = std.path.join(dir.path(), "scenarios.json")
         put(file, compact_json(json_items(input)))?
-        assert_same("schedules", answer(mut r, "requests of several workers", dir.path(), "model-schedules", [file])?, std.text.join(lines, "\n--\n"))
+        assert_same("schedules", answer(mut r, "requests of several workers")?, std.text.join(lines, "\n--\n"))
         close_recording(r)?
     }
 }

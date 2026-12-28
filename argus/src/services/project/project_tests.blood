@@ -57,13 +57,11 @@ test "project: the walk and the reading of files are those of TypeScript" {
         assert run_command(child_command("mkfifo", [std.path.join(root, "pipe")], "", .None))?.code == 0
 
         let excludes: Vec<Vec<str>> = [[], DEFAULT_EXCLUDE.to_vec(), ["a"], ["a/"], ["a/**"], ["**/*.ts"], ["{a,żółw}/**", ".*"]]
-        let lists = std.buf.new<std.json.Value>()
         let walks: Vec<str> = []
         for exclude in excludes {
-            lists.push(texts_json(exclude))
             walks.push(said(try walked(root, exclude), t.path()))
         }
-        assert_same("walks", answer(mut r, "walks", t.path(), "project-paths", [root.clone(), compact_json(.List { items: move lists })])?, std.text.join(walks, "\n"))
+        assert_same("walks", answer(mut r, "walks")?, std.text.join(walks, "\n"))
 
         let sources: Vec<(str, str)> = [("empty", ""), ("crlf", "a\r\nb"), ("bom", "\u{FEFF}a"), ("nul", "a\0b"), ("late-nul", "${repeated("x", BINARY_SNIFF_BYTES)}\0"), ("last-nul", "${repeated("x", BINARY_SNIFF_BYTES - 1)}\0"), ("sniffed", repeated("y", BINARY_SNIFF_BYTES))]
         for s in sources { put(std.path.join(root, s.0), s.1)? }
@@ -77,15 +75,15 @@ test "project: the walk and the reading of files are those of TypeScript" {
         let read: Vec<str> = []
         for path in asked { read.push(said(try read_outcome(project, path), t.path())) }
         for path in asked { read.push(said(try hash_outcome(project, path), t.path())) }
-        assert_same("reads", answer(mut r, "reads", t.path(), "project-files", [root.clone(), query_texts(asked)])?, std.text.join(read, "\n"))
+        assert_same("reads", answer(mut r, "reads")?, std.text.join(read, "\n"))
 
         change_mode(std.path.join(root, "a.ts"), 0)?
         change_mode(std.path.join(root, "ab.ts"), 0)?
         change_mode(std.path.join(root, "p"), 0)?
         let denied = "${said(try walked(root, []), t.path())}"
         let closed_reads: Vec<str> = [said(try read_outcome(project, "a.ts"), t.path()), said(try read_outcome(project, "ab.ts"), t.path()), said(try hash_outcome(project, "a.ts"), t.path()), said(try hash_outcome(project, "ab.ts"), t.path())]
-        let their_walk = try answer(mut r, "denied walk", t.path(), "project-paths", [root.clone(), "[[]]"])
-        let their_reads = try answer(mut r, "denied reads", t.path(), "project-files", [root.clone(), query_texts(["a.ts", "ab.ts"])])
+        let their_walk = try answer(mut r, "denied walk")
+        let their_reads = try answer(mut r, "denied reads")
         assert run_command(child_command("chmod", ["755", std.path.join(root, "p")], "", .None))?.code == 0
         assert_same("denied walk", their_walk?, denied)
         assert_same("denied reads", their_reads?, std.text.join(closed_reads, "\n"))

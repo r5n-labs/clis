@@ -7,7 +7,7 @@ priv const TRANSLATION_SCENES: u64 = 6
 priv const TRANSLATION_BUDGETS: [u64; 4] = [65000, 700, 250, 0]
 
 /// Every translation of `p` with the evidence for it under each budget, a line each, as
-/// `translation-projects` in scripts/reference-godot.ts gives them.
+/// the recordings hold them.
 priv fn translation_project_lines(p: GodotSources, budgets: [u64]) -> Vec<str> needs { NativeTrees } {
     let project = match try godot_project(p) {
         .Ok(read) => read,
@@ -97,28 +97,22 @@ priv fn thrown_translation_projects(mut d: Dice, count: u64) -> Vec<GodotSources
 }
 
 /// What `translation-projects` answers about `projects` and what this version does.
-priv fn assert_translation_projects(mut r: Recording, title: str, cwd: str, projects: [GodotSources], budgets: [u64]) needs { std.sys.Host, NativeTrees } fails { std.sys.IoError, clikit.Fault } {
-    let given: Vec<std.json.Value> = []
+priv fn assert_translation_projects(mut r: Recording, title: str, projects: [GodotSources], budgets: [u64]) needs { std.sys.Host, NativeTrees } fails { clikit.Fault } {
     let lines: Vec<str> = []
-    let allowed: Vec<std.json.Value> = []
-    for budget in budgets { allowed.push(count_json(budget)) }
     for p in projects {
-        given.push(godot_sources_json(p, [("budgets", list_json(allowed))]))
         for line in translation_project_lines(p, budgets) { lines.push(line.clone()) }
     }
-    assert_same(title, answer(mut r, title, cwd, "translation-projects", [input_file(cwd, list_json(given))?])?, std.text.join(lines, "\n"))
+    assert_same(title, answer(mut r, title)?, std.text.join(lines, "\n"))
 }
 
 test "translation: parallel entries, uses of a message and the text beside it are those of TypeScript" {
     provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
-        let t = std.r#test.TempDir.with_prefix("argus-translations")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("translation-evidence")?
-        assert_translation_projects(mut r, "localised", t.path(), [localised_project()], [TRANSLATION_BUDGETS[0]])?
-        assert_translation_projects(mut r, "written", t.path(), written_translation_projects(), TRANSLATION_BUDGETS)?
+        assert_translation_projects(mut r, "localised", [localised_project()], [TRANSLATION_BUDGETS[0]])?
+        assert_translation_projects(mut r, "written", written_translation_projects(), TRANSLATION_BUDGETS)?
         let d = Dice { state: 987654321123456789 }
         let thrown = thrown_translation_projects(mut d, TRANSLATION_THROWS)
-        assert_translation_projects(mut r, "thrown", t.path(), thrown, TRANSLATION_BUDGETS)?
+        assert_translation_projects(mut r, "thrown", thrown, TRANSLATION_BUDGETS)?
         close_recording(r)?
     }
 }

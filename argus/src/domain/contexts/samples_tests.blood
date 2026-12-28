@@ -110,27 +110,7 @@ priv fn put_versions(root: str, more: str, base: [(str, str)], current: [(str, s
     config
 }
 
-/// The members of `c` in the input of scripts/reference-contexts.ts.
-priv fn case_members(c: ContextCase) -> Vec<(str, std.json.Value)> {
-    [
-        ("title", clikit.str_json(c.title)),
-        ("config", clikit.str_json(c.config)),
-        ("base", if c.base is .Some(revision) { clikit.str_json(revision) } else { .Null }),
-        ("bytes", count_json(c.bytes)),
-        ("detail", clikit.str_json(match c.detail { .Contexts => "contexts", .Targets => "targets", .Whole => "project" })),
-        ("every", count_json(c.every)),
-    ]
-}
-
-/// The input of the queries of scripts/reference-contexts.ts.
-priv fn cases_json(cases: [ContextCase]) -> std.json.Value {
-    let items: Vec<std.json.Value> = []
-    for c in cases { items.push(moved_object(case_members(c))) }
-    moved_list(items)
-}
-
-/// The lines of `run` for each case below its title, or the failure, `sections` in
-/// scripts/reference-contexts.ts.
+/// The lines of `run` for each case below its title, or the failure.
 priv fn case_sections(cases: [ContextCase], dir: str, run: view ContextCase -> Result<Vec<str>, clikit.Fault>) -> str {
     let out: Vec<str> = []
     for c in cases {
@@ -143,7 +123,7 @@ priv fn case_sections(cases: [ContextCase], dir: str, run: view ContextCase -> R
     std.text.join(out, "\n")
 }
 
-/// What `scans` in scripts/reference-contexts.ts prints for the project of `c`.
+/// What the recordings hold of the scan of the project of `c`.
 priv fn scan_lines(c: ContextCase) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, clikit.Sys, NativeTrees } fails { clikit.Fault } {
     let v = scan_project(load_config(.Some(c.config.clone()))?, c.base)?
     let out = project_lines(v.current)
@@ -175,7 +155,7 @@ priv fn project_lines(p: Project) -> Vec<str> {
     out
 }
 
-/// What `contexts` in scripts/reference-contexts.ts prints for the project of `c`.
+/// What the recordings hold of the contexts of the project of `c`.
 priv fn context_lines(c: ContextCase) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, clikit.Sys, NativeTrees } fails { clikit.Fault } {
     let loaded = load_config(.Some(c.config.clone()))?
     let v = scan_project(loaded, c.base)?

@@ -5,8 +5,6 @@ priv const TS_LIMITS: u64 = 700
 
 test "ts-references: a selection takes what fits to the byte and shows no part of a file twice" {
     provide { NativeTrees.Live, TreeSitter, std.sys.Host } {
-        let t = std.r#test.TempDir.with_prefix("argus-typescript")?
-        defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("typescript-allowances")?
         let files: Vec<(str, str)> = [
             ("a.ts", "import { viaLow } from \"./b\";\nimport { high, higher, outer } from \"./c\";\nexport function run() { return [viaLow(), high()]; }\nexport function nested() { return outer(); }\nexport function again() { return [viaLow(), higher()]; }\n"),
@@ -14,9 +12,7 @@ test "ts-references: a selection takes what fits to the byte and shows no part o
             ("c.ts", "import { viaTwo } from \"./b\";\nexport function low() { return \"low 🦊\"; }\n/** Is further down. */\nexport function high() { return \"high\"; }\nexport function higher() { return viaTwo(); }\nexport const two = () => \"2\";\nexport const outer = () => function inner(left: number): number { return left ? inner(left - 1) : 0; }\n"),
         ]
         for width in [52u64, 53, 54] { files.push(("notes$width.ts", unknown_calls(width))) }
-        let texts: Vec<str> = []
-        for (path, source) in files { texts.push("[${js_string(path)},${js_string(source)}]") }
-        let expected = answer(mut r, "every limit", t.path(), "typescript-allowances", ["[${std.text.join(texts, ",")}]", "$TS_LIMITS"])?
+        let expected = answer(mut r, "every limit")?
         let parsed = ts_parsed(files)?
         let p = typescript_project(parsed.modules, Vec.from_fn(parsed.modules.len(), { i => i }), parsed.files)
         let shown: Vec<str> = []

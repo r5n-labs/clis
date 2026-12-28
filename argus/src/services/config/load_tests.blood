@@ -41,7 +41,7 @@ test "config: files are loaded and refused as in TypeScript, with the root check
         for root in [".", "..", "../linked", "missing", "../file", "../real/a.txt", "/nonexistent-root"] {
             cases.push("{\"version\":1,\"root\":\"$root\",\"questions\":{}}")
         }
-        let expected = answer(mut r, "loads", project, "config-loads", [query_texts(cases)])?
+        let expected = answer(mut r, "loads")?
         let lines: Vec<str> = []
         for text in cases {
             let path = put_config(project, text)?

@@ -1,7 +1,5 @@
 namespace argus
 
-priv const SAMPLE_FILES: str = "{\"src/a.ts\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"10\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"9\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}"
-
 priv fn sample_files() -> Vec<(str, str)> {
     [("src/a.ts", HASH_C), ("10", HASH_A), ("9", HASH_B)]
 }
@@ -37,12 +35,11 @@ test "snapshot: TypeScript and Blood save the same snapshot, and each reads the 
         let dir = std.sys.Fs.resolve(t.path())?
         let r = recording("report-snapshots")?
         let report = varied_report()
-        put(std.path.join(dir, "plan"), plan_text(varied_plan()))?
-        let saved = answer(mut r, "saved", dir, "report-save", ["plan", verdicts_text(report), SAMPLE_FILES, "typescript"])?
+        let saved = answer(mut r, "saved")?
         save_snapshot(snapshots_in(std.path.join(dir, "blood")), mut report, sample_files())?
         assert_same("saved", saved, "${report.snapshot_id ?? "none"}\n${tree_text(std.path.join(dir, "blood"))?}")
 
-        let kept = answer(mut r, "kept", dir, "report-save-again", ["plan", verdicts_text(report), SAMPLE_FILES, "again"])?
+        let kept = answer(mut r, "kept")?
         let again = snapshots_in(std.path.join(dir, "blood"))
         put(snapshot_path(again, report.snapshot_id ?? "")?, "kept")?
         put(snapshot_file(again, report.snapshot_id ?? "", "index.json")?, "old")?
@@ -51,9 +48,7 @@ test "snapshot: TypeScript and Blood save the same snapshot, and each reads the 
         assert_same("kept", kept, tree_text(std.path.join(dir, "blood"))?)
 
         plant_tree(std.path.join(dir, "planted"), saved)?
-        let ids = "[[\"planted\",${js_string(PLAN_ROOT)},null],[\"planted\",${js_string(PLAN_ROOT)},${js_string(report.snapshot_id ?? "")}]]"
-        put(std.path.join(dir, "cases"), ids)?
-        let read = answer(mut r, "read", dir, "report-reads", ["cases"])?
+        let read = answer(mut r, "read")?
         let planted = snapshots_in(std.path.join(dir, "planted"))
         assert_same("read", read, "planted\n${read_answer(planted, .None, dir)}\nplanted\n${read_answer(planted, report.snapshot_id, dir)}")
         close_recording(r)?
@@ -66,14 +61,11 @@ test "report: random plans have the queues, the candidates and the snapshots of 
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = std.sys.Fs.resolve(t.path())?
         let d = Dice { state: 20260102 }
-        let plans: Vec<str> = []
         let shown: Vec<str> = []
         for i in 0..60 {
             let plan = drawn_plan(mut d, roll(mut d, 12), 8)
-            let text = plan_text(plan)
             let report = report_data(plan, 7, REPORT_TIME)
             draw_verdicts(mut d, mut report)
-            plans.push("[$text,${verdicts_text(report)}]")
             let queues: Vec<str> = []
             for item in report.results { queues.push(result_queue(report, item)) }
             let made = [checksum(std.bytes.of_str(report_text(report))), checksum(std.bytes.of_str(compact_json(report_index_json(report))))]
@@ -84,9 +76,8 @@ test "report: random plans have the queues, the candidates and the snapshots of 
             let read = read_snapshot(s, .None)?
             shown.push("${joined(made, " ")} ${checksum(std.sys.Fs.read(path)?)} ${checksum(std.bytes.of_str(report_text(read)))} ${index.candidates.len()} ${review_candidates(read, false).len()} ${std.text.join(queues, " ")}")
         }
-        put(std.path.join(dir, "plans"), "[${std.text.join(plans, ",")}]")?
         let r = recording("report-queues")?
-        assert_same("random plans", answer(mut r, "random plans", dir, "report-random", ["plans"])?, std.text.join(shown, "\n"))
+        assert_same("random plans", answer(mut r, "random plans")?, std.text.join(shown, "\n"))
         close_recording(r)?
     }
 }

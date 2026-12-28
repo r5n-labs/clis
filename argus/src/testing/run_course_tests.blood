@@ -17,14 +17,7 @@ priv struct ModelRule {
     times: u64 = 0
 }
 
-/// Which program runs `argus` in a step.
-@derive(Copy)
-priv enum Runner {
-    Blood
-    TypeScript
-}
-
-/// One step of a course with a model, as `run-course` of `scripts/reference-run.ts` takes it.
+/// One step of a course with a model.
 priv struct RunStep {
     action: str
     subject: str = ""
@@ -65,59 +58,19 @@ priv fn states(path: str) -> RunStep {
     RunStep { action: "state", subject: path.clone() }
 }
 
-priv fn run_course_json(steps: [RunStep]) -> std.json.Value {
-    let out: Vec<std.json.Value> = []
-    for s in steps {
-        let vars: Vec<std.json.Value> = []
-        for v in s.vars { vars.push(texts_json([v.0.clone(), v.1.clone()])) }
-        let rules: Vec<std.json.Value> = []
-        for r in s.rules {
-            rules.push(moved_object([
-                ("has", clikit.str_json(r.has)), ("choice", clikit.str_json(r.choice)), ("status", count_json(r.status)),
-                ("headers", pairs_json(r.headers)), ("signal", clikit.str_json(r.signal)), ("times", count_json(r.times)),
-            ]))
-        }
-        out.push(moved_object([
-            ("action", clikit.str_json(s.action)), ("subject", clikit.str_json(s.subject)), ("text", clikit.str_json(s.text)),
-            ("words", texts_json(s.words)), ("vars", moved_list(vars)), ("rules", moved_list(rules)),
-        ]))
-    }
-    moved_list(out)
-}
-
-/// Does `steps` with TypeScript and with Blood and asserts that both say, ask, exit and leave the same.
-/// The path of the project is part of every hash, so while recording both work in the same directory, one
-/// after the other, and everything but times is compared. The recording keeps the ids masked. Gives what
-/// Blood did.
+/// Does `steps` and asserts that argus says, asks, exits and leaves what the recording holds, which keeps
+/// neither times nor ids: the path of the project is part of every hash, and the ids of reviews follow
+/// from the moment of an answer. Gives what argus did.
 priv fn assert_run_course(mut r: Recording, title: str, steps: [RunStep]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Clock, std.sys.Net, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
-    compared_course(mut r, title, steps, false)?
-}
-
-/// `assert_run_course` for steps that save reviews: their ids follow from the moment of an answer, so
-/// only what the recording keeps is compared.
-priv fn assert_review_course(mut r: Recording, title: str, steps: [RunStep]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Clock, std.sys.Net, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
-    compared_course(mut r, title, steps, true)?
-}
-
-priv fn compared_course(mut r: Recording, title: str, steps: [RunStep], masked: bool) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Clock, std.sys.Net, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let t = std.r#test.TempDir.with_prefix("argus-run")?
     defer std.r#test.TempDir.close_quiet(move t)
-    let home = std.sys.Fs.resolve(t.path())?
-    let root = std.path.join(home, "project")
+    let root = std.path.join(std.sys.Fs.resolve(t.path())?, "project")
     std.sys.Fs.make_dir_all(root)?
-    let theirs = timeless(answer(mut r, title, root, "run-course", [input_file(home, run_course_json(steps))?])?)
-    if is_live(r) {
-        std.sys.Fs.remove_tree(root)?
-        std.sys.Fs.make_dir_all(root)?
-    }
-    let mine = timeless(blood_run_course(root, steps, [.Blood])?)
-    if is_live(r) {
-        let (known, own) = if masked { (without_ids(theirs), without_ids(mine)) } else { (theirs.clone(), mine.clone()) }
-        keep_differing(title, known, own)?
-        assert_same(title, known, own)
-        r.entries[r.at - 1].1 = without_ids(theirs)
-    }
-    assert_same(title, without_ids(theirs), without_ids(mine))
+    let theirs = without_ids(timeless(answer(mut r, title)?))
+    let mine = timeless(blood_run_course(root, steps)?)
+    let shown = without_ids(mine)
+    keep_differing(title, theirs, shown)?
+    assert_same(title, theirs, shown)
     mine
 }
 
@@ -129,11 +82,9 @@ priv fn keep_differing(title: str, theirs: str, mine: str) needs { std.sys.Fs, s
     put("$path.blood.txt", mine)?
 }
 
-/// What happens when `steps` are done in `root`, where the runs of argus take turns among `runners`, in
-/// the words of the reference.
-priv fn blood_run_course(root: str, steps: [RunStep], runners: [Runner]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Net, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+/// What happens when `steps` are done in `root`, in the words of the recording.
+priv fn blood_run_course(root: str, steps: [RunStep]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Net, Child, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
     let lines: Vec<str> = []
-    let turn: u64 = 0
     for s in steps {
         let path = std.path.join(root, s.subject)
         match s.action {
@@ -154,8 +105,7 @@ priv fn blood_run_course(root: str, steps: [RunStep], runners: [Runner]) -> str 
             },
             _ => {
                 lines.push("$$ argus ${query_texts(s.words)}")
-                lines.append_move(blood_ask(root, s, runners[turn % runners.len])?)
-                turn += 1
+                lines.append_move(blood_ask(root, s)?)
             },
         }
     }
@@ -176,8 +126,8 @@ priv fn add_state(root: str, directory: str, mut lines: Vec<str>) needs { std.sy
     }
 }
 
-/// Runs argus for `s` with `runner` and answers its requests by the rules of the step.
-priv fn blood_ask(root: str, s: RunStep, runner: Runner) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Net, Child } fails { clikit.Fault, std.sys.IoError } {
+/// Runs argus for `s` and answers its requests by the rules of the step.
+priv fn blood_ask(root: str, s: RunStep) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Net, Child } fails { clikit.Fault, std.sys.IoError } {
     let server = open_loopback()?
     defer close_loopback(move server)
     let vars = shell_vars(root)
@@ -188,11 +138,7 @@ priv fn blood_ask(root: str, s: RunStep, runner: Runner) -> Vec<str> needs { std
         vars.retain(|known| !known.starts_with("${v.0}="))
         vars.push("${v.0}=${v.1}")
     }
-    let program: Vec<str> = match runner {
-        .Blood => with_more([built_argus()?], s.words),
-        .TypeScript => [std.sys.Env.var("ARGUS_REFERENCE") ?? "", "run-cli", query_texts(s.words)],
-    }
-    let cmd = child_command(program[0], program[1..], root, .Some(vars))
+    let cmd = child_command(built_argus()?, s.words, root, .Some(vars))
     let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Capture, own_group: true, reset_sigpipe: true })?
     let said = std.bytes.Bytes.new()
     let served = try serve_until_end(server, mut child, s.rules, mut said)
@@ -206,24 +152,11 @@ priv fn blood_ask(root: str, s: RunStep, runner: Runner) -> Vec<str> needs { std
     }
     let out: Vec<str> = [how]
     for stream in [("out:", std.text.from_utf8_lossy(said.view_of())), ("err:", ended.stderr.clone())] {
-        let shown = text_shown(if runner is .TypeScript && stream.0 == "err:" { unframed(stream.1) } else { stream.1.clone() }, root, false, stream.0 == "out:")
+        let shown = text_shown(stream.1, root, false, stream.0 == "out:")
         if !shown.is_empty() { out.append_cloned([stream.0.clone(), shown]) }
     }
     out.append_move(asked)
     out
-}
-
-/// `text` without the frame that TypeScript draws around its failures.
-priv fn unframed(text: str) -> str {
-    let out: Vec<str> = []
-    for line in text.split("\n") {
-        let row = js_trimmed(line)
-        for mark in ["│", "◇", "●", "▲", "■", "◆", "└"] {
-            if row.starts_with(mark) { row = js_trimmed(row[mark.len()..]) }
-        }
-        if !row.is_empty() { out.push(row) }
-    }
-    joined(out, "\n")
 }
 
 /// Answers requests until `child` closes its output, which goes to `said`. Gives a line for each request.
@@ -277,7 +210,7 @@ priv fn ruled_answer(rule: ModelRule, body: str) -> str fails { std.json.Bad } {
     http_text("${rule.status} Fixture", headers, if rule.status == 200 { chosen_answers(body, rule.choice)? } else { "" })
 }
 
-/// What the reference shows of `request`, and its body.
+/// What a recording shows of `request`, and its body.
 priv fn request_line(request: str) -> (str, str) {
     let bytes = std.bytes.of_str(request)
     let body_at: u64 = head_end(bytes, 0) ?? request.len()

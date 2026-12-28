@@ -13,14 +13,9 @@ priv fn puts_portable_config() -> ShellStep {
     puts(".argus/config.json", "{\"version\":1,\"root\":\"/\",\"questions\":{}}")
 }
 
-/// Saves the sample review `name` of the project at `/` with its `templates`, which each program does
-/// with its own code.
+/// Saves the sample review `name` of the project at `/` with its `templates`.
 priv fn saves(name: str, templates: [TemplateSelection]) -> ShellStep {
-    let report = sample_review(name, "/")
-    let names: Vec<str> = []
-    for t in templates { names.push(selection_name(t)) }
-    let text = "{\"plan\":${plan_text(sample_plan(name, "/"))},\"verdicts\":${verdicts_text(report)},\"files\":$SAMPLE_FILES,\"templates\":${query_texts(names)}}"
-    ShellStep { action: "save", subject: COURSE_STATE, text, sample: name.clone(), templates: templates.to_vec() }
+    ShellStep { action: "save", subject: COURSE_STATE, sample: name.clone(), templates: templates.to_vec() }
 }
 
 /// The configuration of a project in `project`, beside its state.
@@ -31,7 +26,7 @@ priv fn puts_planned_config() -> ShellStep {
 /// Runs `argus <words>` as if the planner had given the sample plan `name` of the project `project`, whose
 /// configuration is that of `puts_planned_config`.
 priv fn replans(words: [str], name: str) -> ShellStep {
-    ShellStep { action: "replan", subject: query_texts(words), text: plan_text(sample_plan(name, "<dir>/project")), sample: name.clone() }
+    ShellStep { action: "replan", subject: query_texts(words), sample: name.clone() }
 }
 
 /// Says that `path` was last changed at `time`.
@@ -39,18 +34,10 @@ priv fn dates(path: str, time: str) -> ShellStep {
     ShellStep { action: "date", subject: path.clone(), text: time.clone() }
 }
 
-/// Shows the HTML pages in the directory `path` without the code of the viewer, which each program
-/// bundles itself, and without what is new in every page.
+/// Shows the HTML pages in the directory `path` without the code of the viewer, which is not
+/// that of the recordings, and without what is new in every page.
 priv fn shows_pages(path: str) -> ShellStep {
     ShellStep { action: "pages", subject: path.clone() }
-}
-
-priv fn selection_name(selection: TemplateSelection) -> str {
-    match selection {
-        .Candidates => "candidates",
-        .AllCandidates => "all-candidates",
-        .AllChecks => "all-checks",
-    }
 }
 
 /// The plans that the courses work with: `varied` with every kind of result, `many` for pages, `long`
@@ -196,7 +183,7 @@ priv fn with_named_pages(text: str) -> str {
     out
 }
 
-/// `pages` of scripts/reference-reviews.ts.
+/// The pages in the directory `path`, as `shows_pages` says.
 priv fn shown_pages(path: str, root: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     if !exists_following(path) { return "nothing" }
     let out: Vec<str> = [octal(std.sys.Fs.stat(path)?.mode % 512)]

@@ -170,29 +170,6 @@ priv fn resumed_steps() -> Vec<RunStep> {
 }
 
 @timeout(ms: 600000)
-test "command: while recording, a run of either version goes on where the other stopped" {
-    provide { std.sys.Host, Child.Live, FileMode.Live } {
-        let r = recording("run-resumed")?
-        if !is_live(r) { return }
-        let t = std.r#test.TempDir.with_prefix("argus-run")?
-        defer std.r#test.TempDir.close_quiet(move t)
-        let root = std.path.join(std.sys.Fs.resolve(t.path())?, "project")
-        let texts: Vec<str> = []
-        let turns: Vec<Vec<Runner>> = [[.Blood], [.TypeScript], [.Blood, .TypeScript], [.TypeScript, .Blood]]
-        for runners in turns {
-            std.sys.Fs.make_dir_all(root)?
-            texts.push(timeless(blood_run_course(root, resumed_steps(), runners)?))
-            let reports: Vec<str> = []
-            for runner in [Runner.Blood, Runner.TypeScript] { reports.push(with_masked_times(blood_run_course(root, [asks("run --dry-run --json", [])], [runner])?)) }
-            assert reports[0].contains("\"reviewId\"") && !reports[0].contains("<review>")
-            assert_same("one cache", reports[1], reports[0])
-            std.sys.Fs.remove_tree(root)?
-        }
-        for text in texts[1..] { assert_same("resumed by turns", texts[0], text) }
-    }
-}
-
-@timeout(ms: 600000)
 test "command: a signal in the middle of argus run ends it and keeps what was saved" {
     provide { std.sys.Host, Child.Live, FileMode.Live } {
         let r = recording("run-signals")?
@@ -220,7 +197,7 @@ test "command: a run whose report cannot be saved keeps its answers and gives th
         let steps = run_sources()
         steps.push(asked_config("", [run_question("naming")]))
         steps.append_cloned([puts_file(".argus/reports", "no directory"), asks("run", []), states(".argus"), drops(".argus/reports"), asks("run", []), states(".argus/reports")])
-        let text = timeless(blood_run_course(std.sys.Fs.resolve(t.path())?, steps, [.Blood])?)
+        let text = timeless(blood_run_course(std.sys.Fs.resolve(t.path())?, steps)?)
         assert text.contains("\nexit 1\n") && text.contains("Cannot save run report: <dir>/.argus/reports/<time>.json\nCheck permissions and free space in the state directory")
         assert requests_of(text) == [4, 0] && !text.contains("run.lock")
         assert part_of(text, "# .argus/reports\n", "\n").starts_with("- .argus/reports/<time>.json 600 ")
@@ -236,7 +213,7 @@ test "command: a run report that cannot be pruned is named and does not stop the
         let steps = run_sources()
         steps.push(asked_config("\"keepRunReports\":1,", [run_question("naming")]))
         steps.append_cloned([puts_file("$stuck/inside", "a directory"), asks("run", [])])
-        let text = blood_run_course(std.sys.Fs.resolve(t.path())?, steps, [.Blood])?
+        let text = blood_run_course(std.sys.Fs.resolve(t.path())?, steps)?
         assert text.contains("\nexit 0\n") && text.contains("\nCannot prune old run report <dir>/$stuck: ")
         assert !text.contains("Pruned ")
     }

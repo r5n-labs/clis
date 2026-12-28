@@ -4,20 +4,8 @@ priv fn version(source: str, executable: bool = false) -> Option<FileVersion> {
     .Some(FileVersion { source: source.clone(), executable })
 }
 
-priv fn change_json(c: FileChange) -> std.json.Value {
-    let o = std.json.object()
-    o.push("path", clikit.str_json(c.path))
-    if c.before is .Some(v) { o.push("before", version_json(v)) }
-    if c.after is .Some(v) { o.push("after", version_json(v)) }
-    o.finish()
-}
-
-priv fn version_json(v: FileVersion) -> std.json.Value {
-    pairs_json([("source", v.source.clone()), ("mode", if v.executable { EXECUTABLE_FILE } else { REGULAR_FILE })])
-}
-
-/// What the test wrote or changed `path` to, against `base`, as `changes` in
-/// scripts/reference-project.ts gives it.
+/// What the test wrote or changed `path` to, against `base`, as the
+/// recordings hold it.
 priv fn changes_said(config: str, base: str, dir: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, clikit.Sys } {
     said(try changes_json(config, base), dir)
 }
@@ -77,18 +65,16 @@ test "git: the change set and its diffs are those of TypeScript" {
                 for gone in ["sparse.ts", "deleted.ts", "empty-deleted.ts"] { std.sys.Fs.remove(std.path.join(root, gone))? }
                 std.sys.Fs.remove_tree(std.path.join(root, "deep"))?
                 change_mode(std.path.join(root, "mode.ts"), 0o755)?
-                assert_same(place.replace("\n", " "), answer(mut r, place.replace("\n", " "), home, "changes", [config.clone(), "HEAD~2"])?, changes_said(config, "HEAD~2", home))
+                assert_same(place.replace("\n", " "), answer(mut r, place.replace("\n", " "))?, changes_said(config, "HEAD~2", home))
                 let _ = git_in(root, ["config", "core.filemode", "false"])?
                 let title = "no modes in ${place.split("/")[0]}"
-                assert_same(title, answer(mut r, title, home, "changes", [config.clone(), "HEAD"])?, changes_said(config, "HEAD", home))
+                assert_same(title, answer(mut r, title)?, changes_said(config, "HEAD", home))
             }
             let changes: Vec<FileChange> = [
                 FileChange { path: "dir 1/a.ts", before: version("a\n"), after: version("b\n") }, FileChange { path: "new.ts", after: version("x") }, FileChange { path: "gone.ts", before: version("x\n", true) }, FileChange { path: "empty.ts", after: version("", true) },
                 FileChange { path: "mode.ts", before: version("x\n"), after: version("x\n", true) }, FileChange { path: "ż\t\"q\"\n.ts", before: version("ż\r\n"), after: version("ź\r\n") }, FileChange { path: "nul", before: version("a\0"), after: version("b\0") }, FileChange { path: "same.ts", before: version("x\n"), after: version("x\n") }, FileChange { path: "-x", before: version("1\n"), after: version("2\n") },
             ]
-            let asked = std.buf.new<std.json.Value>()
-            for c in changes { asked.push(change_json(c)) }
-            assert_same("diffs", answer(mut r, "diffs", home, "change-diffs", [input_file(home, .List { items: move asked })?])?, compact_json(texts_json(change_diffs(changes)?)))
+            assert_same("diffs", answer(mut r, "diffs")?, compact_json(texts_json(change_diffs(changes)?)))
         }
         close_recording(r)?
     }
