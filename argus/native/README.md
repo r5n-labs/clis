@@ -33,7 +33,9 @@ A generated parser finds its next step in two tables. In the dense one every sta
 
 Most of a parser is six tables, 3.8 MB of numbers in the five grammars. The program holds them packed, 0.4 MB, and unpacks those of a grammar into memory when it first parses a source of that language. `packed/<grammar>.c` is what `package.blood` compiles: it includes the parser with `ARGUS_PACKED_TABLES`, under which each large table is an empty array, and it holds the bytes that `tables/unpack.c` puts into them. The bytes are blocks in the layout of LZ4, which needs a decoder of 60 lines and no library; the 32-bit numbers of `ts_small_parse_table_map` are packed as differences.
 
-`tables/guard.awk` adds the empty arrays to each parser, and takes them out again byte for byte. `tables/generate.sh` writes `packed/` with `tables/pack.c`, which includes a parser and packs the bytes that the compiler gives its tables. `verify.sh` runs `tables/check.sh`: it fails unless `packed/` is what `generate.sh` writes, and unless every table that a packed parser unpacks equals, byte for byte, the table of the vendored parser.
+A parser with [sparse tables](#sparse-tables) is also widened after unpacking: `tables/widen.h` puts the states that tree-sitter had made dense back into a dense table in memory, since the search through a sparse row made parsing Blood about 60 % slower. `GENERATED` says how many states that is.
+
+`tables/guard.awk` adds the empty arrays to each parser, and takes them out again byte for byte. `tables/generate.sh` writes `packed/` with `tables/pack.c`, which includes a parser and packs the bytes that the compiler gives its tables. `verify.sh` runs `tables/check.sh`: it fails unless `packed/` is what `generate.sh` writes, and unless every table that a packed parser unpacks equals, byte for byte, the table of the vendored parser and every step of every state at every symbol is the same after widening.
 
 `GENERATED` lists every parser with the SHA-256 of the file as its origin gives it. `sh argus/native/verify.sh` takes the guards out, puts the rows of the [sparse tables](#sparse-tables) back and fails unless the result has that SHA-256.
 

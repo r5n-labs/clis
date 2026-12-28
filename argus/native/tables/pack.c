@@ -2,7 +2,8 @@
 
      clang -DPARSER='"…/src/parser.c"' -DGRAMMAR=<name> -DDIRECTORY='"<grammar>"' pack.c <scanner.c>
 
-   It includes the parser, so the bytes that it packs are those that the compiler gives the tables. The
+   DENSE_STATES is how many states the program is to have in a dense table, see widen.h; 0 leaves them
+   as the parser has them. It includes the parser, so the bytes that it packs are those that the compiler gives the tables. The
    same input gives the same file. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -160,12 +161,16 @@ int main(void) {
   printf("static const uint8_t packed[%zu] = {", total);
   for (size_t i = 0; i < total; i++) printf("%s%u,", i % 32 == 0 ? "\n" : "", packed[i]);
   printf("\n};\n\n");
+  if (DENSE_STATES != 0) printf("#include \"../tables/widen.h\"\n\n");
   printf("const TSLanguage *tree_sitter_" TEXT(GRAMMAR) "(void) {\n  static const ArgusPackedTable tables[] = {\n");
   for (size_t i = 0; i < TABLES; i++) {
     printf("    {%s, sizeof %s, %zu, %s},\n", tables[i].name, tables[i].name, packed_sizes[i], tables[i].coding);
   }
-  printf("  };\n  /* argus parses on one thread. */\n  static bool filled;\n  if (!filled) {\n");
+  printf("  };\n  /* argus parses on one thread. */\n");
+  printf("  static TSLanguage language;\n  static bool filled;\n  if (!filled) {\n");
   printf("    argus_unpack_tables(packed, sizeof packed, tables, sizeof tables / sizeof tables[0]);\n");
-  printf("    filled = true;\n  }\n  return argus_unfilled_tree_sitter_" TEXT(GRAMMAR) "();\n}\n");
+  printf("    language = *argus_unfilled_tree_sitter_" TEXT(GRAMMAR) "();\n");
+  if (DENSE_STATES != 0) printf("    argus_widen(&language, %d);\n", DENSE_STATES);
+  printf("    filled = true;\n  }\n  return &language;\n}\n");
   return ferror(stdout) || fflush(stdout) != 0;
 }

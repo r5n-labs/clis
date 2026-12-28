@@ -22,8 +22,9 @@ fi
 
 checked=0
 while read -r name directory; do
+    states=$(awk -v parser="$directory/src/parser.c" '$3 == parser && $2 != "-" { print $2 }' "$native/GENERATED")
     compile -c "-Dtree_sitter_$name=argus_vendored" -DPARSER="\"$native/$directory/src/parser.c\"" \
-        -DGRAMMAR="$name" "$tables/check.c" -o "$scratch/vendored.o"
+        -DGRAMMAR="$name" -DDENSE_STATES="${states:-0}" "$tables/check.c" -o "$scratch/vendored.o"
     compile "$scratch/vendored.o" "$native/packed/$name.c" "$tables/unpack.c" "$native/$directory/src/scanner.c" \
         -o "$scratch/check"
     "$scratch/check"

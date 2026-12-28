@@ -16,8 +16,9 @@ trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
 
 while read -r name directory; do
+    states=$(awk -v parser="$directory/src/parser.c" '$3 == parser && $2 != "-" { print $2 }' "$native/GENERATED")
     clang -std=c11 -O1 -I "$native/include" -I "$native/tree-sitter/lib/include" -I "$native/tree-sitter-typescript/typescript/src" \
         -DPARSER="\"$native/$directory/src/parser.c\"" -DGRAMMAR="$name" -DDIRECTORY="\"$directory\"" \
-        "$tables/pack.c" "$native/$directory/src/scanner.c" -o "$scratch/pack"
+        -DDENSE_STATES="${states:-0}" "$tables/pack.c" "$native/$directory/src/scanner.c" -o "$scratch/pack"
     "$scratch/pack" > "$out/$name.c"
 done < "$tables/GRAMMARS"

@@ -1143,10 +1143,12 @@ const TSLanguage *tree_sitter_gdscript(void) {
     {ts_primary_state_ids, sizeof ts_primary_state_ids, 3179, ARGUS_PLAIN},
   };
   /* argus parses on one thread. */
+  static TSLanguage language;
   static bool filled;
   if (!filled) {
     argus_unpack_tables(packed, sizeof packed, tables, sizeof tables / sizeof tables[0]);
+    language = *argus_unfilled_tree_sitter_gdscript();
     filled = true;
   }
-  return argus_unfilled_tree_sitter_gdscript();
+  return &language;
 }

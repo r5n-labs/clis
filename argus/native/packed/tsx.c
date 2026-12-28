@@ -3699,6 +3699,8 @@ static const uint8_t packed[117805] = {
 23,122,23,56,23,90,23,57,178,1,32,69,23,
 };
 
+#include "../tables/widen.h"
+
 const TSLanguage *tree_sitter_tsx(void) {
   static const ArgusPackedTable tables[] = {
     {ts_parse_table, sizeof ts_parse_table, 396, ARGUS_PLAIN},
@@ -3709,10 +3711,13 @@ const TSLanguage *tree_sitter_tsx(void) {
     {ts_primary_state_ids, sizeof ts_primary_state_ids, 11334, ARGUS_PLAIN},
   };
   /* argus parses on one thread. */
+  static TSLanguage language;
   static bool filled;
   if (!filled) {
     argus_unpack_tables(packed, sizeof packed, tables, sizeof tables / sizeof tables[0]);
+    language = *argus_unfilled_tree_sitter_tsx();
+    argus_widen(&language, 1171);
     filled = true;
   }
-  return argus_unfilled_tree_sitter_tsx();
+  return &language;
 }
