@@ -29,19 +29,16 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
       - name: Install Blood
-        uses: ./tools/github/blood
+        uses: ./.github/actions/blood
 
       - name: Fetch the Blood dependencies
-        run: |
-          for member in sisyphus ariadne; do
-            (cd "$member" && ~/.blood/bin/blood pkg fetch)
-          done
+        run: ~/.blood/bin/blood pkg fetch
 
       - name: Lint every Blood member
         run: blood lint
 
       - name: Check file sizes
-        run: sh tools/scripts/file-size.sh
+        run: sh scripts/file-size.sh
 
   typecheck:
     name: Type Check
@@ -54,13 +51,10 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
       - name: Install Blood
-        uses: ./tools/github/blood
+        uses: ./.github/actions/blood
 
       - name: Fetch the Blood dependencies
-        run: |
-          for member in sisyphus ariadne; do
-            (cd "$member" && ~/.blood/bin/blood pkg fetch)
-          done
+        run: ~/.blood/bin/blood pkg fetch
 
       - name: Check every Blood member
         run: blood check
@@ -82,15 +76,8 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
-      - name: Checkout submodules
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
-          GIT_CONFIG_VALUE_0: "git@github.com:"
-        run: git submodule update --init --recursive
-
       - name: Setup workspace
-        uses: ./tools/github/setup
+        uses: ./.github/actions/setup
 
       - name: Install npm 11
         env:
@@ -101,13 +88,13 @@ jobs:
           echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Test the tools, the workflows and the documents
-        run: sh tools/scripts/test.sh
+        run: sh scripts/test.sh repository
 
       - name: Test the HTML viewer of argus
-        run: sh argus/viewer/test.sh
+        run: sh pkg/argus/viewer/test.sh
 
       - name: Check the vendored C sources of argus
-        run: sh argus/native/verify.sh
+        run: sh pkg/argus/native/verify.sh
 
   build:
     name: Build
@@ -120,7 +107,7 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
       - name: Pack every npm package with stand-in programs
-        run: sh tools/blood/pack-stand-ins.sh "$RUNNER_TEMP/npm-packages"
+        run: sh scripts/pack-stand-ins.sh "$RUNNER_TEMP/npm-packages"
 
       - name: Upload the packed packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -148,7 +135,7 @@ jobs:
           path: ${{ runner.temp }}/npm-packages
 
       - name: Install every packed package and start its commands
-        run: sh tools/blood/install-test.sh "$RUNNER_TEMP/npm-packages"
+        run: sh scripts/install-test.sh "$RUNNER_TEMP/npm-packages"
 
   linux-launchers:
     name: Linux Launchers
@@ -171,8 +158,8 @@ jobs:
           set -euo pipefail
           for image in $BUN_IMAGES; do
             echo "== $image"
-            docker run --rm --init --network none --volume "$PWD:/repo:ro" --entrypoint sh "$image" /repo/hydra/scripts/entry-test.sh bun
-            docker run --rm --init --network none --volume "$PWD:/repo:ro" --entrypoint sh "$image" /repo/ariadne/scripts/entry-test.sh bun
+            docker run --rm --init --network none --volume "$PWD:/repo:ro" --entrypoint sh "$image" /repo/pkg/hydra/scripts/entry-test.sh bun
+            docker run --rm --init --network none --volume "$PWD:/repo:ro" --entrypoint sh "$image" /repo/pkg/ariadne/scripts/entry-test.sh bun
           done
 
   blood:
@@ -191,25 +178,22 @@ jobs:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
       - name: Install Blood
-        uses: ./tools/github/blood
+        uses: ./.github/actions/blood
 
       - name: Fetch the Blood dependencies
-        run: |
-          for member in sisyphus ariadne; do
-            (cd "$member" && ~/.blood/bin/blood pkg fetch)
-          done
+        run: ~/.blood/bin/blood pkg fetch
 
       - name: Check the licences that the binaries ship
-        run: sh tools/blood/notices.sh --check
+        run: sh scripts/notices.sh --check
 
       - name: Test clikit
-        run: sh clikit/scripts/test.sh
+        run: sh scripts/test.sh clikit
 
       - name: Run the atlas tests
-        run: sh atlas/scripts/test.sh
+        run: sh scripts/test.sh atlas
 
       - name: Run the hydra tests
-        run: sh hydra/scripts/test.sh
+        run: sh scripts/test.sh hydra
 
       - name: Install npm 11
         env:
@@ -220,28 +204,28 @@ jobs:
           echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Run the sisyphus tests
-        run: sh sisyphus/scripts/test.sh
+        run: sh scripts/test.sh sisyphus
 
       - name: Run the argus tests
-        run: sh argus/scripts/test.sh
+        run: sh scripts/test.sh argus
 
       - name: Run the ariadne tests
-        run: sh ariadne/scripts/test.sh
+        run: sh scripts/test.sh ariadne
 
       - name: Test the npm launcher
-        run: sh atlas/scripts/launcher-test.sh
+        run: sh scripts/launcher-test.sh atlas
 
       - name: Test the npm launcher of sisyphus
-        run: sh sisyphus/scripts/launcher-test.sh
+        run: sh scripts/launcher-test.sh sisyphus
 
       - name: Test the npm launcher of hydra
-        run: sh hydra/scripts/launcher-test.sh
+        run: sh scripts/launcher-test.sh hydra
 
       - name: Test the npm launcher of argus
-        run: sh argus/scripts/launcher-test.sh
+        run: sh scripts/launcher-test.sh argus
 
       - name: Test the npm launcher of ariadne
-        run: sh ariadne/scripts/launcher-test.sh
+        run: sh scripts/launcher-test.sh ariadne
 
       - name: Check that the launcher refuses Alpine
         if: runner.os == 'Linux'
@@ -250,7 +234,7 @@ jobs:
         run: |
           docker pull --quiet "$ALPINE_IMAGE"
           status=0
-          message="$(docker run --rm --network none --volume "$PWD/atlas/npm/atlas:/atlas:ro" "$ALPINE_IMAGE" /atlas/bin/atlas --version 2>&1)" || status=$?
+          message="$(docker run --rm --network none --volume "$PWD/pkg/atlas/npm/atlas:/atlas:ro" "$ALPINE_IMAGE" /atlas/bin/atlas --version 2>&1)" || status=$?
           echo "exit $status: $message"
           case "$status $message" in
             "1 atlas: unsupported platform Linux "*" without the glibc loader "*"; Atlas runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc)") ;;
@@ -267,7 +251,7 @@ jobs:
             *) echo "::error::no atlas platform for $RUNNER_OS $RUNNER_ARCH"; exit 1 ;;
           esac
           binary="$RUNNER_TEMP/atlas-release/atlas-$platform"
-          sh atlas/scripts/build-release.sh "$binary"
+          sh scripts/build-release.sh atlas "$binary"
           size="$(wc -c < "$binary" | tr -d ' ')"
           echo "platform=$platform" >> "$GITHUB_OUTPUT"
           printf '| Binary | Bytes | Budget |\n| --- | --- | --- |\n| atlas-%s | %s | 1572864 |\n' "$platform" "$size" >> "$GITHUB_STEP_SUMMARY"
@@ -280,7 +264,7 @@ jobs:
           on_old_cpu() {
             qemu-x86_64 -cpu qemu64 "$RUNNER_TEMP/atlas-release/atlas-linux-x64" "$@"
           }
-          if qemu-x86_64 -cpu qemu64 atlas/.build/atlas --version; then
+          if qemu-x86_64 -cpu qemu64 pkg/atlas/.build/atlas --version; then
             echo "::error::a binary built for Blood's default CPU runs here too, so this check proves nothing"
             exit 1
           fi
@@ -298,7 +282,7 @@ jobs:
           PLATFORM: ${{ steps.release.outputs.platform }}
         run: |
           binary="$RUNNER_TEMP/sisyphus-release/sisyphus-$PLATFORM"
-          report="$(sh sisyphus/scripts/build-release.sh "$binary" | tee /dev/stderr | tail -n 1)"
+          report="$(sh scripts/build-release.sh sisyphus "$binary" | tee /dev/stderr | tail -n 1)"
           echo "\`sisyphus-$PLATFORM\`: ${report#"$binary: "}" >> "$GITHUB_STEP_SUMMARY"
           if [ "$PLATFORM" = linux-x64 ]; then
             qemu-x86_64 -cpu qemu64 "$binary" --version
@@ -309,7 +293,7 @@ jobs:
           PLATFORM: ${{ steps.release.outputs.platform }}
         run: |
           binary="$RUNNER_TEMP/hydra-release/hydra-$PLATFORM"
-          report="$(sh hydra/scripts/build-release.sh "$binary" | tee /dev/stderr | tail -n 1)"
+          report="$(sh scripts/build-release.sh hydra "$binary" | tee /dev/stderr | tail -n 1)"
           echo "\`hydra-$PLATFORM\`: ${report#"$binary: "}" >> "$GITHUB_STEP_SUMMARY"
           if [ "$PLATFORM" = linux-x64 ]; then
             qemu-x86_64 -cpu qemu64 "$binary" --version
@@ -320,7 +304,7 @@ jobs:
           PLATFORM: ${{ steps.release.outputs.platform }}
         run: |
           binary="$RUNNER_TEMP/argus-release/argus-$PLATFORM"
-          report="$(sh argus/scripts/build-release.sh "$binary" | tee /dev/stderr | tail -n 1)"
+          report="$(sh scripts/build-release.sh argus "$binary" | tee /dev/stderr | tail -n 1)"
           echo "\`argus-$PLATFORM\`: ${report#"$binary: "}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build the release binary of ariadne
@@ -328,7 +312,7 @@ jobs:
           PLATFORM: ${{ steps.release.outputs.platform }}
         run: |
           binary="$RUNNER_TEMP/ariadne-release/ariadne-$PLATFORM"
-          report="$(sh ariadne/scripts/build-release.sh "$binary" | tee /dev/stderr | tail -n 1)"
+          report="$(sh scripts/build-release.sh ariadne "$binary" | tee /dev/stderr | tail -n 1)"
           echo "\`ariadne-$PLATFORM\`: ${report#"$binary: "}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Review a small project with the release binary of argus
@@ -339,7 +323,7 @@ jobs:
           if [ "$PLATFORM" = linux-x64 ]; then
             set -- qemu-x86_64 -cpu qemu64 "$@"
           fi
-          sh argus/scripts/smoke-test.sh "$@"
+          sh pkg/argus/scripts/smoke-test.sh "$@"
 
       - name: Take a task to its end with the release binary of ariadne
         env:
@@ -349,23 +333,23 @@ jobs:
           if [ "$PLATFORM" = linux-x64 ]; then
             set -- qemu-x86_64 -cpu qemu64 "$@"
           fi
-          sh ariadne/scripts/smoke-test.sh "$@"
+          sh pkg/ariadne/scripts/smoke-test.sh "$@"
 
       - name: Update hydra under a running service
         env:
           PLATFORM: ${{ steps.release.outputs.platform }}
-        run: sh hydra/scripts/upgrade-test.sh "$RUNNER_TEMP/hydra-release/hydra-$PLATFORM"
+        run: sh pkg/hydra/scripts/upgrade-test.sh "$RUNNER_TEMP/hydra-release/hydra-$PLATFORM"
 
       - name: Let ariadne update itself
         env:
           PLATFORM: ${{ steps.release.outputs.platform }}
-        run: sh ariadne/scripts/upgrade-test.sh "$RUNNER_TEMP/ariadne-release/ariadne-$PLATFORM"
+        run: sh pkg/ariadne/scripts/upgrade-test.sh "$RUNNER_TEMP/ariadne-release/ariadne-$PLATFORM"
 
       - name: Dry-run the npm packages that no upgrade test packs
         run: |
-          sh atlas/scripts/pack.sh --binaries "$RUNNER_TEMP/atlas-release" --dry-run
-          sh sisyphus/scripts/pack.sh --binaries "$RUNNER_TEMP/sisyphus-release" --dry-run
-          sh argus/scripts/pack.sh --binaries "$RUNNER_TEMP/argus-release" --dry-run
+          sh scripts/pack.sh atlas --binaries "$RUNNER_TEMP/atlas-release" --dry-run
+          sh scripts/pack.sh sisyphus --binaries "$RUNNER_TEMP/sisyphus-release" --dry-run
+          sh scripts/pack.sh argus --binaries "$RUNNER_TEMP/argus-release" --dry-run
 
       - name: Upload the release binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -419,15 +403,8 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
-      - name: Checkout submodules
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
-          GIT_CONFIG_VALUE_0: "git@github.com:"
-        run: git submodule update --init --recursive
-
       - name: Setup workspace
-        uses: ./tools/github/setup
+        uses: ./.github/actions/setup
 
       - name: Check for pending releases
         run: node_modules/.bin/sis check
@@ -472,56 +449,29 @@ jobs:
           BASE_SHA: ${{ steps.base.outputs.sha }}
         run: git fetch --no-tags "https://github.com/$BASE_REPOSITORY.git" "$BASE_SHA"
 
-      - name: Extract the base commit's source
+      - name: Install the ari that the base commit pins
         env:
           BASE_SHA: ${{ steps.base.outputs.sha }}
         run: |
           mkdir "$RUNNER_TEMP/ari-base"
-          git archive --output "$RUNNER_TEMP/ari-base.tar" "$BASE_SHA"
-          tar -xf "$RUNNER_TEMP/ari-base.tar" -C "$RUNNER_TEMP/ari-base"
-          if [ ! -f "$RUNNER_TEMP/ari-base/ariadne/package.blood" ]; then
-            echo "::error title=Ariadne Verify::the base commit $BASE_SHA holds no Ariadne in ariadne"
+          git archive "$BASE_SHA" package.json package-lock.json | tar -x -C "$RUNNER_TEMP/ari-base"
+          cd "$RUNNER_TEMP/ari-base"
+          for attempt in 1 2 3; do
+            ! timeout 120 npm ci --ignore-scripts --no-audit --no-fund || break
+          done
+          if [ ! -x node_modules/.bin/ari ]; then
+            echo "::error title=Ariadne Verify::the base commit $BASE_SHA pins no ari that npm installs"
             exit 1
           fi
 
-      - name: Build the base commit's Ariadne
-        working-directory: ${{ runner.temp }}/ari-base/ariadne
-        env:
-          BLOOD_CACHE_DIR: ${{ runner.temp }}/ari-base-home/cache
-          HOME: ${{ runner.temp }}/ari-base-home
-        run: |
-          case "$HOME" in
-            "$RUNNER_TEMP"/?*) ;;
-            *)
-              echo "::error title=Ariadne Verify::the home for the base commit's Blood, $HOME, does not lie below $RUNNER_TEMP"
-              exit 1
-              ;;
-          esac
-          mkdir "$HOME"
-          version="$(sed -n 's/^ *toolchain: *"\(.*\)" *$/\1/p' package.blood ../workspace.blood | head -n 1)"
-          env -u GITHUB_PATH BLOOD_VERSION="$version" sh ../tools/github/blood/install.sh
-          "$HOME/.blood/bin/blood" pkg fetch
-          mkdir -p .build
-          "$HOME/.blood/bin/blood" build -o .build/ari
-
-      - name: Checkout submodules
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
-          GIT_CONFIG_VALUE_0: "git@github.com:"
-        run: git submodule update --init --recursive
-
       - name: Setup workspace
-        uses: ./tools/github/setup
+        uses: ./.github/actions/setup
 
       - name: Install Blood
-        uses: ./tools/github/blood
+        uses: ./.github/actions/blood
 
       - name: Fetch the Blood dependencies
-        run: |
-          for member in sisyphus ariadne; do
-            (cd "$member" && ~/.blood/bin/blood pkg fetch)
-          done
+        run: ~/.blood/bin/blood pkg fetch
 
       - name: Install npm 11
         env:
@@ -536,4 +486,4 @@ jobs:
           ARI_TRUST_CONFIG: "1"
           BASE_SHA: ${{ steps.base.outputs.sha }}
         run: |
-          "$RUNNER_TEMP/ari-base/ariadne/.build/ari" verify --base "$BASE_SHA"
+          "$RUNNER_TEMP/ari-base/node_modules/.bin/ari" verify --base "$BASE_SHA"

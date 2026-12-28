@@ -32,7 +32,7 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: ./tools/github/setup
+      - uses: ./.github/actions/setup
 
       - name: Configure git
         run: |

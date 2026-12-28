@@ -1,0 +1,77 @@
+namespace ariadne
+
+priv fn read_run(v: Option<view std.json.Value>) -> RunSettings fails { ValidationError } {
+    let raw = read_object(v, "run", RUN_KEYS)?
+    let own = RunSettings {}
+    own.retries = setting(raw, "run", "retries", own.retries, read_non_negative_integer)?
+    if own.retries > MAX_RUN_RETRIES { fail invalid("run.retries must be at most $MAX_RUN_RETRIES") }
+    own.branch = setting(raw, "run", "branch", own.branch.clone(), read_branch_name)?
+    own.copy = setting(raw, "run", "copy", own.copy.clone(), read_file_glob_list)?
+    own.retry_delay_seconds = setting(raw, "run", "retryDelaySeconds", own.retry_delay_seconds, read_non_negative_integer)?
+    own.setup = setting(raw, "run", "setup", own.setup.clone()) { given, path => read_list(given, path, read_argv)? }?
+    own.turn_timeout_seconds = setting(raw, "run", "turnTimeoutSeconds", own.turn_timeout_seconds, read_positive_integer)?
+    own.usage = setting(raw, "run", "usage", own.usage.clone()) { given, path => map_of(read_map(given, path) { item, place, _ => read_enum(USAGE_PARSERS, item, place)? }?) }?
+    own.watch_interval_seconds = setting(raw, "run", "watchIntervalSeconds", own.watch_interval_seconds, read_watch_interval)?
+    own.workers = setting(raw, "run", "workers", own.workers) { given, path => read_bounded(given, path, MAX_RUN_WORKERS)? }?
+    own.worktrees = setting(raw, "run", "worktrees", own.worktrees.clone(), read_non_empty_string)?
+    if field(raw, "notify") is .Some(given) { own.notify = .Some(read_notify(.Some(given))?) }
+    own
+}
+
+priv fn watch_interval_in_range(seconds: u64) -> bool {
+    seconds >= MIN_WATCH_INTERVAL_SECONDS && seconds <= MAX_WATCH_INTERVAL_SECONDS
+}
+
+priv fn read_watch_interval(v: Option<view std.json.Value>, path: str) -> u64 fails { ValidationError } {
+    let seconds = read_positive_integer(v, path)?
+    if !watch_interval_in_range(seconds) { fail invalid("$path must be from $MIN_WATCH_INTERVAL_SECONDS to $MAX_WATCH_INTERVAL_SECONDS seconds") }
+    seconds
+}
+
+priv fn read_notify(v: Option<view std.json.Value>) -> RunNotify fails { ValidationError } {
+    let raw = read_object(v, "run.notify", ["command", "env", "timeoutSeconds"])?
+    let command = read_argv(field(raw, "command"), "run.notify.command")?
+    let env = setting(raw, "run.notify", "env", [], read_env_names)?
+    for name in env {
+        if RESERVED_NOTIFY_VARIABLES.any({ one => one == name }) { fail invalid("run.notify.env must not name $name, which ari clears for every command") }
+    }
+    let timeout_seconds = setting(raw, "run.notify", "timeoutSeconds", DEFAULT_NOTIFY_TIMEOUT_SECONDS) { given, path => read_bounded(given, path, MAX_NOTIFY_TIMEOUT_SECONDS)? }?
+    RunNotify { command, env, timeout_seconds }
+}
+
+priv fn read_argv(v: Option<view std.json.Value>, path: str) -> Vec<str> fails { ValidationError } {
+    let argv = read_list(v, path, read_non_empty_string)?
+    if argv.is_empty() { fail invalid("$path must name a program and its arguments") }
+    argv
+}
+
+priv fn check_usage_agents(config: AriConfig) -> () fails { ValidationError } {
+    for name in config.run.usage.keys_view() {
+        let path = child_path("run.usage", name)
+        let .Some(agent) = config.agents.get_view_str(name) else { fail invalid("$path names no agent in agents") }
+        if !has_role(agent, .Task) { fail invalid("$path names an agent that is not a task agent; usage is read from task turns only") }
+    }
+}
+
+priv fn read_branch_name(v: Option<view std.json.Value>, path: str) -> str fails { ValidationError } {
+    let name = read_non_empty_string(v, path)?
+    if branch_name_problem(name) is .Some(problem) { fail invalid("$path ${js_string(name)} $problem") }
+    name
+}
+
+/// Why the branch `name` cannot take the work of `ari run`.
+priv fn branch_name_problem(name: str) -> Option<str> {
+    if name == "ari/task" || name.starts_with(TASK_BRANCH_PREFIX) { return .Some("must not be ari/task or lie under $TASK_BRANCH_PREFIX, where ari keeps its task branches") }
+    let refused = name == "@" || name.starts_with("-") || name.ends_with(".") || name.contains("..") || name.contains("@{")
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if b <= 0x20 || b == 0x7F || BRANCH_MARKS.any({ mark => mark == b }) { refused = true }
+    }
+    for part in name.split("/") {
+        if part.is_empty() || part.starts_with(".") || part.ends_with(".lock") { refused = true }
+    }
+    if refused { .Some("is not a valid branch name ('git check-ref-format --branch' refuses it)") } else { .None }
+}
+
+/// The characters that git does not take in the name of a branch.
+priv const BRANCH_MARKS: [u8; 7] = ['~', '^', ':', '?', '*', '[', '\\']

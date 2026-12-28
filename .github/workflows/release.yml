@@ -33,14 +33,7 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
 
-      - name: Checkout submodules
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
-          GIT_CONFIG_VALUE_0: "git@github.com:"
-        run: git submodule update --init --recursive
-
-      - uses: ./tools/github/setup
+      - uses: ./.github/actions/setup
 
       - name: Check the release source
         run: |
@@ -79,7 +72,7 @@ jobs:
 
       - name: Plan the release unit binaries
         id: plan
-        run: sh tools/scripts/release-units.sh plan
+        run: sh scripts/release-units.sh plan
 
   binaries:
     name: Binary (${{ matrix.unit }}-${{ matrix.platform }})
@@ -101,7 +94,7 @@ jobs:
           ref: ${{ github.sha }}
 
       - name: Install Blood
-        uses: ./tools/github/blood
+        uses: ./.github/actions/blood
         with:
           cache: "false"
           package: ${{ matrix.root }}/package.blood
@@ -120,25 +113,24 @@ jobs:
 
       - name: Run the unit tests
         env:
-          UNIT_ROOT: ${{ matrix.root }}
-        run: sh "$UNIT_ROOT/scripts/test.sh"
+          UNIT: ${{ matrix.unit }}
+        run: sh scripts/test.sh "$UNIT"
 
       - name: Test the npm launcher
         env:
-          UNIT_ROOT: ${{ matrix.root }}
-        run: sh "$UNIT_ROOT/scripts/launcher-test.sh"
+          UNIT: ${{ matrix.unit }}
+        run: sh scripts/launcher-test.sh "$UNIT"
 
       - name: Build the release binary
         env:
           BUDGET: ${{ matrix.budget }}
           PLATFORM: ${{ matrix.platform }}
           UNIT: ${{ matrix.unit }}
-          UNIT_ROOT: ${{ matrix.root }}
         run: |
           name="$UNIT-$PLATFORM"
           directory="$RUNNER_TEMP/binary/$name"
           mkdir -p "$directory"
-          sh "$UNIT_ROOT/scripts/build-release.sh" "$directory/$name"
+          sh scripts/build-release.sh "$UNIT" "$directory/$name"
           size="$(wc -c < "$directory/$name" | tr -d " ")"
           if [ "$size" -gt "$BUDGET" ]; then
             echo "::error title=Binary size::$name is $size bytes, over its budget of $BUDGET bytes"
@@ -184,13 +176,6 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           ref: ${{ github.sha }}
 
-      - name: Checkout submodules
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: "url.https://github.com/.insteadOf"
-          GIT_CONFIG_VALUE_0: "git@github.com:"
-        run: git submodule update --init --recursive
-
       - name: Reset release state
         run: |
           RELEASE_DIR="$(git rev-parse --git-path sisyphus/release)"
@@ -220,10 +205,10 @@ jobs:
       - name: Remove restored release lock
         run: rm -f "$SIS_RELEASE_DIR/.write.lock" "$SIS_RELEASE_DIR"/.write.lock.*.owner "$SIS_RELEASE_DIR"/.write.lock.*.claim
 
-      - uses: ./tools/github/setup
+      - uses: ./.github/actions/setup
 
       - name: Test before release
-        run: sh tools/scripts/test.sh
+        run: sh scripts/test.sh repository
 
       - name: Download the release unit binaries
         if: needs.plan.outputs.released == 'true'
@@ -234,7 +219,7 @@ jobs:
       - name: Check the release unit binaries
         if: needs.plan.outputs.released == 'true'
         run: |
-          sh tools/scripts/release-units.sh verify "$RUNNER_TEMP/release-artifacts" "$RUNNER_TEMP/binaries" "$GITHUB_SHA"
+          sh scripts/release-units.sh verify "$RUNNER_TEMP/release-artifacts" "$RUNNER_TEMP/binaries" "$GITHUB_SHA"
           echo "SIS_PREBUILT_DIR=$RUNNER_TEMP/binaries" >> "$GITHUB_ENV"
 
       - name: Publish the prepared release

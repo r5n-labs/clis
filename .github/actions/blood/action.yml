@@ -1,0 +1,67 @@
+name: Setup Blood
+description: Install the Blood toolchain pinned in workspace.blood, or in the Blood file given, checked against its committed SHA-256
+inputs:
+  package:
+    description: The workspace.blood or package.blood file whose toolchain to install; a package that pins none takes the pin of the nearest workspace.blood above it
+    default: workspace.blood
+  cache:
+    description: Restore and save ~/.blood with actions/cache; pass false to install from the release archive
+    default: "true"
+outputs:
+  version:
+    description: The installed Blood version
+    value: ${{ steps.pin.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Read the pinned Blood version
+      id: pin
+      shell: bash
+      env:
+        BLOOD_PACKAGE: ${{ inputs.package }}
+      run: |
+        pinned() { sed -n 's/^ *toolchain: *"\(.*\)" *$/\1/p' "$1"; }
+        version="$(pinned "$BLOOD_PACKAGE")"
+        dir="$(dirname "$BLOOD_PACKAGE")"
+        while [ -z "$version" ]; do
+          if [ -f "$dir/workspace.blood" ]; then
+            version="$(pinned "$dir/workspace.blood")"
+            break
+          fi
+          parent="$(dirname "$dir")"
+          [ "$parent" != "$dir" ] || break
+          dir="$parent"
+        done
+        [ -n "$version" ] || { echo "::error::$BLOOD_PACKAGE pins no toolchain, and no workspace.blood above it does"; exit 1; }
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the Blood toolchain
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.blood
+        key: blood-${{ steps.pin.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
+
+    - name: Install Blood
+      shell: bash
+      env:
+        BLOOD_VERSION: ${{ steps.pin.outputs.version }}
+      run: sh "$GITHUB_ACTION_PATH/../../../scripts/install-blood.sh"
+
+    - name: Check the Linux build prerequisites
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        MINIMUM_CLANG: "16"
+      run: |
+        command -v script >/dev/null || { echo "::error::the terminal tests need the script command (util-linux)"; exit 1; }
+        major="$(clang -dumpversion 2>/dev/null | cut -d. -f1 || true)"
+        if [ -z "$major" ] || [ "$major" -lt "$MINIMUM_CLANG" ]; then
+          echo "Blood needs Clang $MINIMUM_CLANG or later, found ${major:-none}; installing it"
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq clang
+          major="$(clang -dumpversion | cut -d. -f1)"
+          [ "$major" -ge "$MINIMUM_CLANG" ] || { echo "::error::Blood needs Clang $MINIMUM_CLANG or later, found $major"; exit 1; }
+        fi
+        echo "Clang $(clang -dumpversion), $(ldd --version | head -n 1)"

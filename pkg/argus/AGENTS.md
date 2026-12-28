@@ -1,0 +1,316 @@
+# Argus - Agent Guidelines
+
+Argus, the incremental code reviewer, written in Blood: one package, namespace `argus`, built to one native executable. The root [AGENTS.md](../../AGENTS.md) and [docs/blood-layout.md](../../docs/blood-layout.md) still apply; this guide covers what is particular to Argus. User-facing behaviour belongs in [README.md](README.md) and [docs/argus](../../docs/argus).
+
+`@r5n/argus@0.7`, the last version written in TypeScript, still runs on Windows, Intel Macs and musl, and a project's `.argus/` may be used by both. So keep the commands, `_tag`s, messages, JSON documents, hashes and files on disk; [docs/argus/changes-from-ts.md](../../docs/argus/changes-from-ts.md) lists every deliberate difference with its reason, and a difference that is not listed there is a bug.
+
+## Toolchain
+
+| Task | Command |
+|------|---------|
+| Fetch the locked packages, once per checkout | `~/.blood/bin/blood pkg fetch` |
+| Type check, then lint (must report no findings) | `~/.blood/bin/blood check`, `~/.blood/bin/blood lint` |
+| Run every test | `sh scripts/test.sh argus` |
+| Run one area | `sh scripts/test.sh argus -k state:` |
+| Build the release binary, and pack the npm packages | `sh scripts/build-release.sh argus <output>`, `sh scripts/pack.sh argus --dry-run` |
+| Test the npm launcher, and the release binary with a small project | `sh scripts/launcher-test.sh argus`, `sh pkg/argus/scripts/smoke-test.sh <release binary>` |
+| Test that an update keeps every saved answer | `ARGUS_BEFORE=<older argus> sh pkg/argus/scripts/smoke-test.sh <release binary>` |
+| Test the HTML viewer, and put a change of it into the program | `sh pkg/argus/viewer/test.sh`, `sh pkg/argus/viewer/embed.sh` |
+| Check that `native/` holds what its origins gave | `sh pkg/argus/native/verify.sh` |
+
+- The workspace pins the toolchain in `workspace.blood`. `package.blood` depends on `clikit` by path, with `allow_ffi`, and compiles the C sources of `native/` into every program of the package, so a build needs clang.
+- `sh scripts/test.sh argus`, like every command here run at the root of the repository, builds `.build/argus`, `.build/lock-racer` and `.build/signal-runner`, and runs the tests with `ARGUS_BIN` naming the first, so always run tests through the script. Set `BLOOD` to use another compiler path.
+- `.blood/` and `.build/` are ignored. `blood test` exits 2 when `-k` matches nothing.
+
+## Layout
+
+Sources live under `src/`, in the folders of [docs/blood-layout.md](../../docs/blood-layout.md). Every `foo_tests.blood` sits beside `foo.blood`.
+
+| Path | Holds |
+|------|-------|
+| `main.blood`, `cli/` | the entry point, the version and the command line: `cli/commands.blood` is the table of every command, option and removed path |
+| `commands/` | what the commands do: `init.blood`, `blood_default.blood` with what a person hears about the questions on Blood, `config/` with its menu and questions, `review.blood` with the arguments, the plan and the end of every command that reviews, `run.blood`, `report/` with a file for each `argus report` command |
+| `domain/json/` | JSON as JavaScript has it: number and string spelling, member order, key comparison, compact and pretty text, building and reading members, the size of a text as JSON |
+| `domain/config/` | the configuration, questions, validation, review models, presets and the bundled questions with their upgrades and review queues; `preset_texts.blood` and `blood_questions.blood` hold the texts of the bundled questions as JSON, and a changed text asks its question again everywhere |
+| `domain/review/` | answers and evaluations, fingerprints, the types of a review plan |
+| `domain/source/` | targets and parsed files, the files of a project by path, the evidence that languages and frameworks give |
+| `domain/syntax/` | the syntax engine: trees and their navigation, groups of nodes, positions and syntax failures |
+| `domain/languages/literals.blood` | the methods whose strings hold a literal, for every language |
+| `domain/languages/typescript/` | targets, symbols and expression labels of TypeScript and TSX files, and the references between them |
+| `domain/languages/gdscript/` | targets, symbols and references of GDScript files |
+| `domain/languages/blood/` | targets, symbols and references of Blood files |
+| `domain/frameworks/test_runners.blood` | the calls of bun:test, vitest and jest |
+| `domain/frameworks/godot/` | what a Godot project says about its scripts: autoloads, scripts on scenes and nodes, scene wiring |
+| `domain/formats/` | files that are no programs: plain text, `gettext/` catalogues, `godot_resource/` for scenes, resources and `project.godot` |
+| `domain/project/` | what reads a file, the files of a project with an index for each language, put together from what was read |
+| `domain/contexts/` | the context of a target for a question, that of a change |
+| `domain/reviews/` | what single reviews add to a context: the overview of a class that is too large, the evidence for a translation |
+| `domain/files/` | glob patterns, what a configuration selects, the order of names, a file with its mode |
+| `domain/models/` | what a request to a decision model needs: endpoints and their keys, the choice of a proxy, request bodies, the shared schedule, failures and retries, reading an answer, packing questions into requests and their ids |
+| `domain/reports/` | the report on a review plan, its ids and documents, which answers are candidates and their queues, evidence that contexts share, a report read from a snapshot, the handoff for agents, the texts that `run` and `report create` print, the page of the HTML viewer and its script and style, which `viewer/embed.sh` writes |
+| `domain/verification/` | verdicts, submissions and the verdict template, the identity and the index of a snapshot |
+| `domain/text.blood`, `domain/code_units.blood`, `domain/iso_time.blood`, `domain/shell.blood`, `domain/invalid.blood` | JavaScript white space, text put together from UTF-16 code units, ISO times, words for a shell, the failure of a value that breaks a rule |
+| `services/config/` | finding and loading the configuration, the editor |
+| `services/state/` | atomic state files, the evaluation cache, its journals, `run.lock`, run reports, the state that the help looks at |
+| `services/project/` | the walk of a project, reading and hashing one file, the selected sources, whether a review covers Blood code (`blood_code.blood`), the scan of a project with its changes |
+| `services/git/` | git commands, the snapshot and the base commit's files, diffs, the change set |
+| `services/models/` | the client that the environment gives, the loop over running requests, the curl child of a request |
+| `services/reports/` | saving and reading review snapshots, resolving submissions, writing the HTML page |
+| `services/review/` | a review run: the plan and its follow-up questions, the receipts of requests, the runner, the session, the progress on stderr |
+| `services/verification/` | the hashes a review snapshot keeps, the verdict templates, saved verdicts |
+| `services/fault.blood` | failures as `clikit.Fault` |
+| `platform/` | `child.blood`, the processes Argus starts; `file_mode.blood`, permission bits of an open file; `end_signals.blood`, what a signal does before it ends Argus |
+| `testing/` | shared test helpers, the reader of the recordings, and the programs of the lock races and of the signal tests |
+| `viewer/` (beside `src/`) | the script and the style of the HTML report; see [HTML viewer](#html-viewer) |
+| `native/` (beside `src/`) | tree-sitter's C runtime, the generated grammars and `syntax.c`, the calls between them and Blood, and `signals.c`, the signal handler; see [native/README.md](native/README.md) |
+| `fixtures/` (beside `src/`) | sample projects, the package `fixtures/blood` and the [recordings](#recordings) |
+| `npm/`, `release.conf` (beside `src/`) | the npm packages and the settings of the scripts that build and pack them; see [Packaging](#packaging) |
+| `docs/argus/` at the root | the guides for users, each linked from `README.md`; `docs/argus/changes-from-ts.md` lists every difference from 0.7 |
+
+Rules live in `domain/`, which reads at most; files, locks and processes live in `services/` and `platform/`.
+
+`testing/lock_racer.blood` and `testing/signal_runner.blood` are the only files with namespaces of their own, `argus.lock_racer` and `argus.signal_runner`: Blood builds another program only from a `pub fn main` in another namespace. Each calls one function of `argus` and nothing else, and no package ships them.
+
+## Command line
+
+- `cli/commands.blood` holds every text that help shows. Help, the menu of `argus -i`, `--help --json` and the parser all read that table, so a new option needs one line there and nothing else.
+- `run_command_line` in `cli/exec.blood` finds and parses a command, and `dispatch` calls its function, which gets a `Call` and returns a `clikit.Outcome` or fails. Text and document are written in one place, `write_result`, and failures in `report_failure`.
+- `prepare_review` in `commands/review.blood` makes the plan of every command that reviews. `argus run`, in `commands/run.blood`, goes on with its planner, and its `--dry-run` tells what the plan needs; `fresh_report` makes a report of it for `report create` and `report verify`, which ask no model.
+- Whether a project gets the questions about Blood is decided when a configuration is written, by `argus init` and `argus config preset all`, and never when one is read: an update must not make a run cost more. `finds_blood_code` walks as a run does, so what `exclude` takes away does not count.
+- `argus run` and `report verify` ask for the base, take the cache lock, and only then refuse a missing base, plan and save: `asked_base` asks, `lock_cache` locks, `prepare_review` refuses. `given_back` ends a command that holds the lock, whatever happened. A dry run and `report create` neither take nor look at the lock.
+- `list`, `show` and `export` read what `create` saved and plan nothing: `list` reads the index of a snapshot, the others the snapshot. Only `create` and `export --html` make a verdict template, and one that is there is never written again.
+- `save_review` and `import_review` hold what comes after the plan of `report create` and `report verify`.
+- Questions go through `clikit` and are drawn on stderr. `ask_checked` asks again with the refused answer in place. A cancelled question is a `quiet` failure that ends the command with exit 0; the menu of `argus config` must pass it on.
+- `cli/suggest.blood` holds the rules behind "Suggested" in the global help and in `argus -i`; `read_review_state` in `services/state/review_state.blood` reads what they need. Every global help page waits for both: local files only, none of more than 2 MiB, no program, no write. What is damaged counts as not there, and a project that cannot be read gets no suggestion. A reason names a variable, never its value.
+- A course in `testing/shell_tests.blood` runs its steps and compares exit code, streams and files with the [recordings](#recordings); stdout counts with its empty lines and blanks, stderr without them and without the marks of a failure. At a terminal, `visits`, it also compares each question with its choices. After a difference both texts lie whole in `.build/differing/`.
+- A course in `testing/run_course_tests.blood` does that for commands that ask a model. The model is a server on loopback that is reached as a proxy, so the address in every hash stays the same; `ModelRule` says which request it refuses, answers with another choice, or meets with a signal. Hashes and ids are compared as `<id>`, because the path of the project is part of them.
+- Saved reviews in a course come from `testing/saved_reviews_tests.blood`. `saves` makes one of a sample plan whose project is `/`, so its ids are the same in every directory. `replans` runs what follows the plan of a command with a sample plan.
+
+## State
+
+- Configurations, the evaluation cache, journals, run reports and `run.lock` are shared with 0.7: both read what either writes, and either excludes the other while it holds the lock.
+- Fingerprints are byte-identical: canonical JSON with keys in UTF-16 order, strings escaped and numbers spelled as JavaScript does, hashed with SHA-256. A changed digest orphans every cached answer.
+- Documents keep JavaScript's member order (array-index keys first, a repeated key's last value at its first position), so 0.7 and this version save the same configuration byte for byte.
+- Every state file goes through `services/state/files.blood`: written beside its target and renamed over it, directories 0700, files 0600. `write_compact` hands a document to its file in pieces of about one MiB; never build the text of a run report as one string.
+- One parse of a configuration reads each bundled question at most once. Pass the `Bundled` of the operation on instead of making another; `Bundled.parses` counts the reads and the tests bound it.
+- `run.lock` is overwritten in place, never moved, and only under `run.lock.reclaim`. 0.7 keeps both rules too, so a change of either lets two runs share a cache.
+- `lock_cache` watches for signals before the lock file exists, and `unlock_cache` stops watching. A command that holds the lock needs nothing else: SIGINT, SIGTERM, SIGHUP and SIGQUIT then delete the lock if it still names this process, end the running requests, and end Argus by the same signal without a word.
+
+## Syntax
+
+Every extractor is written against this API. One that needs more adds a function in its own folder; a change of the API is a task of its own.
+
+`parse_syntax(language, path, move source)` gives a `SyntaxTree`, or fails `SyntaxNotUnderstood` with the place of the first error. A tree that it gives has no error and no missing node. It needs the service `NativeTrees`: `main` writes `needs { NativeTrees }`, a test writes `provide { std.sys.Host, NativeTrees.Live, TreeSitter }`. Nothing after it does: a tree is a plain value that owns its source and a table of its nodes, so an extractor is a pure function over it and may keep it as long as it likes.
+
+| For | Call |
+|-----|------|
+| The root | `tree_root(t)` |
+| The kind and the text of a node | `node_kind(t, n)`, `node_text(t, n)` |
+| Whether two nodes are the same | `a == b`; a `SyntaxNode` can be the key of a map |
+| The parent and the siblings, each an `Option` | `node_parent(t, n)`, `node_next_sibling(t, n)`, `node_previous_sibling(t, n)`, `node_next_named_sibling(t, n)`, `node_previous_named_sibling(t, n)` |
+| The children | `child_nodes(t, n)`, `named_child_nodes(t, n)` |
+| The child in a field, an `Option` | `child_by_field(t, n, "name")` |
+| Where a node starts and ends | `node_start(t, n)`, `node_end(t, n)` in bytes; `node_utf16_start(t, n)`, `node_utf16_end(t, n)` in UTF-16 code units; `node_start_row(t, n)`, `node_end_row(t, n)` |
+| A position for a message, and the failure | `node_position(t, n)`, `text_position(..)`, `syntax_not_understood(..)` |
+| All nodes of some kinds, and those within a node | `find_groups(mut t, groups)`, `grouped_nodes(g, name)`, `grouped_within(g, t, name, n)` |
+
+- These are free `priv fn`s of the one namespace, as everywhere in this repository: a private method cannot be called from another file, and `blood lint` refuses a public function that only tests reach.
+- Ask for a field with `child_by_field`, never by comparing `node_field(t, child)`. The two differ as they do in tree-sitter: in `typeof a.b.c` the field `property` of `a.b.c` is `b`, and saved fingerprints rest on that answer.
+- `node_kind`, `node_text` and `node_field` lend a `view str` of the tree. Compare and slice it as it is, and write `.to_owned()` where a value or a function keeps it; the compiler says `view_escapes` where that is missing.
+- Bytes are for slicing `t.source` and for ordering. Everything else counts UTF-16 code units, because such numbers are part of saved unit ids (`import:<startIndex>`, `export:<startIndex>`), of messages and of limits in characters: write `node_utf16_start`, `node_position`, `utf16_len`, `utf16_prefix` and `utf16_suffix` there. The last two never split a character. Test such code with a source that is not ASCII.
+- Search a file once with `find_groups(mut t, [("calls", ["call_expression"]), ..])` and ask the result about each declaration with `grouped_within`. `t.searches` counts the searches; the scaling tests of an extractor assert that it does not grow with the declarations. A node means nothing in another tree.
+- A source can nest a hundred thousand levels deep. Walk with a loop and a list of nodes, or over `find_groups`: a recursive function overflows the stack.
+- The sources in `native/` are third-party code: never edit them; `native/README.md` says how to change a patch or a version. `tables/` is ours and `packed/` is what it writes: after a change to a parser or to `tables/`, run `sh pkg/argus/native/tables/generate.sh pkg/argus/native/packed`; `verify.sh` fails until the two agree. `syntax.c` is ours and treats its input as hostile: it refuses a handle that is no tree, a table that is too small and a source over 2 GiB. `NativeTree` in `native.blood` is linear, so the compiler refuses code that forgets to close a tree or uses one afterwards.
+- `native/include/wctype.h` is ours too: it answers `iswspace` and its like as musl does, where the libc of macOS and glibc know only ASCII. The recording `syntax-characters` has every white space of musl, its neighbours and letters from every part of its table; run `-k syntax:` after a change to `include_dirs`, the header or a version in `native/`.
+- Whoever changes `native/`, `native.blood` or `tree.blood` lets the old and the new build plan the same real projects as well (`argus run --dry-run --json`): the same questions have to be open and answered.
+
+## TypeScript
+
+- `parse_typescript(path, move source)` gives the `SourceFile` with its targets and the `TsModule` with its symbols, or fails `SyntaxNotUnderstood`; `is_typescript_path(path)` says which files it takes. Both values are plain and hold no tree. `symbols.blood` describes the module: scopes, bindings, units, expressions and uses are lists that refer to each other by place.
+- `typescript_project(modules, places, files)` is the index over the files of a project: `modules` is a list of `TsModule`s, `places` says which of them the project holds, in the order of its `SourceFiles`. Hand the same `modules` and `files` to every call. The working tree and the base of a change can share one list, so parse a file that is the same in both once.
+- On that index, `typescript_selection(mut p, modules, target, options)` gives the source of a target with what it rests on, `typescript_usages(mut p, modules, files, target)` the places of the methods that call it, and `typescript_declarations(p, modules, path)` what a file declares outside its functions. Literal usages come from `literal_index(files.files, { file => file.adapter_id == TYPESCRIPT_ID })`. A path that is no file of the project gives none.
+- Keep one index for a whole run: it follows each use and measures each text once, however many targets are selected (`p.followed`, `p.measured` and `p.probed` count that, and the tests hold them).
+- A name is followed by `ts_follow`, step by step with a list of what waits. Never make it recursive: chains of aliases, types and modules can be as long as a source makes them.
+- A test runner is known through `test_call_role`, a fixed set for bun:test, vitest and jest, so nothing is handed to the extraction.
+- `fixtures/typescript-projects.txt` holds the samples: a line `=== <title>` for each project and `--- <path>` for each file. Their targets, symbols and references are recorded, so never change a sample that is there; `shown_tests.blood` writes them in the form of the recording. A new rule gets a sample and an expected text in its own test.
+- Whoever changes the extraction or the references lets the old and the new build plan the same real projects as well. Never copy a file of another project into the samples.
+
+## Formats
+
+Each format has one function that reads a file into a `SourceFile` or fails `SyntaxNotUnderstood`. An index over the files of a project holds places in `SourceFiles`, never copies, and is built once.
+
+| For | Call |
+|-----|------|
+| A file that no language claims, or a base file that does not parse | `plain_text_file(path, move source)`, which cannot fail |
+| `*.po` | `parse_catalogue_file(path, move source)`: a target for each message that a catalogue translates |
+| `*.tscn`, `*.tres` | `parse_resource_file(path, move source)`: the `SourceFile` with one target, and its sections; `parse_resource` reads the sections of `project.godot` |
+| Every resource of a project | `resource_index(files, move sections, included)`, where `sections` holds the sections by path and `included` says which files the configuration includes; only these show how a literal is used |
+| References of a resource | `select_resource(index, files, target, options)` |
+| Uses of a literal in resources | `resource_usages(index, literal)`, then `resource_usage(index, files, place.file, literal, declarations)` for each one that is shown; `declarations` gives what the script at a path declares |
+
+- `gettext/` follows gettext-parser 10.0.4 with and without `validation`, its messages and line numbers included. A text that is already decoded has no character set, so the one that a header names plays no part.
+- The spans of a section point into `file.source`; take their text with `span_text`.
+- Strings are decoded through `UnitText` in `code_units.blood`: two escapes can spell one character.
+
+## GDScript
+
+A script is followed without running it: what a method calls, what its class inherits, and what the scenes and autoloads of the project attach. Build the indexes once for a project, in this order, and pass them on.
+
+| For | Call |
+|-----|------|
+| `*.gd` | `parse_script_file(path, move source)`: the `SourceFile` with a target for each class, method and test and one for the file, and the symbols of its classes |
+| What a Godot project says about its scripts | `godot_runtime(files, resources, settings)`, where `resources` is the `resource_index` and `settings` what `godot_settings` read from `project.godot`, `""` without one; `GODOT_CONFIGURATION` names the files that a project must supply for it |
+| Every script of a project | `script_index(files, move symbols, move runtime)`, where `symbols` holds the symbols by path. It keeps what selections share, so it is `mut` from then on |
+| A target with what it leads to | `select_script(mut index, files, target, options)`, `.None` for a target that is no script's |
+| The callers of a method | `script_usages(mut index, files, target)`; the first call follows every method once |
+| What a script declares, for the resources that hold its data | `script_declarations(index, files, path)` |
+| Uses of a literal in scripts | `literal_index(files.files[0..], wanted)`, `literal_usages(index, literal)` and `method_evidence(target)`; `wanted` accepts the included files of `SCRIPT_ADAPTER_ID` |
+| The scenes of a script, for any target | `add_godot_evidence(runtime, files, resources, target.path, mut evidence)`; the runtime is `index.runtime` |
+| A target of the group `translations` | `translation_index(files, included)`; `translation_usages(index, files, usages)` puts the uses that every language found for the message into the order of the project; `add_translation_evidence(index, files, target, usages, mut evidence, shown)`, where `shown` gives the `LiteralEvidence` of one use |
+
+- `godot_settings` never fails: a `project.godot` that does not parse leaves its failure in `failure`. `check_language` raises it only when a script is asked for its context, so scenes, resources and modules are reviewed all the same.
+- The expressions of a file are one list in which equal ones share a number. A lookup that comes back to an expression it is still following ends there, and it compares numbers.
+- A selection is made of steps (`ScriptStep`). `follow_script_site` records them with the checks of depth that led to them, and a later selection replays them while the same files are within reach. Whoever adds an effect adds it to `ScriptStep` and applies it in `apply_script_effect`; one that is applied anywhere else is lost in the next selection.
+- `SCRIPT_NESTING_LIMIT` bounds the recursion of the resolver. Every other walk is a loop.
+- `memo.resolved` and `measured` count work. The scaling tests pin them; never pin a time.
+
+## Blood sources
+
+No recording covers Blood, so the tests say what is expected.
+
+| For | Call |
+|-----|------|
+| `*.blood` | `parse_blood_file(path, move source)`: the `SourceFile` with its targets, and the `BloodSymbols` |
+| Every Blood file of a project | `blood_index(files, move symbols)`, where `symbols` holds the symbols by path. It keeps what selections share, so it is `mut` from then on |
+| A target with what it rests on | `select_blood(mut index, files, target, options)`, `.None` for a target that is no Blood file's |
+| The callers of a declaration | `blood_usages(mut index, target)`: functions, then tests; the first call follows every declaration once |
+
+- `BloodSymbols` is compact because a project keeps it for every file: an expression is a tag with two numbers, a name is a place in `names`, and each expression comes after those it is made of. So one pass from the first to the last gives each its meaning, without recursion, however long a chain is.
+- `expressions[0]` stands for every name that a pattern binds. `starts` and the `start` of the bindings never go back; the searches in them rest on that.
+- A name is looked up when a declaration is followed for the first time (`followed_blood_unit`), never while a file is read: any file may declare it.
+- `blood_questions.blood` names rules of `blood check` and `blood lint`. When the toolchain moves, look whether they still say what the questions claim. `fixtures/blood` is a package of its own with a good and a bad example for each question; both have to pass `blood check` and `blood lint` there, or the question asks for something that a program decides.
+- Nothing is guessed. A name that stays unknown is noted when the project does not declare it, and silent when it belongs to the standard library.
+- The scaling tests pin the searches of a tree, the declarations that were followed and the texts that were measured.
+
+## Project files and git
+
+A review reads the project once, and everything later works on what was read, in this order:
+
+1. `selection_of(config)` parses the globs of the configuration once; pass the `Selection` on. Every pattern goes through `glob_matches`, also those of a question and of `--only`. A pattern means what `Bun.Glob`, which 0.7 used, makes of it. Nothing describes what that does at the edges; the recordings `project-globs` and `project-glob-groups` hold its answers to tables of patterns and paths and to thrown pairs.
+2. With `--base`, `capture_git_snapshot(root, base)` comes before any file is read.
+3. `read_sources(root, selection, snapshot, needs_file)` gives the files in the order of the walk. `needs_file` is where a framework asks for a file that the configuration does not include, which is `project.godot`. Such a file is configuration and no source: only what `any_glob_matches(selection.wanted, path)` is parsed, and only what `is_reviewed` gives targets.
+4. `read_baseline_sources(root, selection, snapshot, needs_file)` gives the same files of the base commit. One that does not parse is supplied as plain text, with a note that starts with `baseline_label(commit)`.
+5. `changed_files(snapshot, selection, baseline, files, skipped)` compares the two, where `skipped` holds the paths whose syntax was not understood, and `changed_sources(commit, changes)` adds the diffs. Each result is the `source` and `end_line` of the target `changes:<path>`.
+
+`scan_project(loaded, base)` in `scan.blood` makes these calls and gives the `ProjectVersions` that everything after it works on; nothing else reads the files of a review.
+
+- The order of the walk decides the order of targets and reports and, through the context files, fingerprints. It is that of JavaScript's `localeCompare`, so sort names with `sorted_places`. Use `utf16_cmp` only where a saved or hashed order is that of JavaScript's `sort()` without a comparison: the keys of a hash, review ids, the paths of a change, the names of state files.
+- Open a file of the project only through `read_project_file` or `hash_project_text`. They refuse a path outside the project and a symbolic link, also one that takes the place of the file after the check, and a pipe cannot hold them up.
+- Only `UnreadableDirectory` and `UnreadableFile` mean missing permission, and their hint offers `exclude`. Never skip a file for another failure: a review that leaves a file out without saying so is worse than none.
+- Run git through `git_text` or `git_command`, which keep git from taking optional locks and from asking for a password. Give `git_text` the failure that tells the user what was wanted. Ask for `-z` output and split it with `nul_fields`; names can hold spaces, tabs and line ends.
+- Many objects go through one `git cat-file --batch` (`read_blobs`). `run_with_input` reads the output while it writes the input; writing first and reading later stops for good once both pipes are full.
+- A diff compares two private copies in a temporary directory of mode 0700, so neither the attributes nor the settings of the project change it. The copies are removed on every path.
+- `find_verification` gives a saved verdict only while every file it names as evidence still has the same hash. `capture_files` gives the hashes that a review snapshot stores.
+
+## Projects and contexts
+
+`scan_project(loaded, base)` gives the project as it is and, with a base revision, as it was, with a target for each file that differs. `review_targets(v)` lists the places of the targets and `build_context(mut b, mut v, at, question, expanded)` makes what a model sees of one, for a `context_question(question, v.current)` that is made once for a run.
+
+- The languages and formats are a closed set. A new one is a member of `SourceKind` in `registry.blood`, and the compiler then names every `match` that has to say something about it: what reads a file, how references are selected, who calls a method. Nothing registers itself. Beside the registry only `contexts/translations.blood` asks for a language by its name, because a literal is searched in every module, but only in the scripts that the configuration includes.
+- Every index lives in `ProjectIndexes` for the whole run. Both versions share `ProjectVersions.modules`, and a base file with the text of the current one is taken from there, so it is parsed once; its references still lead to files of its own version.
+- `build_context` adds evidence in a fixed order: notes, translations, scenes, callers, then the files that the question names. The allowance is shared, so another order leaves out something else.
+- Evidence says what it lacks: what was left out, was not found or could not be followed becomes a note in the context. Nothing claims to be complete. Text that belongs to one language or format is normalised there and never by the code that hashes.
+- A context goes into the hash that finds a cached answer. Any difference, a note or the order of related files included, asks every question again: run `-k contexts:` after a change.
+- Go through the targets in their order. What a target rests on is kept until the next one comes (`ContextBuilder.selected` counts), and a context is a value of its own that nobody may change afterwards.
+- `fixtures/context-projects.txt` holds the sample projects, in two versions each; `samples_tests.blood` describes the format. Their contexts are recorded, so never change a sample. Never commit anything of a real project.
+
+## Reports and snapshots
+
+`report_data(move plan, requests, iso_time(now))` makes the report of a plan. `argus report create` then calls `join_verdicts`, `save_snapshot` with the files that `capture_files` gave before the plan was made, and `save_verdict_template`; `run` only joins the verdicts. `argus report verify` calls `resolve_verdicts` and `import_verdicts`, `list` calls `read_snapshot_index`, and everything that shows a saved review calls `read_snapshot` and `attach_verdict_template`.
+
+- A review id, a context id and a snapshot id are fingerprints, and a snapshot is refused when its content does not give its hash. Any change of a document in `report_json.blood` or `review_snapshots.blood` therefore loses every saved verdict and snapshot; `-k snapshot:` has to agree first.
+- A report owns its contexts, and its results name them by their place. Never copy a context to look at it, never make one value or one string of a whole report: `emit_report` and `report_hash` go through the contexts and the results one at a time.
+- `PlanIds.hashed`, `SharedEvidence.hashed` and `RestoredReport.hashed` count fingerprints. The tests bound them: each context of a snapshot, question and piece of evidence once. The contexts of a plan bring their ids, so a new report hashes none.
+- `handoff_batches` gives the parts of a handoff and `handoff_part_text` writes one. The length of a bundle is the sum of its members, so a new member of `handoff_bundle` has to be counted there too; the tests compare the sum with the written length, and `HandoffBatches.measured` bounds the work.
+- `report_keys` knows the two orders of members that a saved report can have: that of a report just made and that of one read from a snapshot.
+
+## HTML viewer
+
+`write_html_report` writes a page that shows a report in a browser with no file beside it. Its script and style are the plain JavaScript modules and the stylesheet in `viewer/`, which a browser runs as they are: no framework, no bundler, no npm package.
+
+| File | Holds |
+|------|-------|
+| `results.mjs` | which checks are shown, in which order and on which page |
+| `handoff.mjs` | the texts that the copy buttons give |
+| `source.mjs` | the sources of a check and their highlighting |
+| `page.mjs`, `main.mjs` | the page itself, and its start |
+| `prism.mjs` | Prism 1.30.0 with the languages in use, copied without a change; [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) holds its licence |
+| `style.css` | the style |
+
+- After any change to one of them run `sh pkg/argus/viewer/embed.sh`. It joins the modules into one script and writes `src/domain/reports/viewer_assets.blood`, so building argus needs none of them; never edit that file. The modules share one scope there: a name at the top of a module is taken for all of them.
+- `sh pkg/argus/viewer/test.sh` needs `node` and nothing else. It tests the modules, and fails when the embedded text is older than they are.
+- A page is text from foreign projects inside HTML. Report text goes through `inline_json` only, the policy allows the one script with the nonce of the page and no request, and the script puts text into the page with `textContent` and attributes, never with `innerHTML`. `tests/embed.test.mjs` reads the recorded pages as a browser does. Keep all of it.
+
+## Model calls
+
+`model_client(model, retries)` reads the environment once and fails before anything is asked. `open_calls(client)` starts a queue, `ask_model(mut calls, place, plan, batch)` puts a request into it, and `next_call_event(mut calls)` waits for the next thing that happens: a retry, an answer or a failure, each with the `place` that the caller gave. `end_calls` hangs up whatever still runs; the compiler refuses code that forgets it.
+
+- One loop in one thread looks after all requests. Whoever handles an event is not interrupted by another request, so the schedule, the receipts and the cache need no lock. Never add a thread for a request.
+- Each attempt is a `curl` process in a process group of its own, started through `/bin/sh` by `curl.blood`. Blood's own TLS is not used.
+- The key and the body reach curl on standard input: the script puts the settings, the key among them, into a shell variable that is not exported, and pipes it to `curl --config -`. Never put a key into an argument, a variable, a file, a message or a debug text, and never pass on what curl prints as an error, which may repeat an address with a password. `curl_key_tests.blood` looks for a made-up key in all of these places.
+- A child gets the variables it needs and no others: curl those of `CURL_VARIABLES`, git everything but `KEY_VARIABLES`. A new variable that holds a key goes into that list.
+- Redirects are refused, so a key never goes to another host, and nothing turns the check of certificates off.
+- Addresses and keys come from the environment and never from a configuration, which lies in the reviewed project and could send both the key and the sources elsewhere. A failure names the variable, never its value (`endpoint.blood`). An address of one's own joins the hashes of questions and requests; without one they keep their bytes, so saved answers stay valid.
+- A new model is a `Provider` in `domain/config/models.blood` with its limits and a `ModelClient` in `domain/models/client.blood`. Its answer goes through `parse_model_response`, like every other. A chat model, whose text would have to be read as a probability, does not fit.
+- A test of the loop runs under `ModelWire.Scripted` and `std.sys.Clock.Test`, so no time passes. A test of curl itself plays a server of this machine with `testing/loopback_tests.blood`. Neither ever names a real provider.
+
+## Review plans
+
+`review_planner(store, project, config, endpoint)` takes the scanned project and the answers of the cache, journals included. `plan_review(mut planner, endpoint, only)` gives the plan, and `refresh_plan(mut planner, mut plan)` serves as the `refresh` of `run_session`. `endpoint` is what `model_endpoint_identity(model)` gives, and `only` the globs of `--only`. That questions about changes need `--base` is a rule of the commands.
+
+- A command that runs keeps its planner until the run ends, because an answer can ask for more context. The planner owns the project and its indexes for that time.
+- `plan.contexts` holds each context with its id. The planner hashes it once to find its answers, and batches, receipts and reports take the id from there. Only `identified` and the planner make that pair.
+- `plan_review` drops the contexts that a follow-up question replaced, because nobody knows their places yet. `refresh_plan` appends and moves nothing.
+- A question gets one follow-up at most. One that would show nothing new, or be too large, keeps its answer and a note, and is not built again (`ReviewPlanner.built` counts).
+- The notes and the text around a question are saved and hashed: after a change run `-k planner:`. `testing/planner_tests.blood` compares plans, two rounds of answers and the next plan; `testing/planner_sessions_tests.blood` plays whole runs, one project for each step and one cache.
+
+## Review runs
+
+`review_runner(store, concurrency, keep_payloads)` checks `--concurrency`. A command locks the cache, builds the plan, packs its open questions with `request_batches(plan, config)`, opens one `ModelCalls` and hands all of it to `run_session`, which gives the batches that are left. `run_requests` is one phase of it. One `ModelCalls` serves the whole command, because it counts what the provider allows.
+
+- `refresh` is `refresh_plan` of the planner: after each phase it gives the plan the answers from the cache and turns open answers into follow-up questions. It may append to `plan.contexts` and replace `plan.items`, but it never changes a context at an existing place, because the batches name contexts by their places.
+- `batch_request_id` gives the id of a request when it is sent. It is the hash of the request with the revision of its context, the same as in 0.7, so either finds the other's receipts. A batch holds no id.
+- An answer costs money. The order is: the receipt with the answer, the journal, the evaluations, the final receipt, and only then the next event. A process that dies in between leaves enough to go on from, and `recover_request` takes the answer from the receipt instead of asking again. Put nothing between an event and its receipt.
+- After the first failure no batch is taken, the requests under way are still saved, and the run fails with that first failure.
+- Signals are held (`EndSignals.hold`) from the start of a phase to its end and let in at one place, `next_call_event`: only when a look for answers *after* the signal was noticed has found none. Asking in the other order loses answers, because they and the signal can arrive between the look and the question.
+- Hold signals around every stretch that must not be cut in two, and never for long: whoever holds them must let them in or release them, or Ctrl+C does nothing.
+- `native/signals.c` runs inside a signal handler. Use only functions that POSIX allows there, never memory of Blood, and nothing that a child between `fork` and `exec` must not do.
+- A test uses `EndSignals.Noted(files)`. `SignalNotes.send(after, pause)` stops Argus at any question about signals and lets answers and a signal arrive meanwhile. `signals:` sends real signals to `.build/signal-runner`.
+
+## Recordings
+
+What 0.7 answered lies in `fixtures/typescript/<name>.txt`: documents, messages, hints and files, a titled text for each step. A test opens a `recording(name)`, takes the text of each step with `answer`, compares with `assert_same` and ends with `close_recording`.
+
+- The recordings are fixed: nothing can write them again, and nobody edits one by hand or from the output of the program. When the program is meant to differ, leave that part out of the comparison and assert the new behaviour in the test.
+- The steps of a recorded test are fixed with their order: `answer` refuses another title and `close_recording` a missing step. New behaviour gets a test of its own.
+- What Blood adds to a recorded text by design stands in `with_blood` in `testing/recording_tests.blood`, with its reason in `docs/argus/changes-from-ts.md`.
+
+## Tests
+
+- Name every test with its area prefix, so that `-k` and the checks of ari tasks can select an area: `blood:` for the language Blood, `preset:` for the bundled questions, `cli:` for help, words, the menu and what the program refuses before a command runs, `command:` for what the commands do, `report-command:` for what `argus report` does with a saved review, `suggest:` for what the help suggests, `config:` for configuration, validation, models and presets, `state:` for JSON spelling, fingerprints, answers, state files, the cache, the lock and run reports, `syntax:` for trees, positions and syntax failures, `typescript:` for what a TypeScript file holds, `ts-references:` for what its names mean in a project, `literals:` for the methods that write a literal, `source:` for the files of a project by path, `text:`, `gettext:` and `resource:` for the formats, `gdscript:` for scripts and their selections, `godot:` for what a Godot project says about them, `translation:` for the evidence of translations, `project:` for globs, the walk and reading files, `git:` for snapshots, base files and changes, `scan:` for a project in its versions, `contexts:` for what a model sees of a target, `planner:` for review plans and their follow-up questions, `verification:` for verdicts and captured files, `models:` for the calls to decision models, `runner:` for batches, receipts, runs, sessions and progress, `signals:` for what ends Argus, `report:` for reports, candidates, shared evidence and the printed texts, `handoff:` for the parts that agents get, `viewer:` for the HTML page, `snapshot:` for saved reviews, templates and imports.
+- A test that needs a repository runs git under `provide { Child.Fixed(git_test_vars(home)) }`: no settings of the machine, and a fixed author and time, so a commit has the same id in every run. `stand_in_git` puts a script in the place of git.
+- Test services in a `std.r#test.TempDir` under `std.sys.Host`. Never read the real home directory, network or user configuration.
+- To act between two steps of a protocol, or to make a write fail, wrap a std service in a test layer (`Meanwhile`, `Untouched`, `FullDisk`, `LateLink`) instead of adding a seam to the source.
+- Pin every bug fix with a test that fails without it.
+
+## Packaging
+
+`npm/` holds the four npm packages, as [atlas](../atlas/AGENTS.md#packaging) has them: `npm/argus` (`@r5n/argus`, a POSIX `sh` launcher) and `npm/argus-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. The shared `build-release.sh`, `launcher-test.sh` and `pack.sh` in the root `scripts/` take their settings from `release.conf`. They are the members of the `argus` release unit in `.sisyphus/config.json`, and [atlas's release guide](../../docs/atlas/release.md) covers what the Blood CLIs share: the packages, the binaries and the publication. Nobody publishes them by hand.
+
+- The release binary has a budget of 4 MiB (4,194,304 bytes). With its parse tables packed it has 3,228,576 bytes on Linux x64, 2,874,360 on Linux arm64 and 2,733,041 on macOS arm64. CI writes the size of each release binary into the summary of its run.
+- `sh pkg/argus/scripts/smoke-test.sh <program> [<argument>...]` plans, saves and exports the review of a small project with a file of every language and format, and answers its questions through a stand-in for the model on the loopback address (`stand-in-server.c`, `jq`). A second run must ask nothing. CI runs it with each release binary, on Linux x64 under `qemu-x86_64 -cpu qemu64`, so an instruction that an old CPU lacks shows up in the parsers and not only in `--version`.
+- With `ARGUS_BEFORE=<older argus>` the older one asks the model in that test, and the binary must find every answer and ask nothing. Run it after a change to a context, a question, a default or a fingerprint: an answer that no longer counts is paid for twice.
+- `notices` in `release.conf` names `THIRD_PARTY_NOTICES.md`, and every package ships it, because the licences of tree-sitter and of the grammars ask for their notice in each copy. Whoever compiles in other people's code adds its licence there.
+- The version is in `package.blood`, `src/cli/version.blood` and every manifest under `npm/`. Sisyphus writes it on release; never change it by hand. When another file starts to record it, add the file to `versionFiles` in the same change: the checks of the release units in `tools/` fail until you do.
+- `CHANGELOG.md` is Argus's changelog for `@r5n/argus`; the entries up to 0.7.6 describe the versions written in TypeScript. Every commit that touches a file in this directory releases the unit, with the bump that the commit's type gives.
+- The Argus that reviews this repository is the published one that the root `package.json` pins, not these sources. Move the pin after a release.

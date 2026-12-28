@@ -1,0 +1,147 @@
+namespace ariadne
+
+priv const PROPOSAL_HINT: str = "Fix the proposal file, then run 'ari memory --sleep --apply <file>' again"
+
+/// A new entry in place of the entries `replace`.
+@derive(std.Eq, std.Show)
+priv struct ProposedMerge {
+    replace: Vec<str>
+    entry: EntryDraft
+}
+
+/// A new entry made of the notes `notes` of `task`.
+@derive(std.Eq, std.Show)
+priv struct ProposedPromotion {
+    task: str
+    notes: Vec<u64>
+    entry: EntryDraft
+}
+
+/// What an agent or a person wants a sleep to do with the knowledge.
+@derive(std.Eq, std.Show)
+priv struct Proposal {
+    merges: Vec<ProposedMerge> = []
+    promotions: Vec<ProposedPromotion> = []
+    archive: Vec<str> = []
+    reason: Option<str> = .None
+}
+
+/// The proposal in the file `path` and the hash of the file.
+priv fn read_proposal_file(path: str, config: AriConfig) -> (Proposal, str) needs { std.sys.Fs } fails { clikit.Fault } {
+    if !exists_at(path) { fail exit_fault("The proposal file $path does not exist", PROPOSAL_HINT) }
+    let bytes = read_bytes(path)?
+    let text = std.text.from_utf8_lossy(bytes)
+    let value = parse_js(text) catch { e => fail exit_fault("The proposal file $path is not valid JSON (${e.format_in(std.bytes.of_str(text))})", PROPOSAL_HINT) }
+    let proposal = with_validation("sleep proposal", PROPOSAL_HINT, try read_proposal(value, config.knowledge.max_entry_bytes))?
+    (proposal, sha256_hex(bytes))
+}
+
+priv fn read_proposal(v: std.json.Value, limit: u64) -> Proposal fails { ValidationError } {
+    let raw = read_object(.Some(v), "proposal", ["merges", "promotions", "archive", "reason"])?
+    let archive = read_optional(field(raw, "archive"), Vec<str>.new()) { given => read_string_list(given, "archive")? }?
+    let merges = read_optional(field(raw, "merges"), Vec<ProposedMerge>.new()) { given => read_list(given, "merges") { item, path => read_merge(item, path, limit)? }? }?
+    let promotions = read_optional(field(raw, "promotions"), Vec<ProposedPromotion>.new()) { given => read_list(given, "promotions") { item, path => read_promotion(item, path, limit)? }? }?
+    let reason = read_optional(field(raw, "reason"), Option<str>.None) { given => .Some(js_trimmed(read_non_empty_string(given, "reason")?)) }?
+    Proposal { archive, merges, promotions, reason }
+}
+
+priv fn read_merge(v: Option<view std.json.Value>, path: str, limit: u64) -> ProposedMerge fails { ValidationError } {
+    let raw = read_object(v, path, ["replace", "entry"])?
+    let entry = read_proposed_entry(field(raw, "entry"), "$path.entry", limit)?
+    ProposedMerge { entry, replace: read_string_list(required(field(raw, "replace"), "$path.replace")?, "$path.replace")? }
+}
+
+priv fn read_promotion(v: Option<view std.json.Value>, path: str, limit: u64) -> ProposedPromotion fails { ValidationError } {
+    let raw = read_object(v, path, ["task", "notes", "entry"])?
+    let entry = read_proposed_entry(field(raw, "entry"), "$path.entry", limit)?
+    let notes = read_list(required(field(raw, "notes"), "$path.notes")?, "$path.notes", read_non_negative_integer)?
+    ProposedPromotion { entry, notes, task: read_string(required(field(raw, "task"), "$path.task")?, "$path.task")? }
+}
+
+/// An entry without an id. One without a scope holds for every file.
+priv fn read_proposed_entry(v: Option<view std.json.Value>, path: str, limit: u64) -> EntryDraft fails { ValidationError } {
+    let raw = read_object(required(v, path)?, path, ["kind", "scope", "text"])?
+    let everywhere = js_list([])
+    let scope: Option<view std.json.Value> = if is_missing(field(raw, "scope")) { .Some(everywhere) } else { field(raw, "scope") }
+    read_draft(field(raw, "kind"), scope, field(raw, "text"), path, limit)?
+}
+
+/// What is wrong with the entries and notes that `proposal` names. `force` lets it retire constraints and
+/// decisions.
+priv fn proposal_problems(proposal: Proposal, entries: Map<str, KnowledgeEntry>, tasks: [Task], force: bool) -> Vec<str> {
+    let problems: Vec<str> = []
+    let claimed: Map<str, str> = Map.new()
+    for i in 0..proposal.merges.len() {
+        let replace = proposal.merges[i].replace
+        if replace.is_empty() { problems.push("merges[$i].replace is empty") }
+        for at in 0..replace.len() { claim_entry(mut problems, mut claimed, replace[at], "merges[$i].replace[$at]", entries, force) }
+    }
+    for i in 0..proposal.archive.len() { claim_entry(mut problems, mut claimed, proposal.archive[i], "archive[$i]", entries, force) }
+    let promoted: Map<str, Vec<u64>> = Map.new()
+    for i in 0..proposal.promotions.len() {
+        let one = proposal.promotions[i]
+        let place = "promotions[$i]"
+        let .Some(notes) = notes_of_task(tasks, one.task) else {
+            problems.push("$place.task names the unknown or unreadable task \"${one.task}\"")
+            continue
+        }
+        if one.notes.is_empty() { problems.push("$place.notes is empty") }
+        let seen = promoted.get_cloned(one.task) ?? []
+        for note in one.notes {
+            if note >= notes.len() { problems.push("$place.notes names note $note, but \"${one.task}\" has none") } else if notes[note].promoted { problems.push("$place.notes names note $note, which is already promoted") }
+            if seen.contains(note) { problems.push("$place.notes names note $note of \"${one.task}\" twice") }
+            seen.push(note)
+        }
+        promoted.insert(one.task.clone(), seen)
+    }
+    problems
+}
+
+/// Notes in `claimed` that `place` retires the entry `id`, and in `problems` why it cannot.
+priv fn claim_entry(mut problems: Vec<str>, mut claimed: Map<str, str>, id: str, place: str, entries: Map<str, KnowledgeEntry>, force: bool) {
+    match entries.get_view(id) {
+        .None => problems.push("$place names the unknown entry \"$id\""),
+        .Some(entry) => {
+            let kind = name_of(KNOWLEDGE_KINDS, entry.kind)
+            if !is_changeable(id) { problems.push("$place names \"$id\", whose file agent CLIs load as instructions; ari leaves it as it is") } else if entry.status is .Archived { problems.push("$place names the archived entry \"$id\"") } else if is_protected(entry.kind) && !force { problems.push("$place retires the $kind \"$id\"; pass --force to retire $kind entries") }
+        },
+    }
+    if claimed.get_view(id) is .Some(previous) { problems.push("$place names \"$id\", which $previous already retires") }
+    claimed.insert(id.clone(), place.clone())
+}
+
+/// The notes of the task `id`, or nothing when it is not among `tasks`.
+priv fn notes_of_task(tasks: [Task], id: str) -> Option<Vec<Note>> {
+    for task in tasks { if task.contract.id == id { return .Some(task.record.notes.clone()) } }
+    .None
+}
+
+/// Why the texts of the new entries may not get into a commit.
+priv fn committed_text_problems(proposal: Proposal, tier: LocalTier) -> Vec<str> fails { clikit.Fault } {
+    let texts: Vec<Committable> = []
+    for i in 0..proposal.merges.len() { texts.append_move(proposed_texts(proposal.merges[i].entry, "merges[$i].entry")) }
+    for i in 0..proposal.promotions.len() { texts.append_move(proposed_texts(proposal.promotions[i].entry, "promotions[$i].entry")) }
+    committable_messages(texts, tier)?
+}
+
+priv fn proposed_texts(entry: EntryDraft, place: str) -> Vec<Committable> {
+    entry_texts(entry.text, entry.scope, place, "$place.scope")
+}
+
+/// Whether the constraints and decisions would grow past `max_bytes`.
+priv fn budget_problems(proposal: Proposal, entries: Map<str, KnowledgeEntry>, max_bytes: u64) -> Vec<str> {
+    let retired: Set<str> = Set.new()
+    let created: Vec<EntryDraft> = []
+    for merge in proposal.merges {
+        for id in merge.replace { retired.insert(id.clone()) }
+        created.push(merge.entry.clone())
+    }
+    for promotion in proposal.promotions { created.push(promotion.entry.clone()) }
+    for id in proposal.archive { retired.insert(id.clone()) }
+    let current: Vec<KnowledgeEntry> = entries.values_view().to_vec()
+    let before = protected_bytes(current)
+    current.retain { entry => !retired.contains(entry.id) }
+    let after = protected_bytes(current) + protected_draft_bytes(created)
+    if after <= before || after <= max_bytes { return [] }
+    ["the proposal would take the active constraints and decisions to $after bytes, over knowledge.maxBytes ($max_bytes)"]
+}
