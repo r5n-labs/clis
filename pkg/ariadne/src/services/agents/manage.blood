@@ -38,7 +38,7 @@ priv fn add_agent(root: str, asked: NewAgent) -> AgentChange needs { Store } fai
     let preset = require_preset(asked.preset)?
     let name = asked.name ?? preset.name.clone()
     let entry = preset_entry(preset, asked.role, asked.model)?
-    require_opencode_tasks(preset, asked.opencode)?
+    require_opencode_tasks(preset, asked.role, asked.opencode)?
     entry.command = opencode_command(entry.command, asked.opencode)
     let own = agent_config_json(entry)
     let written = written_agents(root)?

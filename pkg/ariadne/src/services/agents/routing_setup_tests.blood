@@ -78,6 +78,21 @@ priv fn routing_line(text: str, choice: RoutingChoice) -> str {
     }
 }
 
+/// `routing_line` as TypeScript answers. It had no command for a review by OpenCode and refused one while it planned the
+/// agents, before it checked the finished configuration.
+priv fn recorded_routing_line(text: str, choice: RoutingChoice) -> str {
+    let .Ok(settings) = try parse_json_object(CONFIG_PATH, text) else { return routing_line(text, choice) }
+    let agents = json_members(member_value(json_members(settings), AGENTS_KEY) ?? .Null)
+    let .Ok(plans) = try agent_plans(agents, choice) else { return routing_line(text, choice) }
+    for plan in plans {
+        let .Some(entry) = plan.entry else { continue }
+        if plan.name != OPENCODE_PRESET || !(entry.roles ?? []).contains(.Review) { continue }
+        let role: str = if entry.review_command.is_some() { "both" } else { "review" }
+        return without_reasons(guard_line(.Err(task_only_preset_fault(OPENCODE_PRESET, "--role $role"))))
+    }
+    routing_line(text, choice)
+}
+
 test "agents: the choice of who works and who reviews edits a configuration as in TypeScript" {
     provide { std.sys.Host } {
         let r = recording("routing-edits")?
@@ -88,7 +103,7 @@ test "agents: the choice of who works and who reviews edits a configuration as i
             let own: Vec<str> = []
             for (text, choice) in cases {
                 asked.push(asked_edit(text, choice))
-                own.push(routing_line(text, choice))
+                own.push(recorded_routing_line(text, choice))
             }
             compare_lines(mut r, t.path(), title, "routing-edits", asked, own)?
         }
@@ -114,7 +129,7 @@ priv fn preset_lines(names: [Option<str>], refs: [AgentRef]) -> str {
         lines.push(compact_json(js_object([("binary", clikit.str_json(preset.binary)), ("command", texts_json(preset.command)), ("label", clikit.str_json(preset.label)), ("modelFlag", clikit.str_json(PRESET_MODEL_FLAG)), ("name", clikit.str_json(preset.name)), ("reviewCommand", review)])))
         let offered: Vec<str> = []
         for role in preset_roles(preset) { offered.push(name_of(PRESET_ROLES, role)) }
-        lines.push(compact_json(js_list([texts_json(offered), .Bool(is_task_only_preset(preset.name))])))
+        lines.push(compact_json(js_list([texts_json(offered), .Bool(preset.review_command.is_none())])))
         for (_, role) in PRESET_ROLES {
             for model in PRESET_MODELS { lines.push(preset_line((try preset_entry(preset, role, model)).map({ move entry => agent_config_json(entry) }))) }
         }
@@ -123,7 +138,7 @@ priv fn preset_lines(names: [Option<str>], refs: [AgentRef]) -> str {
         let text = name ?? ""
         lines.push(preset_line((try require_preset(text)).map({ move preset => clikit.str_json(preset.name) })))
         lines.push(preset_line((try require_preset_role(name)).map({ move role => clikit.str_json(name_of(PRESET_ROLES, role)) })))
-        lines.push("${is_task_only_preset(text)}")
+        lines.push("${text == OPENCODE_PRESET || is_task_only_preset(text)}")
         lines.push(preset_line(.Err(task_only_preset_fault(text, "--reviewer"))))
     }
     for one in refs { lines.push(compact_json(texts_json([describe_ref(.Some(one.clone())), describe_model(one)]))) }
@@ -169,4 +184,16 @@ test "agents: Antigravity edits files for a task, and changes nothing and starts
     let review = preset.review_command ?? []
     assert review.len() == 5 && review[1] == "--settings" && review[4] == PROMPT_PLACEHOLDER
     assert compact_json(parse_js(review[2])?) == r#"{"permissions":{"deny":["write_file(*)","command(*)","unsandboxed(*)","mcp(*)","read_url(*)","execute_url(*)"]}}"#
+}
+
+test "agents: the routing adds OpenCode as a reviewer, and gives one that works on tasks the second role" {
+    let .Some(preset) = preset_named("opencode") else { fail plain_fault("There is no preset for OpenCode") }
+    let working = routing_edit("{}", routing_choice("opencode", .None, "claude", .None))?.next.clone()
+    for (text, choice, role) in [
+        ("{}", routing_choice("claude", .None, "opencode", .None), PresetRole.Review), ("{}", routing_choice("opencode", .None, "opencode", .None), .Both),
+        (working, routing_choice("claude", .None, "opencode", .None), .Both),
+    ] {
+        let agents = member_value(json_members(parse_js(routing_edit(text, choice)?.next)?), AGENTS_KEY) ?? .Null
+        assert is_same_json(member_value(json_members(agents), "opencode") ?? .Null, agent_config_json(preset_entry(preset, role, .None)?))
+    }
 }

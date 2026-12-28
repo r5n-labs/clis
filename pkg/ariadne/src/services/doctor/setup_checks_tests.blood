@@ -79,3 +79,11 @@ priv fn compare_setup_checks() needs { Store, clikit.Sys, std.sys.Stdio } fails 
 test "doctor: the receipts and the setup of a user are told as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { compare_setup_checks()? }
 }
+
+test "doctor-setup: an agent behind env is looked for under its own name" {
+    for (command, program) in [
+        ("env OPENCODE_CONFIG_CONTENT={} opencode run", "opencode"), ("env A=1 B=2 tool", "tool"), ("env tool A=1", "tool"),
+        ("env -u A tool", "env"), ("env A=1", "env"), ("env", "env"), ("/usr/bin/env tool", "/usr/bin/env"), ("codex A=1", "codex"),
+    ] { assert started_program(command.split(" ")) == .Some(program.clone()) }
+    assert started_program([]).is_none()
+}
