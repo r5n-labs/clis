@@ -149,3 +149,12 @@ priv fn repo_with_state(dir: str, name: str, file: str) -> str needs { std.sys.F
     if !file.is_empty() { put("$root/$RUN_LEDGER_DIR/$file", "{}\n")? }
     root
 }
+
+priv const BUN_IN_NODE: str = "globalThis.Bun = { stdin: { text: async () => (await import(\"node:fs\")).readFileSync(0, \"utf8\") } };"
+
+/// A `bun` in `bin` for the script of a job, whose earlier step installs the real one: `bun -e <program>`
+/// runs the program in Node.js, where `Bun.stdin` is all it finds of Bun, and any other call fails.
+priv fn put_bun(bin: str) needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault, std.sys.IoError } {
+    let node = std.path.join(node_bin_dir()?, "node")
+    put_script("$bin/bun", "#!/bin/sh\nif [ $$# -ne 2 ] || [ \"$$1\" != -e ]; then echo \"no stand-in for bun $$*\" >&2; exit 2; fi\nexec '$node' --input-type=module --eval '$BUN_IN_NODE'\"$$2\"\n")?
+}

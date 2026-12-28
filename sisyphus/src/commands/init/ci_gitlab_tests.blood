@@ -68,6 +68,7 @@ priv fn stone_job(dir: str, output: str, code: i64) -> str needs { std.sys.Fs, s
     let _ = tgit(root, ["commit", "-q", "--allow-empty", "-m", "initial"])?
     let _ = tgit(root, ["push", "-q", "origin", "HEAD:main"])?
     put_script("$dir/bin/sis", "#!/bin/sh\necho \"$$*\" >> '$dir/calls'\nif [ \"$$1 $$2\" = \"version --from-pr\" ]; then mkdir -p .sisyphus && echo '{}' > .sisyphus/stone.json; printf '%s\\n' '$output'; exit $code; fi\n")?
+    put_bun("$dir/bin")?
     root
 }
 
