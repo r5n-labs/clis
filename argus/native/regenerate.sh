@@ -7,7 +7,7 @@
 # SHA-256, applies the patches, generates the grammars, makes the tables of the large ones sparse, and
 # fails when a file differs from the one in the repository. With --write it replaces the repository's
 # files, SHA256SUMS and GENERATED instead. Needs macOS on arm64 (the pinned tree-sitter CLI), curl,
-# tar, patch and Bun.
+# tar, patch and node.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -67,10 +67,15 @@ for grammar in tree-sitter-typescript tree-sitter-godot-resource tree-sitter-blo
     patch -s -p1 -d "$work/source/$grammar" < "$here/patches/$grammar.patch"
 done
 for grammar in tree-sitter-typescript/typescript tree-sitter-typescript/tsx tree-sitter-godot-resource tree-sitter-blood; do
-    (cd "$work/source/$grammar" && XDG_CACHE_HOME="$work/cache" "$work/tree-sitter" generate --abi 15 --js-runtime bun)
+    (cd "$work/source/$grammar" && XDG_CACHE_HOME="$work/cache" "$work/tree-sitter" generate --abi 15 --js-runtime node)
 done
-bun "$here/sparse-tables.ts" "$work/source" tree-sitter-blood/src/parser.c \
-    tree-sitter-typescript/typescript/src/parser.c tree-sitter-typescript/tsx/src/parser.c
+for parser in tree-sitter-blood tree-sitter-typescript/typescript tree-sitter-typescript/tsx; do
+    parser=$parser/src/parser.c
+    mv "$work/source/$parser" "$work/generated.c"
+    states=$(sed -n 's/^#define LARGE_STATE_COUNT //p' "$work/generated.c")
+    echo "$(shasum -a 256 < "$work/generated.c" | cut -c 1-64)  $states  $parser" >> "$work/source/GENERATED"
+    awk -v dense=2 -f "$here/sparse-tables.awk" "$work/generated.c" > "$work/source/$parser"
+done
 
 cp -R "$here/patches" "$work/source/patches"
 mkdir -p "$work/source/musl/src/ctype"

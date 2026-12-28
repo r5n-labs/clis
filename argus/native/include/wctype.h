@@ -5,7 +5,7 @@
  * The grammars must read a source as their WebAssembly builds do. Those ask musl, which answers from
  * Unicode tables in every locale. The libc of macOS and glibc know only ASCII in the C locale, and a
  * locale that knows more is not installed everywhere. So these are the rules of musl 1.2.5, with its
- * table. `sh argus/scripts/character-classes.sh` compares them for every code point.
+ * table. The tests of Argus compare them with what web-tree-sitter makes of such characters.
  *
  * Only the functions that the sources call are here: another one fails to compile.
  */
