@@ -198,7 +198,7 @@ The files of `.ari/` and the values that every part passes on. The fields of a t
 - A step of a record takes the record and gives a new one. Steps that keep the output of commands or the text of a person take `redact`, a function from text to text that may fail: pass `redact_committed` for what gets into a commit, or at least `without_local_ids` for a text that was redacted before. There is no default, so that no caller forgets it.
 - Records hold the hash of the gates of a pack, so no character of a pack may change; `PACK_HASHES` in the tests pins each of them.
 - Never change the order of a table of names: refusals list the names in it.
-- The tests change valid files at random places (`mangled_texts`) and compare what ari says with the recordings. The test `corpus:` compares every record, contract and knowledge entry of this repository; its recording holds only hashes, and files that came later are passed over.
+- The tests change valid files at random places (`mangled_texts`) and compare what ari says with the recordings. The tests `corpus:` compare 471 real records, contracts and knowledge entries, which this repository kept below `.ari/` until 28 December 2026 and `fixtures/records.tar.xz` holds now; their recording holds only hashes.
 
 ## Secrets, private data and local notes
 
