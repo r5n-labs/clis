@@ -27,8 +27,9 @@ test "guard: a file that appears after the scope gate asked is searched" {
         // Only the guard names this folder to git, so the file is written after every gate has passed.
         let meddle = "[\"put\",\".git/meddle.when\",\".ari/knowledge\"]\n[\"put\",\".git/meddle\",\"mkdir -p .ari/knowledge; echo Reach 10.20.30.40. >.ari/knowledge/late.md\"]\n"
         let lines = checked_story("${guarded_task("{ kind: scope }", "")}$meddle")?
-        if !lines.any({ line => line.contains("private data") }) { for line in lines { clikit.write_stderr(line) } }
         assert lines.any({ line => line.contains("\"ok\":false") && line.contains("private data") })
+        // git reads and hashes for the guard only what it searches: its three questions name those places.
+        assert lines.filter({ line => line.contains(" <--> <AGENTS.md> <CLAUDE.md> <.ari/tasks> <.ari/designs> <.ari/knowledge>") }).len() == 3
     }
 }
 
@@ -36,7 +37,6 @@ test "guard: a file of ari that a check of the stage wrote is searched" {
     provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
         let checks = ",\"checks\":{\"works\":{\"run\":\"mkdir -p .ari/knowledge; printf 'Reach 10.%s.30.40.' 20 >.ari/knowledge/late.md\"}}"
         let lines = checked_story(guarded_task("{ kind: scope }, { kind: checks, select: all, expect: pass }", checks))?
-        if !lines.any({ line => line.contains("private data") }) { for line in lines { clikit.write_stderr(line) } }
         assert lines.any({ line => line.contains("\"ok\":false") && line.contains("private data") })
     }
 }
