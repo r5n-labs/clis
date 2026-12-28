@@ -3,6 +3,11 @@
 #
 #   npm_fixture_start <directory of tarballs>   serves the tarballs, until npm_fixture_stop
 #   with_npm <command> [<argument>...]          runs a command that finds npm, node and this registry only
+#   npm_fixture_pack <unit> [<binary>]          packs a CLI into $scratch/tarballs with its release binary for
+#                                               this platform, or builds that, and sets `platform`
+#   npm_fixture_release <unit> <version> [<program>]
+#                                               adds those packages under another version, for this platform
+#                                               only, and with another program if one is given
 #
 # npm keeps its cache, its configuration and its global packages in $npm_home, a home in $scratch.
 npm_home="$scratch/home of npm"
@@ -53,4 +58,42 @@ with_npm() {
     npm_config_audit=false npm_config_cache="$npm_home/cache" npm_config_fund=false \
     npm_config_globalconfig="$npm_home/global npmrc" npm_config_prefix="$npm_prefix" \
     npm_config_registry="$registry" npm_config_update_notifier=false npm_config_userconfig="$npm_home/user npmrc" "$@"
+}
+
+# pack.sh reads the header of a binary to tell its platform. The packages of the other platforms are only
+# there to be left out.
+npm_fixture_pack() {
+  case "$(uname -s) $(uname -m)" in
+    "Darwin arm64") platform=darwin-arm64 ;;
+    "Linux x86_64") platform=linux-x64 ;;
+    "Linux aarch64" | "Linux arm64") platform=linux-arm64 ;;
+    *) echo "error: this test runs on macOS arm64, Linux x64 or Linux arm64" >&2; exit 1 ;;
+  esac
+  mkdir "$scratch/binaries" "$scratch/tarballs"
+  printf '\317\372\355\376\014\000\000\001' > "$scratch/binaries/$1-darwin-arm64"
+  printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\076\000' > "$scratch/binaries/$1-linux-x64"
+  printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\267\000' > "$scratch/binaries/$1-linux-arm64"
+  if [ $# -gt 1 ]; then
+    cp "$2" "$scratch/binaries/$1-$platform"
+  else
+    sh "$repository/$1/scripts/build-release.sh" "$scratch/release/$1"
+    cp "$scratch/release/$1" "$scratch/binaries/$1-$platform"
+  fi
+  chmod 755 "$scratch/binaries/$1-$platform"
+  sh "$repository/$1/scripts/pack.sh" --binaries "$scratch/binaries" > "$scratch/pack.log" || { cat "$scratch/pack.log" >&2; exit 1; }
+  cp "$repository/$1"/.build/npm/tarballs/*.tgz "$scratch/tarballs/"
+}
+
+npm_fixture_release() {
+  for fixture_package in "$1" "$1-$platform"; do
+    fixture_release="$scratch/release $2/$fixture_package"
+    mkdir -p "$fixture_release"
+    tar -xzf "$repository/$1/.build/npm/tarballs/r5n-$fixture_package-"[0-9]*.tgz -C "$fixture_release"
+    jq --arg version "$2" --arg program "@r5n/$1-$platform" \
+      '.version = $version | if .optionalDependencies then .optionalDependencies = { ($program): $version } else . end' \
+      "$fixture_release/package/package.json" > "$fixture_release/package.json"
+    mv "$fixture_release/package.json" "$fixture_release/package/package.json"
+    if [ $# -gt 2 ] && [ "$fixture_package" != "$1" ]; then cp "$3" "$fixture_release/package/bin/$1"; fi
+    tar -czf "$scratch/tarballs/$fixture_package-$2.tgz" -C "$fixture_release" package
+  done
 }
