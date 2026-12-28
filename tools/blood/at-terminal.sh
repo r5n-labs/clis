@@ -4,8 +4,8 @@
 #
 #   sh tools/blood/at-terminal.sh <file for the screen> <text> <answer> <command> [<argument>...]
 #
-# The answer is a format of printf, so that \003 is Ctrl-C. When the text does not show within two minutes,
-# the terminal gets the end of its input instead.
+# The answer is a format of printf, so that \003 is Ctrl-C. With AT_TERMINAL_AFTER it also waits for that
+# file. When the text does not show within two minutes, the terminal gets the end of its input instead.
 set -eu
 
 [ $# -ge 4 ] || { echo "usage: at-terminal.sh <file for the screen> <text> <answer> <command> [<argument>...]" >&2; exit 2; }
@@ -18,12 +18,11 @@ rm -f "$screen.ended"
 
 type_answer() {
   tries=0
-  until grep -qF -- "$text" "$screen"; do
+  until [ -e "${AT_TERMINAL_AFTER:-/}" ] && grep -qF -- "$text" "$screen"; do
     tries=$((tries + 1))
     if [ -e "$screen.ended" ] || [ "$tries" -gt 1200 ]; then return; fi
     sleep 0.1
   done
-  # shellcheck disable=SC2059
   printf "$answer"
   until [ -e "$screen.ended" ]; do sleep 0.1; done
 }
