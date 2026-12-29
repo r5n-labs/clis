@@ -1,5 +1,21 @@
 # @r5n/hydra
 
+## 🐛 3.1.3 (2026-12-29)
+
+### 🪨 Performance
+
+- [`d66e7d3`](https://github.com/r5n-labs/clis/commit/d66e7d3) perf: start the CLIs without other programs on the way (#292)
+  <details>
+  <summary>Details</summary>
+
+  The launchers of atlas, hydra, sisyphus and argus asked uname twice, readlink
+  and dirname before they started the program. On macOS each of these costs about
+  as much time as the CLI itself, so a start took 21 ms, of which the CLI needed 3.
+  They now work as the launcher of ariadne does: where npm and Bun put the
+  packages, they start nothing but the program, and a start takes 9 ms. The
+  launcher of ariadne also knows the links that npm makes in a project.
+  </details>
+
 ## 🐛 3.1.2 (2026-12-28)
 
 ### 🪨 Refactoring

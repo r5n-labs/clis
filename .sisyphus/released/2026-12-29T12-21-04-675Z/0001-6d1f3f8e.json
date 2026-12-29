@@ -1,0 +1,27 @@
+{
+  "commits": [
+    {
+      "body": "The launchers of atlas, hydra, sisyphus and argus asked uname twice, readlink\nand dirname before they started the program. On macOS each of these costs about\nas much time as the CLI itself, so a start took 21 ms, of which the CLI needed 3.\nThey now work as the launcher of ariadne does: where npm and Bun put the\npackages, they start nothing but the program, and a start takes 9 ms. The\nlauncher of ariadne also knows the links that npm makes in a project.",
+      "hash": "d66e7d3",
+      "message": "start the CLIs without other programs on the way (#292)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/ariadne",
+        "@r5n/atlas",
+        "@r5n/hydra",
+        "@r5n/sisyphus"
+      ],
+      "subject": "perf: start the CLIs without other programs on the way (#292)",
+      "type": "perf"
+    }
+  ],
+  "id": "0001-6d1f3f8e",
+  "message": "Performance",
+  "patch": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/atlas",
+    "@r5n/hydra",
+    "@r5n/sisyphus"
+  ]
+}

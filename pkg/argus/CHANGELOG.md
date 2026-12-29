@@ -1,5 +1,40 @@
 # @r5n/argus
 
+## 🐛 0.10.3 (2026-12-29)
+
+### 🪨 Performance
+
+- [`d66e7d3`](https://github.com/r5n-labs/clis/commit/d66e7d3) perf: start the CLIs without other programs on the way (#292)
+  <details>
+  <summary>Details</summary>
+
+  The launchers of atlas, hydra, sisyphus and argus asked uname twice, readlink
+  and dirname before they started the program. On macOS each of these costs about
+  as much time as the CLI itself, so a start took 21 ms, of which the CLI needed 3.
+  They now work as the launcher of ariadne does: where npm and Bun put the
+  packages, they start nothing but the program, and a start takes 9 ms. The
+  launcher of ariadne also knows the links that npm makes in a project.
+  </details>
+
+### 🪨 CI
+
+- [`e80de88`](https://github.com/r5n-labs/clis/commit/e80de88) ci: share the tests out over parallel jobs and run none twice for a release (#291)
+  <details>
+  <summary>Details</summary>
+
+  * ci: share the tests out over parallel jobs and run none twice for a release
+  
+  Brings back #288, which #289 took out so that two prepared releases could push
+  their tags: GitHub refuses a tag from the workflow token when the workflow files
+  of its commit differ from those on develop. Both releases are out. AGENTS.md now
+  says to merge no such change while a release waits.
+  
+  * test(argus): say that an answer has ended only once its output is closed
+  
+  The fake curl of the signal tests announced its end while its output was still
+  open. On a busy runner the signal then came before argus had the third answer.
+  </details>
+
 ## 🐛 0.10.2 (2026-12-28)
 
 ### 🪨 Refactoring
