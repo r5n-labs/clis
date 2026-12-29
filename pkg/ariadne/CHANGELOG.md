@@ -1,5 +1,96 @@
 # @r5n/ariadne
 
+## ✨ 0.20.0 (2026-12-29)
+
+### 🪨 Features
+
+- [`af5c9f5`](https://github.com/r5n-labs/clis/commit/af5c9f5) feat(ariadne): support Antigravity CLI and more ways to run OpenCode (#286)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): support the Antigravity CLI
+  
+  Gemini CLI has served no personal account since 18 June 2026, and Google
+  moves its users to the Antigravity CLI (agy). `gemini` stays as it is, and
+  `antigravity` stands beside it as the sixth agent.
+  
+  - Project hooks go to .agents/hooks.json, those of a person to
+    ~/.gemini/config/hooks.json. They give the context at the start of a
+    session, refuse edits outside the scope and commands that only people may
+    run, and keep the agent working until the gates have passed.
+  - The file holds named hooks. ari writes `ari` in a project and `ari-user`
+    in the home, because switching a name off in one file switches it off in
+    every file. What stands under other names is kept byte for byte.
+  - One mistake in hooks.json switches off every hook in it without a word,
+    so ari refuses to write into a file that agy cannot read. A guard that
+    gets no answer prints the refusal itself, because agy lets a tool run
+    when its hook fails.
+  - `ari agents add antigravity` starts tasks with --mode accept-edits, and
+    reviews with rules that deny writing, commands, MCP servers and the web.
+  - run.usage reads antigravity-json and antigravity-stream-json, and
+    ANTIGRAVITY_AGENT tells that the agent started ari.
+  - The copy for a reviewer also withholds .agent, _agents and _agent.
+  
+  Checked with agy 1.6.4 on macOS, in a home of its own and with a local
+  program in the place of the model. Not verified: sessions with a Google
+  account or a real model, the trust prompt and the notice in the terminal
+  interface, the app, Linux and Windows. The rules of the review for MCP
+  servers and web pages rest on the documentation of agy.
+  
+  * test(ariadne): prove that tasks which change one file take turns
+  
+  Two tasks with the same file in their scope run one after another under
+  `ari run --all --workers`, and the second starts from the work of the
+  first. A task that changes a file waits for those that lock it, and tasks
+  that only lock it run side by side. This worked already; a story with real
+  workers now shows it for one shared file, and the guides say that such a
+  file belongs in `scope`, because `lock` means that nobody changes it.
+  
+  * feat(ariadne): let a person choose how OpenCode works on tasks
+  
+  `ari agents add opencode` takes three options, each for a flag of
+  `opencode run`. Without them the preset stays as it was.
+  
+  - `--service` leaves `--standalone` out. OpenCode then uses its background
+    service when one runs, and a private server otherwise, so ari has nothing
+    to detect and starts nothing. Many workers start faster that way. After a
+    SIGKILL the service goes on with a turn, which the reference says.
+  - `--auto` approves whatever no rule denies, such as reading .env files. It
+    stays off unless asked for, and ari does not carry the trust of a person
+    over: the agent starts once a person has run `ari approve --config`.
+  - `--archived` marks the sessions as archived. It is no default, because an
+    OpenCode without the flag ends with an error.
+  
+  Checked with OpenCode 2.6.7 on macOS, in a home of its own with a service of
+  its own and with a local program in the place of the model. Not verified:
+  the start times and database locks that many workers with a private server
+  are said to meet. Ten of them at once started in 1.5 seconds here.
+  
+  * feat(ariadne): let OpenCode review
+  
+  The preset `opencode` offered the task role only, because OpenCode has no
+  read-only mode and its agent `plan` may run commands. It now has a review
+  command as well, so `ari agents add opencode --role review`, `--role both`
+  and `ari install --review-agent opencode` work.
+  
+  - The command passes an agent of ari's own, `ari-review`, in the variable
+    OPENCODE_CONFIG_CONTENT. It may read, glob and grep, and nothing else.
+  - The check that every reviewer passes is unchanged: a file changed in the
+    copy or in the working tree is no pass.
+  - `--service`, `--auto` and `--archived` change the task command only, and
+    are refused for a reviewer: a running service does not take the rules.
+  - `ari doctor` looks for the program behind `env` and its variables.
+  
+  The recordings of TypeScript hold refusals of OpenCode as a reviewer. Those
+  steps leave the comparison, and tests of their own hold the new behaviour.
+  
+  Checked with OpenCode 2.6.7 on macOS, with a local program in the place of
+  the model that called every writing tool: each call was refused, and no
+  file changed. Not verified: a review by a real model, and other systems.
+  
+  * docs(ariadne): say who has to update before Antigravity hooks are committed
+  </details>
+
 ## 🐛 0.19.3 (2026-12-28)
 
 ### 🪨 Refactoring
