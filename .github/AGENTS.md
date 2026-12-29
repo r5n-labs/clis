@@ -21,14 +21,16 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. Run `actionlint` and `sh scri
 | `Integration Tests` | installs those tarballs with npm from a registry on the loopback address and starts every command (`scripts/install-test.sh`) |
 | `Release Check` | `sis check` |
 | `Ariadne Verify` | `ari verify --base`, see below |
-| `Blood (<runner>)` | tests of `clikit` and the five CLIs, their launchers, release binaries, smoke tests and updates, on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`; Blood 0.0.26 does not link for Linux on macOS |
+| `<packages> (<runner>)` | tests of `clikit` and the five CLIs on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`. The packages stand in the matrix of `package-tests`; `ariadne 1/3` is the first of three parts (`scripts/test.sh ariadne --part 1/3`) |
+| `Blood (<runner>)` | on the same runners the launchers of the five CLIs, their release binaries, smoke tests and updates; Blood 0.0.26 does not link for Linux on macOS |
 | `Linux Launchers` | the entry files that services of Hydra 2 and runs of Ariadne 0.18 still start, in the images of `BUN_IMAGES` |
 
 - The ruleset `develop only through checked pull requests` requires the jobs of the first seven rows by name, except `Linux Tests`. Renaming one blocks every pull request until the ruleset changes. `Release Check` and `Ariadne Verify` run on pull requests and dispatched runs, the others on every event.
 - A new CLI joins `Build` and `Integration Tests` through its `release.conf`.
-- `Blood` and `Ariadne Verify` install npm 11, because the tests of sisyphus pack and publish with it.
+- `package-tests`, `Blood` and `Ariadne Verify` install npm 11, because the tests of sisyphus pack and publish with it.
+- GitHub runs a few macOS jobs of an account at once, and its macOS runners are the slowest. When a part takes much longer than the others, share its package out over more parts.
 - Only a Linux runner shows two things: the launcher of atlas refuses Alpine and names the supported platforms, and the release binaries for x64 start on a CPU without AVX (`qemu-x86_64 -cpu qemu64`), for which `build-release.sh` sets `BLOOD_CPU=generic`.
-- Pull requests check out their own head commit, from a fork too. A newer run cancels a superseded one of the same event, so a dispatched run on `develop` never cancels that branch's push run. A newer push to `develop`, a release commit included, cancels the `Release PR` run that is still preparing the release PR. A running `Release` run is never cancelled: `roll --pr` carries forward only a release that can no longer be published, so a cancelled publish would leave its versions unpublished.
+- Pull requests check out their own head commit, from a fork too. A newer run cancels a superseded one of the same event, so a dispatched run on `develop` never cancels that branch's push run. The push run of a release commit is never cancelled, because the release waits for it. A newer push to `develop`, a release commit included, cancels the `Release PR` run that is still preparing the release PR. A running `Release` run is never cancelled: `roll --pr` carries forward only a release that can no longer be published, so a cancelled publish would leave its versions unpublished.
 
 `Ariadne Verify` is a required check on `develop`:
 
@@ -45,19 +47,21 @@ Sisyphus releases this repository through a pull request:
 
 1. `workflows/release-pr.yml` runs on every push to `develop`, release commits included, and on demand. `sis roll --pr --json` turns the conventional commits since `lastStone` into stones, bumps every affected package, writes the changelogs and force-pushes `sisyphus/release` with one PR, `chore(release): <versions>`, that names its source ("Prepared from `develop` at `<sha>`"). When the release on `develop` can never be published, it carries those stones into the next PR and warns with the commit and its versions.
 2. Its job `dispatch-ci` starts CI on the release branch, because the events of the workflow token start no other workflow. Only that job holds `actions: write`, and it runs no checkout and no install.
-3. Merging that PR (squash) lands a `chore(release):` commit on `develop`, which starts `workflows/release.yml`. `Release source` checks it and `Release plan` names the binaries before anybody is asked for an approval, `binaries` builds each on its own platform, and `Release` tests, checks the binaries and publishes with `sis roll --publish-only --json --yes`, or `--resume --json` when the ledger holds an unfinished release.
+3. Merging that PR (squash) lands a `chore(release):` commit on `develop`, which starts `workflows/release.yml`. `Release source` checks it, `CI has passed` waits for CI and `Release plan` names the binaries before anybody is asked for an approval, `binaries` builds each on its own platform, and `Release` tests the repository, checks the binaries and publishes with `sis roll --publish-only --json --yes`, or `--resume --json` when the ledger holds an unfinished release.
 
 Before you merge a release PR:
 
 - Wait until the `Release PR` run of the latest push to `develop` has finished, and merge only while the commit after "Prepared from" is the tip of `develop`. Otherwise `Release source` fails with `ReleaseSourceChanged`, nothing is tagged or published, and the next release PR carries the stones under the next versions; the refused versions stay a gap. To prepare the PR by hand, run `gh workflow run release-pr.yml --ref develop`; to drop the release, remove `currentRelease` from `.sisyphus/config.json` in a pull request.
 - Merge it through its checks, never with an admin bypass. When a run ended after the push of the branch and before `dispatch-ci`, the head commit has no checks: run `gh workflow run ci.yml --ref sisyphus/release`.
+- While a release waits for its approval or its publication, merge nothing that changes `.github/workflows`. The release pushes its tags with the workflow token, and GitHub refuses them when the workflow files of the tagged commit differ from those on `develop`: the tag push fails and the release stays unfinished.
 - Check the versions in the plan. The bump follows the commits (a `!` makes a major), nothing caps it, a hand edit of the branch is lost, and npm never takes a version back.
 
 When a release fails:
 
 - `Release source` passes when the report says `planned` or `blocked`: a re-run after a partial publish finds its own tags as blockers and must still reach `--resume`. Otherwise its annotation names the `_tag`: `ReleaseSourceChanged`, `ReleaseVersionMismatch`, `ReleasePlanChanged` or `ReleaseNotPrepared`.
+- `CI has passed` runs no test. It looks for a successful run of `ci.yml` on the same files (`scripts/ci-passed.sh`): the one of the release PR, whose squash merge changes no file, or the push run of the release commit. When both have failed, re-run the failed jobs of one of them, then those of the release.
 - Recover a failed publish with **Re-run failed jobs**. The job saves the ledger as the artifact `sisyphus-release-state` of its run, and only a re-run of the same run restores it: the ledger names the commit that `--resume` publishes, so no other run may have written it. The ledger and the binaries are kept for 30 days, as long as GitHub lets a job wait for its approval and a run be re-run.
-- The binaries are built without a cache and without any package from npm but npm 11 itself. `scripts/release-units.sh verify` checks each one against the release commit and its SHA-256 before `SIS_PREBUILT_DIR` hands them to sis.
+- The binaries are built without a cache and without any package from npm. `scripts/release-units.sh verify` checks each one against the release commit and its SHA-256 before `SIS_PREBUILT_DIR` hands them to sis.
 
 Settings outside the repository that this relies on:
 
