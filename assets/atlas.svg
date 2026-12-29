@@ -1,19 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title">
   <title id="title">Atlas: a column holding the world aloft</title>
-  <defs>
-    <clipPath id="globe"><circle cx="256" cy="162" r="80"/></clipPath>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="#0f0f0e"/>
-  <circle cx="256" cy="162" r="80" fill="#e0703f"/>
-  <g fill="none" stroke="#0f0f0e" stroke-width="10" clip-path="url(#globe)">
-    <ellipse cx="256" cy="162" rx="35" ry="90"/>
-    <path d="M176 122h160M176 162h160M176 202h160"/>
-  </g>
-  <g fill="#f0e9d8">
-    <rect x="172" y="242" width="168" height="26" rx="10"/>
-    <path d="M184 262h144l-22 36h-100Z"/>
-    <rect x="208" y="294" width="96" height="110"/>
-    <rect x="180" y="404" width="152" height="26" rx="10"/>
-  </g>
-  <path d="M232 308v82M256 308v82M280 308v82" stroke="#0f0f0e" stroke-width="10" stroke-linecap="round"/>
+  <clipPath id="c"><circle cx="256" cy="256" r="240"/></clipPath><circle cx="256" cy="256" r="250" fill="#0f0f0e"/><circle cx="256" cy="256" r="230" fill="#dc1a1e"/><g clip-path="url(#c)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M116 214V286Q116 306 130 320L186 376Q196 386 210 386H302Q316 386 326 376L382 320Q396 306 396 286V214" stroke="#0f0f0e" stroke-width="44"/><path d="M186 386H326L308 512H204Z" fill="#0f0f0e"/>
+<circle cx="256" cy="322" r="33" fill="#0f0f0e"/><clipPath id="g"><circle cx="256" cy="170" r="106"/></clipPath><circle cx="256" cy="170" r="106" fill="#f2ebdb"/>
+<g clip-path="url(#g)" stroke="#0f0f0e" stroke-width="11" stroke-linecap="butt"><path d="M150 170H362M256 64V276M150 112H362M150 228H362"/><ellipse cx="256" cy="170" rx="58" ry="111"/></g></g>
 </svg>
