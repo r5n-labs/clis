@@ -1,0 +1,19 @@
+{
+  "commits": [
+    {
+      "body": "* ci: share the tests out over parallel jobs and run none twice for a release\n\nBrings back #288, which #289 took out so that two prepared releases could push\ntheir tags: GitHub refuses a tag from the workflow token when the workflow files\nof its commit differ from those on develop. Both releases are out. AGENTS.md now\nsays to merge no such change while a release waits.\n\n* test(argus): say that an answer has ended only once its output is closed\n\nThe fake curl of the signal tests announced its end while its output was still\nopen. On a busy runner the signal then came before argus had the third answer.",
+      "hash": "e80de88",
+      "message": "share the tests out over parallel jobs and run none twice for a release (#291)",
+      "packages": [
+        "@r5n/argus"
+      ],
+      "subject": "ci: share the tests out over parallel jobs and run none twice for a release (#291)",
+      "type": "ci"
+    }
+  ],
+  "id": "0002-e8c55d69",
+  "message": "CI",
+  "patch": [
+    "@r5n/argus"
+  ]
+}

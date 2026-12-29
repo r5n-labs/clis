@@ -1,5 +1,59 @@
 # Changelog
 
+## 2026-12-29 - @r5n/argus@0.10.3, @r5n/ariadne@0.20.1, @r5n/atlas@0.11.3, @r5n/hydra@3.1.3, @r5n/sisyphus@0.19.3
+
+**Packages**
+- 🐛 `@r5n/argus` 0.10.2 → 0.10.3
+- 🐛 `@r5n/ariadne` 0.20.0 → 0.20.1
+- 🐛 `@r5n/atlas` 0.11.2 → 0.11.3
+- 🐛 `@r5n/hydra` 3.1.2 → 3.1.3
+- 🐛 `@r5n/sisyphus` 0.19.2 → 0.19.3
+
+### 🪨 Performance
+**Packages:** `@r5n/argus` · `@r5n/ariadne` · `@r5n/atlas` · `@r5n/hydra` · `@r5n/sisyphus`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`d66e7d3`](https://github.com/r5n-labs/clis/commit/d66e7d3) perf: start the CLIs without other programs on the way (#292)
+  <details>
+  <summary>Details</summary>
+
+  The launchers of atlas, hydra, sisyphus and argus asked uname twice, readlink
+  and dirname before they started the program. On macOS each of these costs about
+  as much time as the CLI itself, so a start took 21 ms, of which the CLI needed 3.
+  They now work as the launcher of ariadne does: where npm and Bun put the
+  packages, they start nothing but the program, and a start takes 9 ms. The
+  launcher of ariadne also knows the links that npm makes in a project.
+  </details>
+
+</details>
+
+### 🪨 CI
+**Packages:** `@r5n/argus`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`e80de88`](https://github.com/r5n-labs/clis/commit/e80de88) ci: share the tests out over parallel jobs and run none twice for a release (#291)
+  <details>
+  <summary>Details</summary>
+
+  * ci: share the tests out over parallel jobs and run none twice for a release
+  
+  Brings back #288, which #289 took out so that two prepared releases could push
+  their tags: GitHub refuses a tag from the workflow token when the workflow files
+  of its commit differ from those on develop. Both releases are out. AGENTS.md now
+  says to merge no such change while a release waits.
+  
+  * test(argus): say that an answer has ended only once its output is closed
+  
+  The fake curl of the signal tests announced its end while its output was still
+  open. On a busy runner the signal then came before argus had the third answer.
+  </details>
+
+</details>
+
 ## 2026-12-29 - @r5n/ariadne@0.20.0
 
 **Packages**
