@@ -13,6 +13,9 @@ priv const DECISION_LIMIT_NS: u64 = 20_000_000_000
 /// How deep ari reads a payload. What it asks for lies above that, and deeper answers of tools are left out.
 priv const PAYLOAD_LEVELS: u64 = 8
 
+/// Why Antigravity ends a turn that a person or a failure broke off. Claude Code asks no hook then.
+priv const BROKEN_OFF: [str; 2] = ["USER_CANCELED", "ERROR"]
+
 /// What an agent asks through `ari hook`.
 priv struct HookQuestion {
     /// The name of the agent and that of the event, as they stand in the command.
@@ -58,10 +61,21 @@ priv fn required_event(adapter: HookAdapter, name: str) -> HookEvent fails { cli
 
 priv fn answer_hook(agent: HookAgent, event: HookEvent, input: str, cwd: str) -> HookResponse needs { Workflow, UserPlaces } fails { clikit.Fault } {
     let payload = hook_payload(input)?
+    if agent is .Antigravity && is_passed_over(event, payload) { return HookResponse { stdout: render_decision(agent, event, .Allow) } }
     if event is .SessionStart && is_user_scope() { return user_session_start(agent, payload, cwd)? }
     let given = placed_input(hook_input(agent, event, payload, cwd)?)?
     let told = if event is .SessionStart { session_outcome(given, agent, .Project)? } else { SessionOutcome { outcome: evaluate_hook(given)? } }
     HookResponse { stdout: render_outcome(agent, event, told, payload)?, warning: told.outcome.warning.clone() }
+}
+
+/// Whether nobody has to answer Antigravity at `event`: it also asks when a subagent starts or stops, which is neither
+/// the start nor the end of the session, and when a turn was broken off.
+priv fn is_passed_over(event: HookEvent, payload: std.json.Value) -> bool {
+    if !(event is .SessionStart || event is .Stop) { return false }
+    let main: str = string_field(payload, "rootConversationId") ?? ""
+    if !main.is_empty() && string_field(payload, "conversationId") != .Some(main) { return true }
+    let reason: str = string_field(payload, "terminationReason") ?? ""
+    event is .Stop && BROKEN_OFF.any({ known => known == reason })
 }
 
 /// The answer of the hook of the user, which stands back where the agent runs those of the project.

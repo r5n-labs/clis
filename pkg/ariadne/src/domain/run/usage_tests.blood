@@ -89,7 +89,7 @@ priv fn known_usages() -> Vec<UsageCase> {
         usage_case(.GeminiStreamJson, std.text.join(GEMINI_STREAM[..2].to_vec(), "\n"), 53),
         usage_case(.GeminiStreamJson, std.text.join(GEMINI_STREAM[..2].to_vec(), "\n"), 1),
     ]
-    for parser in USAGE_PARSERS { cases.push(usage_case(parser.1, "not json at all\n{\"type\":\"other\"}\n", 0)) }
+    for parser in USAGE_PARSERS[..RECORDED_PARSERS] { cases.push(usage_case(parser.1, "not json at all\n{\"type\":\"other\"}\n", 0)) }
     for exit in [0u64, 1] { cases.push(usage_case(.CodexJsonl, CODEX_STREAM[2], exit)) }
     for (own, limits) in [("\"input_tokens\":5", ["-5", "-0", "1.5", "1e999"]), ("1e-7", ["-1e-7", "-0", "7.5", "1e999"]), ("\"num_turns\":3", ["-3", "-0", "2.5", "1e999"])] {
         let name = if own.contains(":") { own[..(own.find(":") ?? 0) + 1] } else { "" }
@@ -97,6 +97,27 @@ priv fn known_usages() -> Vec<UsageCase> {
         for limit in limits { cases.push(usage_case(.ClaudeJson, CLAUDE_PLAIN_RESULT.replace(own, "$name$limit"), 0)) }
     }
     cases
+}
+
+/// What agy 1.6.4 printed, with another conversation.
+priv const ANTIGRAVITY_RESULT: str = "{\"conversation_id\":\"agy-session\",\"status\":\"SUCCESS\",\"response\":\"done\\n\",\"duration_seconds\":0.04,\"num_turns\":1,\"usage\":{\"input_tokens\":120,\"output_tokens\":30,\"thinking_tokens\":10,\"cache_read_tokens\":80,\"total_tokens\":150}}"
+priv const ANTIGRAVITY_INIT: str = "{\"event\":\"init\",\"conversation_id\":\"agy-session\",\"cwd\":\"/w\"}"
+
+test "usage: the two outputs of Antigravity CLI give its session, its state and its tokens" {
+    let told = r#"{"agentTurns":null,"costUsd":null,"parser":"<parser>","sessionId":"agy-session","status":"<status>","tokens":{"cacheRead":80,"cacheWrite":null,"input":120,"output":30,"reasoning":10}}"#
+    let stream = "$ANTIGRAVITY_INIT\n{\"event\":\"step_update\",\"conversation_id\":\"other\"}\n{\"event\":\"result\",\"result\":$ANTIGRAVITY_RESULT}\n"
+    let (_, _, whole) = usage_answers([usage_case(.AntigravityJson, "$ANTIGRAVITY_RESULT\n", 0), usage_case(.AntigravityStreamJson, stream, 0)])
+    assert whole == [told.replace("<parser>", "antigravity-json").replace("<status>", "finished"), told.replace("<parser>", "antigravity-stream-json").replace("<status>", "finished")]
+    for (status, name) in [("ERROR", "error"), ("CANCELED", "error"), ("INTERRUPTED", "error"), ("INVALID", "error"), ("RUNNING", "unknown")] {
+        let (_, _, given) = usage_answers([usage_case(.AntigravityJson, ANTIGRAVITY_RESULT.replace("SUCCESS", status), 1)])
+        assert given == [told.replace("<parser>", "antigravity-json").replace("<status>", name)]
+    }
+    let bare = r#"{"agentTurns":null,"costUsd":null,"parser":"antigravity-stream-json","sessionId":"agy-session","status":"unknown","tokens":null}"#
+    let (_, _, broken) = usage_answers([
+        usage_case(.AntigravityStreamJson, ANTIGRAVITY_INIT, 1), usage_case(.AntigravityStreamJson, "not json\n{\"event\":\"other\"}\n", 0),
+        usage_case(.AntigravityJson, "not json", 1), usage_case(.AntigravityJson, "{\"response\":\"done\"}", 0),
+    ])
+    assert broken == [bare, "null", "null", "null"]
 }
 
 priv const LONGEST_USAGE: u64 = 1_048_576
@@ -123,7 +144,7 @@ priv fn changed_usages(seed: u64, count: u64) -> Vec<UsageCase> fails { std.json
     let changed = mangled_texts(seed, count * 3, whole, USAGE_POOL, USAGE_NAMES)?
     let codes: [u64; 4] = [0, 0, 1, 53]
     for i in 0..count {
-        let parser = USAGE_PARSERS[g.below(USAGE_PARSERS.len())].1
+        let parser = USAGE_PARSERS[g.below(RECORDED_PARSERS)].1
         let lines: Vec<str> = []
         let own: Vec<str> = match parser {
             .ClaudeJson => [CLAUDE_RESULT.clone(), CLAUDE_PLAIN_RESULT.clone()],
@@ -131,6 +152,7 @@ priv fn changed_usages(seed: u64, count: u64) -> Vec<UsageCase> fails { std.json
             .CodexJsonl => CODEX_STREAM.to_vec(),
             .GeminiJson => [GEMINI_RESULT.clone()],
             .GeminiStreamJson => GEMINI_STREAM.to_vec(),
+            .AntigravityJson | .AntigravityStreamJson => [],
         }
         if !reads_lines(parser) {
             lines.push(mangled_texts(seed * 1000 + i, 1, own, USAGE_POOL, USAGE_NAMES)?[0].clone())

@@ -584,7 +584,8 @@ test "installing: a project gets what TypeScript would give it, and a refusal wr
         assert_same_install(mut r, "nobody", dir, [], written_steps(WHOLE_STORY)?)?
         assert_same_install(mut r, "no agent", dir, [], written_steps(NO_AGENT_STORY)?)?
         assert_same_install(mut r, "blocked", dir, agent_programs(INSTALLED_AGENTS), written_steps(BLOCKED_STORY)?)?
-        assert_same_install(mut r, "people", dir, agent_programs(INSTALLED_AGENTS), written_steps(HANDMADE_STORY)?)?
+        let people = without_opencode_reviews(mut r, written_steps(HANDMADE_STORY)?)
+        assert_same_install(mut r, "people", dir, agent_programs(INSTALLED_AGENTS), people)?
         assert_same_install(mut r, "resumed", dir, agent_programs(INSTALLED_AGENTS), resumed_story()?)?
         close_recording(r)?
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } } } }

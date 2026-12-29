@@ -65,6 +65,10 @@ test "install-guard: the paths of an installation are those of TypeScript, where
             provide { std.sys.Env.Fixed(fixture_env(dir, vars.map({ one => (one.0.clone(), one.1.replace("<root>", dir)) }))?) } {
                 require_installation_inside(dir)?
                 for (name, path) in installation_places()? {
+                    if name == "hooks antigravity" {
+                        assert path == join_path(user_home()?, ".gemini/config/hooks.json")
+                        continue
+                    }
                     lines.push("$name $path")
                     assert !exists_at(path)
                 }
@@ -88,7 +92,7 @@ test "install-guard: no installation starts when one of its paths leads out of t
         std.sys.Fs.make_dir_all("$base/outside")?
         let files: Vec<str> = []
         provide { std.sys.Env.Fixed(fixture_env(base, [])?) } {
-            for (_, path) in installation_places()? { files.push(path[base.len() + 1..].clone()) }
+            for (name, path) in installation_places()? { if name != "hooks antigravity" { files.push(path[base.len() + 1..].clone()) } }
         }
         for (title, target) in [("to a directory", "$base/outside"), ("to nothing", "$base/nothing")] {
             let cases: Vec<GuardCase> = []
@@ -102,6 +106,11 @@ test "install-guard: no installation starts when one of its paths leads out of t
                 }
             }
             assert_guard(mut r, "links $title", base, cases, expected)?
+        }
+        for place in [".gemini/config", ".gemini/config/hooks.json"] {
+            let name = "antigravity ${place.len()}"
+            put_link("$base/$name/$place", "$base/outside")?
+            assert installation_guard_line(base, GuardCase { name: name.clone() })? == "$name refused"
         }
         let within: Vec<GuardCase> = []
         let started: Vec<str> = []

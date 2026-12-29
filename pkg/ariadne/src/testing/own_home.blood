@@ -14,7 +14,7 @@ priv fn require_own_home(dir: str) needs { UserPlaces } fails { clikit.Fault } {
     let known = KnownPlaces {}
     let whole = known_place(mut known, dir)
     if !whole.contains(FIXTURE_MARK) { fail plain_fault("$dir is no temporary directory of a test") }
-    let places: Vec<str> = [user_home()?, trust_directory()?, temporary_root(), claude_home()?, codex_home()?, copilot_home()?, cursor_home()?, gemini_home()?]
+    let places: Vec<str> = [user_home()?, trust_directory()?, temporary_root(), claude_home()?, codex_home()?, copilot_home()?, cursor_home()?, gemini_home()?, antigravity_home()?]
     for name in GIT_USER_VARIABLES { if user_setting(name)? is .Some(path) { places.push(path) } }
     for path in places { if !lies_in(whole, known_place(mut known, path)) { fail outside_fault(dir, path) } }
 }

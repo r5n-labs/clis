@@ -1,10 +1,14 @@
 namespace ariadne
 
+/// What a person hears who added an agent that approves its own actions.
+priv const AUTO_NOTICE: str = "OpenCode will do without asking whatever none of its rules denies. ari starts it once a person has trusted that: ari approve --config"
+
 /// The options of `ari agents add`, as the command line gives them.
 priv struct AddAgentFlags {
     model: Option<str> = .None
     name: Option<str> = .None
     role: Option<str> = .None
+    opencode: OpencodeOptions = OpencodeOptions {}
 }
 
 /// `ari agents`, which only holds the commands below it.
@@ -28,6 +32,9 @@ priv fn agents_add_command() -> clikit.CommandDoc {
             clikit.OptionDoc { flag: "--model", value: "value", description: "Model the agent uses unless the routing or --model says otherwise" },
             clikit.OptionDoc { flag: "--name", value: "value", description: "Name in config.agents (default: the preset's name)" },
             clikit.OptionDoc { flag: "--role", value: "value", description: "What the agent does: ${preset_role_names()} (default: task)" },
+            clikit.OptionDoc { flag: "--service", description: "OpenCode: use its running service, or a private server when none runs" },
+            clikit.OptionDoc { flag: "--auto", description: "OpenCode: approve whatever none of its rules denies, such as reading .env files; a person has to trust it with 'ari approve --config'" },
+            clikit.OptionDoc { flag: "--archived", description: "OpenCode: create its sessions archived" },
         ],
         positionals: [clikit.PositionalDoc { name: "preset", required: true, description: "Preset: ${preset_names()}" }],
         examples: ["ari agents add claude", "ari agents add codex --name codex-review --role review --model gpt-5.5", "ari agents add gemini --role both"],
@@ -45,7 +52,8 @@ priv fn agents_remove_command() -> clikit.CommandDoc {
 
 /// The flags that `options` hold, as `options_json` gives them.
 priv fn asked_agent_flags(options: std.json.Value) -> AddAgentFlags {
-    AddAgentFlags { model: text_member(options, "model"), name: text_member(options, "name"), role: text_member(options, "role") }
+    let opencode = OpencodeOptions { service: is_on(options, "service"), auto: is_on(options, "auto"), archived: is_on(options, "archived") }
+    AddAgentFlags { model: text_member(options, "model"), name: text_member(options, "name"), role: text_member(options, "role"), opencode }
 }
 
 /// `ari agents list`.
@@ -54,15 +62,25 @@ priv fn run_agents_list() -> clikit.Outcome needs { UserPlaces } fails { clikit.
     clikit.Outcome { doc: agent_listing_json(listing), text: render_agent_listing(listing) }
 }
 
-/// `ari agents add`: adds the agent of `preset`. The trust of a person stays when it held before.
+/// `ari agents add`: adds the agent of `preset`.
 priv fn run_agents_add(preset: str, flags: AddAgentFlags) -> clikit.Outcome needs { TrustStore } fails { clikit.Fault } {
-    let root = project_root()?
-    let change: AgentChange = carry_trust(root) { =>
-        let model = model_option(flags.model, "--model")?
-        let name = optional_text(flags.name, "--name")?
-        add_agent(root, NewAgent { preset: preset.clone(), name, model, role: require_preset_role(flags.role)? })?
-    }?
-    agent_change_outcome(change)
+    let change = add_asked_agent(project_root()?, preset, flags)?
+    let outcome = agent_change_outcome(change)
+    if flags.opencode.auto && change.action != .Unchanged { outcome.text.push("\n$AUTO_NOTICE") }
+    outcome
+}
+
+/// Adds the agent that `flags` describe. The trust of a person stays when it held before, but not for an agent that
+/// approves its own actions, which a person has to trust by themselves.
+priv fn add_asked_agent(root: str, preset: str, flags: AddAgentFlags) -> AgentChange needs { TrustStore } fails { clikit.Fault } {
+    if flags.opencode.auto { return add_agent(root, asked_agent(preset, flags)?)? }
+    carry_trust(root) { => add_agent(root, asked_agent(preset, flags)?)? }?
+}
+
+priv fn asked_agent(preset: str, flags: AddAgentFlags) -> NewAgent fails { clikit.Fault } {
+    let model = model_option(flags.model, "--model")?
+    let name = optional_text(flags.name, "--name")?
+    NewAgent { preset: preset.clone(), name, model, role: require_preset_role(flags.role)?, opencode: flags.opencode }
 }
 
 /// `ari agents remove`: removes the agent `name`. The trust of a person stays when it held before.

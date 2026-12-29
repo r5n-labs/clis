@@ -62,7 +62,7 @@ priv fn nested_arguments(depth: u64, closed: bool) -> str {
 /// What the query `hook-payloads` writes for one payload.
 priv fn payload_line(text: str, fallback: str) -> str needs { clikit.Sys } {
     let out: Vec<str> = []
-    for adapter in hook_adapters() {
+    for adapter in recorded_adapters() {
         for (name, event) in HOOK_EVENTS { out.push("${adapter.name} $name ${thrown_line(try parsed_payload(adapter.agent, event, text, fallback))}") }
     }
     std.text.join(out, "; ")
@@ -78,7 +78,7 @@ priv fn parsed_payload(agent: HookAgent, event: HookEvent, text: str, fallback: 
 priv fn adapter_lines() -> Vec<str> {
     let out: Vec<str> = []
     let decisions: [(str, HookDecision); 4] = [("allow", .Allow), ("deny", .Deny { reason: "no \"way\"\n<é>" }), ("block", .Block { reason: "" }), ("context", .Context { text: "a\tb\u{2028}c" })]
-    for a in hook_adapters() {
+    for a in recorded_adapters() {
         let events: Vec<str> = []
         for event in implemented_events(a) { events.push(name_of(HOOK_EVENTS, event)) }
         let layout = if a.layout == .Flat { "flat" } else { "grouped" }

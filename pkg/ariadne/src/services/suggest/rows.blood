@@ -133,13 +133,15 @@ priv fn block_row(root: str) -> Option<HelpSuggestion> needs { std.sys.Fs } fail
     .Some(suggested(INSTALL_COMMAND, if is_there { "the AGENTS.md block is outdated; a bare run refreshes it" } else { "the AGENTS.md block is missing; a bare run writes it" }))
 }
 
-/// The agents with settings in this project and without the hooks of ari, or with old ones.
+/// The agents with settings in this project and without the hooks of ari, or with old ones. The directory of Antigravity
+/// says nothing, because other agents keep their skills there too.
 priv fn hooks_row(root: str) -> Option<HelpSuggestion> needs { std.sys.Fs } fails { clikit.Fault } {
     let claude = adapter_of(.Claude)
     let claude_runs = hooks_in_text(claude, suggest_text(join_path(root, claude.file))?)?
     let (names, missing, outdated): (Vec<str>, Vec<str>, Vec<str>) = ([], [], [])
     for adapter in hook_adapters() {
-        if !exists_at(join_path(root, dir_name(adapter.file))) { continue }
+        let sign: str = if adapter.agent is .Antigravity { adapter.file } else { dir_name(adapter.file) }
+        if !exists_at(join_path(root, sign)) { continue }
         let text = suggest_text(join_path(root, adapter.file))?
         if !hooks_in_text(adapter, text)? {
             if claude_runs && HOOK_READERS.any({ reader => reader == adapter.agent }) { continue }

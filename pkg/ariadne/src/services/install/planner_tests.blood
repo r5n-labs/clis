@@ -11,7 +11,8 @@ priv struct PlanCase {
     answers: InstallAnswers
 }
 
-/// A project that is set up, on a machine with the agents `on_path`.
+/// A project that is set up, on a machine with the agents `on_path`. It names every agent, but has targets only for those
+/// of the recordings, because chance deals with one target after the other.
 priv fn planned_state(on_path: [HookAgent]) -> InstallState {
     let agents: Vec<AgentInfo> = []
     let targets: Vec<TargetState> = [TargetState { id: AGENTS_MD_TARGET, kind: .Config, file: AGENTS_FILE, status: .Missing }]
@@ -24,7 +25,7 @@ priv fn planned_state(on_path: [HookAgent]) -> InstallState {
             info.version = .Some("1.0.0")
         }
         agents.push(info)
-        targets.push(TargetState { id: hooks_target(agent), agent: .Some(agent), kind: .Hooks, file: adapter_of(agent).file, status: .Missing })
+        if is_recorded_agent(agent) { targets.push(TargetState { id: hooks_target(agent), agent: .Some(agent), kind: .Hooks, file: adapter_of(agent).file, status: .Missing }) }
     }
     targets.push(TargetState { id: GIT_TARGET, kind: .Git, file: ".git/hooks", status: .Missing })
     InstallState {
@@ -211,6 +212,14 @@ priv fn plan_case_json(c: PlanCase) -> std.json.Value {
     js_list([install_state_json(c.state), install_answers_json(c.answers)])
 }
 
+/// `planned_lines` as TypeScript answers, which took OpenCode for a reviewer only when the settings had it as one.
+priv fn recorded_plan_lines(state: InstallState, answers: InstallAnswers) -> Vec<str> {
+    let lines = planned_lines(state, answers)
+    let asked = answers.routing is .Some(choice) && choice.review.agent == OPENCODE_PRESET && !reviews_already(state, OPENCODE_PRESET)
+    if asked && !state.config_invalid && (lines[1].starts_with("ok ") || lines[1].ends_with(" ReviewCommandSet")) { lines[1] = tagged_line(.Err(task_only_preset_fault(OPENCODE_PRESET, "--review-agent $OPENCODE_PRESET"))) }
+    lines
+}
+
 test "installation: the plans that the TypeScript tests name are planned as there" {
     provide { std.sys.Host } {
         let r = recording("installation-plans")?
@@ -219,7 +228,7 @@ test "installation: the plans that the TypeScript tests name are planned as ther
         let dir = t.path().clone()
         for (title, asked) in named_plans() {
             let expected = answer(mut r, title, dir, "installation-plans", [given_json(dir, js_list([plan_case_json(asked)]))?])?
-            assert_same(title, expected, std.text.join(planned_lines(asked.state, asked.answers), "\n"))
+            assert_same(title, expected, std.text.join(recorded_plan_lines(asked.state, asked.answers), "\n"))
         }
         let g = std.rand.seeded(83)
         let (asked, inputs, given): (Vec<std.json.Value>, Vec<str>, Vec<str>) = ([], [], [])
@@ -227,7 +236,7 @@ test "installation: the plans that the TypeScript tests name are planned as ther
             let state = thrown_state(mut g)
             let one = PlanCase { state: state.clone(), answers: thrown_install_answers(mut g, state) }
             let shown = plan_case_json(one)
-            for line in planned_lines(one.state, one.answers) {
+            for line in recorded_plan_lines(one.state, one.answers) {
                 inputs.push(compact_json(shown))
                 given.push(line.clone())
             }
@@ -236,4 +245,9 @@ test "installation: the plans that the TypeScript tests name are planned as ther
         assert_same_digests(mut r, "thrown", "installation-plans", dir, js_list(asked), inputs, given)?
         close_recording(r)?
     }
+}
+
+test "installation: every preset may review, OpenCode too" {
+    let state = planned_state([.Claude])
+    for preset in agent_presets() { assert (try require_routing(state, routing_choice("claude", .None, preset.name, .None), false)) is .Ok(_) }
 }

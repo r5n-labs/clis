@@ -6,6 +6,15 @@ priv enum PresetRole { Task, Review, Both }
 
 priv const PRESET_ROLES: [(str, PresetRole); 3] = [("task", .Task), ("review", .Review), ("both", .Both)]
 priv const PRESET_MODEL_FLAG: str = "--model"
+priv const OPENCODE_PRESET: str = "opencode"
+/// Gives a run of OpenCode a server of its own, which ends with it.
+priv const STANDALONE_FLAG: str = "--standalone"
+/// What a reviewer in the Antigravity CLI may not do, whatever the settings of the user allow. Its plan mode only asks the
+/// agent for a plan, and `unsandboxed` holds for the scripts of its workflows.
+priv const ANTIGRAVITY_REVIEW_RULES: str = r#"{"permissions":{"deny":["write_file(*)","command(*)","unsandboxed(*)","mcp(*)","read_url(*)","execute_url(*)"]}}"#
+/// The configuration that gives OpenCode an agent of ari's own for a review, which only reads. Its own agent `plan` may run
+/// commands. Only a private server takes this, and an OpenCode that does not know the agent ends with an error.
+priv const OPENCODE_REVIEWER: str = r#"{"agent":{"ari-review":{"mode":"primary","permission":{"*":"deny","read":"allow","glob":"allow","grep":"allow"}}}}"#
 
 /// An agent that ari knows how to start, with the least that it needs and without a question to a person.
 @derive(std.Eq, std.Show)
@@ -14,7 +23,7 @@ priv struct AgentPreset {
     label: str
     binary: str
     command: Vec<str>
-    /// None for an agent that has no read-only mode.
+    /// None for an agent that cannot be kept from writing.
     review_command: Option<Vec<str>> = .None
 }
 
@@ -36,7 +45,16 @@ priv fn agent_presets() -> Vec<AgentPreset> {
             command: ["gemini", "--approval-mode", "auto_edit", "-p", PROMPT_PLACEHOLDER],
             review_command: .Some(["gemini", "--approval-mode", "plan", "-p", PROMPT_PLACEHOLDER]),
         },
-        AgentPreset { name: "opencode", label: "OpenCode", binary: "opencode", command: ["opencode", "run", "--standalone", "--agent", "build", PROMPT_PLACEHOLDER] },
+        AgentPreset {
+            name: OPENCODE_PRESET, label: "OpenCode", binary: "opencode",
+            command: ["opencode", "run", STANDALONE_FLAG, "--agent", "build", PROMPT_PLACEHOLDER],
+            review_command: .Some(["env", "OPENCODE_CONFIG_CONTENT=$OPENCODE_REVIEWER", "opencode", "run", STANDALONE_FLAG, "--agent", "ari-review", PROMPT_PLACEHOLDER]),
+        },
+        AgentPreset {
+            name: "antigravity", label: "Antigravity CLI", binary: "agy",
+            command: ["agy", "--mode", "accept-edits", "-p", PROMPT_PLACEHOLDER],
+            review_command: .Some(["agy", "--settings", ANTIGRAVITY_REVIEW_RULES, "-p", PROMPT_PLACEHOLDER]),
+        },
     ]
 }
 
@@ -105,4 +123,33 @@ priv fn preset_entry(preset: AgentPreset, role: PresetRole, model: Option<str>) 
     entry.review_command = .Some(review.clone())
     entry.roles = .Some([.Task, .Review])
     entry
+}
+
+/// What a person can change in the way OpenCode works on tasks. Each is an option of `ari agents add`.
+@derive(Copy, std.Eq, std.Show)
+priv struct OpencodeOptions {
+    /// Takes the service of OpenCode that runs already. OpenCode itself starts a private server when there is none.
+    service: bool = false
+    /// Approves whatever no rule of OpenCode denies.
+    auto: bool = false
+    archived: bool = false
+}
+
+/// Refuses `options` for an agent that has no such settings, and for a reviewer, whose rules only a private server takes.
+priv fn require_opencode_tasks(preset: AgentPreset, role: PresetRole, options: OpencodeOptions) fails { clikit.Fault } {
+    let is_changed = options.service || options.auto || options.archived
+    if !is_changed || preset.name == OPENCODE_PRESET && role != .Review { return }
+    fail clikit.usage_error("--service, --auto and --archived only change how OpenCode works on tasks", "Leave them out, or run 'ari agents add $OPENCODE_PRESET' with them")
+}
+
+/// The command `command` for tasks with `options`, which stand where the flag for a private server does.
+priv fn opencode_command(command: [str], options: OpencodeOptions) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in command {
+        let is_standalone = word == STANDALONE_FLAG
+        if !is_standalone || !options.service { out.push(word.clone()) }
+        if is_standalone && options.auto { out.push("--auto") }
+        if is_standalone && options.archived { out.push("--archived") }
+    }
+    out
 }

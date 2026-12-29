@@ -44,6 +44,7 @@ priv fn settings_place(agent: HookAgent, user: bool) -> str {
         .Gemini => ".gemini/settings.json",
         .Cursor => ".cursor/hooks.json",
         .Copilot => ".copilot/hooks/ari.json",
+        .Antigravity => ".gemini/config/hooks.json",
     }
     "$TEST_HOME/$file"
 }
@@ -105,10 +106,11 @@ priv fn thrown_settings_text(mut g: std.rand.Rng, agent: str) -> str fails { std
 /// `count` steps on the settings of few agents, so that installations, removals and edits meet.
 priv fn thrown_managed_story(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> fails { std.json.Bad } {
     let out: Vec<std.json.Value> = []
-    let chosen = g.below(HOOK_AGENTS.len)
+    let agents = recorded_agents()
+    let chosen = g.below(agents.len())
     for i in 0..count {
-        if g.below(12) == 0 { chosen = g.below(HOOK_AGENTS.len) }
-        let (name, agent) = HOOK_AGENTS[chosen].clone()
+        if g.below(12) == 0 { chosen = g.below(agents.len()) }
+        let (name, agent) = agents[chosen].clone()
         let place = settings_place(agent, g.below(3) == 0)
         let view = VIEW_NAMES[g.below(VIEW_NAMES.len)]
         let turn = if i == 0 { 0 } else { g.below(20) }
@@ -160,7 +162,7 @@ priv fn managed_story() -> Vec<std.json.Value> {
     let out: Vec<std.json.Value> = []
     let mine = "{\n  // my own settings\n  \"model\": \"opus\",\n  \"hooks\": {\n    \"PreToolUse\": [{ \"matcher\": \"Bash\", \"hooks\": [{ \"type\": \"command\", \"command\": \"./guard.sh\" }] }]\n  } // the end\n}\n"
     let flat = "{\r\n\t\"hooks\": {\r\n\t\t\"stop\": [{ \"command\": \"./x\" }], // x\r\n\t\t\"sessionStart\": []\r\n\t}\r\n}\r\n"
-    for (name, agent) in HOOK_AGENTS {
+    for (name, agent) in recorded_agents() {
         let (project, user) = (settings_place(agent, false), settings_place(agent, true))
         for text in ["", mine.clone(), flat.clone()] {
             if !text.is_empty() {
@@ -308,7 +310,7 @@ test "managed: broken files, links and state are treated as in TypeScript" {
         let dir = real_path(t.path())?
         assert_same_managed(mut r, "broken", dir, broken_story()?)?
         let nothing: Vec<std.json.Value> = [plain_step("remove", TEST_STATE)]
-        for (name, _) in HOOK_AGENTS {
+        for (name, _) in recorded_agents() {
             nothing.push(plain_step("uninstall", name))
             nothing.push(removal_step("removeUser", name, "disk", true))
         }

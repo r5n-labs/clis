@@ -94,7 +94,10 @@ priv fn compare_agent_stories() needs { Seated } fails { clikit.Fault, std.sys.I
     defer std.r#test.TempDir.close_quiet(move t)
     let dir = real_path(t.path())?
     let query = StepQuery { name: "agent-commands", places: [".ari"] }
-    for (title, steps) in [("lines", agents_story()?), ("trust", trust_in_agents_story()), ("thrown", thrown_agent_steps(3, RECORDED_AGENT_STEPS))] { assert_same_command_steps(mut r, title, dir, steps, query)? }
+    for (title, steps) in [("lines", agents_story()?), ("trust", trust_in_agents_story()), ("thrown", thrown_agent_steps(3, RECORDED_AGENT_STEPS))] {
+        let kept = if title == "trust" { steps.clone() } else { without_opencode_reviews(mut r, steps) }
+        assert_same_command_steps(mut r, title, dir, kept, query)?
+    }
     close_recording(r)?
 }
 
@@ -142,5 +145,80 @@ test "agents: a name that every object of JavaScript has is no agent until someo
             assert refused(try routing_edit("{}", routing_choice("claude", .None, name, .None))).message == "No agent named \"$name\" is configured, and ari has no preset of that name"
         }
         assert read_file(std.path.join(root, CONFIG_FILE))? == "{}\n"
+    }
+}
+
+test "agents: OpenCode works on tasks as a person asks for it, and only a person trusts it to approve its own actions" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, clikit.Sys.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-opencode")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(root, [])?) } {
+            require_own_home(root)?
+            put(std.path.join(root, CONFIG_FILE), "{}\n")?
+            for (name, options, flags) in [
+                ("plain", OpencodeOptions {}, "--standalone"), ("shared", OpencodeOptions { service: true }, ""), ("kept", OpencodeOptions { archived: true }, "--standalone --archived"),
+                ("quiet", OpencodeOptions { service: true, archived: true }, "--archived"),
+            ] {
+                let change = add_asked_agent(root, "opencode", AddAgentFlags { name: .Some(name.clone()), opencode: options })?
+                let entry = change.entry ?? AgentConfig { command: [] }
+                assert std.text.join(entry.command, " ") == "opencode run ${if flags.is_empty() { "" } else { "$flags " }}--agent build {prompt}"
+                assert trust_status(root, read_ari_config(root)?)?.state is .Trusted
+            }
+            let auto = AddAgentFlags { name: .Some("auto"), opencode: OpencodeOptions { service: true, auto: true, archived: true } }
+            let entry = add_asked_agent(root, "opencode", auto)?.entry ?? AgentConfig { command: [] }
+            assert entry.command == ["opencode", "run", "--auto", "--archived", "--agent", "build", "{prompt}"]
+            let _ = add_asked_agent(root, "claude", AddAgentFlags {})?
+            assert !(trust_status(root, read_ari_config(root)?)?.state is .Trusted)
+            for preset in ["claude", "antigravity"] {
+                let f = refused(try add_asked_agent(root, preset, AddAgentFlags { name: .Some("other"), opencode: OpencodeOptions { auto: true } }))
+                assert f.message == "--service, --auto and --archived only change how OpenCode works on tasks"
+            }
+        }
+    }
+}
+
+test "agents: OpenCode reviews with rules that let it only read, and a review in which it changed a file is no pass" {
+    let .Some(preset) = preset_named("opencode") else { fail plain_fault("There is no preset for OpenCode") }
+    let review = preset.review_command ?? []
+    assert review.len() == 8 && review[0] == "env" && review[2..] == ["opencode", "run", "--standalone", "--agent", "ari-review", PROMPT_PLACEHOLDER]
+    let (name, rules) = (review[1].split("=")[0].clone(), review[1].replace("OPENCODE_CONFIG_CONTENT=", ""))
+    assert name == "OPENCODE_CONFIG_CONTENT"
+    assert compact_json(parse_js(rules)?) == r#"{"agent":{"ari-review":{"mode":"primary","permission":{"*":"deny","read":"allow","glob":"allow","grep":"allow"}}}}"#
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-opencode-review")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let root = std.path.join(dir, "both")
+        put(std.path.join(root, CONFIG_FILE), "{}\n")?
+        let options = OpencodeOptions { service: true, auto: true }
+        let entry = add_agent(root, NewAgent { preset: "opencode", role: .Both, opencode: options })?.entry ?? AgentConfig { command: [] }
+        assert !entry.command.contains("--standalone") && entry.command.contains("--auto") && entry.review_command == .Some(review.clone())
+        let f = refused(try add_agent(root, NewAgent { preset: "opencode", role: .Review, opencode: options }))
+        assert f.message == "--service, --auto and --archived only change how OpenCode works on tasks"
+        let told = own_story(dir, "review", r#"
+project "$REVIEWED"
+exec 2>&1
+put "$HOME/bin/opencode" <<'OPENCODE'
+#!/bin/sh
+printf '%s\n' "$OPENCODE_CONFIG_CONTENT" "$1 $2 $3 $4" >"$HOME/seen"
+[ ! -e "$HOME/writes" ] || echo more >>README.md
+echo '{"verdict":"pass","findings":[]}'
+OPENCODE
+chmod 755 "$HOME/bin/opencode"
+"$HOME/bin/ari" agents add opencode --role review
+ready a
+commit tasks
+"$HOME/bin/ari" task a --start >/dev/null
+mkdir a; echo done >a/file.txt
+"$HOME/bin/ari" review --task a --agent opencode >"$HOME/first" || echo "= $?"
+sed -n '1p' "$HOME/first"
+cat "$HOME/seen"
+: >"$HOME/writes"
+"$HOME/bin/ari" review --task a --agent opencode >"$HOME/second" || echo "= $?"
+grep 'changed files' "$HOME/second"
+"#)?
+        let seen = "Agent \"opencode\" updated in .ari/config.json\nReview of \"a\" by opencode: pass\n$rules\nrun --standalone --agent ari-review\n"
+        assert_same("review", "${seen}= 1\n  ! the review agent changed files in its copy of the repository\nexit 0", told)
     }
 }

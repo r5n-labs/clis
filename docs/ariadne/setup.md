@@ -38,7 +38,7 @@ Each layer catches what the one before it cannot. Only the last one is a boundar
 | --- | --- | --- |
 | `AGENTS.md` block | every agent that reads `AGENTS.md` | tells the agent the loop, where memory goes and what only people decide |
 | `ari --help --json` | every agent with a shell | describes every command and option as one document |
-| Agent hooks | Claude Code, Codex CLI and Gemini CLI; Cursor and GitHub Copilot CLI in part | give the agent its context, refuse edits outside the scope, keep it working until `ari done` has passed |
+| Agent hooks | Claude Code, Codex CLI, Gemini CLI and Antigravity CLI; Cursor and GitHub Copilot CLI in part | give the agent its context, refuse edits outside the scope, keep it working until `ari done` has passed |
 | Git hooks | every agent and person | `pre-commit` checks the scope of the staged files, `pre-push` checks records, contracts, scope, locks and signatures without running a command |
 | CI | everything that is merged | `ari verify --base <ref>` repeats the checks and compares every record with git history |
 
@@ -47,7 +47,7 @@ Each layer catches what the one before it cannot. Only the last one is a boundar
 - **At the start of a session** the agent gets the context of the active task, or a short brief of the tasks that can start, with the next action, a few fixed rules and where memory goes.
 - **Before an edit or a shell command** ari refuses writes outside the scope, to locked files and to its own records, and it refuses the commands that only people run. A refusal says what to do instead. The hooks never ask a person, so a tool call never waits for a permission prompt.
 - **When the agent wants to stop** while the stage has no passing evidence, it is told to run `ari done`.
-- **Before the agent compacts its context** ari saves a [snapshot](memory.md#snapshots).
+- **Before the agent compacts its context** ari saves a [snapshot](memory.md#snapshots). Antigravity CLI has no event for this.
 
 The shell hook reads a command as text and does not run or resolve shell code. It catches common mistakes, not intent; [the design](design.md#what-the-shell-hook-is-for) says what it can and cannot see. [Agent hooks](reference.md#agent-hooks-ari-install---agent-name---hooks) in the reference lists the files and events per agent.
 
@@ -93,7 +93,7 @@ ari install --scope user --dry-run
 ari install --scope user
 ```
 
-It registers ari's session start in the user settings of each agent, so a session in any repository that holds `.ari/` begins with the context and the next action. It also installs the skill `ari`, which teaches the loop, for Claude Code, Codex, Gemini CLI and Copilot CLI. This copy enforces nothing: edits, commands and the end of a turn are only checked where the repository has its own hooks, and there the user copy steps aside. In a repository whose configured commands you have not [trusted](reference.md#trust), it prints fixed rules and nothing from the repository.
+It registers ari's session start in the user settings of each agent, so a session in any repository that holds `.ari/` begins with the context and the next action. It also installs the skill `ari`, which teaches the loop, for Claude Code, Codex, Gemini CLI, Copilot CLI and Antigravity CLI. This copy enforces nothing: edits, commands and the end of a turn are only checked where the repository has its own hooks, and there the user copy steps aside. In a repository whose configured commands you have not [trusted](reference.md#trust), it prints fixed rules and nothing from the repository.
 
 Codex runs a new or changed hook only after you review it in `/hooks`. `ari doctor` says when each agent last ran the user hooks. `ari uninstall --scope user` takes everything out again. Both commands apply only in a terminal, and the hooks of a repository refuse them to agents.
 
@@ -116,6 +116,8 @@ ari update --apply     # update with the package manager that installed ari, in 
 ```
 
 `ari update --notify off` turns the check and the notices off for you, and `ARI_UPDATE_CHECK=0` turns them off for one environment. [The update check](reference.md#the-update-check) lists the other switches and how to use a mirror of the registry.
+
+**Update everybody before you commit hooks for Antigravity CLI.** An ari from before that support does not know the agent, so with `.agents/hooks.json` in the repository every edit and every command of Antigravity CLI is refused until that person updates. It also refuses a configuration that names one of the two Antigravity usage parsers in `run.usage`, which concerns CI as well.
 
 ## Taking ari out
 

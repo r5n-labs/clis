@@ -6,7 +6,7 @@ ari can start agents itself: to work on one task, to go through every ready task
 
 ## Configure the agents
 
-`ari agents add` writes an agent from a preset into `.ari/config.json`, with non-interactive flags that grant as little as its job needs. The presets are `claude` (Claude Code), `codex` (Codex CLI), `gemini` (Gemini CLI) and `opencode` (OpenCode, for tasks only, because it has [no read-only mode](reference.md#the-opencode-preset) for a reviewer).
+`ari agents add` writes an agent from a preset into `.ari/config.json`, with non-interactive flags that grant as little as its job needs. The presets are `claude` (Claude Code), `codex` (Codex CLI), `gemini` (Gemini CLI), `opencode` (OpenCode, whose reviewer gets [rules of ari's own](reference.md#the-opencode-preset)) and `antigravity` (Antigravity CLI, whose [commands you allow yourself](reference.md#the-antigravity-preset)). Gemini CLI serves no personal account since 18 June 2026, only paid API keys and Standard and Enterprise licences.
 
 ```sh
 ari agents add claude
@@ -26,7 +26,7 @@ ari agents add gemini --role review
 Here Claude Code implements, on another model in the stage `red`; Codex reviews in the `review` stage of `sdlc` and `feature`; and `ari review` asks Gemini CLI for a second opinion and records nothing.
 
 - An agent gets a small environment: `HOME`, `PATH`, the locale and terminal variables and the `XDG_*` directories. Name any other variable that it needs, such as an API key, in its entry: `"env": ["ANTHROPIC_API_KEY"]`. `ari agents list` shows names only, never values.
-- Each agent needs its own sign-in and its own rules for the commands that it may run. ari never adds a flag that bypasses permissions, and a headless agent cannot ask you.
+- Each agent needs its own sign-in and its own rules for the commands that it may run. ari never adds a flag that bypasses permissions by itself, and a headless agent cannot ask you. Only `ari agents add opencode` takes [`--auto`](reference.md#options-for-tasks), and ari starts that agent once you have trusted it yourself. The same place says when `--service`, for many workers at once, is worth it.
 - ari starts these commands only after you have [trusted](reference.md#trust) them: `ari approve --config` shows them, `ari approve --config --yes` records your trust on this machine.
 
 [Agent configuration](reference.md#agent-configuration) lists every key.
@@ -66,7 +66,7 @@ Your checkout's branch, index and files never change. ari never pushes, fetches 
    `ari install --run-setup "npm ci"` writes one such command for you. A setup command must leave only files that git ignores. When one fails, only that task is skipped, and it starts afresh once you have fixed the command. With `git submodule update --init` among them, ari leaves each finished worktree for you to remove, because git removes a worktree with submodules only with `--force`; the report lists it under `kept` with the commands.
 2. **Trust the commands** with `ari approve --config` and `ari approve --config --yes`. Setup commands are part of what you trust.
 3. **Commit the configuration and the tasks.** A run reads both from the branch and not from your working tree. For each task, run `ari task <id> --ready` and commit `.ari/tasks/<id>.md` and `.ari/tasks/<id>.json`. If `ari/integration` holds work that you have not merged, merge it first. The report lists ready tasks that are not on the branch under `notOnBranch`.
-4. **Let the agents trust the new directories.** ari never grants this. For Gemini CLI, set `GEMINI_CLI_TRUST_WORKSPACE=true` where you start `ari run --all` and list the name in the agent's `env`. For Codex, trust the location of the worktrees in its project trust.
+4. **Let the agents trust the new directories.** ari never grants this. For Gemini CLI, set `GEMINI_CLI_TRUST_WORKSPACE=true` where you start `ari run --all` and list the name in the agent's `env`. For Codex, trust the location of the worktrees in its project trust. Antigravity CLI needs nothing, because it asks for no trust with `-p`.
 
 `run.worktrees` puts the worktrees elsewhere and `run.branch` names another integration branch. Do not use `.claude/worktrees`, because Claude Code treats that directory as its own.
 
@@ -82,6 +82,8 @@ ari memory --sleep             # consolidate the memory after the merge
 A finished task is one commit on `ari/integration`, and CI checks it like any other with [`ari verify --base <ref>`](setup.md#ci). No task in a run consolidates the project's memory, so do that after the merge, as a commit of its own.
 
 `ari run --all --workers 2` works on two tasks at once, and `run.workers` sets that for good. Tasks whose scopes or locks can meet, such as two tasks that both claim `src/app/**`, still run one after another, and every task is integrated on its own. See [Parallel workers](reference.md#parallel-workers).
+
+A file that several tasks change, such as a shared `README.md`, belongs in the `scope` of each of them: then they run one after another, and each starts from the work of the one before it. `lock` says that a file must stay as it is. A task cannot change a file that it locks, a task with that file in its `scope` waits for it or goes first, and tasks that only lock the file run side by side.
 
 `ari run --all --watch` keeps going when the queue is empty: it looks every minute whether there is new work, such as a commit with ready tasks, an approval or an answer. It runs in your terminal until you press Ctrl-C. See [Watching for new work](reference.md#watching-for-new-work).
 

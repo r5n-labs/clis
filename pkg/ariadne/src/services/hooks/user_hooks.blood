@@ -59,6 +59,7 @@ priv fn user_hook_location(agent: HookAgent) -> str needs { UserPlaces } fails {
         .Gemini => join_path(gemini_home()?, "settings.json"),
         .Cursor => join_path(cursor_home()?, "hooks.json"),
         .Copilot => join_path(copilot_home()?, "hooks/ari.json"),
+        .Antigravity => join_path(antigravity_home()?, "hooks.json"),
     }
 }
 

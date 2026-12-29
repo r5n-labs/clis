@@ -47,6 +47,7 @@ priv fn user_answer(host: HookAgent, cwd: str) -> UserAnswer needs { UserPlaces 
         .Claude | .Cursor | .Copilot => .Yes,
         .Codex => codex_loads([directory, cwd.clone(), root])?,
         .Gemini => gemini_loads(directory)?,
+        .Antigravity => antigravity_loads(root)?,
     }
     match load {
         .No => .Answer,
@@ -155,6 +156,20 @@ priv fn folder_rules(rules: std.json.Value) -> Vec<FolderRule> needs { std.sys.F
         out.push(FolderRule { path: canonical_path(from_here(path)?), trusted })
     }
     out
+}
+
+/// Whether the Antigravity CLI runs the hooks of the project `root`. It starts no session at a terminal in a folder that
+/// the person does not trust, and asks nobody without one. So they only stay out when somebody switched them off, in the
+/// project or for every one, or when it cannot read the file.
+priv fn antigravity_loads(root: str) -> HooksLoad needs { UserPlaces } fails { clikit.Fault } {
+    let file = join_path(root, adapter_of(.Antigravity).file)
+    if (try read_file(file)) is .Ok(text) && unreadable_hooks(text).is_some() { return .No }
+    for place in [file, user_hook_location(.Antigravity)?] {
+        let .Some(hooks) = object_in(place) else { continue }
+        let .Some(own) = member_of(hooks, PROJECT_HOOK_NAME) else { continue }
+        if member_of(own, ENABLED_KEY) is .Some(.Bool(false)) { return .No }
+    }
+    .Yes
 }
 
 /// The object in the file `path`, which may hold comments, or `.None` when there is none in it.

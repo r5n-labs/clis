@@ -143,7 +143,7 @@ priv const USER_LINKS: [(str, str); 6] = [
 /// `count` steps that install for some agents, change what stands there and take parts of it away again.
 priv fn thrown_user_story(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value> {
     let out: Vec<std.json.Value> = []
-    for (name, _) in HOOK_AGENTS {
+    for (name, _) in recorded_agents() {
         let program = if name == "cursor" { "cursor-agent" } else { name.clone() }
         if g.below(3) == 0 {
             out.push(text_step("put", "files/bin/$program", "#!/bin/sh\n"))
@@ -156,7 +156,7 @@ priv fn thrown_user_story(mut g: std.rand.Rng, count: u64) -> Vec<std.json.Value
         let env: Vec<(str, str)> = if g.below(6) == 0 { [(["CLAUDE_CONFIG_DIR", "CODEX_HOME", "COPILOT_HOME", "GEMINI_CLI_HOME"][g.below(4)].clone(), "<root>/files/home/moved")] } else { [] }
         let hooks_only = g.below(4) == 0
         let view = VIEW_NAMES[g.below(VIEW_NAMES.len)]
-        let (name, _) = HOOK_AGENTS[g.below(HOOK_AGENTS.len)]
+        let (name, _) = HOOK_AGENTS[g.below(RECORDED_AGENTS)]
         out.push(match g.below(18) {
             0 | 1 | 2 | 3 | 4 => user_step("applyUser", agents, hooks_only, env),
             5 | 6 => user_step("previewUser", agents, hooks_only, env),

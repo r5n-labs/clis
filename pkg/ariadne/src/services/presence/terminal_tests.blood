@@ -20,7 +20,7 @@ priv fn seated_people() -> Vec<SeatedPerson> {
         ("Esc", "\u{1b}"), ("an arrow", "\u{1b}[A"), ("Backspace", "\u{7f}"), ("a letter of two bytes", "ý"), ("an emoji", "😀"), ("a character nobody sees", "\u{200b}"),
         ("a paste that starts with y", "y\rari next\r"), ("y twice", "yy"), ("y after a blank", " y"), ("y and a mark", "y\u{301}"), ("the word", "yes"),
     ] { out.push(SeatedPerson { title: title.clone(), keys: keys.clone() }) }
-    for name in AGENT_VARIABLES { out.push(SeatedPerson { title: name.clone(), vars: [(name.clone(), "1")] }) }
+    for name in AGENT_VARIABLES[..RECORDED_VARIABLES] { out.push(SeatedPerson { title: name.clone(), vars: [(name.clone(), "1")] }) }
     out.push(SeatedPerson { title: "Touch ID confirms", presence: "accept" })
     out.push(SeatedPerson { title: "Touch ID is cancelled", presence: "cancel" })
     out.push(SeatedPerson { title: "Touch ID at the terminal of an agent", presence: "accept", vars: [("CLAUDECODE", "1")] })

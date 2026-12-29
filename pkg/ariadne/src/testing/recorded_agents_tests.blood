@@ -1,0 +1,107 @@
+namespace ariadne
+
+/// How many of `HOOK_AGENTS`, of `USAGE_PARSERS`, of `AGENT_VARIABLES` and of the presets the TypeScript program had: the
+/// first ones of each. The recordings know no other one. A story that goes through all of them takes these, and what ari
+/// does for a later one stands in a test of its own.
+priv const RECORDED_AGENTS: u64 = 5
+priv const RECORDED_PARSERS: u64 = 5
+priv const RECORDED_VARIABLES: u64 = 9
+priv const RECORDED_PRESETS: u64 = 4
+/// Where a text only lists what there is: how it reads now, and how it did before ari knew the Antigravity CLI.
+priv const LATER_LISTS: [(str, str); 6] = [
+    ("gemini, opencode, antigravity, or write a reviewer", "gemini, or write a reviewer"),
+    ("gemini-stream-json, antigravity-json, antigravity-stream-json", "gemini-stream-json"), (", antigravity", ""), ("Codex, Gemini CLI, Copilot CLI and Antigravity CLI", "Codex, Gemini CLI and Copilot CLI"),
+    (".github .agents failed", ".github failed"), ("\\nAntigravity CLI     not found    ·       ", ""),
+]
+
+priv fn recorded_agents() -> Vec<(str, HookAgent)> {
+    HOOK_AGENTS[..RECORDED_AGENTS].to_vec()
+}
+
+priv fn is_recorded_agent(agent: HookAgent) -> bool {
+    recorded_agents().any({ known => known.1 == agent })
+}
+
+priv fn recorded_adapters() -> Vec<HookAdapter> {
+    recorded_agents().map({ known => adapter_of(known.1) })
+}
+
+/// OpenCode had no command for a review then.
+priv fn recorded_presets() -> Vec<AgentPreset> {
+    let presets = agent_presets().slice(0, RECORDED_PRESETS)
+    for i in 0..presets.len() { if presets[i].name == OPENCODE_PRESET { presets[i].review_command = .None } }
+    presets
+}
+
+/// How a later agent begins and ends among others: in the `agents` that an installation reports, which a recording holds
+/// as a text in JSON, and in the choices that it offers to a person.
+priv const LATER_ENTRIES: [(str, str); 2] = [
+    (r#",\n    {\n      \"agent\": \"antigravity\""#, r#"\n    }"#),
+    (r#",{"disabled":false,"hint":"not on PATH · hooks verified","label":"Antigravity CLI""#, "}"),
+]
+
+/// The options of `ari agents add` that ari learnt later, by flag and by their name in JSON.
+priv const LATER_OPTIONS: [(str, str); 3] = [("--service", "service"), ("--auto", "auto"), ("--archived", "archived")]
+/// How deep the options of a command stand in a page in JSON.
+priv const OPTION_INDENTS: [str; 2] = ["        ", "            "]
+
+/// How each of the later options begins and ends in the pages of the help: in JSON on one line, in JSON on many, and in
+/// the list of options with and without colours.
+priv fn later_option_entries() -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = [(r#",{"default":false,"description":"OpenCode: "#, "}")]
+    for (flag, name) in LATER_OPTIONS {
+        for indent in OPTION_INDENTS { out.push((",\n$indent{\n$indent  \"name\": \"$name\"", "\n$indent}")) }
+        for shown in ["$flag ", "\u{1B}[32m$flag\u{1B}[0m "] { out.push(("      $shown", "\n")) }
+    }
+    out
+}
+
+/// `text` as it was before the later agents and options, wherever it lists them.
+priv fn before_later_lists(text: str) -> str {
+    let out = text.clone()
+    for (now, then) in LATER_LISTS { out = out.replace(now, then) }
+    for (start, end) in LATER_ENTRIES { out = without_entries(out, start, end) }
+    for (start, end) in later_option_entries() { out = without_entries(out, start, end) }
+    out
+}
+
+/// `text` without each part from `start` to the next `end`.
+priv fn without_entries(text: str, start: str, end: str) -> str {
+    let out = ""
+    let at: u64 = 0
+    while true {
+        let .Ok(from) = try text.find_from(start, at) else { break }
+        let .Ok(to) = try text.find_from(end, from + start.len()) else { break }
+        out.push(text[at..from])
+        at = to + end.len()
+    }
+    out.push(text[at..])
+    out
+}
+
+/// Takes the steps that ask for OpenCode as a reviewer out of the next entry of `r`, and gives those of `steps` that stay.
+/// TypeScript refused each of them, so nothing behind them depends on them.
+priv fn without_opencode_reviews(mut r: Recording, steps: [std.json.Value]) -> Vec<std.json.Value> {
+    let told: Vec<str> = []
+    for line in r.entries[r.at].1.split("\n") {
+        let next = told.len()
+        if next < steps.len && is_step_head(line, steps[next]) { told.push(line.clone()) } else { told[next - 1].push("\n$line") }
+    }
+    assert told.len() == steps.len
+    let (kept, blocks): (Vec<std.json.Value>, Vec<str>) = ([], [])
+    for i in 0..steps.len {
+        let asks = told[i].contains("\"add\",\"opencode\"") && (told[i].contains("\"--role\",\"review\"") || told[i].contains("\"--role\",\"both\""))
+        if told[i].contains("offers the task role only") || asks && told[i].contains("ok {\"code\":2,\"out\":\"\"}") { continue }
+        kept.push(copied(steps[i]))
+        blocks.push(told[i].clone())
+    }
+    assert kept.len() < steps.len
+    r.entries[r.at].1 = std.text.join(blocks, "\n")
+    kept
+}
+
+/// Whether `line` is where a recording begins to tell of `step`.
+priv fn is_step_head(line: str, step: std.json.Value) -> bool {
+    let words = items_of(step)
+    line == compact_json(step) || line == "${text_at(words, 0)} ${compact_json(js_list(words[1..].to_vec()))}"
+}

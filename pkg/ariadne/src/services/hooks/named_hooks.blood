@@ -1,0 +1,96 @@
+namespace ariadne
+
+/// The names of ari's own hooks in a file that lists hooks by name, and the member that switches such a hook off. It does
+/// so for the name in every file, so the hook of a user and those of a project have two names.
+priv const PROJECT_HOOK_NAME: str = "ari"
+priv const USER_HOOK_NAME: str = "ari-user"
+priv const ENABLED_KEY: str = "enabled"
+/// The members of a named hook that list groups of handlers for a tool, and those that list handlers.
+priv const TOOL_EVENT_KEYS: [str; 2] = ["pretooluse", "posttooluse"]
+priv const PLAIN_EVENT_KEYS: [str; 4] = ["sessionstart", "preinvocation", "postinvocation", "stop"]
+
+/// `with_registrations` for a file that lists its hooks by name. Those of ari stand below its own name, where nothing
+/// switches them off, and a named hook that held nothing else goes.
+priv fn with_named_registrations(settings: std.json.Value, set: HookSet, registrations: [HookRegistration]) -> std.json.Value fails { clikit.Fault } {
+    let own = if set.owner == .User { USER_HOOK_NAME } else { PROJECT_HOOK_NAME }
+    let hooks = json_members(settings)
+    if !registrations.is_empty() && !hooks.any({ hook => hook.0 == own }) { hooks.push((own.clone(), js_object([]))) }
+    let out: Vec<(str, std.json.Value)> = []
+    for (name, hook) in hooks {
+        let wanted: Vec<HookRegistration> = if name == own { registrations.to_vec() } else { [] }
+        let before = json_members(hook)
+        if before.is_empty() && wanted.is_empty() {
+            out.push((name.clone(), copied(hook)))
+            continue
+        }
+        let members = merged_events(before, set, wanted, name)?
+        if !wanted.is_empty() { members = members.filter({ member => !(member.0 == ENABLED_KEY && member.1 is .Bool(false)) }) }
+        if lists_hooks(before) && !lists_hooks(members) { continue }
+        out.push((name.clone(), js_object(members)))
+    }
+    js_object(out)
+}
+
+/// Whether one of the members of a named hook is a list.
+priv fn lists_hooks(members: [(str, std.json.Value)]) -> bool {
+    members.any({ member => list_items(member.1).is_some() })
+}
+
+/// Refuses the hook file `text` when Antigravity cannot read it. One mistake anywhere switches off every hook in such a
+/// file, and neither the person nor ari hears of it, so ari writes no guard into it and takes none there for active.
+priv fn require_readable_hooks(file: str, text: str) fails { clikit.Fault } {
+    let .Some(problem) = unreadable_hooks(text) else { return }
+    fail exit_fault("Antigravity CLI runs no hook of $file: $problem", "Fix $file, then run the command again")
+}
+
+/// What Antigravity 1.6.4 cannot read in the hook file `text`, or nothing.
+priv fn unreadable_hooks(text: str) -> Option<str> {
+    let parsed = try std.json.Doc.parse_with(text, std.json.ParseOptions { surrogates: .Reject })
+    let .Ok(doc) = move parsed else { return .Some("it is not plain JSON, which has no comments and no comma behind the last item") }
+    for (name, hook) in json_members(doc.to_value()) {
+        if hook is .Null { continue }
+        if !(hook is .Object { .. }) { return .Some("\"$name\" is not an object") }
+        for (member, value) in json_members(hook) {
+            if value is .Null { continue }
+            let place = "\"$name.$member\""
+            let key = fold_name(member)
+            if key == ENABLED_KEY && !(value is .Bool(_)) { return .Some("$place is neither true nor false") }
+            let grouped = is_one_of(key, TOOL_EVENT_KEYS)
+            if !grouped && !is_one_of(key, PLAIN_EVENT_KEYS) { continue }
+            let .Some(entries) = list_items(value) else { return .Some("$place is not a list") }
+            for entry in entries {
+                let readable = if grouped { is_readable_group(entry) } else { is_readable_handler(entry) }
+                if !readable { return .Some("$place holds an entry that is no hook") }
+            }
+        }
+    }
+    .None
+}
+
+priv fn is_readable_group(group: std.json.Value) -> bool {
+    if !(group is .Object { .. }) { return false }
+    let hooks = member_value(json_members(group), HOOKS_KEY) ?? .Null
+    if hooks is .Null { return is_text_member(group, "matcher") }
+    let .Some(handlers) = list_items(hooks) else { return false }
+    is_text_member(group, "matcher") && handlers.all({ handler => is_readable_handler(handler) })
+}
+
+/// A handler of another type than `command` is passed over, so it needs no command.
+priv fn is_readable_handler(handler: std.json.Value) -> bool {
+    if !(handler is .Object { .. }) || !is_text_member(handler, "type") || !is_text_member(handler, "command") { return false }
+    let kind = text_member(handler, "type") ?? "command"
+    if kind == "command" && (text_member(handler, "command") ?? "").is_empty() { return false }
+    match member_value(json_members(handler), "timeout") ?? .Null {
+        .Null => true,
+        .Number(n) => !n.text.contains(".") && !n.text.contains("e") && !n.text.contains("E"),
+        _ => false,
+    }
+}
+
+/// Whether the member `key` of `value` is a text, or not there.
+priv fn is_text_member(value: std.json.Value, key: str) -> bool {
+    match member_value(json_members(value), key) ?? .Null {
+        .Null | .Str(_) => true,
+        _ => false,
+    }
+}

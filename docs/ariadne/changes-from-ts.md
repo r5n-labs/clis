@@ -49,6 +49,7 @@ Every deliberate difference between Ariadne and its last version in TypeScript, 
 | What argus or a reviewer prints may hold half a surrogate pair or more than 128 levels | it is read as no JSON: argus gives no evidence, and the review has no verdict | the same limits; neither is ever a pass |
 | A text of a candidate of argus that is too long can be cut inside a character above U+FFFF, and half of it stays | the character is left out | texts are UTF-8 in Blood and cannot be cut there |
 | A finding of a reviewer may name a line from 2^64 on | the answer is refused | see [Values](#values) |
+| `.agents` is the only folder of its kind that the copy for a reviewer withholds | `.agent`, `_agents` and `_agent` are withheld as well | Antigravity CLI reads each of them like `.agents`, so a change could give its own reviewer hooks and rules |
 
 ## Files
 
@@ -84,6 +85,9 @@ Every deliberate difference between Ariadne and its last version in TypeScript, 
 | `.git/ari/run/notify.json cannot be read (JSON Parse error: <words>)` | the words after `JSON Parse error:` are those of Blood's parser, as in [Files](#files) | see there |
 | A run names the directories that it leaves alone in the order of the file system | in the order of their names | the report is the same on every system |
 | A record or a contract that this version cannot read for certain (see "Values", "Patterns" and "Verify") is read | the task is skipped, or fails its integration with `verify cannot judge the combined tree of <branch>: ..`, and the run goes on with the others | what ari cannot judge is no pass, and it concerns only that task |
+| `ari agents add` and the routing flags of `ari install` offer the presets `claude`, `codex`, `gemini` and `opencode`, and `run.usage` takes five parsers | `antigravity` is a preset as well, and `antigravity-json` and `antigravity-stream-json` are parsers. An ari that does not know these two refuses a configuration that names one | see [Hooks](#hooks) |
+| `ari agents add` takes `--model`, `--name` and `--role` | `--service`, `--auto` and `--archived` change how the preset `opencode` works on tasks. With `--auto` the trust of a person is not carried over | OpenCode starts many workers faster through its background service, and an agent that approves its own actions is for a person to allow |
+| The preset `opencode` offers the task role only, and `--review-agent opencode` is refused | It reviews with rules that let it only read, which the review command passes to it. `ari doctor` looks for the program behind `env` | the rules hold whatever the user configured, and the check for changed files stays behind them |
 
 ## Updates
 
@@ -158,6 +162,8 @@ Every deliberate difference between Ariadne and its last version in TypeScript, 
 | Lists and tables in the `config.toml` of Codex may lie in each other as deep as memory allows | with more than 64 levels ari says that it cannot tell whether Codex trusts the project | the limit of Blood's reader; ari never takes a project as trusted in settings that it cannot read |
 | A time in `~/.ari/seen.json` or `~/.ari/notices.json` may have any form that `Date.parse` takes, and a list counts as an object | only a time as ari writes it counts, and only an object, so ari shows the notice again and writes the file anew, and `ari doctor` says until then that this agent never ran its hook | only a file that somebody edited is concerned |
 | A setting `-0` is not the `0` that a receipt records, so it stays when ari takes its settings out | they are the same number, so it goes | JSON that ari writes has no `-0`; ari records only `false` today, so no file of it is concerned |
+| ari sets up five agents: `claude`, `codex`, `gemini`, `cursor` and `copilot` | `antigravity`, the Antigravity CLI, is the sixth and stands last in every list, and the skill in `~/.agents/skills/` is `for Codex, Gemini CLI, Copilot CLI and Antigravity CLI`. The TypeScript ari, and one in Blood before this agent, take a `~/.ari/user-install.json` that names it for one that they cannot understand | Gemini CLI serves no personal account since 18 June 2026, and Google moves its users to Antigravity CLI |
+| A `hooks.json` holds events, and each event groups or handlers | the one of Antigravity CLI holds named hooks: `ari` in a project, `ari-user` in the home. What stands under other names stays, and a file that this agent could not read is refused, also one with comments | it is the format of that agent, which runs no hook at all of a file with a mistake |
 
 ## Knowledge and context
 
@@ -276,6 +282,7 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | A key or a time in `agent-approvals.json` or `confirm.json` may hold half a surrogate pair | the file is not valid, so nothing confirms until a person repairs it | texts are UTF-8 in Blood, and a damaged file must not permit anything |
 | The dialog could answer with a number in quotes, which counts as that number | it counts as no known answer: `LocalAuthentication failed with code NaN` | the script prints numbers only, and neither answer confirms |
 | A terminal that cannot be read ends with the error of the runtime | `Cannot ask at the terminal: <reason>` | the runtime is another one, and the message says what ari was doing |
+| An agent has started ari when one of nine variables is set | `ANTIGRAVITY_AGENT` is the tenth | Antigravity CLI sets it for the commands that it runs |
 
 ## Verify
 

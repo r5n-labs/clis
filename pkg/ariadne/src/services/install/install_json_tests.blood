@@ -64,10 +64,10 @@ priv fn commands_json(commands: [Vec<str>]) -> std.json.Value {
     js_list(out)
 }
 
-/// `state` as TypeScript holds it.
+/// `state` as TypeScript holds it, which knows no later agent.
 priv fn install_state_json(state: InstallState) -> std.json.Value {
     let agents: Vec<std.json.Value> = []
-    for info in state.agents { agents.push(agent_info_json(info)) }
+    for info in state.agents { if is_recorded_agent(info.agent) { agents.push(agent_info_json(info)) } }
     let configured: Vec<std.json.Value> = []
     for a in state.configured { configured.push(js_object(configured_json(a.name, a.roles, a.model))) }
     let instructions: Vec<std.json.Value> = []
@@ -75,7 +75,7 @@ priv fn install_state_json(state: InstallState) -> std.json.Value {
     let packs: Vec<std.json.Value> = []
     for p in state.packs { packs.push(js_object([("description", clikit.str_json(p.description)), ("name", clikit.str_json(p.name))])) }
     let targets: Vec<std.json.Value> = []
-    for t in state.targets { targets.push(target_state_json(t)) }
+    for t in state.targets { if t.agent is .Some(agent) && !is_recorded_agent(agent) { continue } else { targets.push(target_state_json(t)) } }
     js_object([
         ("agents", js_list(agents)), ("configInvalid", .Bool(state.config_invalid)), ("configured", js_list(configured)), ("gitHooksDirectory", clikit.str_json(state.git_hooks_directory)),
         ("hookManager", hook_manager_json(state.hook_manager)), ("initialised", .Bool(state.initialised)), ("instructions", js_list(instructions)), ("legacy", legacy_state_json(state.legacy)),

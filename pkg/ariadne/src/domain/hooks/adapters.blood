@@ -4,6 +4,8 @@ priv const QUICK_TIMEOUT_SECONDS: u64 = 30
 priv const SLOW_TIMEOUT_SECONDS: u64 = 120
 priv const CODEX_PATCH_TOOL: str = "apply_patch"
 priv const GEMINI_SHELL_TOOL: str = "run_shell_command"
+/// The member of a payload of Antigravity that holds the tool and its arguments.
+priv const ANTIGRAVITY_CALL: str = "toolCall"
 /// The matcher of a session start in Claude Code and in Codex.
 priv const SESSION_SOURCES: str = "startup|resume|clear|compact|fork"
 priv const GIT_AGENT: str = "git"
@@ -67,6 +69,16 @@ priv fn adapter_of(agent: HookAgent) -> HookAdapter {
                 registration(.Stop, "agentStop", ""),
                 registration(.PreCompact, "preCompact", ""),
                 registration(.SessionStart, "sessionStart", ""),
+            ],
+        },
+        .Antigravity => HookAdapter {
+            agent, name: "antigravity", label: "Antigravity CLI", support: .Verified, file: ".agents/hooks.json", layout: .Named,
+            registrations: [
+                registration(.BeforeEdit, "PreToolUse", "write_file|edit_file"),
+                registration(.BeforeShell, "PreToolUse", "run_command"),
+                registration(.AfterTool, "PostToolUse", "write_file|edit_file|run_command"),
+                registration(.Stop, "Stop", ""),
+                registration(.SessionStart, "SessionStart", ""),
             ],
         },
     }
@@ -133,6 +145,7 @@ priv fn hook_handler(agent: HookAgent, command: str, r: HookRegistration) -> std
             for more in [("powershell", run), ("timeoutSec", seconds), kind] { members.push(more.clone()) }
             js_object(members)
         },
+        .Antigravity => js_object([("command", run), ("timeout", seconds), kind]),
     }
 }
 
@@ -156,7 +169,16 @@ priv fn hook_input(agent: HookAgent, event: HookEvent, payload: std.json.Value, 
             HookInput { event, cwd: place, paths: listed(edited), command: string_field(payload, "command") }
         },
         .Copilot => HookInput { event, cwd, command: copilot_command(payload)?, tool: string_field(payload, "toolName") },
+        .Antigravity => antigravity_input(event, payload, fallback),
     }
+}
+
+/// Antigravity leaves the working directory empty in a conversation without a workspace.
+priv fn antigravity_input(event: HookEvent, payload: std.json.Value, fallback: str) -> HookInput {
+    let given = payload_cwd(payload, "")
+    let cwd: str = if given.is_empty() { nested_string(payload, "workspacePaths", "0") ?? fallback.clone() } else { given }
+    let .Some(call) = member_of(payload, ANTIGRAVITY_CALL) else { return HookInput { event, cwd } }
+    HookInput { event, cwd, paths: listed(nested_string(call, "args", "Path")), command: nested_string(call, "args", "CommandLine"), tool: string_field(call, "name") }
 }
 
 priv fn listed(path: Option<str>) -> Vec<str> {
@@ -194,18 +216,20 @@ priv fn render_decision(agent: HookAgent, event: HookEvent, decision: HookDecisi
             .Gemini => compact_json(js_object([("hookSpecificOutput", js_object([("additionalContext", clikit.str_json(text))]))])),
             .Cursor => compact_json(js_object([("additional_context", clikit.str_json(text))])),
             .Copilot => compact_json(js_object([("additionalContext", clikit.str_json(text))])),
+            .Antigravity => injected_message(text, .None),
         },
         .Block { .. } => match agent {
             .Claude | .Codex | .Copilot => decision_json("block", reason),
             .Gemini => decision_json("deny", reason),
             .Cursor => compact_json(js_object([("followup_message", clikit.str_json(reason))])),
+            .Antigravity => decision_json("continue", reason),
         },
         .Deny { .. } => {
             let said = clikit.str_json(reason)
             let deny = clikit.str_json("deny")
             match agent {
                 .Claude | .Codex => compact_json(js_object([("hookSpecificOutput", js_object([("hookEventName", clikit.str_json("PreToolUse")), ("permissionDecision", deny), ("permissionDecisionReason", said)]))])),
-                .Gemini => decision_json("deny", reason),
+                .Gemini | .Antigravity => decision_json("deny", reason),
                 .Cursor => compact_json(js_object([("agent_message", said.clone()), ("permission", deny), ("user_message", said)])),
                 .Copilot => compact_json(js_object([("permissionDecision", deny), ("permissionDecisionReason", said)])),
             }
@@ -217,6 +241,13 @@ priv fn decision_json(decision: str, reason: str) -> str {
     compact_json(js_object([("decision", clikit.str_json(decision)), ("reason", clikit.str_json(reason))]))
 }
 
+/// What puts `text` into a conversation of Antigravity, and `notice` before the eyes of the person alone.
+priv fn injected_message(text: str, notice: Option<str>) -> str {
+    let message: Vec<(str, std.json.Value)> = [("systemMessage", clikit.str_json(text))]
+    if notice is .Some(shown) { message.push(("metadata", js_object([("user_markdown", clikit.str_json(shown))]))) }
+    compact_json(js_object([("injectSteps", js_list([js_object([("systemMessage", js_object(message))])]))]))
+}
+
 /// What an agent wants to read when ari allows `event`; most want nothing.
 priv fn allow_answer(agent: HookAgent, event: HookEvent) -> str {
     match agent {
@@ -224,5 +255,6 @@ priv fn allow_answer(agent: HookAgent, event: HookEvent) -> str {
         .Codex => if event == .Stop { "{}" } else { "" },
         .Cursor => if is_permission_event(event) { "{\"permission\":\"allow\"}" } else { "{}" },
         .Copilot => if is_permission_event(event) { "{\"permissionDecision\":\"allow\"}" } else { "" },
+        .Antigravity => if is_permission_event(event) { "{\"decision\":\"allow\"}" } else { "{}" },
     }
 }

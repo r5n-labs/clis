@@ -17,7 +17,7 @@ priv fn check_agent_binaries(config: AriConfig) -> Vec<DoctorCheck> needs { User
 priv fn check_agent_binary(name: str, agent: AgentConfig, is_routed: bool) -> DoctorCheck needs { UserPlaces } fails { clikit.Fault } {
     let binaries: Vec<str> = []
     for command in [agent.command.clone(), agent.review_command.clone() ?? []] {
-        if !command.is_empty() && !binaries.contains(command[0]) { binaries.push(command[0].clone()) }
+        if started_program(command) is .Some(program) && !binaries.contains(program) { binaries.push(program) }
     }
     let found: Vec<str> = []
     let missing: Vec<str> = []
@@ -29,6 +29,18 @@ priv fn check_agent_binary(name: str, agent: AgentConfig, is_routed: bool) -> Do
     let hint = "Install ${std.text.join(missing, " and ")} and put it on PATH, then run '$INSTALL_COMMAND --dry-run'"
     let detail = "${std.text.join(missing, ", ")} not found on PATH"
     if is_routed { doctor_fail(label, "$detail, and the routing or review gate uses this agent", hint) } else { doctor_warn(label, detail, hint) }
+}
+
+/// The program that `command` is about: the one behind `env` and its variables, when nothing else stands between them.
+priv fn started_program(command: [str]) -> Option<str> {
+    if command.len == 0 { return .None }
+    if command[0] == "env" {
+        for word in command[1..] {
+            if word.starts_with("-") { break }
+            if !word.contains("=") { return .Some(word.clone()) }
+        }
+    }
+    .Some(command[0].clone())
 }
 
 /// The agents that ari starts by itself.

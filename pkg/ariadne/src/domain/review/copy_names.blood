@@ -3,7 +3,8 @@ namespace ariadne
 /// What the name of a file gets in the review copy when it could configure the reviewer.
 priv const WITHHELD_SUFFIX: str = ".ari-withheld"
 priv const CLAUDE_DIRECTORY: str = ".claude"
-priv const AGENT_CONFIG_NAMES: [str; 8] = [".agents", CLAUDE_DIRECTORY, ".codex", ".gemini", ".mcp.json", ".opencode", "opencode.json", "opencode.jsonc"]
+/// The Antigravity CLI reads each of the first four as the same folder.
+priv const AGENT_CONFIG_NAMES: [str; 11] = [".agents", ".agent", "_agents", "_agent", CLAUDE_DIRECTORY, ".codex", ".gemini", ".mcp.json", ".opencode", "opencode.json", "opencode.jsonc"]
 priv const ENVIRONMENT_NAME: str = ".env"
 priv const INSTRUCTION_NAMES: [str; 5] = ["agents.md", "agents.override.md", "claude.local.md", "claude.md", "gemini.md"]
 priv const CLAUDE_DIRECTORY_INSTRUCTIONS: [str; 2] = ["agents.md", "claude.md"]

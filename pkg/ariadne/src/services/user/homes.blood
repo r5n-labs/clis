@@ -55,6 +55,11 @@ priv fn gemini_home() -> str needs { UserPlaces } fails { clikit.Fault } {
     join_path(base, ".gemini")
 }
 
+/// The settings that the Antigravity CLI shares with the app. No variable moves them.
+priv fn antigravity_home() -> str needs { UserPlaces } fails { clikit.Fault } {
+    join_path(user_home()?, ".gemini/config")
+}
+
 /// Where ari keeps what belongs to the user.
 priv fn user_state() -> str needs { UserPlaces } fails { clikit.Fault } {
     join_path(user_home()?, USER_STATE)

@@ -59,6 +59,48 @@ told order cat "$HOME/order"
     }
 }
 
+/// What `story` of the shared files leaves: who began and ended in which order, and what the shared file holds.
+priv fn shared_file_lines(dir: str, name: str, story: str) -> Vec<str> needs { UserPlaces, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let told = own_story(dir, name, story)?
+    let from = told.find("-- order\n") ?? told.len()
+    told[from..].clone().lines()
+}
+
+test "worker: tasks that change one file work on it one after another, and those that only keep it still do not wait" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-shared")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let changed = shared_file_lines(dir, "scope", r#"
+project
+echo start >shared.txt
+agent 'say start; case "$id" in a) heard c start ;; c) heard a start ;; esac; [ "$id" = c ] || { cp shared.txt "$HOME/seen.$id"; sleep 1; echo "$id" >>shared.txt; }; '"$WORK"'; say end'
+ready a 'scope: ["a/**", "shared.txt"]'
+ready b 'scope: ["b/**", "shared.txt"]'
+ready c
+commit tasks
+ari run --all --workers 3 --json
+told order grep '^[ab] ' "$HOME/order"
+told seen cat "$HOME/seen.b"
+told file git show ari/integration:shared.txt
+"#)?
+        assert changed == ["-- order", "a start", "a end", "b start", "b end", "-- seen", "start", "a", "-- file", "start", "a", "b", "exit 0"]
+        let kept = shared_file_lines(dir, "lock", r#"
+project
+echo start >shared.txt
+agent 'say start; case "$id" in a) heard b start ;; b) heard a start ;; c) echo c >>shared.txt ;; esac; '"$WORK"'; say end'
+ready a 'lock: ["shared.txt"]'
+ready b 'lock: ["shared.txt"]'
+ready c 'scope: ["c/**", "shared.txt"]'
+commit tasks
+ari run --all --workers 3 --json
+told order sh -c 'head -2 "$HOME/order" | sort; tail -2 "$HOME/order"'
+told file git show ari/integration:shared.txt
+"#)?
+        assert kept == ["-- order", "a start", "b start", "c start", "c end", "-- file", "start", "c", "exit 0"]
+    }
+}
+
 test "worker: a task that waits or has no agent gives its place back, as in TypeScript" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } {
         compare_queues("workers-waiting", [
