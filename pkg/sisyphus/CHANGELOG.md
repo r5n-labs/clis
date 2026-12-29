@@ -1,5 +1,11 @@
 # @r5n/sisyphus
 
+## 🐛 0.19.2 (2026-12-28)
+
+### 🪨 Refactoring
+
+- [`9848968`](https://github.com/r5n-labs/clis/commit/9848968) refactor: move the packages to pkg and what they share beside it (#284)
+
 ## 🐛 0.19.1 (2026-12-28)
 
 ### 🪨 Chores
