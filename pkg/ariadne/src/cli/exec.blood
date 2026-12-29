@@ -111,7 +111,9 @@ priv fn refuse_removed(words: [str]) fails { clikit.Fault } {
 priv fn command_named(commands: [clikit.CommandDoc], name: str) -> clikit.CommandDoc fails { clikit.Fault } {
     for command in commands_below(commands, "") { if command.name == name { return command.clone() } }
     if EVERY_COMMAND.any({ known => known == name }) { fail unported(name) }
-    fail unknown_command(name, EVERY_COMMAND, PROGRAM)
+    let known = EVERY_COMMAND.to_vec()
+    for command in commands_below(commands, "") { if !known.contains(command.name) { known.push(command.name.clone()) } }
+    fail unknown_command(name, known, PROGRAM)
 }
 
 /// `word` is none of `known`, which stand behind `above`.

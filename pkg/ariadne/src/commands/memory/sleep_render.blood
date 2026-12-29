@@ -35,8 +35,10 @@ priv fn sleep_lines(report: SleepReport) -> Vec<str> {
         let names: Vec<str> = []
         for difference in cluster.differences { names.push(name_of(ENTRY_DIFFERENCES, difference)) }
         let differed = if names.is_empty() { "" } else { "; differs in ${std.text.join(names, ", ")}" }
-        lines.push("  merge? ${std.text.join(cluster.ids, ", ")} (similarity ${js_number(cluster.similarity)}$differed)")
+        let opening = if cluster.by_opening { ", with the same first words" } else { "" }
+        lines.push("  merge? ${std.text.join(cluster.ids, ", ")} (similarity ${js_number(cluster.similarity)}$opening$differed)")
     }
+    for one in found.gone { lines.push("  gone? ${one.id} names ${std.text.join(one.paths, ", ")}, which the repository no longer has") }
     for note in found.notes { lines.push("  promote? ${note.task} note ${note.note}: ${first_line_of(note.text)}") }
     for (left, right) in found.decisions { lines.push("  reconcile? $left and $right") }
     lines

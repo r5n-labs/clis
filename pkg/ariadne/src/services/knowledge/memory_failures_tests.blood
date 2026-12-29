@@ -133,7 +133,7 @@ test "memory: a new entry never takes the file of another spelling of its name" 
             assert parse_entry("old", entry_text(f, "old")?)?.superseded_by == .Some(made.entry.id.clone())
             let next = "${f.knowledge}/Same-Words.md"
             put(next, NO_ENTRY)?
-            let noted = try add_global_note(f.root, EntryDraft { kind: .Fact, text: "Same words" })
+            let noted = try add_global_note(f.root, EntryDraft { kind: .Fact, text: "Same words" }, true)
             assert if same_file { refused(noted).message.contains("already exists") } else { noted?.id == "same-words" }
             assert read_file(next)? == NO_ENTRY
         }
@@ -150,7 +150,7 @@ test "memory: a change that stops half way says how to take it back, and a write
             let old = entry_text(f, "old")?
             close_place(f.knowledge, "555")?
             let stopped = refused(try supersede_entry(f.root, "old", SupersedeInput { text: NEW_TEXT }, false))
-            assert refused(try add_global_note(f.root, EntryDraft { kind: .Fact, text: "x" })).message.starts_with("EACCES: permission denied, ")
+            assert refused(try add_global_note(f.root, EntryDraft { kind: .Fact, text: "x" }, true)).message.starts_with("EACCES: permission denied, ")
             assert refused(try archive_knowledge(f.root, f.local, "old", ArchiveOptions {})).message.starts_with("EACCES: permission denied, ")
             close_place(f.knowledge, "755")?
             let ledgers = names_in(f.ledger)?

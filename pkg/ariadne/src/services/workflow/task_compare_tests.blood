@@ -64,7 +64,7 @@ priv fn assert_same_tasks(mut r: Recording, title: str, dir: str, steps: [std.js
 priv fn step_commands(log: str) -> Vec<str> needs { std.sys.Fs } {
     let out: Vec<str> = []
     for command in (std.sys.Fs.read_text(log) ?? "").split("\n") {
-        if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) { out.push("git${halves.after}") }
+        if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) && !"git${halves.after}".starts_with(LATER_QUESTION) { out.push("git${halves.after}") }
     }
     std.sys.Fs.remove(log) ?? ()
     out.sort_by({ a, b => utf16_cmp(a, b) })

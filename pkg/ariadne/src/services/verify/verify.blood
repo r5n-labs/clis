@@ -50,7 +50,8 @@ priv fn verify(root: str, mode: VerifyMode) -> VerifyReport needs { Judging } fa
     for id in ids { if readable.get_view_str(id) is .Some(task) { histories.insert(id.clone(), task_history(root, window, task.record)?) } }
 
     let plans = task_plans(mut context, listing, ids, histories)?
-    for (id, problems) in lost_done_tasks(context, ids, histories)? {
+    let lost = lost_done_tasks(context, ids, histories)?
+    for (id, problems) in lost.problems {
         if plans.find_index({ plan => plan.task == id }) is .Some(at) {
             plans[at].gates = plans[at].gates.clone().filter({ gate => runs_no_command(gate) })
             plans[at].problems.append_move(problems.clone())
@@ -65,7 +66,7 @@ priv fn verify(root: str, mode: VerifyMode) -> VerifyReport needs { Judging } fa
     let tasks = settle_in_order(mut context, plans)?
     let failed: Vec<str> = []
     for task in tasks { if !task.ok { failed.push(task.task.clone()) } }
-    VerifyReport { mode: kind, reference: empty.reference.clone(), tasks, failed, config_changes: changes, uncovered: covered.uncovered.clone() }
+    VerifyReport { mode: kind, reference: empty.reference.clone(), tasks, failed, config_changes: changes, uncovered: covered.uncovered.clone(), pruned: lost.pruned.clone() }
 }
 
 priv fn mode_parts(mode: VerifyMode) -> (VerifyModeKind, Option<str>) {

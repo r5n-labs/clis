@@ -12,6 +12,8 @@ priv struct NoteInput {
     scope: Option<Vec<str>> = .None
     supersedes: Option<str> = .None
     force: bool = false
+    /// Writes an entry also beside one that says nearly the same.
+    keep_both: bool = false
 }
 
 /// A note as it got into the record of the task.
@@ -47,7 +49,7 @@ priv fn note_document<E>(root: str, input: NoteInput, read_text: () -> str fails
     if input.supersedes is .Some(old) { return .Superseded(supersede_entry(root, old, SupersedeInput { kind, scope: input.scope.clone(), text }, input.force)?) }
     if input.global || input.local {
         let draft = EntryDraft { kind: kind ?? .Fact, scope: input.scope.clone() ?? [], text }
-        return if input.local { .Local(add_local_note(root, draft)?) } else { .Knowledge(add_global_note(root, draft)?) }
+        return if input.local { .Local(add_local_note(root, draft)?) } else { .Knowledge(add_global_note(root, draft, input.keep_both)?) }
     }
     let _ = read_ari_config(root)?
     require_committable(root, [Committable { text: text.clone(), place: "The note" }], .None)?
@@ -69,6 +71,9 @@ priv fn require_note_usage(input: NoteInput) fails { clikit.Fault } {
     }
     if input.force && input.supersedes.is_none() {
         fail clikit.usage_error("--force applies only with --supersedes", "Add --supersedes <id> to replace a constraint or decision on purpose, or drop --force")
+    }
+    if input.keep_both && (!input.global || input.supersedes.is_some()) {
+        fail clikit.usage_error("--keep-both applies only to a new entry with --global", "Run 'ari note --global --keep-both <text>', or drop --keep-both")
     }
     let .Some(old) = input.supersedes else { return }
     if is_local_id(old) {

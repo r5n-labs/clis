@@ -1,0 +1,71 @@
+namespace ariadne
+
+/// What separates the words of a text that may name a file.
+priv const WORD_BREAKS: str = "`\"'()<>,;|=*{}[]"
+/// What ends a sentence, and so no name of a file.
+priv const SENTENCE_ENDS: str = ".:!?"
+/// What a glob holds from its first wildcard on.
+priv const GLOB_MARKS: str = "*?[{!"
+
+/// An entry that names files which the repository had and no longer has.
+@derive(std.Eq, std.Show)
+priv struct GoneFiles {
+    id: str
+    paths: Vec<str>
+}
+
+/// The words of `entry` that may name a file or a directory of the repository, and the directories of its
+/// scope, each once.
+priv fn named_files(entry: KnowledgeEntry) -> Vec<str> {
+    let out: Vec<str> = []
+    let word = ""
+    let text = entry.text.clone()
+    text.push(" ")
+    for c in text.chars() {
+        if !is_js_space(c) && !holds_scalar(WORD_BREAKS, c) {
+            word.push_scalar(c)
+            continue
+        }
+        if file_word(std.mem.take(mut word)) is .Some(path) && !out.contains(path) { out.push(path) }
+    }
+    for glob in entry.scope { if file_word(literal_start(glob)) is .Some(path) && !out.contains(path) { out.push(path) } }
+    out
+}
+
+/// `word` as a path in the repository, none when it cannot be one.
+priv fn file_word(word: str) -> Option<str> {
+    let end = word.len()
+    while end > 0 && std.bytes.of_str(SENTENCE_ENDS).contains(word.byte(end - 1)) { end -= 1 }
+    let start: u64 = if word.starts_with("./") { 2 } else { 0 }
+    if start >= end { return .None }
+    let path = word[start..end].clone()
+    while path.ends_with("/") { path = path[..path.len() - 1].clone() }
+    if !(path.contains("/") || path.contains(".")) || path.contains("//") || path.contains("..") { return .None }
+    if ["/", "-", "@", "~"].any({ mark => path.starts_with(mark) }) || is_ari_path(path) { return .None }
+    let letters = false
+    for byte in std.bytes.of_str(path) {
+        if is_letter(byte) { letters = true } else if !is_digit(byte) && !std.bytes.of_str("._/-+@").contains(byte) { return .None }
+    }
+    if letters { .Some(path) } else { .None }
+}
+
+/// The directories of `glob` before its first wildcard, with a slash at the end so that one alone counts as a
+/// path too.
+priv fn literal_start(glob: str) -> str {
+    let out: Vec<str> = []
+    for part in glob.split("/") {
+        if has_glob_mark(part) { return if out.is_empty() { "" } else { "${std.text.join(out, "/")}/" } }
+        out.push(part.clone())
+    }
+    glob.clone()
+}
+
+priv fn has_glob_mark(part: str) -> bool {
+    for c in part.chars() { if holds_scalar(GLOB_MARKS, c) { return true } }
+    false
+}
+
+/// Whether `file` is `path`, or lies in the directory `path`, wherever that stands in the repository.
+priv fn is_named_by(file: str, path: str) -> bool {
+    file == path || file.starts_with("$path/") || file.ends_with("/$path") || file.contains("/$path/")
+}

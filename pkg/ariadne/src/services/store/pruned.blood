@@ -1,0 +1,27 @@
+namespace ariadne
+
+priv const PRUNED_HINT: str = "Restore $PRUNED_PATH from git; only 'ari compact' writes it"
+
+/// The done tasks that `ari compact` removed from `.ari/tasks`, none without the file.
+priv fn read_pruned_tasks(root: str) -> Vec<PrunedTask> needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = join_path(root, PRUNED_PATH)
+    if !exists_at(path) { return [] }
+    parse_pruned(read_json(path, PRUNED_PATH, PRUNED_HINT)?)?
+}
+
+priv fn parse_pruned(v: std.json.Value) -> Vec<PrunedTask> fails { clikit.Fault } {
+    with_validation(PRUNED_PATH, PRUNED_HINT, try read_pruned_value(v))?
+}
+
+/// Adds `tasks` to the file, in the place of any with the same ids.
+priv fn add_pruned(root: str, tasks: [PrunedTask]) needs { Store } fails { clikit.Fault } {
+    let all = read_pruned_tasks(root)?
+    all.retain { old => !tasks.any({ task => task.finished.id == old.finished.id }) }
+    all.append_move(tasks.to_vec())
+    write_atomically(join_path(root, PRUNED_PATH), std.bytes.of_str(stable_stringify(pruned_tasks_json(all))))?
+}
+
+/// What the tasks that are gone say about the entries that they used.
+priv fn pruned_uses(root: str) -> Vec<FinishedTask> needs { std.sys.Fs } fails { clikit.Fault } {
+    read_pruned_tasks(root)?.map({ task => task.finished.clone() })
+}

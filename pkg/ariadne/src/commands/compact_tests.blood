@@ -1,0 +1,74 @@
+namespace ariadne
+
+priv const COMPACT_LINES: [str; 4] = ["compact --tasks --dry-run", "compact --tasks --dry-run --json", "compact", "compact --tasks --older-than 36000d"]
+
+test "command: ari compact shows what goes, removes it and says how to take it back" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-compact")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let programs: Vec<str> = []
+        for line in COMPACT_LINES { programs.push(released_program(line.split(" "))?) }
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_UPDATE_CHECK", "0")])?) } {
+            let root = finished_world(dir, "project")?.root
+            let listed = "Removed done tasks: 1, 3 KiB; .ari/pruned.json keeps a line about each\n  one: Finish the source (done 2026-01-05)\n"
+            let shown = program_transcript(programs[0], root, ProgramCall { line: COMPACT_LINES[0].clone() })?
+            assert shown == "exit 0\n$DRY_RUN_NOTICE\n$listed--- stderr\n"
+            let document = program_transcript(programs[1], root, ProgramCall { line: COMPACT_LINES[1].clone() })?
+            for part in ["\"dryRun\": true", "\"id\": \"one\"", "\"kept\": []"] { assert document.contains(part) }
+            assert !document.contains("\"sleep\"") && !document.contains("\"purged\"")
+            let done = program_transcript(programs[2], root, ProgramCall { line: COMPACT_LINES[2].clone() })?
+            assert done.starts_with("exit 0\n$listed") && done.contains("Ledger entry: none, nothing changed") && done.contains("'git restore .ari' brings them back until you commit")
+            build_fixture(root, "git restore .ari; test -f .ari/tasks/one.json")?
+            assert program_transcript(programs[3], root, ProgramCall { line: COMPACT_LINES[3].clone() })?.contains("Kept done tasks, finished within --older-than: one")
+        }
+    }
+}
+
+test "command: ari compact refuses what excludes itself and never runs inside ari run" {
+    provide { std.sys.Host } {
+        for (flags, words) in [
+            (CompactFlags { tasks: true, purge_archived: true }, "--purge-archived removes knowledge entries, which --tasks leaves alone"),
+            (CompactFlags { knowledge: true, older_than: .Some("14d") }, "--older-than applies to done tasks, which --knowledge leaves alone"),
+            (CompactFlags { older_than: .Some("two weeks") }, "--older-than takes a number of days from 1 to 36500, not \"two weeks\""),
+            (CompactFlags { older_than: .Some("0") }, "--older-than takes a number of days from 1 to 36500, not \"0\""),
+            (CompactFlags { older_than: .Some("d") }, "--older-than takes a number of days from 1 to 36500, not \"d\""),
+        ] { assert refused(try compact_request(flags)).message == words }
+        assert compact_request(CompactFlags { older_than: .Some("14") })? == CompactRequest { days: .Some(14) }
+        assert compact_request(CompactFlags { tasks: true, older_than: .Some("14d") })? == CompactRequest { knowledge: false, days: .Some(14) }
+        assert compact_request(CompactFlags { knowledge: true, purge_archived: true })? == CompactRequest { tasks: false, purge: true }
+        let t = std.r#test.TempDir.with_prefix("ariadne-compact")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live, std.sys.Env.Fixed(fixture_env(t.path(), [(RUN_VARIABLE, "1")])?) } {
+            assert refused(try run_compact(CompactFlags {})).message.contains("ari compact")
+        }
+    }
+}
+
+test "cli: a mistyped compact is told what it was meant to be, though the TypeScript program had no such command" {
+    let f = refused(try read_request(["compct"], ari_commands()))
+    assert f.message == "Unknown command: compct" && f.hint.contains("compact")
+}
+
+test "hook: with compactOnStop a turn that ends between two tasks compacts, and says what to commit" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-compact")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let program = released_program(["hook", "claude", "stop"])?
+        for (config, goes) in [("{}\n", false), ("{\"knowledge\":{\"compactOnStop\":true}}\n", true)] {
+            provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_UPDATE_CHECK", "0")])?) } {
+                let w = new_world(std.path.join(dir, "goes-$goes"))?
+                write_in(mut w, CONFIG_PATH, config)
+                let _finish = finished_one(mut w, WorldContract {})?
+                push_world(w, "main")?
+                check_out_world(w)?
+                put("$dir/stop.json", "{\"cwd\":\"${w.root}\",\"hook_event_name\":\"Stop\"}")?
+                let told = program_transcript(program, w.root, ProgramCall { line: "hook claude stop", input: "$dir/stop.json" })?
+                assert told.starts_with("exit 0\n")
+                assert told.contains("removed the files of 1 done task from .ari/tasks (knowledge.compactOnStop)") == goes
+                assert exists_at("${w.root}/.ari/tasks/one.json") == !goes && exists_at("${w.root}/$PRUNED_PATH") == goes
+            }
+        }
+    }
+}

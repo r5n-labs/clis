@@ -37,7 +37,7 @@ priv fn compare_pages(mut r: Recording, title: str, dir: str, names: [str], line
     for one in page_suggestions() { suggested.push(texts_object([("command", one.command.clone()), ("reason", one.reason.clone())])) }
     let asked: Vec<std.json.Value> = []
     let own: Vec<str> = []
-    let commands = ari_commands()
+    let commands = recorded_commands()
     for words in lines {
         asked.push(texts_json(words))
         own.push(told_answer(words, commands))
@@ -56,9 +56,9 @@ test "cli: every page of the help has the sections, the columns and the colours 
         let t = std.r#test.TempDir.with_prefix("ariadne-pages")?
         defer std.r#test.TempDir.close_quiet(move t)
         let r = recording("cli-pages")?
-        let names = commands_below(ari_commands(), "").map({ command => command.name.clone() })
+        let names = commands_below(recorded_commands(), "").map({ command => command.name.clone() })
         compare_pages(mut r, "the program", t.path(), names, ROOT_PAGES.to_vec().map({ line => line_words(line) }))?
-        for command in ari_commands() {
+        for command in recorded_commands() {
             let path = command.name.split(" ")
             let lines: Vec<Vec<str>> = [["help"], ["help", "--all"], ["--help"]]
             let whole: Vec<Vec<str>> = []

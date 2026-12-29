@@ -42,7 +42,7 @@ priv fn keep_answer(root: str, state: str, record: TaskRecord, answer: str, scop
     let guard = checked.clone()
     if asked is .Some(question) { guard.texts.push(Committable { text: question.clone(), place: "The question" }) }
     let text = if asked is .Some(question) { text_of_decision(question, answer) } else { answer.clone() }
-    let entry = create_entry(root, state, EntryDraft { kind: .Decision, scope: scope.to_vec(), text }, EntryOrigin { created: date_of(at), sources: [record.id.clone()] }, guard, .None)?
+    let entry = create_entry(root, state, EntryDraft { kind: .Decision, scope: scope.to_vec(), text }, EntryOrigin { created: date_of(at), sources: [record.id.clone()] }, guard, .None, .None)?
     .New { id: entry.id.clone() }
 }
 

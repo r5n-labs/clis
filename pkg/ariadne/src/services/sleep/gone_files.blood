@@ -1,0 +1,34 @@
+namespace ariadne
+
+/// Those of `active` that name a file or a directory which git had once and none of `files` is now, or whose scope
+/// begins in one, so that a refactoring does not leave its old knowledge behind unseen. Only what git knows as
+/// deleted counts: a word that was never a file is no news.
+priv fn entries_with_gone_files(root: str, active: [KnowledgeEntry], files: [str]) -> Vec<GoneFiles> needs { Programs } fails { clikit.Fault } {
+    let named: Vec<GoneFiles> = []
+    let missing: Vec<str> = []
+    for entry in active {
+        let paths = named_files(entry).filter({ path => !files.any({ file => is_named_by(file, path) }) })
+        for path in paths { if !missing.contains(path) { missing.push(path.clone()) } }
+        if !paths.is_empty() { named.push(GoneFiles { id: entry.id.clone(), paths }) }
+    }
+    let deleted = deleted_files(root, missing)?
+    let gone = missing.filter({ path => deleted.any({ file => is_named_by(file, path) }) })
+    let out: Vec<GoneFiles> = []
+    for one in named {
+        let paths = one.paths.clone().filter({ path => gone.contains(path) })
+        if !paths.is_empty() { out.push(GoneFiles { id: one.id.clone(), paths }) }
+    }
+    out
+}
+
+/// The files below or at one of `paths`, anywhere in the repository, that a commit of `HEAD` deleted.
+priv fn deleted_files(root: str, paths: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    if paths.len == 0 { return [] }
+    let args: Vec<str> = ["log", "--diff-filter=D", "--no-renames", "--format=", "--name-only", "-z", "HEAD", "--"]
+    for path in paths { for start in ["", "**/"] { args.append_move([":(top,glob)$start$path", ":(top,glob)$start$path/**"]) } }
+    let ran = run_git(root, args, GitOptions { allowed: [SUCCESS, FATAL] })?
+    if ran.exit_code == SUCCESS { return unique_texts(split_nul(ran.stdout)) }
+    // Without a commit there is no history to ask, and git says so with the code of a real failure.
+    if has_commit(root, "HEAD")? { fail plain_fault("git could not list the deleted files: ${js_trimmed(ran.stderr)}") }
+    []
+}

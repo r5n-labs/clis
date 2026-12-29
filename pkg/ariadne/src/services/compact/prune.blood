@@ -1,0 +1,121 @@
+namespace ariadne
+
+/// Why a done task keeps its files.
+@derive(Copy, std.Eq, std.Show)
+priv enum KeptReason {
+    /// An unfinished task depends on it.
+    Needed,
+    /// It finished within the time that `--older-than` leaves alone.
+    Recent,
+    /// Its files are not in the last commit as they are now, so git could not give them back.
+    Uncommitted,
+    /// No commit that others judge a branch by holds it as done yet.
+    Unmerged,
+}
+
+priv const KEPT_REASONS: [(str, KeptReason); 4] = [("needed", .Needed), ("recent", .Recent), ("uncommitted", .Uncommitted), ("unmerged", .Unmerged)]
+priv const NS_PER_DAY: i64 = 86_400_000_000_000
+/// Where a clone notes the default branch of the repository that it came from.
+priv const DEFAULT_BRANCH_REF: str = "refs/remotes/origin/HEAD"
+priv const MOVED_MEANWHILE_HINT: str = "Run 'ari compact' again; it goes on with the tasks that are left"
+
+@derive(std.Eq, std.Show)
+priv struct KeptTask {
+    id: str
+    reason: KeptReason
+}
+
+/// A done task that `ari compact` removes.
+@derive(std.Eq, std.Show)
+priv struct TaskPrune {
+    task: PrunedTask
+    /// Its files, relative to the project.
+    files: Vec<str>
+    bytes: u64
+    /// How many of its notes never became knowledge.
+    notes: u64
+    /// Its record as it was when this was planned.
+    record: TaskRecord
+}
+
+@derive(std.Eq, std.Show)
+priv struct PrunePlan {
+    tasks: Vec<TaskPrune> = []
+    kept: Vec<KeptTask> = []
+}
+
+/// Which done tasks can go: those that git can give back and that `ari verify` has judged. `days` leaves alone
+/// what finished within so many of them.
+priv fn plan_prune(root: str, state: str, days: Option<u64>) -> PrunePlan needs { Programs, std.sys.Random } fails { clikit.Fault } {
+    let out = PrunePlan {}
+    let listed = list_tasks(root, read_ari_config(root)?)?.tasks
+    let needed: Vec<str> = []
+    for task in listed { if !(task.record.status is .Done) { needed.append_move(task.contract.depends.clone()) } }
+    let done = listed.filter({ task => task.record.status is .Done })
+    if done.is_empty() { return out }
+    let head = commit_of(root, "HEAD")?
+    let changed = if head is .Some(commit) { changed_files_within(root, commit, [ARI_DIRECTORY])? } else { [] }
+    let judged = if head is .Some(commit) { judged_records(root, commit)? } else { Map.new() }
+    for task in done {
+        let id = task.contract.id.clone()
+        let finished = finished_task(fold_journal(task.record, state, id)?.0)
+        let files: Vec<str> = [record_file(id)?, contract_file(id)?]
+        let design = "$DESIGNS_PREFIX$id$CONTRACT_EXTENSION"
+        if exists_at(join_path(root, design)) { files.push(design) }
+        let reason: Option<KeptReason> = if needed.contains(id) {
+            .Some(.Needed)
+        } else if days is .Some(count) && is_recent(finished.finished, count) {
+            .Some(.Recent)
+        } else if head.is_none() || files.any({ file => changed.contains(file) }) {
+            .Some(.Uncommitted)
+        } else if judged.get_view(id) is .Some(before) && before.status is .Done && same_incarnation(before, task.record) { .None } else { .Some(.Unmerged) }
+        if reason is .Some(why) {
+            out.kept.push(KeptTask { id, reason: why })
+            continue
+        }
+        let bytes: u64 = 0
+        for file in files { bytes += read_bytes(join_path(root, file))?.len() }
+        let notes: u64 = 0
+        for note in task.record.notes { if !note.promoted { notes += 1 } }
+        out.tasks.push(TaskPrune { task: PrunedTask { title: task.contract.title.clone(), finished }, files, bytes, notes, record: task.record.clone() })
+    }
+    out
+}
+
+/// Whether the time `at` is less than `days` days ago. One that nobody can read counts as recent.
+priv fn is_recent(at: str, days: u64) -> bool needs { std.sys.Clock } {
+    let read: Option<std.time.Timestamp> = try std.time.parse_rfc3339(at)
+    let .Some(time) = read else { return true }
+    (std.sys.Clock.wall().ns - time.ns) / NS_PER_DAY < days.to_i64()
+}
+
+/// The records of the commit from which `ari verify` judges the commits of `head`, by task: that is where
+/// `head` left the default branch, or without one what the remotes hold, or `head` itself without a remote.
+priv fn judged_records(root: str, head: str) -> Map<str, TaskRecord> needs { Programs } fails { clikit.Fault } {
+    let out: Map<str, TaskRecord> = Map.new()
+    let default = commit_of(root, DEFAULT_BRANCH_REF)?
+    let fork = if default is .Some(branch) { common_ancestor(root, branch, head)? } else { local_window(root, head)?.fork }
+    let .Some(commit) = fork else { return out }
+    let blobs = tree_blobs(root, commit, [RECORD_GLOB])?
+    let texts = read_blobs(root, blobs.values_view())?
+    for i in 0..texts.len() {
+        let id = base_name(blobs.keys_view()[i], RECORD_EXTENSION)
+        if record_in(.Some(texts[i].clone()), commit, id)? is .Some(record) { out.insert(id, record.clone()) }
+    }
+    out
+}
+
+/// Removes the files of `plan`, after their tasks stand in `.ari/pruned.json`. When ari is stopped in between, a
+/// task stands in both places, and the next run removes it.
+priv fn carry_out_prune(root: str, state: str, plan: PrunePlan) needs { Store } fails { clikit.Fault } {
+    if plan.tasks.is_empty() { return }
+    add_pruned(root, plan.tasks.map({ one => one.task.clone() }))?
+    for one in plan.tasks {
+        let id = one.record.id
+        with_record_lock(record_lock_path(state, id)?, id) { =>
+            if read_task_record(root, id)? != one.record { fail exit_fault("Task \"$id\" changed while ari removed done tasks, so it keeps its files", MOVED_MEANWHILE_HINT) }
+            for file in one.files { remove_file(join_path(root, file))? }
+            remove_journal(state, id)?
+        }?
+    }
+}

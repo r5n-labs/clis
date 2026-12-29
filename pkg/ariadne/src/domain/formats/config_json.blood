@@ -87,7 +87,7 @@ priv fn context_settings_json(context: ContextSettings) -> std.json.Value {
 }
 
 priv fn knowledge_settings_json(knowledge: KnowledgeSettings) -> std.json.Value {
-    js_object([
+    let out: Vec<(str, std.json.Value)> = [
         ("decayAfterTasks", count_json(knowledge.decay_after_tasks)),
         ("duplicateSimilarity", number_json(knowledge.duplicate_similarity)),
         ("maxBytes", count_json(knowledge.max_bytes)),
@@ -95,7 +95,9 @@ priv fn knowledge_settings_json(knowledge: KnowledgeSettings) -> std.json.Value 
         ("mergeSimilarity", number_json(knowledge.merge_similarity)),
         ("rehearsalTasks", count_json(knowledge.rehearsal_tasks)),
         ("sleepOnStop", std.json.Value.Bool(knowledge.sleep_on_stop)),
-    ])
+    ]
+    if knowledge.compact_on_stop { out.push(("compactOnStop", std.json.Value.Bool(true))) }
+    js_object(move out)
 }
 
 priv fn agents_json(agents: Map<str, AgentConfig>) -> std.json.Value {

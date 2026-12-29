@@ -1,0 +1,109 @@
+namespace ariadne
+
+/// How long a done task keeps its files when nobody asked for the compaction.
+priv const COMPACT_ON_STOP_DAYS: u64 = 14
+priv const KNOWLEDGE_GLOB: str = ".ari/knowledge/*.md"
+
+/// What a person asks of `ari compact`.
+@derive(Copy, std.Eq, std.Show)
+priv struct CompactRequest {
+    tasks: bool = true
+    knowledge: bool = true
+    /// Also removes the files of archived entries.
+    purge: bool = false
+    /// Leaves alone the tasks that finished within so many days.
+    days: Option<u64> = .None
+    dry_run: bool = false
+}
+
+/// What `ari compact` did, or would do. A part that nobody asked for is none.
+@derive(std.Eq, std.Show)
+priv struct CompactReport {
+    dry_run: bool
+    tasks: Option<PrunePlan> = .None
+    sleep: Option<SleepReport> = .None
+    purged: Option<PurgePlan> = .None
+}
+
+/// The archived entries whose files go, and those that stay because git does not have their text yet.
+@derive(std.Eq, std.Show)
+priv struct PurgePlan {
+    ids: Vec<str> = []
+    uncommitted: Vec<str> = []
+}
+
+/// Removes the files of done tasks, consolidates the knowledge as `ari memory --sleep` does, and removes the
+/// files of archived entries, each when `request` asks for it. What goes is in git, so nothing gets lost.
+priv fn run_compaction(root: str, request: CompactRequest) -> CompactReport needs { Store } fails { clikit.Fault } {
+    let state = state_directory(root)?
+    let out = CompactReport { dry_run: request.dry_run }
+    if request.tasks {
+        out.tasks = .Some(with_sleep_lock(state) { =>
+            let plan = plan_prune(root, state, request.days)?
+            if !request.dry_run { carry_out_prune(root, state, plan)? }
+            plan
+        }?)
+    }
+    if request.knowledge { out.sleep = .Some(if request.dry_run { preview_sleep_pass(root)?.report } else { run_sleep_pass(root)? }) }
+    if request.purge {
+        let retired: Vec<Retirement> = if out.sleep is .Some(report) { report.archived.clone() } else { [] }
+        out.purged = .Some(with_sleep_lock(state) { =>
+            let plan = plan_purge(root, retired)?
+            if !request.dry_run { for id in plan.ids { remove_file(knowledge_path(root, id))? } }
+            plan
+        }?)
+    }
+    out
+}
+
+/// The archived entries of the repository, together with those of `retired`, which a dry run did not write.
+priv fn plan_purge(root: str, retired: [Retirement]) -> PurgePlan needs { Programs } fails { clikit.Fault } {
+    let entries = list_knowledge(root)?.filter({ entry => is_changeable(entry.id) && (entry.status is .Archived || retired.any({ one => one.after.id == entry.id })) })
+    let out = PurgePlan {}
+    if entries.is_empty() { return out }
+    let committed = committed_entry_texts(root)?
+    for entry in entries { if committed.lookup(entry.id) == .Some(entry.text.clone()) { out.ids.push(entry.id.clone()) } else { out.uncommitted.push(entry.id.clone()) } }
+    out
+}
+
+/// The texts of the entries that the last commit holds, by entry.
+priv fn committed_entry_texts(root: str) -> Map<str, str> needs { Programs } fails { clikit.Fault } {
+    let out: Map<str, str> = Map.new()
+    let .Some(head) = commit_of(root, "HEAD")? else { return out }
+    let blobs = tree_blobs(root, head, [KNOWLEDGE_GLOB])?
+    let texts = read_blobs(root, blobs.values_view())?
+    for i in 0..texts.len() {
+        let id = base_name(blobs.keys_view()[i], KNOWLEDGE_EXTENSION)
+        if (try parse_entry(id, texts[i])) is .Ok(entry) { out.insert(id, entry.text.clone()) }
+    }
+    out
+}
+
+/// Compacts at the end of an agent's turn, and gives what a person has to commit, or nothing when there was
+/// nothing to do.
+priv fn compact_at_stop(root: str) -> Vec<str> needs { Store } fails { clikit.Fault } {
+    let out: Vec<str> = []
+    let report = run_compaction(root, CompactRequest { knowledge: false, days: .Some(COMPACT_ON_STOP_DAYS) })?
+    if report.tasks is .Some(plan) && !plan.tasks.is_empty() {
+        out.push("ari compact removed the files of ${counted(plan.tasks.len(), "done task")} from .ari/tasks (knowledge.compactOnStop); commit .ari as a change of its own")
+    }
+    if sleep_when_pending(root)? is .Some(sleep) { out.append_move(sleep.warnings.clone()) }
+    out
+}
+
+priv fn compact_report_json(report: CompactReport) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [("dryRun", .Bool(report.dry_run))]
+    if report.tasks is .Some(plan) {
+        let (pruned, kept): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+        let bytes: u64 = 0
+        for one in plan.tasks {
+            bytes += one.bytes
+            pruned.push(js_object([("files", texts_json(one.files)), ("finished", clikit.str_json(one.task.finished.finished)), ("id", clikit.str_json(one.task.finished.id)), ("notes", count_json(one.notes)), ("title", clikit.str_json(one.task.title))]))
+        }
+        for one in plan.kept { kept.push(js_object([("id", clikit.str_json(one.id)), ("reason", clikit.str_json(name_of(KEPT_REASONS, one.reason)))])) }
+        out.push(("tasks", js_object([("bytes", count_json(bytes)), ("kept", js_list(move kept)), ("pruned", js_list(move pruned))])))
+    }
+    if report.sleep is .Some(sleep) { out.push(("sleep", sleep_report_json(sleep))) }
+    if report.purged is .Some(plan) { out.push(("purged", js_object([("ids", texts_json(plan.ids)), ("uncommitted", texts_json(plan.uncommitted))]))) }
+    js_object(move out)
+}

@@ -5,6 +5,8 @@ pub const CONFIG_PATH: str = ".ari/config.json"
 pub const ALLOWED_SIGNERS_PATH: str = ".ari/allowed_signers"
 pub const RECORD_GLOB: str = ".ari/tasks/*.json"
 pub const CONTRACT_GLOB: str = ".ari/tasks/*.md"
+/// One line of facts for each done task that `ari compact` removed.
+pub const PRUNED_PATH: str = ".ari/pruned.json"
 /// What an agent may write under `.ari/`.
 pub const AGENT_WRITABLE_ARI: [str; 2] = [CONTRACT_GLOB, ".ari/designs/**"]
 pub const ARI_CONFIG_GLOBS: [str; 3] = [CONFIG_PATH, ".ari/packs/*.yaml", ALLOWED_SIGNERS_PATH]
@@ -91,6 +93,7 @@ priv fn outside_ari(paths: [str]) -> Vec<str> {
 /// Whether ari itself, or the design stage of a task, writes `path`. `artifacts` are the designs that the
 /// pack of the task declares.
 priv fn is_ari_state_path(path: str, artifacts: [str]) -> bool {
+    if path == PRUNED_PATH { return true }
     if path.starts_with(DESIGNS_PREFIX) && artifacts.any({ a => a == path }) { return true }
     if glob_matches(glob_of(RECORD_GLOB), path) { return is_task_id(base_name(path, RECORD_EXTENSION)) }
     STATE_DOCUMENT_DIRECTORIES.any({ directory => is_state_document(path, directory) })
@@ -109,7 +112,7 @@ priv fn scoped_paths(paths: [str], artifacts: [str]) -> Vec<str> {
 /// Whether one of ari's own files can stand somewhere in `directory`.
 priv fn holds_ari_state(directory: str, artifacts: [str]) -> bool {
     let prefix = "$directory/"
-    STATE_DOCUMENT_DIRECTORIES.any({ path => path.starts_with(prefix) }) || artifacts.any({ path => path.starts_with(prefix) })
+    PRUNED_PATH.starts_with(prefix) || STATE_DOCUMENT_DIRECTORIES.any({ path => path.starts_with(prefix) }) || artifacts.any({ path => path.starts_with(prefix) })
 }
 
 /// Those of `paths` under `.ari/` that are neither ari's state nor its configuration.

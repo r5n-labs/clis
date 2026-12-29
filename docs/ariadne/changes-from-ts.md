@@ -174,11 +174,15 @@ Every deliberate difference between Ariadne and its last version in TypeScript, 
 | `ari approve <id> --answer <text>` records the answer alone as a decision, which `knowledge.maxEntryBytes` limits | the decision is the question, an empty line and `Answer: <text>`, and its id comes from the words of the question; the limit still counts the answer only, so an entry can be longer than `knowledge.maxEntryBytes` | a decision such as "yup" tells nobody what was decided, and a person cannot shorten what an agent asked |
 | | the characters of the question that nobody sees are written out, such as `\u001b`, and private data and local knowledge that got into the record by hand or became local after the block are taken out | the question is data of an agent, and the entry is committed |
 | The same answer to the same question of a task becomes a second entry | the active decision that holds both stays the only one; one that holds only the answer, as earlier versions wrote it, gets the question and keeps its id, scope and date. Another answer to the same question becomes an entry of its own, as before | one decision stands once in the knowledge |
+| `ari note --global` writes every text, one that an entry already says as `<id>-2` | refused with `KnowledgeRepeated` when an active entry says the same or nearly the same; `--supersedes` corrects that entry and `--keep-both` keeps both | a reworded note made a second and a third version of one fact |
+| `ari memory <id> --archive` sets `supersededBy` only with `--superseded-by` | also when an active fact, pattern or gotcha begins with the same six words | whoever reads the old entry finds the one that holds now |
 
 ## Sleep
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
+| Two entries are merge candidates from `mergeSimilarity` on | also below it when two facts, patterns or gotchas have the same first six words; the cluster then has `sameOpening` | versions of one fact in other words share little more than their start |
+| | the candidates have `gone`: entries that name files which a commit deleted | knowledge about removed code is wrong knowledge |
 | An entry of the sleep ledger may keep a file in base64 that is none, or has no padding or the letters of an address; what can be read of it is used | refused: `Invalid sleep ledger entry <file>: archived[0].original.content must be base64` | an undo would write other bytes than the ones that were kept; ari itself writes the common form |
 | When ari may not look into `.ari/knowledge`, an undo says that every file `is missing` | a failure: `EACCES: permission denied, stat '<path>'` | the files are there, and the hint to restore them from git would be wrong |
 
@@ -211,10 +215,18 @@ Its lists look like those of the browser below.
 | The hint of the choice under the pointer stands in brackets beside its label, and the terminal breaks it | it stands beside the label without brackets, or in a row below it when it has no room there | `clikit` draws every list like this |
 | A choice that cannot be picked is dimmed, and says why only where ari has a hint for it | without a hint it says `not available` | `clikit` tells it in words, because not every terminal dims |
 
+## Compacting
+
+| TypeScript | Blood | Reason |
+|------------|-------|--------|
+| There is no way to remove a done task; `ari verify` reports its record as deleted | `ari compact` removes the files of done tasks that are merged and names them in `.ari/pruned.json`, which `ari verify` reads | after some dozen tasks `.ari/tasks` holds megabytes that nothing reads |
+| | 0.18 does not know `.ari/pruned.json`: its `ari verify` reports the removed tasks, and it can give their ids to new tasks | everybody who works on the repository needs this version before the first run |
+
 ## Configuration
 
 | TypeScript | Blood | Reason |
 |------------|-------|--------|
+| `knowledge.compactOnStop` is an unknown key, so the configuration is refused | with it, the `stop` hook compacts between two tasks; it is off by default and stands in no configuration that ari writes | see [Compacting](#compacting) |
 | `routing` and `review.agent` may name an agent `constructor` or another property that every JavaScript object has, although `agents` does not define it | refused: `<path> names agent "constructor", which agents does not define` | TypeScript finds the property of the object instead of an agent; the task would only fail when the agent starts |
 
 ## Trust

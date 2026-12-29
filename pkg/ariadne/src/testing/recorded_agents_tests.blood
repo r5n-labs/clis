@@ -7,11 +7,13 @@ priv const RECORDED_AGENTS: u64 = 5
 priv const RECORDED_PARSERS: u64 = 5
 priv const RECORDED_VARIABLES: u64 = 9
 priv const RECORDED_PRESETS: u64 = 4
-/// Where a text only lists what there is: how it reads now, and how it did before ari knew the Antigravity CLI.
-priv const LATER_LISTS: [(str, str); 6] = [
+/// Where a text only lists what there is: how it reads now, and how it did before ari knew the Antigravity CLI. The last
+/// two are the option of `ari note` that nobody gave.
+priv const LATER_LISTS: [(str, str); 8] = [
     ("gemini, opencode, antigravity, or write a reviewer", "gemini, or write a reviewer"),
     ("gemini-stream-json, antigravity-json, antigravity-stream-json", "gemini-stream-json"), (", antigravity", ""), ("Codex, Gemini CLI, Copilot CLI and Antigravity CLI", "Codex, Gemini CLI and Copilot CLI"),
     (".github .agents failed", ".github failed"), ("\\nAntigravity CLI     not found    ·       ", ""),
+    ("\"keepBoth\":false,", ""), ("    \"keepBoth\": false,\n", ""),
 ]
 
 priv fn recorded_agents() -> Vec<(str, HookAgent)> {
@@ -26,6 +28,24 @@ priv fn recorded_adapters() -> Vec<HookAdapter> {
     recorded_agents().map({ known => adapter_of(known.1) })
 }
 
+/// The commands of ari that the TypeScript program had too.
+priv fn recorded_commands() -> Vec<clikit.CommandDoc> {
+    ari_commands().filter({ command => EVERY_COMMAND.any({ known => command.name == known || command.name.starts_with("$known ") }) })
+}
+
+/// `words` of a recorded call as Blood gets them: the TypeScript program wrote every note, also one that an entry already says.
+/// What ari refuses now stands in tests of its own.
+priv fn keeping_both(words: [str]) -> Vec<str> {
+    let out = words.to_vec()
+    let end = out.find_index({ word => word == "--" }) ?? out.len()
+    let .Some(note) = out.find_index({ word => word == "note" }) else { return out }
+    if !out[..end].any({ word => word == "--global" }) || out.any({ word => word.starts_with("--supersedes") }) { return out }
+    let kept = out[..note + 1].to_vec()
+    kept.push("--keep-both")
+    kept.append_move(out[note + 1..].to_vec())
+    kept
+}
+
 /// OpenCode had no command for a review then.
 priv fn recorded_presets() -> Vec<AgentPreset> {
     let presets = agent_presets().slice(0, RECORDED_PRESETS)
@@ -34,21 +54,26 @@ priv fn recorded_presets() -> Vec<AgentPreset> {
 }
 
 /// How a later agent begins and ends among others: in the `agents` that an installation reports, which a recording holds
-/// as a text in JSON, and in the choices that it offers to a person.
-priv const LATER_ENTRIES: [(str, str); 2] = [
+/// as a text in JSON, and in the choices that it offers to a person. The last two are a command in the
+/// document of the help and in its list.
+priv const LATER_ENTRIES: [(str, str); 4] = [
     (r#",\n    {\n      \"agent\": \"antigravity\""#, r#"\n    }"#),
     (r#",{"disabled":false,"hint":"not on PATH · hooks verified","label":"Antigravity CLI""#, "}"),
+    (",\n    {\n      \"name\": \"compact\"", "\n    }"),
+    ("  compact  ", "\n"),
 ]
 
-/// The options of `ari agents add` that ari learnt later, by flag and by their name in JSON.
-priv const LATER_OPTIONS: [(str, str); 3] = [("--service", "service"), ("--auto", "auto"), ("--archived", "archived")]
+/// The options of `ari agents add` and `ari note` that ari learnt later, by flag and by their name in JSON.
+priv const LATER_OPTIONS: [(str, str); 4] = [("--service", "service"), ("--auto", "auto"), ("--archived", "archived"), ("--keep-both", "keepBoth")]
+/// How ari asks git for the files that are gone, for entries that name them. The TypeScript program had no such question.
+priv const LATER_QUESTION: str = "git <log> <--diff-filter=D> <--no-renames>"
 /// How deep the options of a command stand in a page in JSON.
-priv const OPTION_INDENTS: [str; 2] = ["        ", "            "]
+priv const OPTION_INDENTS: [str; 3] = ["    ", "        ", "            "]
 
 /// How each of the later options begins and ends in the pages of the help: in JSON on one line, in JSON on many, and in
 /// the list of options with and without colours.
 priv fn later_option_entries() -> Vec<(str, str)> {
-    let out: Vec<(str, str)> = [(r#",{"default":false,"description":"OpenCode: "#, "}")]
+    let out: Vec<(str, str)> = [(r#",{"default":false,"description":"OpenCode: "#, "}"), (r#",{"default":false,"description":"With --global: write the entry although"#, "}")]
     for (flag, name) in LATER_OPTIONS {
         for indent in OPTION_INDENTS { out.push((",\n$indent{\n$indent  \"name\": \"$name\"", "\n$indent}")) }
         for shown in ["$flag ", "\u{1B}[32m$flag\u{1B}[0m "] { out.push(("      $shown", "\n")) }

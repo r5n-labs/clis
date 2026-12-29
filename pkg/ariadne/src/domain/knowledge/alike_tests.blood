@@ -1,0 +1,55 @@
+namespace ariadne
+
+priv const ALIKE_LEAST: f64 = 0.75
+/// One fact, written three times in other words behind the same start, as agents do.
+priv const REWORDED: [str; 3] = [
+    "The unit tests run through the task runner, because the watch mode skips every file outside src.",
+    "The unit tests run through the task runner; call it from the root and never from a package.",
+    "The unit tests run through the task runner. Since the move to one workspace a package has no runner of its own.",
+]
+
+priv fn written_entry(id: str, kind: KnowledgeKind, text: str) -> KnowledgeEntry {
+    KnowledgeEntry { id: id.clone(), kind, created: ENTRY_DATE, text: text.clone() }
+}
+
+test "knowledge: facts that begin alike belong together in whatever words they go on" {
+    for i in 0..REWORDED.len {
+        for j in 0..i {
+            assert similarity(normalise_text(REWORDED[i]), normalise_text(REWORDED[j])) < ALIKE_LEAST
+            let .Some(like) = likeness(compared_text(.Fact, REWORDED[i]), compared_text(.Gotcha, REWORDED[j]), ALIKE_LEAST) else { fail plain_fault("They do not belong together") }
+            assert like.by_opening && like.similarity < ALIKE_LEAST
+            assert likeness(compared_text(.Decision, REWORDED[i]), compared_text(.Decision, REWORDED[j]), ALIKE_LEAST).is_none()
+        }
+    }
+    assert likeness(compared_text(.Fact, "Builds use Bun."), compared_text(.Fact, "Builds use npm, not Bun, since the image has no Bun."), ALIKE_LEAST).is_none()
+    let .Some(same) = likeness(compared_text(.Constraint, "Never push to main."), compared_text(.Constraint, "never  push to main."), ALIKE_LEAST) else { fail plain_fault("The same words do not belong together") }
+    assert same.similarity == 1.0 && !same.by_opening
+}
+
+test "knowledge: the closest entry is an active one that another may replace" {
+    let first = written_entry("first", .Fact, REWORDED[0])
+    let second = written_entry("second", .Fact, REWORDED[1])
+    let archived = written_entry("archived", .Fact, REWORDED[2])
+    archived.status = .Archived
+    let entries: Vec<KnowledgeEntry> = [first, archived, second, written_entry("other", .Fact, "The server listens on port 80.")]
+    assert closest_entry(entries, .Fact, REWORDED[2], ALIKE_LEAST).map({ move entry => entry.id }) == .Some("first")
+    assert closest_entry(entries, .Fact, REWORDED[1], ALIKE_LEAST).map({ move entry => entry.id }) == .Some("second")
+    assert closest_entry(entries, .Decision, REWORDED[2], ALIKE_LEAST).is_none()
+}
+
+test "knowledge: a cluster tells when only the first words are the same" {
+    let entries: Vec<KnowledgeEntry> = [written_entry("a", .Fact, REWORDED[0]), written_entry("b", .Fact, REWORDED[1]), written_entry("c", .Fact, "Pages load in a second."), written_entry("d", .Fact, "Pages load in a second!")]
+    let clusters = merge_clusters(entries, ALIKE_LEAST)
+    assert clusters.len() == 2
+    assert clusters.any({ one => one.ids == ["a", "b"] && one.by_opening && one.similarity < ALIKE_LEAST })
+    assert clusters.any({ one => one.ids == ["c", "d"] && !one.by_opening })
+}
+
+test "knowledge: the words of an entry that can name files are read out of its text and scope" {
+    let entry = written_entry("x", .Fact, "Run `./tools/build.sh` or (see docs/setup.md), not https://x.test/a/b, /etc/hosts, ../up/a, ~/notes.md, 1.2, and/or -x. Ask .ari/config.json. Read src/app/.")
+    entry.scope = ["packages/web/**", "**/*.ts", "lib/{a,b}/c", "Makefile.am"]
+    assert named_files(entry) == ["tools/build.sh", "docs/setup.md", "and/or", "src/app", "packages/web", "Makefile.am"]
+    for (file, path, named) in [("a/b.ts", "a/b.ts", true), ("a/b.ts", "a", true), ("x/a/b.ts", "a/b.ts", true), ("x/a/b/c", "a/b", true), ("a/b.tsx", "a/b.ts", false), ("xa/b.ts", "a/b.ts", false)] {
+        assert is_named_by(file, path) == named
+    }
+}
