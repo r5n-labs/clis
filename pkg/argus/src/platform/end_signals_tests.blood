@@ -4,8 +4,9 @@ priv const SIGNAL_WAITS: u64 = 3000
 priv const SIGNAL_POLL: std.time.Duration = std.time.Duration { ns: 5000000 }
 
 /// A `curl` that says in `$HOME/running/<n>` which process asks about the source `<n>`, waits for the
-/// file `$HOME/answers/<n>`, answers with it, and says so in `$HOME/ended/<n>`. It gives up after half a
-/// minute or so, for the case that nobody ends it.
+/// file `$HOME/answers/<n>`, answers with it, and says so in `$HOME/ended/<n>`. By then it has closed its
+/// output, which is how argus knows that an answer is whole. It gives up after half a minute or so, for
+/// the case that nobody ends it.
 priv const WAITING_CURL: str = r#"#!/bin/sh
 body=$(cat <&3)
 cat > /dev/null
@@ -21,6 +22,7 @@ while [ ! -e "$HOME/answers/$place" ]; do
 done
 printf 'HTTP/1.1 200 OK\r\n\r\n'
 cat "$HOME/answers/$place"
+exec >&-
 : > "$HOME/ended/$place"
 "#
 
