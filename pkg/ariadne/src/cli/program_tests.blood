@@ -37,9 +37,6 @@ priv const PLACED_CALLS: [(str, str); 12] = [
     ("memory --kind decision", "docs"), ("note From~below", "docs"), ("memory", ".."), ("memory --json", ".."), ("context", ".."), ("note Text", ".."), ("note --help", ".."), ("context --help --json", ".."),
 ]
 
-/// An archive that names the other version of the entry by itself, and what the TypeScript program said.
-priv const LINKED_ARCHIVE: (str, str) = ("Archived pattern retry, superseded by retry-b", "Archived pattern retry")
-
 priv fn program_calls() -> Vec<ProgramCall> {
     let out: Vec<ProgramCall> = []
     for group in [NOTE_CALLS.to_vec(), CONTEXT_CALLS.to_vec(), MEMORY_CALLS.to_vec()] {
@@ -99,8 +96,6 @@ priv fn compare_program_calls() needs { Seated } fails { clikit.Fault, std.sys.I
         }
         let expected = answer(mut r, "calls", dir, "program", [given_json(dir, js_list(asked))?, root.clone()])?
         let told = std.text.join(own, "\n").replace(root, "<root>").replace(dir_name(root), "<beside>").replace(encoded_project_name(root), "<encoded root>").replace(dir, "<home>")
-        assert told.contains(LINKED_ARCHIVE.0)
-        told = told.replace(LINKED_ARCHIVE.0, LINKED_ARCHIVE.1)
         for (part, mark) in PASSING { told = js_replaced(js_pattern(part, "g"), told, mark)? }
         assert_same("calls", expected, told)
     }

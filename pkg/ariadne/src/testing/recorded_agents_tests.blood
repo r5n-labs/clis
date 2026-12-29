@@ -7,11 +7,13 @@ priv const RECORDED_AGENTS: u64 = 5
 priv const RECORDED_PARSERS: u64 = 5
 priv const RECORDED_VARIABLES: u64 = 9
 priv const RECORDED_PRESETS: u64 = 4
-/// Where a text only lists what there is: how it reads now, and how it did before ari knew the Antigravity CLI.
-priv const LATER_LISTS: [(str, str); 6] = [
+/// Where a text only lists what there is: how it reads now, and how it did before ari knew the Antigravity CLI. The last
+/// two are the option of `ari note` that nobody gave.
+priv const LATER_LISTS: [(str, str); 8] = [
     ("gemini, opencode, antigravity, or write a reviewer", "gemini, or write a reviewer"),
     ("gemini-stream-json, antigravity-json, antigravity-stream-json", "gemini-stream-json"), (", antigravity", ""), ("Codex, Gemini CLI, Copilot CLI and Antigravity CLI", "Codex, Gemini CLI and Copilot CLI"),
     (".github .agents failed", ".github failed"), ("\\nAntigravity CLI     not found    ·       ", ""),
+    ("\"keepBoth\":false,", ""), ("    \"keepBoth\": false,\n", ""),
 ]
 
 priv fn recorded_agents() -> Vec<(str, HookAgent)> {
@@ -66,12 +68,12 @@ priv const LATER_OPTIONS: [(str, str); 4] = [("--service", "service"), ("--auto"
 /// How ari asks git for the files that are gone, for entries that name them. The TypeScript program had no such question.
 priv const LATER_QUESTION: str = "git <log> <--diff-filter=D> <--no-renames>"
 /// How deep the options of a command stand in a page in JSON.
-priv const OPTION_INDENTS: [str; 2] = ["        ", "            "]
+priv const OPTION_INDENTS: [str; 3] = ["    ", "        ", "            "]
 
 /// How each of the later options begins and ends in the pages of the help: in JSON on one line, in JSON on many, and in
 /// the list of options with and without colours.
 priv fn later_option_entries() -> Vec<(str, str)> {
-    let out: Vec<(str, str)> = [(r#",{"default":false,"description":"OpenCode: "#, "}")]
+    let out: Vec<(str, str)> = [(r#",{"default":false,"description":"OpenCode: "#, "}"), (r#",{"default":false,"description":"With --global: write the entry although"#, "}")]
     for (flag, name) in LATER_OPTIONS {
         for indent in OPTION_INDENTS { out.push((",\n$indent{\n$indent  \"name\": \"$name\"", "\n$indent}")) }
         for shown in ["$flag ", "\u{1B}[32m$flag\u{1B}[0m "] { out.push(("      $shown", "\n")) }

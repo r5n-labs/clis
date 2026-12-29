@@ -73,7 +73,10 @@ priv fn thrown_command_lines(seed: u64, count: u64) -> Vec<Vec<str>> {
         let words: Vec<str> = []
         if g.below(8) == 0 { words.push(thrown_piece(mut g, ["--json", "--no-json", "-j", "--help=false", "--no-help", "--", "--bogus", "-v", "--jsn"])) }
         words.push(command.name.clone())
-        for _ in 0..g.below(5) { words.push(thrown_option_word(mut g, command.options)) }
+        // The recorded lines were thrown before `ari note` had this option, and one more option would throw others.
+        let options = command.options.clone()
+        options.retain { option => option.flag != "--keep-both" }
+        for _ in 0..g.below(5) { words.push(thrown_option_word(mut g, options)) }
         out.push(words)
     }
     out
