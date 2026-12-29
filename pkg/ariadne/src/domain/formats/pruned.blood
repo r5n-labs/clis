@@ -1,0 +1,52 @@
+namespace ariadne
+
+priv const PRUNED_VERSION: u64 = 1
+priv const PRUNED_TASK_KEYS: [str; 6] = ["finished", "id", "knowledgeUsed", "measured", "started", "title"]
+
+/// A done task whose files `ari compact` removed: what `ari verify` needs to tell that from a record that
+/// somebody deleted, and what the sleep pass counts of it.
+@derive(std.Eq, std.Show)
+priv struct PrunedTask {
+    title: str
+    /// Its `started` is the time of its first event, by which `ari verify` knows it from another task that had
+    /// the same id.
+    finished: FinishedTask
+}
+
+/// `.ari/pruned.json` as a value, with the tasks in the order of their ids.
+priv fn pruned_tasks_json(tasks: [PrunedTask]) -> std.json.Value {
+    let ordered = tasks.to_vec()
+    ordered.sort_by { a, b => utf16_cmp(a.finished.id, b.finished.id) }
+    let out: Vec<std.json.Value> = []
+    for task in ordered {
+        out.push(js_object([
+            ("finished", clikit.str_json(task.finished.finished)), ("id", clikit.str_json(task.finished.id)), ("knowledgeUsed", texts_json(task.finished.used)),
+            ("measured", .Bool(task.finished.measured)), ("started", clikit.str_json(task.finished.started)), ("title", clikit.str_json(task.title)),
+        ]))
+    }
+    js_object([("tasks", js_list(move out)), ("version", count_json(PRUNED_VERSION))])
+}
+
+priv fn read_pruned_value(v: std.json.Value) -> Vec<PrunedTask> fails { ValidationError } {
+    let raw = read_object(.Some(v), "pruned", ["tasks", "version"])?
+    let version = read_positive_integer(field(raw, "version"), "version")?
+    if version != PRUNED_VERSION { fail invalid("version must be $PRUNED_VERSION, got $version") }
+    read_list(field(raw, "tasks"), "tasks", read_pruned_task)?
+}
+
+priv fn read_pruned_task(v: Option<view std.json.Value>, path: str) -> PrunedTask fails { ValidationError } {
+    let raw = read_object(v, path, PRUNED_TASK_KEYS)?
+    let id = read_name(field(raw, "id"), child_path(path, "id"))?
+    let started = read_non_empty_string(field(raw, "started"), child_path(path, "started"))?
+    let finished = read_non_empty_string(field(raw, "finished"), child_path(path, "finished"))?
+    let used = read_string_list(field(raw, "knowledgeUsed"), child_path(path, "knowledgeUsed"))?
+    let measured = read_boolean(field(raw, "measured"), child_path(path, "measured"))?
+    PrunedTask { title: read_string(field(raw, "title"), child_path(path, "title"))?, finished: FinishedTask { id, started, finished, used, measured } }
+}
+
+/// The one of `tasks` that was `record`.
+priv fn pruned_as(tasks: [PrunedTask], record: TaskRecord) -> Option<PrunedTask> {
+    let started = incarnation_of(record)
+    for task in tasks { if task.finished.id == record.id && started == .Some(task.finished.started.clone()) { return .Some(task.clone()) } }
+    .None
+}

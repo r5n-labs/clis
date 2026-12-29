@@ -1,0 +1,99 @@
+namespace ariadne
+
+priv const COMPACT_IN_RUN_HINT: str = "A person compacts .ari once the integration branch of the run is merged"
+priv const KIB: u64 = 1024
+priv const MOST_COMPACT_DAYS: u64 = 36_500
+/// What a report says of the tasks that it keeps, in the order in which it does.
+priv const KEPT_WORDS: [(KeptReason, str); 4] = [
+    (.Unmerged, "not merged yet, so ari verify still has to judge them"), (.Uncommitted, "not committed as they are"), (.Needed, "an unfinished task depends on them"), (.Recent, "finished within --older-than"),
+]
+
+/// The options of `ari compact`, as the command line gives them.
+@derive(std.Eq, std.Show)
+priv struct CompactFlags {
+    dry_run: bool = false
+    knowledge: bool = false
+    older_than: Option<str> = .None
+    purge_archived: bool = false
+    tasks: bool = false
+}
+
+priv fn compact_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "compact",
+        description: "Keep .ari small: remove the files of done tasks that are merged, and consolidate the knowledge; git keeps every file that goes",
+        tier: ADVANCED_TIER,
+        options: [
+            clikit.OptionDoc { flag: "--dry-run", description: "Show what would go and write nothing" },
+            clikit.OptionDoc { flag: "--knowledge", description: "Only the knowledge: the same pass as ari memory --sleep" },
+            clikit.OptionDoc { flag: "--older-than", value: "value", description: "Keep the tasks that were done within this many days, for example 14d" },
+            clikit.OptionDoc { flag: "--purge-archived", description: "Also remove the files of archived knowledge entries" },
+            clikit.OptionDoc { flag: "--tasks", description: "Only the done tasks" },
+        ],
+        examples: ["ari compact --dry-run", "ari compact", "ari compact --tasks --older-than 14d", "ari compact --knowledge --purge-archived"],
+    }
+}
+
+/// `ari compact`.
+priv fn run_compact(flags: CompactFlags) -> clikit.Outcome needs { Store, UserPlaces, std.sys.Stdio } fails { clikit.Fault } {
+    let request = compact_request(flags)?
+    if !request.dry_run { require_outside_run("ari compact", .Some(COMPACT_IN_RUN_HINT))? }
+    let report = run_compaction(project_root()?, request)?
+    if report.sleep is .Some(sleep) { write_warnings(sleep.warnings) }
+    clikit.Outcome { doc: compact_report_json(report), text: render_compact(report) }
+}
+
+/// What `flags` ask for. Without `--tasks` and `--knowledge` it is both.
+priv fn compact_request(flags: CompactFlags) -> CompactRequest fails { clikit.Fault } {
+    let both = flags.tasks == flags.knowledge
+    let request = CompactRequest { tasks: both || flags.tasks, knowledge: both || flags.knowledge, purge: flags.purge_archived, dry_run: flags.dry_run }
+    if flags.purge_archived && !request.knowledge { fail clikit.usage_error("--purge-archived removes knowledge entries, which --tasks leaves alone", "Run 'ari compact --purge-archived', or 'ari compact --tasks' alone") }
+    let .Some(typed) = flags.older_than else { return request }
+    if !request.tasks { fail clikit.usage_error("--older-than applies to done tasks, which --knowledge leaves alone", "Run 'ari compact --tasks --older-than 14d'") }
+    let digits = if typed.ends_with("d") { typed[..typed.len() - 1].clone() } else { typed.clone() }
+    let days = std.num.parse_u64(digits) catch { std.Malformed { .. } => 0, std.Overflow { .. } => 0 }
+    if days == 0 || days > MOST_COMPACT_DAYS { fail clikit.usage_error("--older-than takes a number of days from 1 to $MOST_COMPACT_DAYS, not \"$typed\"", "Run 'ari compact --tasks --older-than 14d'") }
+    request.days = .Some(days)
+    request
+}
+
+priv fn render_compact(report: CompactReport) -> str {
+    let lines: Vec<str> = if report.dry_run { [DRY_RUN_NOTICE.clone()] } else { [] }
+    let removes = false
+    if report.tasks is .Some(plan) {
+        lines.append_move(prune_lines(plan))
+        removes = !plan.tasks.is_empty()
+    }
+    if report.sleep is .Some(sleep) {
+        lines.append_move(sleep_lines(sleep))
+        if !report.dry_run { lines.push("Ledger entry: ${sleep.ledger ?? "none, nothing changed"}") }
+    }
+    if report.purged is .Some(plan) {
+        lines.push("Removed archived entries: ${listed_or_none(plan.ids)}")
+        if !plan.uncommitted.is_empty() { lines.push("Kept archived entries, whose text is in no commit yet: ${std.text.join(plan.uncommitted, ", ")}") }
+        removes = removes || !plan.ids.is_empty()
+    }
+    if removes && !report.dry_run { lines.push("git has every file that is gone: 'git restore .ari' brings them back until you commit. Commit .ari as a change of its own") }
+    escape_hidden(std.text.join(lines, "\n"))
+}
+
+priv fn prune_lines(plan: PrunePlan) -> Vec<str> {
+    let bytes: u64 = 0
+    let notes: Vec<str> = []
+    let out: Vec<str> = []
+    for one in plan.tasks {
+        let own = one.task.finished
+        bytes += one.bytes
+        if one.notes > 0 { notes.push(own.id.clone()) }
+        out.push("  ${own.id}: ${one.task.title} (done ${date_of(own.finished)})")
+    }
+    let lines: Vec<str> = [if plan.tasks.is_empty() { "Removed done tasks: $NOTHING_LISTED" } else { "Removed done tasks: ${plan.tasks.len()}, ${(bytes + KIB - 1) / KIB} KiB; $PRUNED_PATH keeps a line about each" }]
+    lines.append_move(out)
+    if !notes.is_empty() { lines.push("Notes that never became knowledge go with ${std.text.join(notes, ", ")}") }
+    for (reason, words) in KEPT_WORDS {
+        let ids: Vec<str> = []
+        for one in plan.kept { if one.reason == reason { ids.push(one.id.clone()) } }
+        if !ids.is_empty() { lines.push("Kept done tasks, $words: ${std.text.join(ids, ", ")}") }
+    }
+    lines
+}

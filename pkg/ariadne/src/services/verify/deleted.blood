@@ -12,12 +12,15 @@ priv struct RecordDeletion {
 priv struct LostTasks {
     problems: Vec<(str, Vec<str>)> = []
     named: Set<str> = Set.new()
+    /// The tasks that `ari compact` removed once they had been judged.
+    pruned: Vec<str> = []
 }
 
-/// The done tasks whose record is gone, was replaced or is no longer done. `histories` holds what is
-/// known about those of the tasks `selected` that can be read.
-priv fn lost_done_tasks(context: VerifyContext, selected: [str], histories: Map<str, TaskHistory>) -> Vec<(str, Vec<str>)> needs { Reading } fails { clikit.Fault } {
+/// The done tasks whose record is gone, was replaced or is no longer done, and those that `ari compact` removed.
+/// `histories` holds what is known about those of the tasks `selected` that can be read.
+priv fn lost_done_tasks(context: VerifyContext, selected: [str], histories: Map<str, TaskHistory>) -> LostTasks needs { Reading } fails { clikit.Fault } {
     let lost = LostTasks {}
+    let pruned = read_pruned_tasks(context.root)?
     let now: Map<str, WorkingRecord> = Map.new()
     for deletion in (if context.window.ranged { record_deletions(context)? } else { [] }) {
         for id in deletion.ids {
@@ -26,7 +29,12 @@ priv fn lost_done_tasks(context: VerifyContext, selected: [str], histories: Map<
             for parent in deletion.parents {
                 let .Some(stored) = known_record_at(context.root, parent, id)? else { continue }
                 if stored.status != .Done || is_still_done(record, stored) { continue }
-                name_lost(mut lost, id, stored, "the record of done task $id was deleted in ${short_commit(deletion.commit)}; a done task stays in .ari/tasks")
+                if is_pruned(context, pruned, record, stored)? {
+                    if !lost.pruned.contains(id) { lost.pruned.push(id.clone()) }
+                    continue
+                }
+                let early = if pruned_as(pruned, stored).is_some() { ", and 'ari compact' removes it only once the commits that finished it are merged" } else { "" }
+                name_lost(mut lost, id, stored, "the record of done task $id was deleted in ${short_commit(deletion.commit)}; a done task stays in .ari/tasks$early")
             }
         }
     }
@@ -35,10 +43,28 @@ priv fn lost_done_tasks(context: VerifyContext, selected: [str], histories: Map<
         if record is .Unreadable { continue }
         for finish in finishes_of(context, histories, id)? {
             if is_still_done(record, finish.record) { continue }
+            if is_pruned(context, pruned, record, finish.record)? {
+                if !lost.pruned.contains(id) { lost.pruned.push(id.clone()) }
+                continue
+            }
             name_lost(mut lost, id, finish.record, "task $id was done at ${short_commit(finish.commit)} but is ${status_word(record, finish.record)} now; a done task is final")
         }
     }
-    lost.problems
+    lost
+}
+
+/// Whether `ari compact` removed the done task of `finished`, whose record is now `now`. One that finished within the
+/// range does not count: nobody has judged it yet, and nobody could any more. Without a range there is nothing that
+/// is left to judge.
+priv fn is_pruned(context: VerifyContext, pruned: [PrunedTask], now: WorkingRecord, finished: TaskRecord) -> bool needs { Reading } fails { clikit.Fault } {
+    if !(now is .Missing) || pruned_as(pruned, finished).is_none() { return false }
+    let window = context.window
+    if window.mode is .All { return true }
+    let .Some(fork) = window.fork else { return false }
+    if known_record_at(context.root, fork, finished.id)? is .Some(before) { return before.status is .Done && same_incarnation(before, finished) }
+    let .Some(text) = known_file_at(context.root, fork, PRUNED_PATH)? else { return false }
+    let .Some(value) = stored_json(text, "$PRUNED_PATH at ${short_commit(fork)}")? else { return false }
+    pruned_as(parse_pruned(value)?, finished).is_some()
 }
 
 /// Adds `problem` to the task `id`, unless one about the same incarnation is there.

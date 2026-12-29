@@ -59,11 +59,11 @@ priv fn read_sleep_facts(root: str, with_candidates: bool) -> SleepFacts needs {
     let listed = list_tasks(root, config)?.tasks
     let entries = knowledge_by_id(root)?
     let active = active_of(entries)
-    let candidates = if with_candidates { candidates_of(retirable_of(entries), listed, repository_files(root)?, config.knowledge.merge_similarity) } else { SleepCandidates {} }
+    let candidates = if with_candidates { found_candidates(root, entries, listed, repository_files(root)?, config)? } else { SleepCandidates {} }
     let (tasks, pruned) = consolidate_journals(state, move listed)?
     let journaled: Vec<str> = []
     for journal in pruned { journaled.push(journal.task.clone()) }
-    let stale = deduplicate(mut entries).len() + decay(mut entries, tasks, config.knowledge.decay_after_tasks).len()
+    let stale = deduplicate(mut entries).len() + decay(mut entries, tasks, pruned_uses(root)?, config.knowledge.decay_after_tasks).len()
     SleepFacts {
         journaled,
         active_bytes: text_bytes(active),
@@ -71,6 +71,7 @@ priv fn read_sleep_facts(root: str, with_candidates: bool) -> SleepFacts needs {
         clusters: candidates.clusters.len(),
         notes: candidates.notes.len(),
         decisions: candidates.decisions.len(),
+        gone: candidates.gone.len(),
         stale,
     }
 }
@@ -81,12 +82,13 @@ priv fn sleep_when_pending(root: str) -> Option<SleepReport> needs { Store } fai
 }
 
 /// What a pass would do with the files as they are now.
-priv fn plan_pass(root: str, state: str, config: AriConfig, files: [str]) -> SleepReport needs { std.sys.Fs } fails { clikit.Fault } {
+priv fn plan_pass(root: str, state: str, config: AriConfig, files: [str]) -> SleepReport needs { Programs } fails { clikit.Fault } {
     let (tasks, pruned) = consolidate_journals(state, move list_tasks(root, config)?.tasks)?
+    let gone = pruned_uses(root)?
     let entries = knowledge_by_id(root)?
     let archived = deduplicate(mut entries)
-    archived.append_move(decay(mut entries, tasks, config.knowledge.decay_after_tasks))
-    let (over, protected_bytes) = enforce_budget(mut entries, tasks, config.knowledge.max_bytes)
+    archived.append_move(decay(mut entries, tasks, gone, config.knowledge.decay_after_tasks))
+    let (over, protected_bytes) = enforce_budget(mut entries, tasks, gone, config.knowledge.max_bytes)
     archived.append_move(over)
     SleepReport {
         pruned,
@@ -94,8 +96,16 @@ priv fn plan_pass(root: str, state: str, config: AriConfig, files: [str]) -> Sle
         active_bytes: text_bytes(active_of(entries)),
         max_bytes: config.knowledge.max_bytes,
         protected_bytes,
-        candidates: candidates_of(retirable_of(entries), tasks, files, config.knowledge.merge_similarity),
+        candidates: found_candidates(root, entries, tasks, files, config)?,
     }
+}
+
+/// What the active ones of `entries` leave to the judgement of others.
+priv fn found_candidates(root: str, entries: Map<str, KnowledgeEntry>, tasks: [Task], files: [str], config: AriConfig) -> SleepCandidates needs { Programs } fails { clikit.Fault } {
+    let active = retirable_of(entries)
+    let out = candidates_of(active, tasks, files, config.knowledge.merge_similarity)
+    out.gone = entries_with_gone_files(root, active, files)?
+    out
 }
 
 /// `listed` with the journals of done tasks counted in their records, and which these journals are.
@@ -191,9 +201,9 @@ priv fn deduplicate(mut entries: Map<str, KnowledgeEntry>) -> Vec<Retirement> {
 }
 
 /// `decay`: archives what none of the last `window` tasks used that built a context, and what was there
-/// before the first of them started.
-priv fn decay(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], window: u64) -> Vec<Retirement> {
-    let recent = measured_tasks(tasks, window)
+/// before the first of them started. `pruned` are the tasks whose files are gone.
+priv fn decay(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], pruned: [FinishedTask], window: u64) -> Vec<Retirement> {
+    let recent = measured_tasks(tasks, pruned, window)
     if recent.len() < window || recent.is_empty() { return [] }
     let used: Set<str> = Set.new()
     let oldest = date_of(recent[0].started)
@@ -212,13 +222,13 @@ priv fn decay(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], window: u64)
 /// Archives the least used entries, the oldest of them first, until the rest fits into `max_bytes`. When
 /// that cannot help it archives nothing, and gives what the constraints and decisions hold if they alone are
 /// too much.
-priv fn enforce_budget(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], max_bytes: u64) -> (Vec<Retirement>, Option<u64>) {
+priv fn enforce_budget(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], pruned: [FinishedTask], max_bytes: u64) -> (Vec<Retirement>, Option<u64>) {
     let active = active_of(entries)
     let held = protected_bytes(active)
     if held > max_bytes { return ([], .Some(held)) }
     if kept_bytes(active) > max_bytes { return ([], .None) }
     let uses: Map<str, u64> = Map.new()
-    for task in finished_tasks(tasks) {
+    for task in finished_tasks(tasks, pruned) {
         for id in credited_uses(task.used, entries) {
             let count = uses.lookup(id) ?? 0
             uses.insert(id.clone(), count + 1)

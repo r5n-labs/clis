@@ -1,6 +1,7 @@
 namespace ariadne
 
 priv const KNOWLEDGE_ARCHIVED: str = "KnowledgeArchived"
+priv const KNOWLEDGE_REPEATED: str = "KnowledgeRepeated"
 priv const INSTRUCTION_NAMED: str = "KnowledgeInstructionName"
 priv const EVERY_ENTRY_HINT: str = "Run 'ari memory --all' to see every entry"
 priv const SCORE_FACTOR: f64 = 10_000.0
@@ -36,10 +37,12 @@ priv struct ArchiveOptions {
 }
 
 /// Writes a new entry for `draft` when `guard` lets its texts into a commit and, for a constraint or
-/// a decision, `budget` has room for it.
-priv fn create_entry(root: str, state: str, draft: EntryDraft, origin: EntryOrigin, guard: EntryGuard, budget: Option<KnowledgeBudget>) -> KnowledgeEntry needs { Guard, Store } fails { clikit.Fault } {
+/// a decision, `budget` has room for it. With `alike_from`, the similarity from which on two entries belong
+/// together, it refuses one that an active entry already says.
+priv fn create_entry(root: str, state: str, draft: EntryDraft, origin: EntryOrigin, guard: EntryGuard, budget: Option<KnowledgeBudget>, alike_from: Option<f64>) -> KnowledgeEntry needs { Guard, Store } fails { clikit.Fault } {
     with_knowledge_ids_lock(state) { =>
         with_guard(guard) { =>
+            if alike_from is .Some(least) { refuse_known(root, draft, least)? }
             require_protected_room(root, draft, budget, [])?
             write_under_free_id(root, draft, origin)?
         }?
@@ -58,8 +61,23 @@ priv fn write_under_free_id(root: str, draft: EntryDraft, origin: EntryOrigin) -
     }
 }
 
-/// Adds `input` to the knowledge of the repository.
-priv fn add_global_note(root: str, input: EntryDraft) -> KnowledgeEntry needs { Guard, Store } fails { clikit.Fault } {
+/// Refuses `draft` when an active entry says the same or nearly the same, so that an entry gets corrected instead
+/// of getting a second and a third version beside it.
+priv fn refuse_known(root: str, draft: EntryDraft, least: f64) needs { std.sys.Fs } fails { clikit.Fault } {
+    let .Some(known) = closest_entry(list_knowledge(root)?, draft.kind, draft.text, least) else { return }
+    let id = known.id
+    if known.kind == draft.kind && same_scope(known.scope, draft.scope) && normalise_text(known.text) == normalise_text(draft.text) {
+        fail clikit.fault(KNOWLEDGE_REPEATED, "Knowledge entry \"$id\" already says this", "There is nothing left to write; 'ari memory $id' shows the entry")
+    }
+    let force = if is_protected(known.kind) { " --force" } else { "" }
+    let hint = "Read it with 'ari memory $id'. To correct it, run the same command with --supersedes $id$force; to keep both, run it with --force"
+    fail clikit.fault(KNOWLEDGE_REPEATED, "Knowledge entry \"$id\" already says nearly this", hint)
+}
+
+/// Adds `input` to the knowledge of the repository, unless an entry there says nearly the same. With `keep_both`,
+/// and in an unattended run, where nobody may replace an entry, it is added all the same; the sleep pass then
+/// names the two.
+priv fn add_global_note(root: str, input: EntryDraft, keep_both: bool) -> KnowledgeEntry needs { Guard, Store } fails { clikit.Fault } {
     let _ = read_ari_config(root)?
     let state = state_directory(root)?
     let guard = entry_guard(root, entry_texts(input.text, input.scope, "The entry", "The scope"), .None)?
@@ -67,7 +85,7 @@ priv fn add_global_note(root: str, input: EntryDraft) -> KnowledgeEntry needs { 
     let config = read_ari_config(root)?
     let draft = note_draft(config, input)?
     let budget = budget_for(config.knowledge.max_bytes, sources)
-    create_entry(root, state, draft, EntryOrigin { created: date_of(iso_now()), sources }, guard, .Some(budget))?
+    create_entry(root, state, draft, EntryOrigin { created: date_of(iso_now()), sources }, guard, .Some(budget), if keep_both || inside_run() { .None } else { .Some(config.knowledge.merge_similarity) })?
 }
 
 /// Adds `input` to the local entries of the clone.
@@ -137,10 +155,7 @@ priv fn scored_entries(query: str, entries: [KnowledgeEntry]) -> Vec<KnowledgeMa
 priv fn show_knowledge(root: str, local: str, id: str, tasks: [Task]) -> KnowledgeView needs { std.sys.Fs } fails { clikit.Fault } {
     let entry = require_any_entry(root, local, id)?
     let uses: u64 = 0
-    for task in tasks {
-        if !(task.record.status is .Done) { continue }
-        for used in task.record.knowledge_used { if used == id { uses += 1 } }
-    }
+    for task in finished_tasks(tasks, pruned_uses(root)?) { for used in task.used { if used == id { uses += 1 } } }
     KnowledgeView { entry, uses }
 }
 
@@ -153,13 +168,23 @@ priv fn archive_knowledge(root: str, local: str, id: str, options: ArchiveOption
             result
         }?
     }
-    let _ = read_ari_config(root)?
+    let config = read_ari_config(root)?
     with_sleep_lock(state_directory(root)?) { =>
-        let result = archived_on_purpose(require_entry(root, id)?, options)?
+        let entry = require_entry(root, id)?
+        let asked = options.clone()
+        if asked.superseded_by.is_none() { asked.superseded_by = remaining_entry(root, entry, config.knowledge.merge_similarity)? }
+        let result = archived_on_purpose(entry, asked)?
         if result.superseded_by is .Some(successor) { require_successor(root, successor, id)? }
         rewrite_entry(root, result)?
         result
     }?
+}
+
+/// The active entry that says what `entry` says and so takes its place, when there is one.
+priv fn remaining_entry(root: str, entry: KnowledgeEntry, least: f64) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
+    let others = list_knowledge(root)?
+    others.retain { other => other.id != entry.id }
+    if closest_entry(others, entry.kind, entry.text, least) is .Some(other) { .Some(other.id.clone()) } else { .None }
 }
 
 /// `entry` archived, unless it is already or needs `force`.

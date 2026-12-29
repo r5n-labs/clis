@@ -11,6 +11,8 @@ priv struct VerifyReport {
     failed: Vec<str> = []
     config_changes: Vec<ConfigChange> = []
     uncovered: Vec<UncoveredChange> = []
+    /// The done tasks that `ari compact` removed, which nobody judges again.
+    pruned: Vec<str> = []
 }
 
 /// `TaskVerification`.
@@ -72,10 +74,12 @@ priv fn verify_report_json(report: VerifyReport) -> std.json.Value {
     for change in report.config_changes { changes.push(js_object([("details", texts_json(change.details)), ("path", clikit.str_json(change.path))])) }
     for task in report.tasks { tasks.push(task_verification_json(task)) }
     for path in report.uncovered { uncovered.push(js_object([("commit", clikit.str_json(path.commit)), ("path", clikit.str_json(path.path))])) }
-    js_object([
+    let out: Vec<(str, std.json.Value)> = [
         ("configChanges", js_list(move changes)), ("failed", texts_json(report.failed)), ("mode", clikit.str_json(name_of(VERIFY_MODES, report.mode))),
         ("ref", clikit.opt_json(report.reference)), ("tasks", js_list(move tasks)), ("uncovered", js_list(move uncovered)),
-    ])
+    ]
+    if !report.pruned.is_empty() { out.push(("pruned", texts_json(report.pruned))) }
+    js_object(move out)
 }
 
 priv fn task_verification_json(task: TaskVerification) -> std.json.Value {

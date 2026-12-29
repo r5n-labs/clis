@@ -15,22 +15,14 @@ priv struct FinishedTask {
     measured: bool
 }
 
-/// Those of `tasks` that are done, the last one first.
-priv fn finished_tasks(tasks: [Task]) -> Vec<FinishedTask> {
+/// Those of `tasks` that are done, and those of `pruned`, which had their files once, the last one first.
+priv fn finished_tasks(tasks: [Task], pruned: [FinishedTask]) -> Vec<FinishedTask> {
     let out: Vec<FinishedTask> = []
+    for gone in pruned { if !tasks.any({ task => task.contract.id == gone.id }) { out.push(gone.clone()) } }
     for task in tasks {
         let record = task.record
         if !(record.status is .Done) { continue }
-        let finished = ""
-        for event in record.history { finished = event.at.clone() }
-        for event in record.history { if event.type_ is .Done { finished = event.at.clone() } }
-        out.push(FinishedTask {
-            id: task.contract.id.clone(),
-            started: if record.history.is_empty() { "" } else { record.history[0].at.clone() },
-            finished,
-            used: record.knowledge_used.clone(),
-            measured: built_context_pack(record),
-        })
+        out.push(finished_task(record))
     }
     out.sort_by { a, b =>
         let order = utf16_cmp(b.finished, a.finished)
@@ -39,9 +31,23 @@ priv fn finished_tasks(tasks: [Task]) -> Vec<FinishedTask> {
     out
 }
 
-/// The last `count` of `tasks` that are done and built a context, the last one first.
-priv fn measured_tasks(tasks: [Task], count: u64) -> Vec<FinishedTask> {
-    let out = finished_tasks(tasks)
+/// What the done task of `record` says about the entries that it used.
+priv fn finished_task(record: TaskRecord) -> FinishedTask {
+    let finished = ""
+    for event in record.history { finished = event.at.clone() }
+    for event in record.history { if event.type_ is .Done { finished = event.at.clone() } }
+    FinishedTask {
+        id: record.id.clone(),
+        started: if record.history.is_empty() { "" } else { record.history[0].at.clone() },
+        finished,
+        used: record.knowledge_used.clone(),
+        measured: built_context_pack(record),
+    }
+}
+
+/// The last `count` of `finished_tasks` that built a context, the last one first.
+priv fn measured_tasks(tasks: [Task], pruned: [FinishedTask], count: u64) -> Vec<FinishedTask> {
+    let out = finished_tasks(tasks, pruned)
     out.retain { task => task.measured }
     out.truncate(count)
     out

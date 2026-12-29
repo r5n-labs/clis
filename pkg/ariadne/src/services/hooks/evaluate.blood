@@ -70,6 +70,7 @@ priv fn react(input: HookInput, workspace: ActiveWorkspace, mut warnings: Vec<st
             if decision is .Allow && workspace.config.knowledge.sleep_on_stop {
                 sleep_from_hook(workspace.root, mut warnings, "at stop", "Run 'ari memory --sleep' to see the failure, or set knowledge.sleepOnStop to false")?
             }
+            if decision is .Allow && workspace.config.knowledge.compact_on_stop && workspace.task.is_none() { compact_from_hook(workspace.root, mut warnings)? }
             return decision
         },
         .PreCompact => {
@@ -140,6 +141,18 @@ priv fn sleep_from_hook(root: str, mut warnings: Vec<str>, moment: str, hint: st
         .Err(f) => {
             if is_interruption(f) { fail f }
             fail exit_fault("the sleep pass $moment failed (${f.message})", hint)
+        },
+    }
+}
+
+/// Runs `ari compact` between two tasks, so that no change of a task holds the files that go.
+priv fn compact_from_hook(root: str, mut warnings: Vec<str>) needs { Store } fails { clikit.Fault } {
+    if inside_run() { return }
+    match (try compact_at_stop(root)) {
+        .Ok(told) => warnings.append_move(told.clone()),
+        .Err(f) => {
+            if is_interruption(f) { fail f }
+            fail exit_fault("the compaction at stop failed (${f.message})", "Run 'ari compact' to see the failure, or set knowledge.compactOnStop to false")
         },
     }
 }

@@ -82,7 +82,7 @@ priv fn check_proposal(root: str, file: str, config: AriConfig, force: bool, tie
     problems.append_move(budget_problems(proposal, entries, config.knowledge.max_bytes))
     if !problems.is_empty() { fail exit_fault("The sleep proposal has ${problems.len()} problem(s):\n${listed_lines(problems)}", PROPOSAL_HINT) }
     if !force {
-        let recent = measured_tasks(tasks, config.knowledge.rehearsal_tasks)
+        let recent = measured_tasks(tasks, pruned_uses(root)?, config.knowledge.rehearsal_tasks)
         let lost: Vec<str> = []
         for problem in rehearse(proposal, entries, recent) { lost.push(rehearsal_message(problem)) }
         if !lost.is_empty() { fail exit_fault("The sleep proposal fails the rehearsal against the last ${recent.len()} done task(s):\n${listed_lines(lost)}", REHEARSAL_HINT) }

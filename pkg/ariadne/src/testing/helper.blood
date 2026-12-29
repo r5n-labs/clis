@@ -85,7 +85,7 @@ priv fn help(args: [str]) -> u8 needs { TrustPrompt, std.sys.Poll, std.os.Libc, 
         },
         "global-notes" => {
             for _ in 0..std.num.parse_u64(args[3]) ?? 0 {
-                provide { LocalWarnings.Once } { let _ = add_global_note(args[1], EntryDraft { kind: .Fact, text: args[2].clone() })? }
+                provide { LocalWarnings.Once } { let _ = add_global_note(args[1], EntryDraft { kind: .Fact, text: args[2].clone() }, true)? }
             }
         },
         "snapshots" => {

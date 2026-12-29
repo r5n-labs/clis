@@ -6,11 +6,11 @@ What ari remembers between tasks, and the commands `ari note`, `ari context` and
 
 | For | Use |
 |-----|-----|
-| ranking and likeness | `rank_bm25(query, documents)`, `content_terms(text)`, `similarity(left, right)`, `entry_differences(entries)`, `same_scope(left, right)` |
+| ranking and likeness | `rank_bm25(query, documents)`, `content_terms(text)`, `similarity(left, right)`, `likeness(left, right, least)` with `compared_text(kind, text)`, `closest_entry(entries, kind, text, least)`, `entry_differences(entries)`, `same_scope(left, right)` |
 | filters | `filter_entries(entries, filter, files)`, `needs_files(filter)`, `tier_of(id)` |
 | scopes that meet | `area_meets(area, right)` with `let area = scope_area(left, files)` once for all entries; `globs_may_overlap(a, b)`, `scope_specificity(scope, scope_globs(task_scope))` |
 | a new entry before it is written | `read_draft`, `note_draft(config, draft)`, `entry_from(draft, id, origin)`, `allocate_id(draft, mut taken)` |
-| writing one | `create_entry(root, state, draft, origin, guard, budget)`, `add_global_note(root, draft)`, `add_local_note(root, draft)` |
+| writing one | `create_entry(root, state, draft, origin, guard, budget, alike_from)`, `add_global_note(root, draft, keep_both)`, `add_local_note(root, draft)` |
 | the budget, and what may change | `protected_bytes`, `kept_bytes`, `budget_for`, `is_protected(entry.kind)`, `is_changeable(entry.id)` |
 | lists, searches, archives | `list_entries`, `search_knowledge`, `show_knowledge`, `archive_knowledge`; the options are `ListOptions` and `ArchiveOptions` |
 | an entry that has to be there | `require_entry`, `require_changeable_entry`, then `rewrite_entry` |

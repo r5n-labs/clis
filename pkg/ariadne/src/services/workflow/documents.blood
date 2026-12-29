@@ -47,7 +47,7 @@ priv fn note_document<E>(root: str, input: NoteInput, read_text: () -> str fails
     if input.supersedes is .Some(old) { return .Superseded(supersede_entry(root, old, SupersedeInput { kind, scope: input.scope.clone(), text }, input.force)?) }
     if input.global || input.local {
         let draft = EntryDraft { kind: kind ?? .Fact, scope: input.scope.clone() ?? [], text }
-        return if input.local { .Local(add_local_note(root, draft)?) } else { .Knowledge(add_global_note(root, draft)?) }
+        return if input.local { .Local(add_local_note(root, draft)?) } else { .Knowledge(add_global_note(root, draft, input.force)?) }
     }
     let _ = read_ari_config(root)?
     require_committable(root, [Committable { text: text.clone(), place: "The note" }], .None)?
@@ -67,8 +67,8 @@ priv fn require_note_usage(input: NoteInput) fails { clikit.Fault } {
     if input.supersedes.is_some() && !input.global {
         fail clikit.usage_error("--supersedes applies only with --global", "Add --global to correct a committed knowledge entry; archive a local entry with 'ari memory <id> --archive'")
     }
-    if input.force && input.supersedes.is_none() {
-        fail clikit.usage_error("--force applies only with --supersedes", "Add --supersedes <id> to replace a constraint or decision on purpose, or drop --force")
+    if input.force && !input.global {
+        fail clikit.usage_error("--force applies only with --global", "Add --global to write an entry beside one that says nearly the same, and --supersedes <id> to replace a constraint or decision on purpose")
     }
     let .Some(old) = input.supersedes else { return }
     if is_local_id(old) {

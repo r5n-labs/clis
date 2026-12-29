@@ -1,0 +1,50 @@
+namespace ariadne
+
+/// How many words of a text make the id of its entry.
+priv const KNOWLEDGE_ID_WORDS: u64 = 6
+
+/// The text of an entry, as `likeness` compares it.
+@derive(std.Eq, std.Show)
+priv struct ComparedText {
+    text: str
+    /// Its first words, or empty for a constraint or a decision: many of those begin with the same words on
+    /// purpose, while a fact that begins like another one is mostly the same fact in new words.
+    opening: str
+}
+
+/// How alike two entries are that belong together.
+@derive(Copy, std.Eq, std.Show)
+priv struct Likeness {
+    similarity: f64
+    /// Whether only their first words are the same.
+    by_opening: bool
+}
+
+priv fn compared_text(kind: KnowledgeKind, text: str) -> ComparedText {
+    ComparedText { text: normalise_text(text), opening: if is_protected(kind) { "" } else { slugify(text, KNOWLEDGE_ID_WORDS) } }
+}
+
+/// How alike `left` and `right` are, none when they do not belong together. `least` is the similarity from which
+/// on two entries do; with the same first words they do below it as well.
+priv fn likeness(left: ComparedText, right: ComparedText, least: f64) -> Option<Likeness> {
+    let score = similarity_from(left.text, right.text, least)
+    if score >= least { return .Some(Likeness { similarity: score, by_opening: false }) }
+    if left.opening.is_empty() || left.opening != right.opening { return .None }
+    .Some(Likeness { similarity: similarity(left.text, right.text), by_opening: true })
+}
+
+/// The active one of `entries` that says the most like `text`, an entry of the kind `kind`, and that another
+/// entry may replace.
+priv fn closest_entry(entries: [KnowledgeEntry], kind: KnowledgeKind, text: str, least: f64) -> Option<KnowledgeEntry> {
+    let own = compared_text(kind, text)
+    let closest: Option<KnowledgeEntry> = .None
+    let best: f64 = -1.0
+    for entry in entries {
+        if !(entry.status is .Active) || !is_changeable(entry.id) { continue }
+        let .Some(like) = likeness(own, compared_text(entry.kind, entry.text), least) else { continue }
+        if like.similarity <= best { continue }
+        best = like.similarity
+        closest = .Some(entry.clone())
+    }
+    closest
+}

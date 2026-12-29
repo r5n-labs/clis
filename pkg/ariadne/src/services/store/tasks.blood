@@ -22,20 +22,27 @@ priv fn record_ids(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fa
     ids_in(root, TASKS_DIRECTORY, RECORD_EXTENSION)?
 }
 
-/// The ids that a new task cannot have.
+/// The ids that a new task cannot have. Those of tasks that `ari compact` removed stay taken, because notes,
+/// commits and `ari verify` still mean the old task by them.
 priv fn taken_task_ids(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let out = task_ids(root)?
     let contracts = out.len()
     for id in record_ids(root)? {
         if !out[..contracts].any({ taken => taken == id }) && !is_reusable_record(root, id)? { out.push(id.clone()) }
     }
+    for task in read_pruned_tasks(root)? { if !out.contains(task.finished.id) { out.push(task.finished.id.clone()) } }
     out
 }
 
 priv fn read_task(root: str, id: str, config: AriConfig) -> StoredTask needs { std.sys.Fs } fails { clikit.Fault } {
     require_initialised(root)?
     let path = join_path(root, contract_file(id)?)
-    if !exists_at(path) { fail exit_fault("Task \"$id\" does not exist", "Run 'ari task' to see the tasks of this repository") }
+    if !exists_at(path) {
+        if read_pruned_tasks(root)?.any({ task => task.finished.id == id }) {
+            fail exit_fault("Task \"$id\" is done, and 'ari compact' removed its files", "git has them: run 'git log --stat -- $TASKS_PREFIX$id.json'")
+        }
+        fail exit_fault("Task \"$id\" does not exist", "Run 'ari task' to see the tasks of this repository")
+    }
     let contract_text = read_file(path)?
     let contract = parse_contract(id, contract_text, config)?
     StoredTask { contract_text, task: Task { contract, record: read_task_record(root, id)? } }

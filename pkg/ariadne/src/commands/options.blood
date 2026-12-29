@@ -37,6 +37,10 @@ priv fn asked_propose_flags(flags: std.json.Value) -> ProposeFlags {
     ProposeFlags { answer: flag_text(flags, "answer"), contract: is_on(flags, "contract"), onto: flag_text(flags, "onto"), reason: flag_text(flags, "reason"), withdraw: is_on(flags, "withdraw") }
 }
 
+priv fn asked_compact_flags(flags: std.json.Value) -> CompactFlags {
+    CompactFlags { dry_run: is_on(flags, "dryRun"), knowledge: is_on(flags, "knowledge"), older_than: flag_text(flags, "olderThan"), purge_archived: is_on(flags, "purgeArchived"), tasks: is_on(flags, "tasks") }
+}
+
 /// The number that the option `name` gives. One that is none stands for 0, which no option of `ari run` takes.
 priv fn flag_number(flags: std.json.Value, name: str) -> Option<f64> {
     if flag_text(flags, name) is .Some(typed) { .Some(number_of_text(typed) ?? 0.0) } else { .None }

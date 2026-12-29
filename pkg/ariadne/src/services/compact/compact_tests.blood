@@ -1,0 +1,192 @@
+namespace ariadne
+
+priv const PRUNE_TASKS: CompactRequest = CompactRequest { knowledge: false }
+/// A number of days that reaches back before every `World`.
+priv const LONG_AGO: u64 = 36_000
+
+/// A project whose only task `one` is done, committed and known to the remote.
+priv fn finished_world(dir: str, name: str) -> World needs { Store } fails { clikit.Fault, std.sys.IoError } {
+    let w = new_world(std.path.join(dir, name))?
+    let _finish = finished_one(mut w, WorldContract {})?
+    push_world(w, "main")?
+    check_out_world(w)?
+    w
+}
+
+priv fn commit_all(root: str, message: str) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
+    build_fixture(root, "git config user.name x; git config user.email x@example.test; git add -A; git commit -qm '$message'")?
+}
+
+priv fn pruned_ids(report: CompactReport) -> Vec<str> {
+    if report.tasks is .Some(plan) { plan.tasks.map({ one => one.task.finished.id.clone() }) } else { [] }
+}
+
+priv fn kept_reasons(report: CompactReport) -> Vec<KeptTask> {
+    if report.tasks is .Some(plan) { plan.kept.clone() } else { [] }
+}
+
+test "compact: a merged done task goes with its files and its journal, and ari still knows it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-compact")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let root = finished_world(dir, "merged")?.root
+            let state = state_directory(root)?
+            let record = read_task_record(root, "one")?
+            append_journal(state, JournalEvent { at: "2026-01-05T10:00:30.000Z", type_: .Shell, task: "one", detail: Map.new() })?
+            let watched = watched_files(root)?
+            let shown = run_compaction(root, CompactRequest { knowledge: false, dry_run: true })?
+            assert pruned_ids(shown) == ["one"] && watched_files(root)? == watched
+            assert pruned_ids(run_compaction(root, PRUNE_TASKS)?) == ["one"]
+            for path in [".ari/tasks/one.md", ".ari/tasks/one.json"] { assert !exists_at(join_path(root, path)) }
+            assert !exists_at(journal_path(state, "one")?)
+            let kept = read_pruned_tasks(root)?
+            assert kept.len() == 1 && kept[0].title == "Finish the source" && kept[0].finished == finished_task(record)
+            assert finished_tasks([], pruned_uses(root)?) == [finished_task(record)]
+            assert taken_task_ids(root)?.contains("one")
+            let asked = refused(try read_task(root, "one", read_ari_config(root)?))
+            assert asked.message == "Task \"one\" is done, and 'ari compact' removed its files" && asked.hint.contains(".ari/tasks/one.json")
+            assert run_compaction(root, PRUNE_TASKS)?.tasks == .Some(PrunePlan {})
+        }
+    }
+}
+
+test "compact: a task stays while git, a reviewer, another task or the asked age needs it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-compact")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let recent = finished_world(dir, "recent")?.root
+            assert kept_reasons(run_compaction(recent, CompactRequest { knowledge: false, days: .Some(LONG_AGO) })?) == [KeptTask { id: "one", reason: .Recent }]
+            assert pruned_ids(run_compaction(recent, CompactRequest { knowledge: false, days: .Some(1), dry_run: true })?) == ["one"]
+            put("$recent/.ari/tasks/one.md", "${read_file("$recent/.ari/tasks/one.md")?}More.\n")?
+            assert kept_reasons(run_compaction(recent, PRUNE_TASKS)?) == [KeptTask { id: "one", reason: .Uncommitted }]
+
+            let w = new_world(std.path.join(dir, "unmerged"))?
+            push_world(w, "main")?
+            let _finish = finished_one(mut w, WorldContract {})?
+            check_out_world(w)?
+            assert kept_reasons(run_compaction(w.root, PRUNE_TASKS)?) == [KeptTask { id: "one", reason: .Unmerged }]
+
+            let needed = finished_world(dir, "needed")?
+            plan_in(mut needed, "two", WorldContract {})?
+            write_in(mut needed, ".ari/tasks/two.md", world_contract_text(WorldContract {}).replace("pack:", "depends: [\"one\"]\npack:"))
+            save_world(mut needed, "plan two", [])?
+            check_out_world(needed)?
+            assert kept_reasons(run_compaction(needed.root, PRUNE_TASKS)?) == [KeptTask { id: "one", reason: .Needed }]
+        }
+    }
+}
+
+priv fn verified(root: str, mode: VerifyMode) -> VerifyReport needs { Judging } fails { clikit.Fault } {
+    let report = verify(root, mode)?
+    report
+}
+
+priv fn problems_in(report: VerifyReport) -> str {
+    compact_json(verify_report_json(report))
+}
+
+test "compact: ari verify takes a pruned task for judged, and no other deletion of a done task" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet, CommitAnswers.Kept } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-compact")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?), CommandConsole(true) } {
+            let w = finished_world(dir, "pruned")?
+            let (root, seed, finish) = (w.root.clone(), w.tips[0].commit.clone(), w.tips[1].commit.clone())
+            let _ = run_compaction(root, PRUNE_TASKS)?
+            commit_all(root, "prune")?
+            let register = read_file(join_path(root, PRUNED_PATH))?
+            for mode in [VerifyMode.Base(finish.clone()), .Local, .All] {
+                let report = verified(root, mode)?
+                if !report.failed.is_empty() || report.pruned != ["one"] { std.sys.Stdio.eprintln(problems_in(report)) }
+                assert report.failed.is_empty() && report.pruned == ["one"]
+                assert render_verify(report).contains("which 'ari compact' removed after they were judged: one")
+            }
+            // Its finish and its end in one range: nobody has judged it, so it has to come back first.
+            let hidden = verified(root, .Base(seed))?
+            assert hidden.failed == ["one"] && problems_in(hidden).contains("only once the commits that finished it are merged")
+            let pruned = head_commit(root)?
+            put("$root/docs/readme.md", "# Later\n")?
+            commit_all(root, "later")?
+            assert verified(root, .Base(pruned))?.pruned.is_empty()
+            for text in ["", register.replace("2026-01-05T10:01:00.000Z", "2026-01-05T10:00:59.000Z")] {
+                if text.is_empty() { remove_file(join_path(root, PRUNED_PATH))? } else { put(join_path(root, PRUNED_PATH), text)? }
+                assert text != register
+                let report = verified(root, .Base(finish.clone()))?
+                assert report.failed == ["one"] && report.pruned.is_empty()
+            }
+        }
+    }
+}
+
+test "compact: an archived entry goes once git has its text" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-compact")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = memory_fixture(dir)?
+            for id in ["kept", "redundant"] { put_entry(f, KnowledgeEntry { id: id.clone(), kind: .Fact, created: ENTRY_DATE, text: "Pages load in a second." })? }
+            commit_all(f.root, "knowledge")?
+            put_entry(f, KnowledgeEntry { id: "late", kind: .Fact, created: ENTRY_DATE, status: .Archived, text: "Nobody committed this." })?
+            let request = CompactRequest { tasks: false, purge: true, dry_run: true }
+            let before = watched_files(f.root)?
+            assert run_compaction(f.root, request)?.purged == .Some(PurgePlan { ids: ["redundant"], uncommitted: ["late"] })
+            assert watched_files(f.root)? == before
+            request.dry_run = false
+            let report = run_compaction(f.root, request)?
+            assert report.purged == .Some(PurgePlan { ids: ["redundant"], uncommitted: ["late"] })
+            assert names_in(f.knowledge)? == ["kept.md", "late.md", "old.md"]
+        }
+    }
+}
+
+test "compact: a note that says nearly what an entry says is refused, and an archived one names what stays" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-compact")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = memory_fixture(dir)?
+            let drafts: Vec<EntryDraft> = []
+            for text in REWORDED { drafts.push(EntryDraft { kind: .Fact, text: text.clone() }) }
+            let id = add_global_note(f.root, drafts[0], false)?.id
+            let same = refused(try add_global_note(f.root, drafts[0], false))
+            assert same.tag == KNOWLEDGE_REPEATED && same.message == "Knowledge entry \"$id\" already says this"
+            let near = refused(try add_global_note(f.root, drafts[1], false))
+            assert near.tag == KNOWLEDGE_REPEATED && near.message == "Knowledge entry \"$id\" already says nearly this" && near.hint.contains("--supersedes $id;")
+            assert names_in(f.knowledge)? == ["old.md", "$id.md"]
+            assert add_global_note(f.root, drafts[1], true)?.id == "$id-2"
+            assert found_candidates(f.root, knowledge_by_id(f.root)?, [], [], read_ari_config(f.root)?)?.clusters.any({ one => one.ids == [id.clone(), "$id-2"] && one.by_opening })
+            let _ = archive_knowledge(f.root, f.local, id, ArchiveOptions {})?
+            assert parse_entry(id, entry_text(f, id)?)?.superseded_by == .Some("$id-2")
+            let _ = archive_knowledge(f.root, f.local, "old", ArchiveOptions {})?
+            assert parse_entry("old", entry_text(f, "old")?)?.superseded_by.is_none()
+            provide { std.sys.Env.Fixed(fixture_env(dir, [(RUN_VARIABLE, "1")])?) } { assert add_global_note(f.root, drafts[2], false)?.id == "$id-3" }
+        }
+    }
+}
+
+test "compact: an entry is told when it names a file that a commit deleted" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-compact")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = memory_fixture(dir)?
+            for path in ["tools/build.sh", "web/old/page.ts", "web/new/page.ts"] { put("${f.root}/$path", "x\n")? }
+            commit_all(f.root, "files")?
+            build_fixture(f.root, "git rm -q tools/build.sh web/old/page.ts; git commit -qm removed")?
+            let entries: Vec<KnowledgeEntry> = [
+                written_entry("text", .Fact, "Build with ./tools/build.sh, never with docs/plan.md."), written_entry("scoped", .Fact, "Pages need a title."),
+                written_entry("there", .Fact, "Pages stand in web/new and page.ts."), written_entry("never", .Fact, "Say yes/no, not maybe."),
+            ]
+            entries[1].scope = ["web/old/**"]
+            assert entries_with_gone_files(f.root, entries, repository_files(f.root)?)? == [GoneFiles { id: "text", paths: ["tools/build.sh"] }, GoneFiles { id: "scoped", paths: ["web/old"] }]
+        }
+    }
+}

@@ -10,6 +10,8 @@ priv struct SleepFacts {
     clusters: u64 = 0
     notes: u64 = 0
     decisions: u64 = 0
+    /// How many entries name files that are gone.
+    gone: u64 = 0
     /// How many entries a pass would archive as duplicates or by decay.
     stale: u64 = 0
 }
@@ -32,7 +34,7 @@ priv fn sleep_due(facts: SleepFacts) -> Vec<SleepDueReason> {
             .Journals => !facts.journaled.is_empty(),
             .Budget => facts.active_bytes > facts.max_bytes,
             .Stale => facts.stale > 0,
-            .Candidates => facts.clusters + facts.notes + facts.decisions > 0,
+            .Candidates => facts.clusters + facts.notes + facts.decisions + facts.gone > 0,
         }
         if holds { out.push(reason) }
     }
@@ -44,8 +46,10 @@ priv fn sleep_due_json(facts: SleepFacts) -> std.json.Value {
     let reasons: Vec<str> = []
     for reason in sleep_due(facts) { reasons.push(name_of(SLEEP_DUE_REASONS, reason)) }
     let due = !reasons.is_empty()
+    let candidates: Vec<(str, std.json.Value)> = [("clusters", count_json(facts.clusters)), ("decisions", count_json(facts.decisions)), ("notes", count_json(facts.notes))]
+    if facts.gone > 0 { candidates.push(("gone", count_json(facts.gone))) }
     js_object([
-        ("activeBytes", count_json(facts.active_bytes)), ("candidates", js_object([("clusters", count_json(facts.clusters)), ("decisions", count_json(facts.decisions)), ("notes", count_json(facts.notes))])),
+        ("activeBytes", count_json(facts.active_bytes)), ("candidates", js_object(candidates)),
         ("due", std.json.Value.Bool(due)), ("journaled", texts_json(facts.journaled)), ("maxBytes", count_json(facts.max_bytes)), ("reasons", texts_json(reasons)), ("stale", count_json(facts.stale)),
     ])
 }

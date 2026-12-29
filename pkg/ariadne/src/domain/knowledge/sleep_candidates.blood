@@ -10,6 +10,8 @@ priv struct MergeCluster {
     /// The greatest similarity of two of them, with three decimals.
     similarity: f64
     differences: Vec<EntryDifference>
+    /// Whether only their first words are the same.
+    by_opening: bool = false
 }
 
 /// A note of a done task that is not yet knowledge: the note `note` of `task`.
@@ -28,6 +30,8 @@ priv struct SleepCandidates {
     notes: Vec<NoteCandidate> = []
     /// The decisions whose scopes may hold the same file, in pairs.
     decisions: Vec<(str, str)> = []
+    /// The entries that name files which are gone.
+    gone: Vec<GoneFiles> = []
 }
 
 /// The candidates among the active entries `active`, which are in the order of their ids. `least` is
@@ -45,17 +49,16 @@ priv struct Clustered {
 }
 
 priv fn merge_clusters(active: [KnowledgeEntry], least: f64) -> Vec<MergeCluster> {
-    let texts: Vec<str> = []
+    let texts: Vec<ComparedText> = []
     let sets = Clustered { parent: [], best: [] }
     for i in 0..active.len {
-        texts.push(normalise_text(active[i].text))
+        texts.push(compared_text(active[i].kind, active[i].text))
         sets.parent.push(i)
         sets.best.push(0.0)
     }
     for i in 0..active.len {
         for j in i + 1..active.len {
-            let score = similarity_from(texts[i], texts[j], least)
-            if score >= least { join_sets(mut sets, i, j, score) }
+            if likeness(texts[i], texts[j], least) is .Some(like) { join_sets(mut sets, i, j, like.similarity) }
         }
     }
     let out: Vec<MergeCluster> = []
@@ -65,7 +68,8 @@ priv fn merge_clusters(active: [KnowledgeEntry], least: f64) -> Vec<MergeCluster
         if members.len() < 2 { continue }
         let ids: Vec<str> = []
         for member in members { ids.push(member.id.clone()) }
-        out.push(MergeCluster { ids, similarity: js_round(sets.best[first] * SIMILARITY_FACTOR) / SIMILARITY_FACTOR, differences: entry_differences(members) })
+        let best = sets.best[first]
+        out.push(MergeCluster { ids, similarity: js_round(best * SIMILARITY_FACTOR) / SIMILARITY_FACTOR, differences: entry_differences(members), by_opening: best < least })
     }
     out
 }
@@ -124,11 +128,16 @@ priv fn candidates_json(candidates: SleepCandidates) -> std.json.Value {
         let differences: Vec<str> = []
         for difference in cluster.differences { differences.push(name_of(ENTRY_DIFFERENCES, difference)) }
         if !differences.is_empty() { members.push(("differences", texts_json(differences))) }
+        if cluster.by_opening { members.push(("sameOpening", .Bool(true))) }
         clusters.push(js_object(members))
     }
     let decisions: Vec<std.json.Value> = []
     for (left, right) in candidates.decisions { decisions.push(js_object([("ids", texts_json([left.clone(), right.clone()]))])) }
     let notes: Vec<std.json.Value> = []
     for one in candidates.notes { notes.push(js_object([("at", clikit.str_json(one.at)), ("note", count_json(one.note)), ("task", clikit.str_json(one.task)), ("text", clikit.str_json(one.text))])) }
-    js_object([("clusters", js_list(clusters)), ("decisions", js_list(decisions)), ("notes", js_list(notes))])
+    let out: Vec<(str, std.json.Value)> = [("clusters", js_list(clusters)), ("decisions", js_list(decisions)), ("notes", js_list(notes))]
+    let gone: Vec<std.json.Value> = []
+    for one in candidates.gone { gone.push(js_object([("id", clikit.str_json(one.id)), ("paths", texts_json(one.paths))])) }
+    if !gone.is_empty() { out.push(("gone", js_list(gone))) }
+    js_object(out)
 }

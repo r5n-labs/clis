@@ -9,12 +9,13 @@ priv const LEGACY_WORKFLOW_COMMAND: str = "##["
 priv const INERT_LEGACY_COMMAND: str = "##\u{ff3b}"
 
 priv fn render_verify(report: VerifyReport) -> str {
-    if report.tasks.is_empty() && report.config_changes.is_empty() && report.uncovered.is_empty() { return "No task to verify" }
+    if report.tasks.is_empty() && report.config_changes.is_empty() && report.uncovered.is_empty() && report.pruned.is_empty() { return "No task to verify" }
     let lines = verified_task_lines(report)
     for change in report.config_changes {
         lines.push("configuration changed: ${change.path}")
         for detail in change.details { lines.push("  $detail") }
     }
+    if !report.pruned.is_empty() { lines.push("pruned ${counted(report.pruned.len(), "done task")}, which 'ari compact' removed after they were judged: ${std.text.join(report.pruned, ", ")}") }
     let policy = report.reference.clone() ?? "the pushed commits that the unpushed ones build on"
     for one in report.uncovered {
         lines.push("uncovered ${short_commit(one.commit)} ${one.path}: no task's scope and window covers it (requireTask is true at $policy)")

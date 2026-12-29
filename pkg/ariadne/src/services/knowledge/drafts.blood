@@ -25,7 +25,6 @@ priv struct KnowledgeBudget {
     hint: str
 }
 
-priv const KNOWLEDGE_ID_WORDS: u64 = 6
 priv const ISO_DATE_LENGTH: u64 = 10
 priv const KNOWLEDGE_OVER_BUDGET: str = "KnowledgeOverBudget"
 priv const NOTE_DRAFT_HINT: str = "Shorten the text or fix the --kind and --scope values"

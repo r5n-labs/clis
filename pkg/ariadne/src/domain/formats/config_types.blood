@@ -139,6 +139,7 @@ priv struct KnowledgeSettings {
     merge_similarity: f64 = 0.75
     rehearsal_tasks: u64 = 10
     sleep_on_stop: bool = false
+    compact_on_stop: bool = false
 }
 
 @derive(Copy, std.Eq, std.Show)

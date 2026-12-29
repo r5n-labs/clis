@@ -167,7 +167,7 @@ priv fn changes_view(root: str, window: VerifyWindow) -> Option<std.json.Value> 
 
 priv fn lost_view(context: VerifyContext, selected: [str], histories: Map<str, TaskHistory>) -> Option<std.json.Value> needs { Reading } fails { clikit.Fault } {
     let out: Vec<std.json.Value> = []
-    for (id, problems) in lost_done_tasks(context, selected, histories)? { out.push(js_list([clikit.str_json(id), texts_json(problems)])) }
+    for (id, problems) in lost_done_tasks(context, selected, histories)?.problems { out.push(js_list([clikit.str_json(id), texts_json(problems)])) }
     .Some(js_list(out))
 }
 

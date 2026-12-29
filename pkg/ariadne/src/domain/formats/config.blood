@@ -79,7 +79,7 @@ priv fn read_context_settings(v: Option<view std.json.Value>) -> ContextSettings
 }
 
 priv fn read_knowledge_settings(v: Option<view std.json.Value>) -> KnowledgeSettings fails { ValidationError } {
-    let raw = read_object(v, "knowledge", ["maxEntryBytes", "maxBytes", "decayAfterTasks", "duplicateSimilarity", "mergeSimilarity", "rehearsalTasks", "sleepOnStop"])?
+    let raw = read_object(v, "knowledge", ["maxEntryBytes", "maxBytes", "decayAfterTasks", "duplicateSimilarity", "mergeSimilarity", "rehearsalTasks", "sleepOnStop", "compactOnStop"])?
     let own = KnowledgeSettings {}
     own.decay_after_tasks = setting(raw, "knowledge", "decayAfterTasks", own.decay_after_tasks, read_positive_integer)?
     own.duplicate_similarity = setting(raw, "knowledge", "duplicateSimilarity", own.duplicate_similarity, read_ratio)?
@@ -88,6 +88,7 @@ priv fn read_knowledge_settings(v: Option<view std.json.Value>) -> KnowledgeSett
     own.merge_similarity = setting(raw, "knowledge", "mergeSimilarity", own.merge_similarity, read_ratio)?
     own.rehearsal_tasks = setting(raw, "knowledge", "rehearsalTasks", own.rehearsal_tasks, read_non_negative_integer)?
     own.sleep_on_stop = setting(raw, "knowledge", "sleepOnStop", own.sleep_on_stop, read_boolean)?
+    own.compact_on_stop = setting(raw, "knowledge", "compactOnStop", own.compact_on_stop, read_boolean)?
     if own.merge_similarity > own.duplicate_similarity { fail invalid("knowledge.mergeSimilarity must not exceed knowledge.duplicateSimilarity") }
     if own.max_entry_bytes > own.max_bytes { fail invalid("knowledge.maxEntryBytes must not exceed knowledge.maxBytes") }
     own

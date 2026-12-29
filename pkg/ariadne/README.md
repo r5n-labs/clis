@@ -89,6 +89,7 @@ The second command is the work, which you would normally leave to an agent. An a
 | Remember something for the task, or for the project | `ari note <text>`, `ari note --global <text>` |
 | Print what an agent should know about the task | `ari context` |
 | Search, browse and consolidate the project's knowledge | `ari memory` |
+| Remove merged tasks and old knowledge from `.ari/` | `ari compact` |
 | Set ari up, check the setup, or take it out again | `ari install`, `ari doctor`, `ari uninstall` |
 | Look for a newer version, and install it | `ari update`, `ari update --apply` |
 | Check the tasks against git history, as CI does | `ari verify --base <ref>` |
