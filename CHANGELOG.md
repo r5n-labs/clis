@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-29 - @r5n/ariadne@0.21.0
+
+**Packages**
+- ✨ `@r5n/ariadne` 0.20.1 → 0.21.0
+
+### 🪨 Features
+**Packages:** `@r5n/ariadne`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`573ca98`](https://github.com/r5n-labs/clis/commit/573ca98) feat(ariadne): remove merged tasks and repeated knowledge with ari compact (#295)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): remove merged tasks and repeated knowledge with ari compact
+  
+  * fix(ariadne): keep both notes with an option of its own and link versions on request
+  
+  * test(ariadne): leave --keep-both out of the TypeScript comparisons
+  
+  * test(ariadne): wait until the killed agent group is gone
+  </details>
+
+</details>
+
 ## 2026-12-29 - @r5n/argus@0.10.3, @r5n/ariadne@0.20.1, @r5n/atlas@0.11.3, @r5n/hydra@3.1.3, @r5n/sisyphus@0.19.3
 
 **Packages**
