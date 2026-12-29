@@ -1,25 +1,16 @@
 #!/bin/sh
-set -eu
-
-unsupported() {
-  echo "hydra: unsupported platform $1; Hydra runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc)" >&2
-  exit 1
-}
+# Starts the program of the platform package. Where npm and bun put hydra this starts no other program,
+# because each one costs about as much time as hydra itself, and behind any other link only readlink. What
+# needs more is in locate: a package further up, and the words for a failure. An empty program counts as
+# missing, because some shells run it as a script that succeeds.
 
 locate() (
   self=$1
-  case $self in
-    */*) ;;
-    *) if [ -e "$self" ]; then self=./$self; else self=$(command -v -- "$self"); fi ;;
-  esac
-  while [ -L "$self" ]; do
-    target=$(readlink -- "$self")
-    case $target in
-      /*) self=$target ;;
-      *) self=$(dirname -- "$self")/$target ;;
-    esac
-  done
-  root=$(CDPATH= cd -P -- "$(dirname -- "$self")/.." && pwd)
+
+  unsupported() {
+    echo "hydra: unsupported platform $1; Hydra runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc)" >&2
+    exit 1
+  }
 
   os=$(uname -s)
   machine=$(uname -m)
@@ -37,7 +28,7 @@ locate() (
     unsupported "$os $machine without the glibc loader $loader"
   fi
 
-  directory=$root
+  directory=$(CDPATH= cd -P -- "$(dirname -- "$self")/.." && pwd)
   while :; do
     binary=$directory/node_modules/@r5n/hydra-$platform/bin/hydra
     if [ -f "$binary" ] && [ -s "$binary" ] && [ -x "$binary" ]; then
@@ -52,9 +43,37 @@ locate() (
   exit 1
 )
 
-set -- "$(locate "$0")" "$@"
+_hydra_self=$0
+case $_hydra_self in
+  */*) ;;
+  *) if [ -e "$_hydra_self" ]; then _hydra_self=./$_hydra_self; else _hydra_self=$(command -v -- "$_hydra_self"); fi ;;
+esac
 
-if [ -z "$1" ]; then
-  exit 1
-fi
-exec "$@"
+while [ -L "$_hydra_self" ]; do
+  for _hydra_scope in install/global/node_modules/@r5n lib/node_modules/@r5n @r5n; do
+    _hydra_target=${_hydra_self%/*}/../$_hydra_scope/hydra/bin/hydra
+    if [ "$_hydra_self" -ef "$_hydra_target" ]; then
+      _hydra_self=$_hydra_target
+      continue 2
+    fi
+  done
+  _hydra_target=$(readlink -- "$_hydra_self")
+  case $_hydra_target in
+    /*) _hydra_self=$_hydra_target ;;
+    *) _hydra_self=${_hydra_self%/*}/$_hydra_target ;;
+  esac
+done
+
+# A machine with the loaders of two processors gets a name that no package has, and locate asks uname.
+_hydra_platform=
+if [ -e /lib64/ld-linux-x86-64.so.2 ]; then _hydra_platform=${_hydra_platform}linux-x64; fi
+if [ -e /lib/ld-linux-aarch64.so.1 ]; then _hydra_platform=${_hydra_platform}linux-arm64; fi
+if [ -d /System/Library/CoreServices ]; then _hydra_platform=${_hydra_platform}darwin-arm64; fi
+
+for _hydra_scope in "${_hydra_self%/*}/../.." "${_hydra_self%/*}/../node_modules/@r5n"; do
+  _hydra_binary=$_hydra_scope/hydra-$_hydra_platform/bin/hydra
+  if [ -f "$_hydra_binary" ] && [ -s "$_hydra_binary" ] && [ -x "$_hydra_binary" ]; then exec "$_hydra_binary" "$@"; fi
+done
+
+_hydra_binary=$(locate "$_hydra_self") || exit 1
+exec "$_hydra_binary" "$@"

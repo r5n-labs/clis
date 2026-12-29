@@ -116,6 +116,14 @@ hoisted() {
   for name in ari ariadne; do ln -s ../@r5n/ariadne/bin/ariadne "$1/packages/web/node_modules/.bin/$name"; done
 }
 
+# What `npm install` makes in a project.
+npm_local() {
+  package "$1/node_modules/@r5n/ariadne"
+  program "$1/node_modules/@r5n/ariadne-$platform"
+  mkdir -p "$1/node_modules/.bin"
+  for name in ari ariadne; do ln -s ../@r5n/ariadne/bin/ariadne "$1/node_modules/.bin/$name"; done
+}
+
 check_runs() {
   label=$1
   shift
@@ -213,6 +221,8 @@ expect_started() {
 expect_started "npm" "$scratch/npm/bin/ari" ""
 expect_started "bun" "$scratch/.bun/bin/ari" ""
 expect_started "pnpm" "$scratch/pnpm/global/5/node_modules/@r5n/ariadne/bin/ariadne" ""
+npm_local "$scratch/project"
+expect_started "a project" "$scratch/project/node_modules/.bin/ari" ""
 expect_started "a link elsewhere" "$scratch/links/npm" "readlink "
 
 # system <name> <marker>...: a launcher that sees only these markers of a system.

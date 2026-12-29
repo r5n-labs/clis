@@ -1,25 +1,16 @@
 #!/bin/sh
-set -eu
-
-unsupported() {
-  echo "argus: unsupported platform $1; Argus runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc)" >&2
-  exit 1
-}
+# Starts the program of the platform package. Where npm and bun put argus this starts no other program,
+# because each one costs about as much time as argus itself, and behind any other link only readlink. What
+# needs more is in locate: a package further up, and the words for a failure. An empty program counts as
+# missing, because some shells run it as a script that succeeds.
 
 locate() (
   self=$1
-  case $self in
-    */*) ;;
-    *) if [ -e "$self" ]; then self=./$self; else self=$(command -v -- "$self"); fi ;;
-  esac
-  while [ -L "$self" ]; do
-    target=$(readlink -- "$self")
-    case $target in
-      /*) self=$target ;;
-      *) self=$(dirname -- "$self")/$target ;;
-    esac
-  done
-  root=$(CDPATH= cd -P -- "$(dirname -- "$self")/.." && pwd)
+
+  unsupported() {
+    echo "argus: unsupported platform $1; Argus runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc)" >&2
+    exit 1
+  }
 
   os=$(uname -s)
   machine=$(uname -m)
@@ -37,7 +28,7 @@ locate() (
     unsupported "$os $machine without the glibc loader $loader"
   fi
 
-  directory=$root
+  directory=$(CDPATH= cd -P -- "$(dirname -- "$self")/.." && pwd)
   while :; do
     binary=$directory/node_modules/@r5n/argus-$platform/bin/argus
     if [ -f "$binary" ] && [ -s "$binary" ] && [ -x "$binary" ]; then
@@ -52,9 +43,37 @@ locate() (
   exit 1
 )
 
-set -- "$(locate "$0")" "$@"
+_argus_self=$0
+case $_argus_self in
+  */*) ;;
+  *) if [ -e "$_argus_self" ]; then _argus_self=./$_argus_self; else _argus_self=$(command -v -- "$_argus_self"); fi ;;
+esac
 
-if [ -z "$1" ]; then
-  exit 1
-fi
-exec "$@"
+while [ -L "$_argus_self" ]; do
+  for _argus_scope in install/global/node_modules/@r5n lib/node_modules/@r5n @r5n; do
+    _argus_target=${_argus_self%/*}/../$_argus_scope/argus/bin/argus
+    if [ "$_argus_self" -ef "$_argus_target" ]; then
+      _argus_self=$_argus_target
+      continue 2
+    fi
+  done
+  _argus_target=$(readlink -- "$_argus_self")
+  case $_argus_target in
+    /*) _argus_self=$_argus_target ;;
+    *) _argus_self=${_argus_self%/*}/$_argus_target ;;
+  esac
+done
+
+# A machine with the loaders of two processors gets a name that no package has, and locate asks uname.
+_argus_platform=
+if [ -e /lib64/ld-linux-x86-64.so.2 ]; then _argus_platform=${_argus_platform}linux-x64; fi
+if [ -e /lib/ld-linux-aarch64.so.1 ]; then _argus_platform=${_argus_platform}linux-arm64; fi
+if [ -d /System/Library/CoreServices ]; then _argus_platform=${_argus_platform}darwin-arm64; fi
+
+for _argus_scope in "${_argus_self%/*}/../.." "${_argus_self%/*}/../node_modules/@r5n"; do
+  _argus_binary=$_argus_scope/argus-$_argus_platform/bin/argus
+  if [ -f "$_argus_binary" ] && [ -s "$_argus_binary" ] && [ -x "$_argus_binary" ]; then exec "$_argus_binary" "$@"; fi
+done
+
+_argus_binary=$(locate "$_argus_self") || exit 1
+exec "$_argus_binary" "$@"
