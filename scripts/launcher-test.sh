@@ -107,6 +107,14 @@ hoisted() {
   ln -s ../@r5n/$bin/bin/$bin "$1/packages/web/node_modules/.bin/$bin"
 }
 
+npm_local() {
+  scope=$1/node_modules/@r5n
+  package "$scope/$bin"
+  platform_package "$scope/$bin-$platform"
+  mkdir -p "$1/node_modules/.bin"
+  ln -s ../@r5n/$bin/bin/$bin "$1/node_modules/.bin/$bin"
+}
+
 check_runs() {
   label=$1
   shift
@@ -158,6 +166,20 @@ expect_eq "variables named like the launcher's" "$(printf '%s\n' "$direct" | gre
 out=$(cd "$scratch/bun/install/global/node_modules/@r5n/$bin/bin" && sh "$bin" arguments ok) || fail "bare script name exited $?"
 expect_eq "bare script name" "$out" "ok|"
 
+# Each program that the launcher starts costs about as much time as the CLI itself.
+mkdir "$scratch/tools"
+for tool in readlink uname dirname sysctl; do
+  printf '#!/bin/sh\necho %s >> "%s"\nexit 1\n' "$tool" "$scratch/started" > "$scratch/tools/$tool"
+  chmod 755 "$scratch/tools/$tool"
+done
+npm_local "$scratch/local"
+for run in "$scratch/npm/bin/$bin" "$scratch/bun/bin/$bin" "$scratch/local/node_modules/.bin/$bin"; do
+  : > "$scratch/started"
+  out=$(PATH="$scratch/tools:$PATH" "$run" arguments ok) || fail "$run without other programs: exited $?"
+  expect_eq "$run without other programs" "$out" "ok|"
+  expect_eq "programs started by $run" "$(tr '\n' ' ' < "$scratch/started")" ""
+done
+
 fake_uname() {
   mkdir -p "$scratch/uname-$1-$2"
   printf '#!/bin/sh\necho %s\n' "${3:-0}" > "$scratch/uname-$1-$2/sysctl"
@@ -177,15 +199,15 @@ expect_failure() {
   expect_eq "$label message" "$err" "$message"
 }
 
+npm_global "$scratch/npm-bare" without "$platform"
 for pair in "FreeBSD amd64" "Darwin x86_64" "Linux armv7l" "MINGW64_NT-10.0-26100 x86_64"; do
   set -- $pair
   shims=$(fake_uname "$1" "$2")
   expect_failure "unsupported $1 $2" \
     "$bin: unsupported platform $1 $2; $supported" \
-    env PATH="$shims:$PATH" "$scratch/npm/bin/$bin"
+    env PATH="$shims:$PATH" "$scratch/npm-bare/bin/$bin"
 done
 
-npm_global "$scratch/npm-bare" without "$platform"
 expect_failure "missing platform package" \
   "$bin: the package @r5n/$bin-$platform for $(uname -s) $(uname -m) is not installed; reinstall @r5n/$bin without --no-optional or --omit=optional" \
   "$scratch/npm-bare/bin/$bin"

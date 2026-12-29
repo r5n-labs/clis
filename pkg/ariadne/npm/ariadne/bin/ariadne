@@ -50,7 +50,7 @@ case $_ari_self in
 esac
 
 while [ -L "$_ari_self" ]; do
-  for _ari_scope in install/global/node_modules/@r5n lib/node_modules/@r5n; do
+  for _ari_scope in install/global/node_modules/@r5n lib/node_modules/@r5n @r5n; do
     _ari_target=${_ari_self%/*}/../$_ari_scope/ariadne/bin/ariadne
     if [ "$_ari_self" -ef "$_ari_target" ]; then
       _ari_self=$_ari_target
