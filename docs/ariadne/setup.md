@@ -117,6 +117,8 @@ ari update --apply     # update with the package manager that installed ari, in 
 
 `ari update --notify off` turns the check and the notices off for you, and `ARI_UPDATE_CHECK=0` turns them off for one environment. [The update check](reference.md#the-update-check) lists the other switches and how to use a mirror of the registry.
 
+**Update everybody before you commit hooks for Antigravity CLI.** An ari from before that support does not know the agent, so with `.agents/hooks.json` in the repository every edit and every command of Antigravity CLI is refused until that person updates. It also refuses a configuration that names one of the two Antigravity usage parsers in `run.usage`, which concerns CI as well.
+
 ## Taking ari out
 
 `ari uninstall` removes the agent hooks, the auto memory setting and the git hooks and gives every file back byte for byte, as long as nothing changed it since. `--dry-run` shows the plan. It leaves `.ari/`, your tasks and the `AGENTS.md` block alone and says how to remove them. Agents' hooks refuse the command, so an agent cannot take its own guardrails away. See [`ari uninstall`](reference.md#ari-uninstall---agent-list---hooks---git-hooks---mcp---skills---scope-projectuser---dry-run---yes-json).
