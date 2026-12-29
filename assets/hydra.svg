@@ -1,18 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title">
   <title id="title">Hydra: three serpent heads</title>
-  <defs>
-    <g id="head">
-      <path d="M56 0h20l13-10M76 0l13 10" fill="none" stroke="#e0703f" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M-4-22C6-32 24-34 35-28l23 16c7 6 7 18 0 24L35 28C24 34 6 32-4 22Z" fill="#f0e9d8"/>
-      <circle cx="31" cy="-12" r="8" fill="#0f0f0e"/>
-    </g>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="#0f0f0e"/>
-  <g fill="none" stroke="#f0e9d8" stroke-width="44" stroke-linecap="round">
-    <path d="M140.9 220.7A40 40 0 0 1 164 257v44a92 92 0 0 0 184 0v-44a40 40 0 0 1 23.1-36.3"/>
-    <path d="M256 393V191"/>
-  </g>
-  <use href="#head" transform="translate(140.9 220.7) rotate(-155) scale(1 -1)"/>
-  <use href="#head" transform="translate(371.1 220.7) rotate(-25)"/>
-  <use href="#head" transform="translate(256 191) rotate(-90)"/>
+  <clipPath id="c"><circle cx="256" cy="256" r="240"/></clipPath><circle cx="256" cy="256" r="250" fill="#0f0f0e"/><circle cx="256" cy="256" r="230" fill="#dc1a1e"/><g clip-path="url(#c)" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M118 262C118 350 176 398 256 398C336 398 394 350 394 262M256 210V520" stroke="#0f0f0e" stroke-width="42"/>
+<g transform="translate(118 226) rotate(0)"><path d="M0-56V-84L-14-100M0-84L14-100" stroke="#f2ebdb" stroke-width="9"/><path d="M-9-58H9L44 12L20 44H-20L-44 12Z" fill="#0f0f0e" stroke="#0f0f0e" stroke-width="16"/><path d="M-32 4L-11 14L-24 22ZM32 4L11 14L24 22Z" fill="#f2ebdb" stroke="#f2ebdb" stroke-width="5"/></g><g transform="translate(256 172) rotate(0)"><path d="M0-56V-84L-14-100M0-84L14-100" stroke="#f2ebdb" stroke-width="9"/><path d="M-9-58H9L44 12L20 44H-20L-44 12Z" fill="#0f0f0e" stroke="#0f0f0e" stroke-width="16"/><path d="M-32 4L-11 14L-24 22ZM32 4L11 14L24 22Z" fill="#f2ebdb" stroke="#f2ebdb" stroke-width="5"/></g><g transform="translate(394 226) rotate(0)"><path d="M0-56V-84L-14-100M0-84L14-100" stroke="#f2ebdb" stroke-width="9"/><path d="M-9-58H9L44 12L20 44H-20L-44 12Z" fill="#0f0f0e" stroke="#0f0f0e" stroke-width="16"/><path d="M-32 4L-11 14L-24 22ZM32 4L11 14L24 22Z" fill="#f2ebdb" stroke="#f2ebdb" stroke-width="5"/></g></g>
 </svg>
