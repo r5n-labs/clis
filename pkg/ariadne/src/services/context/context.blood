@@ -25,14 +25,16 @@ priv fn build_context(root: str, options: ContextOptions) -> ContextPack needs {
     let task = read_task(root, id, config)?.task
     let entries = active_entries(root, local_directory(root)?)?
     let scope = task.contract.scope
-    let area = scope_area(scope, repository_files(root)?)
+    let files = repository_files(root)?
+    let area = scope_area(scope, files)
+    let doubts = EntryDoubts { changed: changed_evidence(root, entries, files), marks: stored_marks(root)? }
     let header = header_section(root, task)?
     let rules = relevant_rules(area, entries)
     let query = task_query(task.contract)
     let candidates = failure_candidates(task.record.last_failure, options.command_output)
-    candidates.append_move(rule_candidates(scope, rules, query))
+    candidates.append_move(rule_candidates(scope, rules, query, doubts))
     candidates.append_move(note_candidates(task.record.notes))
-    candidates.append_move(knowledge_candidates(area, entries, rules, query))
+    candidates.append_move(knowledge_candidates(area, entries, rules, query, doubts))
     candidates.append_move(journal_candidates(journal_tail(state, id, config.context.journal_tail)?))
     let pack = assemble_context(id, contract_file(id)?, budget, header, contract_section(task.contract), candidates)
     if options.journal && !(task.record.status is .Done) { append_journal(state, context_event(pack))? }

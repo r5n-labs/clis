@@ -58,7 +58,7 @@ priv fn entry_choice(entry: KnowledgeEntry, prefix: str) -> clikit.Choice needs 
     let mark = LOCAL_MARK.trim()
     let tier = if is_local_id(entry.id) { mark[1..mark.len() - 1].clone() } else { "committed" }
     let scope = if entry.scope.is_empty() { "all paths" } else { std.text.join(entry.scope, ", ") }
-    browse_choice(label, "$prefix${name_of(KNOWLEDGE_STATUSES, entry.status)}, $tier, scope $scope, from ${listed_or_none(entry.sources)}", false)
+    browse_choice(label, "$prefix${name_of(KNOWLEDGE_STATUSES, entry.status)}, $tier, scope $scope, from ${listed_or_none(shown_sources(entry.sources))}", false)
 }
 
 priv fn task_choice(row: TaskNotesRow) -> clikit.Choice needs { clikit.Console } {

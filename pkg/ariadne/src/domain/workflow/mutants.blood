@@ -1,0 +1,97 @@
+namespace ariadne
+
+/// A small change of one line which a test of that line should notice.
+@derive(std.Eq, std.Show)
+priv struct Mutant {
+    path: str
+    /// The line, counted from 1.
+    line: u64
+    /// Where in the file `from` begins.
+    at: u64
+    from: str
+    to: str
+}
+
+/// What a mutant puts in the place of what. Each one leaves a program that can still run, because a check that
+/// fails to compile would say nothing about the tests. Of two that begin alike the longer one comes first.
+priv const MUTATIONS: [(str, str); 20] = [
+    ("===", "!=="), ("!==", "==="), ("==", "!="), ("!=", "=="), (" <= ", " > "), (" >= ", " < "), (" < ", " >= "), (" > ", " <= "), (" && ", " || "), (" || ", " && "),
+    (" and ", " or "), (" or ", " and "), (" + ", " - "), (" - ", " + "), (" * ", " / "), (" / ", " * "), ("true", "false"), ("false", "true"), ("True", "False"), ("False", "True"),
+]
+/// How a line begins that no program runs.
+priv const COMMENT_STARTS: [str; 7] = ["//", "#", "*", "/*", "--", "<!--", "\"\"\""]
+/// The endings of files that hold no program.
+priv const PLAIN_ENDINGS: [str; 16] = [".md", ".mdx", ".txt", ".rst", ".adoc", ".json", ".jsonc", ".yaml", ".yml", ".toml", ".lock", ".csv", ".svg", ".xml", ".html", ".css"]
+
+priv fn holds_program(path: str) -> bool {
+    !PLAIN_ENDINGS.any({ ending => path.ends_with(ending) })
+}
+
+/// One mutant for each line of `now`, the text of the file `path`, that `before` does not have and that has
+/// something to alter.
+priv fn mutants_of(path: str, before: str, now: str) -> Vec<Mutant> {
+    let known: Set<str> = Set.new()
+    for line in before.split("\n") { known.insert(line.trim()) }
+    let out: Vec<Mutant> = []
+    let start: u64 = 0
+    let number: u64 = 0
+    for line in now.split("\n") {
+        number += 1
+        if !known.contains(line.trim()) && mutation_in(line) is .Some((at, from, to)) { out.push(Mutant { path: path.clone(), line: number, at: start + at, from, to }) }
+        start += line.len() + 1
+    }
+    out
+}
+
+/// The first place in the code of `line` that can be altered, with what stands there and what comes instead.
+priv fn mutation_in(line: str) -> Option<(u64, str, str)> {
+    let text = line.trim()
+    if COMMENT_STARTS.any({ start => text.starts_with(start) }) { return .None }
+    let bytes = std.bytes.of_str(line)
+    let at: u64 = 0
+    while at < bytes.len() {
+        if is_quote(bytes[at]) && closing_quote(bytes, at) is .Some(end) {
+            at = end + 1
+            continue
+        }
+        if bytes[at..].starts_with(['/', '/']) || bytes[at..].starts_with([' ', '#', ' ']) { return .None }
+        for (from, to) in MUTATIONS { if stands_at(bytes, at, from) { return .Some((at, from.clone(), to.clone())) } }
+        at += 1
+    }
+    .None
+}
+
+/// Where the text that the quote at `open` begins ends, none when the line does not end it.
+priv fn closing_quote(bytes: [u8], open: u64) -> Option<u64> {
+    let at = open + 1
+    while at < bytes.len {
+        if bytes[at] == bytes[open] { return .Some(at) }
+        at += if bytes[at] == '\\' { 2 } else { 1 }
+    }
+    .None
+}
+
+/// Whether `what` stands at `at`, and as a word of its own when it is one.
+priv fn stands_at(bytes: [u8], at: u64, what: str) -> bool {
+    if !bytes[at..].starts_with(std.bytes.of_str(what)) { return false }
+    if !is_name_byte(what.byte(0)) { return true }
+    let end = at + what.len()
+    (at == 0 || !is_name_byte(bytes[at - 1])) && (end == bytes.len || !is_name_byte(bytes[end]))
+}
+
+priv fn is_name_byte(byte: u8) -> bool {
+    byte == '_' || is_digit(byte) || (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z')
+}
+
+/// `text` with `mutant` in it.
+priv fn mutated(text: str, mutant: Mutant) -> str {
+    "${text[..mutant.at]}${mutant.to}${text[mutant.at + mutant.from.len()..]}"
+}
+
+/// At most `limit` of `mutants`, from everywhere among them and always the same ones.
+priv fn spread_mutants(mutants: [Mutant], limit: u64) -> Vec<Mutant> {
+    if mutants.len <= limit { return mutants.to_vec() }
+    let out: Vec<Mutant> = []
+    for i in 0..limit { out.push(mutants[i * mutants.len / limit].clone()) }
+    out
+}

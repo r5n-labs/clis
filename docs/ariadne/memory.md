@@ -61,9 +61,30 @@ ari reminds you of this: a plain `ari note --global` that says nearly what an ac
 
 The new entry takes over the kind and scope of the old one unless you name others. A constraint or decision also needs `--force`. The command prints an id with which `ari memory --sleep --undo <id>` takes both changes back; this deletes the text of the correction for good. When the correction already exists, `ari memory <old> --archive --superseded-by <new>` links the two. Both forms refuse inside an unattended run, so an agent there writes a plain note and a person links the entries afterwards. See [Superseding an entry](reference.md#superseding-an-entry).
 
+## Whether an entry is still true
+
+An entry can name the code that shows it. ari keeps a digest of those lines and tells whoever reads the entry when they changed:
+
+```sh
+ari note --global --evidence src/profile.ts:12-30 "A profile inherits from one parent"
+ari memory a-profile-inherits                                      # says whether the evidence is unchanged
+ari memory a-profile-inherits --evidence src/profile.ts:14-33      # you looked, and it still holds
+```
+
+Lines that only moved within their file still count as unchanged. When they changed or are gone, the context pack marks the entry with `may be outdated`, and `ari memory --sleep` and `ari doctor` list it. ari archives nothing for that reason: read the code, then name the new lines or correct the entry.
+
+After you worked with an entry, say what it did for you:
+
+```sh
+ari memory builds-use-npm --misled     # it sent the active task the wrong way
+ari memory a-profile-inherits --helped
+```
+
+A task has one mark for an entry, in its record. An entry that misled more tasks than it helped comes last in the context pack, is listed by the sleep pass and is the first to go when the knowledge is over its budget. See [Evidence and marks](reference.md#evidence-and-marks).
+
 ## Keeping it small
 
-`ari memory --sleep` consolidates: it removes the journals of done tasks, archives exact duplicates and entries that the recent tasks did not use, and keeps the active text within `knowledge.maxBytes`. It never archives a constraint or a decision, and it only reports what needs judgement: entries that are nearly the same, entries that name files which are gone, notes that could become knowledge, decisions that overlap.
+`ari memory --sleep` consolidates: it removes the journals of done tasks, archives exact duplicates and entries that the recent tasks did not use, and keeps the active text within `knowledge.maxBytes`. It never archives a constraint or a decision, and it only reports what needs judgement: entries that are nearly the same, entries that name files which are gone, entries whose evidence changed or that misled tasks, notes that could become knowledge, decisions that overlap.
 
 ```sh
 ari memory --sleep --dry-run    # show what would change

@@ -15,12 +15,15 @@ What ari remembers between tasks, and the commands `ari note`, `ari context` and
 | lists, searches, archives | `list_entries`, `search_knowledge`, `show_knowledge`, `archive_knowledge`; the options are `ListOptions` and `ArchiveOptions` |
 | an entry that has to be there | `require_entry`, `require_changeable_entry`, then `rewrite_entry` |
 | an entry that replaces another | `supersede_entry(root, id, SupersedeInput { .. }, force)` gives `SupersedeResult`, with the warnings for the caller to print |
+| the code that shows an entry | `taken_evidence(root, asked)` gives sources for `EntryDraft.evidence`; `evidence_standing(root, entry, files)`, `changed_evidence(root, entries, files)`; `evidence_in(sources)` and `origins_in(sources)` part them from the tasks |
+| what tasks said about an entry | `mark_entry(root, id, mark, task)`, `stored_marks(root)`, `marks_of(counts, id)`, `misleads(marks)`; `used_entries(record.knowledge_used)` is the list without the marks |
 | changes that can be undone | `with_sleep_lock(state) { => .. }`, `write_ledger(state, at, work)`, `carry_out_logged(entry, try { work()? })?`, `prune_ledger(state, keep)` |
 | the context of a task | `build_context(root, ContextOptions { .. })` gives `ContextPack`, and `context_pack_json(pack)` the document |
 | a failure in it, and in the prompt of a run | `failure_parts(failure, command_output)`, `detail_line`, `summary_line` |
 
 - **Never take `std.f64.ln` for a score.** It differs from the logarithm of JavaScript in the last bit for one number in ten, and two entries with the same score then change places. `natural_log` rounds every value correctly.
 - A change of an entry runs inside `with_sleep_lock` and reads the entry again there; a new entry takes its id inside `with_knowledge_ids_lock`. A change of more than one file goes through `write_ledger` and `carry_out_logged` first, so that a change that stops half way says how to take it back.
+- `sources` and `knowledgeUsed` are free lists for every version of ari, so evidence and marks stand there and not under keys of their own, which an older ari would refuse. Never show or count either list without `origins_in` or `used_entries`.
 - A caller builds the guard before it takes a lock, and writes through it inside.
 - The bytes of a context are part of its contract: agents keep it by its `sha256`. Every length in `layout.blood` is one of bytes, and `footer_reserve` counts on the longest last line that can come out. Change neither without the sweeps of `context_tests.blood`, which ask for the context at one budget after another.
 - Text that a person, an agent or a check wrote gets into the context only through `quoted`, `item_text`, `fenced_block`, `code_span` or `one_line`. The story `quoting` has a text for every line end and every start of a block of Markdown.
@@ -71,7 +74,7 @@ What ari remembers between tasks, and the commands `ari note`, `ari context` and
 | For | Use |
 |-----|-----|
 | what the commands take | `note_command()`, `context_command()`, `memory_command()`, each a `clikit.CommandDoc` |
-| `ari note` | `run_note(NoteFlags { file, force, global, keep_both, kind, local, scope, stdin, supersedes }, words)` |
+| `ari note` | `run_note(NoteFlags { evidence, file, force, global, keep_both, kind, local, scope, stdin, supersedes }, words)` |
 | `ari context` | `run_context(id, budget)`; the budget is the number as it was parsed |
 | `ari memory` | `run_memory(MemoryFlags { .. }, operands, json)`; `memory_request(flags, operands, json)` gives a `MemoryRequest`, or the usage error of a combination that ari does not take |
 | the browser | `browse_memory(root)` |

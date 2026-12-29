@@ -47,14 +47,19 @@ priv fn evaluate_regression(input: RegressionInput, trusted: str -> () fails E) 
 /// Runs the set-up and the checks `specs` in `directory`, the worktree of the base commit.
 priv fn run_on_base(input: RegressionInput, specs: [CommandSpec], test_files: [str], directory: str, trusted: str -> () fails E) -> BaseRun needs { Gates } fails { clikit.Fault, E } {
     for path in test_files { apply_file(input.root, directory, path)? }
-    let setup: Vec<CommandSpec> = []
-    for i in 0..input.config.regression_setup.len() { setup.push(CommandSpec { name: "setup[$i]", run: input.config.regression_setup[i].clone(), timeout_seconds: input.config.check_timeout_seconds }) }
-    if !setup.is_empty() { trusted(REGRESSION_SETUP_ACTION)? }
-    let prepared = run_specs(setup, .Pass, directory, input.label)?
+    let prepared = run_regression_setup(input, directory, trusted)?
     if prepared.any({ one => !one.ok }) { return BaseRun { setup: prepared } }
     let renamed: Vec<CommandSpec> = []
     for spec in specs { renamed.push(CommandSpec { name: "${spec.name}$BASE_SUFFIX", run: spec.run.clone(), timeout_seconds: spec.timeout_seconds }) }
     BaseRun { setup: prepared, checks: run_specs(renamed, .Fail, directory, input.label)? }
+}
+
+/// Runs the commands of `regression.setup` in `directory`.
+priv fn run_regression_setup(input: RegressionInput, directory: str, trusted: str -> () fails E) -> Vec<CheckEvidence> needs { Gates } fails { clikit.Fault, E } {
+    let setup: Vec<CommandSpec> = []
+    for i in 0..input.config.regression_setup.len() { setup.push(CommandSpec { name: "setup[$i]", run: input.config.regression_setup[i].clone(), timeout_seconds: input.config.check_timeout_seconds }) }
+    if !setup.is_empty() { trusted(REGRESSION_SETUP_ACTION)? }
+    run_specs(setup, .Pass, directory, input.label)?
 }
 
 /// Makes `path` in the worktree `directory` what it is in `root`: a file, a link or nothing. A link on the

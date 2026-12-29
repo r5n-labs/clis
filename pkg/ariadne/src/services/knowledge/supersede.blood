@@ -6,6 +6,7 @@ priv struct SupersedeInput {
     kind: Option<KnowledgeKind> = .None
     scope: Option<Vec<str>> = .None
     text: str
+    evidence: Vec<str> = []
 }
 
 @derive(std.Eq, std.Show)
@@ -90,5 +91,5 @@ priv fn superseding_draft(config: AriConfig, old: KnowledgeEntry, input: Superse
     let scope = if input.scope is .Some(own) { own.clone() } else {
         with_validation("note", "The scope is inherited from \"${old.id}\"; pass --scope to replace it", try read_written_glob_list(.Some(texts_json(old.scope)), "note.scope"))?
     }
-    note_draft(config, EntryDraft { kind: input.kind ?? old.kind, scope, text: input.text.clone() })?
+    note_draft(config, EntryDraft { kind: input.kind ?? old.kind, scope, text: input.text.clone(), evidence: input.evidence.clone() })?
 }

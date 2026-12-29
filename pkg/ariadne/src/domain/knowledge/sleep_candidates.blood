@@ -32,6 +32,10 @@ priv struct SleepCandidates {
     decisions: Vec<(str, str)> = []
     /// The entries that name files which are gone.
     gone: Vec<GoneFiles> = []
+    /// The entries whose evidence is no longer what it was.
+    changed: Vec<ChangedEvidence> = []
+    /// The entries that misled more tasks than they helped.
+    misled: Vec<MisledEntry> = []
 }
 
 /// The candidates among the active entries `active`, which are in the order of their ids. `least` is
@@ -139,5 +143,10 @@ priv fn candidates_json(candidates: SleepCandidates) -> std.json.Value {
     let gone: Vec<std.json.Value> = []
     for one in candidates.gone { gone.push(js_object([("id", clikit.str_json(one.id)), ("paths", texts_json(one.paths))])) }
     if !gone.is_empty() { out.push(("gone", js_list(gone))) }
+    let (changed, misled): (Vec<std.json.Value>, Vec<std.json.Value>) = ([], [])
+    for one in candidates.changed { changed.push(js_object([("evidence", texts_json(one.places)), ("id", clikit.str_json(one.id))])) }
+    if !changed.is_empty() { out.push(("changed", js_list(changed))) }
+    for one in candidates.misled { misled.push(js_object([("helped", count_json(one.marks.helped)), ("id", clikit.str_json(one.id)), ("misled", count_json(one.marks.misled))])) }
+    if !misled.is_empty() { out.push(("misled", js_list(misled))) }
     js_object(out)
 }

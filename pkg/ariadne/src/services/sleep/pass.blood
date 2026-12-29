@@ -72,6 +72,8 @@ priv fn read_sleep_facts(root: str, with_candidates: bool) -> SleepFacts needs {
         notes: candidates.notes.len(),
         decisions: candidates.decisions.len(),
         gone: candidates.gone.len(),
+        changed: candidates.changed.len(),
+        misled: candidates.misled.len(),
         stale,
     }
 }
@@ -105,6 +107,12 @@ priv fn found_candidates(root: str, entries: Map<str, KnowledgeEntry>, tasks: [T
     let active = retirable_of(entries)
     let out = candidates_of(active, tasks, files, config.knowledge.merge_similarity)
     out.gone = entries_with_gone_files(root, active, files)?
+    out.changed = changed_evidence(root, active, files)
+    let marks = stored_marks(root)?
+    for entry in active {
+        let own = marks_of(marks, entry.id)
+        if misleads(own) { out.misled.push(MisledEntry { id: entry.id.clone(), marks: own }) }
+    }
     out
 }
 
@@ -219,7 +227,8 @@ priv fn decay(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], pruned: [Fin
     out
 }
 
-/// Archives the least used entries, the oldest of them first, until the rest fits into `max_bytes`. When
+/// Archives entries until the rest fits into `max_bytes`: those that misled tasks before those that helped them,
+/// then the least used ones, the oldest of them first. When
 /// that cannot help it archives nothing, and gives what the constraints and decisions hold if they alone are
 /// too much.
 priv fn enforce_budget(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], pruned: [FinishedTask], max_bytes: u64) -> (Vec<Retirement>, Option<u64>) {
@@ -228,7 +237,9 @@ priv fn enforce_budget(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], pru
     if held > max_bytes { return ([], .Some(held)) }
     if kept_bytes(active) > max_bytes { return ([], .None) }
     let uses: Map<str, u64> = Map.new()
+    let marks: Map<str, MarkCount> = Map.new()
     for task in finished_tasks(tasks, pruned) {
+        count_marks(mut marks, task.used)
         for id in credited_uses(task.used, entries) {
             let count = uses.lookup(id) ?? 0
             uses.insert(id.clone(), count + 1)
@@ -236,6 +247,8 @@ priv fn enforce_budget(mut entries: Map<str, KnowledgeEntry>, tasks: [Task], pru
     }
     let eligible = unprotected_of(entries)
     eligible.sort_by { a, b =>
+        let useful = compare_marks(marks_of(marks, a.id), marks_of(marks, b.id))
+        if useful != .Equal { return useful }
         let (left, right): (u64, u64) = (uses.lookup(a.id) ?? 0, uses.lookup(b.id) ?? 0)
         if left == right { compare_age(a, b) } else if left < right { .Less } else { .Greater }
     }

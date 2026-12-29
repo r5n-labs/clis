@@ -10,6 +10,21 @@ priv struct ContextCandidate {
     below_first: bool = false
 }
 
+/// What speaks against the entries of a context.
+@derive(std.Eq, std.Show)
+priv struct EntryDoubts {
+    changed: Vec<ChangedEvidence> = []
+    marks: Map<str, MarkCount> = Map.new()
+}
+
+priv fn doubt_words(doubts: EntryDoubts, id: str) -> str {
+    let out = ""
+    for one in doubts.changed { if one.id == id { out.push(" (may be outdated: ${glob_list(one.places)} changed since)") } }
+    let marks = marks_of(doubts.marks, id)
+    if misleads(marks) { out.push(" (misled ${counted(marks.misled, "task")}, helped ${marks.helped})") }
+    out
+}
+
 /// A constraint or a decision that applies to a task, and what its place depends on.
 priv struct RankedRule {
     entry: KnowledgeEntry
@@ -40,13 +55,13 @@ priv fn relevant_rules(area: ScopeArea, entries: [KnowledgeEntry]) -> Vec<Knowle
 }
 
 /// `rules` from the one that says most about a task with the scope `scope`.
-priv fn rule_candidates(scope: [str], rules: [KnowledgeEntry], query: str) -> Vec<ContextCandidate> {
+priv fn rule_candidates(scope: [str], rules: [KnowledgeEntry], query: str, doubts: EntryDoubts) -> Vec<ContextCandidate> {
     let globs = scope_globs(scope)
     let ranked: Vec<RankedRule> = []
     for one in scored_entries(query, rules) { ranked.push(RankedRule { entry: one.entry.clone(), rank: scope_specificity(one.entry.scope, globs), score: one.score }) }
     ranked.sort_by { a, b => compare_rules(a, b) }
     let out: Vec<ContextCandidate> = []
-    for rule in ranked { out.push(entry_candidate(.Rules, rule.entry)) }
+    for rule in ranked { out.push(entry_candidate(.Rules, rule.entry, doubts)) }
     out
 }
 
@@ -76,25 +91,33 @@ priv fn note_candidates(notes: [Note]) -> Vec<ContextCandidate> {
 }
 
 /// The entries that are not in `rules`, those whose scope meets that of the task before the others that
-/// share a word with it.
-priv fn knowledge_candidates(area: ScopeArea, entries: [KnowledgeEntry], rules: [KnowledgeEntry], query: str) -> Vec<ContextCandidate> {
+/// share a word with it. In both groups those that misled more tasks than they helped come last.
+priv fn knowledge_candidates(area: ScopeArea, entries: [KnowledgeEntry], rules: [KnowledgeEntry], query: str, doubts: EntryDoubts) -> Vec<ContextCandidate> {
     let ruling: Set<str> = Set.new()
     for rule in rules { ruling.insert(rule.id.clone()) }
     let others: Vec<KnowledgeEntry> = []
     for entry in entries { if !ruling.contains(entry.id) { others.push(entry.clone()) } }
-    let near: Vec<ContextCandidate> = []
-    let far: Vec<ContextCandidate> = []
+    let (near, far): (Vec<ContextCandidate>, Vec<ContextCandidate>) = ([], [])
+    let (misleading, far_misleading): (Vec<ContextCandidate>, Vec<ContextCandidate>) = ([], [])
     for one in scored_entries(query, others) {
-        if area_meets(area, one.entry.scope) { near.push(entry_candidate(.Knowledge, one.entry)) } else if one.score > 0.0 { far.push(entry_candidate(.Knowledge, one.entry)) }
+        let item = entry_candidate(.Knowledge, one.entry, doubts)
+        let last = misleads(marks_of(doubts.marks, one.entry.id))
+        if area_meets(area, one.entry.scope) {
+            if last { misleading.push(item) } else { near.push(item) }
+        } else if one.score > 0.0 {
+            if last { far_misleading.push(item) } else { far.push(item) }
+        }
     }
+    near.append_move(misleading)
     near.append_move(far)
+    near.append_move(far_misleading)
     near
 }
 
-/// `entry` as a quote.
-priv fn entry_candidate(section: ContextSectionName, entry: KnowledgeEntry) -> ContextCandidate {
+/// `entry` as a quote, behind its id what speaks against it.
+priv fn entry_candidate(section: ContextSectionName, entry: KnowledgeEntry, doubts: EntryDoubts) -> ContextCandidate {
     let scope = if entry.scope.is_empty() { "" } else { " (scope: ${glob_list(entry.scope)})" }
-    let head = "- ${name_of(KNOWLEDGE_KINDS, entry.kind)} ${code_span(entry.id)}${entry_marks(entry.id, entry.sources)}$scope:"
+    let head = "- ${name_of(KNOWLEDGE_KINDS, entry.kind)} ${code_span(entry.id)}${entry_marks(entry.id, entry.sources)}$scope${doubt_words(doubts, entry.id)}:"
     let imported = entry.sources.any { source => is_imported_source(source) }
     let text = if imported { fenced_block(entry.text, ITEM_MARGIN) } else { quoted(entry.text, ITEM_MARGIN) }
     ContextCandidate { section, text: "$head$text", knowledge_id: .Some(entry.id.clone()) }

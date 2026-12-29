@@ -1,6 +1,8 @@
 namespace ariadne
 
 priv const RECORDED_REQUESTS: u64 = 1_000
+/// How many of `MEMORY_MODES` the TypeScript program had: the first ones.
+priv const RECORDED_MODES: u64 = 10
 /// Each option that is not a mode, with a value that ari takes.
 priv const OTHER_OPTIONS: [(str, str); 13] = [
     ("all", ""), ("apply", "p.json"), ("dryRun", ""), ("force", ""), ("from", "dir"), ("ifDue", ""), ("kind", "fact"), ("path", "src/**"), ("reason", "why"), ("supersededBy", "next"), ("task", "some-task"), ("tier", "local"), ("undo", ""),
@@ -48,6 +50,11 @@ priv fn memory_request_json(asked: MemoryRequest) -> std.json.Value {
             push_text(mut out, "task", task)
         },
         .SnapshotView { id } => { out = [("kind", clikit.str_json("snapshot-view")), ("id", clikit.str_json(id))] },
+        .Mark { id, mark, task } => {
+            out = [("kind", clikit.str_json(name_of(ENTRY_MARKS, mark))), ("id", clikit.str_json(id))]
+            push_text(mut out, "task", task)
+        },
+        .Evidence { id, places } => { out = [("kind", clikit.str_json("evidence")), ("id", clikit.str_json(id)), ("places", clikit.str_json(places))] },
         .Restore { id, dry_run } => { out = [("kind", clikit.str_json("restore")), ("id", clikit.str_json(id)), ("dryRun", yes(dry_run))] },
         .Sleep(sleep) => {
             let options: Vec<(str, std.json.Value)> = [("dryRun", yes(sleep.dry_run)), ("force", yes(sleep.force)), ("ifDue", yes(sleep.if_due)), ("undo", yes(sleep.undo))]
@@ -105,7 +112,7 @@ priv fn asked_request(modes: [str], options: [(str, str)], operands: [str], json
 
 priv fn mode_names() -> Vec<str> {
     let out: Vec<str> = [""]
-    for (name, _) in MEMORY_MODES { out.push(name.clone()) }
+    for (name, _) in MEMORY_MODES[..RECORDED_MODES] { out.push(name.clone()) }
     out
 }
 

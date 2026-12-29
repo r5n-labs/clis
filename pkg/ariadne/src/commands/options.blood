@@ -76,6 +76,7 @@ priv fn asked_task_flags(flags: std.json.Value) -> TaskFlags {
 
 priv fn asked_note_flags(flags: std.json.Value) -> NoteFlags {
     NoteFlags {
+        evidence: flag_text(flags, "evidence"),
         file: flag_text(flags, "file"),
         force: is_on(flags, "force"),
         global: is_on(flags, "global"),
@@ -95,11 +96,14 @@ priv fn asked_flags(flags: std.json.Value) -> MemoryFlags {
         archive: is_on(flags, "archive"),
         browse: is_on(flags, "browse"),
         dry_run: is_on(flags, "dryRun"),
+        evidence: flag_text(flags, "evidence"),
         force: is_on(flags, "force"),
         from: flag_text(flags, "from"),
+        helped: is_on(flags, "helped"),
         if_due: is_on(flags, "ifDue"),
         import_: is_on(flags, "import"),
         kind: flag_text(flags, "kind"),
+        misled: is_on(flags, "misled"),
         notes: is_on(flags, "notes"),
         path: flag_text(flags, "path"),
         reason: flag_text(flags, "reason"),

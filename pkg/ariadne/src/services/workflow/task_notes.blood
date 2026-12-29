@@ -104,7 +104,7 @@ priv fn task_notes_listing_json(listing: TaskNotesListing) -> std.json.Value {
         tasks.push(js_object([
             ("answers", count_json(row.answers)), ("entries", count_json(row.entries)), ("id", clikit.str_json(contract.id)), ("latest", clikit.str_json(row.latest)),
             ("notes", count_json(record.notes.len())), ("pack", clikit.str_json(contract.pack)), ("status", clikit.str_json(name_of(TASK_STATUSES, record.status))),
-            ("title", clikit.str_json(contract.title)), ("unpromoted", count_json(unpromoted_notes(record))), ("used", count_json(record.knowledge_used.len())),
+            ("title", clikit.str_json(contract.title)), ("unpromoted", count_json(unpromoted_notes(record))), ("used", count_json(used_entries(record.knowledge_used).len())),
         ]))
     }
     js_object([("invalid", js_list(invalid)), ("tasks", js_list(tasks))])
@@ -136,5 +136,5 @@ priv fn task_notes_json(own: TaskNotes) -> std.json.Value {
         ("id", clikit.str_json(contract.id)), ("pack", clikit.str_json(contract.pack)), ("scope", texts_json(contract.scope)), ("status", clikit.str_json(name_of(TASK_STATUSES, record.status))),
         ("title", clikit.str_json(contract.title)),
     ])
-    js_object([("answers", js_list(answers)), ("entries", js_list(entries)), ("notes", js_list(notes)), ("snapshots", js_list(snapshots)), ("task", task), ("used", texts_json(record.knowledge_used))])
+    js_object([("answers", js_list(answers)), ("entries", js_list(entries)), ("notes", js_list(notes)), ("snapshots", js_list(snapshots)), ("task", task), ("used", texts_json(used_entries(record.knowledge_used)))])
 }

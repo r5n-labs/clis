@@ -52,6 +52,7 @@ Write the contract before you start the task. `ari task <id> --start` freezes it
 | Start | `ari task <id> --start` | Marks a draft as ready and starts it in this worktree, which holds one task at a time |
 | Work | | Change only files inside the scope |
 | Look | `ari check` | Evaluates the gates of the stage and records nothing |
+| Test the tests | `ari check --mutants 10` | Only when you ask: alters ten changed lines, one at a time in a copy, and names those that [no check notices](reference.md#whether-the-checks-notice-a-wrong-line---mutants) |
 | Finish the stage | `ari done` | Records the evidence and goes to the next stage, or prints every failing gate with its output |
 | Remember | `ari note "<text>"` | Adds a note to the task; see [Memory](memory.md) |
 | Ask a person | `ari task <id> --block "<question>"` | Blocks the task until a person answers |

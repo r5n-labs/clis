@@ -8,12 +8,14 @@ priv const RECORDED_PARSERS: u64 = 5
 priv const RECORDED_VARIABLES: u64 = 9
 priv const RECORDED_PRESETS: u64 = 4
 /// Where a text only lists what there is: how it reads now, and how it did before ari knew the Antigravity CLI. The last
-/// two are the option of `ari note` that nobody gave.
-priv const LATER_LISTS: [(str, str); 8] = [
+/// ones are options of `ari note` and `ari memory` that nobody gave or that a text names, and a rule for a session.
+priv const LATER_LISTS: [(str, str); 17] = [
     ("gemini, opencode, antigravity, or write a reviewer", "gemini, or write a reviewer"),
     ("gemini-stream-json, antigravity-json, antigravity-stream-json", "gemini-stream-json"), (", antigravity", ""), ("Codex, Gemini CLI, Copilot CLI and Antigravity CLI", "Codex, Gemini CLI and Copilot CLI"),
     (".github .agents failed", ".github failed"), ("\\nAntigravity CLI     not found    ·       ", ""),
     ("\"keepBoth\":false,", ""), ("    \"keepBoth\": false,\n", ""),
+    ("a bare --snapshots, --helped or --misled:", "a bare --snapshots:"), ("the list, --search, --helped, --misled, --snapshot", "the list, --search, --snapshot"), ("$ENTRY_DOUBT_RULE\n", ""), ("$ENTRY_DOUBT_RULE\\n", ""), ("$ENTRY_DOUBT_RULE\\\\n", ""),
+    ("\"helped\":false,", ""), ("\"misled\":false,", ""), ("    \"helped\": false,\n", ""), ("    \"misled\": false,\n", ""),
 ]
 
 priv fn recorded_agents() -> Vec<(str, HookAgent)> {
@@ -63,8 +65,12 @@ priv const LATER_ENTRIES: [(str, str); 4] = [
     ("  compact  ", "\n"),
 ]
 
-/// The options of `ari agents add` and `ari note` that ari learnt later, by flag and by their name in JSON.
-priv const LATER_OPTIONS: [(str, str); 4] = [("--service", "service"), ("--auto", "auto"), ("--archived", "archived"), ("--keep-both", "keepBoth")]
+/// The examples in the help of `ari note` and `ari memory` that came later, and how much of each tells it from the others.
+priv const LATER_EXAMPLES: [str; 3] = ["ari note --global --evidence src/profile.ts:12-30 \"A profile inherits from one parent\"", "ari memory build-uses-bun --evidence package.json:4-9", "ari memory build-uses-bun --misled"]
+priv const EXAMPLE_START: u64 = 28
+priv const MUTANTS_EXAMPLE: str = "ari check --mutants 10"
+/// The options of `ari agents add`, `ari note` and `ari memory` that ari learnt later, by flag and by their name in JSON.
+priv const LATER_OPTIONS: [(str, str); 7] = [("--service", "service"), ("--auto", "auto"), ("--archived", "archived"), ("--keep-both", "keepBoth"), ("--evidence", "evidence"), ("--helped", "helped"), ("--misled", "misled")]
 /// How ari asks git for the files that are gone, for entries that name them. The TypeScript program had no such question.
 priv const LATER_QUESTION: str = "git <log> <--diff-filter=D> <--no-renames>"
 /// How deep the options of a command stand in a page in JSON.
@@ -73,9 +79,16 @@ priv const OPTION_INDENTS: [str; 3] = ["    ", "        ", "            "]
 /// How each of the later options begins and ends in the pages of the help: in JSON on one line, in JSON on many, and in
 /// the list of options with and without colours.
 priv fn later_option_entries() -> Vec<(str, str)> {
-    let out: Vec<(str, str)> = [(r#",{"default":false,"description":"OpenCode: "#, "}"), (r#",{"default":false,"description":"With --global: write the entry although"#, "}")]
+    let out: Vec<(str, str)> = [
+        (r#",{"default":false,"description":"OpenCode: "#, "}"), (r#",{"default":false,"description":"With --global: write the entry although"#, "}"), (r#"{"description":"With --global or --local: the code that shows it"#, "},"),
+        (r#",{"description":"Name the code that shows entry"#, "}"), (r#",{"default":false,"description":"Record that entry"#, "}"),
+    ]
     for (flag, name) in LATER_OPTIONS {
-        for indent in OPTION_INDENTS { out.push((",\n$indent{\n$indent  \"name\": \"$name\"", "\n$indent}")) }
+        for indent in OPTION_INDENTS {
+            out.push((",\n$indent{\n$indent  \"name\": \"$name\"", "\n$indent}"))
+            // The first one of a list.
+            out.push(("\n$indent{\n$indent  \"name\": \"$name\"", "\n$indent},"))
+        }
         for shown in ["$flag ", "\u{1B}[32m$flag\u{1B}[0m "] { out.push(("      $shown", "\n")) }
     }
     out
@@ -83,10 +96,47 @@ priv fn later_option_entries() -> Vec<(str, str)> {
 
 /// `text` as it was before the later agents and options, wherever it lists them.
 priv fn before_later_lists(text: str) -> str {
-    let out = text.clone()
+    let out = without_later_examples(before_mutants(text))
     for (now, then) in LATER_LISTS { out = out.replace(now, then) }
     for (start, end) in LATER_ENTRIES { out = without_entries(out, start, end) }
     for (start, end) in later_option_entries() { out = without_entries(out, start, end) }
+    out
+}
+
+/// `text` with `ari check` as it was without its only option, which also makes the column of the others wider.
+priv fn before_mutants(text: str) -> str {
+    if !text.contains("--mutants") { return text.clone() }
+    let lines = text.split("\n")
+    let out: Vec<str> = []
+    let i: u64 = 0
+    while i < lines.len() {
+        let line = lines[i].clone()
+        i += 1
+        if line.ends_with("\"options\": [") && i + 1 < lines.len() && lines[i + 1].trim() == "\"name\": \"mutants\"," {
+            while !lines[i].trim().starts_with("]") { i += 1 }
+            out.push("$line${lines[i].trim()}")
+            i += 1
+        } else if line.contains("Instead: alter up to") && line.trim() != line && !line.contains("\":") {
+            let next = lines[i].clone()
+            let at = next.find("Write one JSON document") ?? next.len()
+            out.push("${js_trimmed_end(next[..at])}  ${next[at..]}")
+            i += 1
+        } else if line.trim() == "\"$MUTANTS_EXAMPLE\"" {
+            let last = out.len() - 1
+            out[last] = out[last].replace("\"ari check\",", "\"ari check\"")
+        } else if line.trim() != MUTANTS_EXAMPLE && line.trim() != "\u{1B}[36m$MUTANTS_EXAMPLE\u{1B}[0m" { out.push(line) }
+    }
+    without_entries(std.text.join(out, "\n"), "{\"description\":\"Instead: alter up to", "}").replace(",\"$MUTANTS_EXAMPLE\"", "")
+}
+
+/// `text` without `LATER_EXAMPLES`, which are never the last ones of their command.
+priv fn without_later_examples(text: str) -> str {
+    if !LATER_EXAMPLES.any({ example => text.contains(example[..EXAMPLE_START]) }) { return text.clone() }
+    let quoted_ones = LATER_EXAMPLES.to_vec().map({ example => "${js_string(example)}," })
+    let lines = text.split("\n")
+    lines.retain { line => !LATER_EXAMPLES.any({ example => example == line.trim() || "\u{1B}[36m$example\u{1B}[0m" == line.trim() }) && !quoted_ones.any({ example => example == line.trim() }) }
+    let out = std.text.join(lines, "\n")
+    for example in quoted_ones { out = out.replace(example, "") }
     out
 }
 

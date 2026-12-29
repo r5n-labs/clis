@@ -10,6 +10,7 @@ priv struct FinishedTask {
     started: str
     /// The time at which it was done, or that of its last event.
     finished: str
+    /// The entries that it read, and among them its marks.
     used: Vec<str>
     /// Whether it built a context, so that `used` says what it read.
     measured: bool
@@ -58,10 +59,10 @@ priv fn built_context_pack(record: TaskRecord) -> bool {
     !record.knowledge_used.is_empty() || contexts > 0
 }
 
-/// The entries that hold now for those in `used`, each once.
+/// The entries that hold now for those in `used`, each once. Marks are no uses.
 priv fn credited_uses(used: [str], entries: Map<str, KnowledgeEntry>) -> Vec<str> {
     let out: Vec<str> = []
-    for id in used {
+    for id in used_entries(used) {
         let now = last_successor(id, entries)
         if !out.contains(now) { out.push(now) }
     }

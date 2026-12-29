@@ -1,5 +1,8 @@
 namespace ariadne
 
+/// The most lines that `ari check --mutants` alters: each one runs all checks.
+priv const MUTANTS_MOST: u64 = 100
+
 priv fn next_command() -> clikit.CommandDoc {
     clikit.CommandDoc { name: "next", description: "Print the one next action", examples: ["ari next", "ari next --json"] }
 }
@@ -13,13 +16,31 @@ priv fn run_next() -> clikit.Outcome needs { Programs, UserPlaces } fails { clik
 }
 
 priv fn check_command() -> clikit.CommandDoc {
-    clikit.CommandDoc { name: "check", description: "Evaluate the active task's current stage without recording an attempt", examples: ["ari check"] }
+    clikit.CommandDoc {
+        name: "check",
+        description: "Evaluate the active task's current stage without recording an attempt",
+        options: [clikit.OptionDoc { flag: "--mutants", value: "number", description: "Instead: alter up to so many changed lines (1 to $MUTANTS_MOST), one at a time in a copy, and name those that no check notices" }],
+        examples: ["ari check", "ari check --mutants 10"],
+    }
 }
 
-/// `ari check`: 1 when a gate of the present stage does not pass.
-priv fn run_check() -> clikit.Outcome needs { Workflow, UserPlaces } fails { clikit.Fault } {
+/// `ari check`: 1 when a gate of the present stage does not pass, or with `mutants` when one of them survives.
+priv fn run_check(mutants: Option<f64>) -> clikit.Outcome needs { Workflow, UserPlaces } fails { clikit.Fault } {
+    if mutants is .Some(asked) {
+        if !(asked >= 1.0 && asked <= MUTANTS_MOST.to_f64()) || asked != std.f64.floor(asked) { fail clikit.usage_error("--mutants takes a whole number from 1 to $MUTANTS_MOST", "Each one runs the checks of the task once: ari check --mutants 10") }
+        let report = provide { Progress.Said(.Review) } { probe_tests(project_root()?, asked.to_u64())? }
+        return clikit.Outcome { doc: mutant_report_json(report), text: render_mutants(report), code: if report.survived.is_empty() { 0 } else { 1 } }
+    }
     let checked = check_document(project_root()?)?
     clikit.Outcome { doc: stage_check_json(checked), text: render_stage_check(checked), code: if checked.ok { 0 } else { 1 } }
+}
+
+priv fn render_mutants(report: MutantReport) -> str {
+    if report.tried == 0 { return "No changed line of \"${report.task}\" has something to alter; nothing was tried" }
+    let lines: Vec<str> = ["The checks of \"${report.task}\" noticed ${report.tried - report.survived.len()} of ${counted(report.tried, "altered line")}, out of ${report.possible} possible"]
+    for one in report.survived { lines.push("  not noticed: ${mutant_text(one)}") }
+    if !report.survived.is_empty() { lines.push("Add a test for each of these lines, unless the altered line does the same") }
+    std.text.join(lines, "\n")
 }
 
 priv fn done_command() -> clikit.CommandDoc {

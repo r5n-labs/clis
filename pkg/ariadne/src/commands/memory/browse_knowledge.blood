@@ -56,7 +56,7 @@ priv fn browse_entry(mut s: BrowseSession, id: str) needs { Browsing } fails { c
     while true {
         let .Some((view, known)) = guarded(try viewed_entry(s, id))? else { return }
         let entry = view.entry.clone()
-        say_note(entry.id, render_entry(view))
+        say_note(entry.id, render_entry(view, entry_standing(s.root, view.entry)?))
         let actions: Vec<EntryAction> = [.Back, if entry.status is .Active { .Archive } else { .Unarchive }]
         for source in entry.sources { if known.contains(source) { actions.push(.OpenTask(source.clone())) } }
         let choices: Vec<clikit.Choice> = []
