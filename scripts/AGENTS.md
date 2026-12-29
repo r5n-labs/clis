@@ -10,12 +10,11 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. What more than one package ne
 
 ## Programs
 
-- `test.sh <package> [-k <area>:]` builds a package and runs its tests with that program; `--part <i>/<n>` runs every n-th of them, for CI; `test.sh repository [<name>...]` runs the tests below.
+- `test.sh <package> [-k <area>:]` builds a package and runs its tests with that program; `test.sh repository [<name>...]` runs the tests below.
 - `build-release.sh <cli> <file>`, `pack.sh <cli>` and `launcher-test.sh <cli>`: the packaging of every CLI. `pkg/<cli>/release.conf` sets `bin`, `title`, `reports` (what `--version` prints before the version), `budget` (bytes), `readme`, `extras` (more files for the launcher package, each `<file>` or `<file>:<place>`) and, for a CLI with C sources of others, `notices` (their licences). A CLI with a launcher of its own, as ariadne has, has a `scripts/launcher-test.sh` of its own, which `launcher-test.sh` then starts.
 - `install-blood.sh` installs the toolchain that `workspace.blood` pins, for people and for `.github/actions/blood`. It checks the archive against the SHA-256 that it holds before it unpacks it, and reuses a toolchain only when its recorded digest is that one. To move the toolchain, replace the digests (from the release's `SHA256SUMS.txt`) and run `blood pkg update` in `pkg/sisyphus/` and `pkg/ariadne/`.
 - `notices.sh` writes `BLOOD_NOTICES.md`, the licences of the Blood library in every binary, from the pinned toolchain. Run it when you move the toolchain; CI runs it with `--check`.
 - `release-units.sh`: the release workflow's view of the units in `.sisyphus/config.json`. `plan` writes the released units and one binary job per platform to `$GITHUB_OUTPUT`; `verify <artifacts> <binaries> <commit>` checks each binary against the release commit and its SHA-256, copies them into one directory, and prints one `::error` line for each that fails.
-- `ci-passed.sh <commit>` waits until CI has passed on the files of that commit. The release calls it in place of tests of its own.
 - `file-size.sh` fails on a tracked `.blood`, `.sh`, `.js` or `.mjs` file over 1000 lines, except files that `.gitattributes` calls `linguist-generated`.
 - `pack-stand-ins.sh <directory>` packs all packages of all CLIs with stand-in programs, and `install-test.sh <directory>` installs them and starts every command. Neither needs a toolchain of Blood.
 - `npm-fixture.sh`, `registry.js` and `at-terminal.sh`: for tests that install packages. An npm with a home of its own, a registry on the loopback address that serves a directory of tarballs, and a terminal that types an answer.
@@ -28,7 +27,7 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. What more than one package ne
 
 | Name | Guards |
 |------|--------|
-| `release-units`, `file-size`, `ci-passed` | the programs above |
+| `release-units`, `file-size` | the programs above |
 | `ci-workflow`, `release-workflow`, `ariadne-verify` | triggers, rights, order and pins of the workflows, and the scripts of their steps, which run in a fixture as GitHub runs them |
 | `blood-installer` | `install-blood.sh` with a stand-in for `curl` |
 | `packaging` | the launchers, manifests, versions and schema addresses of the five CLIs, the digests of the generated tables of ariadne, and that ariadne waits and writes through its `platform/` |

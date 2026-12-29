@@ -34,21 +34,20 @@ in_work() {
 it "publishes only a release commit that lands on develop, and cannot be started by hand"
 holds "triggers" "$release" '.["true"] == { push: { branches: ["develop"] } }'
 holds "conditions" "$release" --arg on_release "$on_release" --arg released "$released" '
-  .jobs["release-source"].if == $on_release and .jobs.tested.if == $on_release and .jobs.plan.if == $on_release and .jobs.binaries.if == $released
-  and .jobs.release.if == (["!cancelled()", $on_release, "needs.release-source.result == '\''success'\''", "needs.tested.result == '\''success'\''", "needs.plan.result == '\''success'\''",
+  .jobs["release-source"].if == $on_release and .jobs.plan.if == $on_release and .jobs.binaries.if == $released
+  and .jobs.release.if == (["!cancelled()", $on_release, "needs.release-source.result == '\''success'\''", "needs.plan.result == '\''success'\''",
     "(needs.binaries.result == '\''success'\'' || needs.binaries.result == '\''skipped'\'')"] | join(" && "))'
-holds "the jobs" "$release" '(.jobs | keys == ["binaries", "plan", "release", "release-source", "tested"]) and .jobs.release.needs == ["release-source", "tested", "plan", "binaries"] and .jobs.binaries.needs == "plan"'
+holds "the jobs" "$release" '(.jobs | keys == ["binaries", "plan", "release", "release-source"]) and .jobs.release.needs == ["release-source", "plan", "binaries"] and .jobs.binaries.needs == "plan"'
 
 it "runs only the publishing job in the release environment and with the right to publish"
 holds "rights" "$release" '
   .permissions == { actions: "read", contents: "write", "id-token": "write" } and .jobs.release.environment == "release" and (.jobs.release | has("permissions") | not)
-  and ([.jobs["release-source", "plan", "binaries"] | .permissions == { contents: "read" } and (has("environment") | not)] | all)
-  and (.jobs.tested | .permissions == { actions: "read", contents: "read" } and (has("environment") | not))'
+  and ([.jobs["release-source", "plan", "binaries"] | .permissions == { contents: "read" } and (has("environment") | not)] | all)'
 
 it "works on the pushed release commit, and leaves the token only with the job that pushes the tags"
 holds "checkouts" "$release" '
   [.jobs | to_entries[] | .key as $job | .value.steps[] | select(.uses // "" | startswith("actions/checkout@")) | .with
-    | .ref == "${{ github.sha }}" and (if $job == "release" then .token == "${{ secrets.GITHUB_TOKEN }}" and (has("persist-credentials") | not) else .["persist-credentials"] == false and (has("token") | not) end)] | length == 5 and all'
+    | .ref == "${{ github.sha }}" and (if $job == "release" then .token == "${{ secrets.GITHUB_TOKEN }}" and (has("persist-credentials") | not) else .["persist-credentials"] == false and (has("token") | not) end)] | length == 4 and all'
 holds "full history" "$release" '[.jobs["release-source", "release"].steps[] | select(.uses // "" | startswith("actions/checkout@")) | .with["fetch-depth"]] == [0, 0]'
 lacks "the address of the remote" "$(cat "$repository/.github/workflows/release.yml")" "x-access-token"
 lacks "the address of the remote" "$(cat "$repository/.github/workflows/release.yml")" "git remote set-url"
@@ -78,26 +77,23 @@ for case in "{\"error\":$stale,\"status\":\"failed\"}|ReleaseSourceChanged - Cur
   same "$case" "$(printf '%s\n' "$said" | grep '^::error')" "::error title=Release source::${case#*|}"
 done
 
-it "waits until CI has passed for the files of the release, and repeats none of its tests"
-holds "the job" "$release" '.jobs.tested | .["runs-on"] == "ubuntu-latest" and (.["timeout-minutes"] | type == "number") and .steps[-1].env == { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-  and .steps[-1].run == "sh scripts/ci-passed.sh \"$GITHUB_SHA\""'
-holds "the tests" "$release" '[.jobs[].steps[].run // "" | select(test("scripts/(test|launcher-test)\\.sh"))] == ["sh scripts/test.sh repository"]'
-
 it "plans the binaries from the release commit and gives the plan to the other jobs"
 holds "the plan" "$release" '.jobs.plan | .outputs == (["binaries", "released", "units"] | map({ (.): "${{ steps.plan.outputs.\(.) }}" }) | add)
   and (.steps[] | select(.id == "plan") | .run == "sh scripts/release-units.sh plan")'
 holds "the matrix" "$release" '.jobs.binaries | .strategy.matrix == { include: "${{ fromJSON(needs.plan.outputs.binaries) }}" } and .["runs-on"] == "${{ matrix.runner }}"'
 
-it "builds a published binary with nothing from a cache or from the registry"
+it "builds a published binary with nothing from a cache or from the registry but npm"
 holds "the steps" "$release" '
   .jobs.binaries.steps as $steps
   | ($steps[] | select(.uses == "./.github/actions/blood") | .with == { cache: "false", package: "${{ matrix.root }}/package.blood" })
   and ([$steps[].uses // empty | split("@")[0]] == ["actions/checkout", "./.github/actions/blood", "actions/upload-artifact"])
-  and ([$steps[].run // "" | select(test("npm (ci|install)"))] == [])
+  and ([$steps[].run // "" | select(test("npm (ci|install)"))] | length == 1)
   and ([$steps[].run // "" | select(contains("${{"))] == [])
   and ([$steps[] | (.run // .uses) as $what
-    | (["blood pkg fetch", "scripts/build-release.sh", "actions/upload-artifact"] | map(. as $part | $what | contains($part)) | index(true)) // empty] == [0, 1, 2])'
+    | (["blood pkg fetch", "npm install", "scripts/test.sh", "scripts/launcher-test.sh", "scripts/build-release.sh", "actions/upload-artifact"] | map(. as $part | $what | contains($part)) | index(true)) // empty] == [0, 1, 2, 3, 4, 5])'
 holds "the packages of the unit" "$release" '.jobs.binaries.steps[] | select(.run == "~/.blood/bin/blood pkg fetch") | .["working-directory"] == "${{ matrix.root }}"'
+same "npm 11 as in CI" "$(jq -S '.jobs.binaries.steps[] | select(.name == "Install npm 11 for the unit tests") | { env, run }' "$release")" \
+  "$(jq -S '[.jobs.blood.steps[] | select(.name == "Install npm 11")][0] | { env, run }' "$ci")"
 holds "the upload" "$release" '.jobs.binaries.steps[-1].with | .name == "${{ matrix.unit }}-${{ matrix.platform }}" and .overwrite == true and .["if-no-files-found"] == "error"
   and .path == "${{ runner.temp }}/binary/${{ matrix.unit }}-${{ matrix.platform }}"'
 
