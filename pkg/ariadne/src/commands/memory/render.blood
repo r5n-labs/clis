@@ -51,7 +51,7 @@ priv fn render_unarchived(entry: KnowledgeEntry) -> str {
 
 priv fn render_marked(marked: MarkedEntry) -> str {
     let id = marked.entry.id
-    let told = "${kind_and_id(marked.entry)} ${name_of(ENTRY_MARKS, marked.mark)} ${marked.task} (helped ${marked.marks.helped}, misled ${marked.marks.misled})"
+    let told = "${kind_and_id(marked.entry)} ${name_of(ENTRY_MARKS, marked.mark)} the task \"${marked.task}\" (helped ${marked.marks.helped}, misled ${marked.marks.misled})"
     if marked.mark is .Helped { return told }
     let force = if is_protected(marked.entry.kind) { " --force" } else { "" }
     "$told. If it is wrong, correct it with 'ari note --global --supersedes $id$force \"<text>\"'"

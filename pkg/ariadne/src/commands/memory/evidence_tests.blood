@@ -57,7 +57,7 @@ test "command: an entry that misled more tasks than it helped stands behind the 
             let root = finished_world(dir, "project")?.root
             for id in ["a-profile-inherits", "b-other"] { put("$root/.ari/knowledge/$id.md", serialise_entry(written_entry(id, .Fact, "Profiles: $id.")))? }
             assert first_of(evidence_told(programs, root, 2)?)
-            assert evidence_told(programs, root, 4)? == "exit 0\nfact a-profile-inherits misled one (helped 0, misled 1). If it is wrong, correct it with 'ari note --global --supersedes a-profile-inherits \"<text>\"'\n--- stderr\n"
+            assert evidence_told(programs, root, 4)? == "exit 0\nfact a-profile-inherits misled the task \"one\" (helped 0, misled 1). If it is wrong, correct it with 'ari note --global --supersedes a-profile-inherits \"<text>\"'\n--- stderr\n"
             let context = evidence_told(programs, root, 2)?
             assert !first_of(context) && context.contains("(misled 1 task, helped 0):")
             assert evidence_told(programs, root, 6)?.contains("  misleading? a-profile-inherits misled 1 task and helped 0") && evidence_told(programs, root, 8)?.contains("1 entry misled more tasks than it helped")
