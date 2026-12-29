@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event_name }}-${{ startsWith(github.event.head_commit.message, 'chore(release):') && github.sha || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -162,6 +162,56 @@ jobs:
             docker run --rm --init --network none --volume "$PWD:/repo:ro" --entrypoint sh "$image" /repo/pkg/ariadne/scripts/entry-test.sh bun
           done
 
+  package-tests:
+    name: ${{ matrix.tests }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, tests: clikit atlas hydra }
+          - { os: macos-15, tests: sisyphus }
+          - { os: macos-15, tests: argus }
+          - { os: macos-15, tests: ariadne 1/3 }
+          - { os: macos-15, tests: ariadne 2/3 }
+          - { os: macos-15, tests: ariadne 3/3 }
+          - { os: ubuntu-24.04, tests: clikit atlas hydra sisyphus argus }
+          - { os: ubuntu-24.04, tests: ariadne 1/2 }
+          - { os: ubuntu-24.04, tests: ariadne 2/2 }
+          - { os: ubuntu-24.04-arm, tests: clikit atlas hydra sisyphus argus }
+          - { os: ubuntu-24.04-arm, tests: ariadne 1/2 }
+          - { os: ubuntu-24.04-arm, tests: ariadne 2/2 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+
+      - name: Install Blood
+        uses: ./.github/actions/blood
+
+      - name: Fetch the Blood dependencies
+        run: ~/.blood/bin/blood pkg fetch
+
+      - name: Install npm 11
+        env:
+          NPM_VERSION: "11.21.3"
+        run: |
+          NPM_DIR="$RUNNER_TEMP/npm11"
+          npm install --prefix "$NPM_DIR" --no-fund --no-audit "npm@$NPM_VERSION" >/dev/null
+          echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Run the tests
+        env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          case "$TESTS" in
+            */*) sh scripts/test.sh "${TESTS% *}" --part "${TESTS#* }" ;;
+            *) for package in $TESTS; do sh scripts/test.sh "$package"; done ;;
+          esac
+
   blood:
     name: Blood (${{ matrix.os }})
     strategy:
@@ -186,15 +236,6 @@ jobs:
       - name: Check the licences that the binaries ship
         run: sh scripts/notices.sh --check
 
-      - name: Test clikit
-        run: sh scripts/test.sh clikit
-
-      - name: Run the atlas tests
-        run: sh scripts/test.sh atlas
-
-      - name: Run the hydra tests
-        run: sh scripts/test.sh hydra
-
       - name: Install npm 11
         env:
           NPM_VERSION: "11.21.3"
@@ -202,15 +243,6 @@ jobs:
           NPM_DIR="$RUNNER_TEMP/npm11"
           npm install --prefix "$NPM_DIR" --no-fund --no-audit "npm@$NPM_VERSION" >/dev/null
           echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
-
-      - name: Run the sisyphus tests
-        run: sh scripts/test.sh sisyphus
-
-      - name: Run the argus tests
-        run: sh scripts/test.sh argus
-
-      - name: Run the ariadne tests
-        run: sh scripts/test.sh ariadne
 
       - name: Test the npm launcher
         run: sh scripts/launcher-test.sh atlas

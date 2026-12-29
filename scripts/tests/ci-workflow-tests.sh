@@ -12,8 +12,9 @@ it "runs on pushes, on pull requests and on dispatch, which is how the release P
 holds "triggers" "$ci" '.["true"] == { push: { branches: ["main", "develop"] }, pull_request: null, workflow_dispatch: null }'
 holds "rights" "$ci" '.permissions == { contents: "read" } and ([.jobs[] | has("permissions")] | any | not)'
 
-it "keys its concurrency by event, so that a dispatched run cancels only a superseded dispatch of its ref"
-holds "concurrency" "$ci" '.concurrency == { "cancel-in-progress": true, group: "ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}" }'
+it "keys its concurrency by event, so that a dispatched run cancels only a superseded dispatch of its ref, and never cancels the run of a release commit"
+holds "concurrency" "$ci" '.concurrency == { "cancel-in-progress": true,
+  group: "ci-${{ github.event_name }}-${{ startsWith(github.event.head_commit.message, '\''chore(release):'\'') && github.sha || github.event.pull_request.number || github.ref }}" }'
 
 it "gives every check that the ruleset requires one job, on pull requests and on dispatched runs"
 for check in Build Lint "Type Check" Test "Integration Tests" "Release Check" "Ariadne Verify"; do
@@ -50,15 +51,52 @@ holds "the hand-over" "$ci" '
   and ([.jobs.build.steps[].run] | index("sh scripts/pack-stand-ins.sh \"$RUNNER_TEMP/npm-packages\"") != null)
   and ([.jobs.integration.steps[].run] | index("sh scripts/install-test.sh \"$RUNNER_TEMP/npm-packages\"") != null)'
 
+it "tests every package on macOS arm64, Linux x64 and Linux arm64, and leaves out no part of one that it shares out"
+holds "the matrix" "$ci" --arg packages "$(cd "$repository/pkg" && for package in */package.blood; do echo "${package%/*}"; done)" '
+  .jobs["package-tests"] | .name == "${{ matrix.tests }} (${{ matrix.os }})" and .["runs-on"] == "${{ matrix.os }}" and .strategy["fail-fast"] == false and (.["timeout-minutes"] | type == "number")
+  and (.strategy.matrix.include | group_by(.os) | map(.[0].os) == ["macos-15", "ubuntu-24.04", "ubuntu-24.04-arm"]
+    and all([.[].tests | if contains("/") then (split(" ") as [$package, $part] | ($part | split("/") | map(tonumber)) as [$i, $n] | { $package, $i, $n }) else (split(" ")[] | { package: ., i: 1, n: 1 }) end]
+      | (map(.package) | unique) == ($packages | split("\n") | sort)
+        and (group_by(.package) | all((map(.i) | sort) == [range(1; .[0].n + 1)] and (map(.n) | unique | length == 1)))))'
+printf '#!/bin/bash\nprintf "%%s|" "$@"\necho\n' | place "$bin/sh" 755
+for case in "clikit atlas|scripts/test.sh|clikit| scripts/test.sh|atlas|" "ariadne 2/3|scripts/test.sh|ariadne|--part|2/3|"; do
+  run_step "$ci" package-tests "Run the tests" "$scratch" TESTS="${case%%|*}"
+  same "${case%%|*}" "$status $(echo $said)" "0 ${case#*|}"
+done
+printf '#!/bin/bash\n[ "$2" != clikit ]\n' | place "$bin/sh" 755
+run_step "$ci" package-tests "Run the tests" "$scratch" TESTS="clikit atlas"
+[ "$status" -ne 0 ] || wrong "the failure of a package that is not the last one passed"
+rm "$bin/sh"
+
+it "shares every test of a package out once"
+place "$scratch/shared/scripts/test.sh" < "$repository/scripts/test.sh"
+: | place "$scratch/shared/pkg/tool/package.blood"
+place "$bin/blood" 755 <<'STUB'
+#!/bin/sh
+case " $* " in
+  *" build "*) ;;
+  *" --list "*) echo '{"choices":[{"name":"b: two  words"},{"name":"a: $HOME"},{"name":"c: '"'it'"'"},{"name":"a: 1"}]}' ;;
+  *) for word in "$@"; do echo "$word"; done ;;
+esac
+STUB
+for part in 1/3 2/3 3/3; do
+  run env BLOOD="$bin/blood" sh "$scratch/shared/scripts/test.sh" tool --part "$part"
+  same "$part" "$status $(printf '%s\n' "$said" | sed -n 1,4p | tr '\n' ' ')" "0 test tool --all-reaching --exact "
+  printf '%s\n' "$said" | sed '1,4d' | grep -vx -e -k
+done > "$scratch/shared/names"
+same "the names" "$(LC_ALL=C sort "$scratch/shared/names")" "$(printf '%s\n' 'a: $HOME' 'a: 1' 'b: two  words' "c: 'it'")"
+run env BLOOD="$bin/blood" sh "$scratch/shared/scripts/test.sh" tool --part 6/6
+same "a part without a test" "$status" 2
+rm "$bin/blood"
+
 it "runs the Blood job on macOS arm64, Linux x64 and Linux arm64, each to its end, within a time limit"
 holds "the matrix" "$ci" '.jobs.blood | .name == "Blood (${{ matrix.os }})" and .["runs-on"] == "${{ matrix.os }}"
   and .strategy == { "fail-fast": false, matrix: { os: ["macos-15", "ubuntu-24.04", "ubuntu-24.04-arm"] } } and (.["timeout-minutes"] | type == "number")'
 
-it "tests every CLI in the Blood job, then builds, starts, updates and packs its release binary, in order"
+it "tests the launcher of every CLI in the Blood job, then builds, starts, updates and packs its release binary, in order"
 holds "the order" "$ci" '
   [.jobs.blood.steps[].run // ""] as $runs
   | [
-      (["clikit", "atlas", "hydra", "sisyphus", "argus", "ariadne"][] | "sh scripts/test.sh \(.)"),
       (["atlas", "sisyphus", "hydra", "argus", "ariadne"][] | "sh scripts/launcher-test.sh \(.)"),
       (["atlas", "sisyphus", "hydra", "argus", "ariadne"][] | "sh scripts/build-release.sh \(.)"),
       "sh pkg/argus/scripts/smoke-test.sh", "sh pkg/ariadne/scripts/smoke-test.sh", "sh pkg/hydra/scripts/upgrade-test.sh", "sh pkg/ariadne/scripts/upgrade-test.sh",
@@ -66,7 +104,7 @@ holds "the order" "$ci" '
     ]
   | map(. as $command | $runs | map(contains($command)) | index(true))
   | if all(. != null) and . == sort then true else error("positions \(tojson)") end'
-holds "npm 11 for the tests of sisyphus" "$ci" '[.jobs.blood.steps[].name] | index("Install npm 11") < index("Run the sisyphus tests")'
+holds "npm 11 before what packs with it" "$ci" '[.jobs["package-tests", "blood"].steps | map(.name) | index("Install npm 11") < (index("Run the tests") // index("Test the npm launcher"))] | all'
 holds "one way to install npm 11" "$ci" '[.jobs[].steps[] | select(.name == "Install npm 11")] | length > 2 and (unique | length == 1)'
 holds "the licences" "$ci" '[.jobs.blood.steps[].run] | index("sh scripts/notices.sh --check") != null'
 
