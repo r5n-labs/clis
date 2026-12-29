@@ -79,6 +79,7 @@ priv fn asked_note_flags(flags: std.json.Value) -> NoteFlags {
         file: flag_text(flags, "file"),
         force: is_on(flags, "force"),
         global: is_on(flags, "global"),
+        keep_both: is_on(flags, "keepBoth"),
         kind: flag_text(flags, "kind"),
         local: is_on(flags, "local"),
         scope: flag_text(flags, "scope"),

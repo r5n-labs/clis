@@ -23,8 +23,12 @@ priv fn entries_with_gone_files(root: str, active: [KnowledgeEntry], files: [str
 
 /// The files below or at one of `paths`, anywhere in the repository, that a commit of `HEAD` deleted.
 priv fn deleted_files(root: str, paths: [str]) -> Vec<str> needs { Programs } fails { clikit.Fault } {
-    if paths.len == 0 || !has_commit(root, "HEAD")? { return [] }
+    if paths.len == 0 { return [] }
     let args: Vec<str> = ["log", "--diff-filter=D", "--no-renames", "--format=", "--name-only", "-z", "HEAD", "--"]
     for path in paths { for start in ["", "**/"] { args.append_move([":(top,glob)$start$path", ":(top,glob)$start$path/**"]) } }
-    unique_texts(split_nul(run_git(root, args, GitOptions {})?.stdout))
+    let ran = run_git(root, args, GitOptions { allowed: [SUCCESS, FATAL] })?
+    if ran.exit_code == SUCCESS { return unique_texts(split_nul(ran.stdout)) }
+    // Without a commit there is no history to ask, and git says so with the code of a real failure.
+    if has_commit(root, "HEAD")? { fail plain_fault("git could not list the deleted files: ${js_trimmed(ran.stderr)}") }
+    []
 }

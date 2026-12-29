@@ -71,7 +71,7 @@ What ari remembers between tasks, and the commands `ari note`, `ari context` and
 | For | Use |
 |-----|-----|
 | what the commands take | `note_command()`, `context_command()`, `memory_command()`, each a `clikit.CommandDoc` |
-| `ari note` | `run_note(NoteFlags { file, force, global, kind, local, scope, stdin, supersedes }, words)` |
+| `ari note` | `run_note(NoteFlags { file, force, global, keep_both, kind, local, scope, stdin, supersedes }, words)` |
 | `ari context` | `run_context(id, budget)`; the budget is the number as it was parsed |
 | `ari memory` | `run_memory(MemoryFlags { .. }, operands, json)`; `memory_request(flags, operands, json)` gives a `MemoryRequest`, or the usage error of a combination that ari does not take |
 | the browser | `browse_memory(root)` |

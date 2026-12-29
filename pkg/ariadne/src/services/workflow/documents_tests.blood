@@ -13,6 +13,7 @@ priv fn note_input_of(v: std.json.Value) -> NoteInput {
         scope: if v.get_view("scope").is_some() { .Some(member_texts(v, "scope")) } else { .None },
         supersedes: member_or_none(v, "supersedes"),
         force: v.get_view("force") is .Some(b) && (b.as_bool() ?? false),
+        keep_both: v.get_view("global") is .Some(b) && (b.as_bool() ?? false) && member_or_none(v, "supersedes").is_none(),
     }
 }
 

@@ -34,6 +34,8 @@ priv struct KnowledgeView {
 priv struct ArchiveOptions {
     force: bool = false
     superseded_by: Option<str> = .None
+    /// Names the active entry that is another version of the same fact, when nobody names a successor.
+    link_version: bool = false
 }
 
 /// Writes a new entry for `draft` when `guard` lets its texts into a commit and, for a constraint or
@@ -70,7 +72,7 @@ priv fn refuse_known(root: str, draft: EntryDraft, least: f64) needs { std.sys.F
         fail clikit.fault(KNOWLEDGE_REPEATED, "Knowledge entry \"$id\" already says this", "There is nothing left to write; 'ari memory $id' shows the entry")
     }
     let force = if is_protected(known.kind) { " --force" } else { "" }
-    let hint = "Read it with 'ari memory $id'. To correct it, run the same command with --supersedes $id$force; to keep both, run it with --force"
+    let hint = "Read it with 'ari memory $id'. To correct it, run the same command with --supersedes $id$force; to keep both, run it with --keep-both"
     fail clikit.fault(KNOWLEDGE_REPEATED, "Knowledge entry \"$id\" already says nearly this", hint)
 }
 
@@ -171,19 +173,21 @@ priv fn archive_knowledge(root: str, local: str, id: str, options: ArchiveOption
     let config = read_ari_config(root)?
     with_sleep_lock(state_directory(root)?) { =>
         let entry = require_entry(root, id)?
-        let asked = options.clone()
-        if asked.superseded_by.is_none() { asked.superseded_by = remaining_entry(root, entry, config.knowledge.merge_similarity)? }
-        let result = archived_on_purpose(entry, asked)?
+        let result = archived_on_purpose(entry, options)?
+        if options.link_version && result.superseded_by.is_none() { result.superseded_by = other_version(root, entry, config.knowledge.merge_similarity) }
         if result.superseded_by is .Some(successor) { require_successor(root, successor, id)? }
         rewrite_entry(root, result)?
         result
     }?
 }
 
-/// The active entry that says what `entry` says and so takes its place, when there is one.
-priv fn remaining_entry(root: str, entry: KnowledgeEntry, least: f64) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
-    let others = list_knowledge(root)?
-    others.retain { other => other.id != entry.id }
+/// The active entry that is another version of the fact in `entry`, when there is one: it begins with the same words.
+/// An entry that nobody can read is no reason to keep `entry`, so there is none then.
+priv fn other_version(root: str, entry: KnowledgeEntry, least: f64) -> Option<str> needs { std.sys.Fs } {
+    let .Ok(listed) = try list_knowledge(root) else { return .None }
+    let others = listed.clone()
+    let opening = compared_text(entry.kind, entry.text).opening
+    others.retain { other => other.id != entry.id && !opening.is_empty() && compared_text(other.kind, other.text).opening == opening }
     if closest_entry(others, entry.kind, entry.text, least) is .Some(other) { .Some(other.id.clone()) } else { .None }
 }
 

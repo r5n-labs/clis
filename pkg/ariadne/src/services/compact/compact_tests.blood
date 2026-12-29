@@ -158,13 +158,18 @@ test "compact: a note that says nearly what an entry says is refused, and an arc
             let same = refused(try add_global_note(f.root, drafts[0], false))
             assert same.tag == KNOWLEDGE_REPEATED && same.message == "Knowledge entry \"$id\" already says this"
             let near = refused(try add_global_note(f.root, drafts[1], false))
-            assert near.tag == KNOWLEDGE_REPEATED && near.message == "Knowledge entry \"$id\" already says nearly this" && near.hint.contains("--supersedes $id;")
+            assert near.tag == KNOWLEDGE_REPEATED && near.message == "Knowledge entry \"$id\" already says nearly this" && near.hint.contains("--supersedes $id;") && near.hint.ends_with("--keep-both")
             assert names_in(f.knowledge)? == ["old.md", "$id.md"]
             assert add_global_note(f.root, drafts[1], true)?.id == "$id-2"
             assert found_candidates(f.root, knowledge_by_id(f.root)?, [], [], read_ari_config(f.root)?)?.clusters.any({ one => one.ids == [id.clone(), "$id-2"] && one.by_opening })
-            let _ = archive_knowledge(f.root, f.local, id, ArchiveOptions {})?
+            let _ = archive_knowledge(f.root, f.local, id, ArchiveOptions { link_version: true })?
             assert parse_entry(id, entry_text(f, id)?)?.superseded_by == .Some("$id-2")
-            let _ = archive_knowledge(f.root, f.local, "old", ArchiveOptions {})?
+            put_entry(f, KnowledgeEntry { id: "rule", kind: .Constraint, created: ENTRY_DATE, text: "Never push to main." })?
+            put_entry(f, KnowledgeEntry { id: "rule-2", kind: .Constraint, created: ENTRY_DATE, text: "Never push to main!" })?
+            assert refused(try archive_knowledge(f.root, f.local, "rule", ArchiveOptions { link_version: true })).hint == "Run 'ari memory rule --archive --force' if it no longer holds"
+            assert archive_knowledge(f.root, f.local, "rule", ArchiveOptions { force: true, link_version: true })?.superseded_by.is_none()
+            for one in ["rule", "rule-2"] { remove_file("${f.knowledge}/$one.md")? }
+            let _ = archive_knowledge(f.root, f.local, "old", ArchiveOptions { link_version: true })?
             assert parse_entry("old", entry_text(f, "old")?)?.superseded_by.is_none()
             provide { std.sys.Env.Fixed(fixture_env(dir, [(RUN_VARIABLE, "1")])?) } { assert add_global_note(f.root, drafts[2], false)?.id == "$id-3" }
         }
@@ -180,6 +185,7 @@ test "compact: an entry is told when it names a file that a commit deleted" {
             let f = memory_fixture(dir)?
             for path in ["tools/build.sh", "web/old/page.ts", "web/new/page.ts"] { put("${f.root}/$path", "x\n")? }
             commit_all(f.root, "files")?
+            assert deleted_files(f.root, ["tools"])?.is_empty()
             build_fixture(f.root, "git rm -q tools/build.sh web/old/page.ts; git commit -qm removed")?
             let entries: Vec<KnowledgeEntry> = [
                 written_entry("text", .Fact, "Build with ./tools/build.sh, never with docs/plan.md."), written_entry("scoped", .Fact, "Pages need a title."),
@@ -187,6 +193,10 @@ test "compact: an entry is told when it names a file that a commit deleted" {
             ]
             entries[1].scope = ["web/old/**"]
             assert entries_with_gone_files(f.root, entries, repository_files(f.root)?)? == [GoneFiles { id: "text", paths: ["tools/build.sh"] }, GoneFiles { id: "scoped", paths: ["web/old"] }]
+            for entry in entries { put_entry(f, entry)? }
+            let checks = memory_checks(f.root)?
+            assert checks.any({ check => check.detail.contains("2 entries name files that are gone") })
+            assert std.text.join(sleep_lines(preview_sleep_pass(f.root)?.report), "\n").contains("  gone? text names tools/build.sh, which the repository no longer has")
         }
     }
 }

@@ -1,29 +1,26 @@
 namespace ariadne
 
-/// What `ari` with the words of `line` prints in `root`, as a person there would see it.
-priv fn compact_transcript(root: str, line: str) -> str needs { Programs } fails { clikit.Fault } {
-    let call = ProgramCall { line: line.clone() }
-    program_transcript(released_program(call_words(call))?, root, call)?
-}
+priv const COMPACT_LINES: [str; 4] = ["compact --tasks --dry-run", "compact --tasks --dry-run --json", "compact", "compact --tasks --older-than 36000d"]
 
 test "command: ari compact shows what goes, removes it and says how to take it back" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
         let t = std.r#test.TempDir.with_prefix("ariadne-compact")?
         defer std.r#test.TempDir.close_quiet(move t)
         let dir = real_path(t.path())?
-        let program = released_program(["compact"])?
-        provide { std.sys.Env.Fixed(fixture_env(dir, [("ARIADNE_BIN", program.clone()), ("ARI_UPDATE_CHECK", "0")])?) } {
+        let programs: Vec<str> = []
+        for line in COMPACT_LINES { programs.push(released_program(line.split(" "))?) }
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_UPDATE_CHECK", "0")])?) } {
             let root = finished_world(dir, "project")?.root
-            let listed = "Removed done tasks: 1, 2 KiB; .ari/pruned.json keeps a line about each\n  one: Finish the source (done 2026-01-05)\n"
-            let shown = compact_transcript(root, "compact --tasks --dry-run")?
+            let listed = "Removed done tasks: 1, 3 KiB; .ari/pruned.json keeps a line about each\n  one: Finish the source (done 2026-01-05)\n"
+            let shown = program_transcript(programs[0], root, ProgramCall { line: COMPACT_LINES[0].clone() })?
             assert shown == "exit 0\n$DRY_RUN_NOTICE\n$listed--- stderr\n"
-            let document = compact_transcript(root, "compact --tasks --dry-run --json")?
+            let document = program_transcript(programs[1], root, ProgramCall { line: COMPACT_LINES[1].clone() })?
             for part in ["\"dryRun\": true", "\"id\": \"one\"", "\"kept\": []"] { assert document.contains(part) }
             assert !document.contains("\"sleep\"") && !document.contains("\"purged\"")
-            let done = compact_transcript(root, "compact")?
+            let done = program_transcript(programs[2], root, ProgramCall { line: COMPACT_LINES[2].clone() })?
             assert done.starts_with("exit 0\n$listed") && done.contains("Ledger entry: none, nothing changed") && done.contains("'git restore .ari' brings them back until you commit")
             build_fixture(root, "git restore .ari; test -f .ari/tasks/one.json")?
-            assert compact_transcript(root, "compact --tasks --older-than 36000d")?.contains("Kept done tasks, finished within --older-than: one")
+            assert program_transcript(programs[3], root, ProgramCall { line: COMPACT_LINES[3].clone() })?.contains("Kept done tasks, finished within --older-than: one")
         }
     }
 }
@@ -60,7 +57,7 @@ test "hook: with compactOnStop a turn that ends between two tasks compacts, and 
         let dir = real_path(t.path())?
         let program = released_program(["hook", "claude", "stop"])?
         for (config, goes) in [("{}\n", false), ("{\"knowledge\":{\"compactOnStop\":true}}\n", true)] {
-            provide { std.sys.Env.Fixed(fixture_env(dir, [("ARIADNE_BIN", program.clone()), ("ARI_UPDATE_CHECK", "0")])?) } {
+            provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_UPDATE_CHECK", "0")])?) } {
                 let w = new_world(std.path.join(dir, "goes-$goes"))?
                 write_in(mut w, CONFIG_PATH, config)
                 let _finish = finished_one(mut w, WorldContract {})?

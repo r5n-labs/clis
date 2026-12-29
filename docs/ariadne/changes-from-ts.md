@@ -174,9 +174,8 @@ Every deliberate difference between Ariadne and its last version in TypeScript, 
 | `ari approve <id> --answer <text>` records the answer alone as a decision, which `knowledge.maxEntryBytes` limits | the decision is the question, an empty line and `Answer: <text>`, and its id comes from the words of the question; the limit still counts the answer only, so an entry can be longer than `knowledge.maxEntryBytes` | a decision such as "yup" tells nobody what was decided, and a person cannot shorten what an agent asked |
 | | the characters of the question that nobody sees are written out, such as `\u001b`, and private data and local knowledge that got into the record by hand or became local after the block are taken out | the question is data of an agent, and the entry is committed |
 | The same answer to the same question of a task becomes a second entry | the active decision that holds both stays the only one; one that holds only the answer, as earlier versions wrote it, gets the question and keeps its id, scope and date. Another answer to the same question becomes an entry of its own, as before | one decision stands once in the knowledge |
-| `ari note --global` writes every text, one that an entry already says as `<id>-2` | refused with `KnowledgeRepeated` when an active entry says the same or nearly the same; `--supersedes` corrects that entry and `--force` keeps both | a reworded note made a second and a third version of one fact |
-| `--force` of `ari note` applies only with `--supersedes` | with `--global` it also keeps a note beside an entry that says nearly the same | see the row above |
-| `ari memory <id> --archive` sets `supersededBy` only with `--superseded-by` | also when an active entry says nearly the same | whoever reads the old entry finds the one that holds now |
+| `ari note --global` writes every text, one that an entry already says as `<id>-2` | refused with `KnowledgeRepeated` when an active entry says the same or nearly the same; `--supersedes` corrects that entry and `--keep-both` keeps both | a reworded note made a second and a third version of one fact |
+| `ari memory <id> --archive` sets `supersededBy` only with `--superseded-by` | also when an active fact, pattern or gotcha begins with the same six words | whoever reads the old entry finds the one that holds now |
 
 ## Sleep
 

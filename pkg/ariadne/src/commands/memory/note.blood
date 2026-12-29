@@ -9,6 +9,7 @@ priv struct NoteFlags {
     file: Option<str> = .None
     force: bool = false
     global: bool = false
+    keep_both: bool = false
     kind: Option<str> = .None
     local: bool = false
     scope: Option<str> = .None
@@ -23,8 +24,9 @@ priv fn note_command() -> clikit.CommandDoc {
         tier: ADVANCED_TIER,
         options: [
             clikit.OptionDoc { flag: "--file", value: "value", description: "Read the note text from this regular file (UTF-8, at most 64 KiB) instead of the arguments" },
-            clikit.OptionDoc { flag: "--force", description: "With --global: keep the entry beside one that says nearly the same; with --supersedes: allow superseding a constraint or decision" },
+            clikit.OptionDoc { flag: "--force", description: "With --supersedes: allow superseding a constraint or decision" },
             clikit.OptionDoc { flag: "--global", description: "Write a project knowledge entry instead of a task note" },
+            clikit.OptionDoc { flag: "--keep-both", description: "With --global: write the entry although an active one says nearly the same" },
             clikit.OptionDoc { flag: "--kind", value: "value", description: "Entry kind with --global or --local: fact, decision, constraint, pattern, gotcha (default: fact; with --supersedes, the old entry's kind)" },
             clikit.OptionDoc { flag: "--local", description: "Write a local knowledge entry that stays in this clone and is never committed" },
             clikit.OptionDoc { flag: "--scope", value: "value", description: "Comma-separated globs the entry applies to, with --global or --local (default: everywhere; with --supersedes, the old entry's scope)" },
@@ -53,6 +55,7 @@ priv fn run_note(flags: NoteFlags, words: [str]) -> clikit.Outcome needs { Workf
         scope: if flags.scope is .Some(globs) { .Some(split_glob_list(globs)) } else { .None },
         supersedes: optional_text(flags.supersedes, "--supersedes")?,
         force: flags.force,
+        keep_both: flags.keep_both,
     }
     let root = project_root()?
     let written = note_document<clikit.Fault>(root, input, { => note_source_text(flags, words)? })?

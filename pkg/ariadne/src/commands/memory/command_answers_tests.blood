@@ -17,6 +17,7 @@ priv fn command_words(doc: clikit.CommandDoc, words: [str]) -> (std.json.Value, 
 priv fn ari_answer(root: str, args: [std.json.Value]) -> std.json.Value needs { Seated } fails { clikit.Fault } {
     let words: Vec<str> = []
     for i in 1..args.len { words.push(args[i].as_str() ?? "") }
+    words = keeping_both(words)
     let json = words.contains(JSON_FLAG)
     let is_terminal = args[0].get_view("tty") is .Some(.Bool(true))
     let owners: Map<str, u32> = Map.new()

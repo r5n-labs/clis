@@ -229,7 +229,7 @@ priv fn step_traces(root: str, query: StepQuery, mut before: Vec<str>) -> Vec<st
     let log = join_path(dir_name(root), "git.log")
     let traces: Vec<str> = []
     for command in (std.sys.Fs.read_text(log) ?? "").split("\n") {
-        if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) { traces.push("git${halves.after}") }
+        if (try command.split_once(LAST_GIT_SETTING)) is .Ok(halves) && !"git${halves.after}".starts_with(LATER_QUESTION) { traces.push("git${halves.after}") }
     }
     if query.sorted { traces.sort_by { a, b => utf16_cmp(a, b) } }
     std.sys.Fs.remove(log) ?? ()

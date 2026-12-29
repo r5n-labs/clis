@@ -57,7 +57,7 @@ When an entry turns out to be wrong, write the correction and retire the old ent
 ari note --global --supersedes builds-use-npm "Builds use pnpm, not npm."
 ```
 
-ari reminds you of this: a plain `ari note --global` that says nearly what an active entry says is refused, and the message names the entry. Add `--supersedes <id>` to correct that entry, or `--force` when both are true.
+ari reminds you of this: a plain `ari note --global` that says nearly what an active entry says is refused, and the message names the entry. Add `--supersedes <id>` to correct that entry, or `--keep-both` when both are true.
 
 The new entry takes over the kind and scope of the old one unless you name others. A constraint or decision also needs `--force`. The command prints an id with which `ari memory --sleep --undo <id>` takes both changes back; this deletes the text of the correction for good. When the correction already exists, `ari memory <old> --archive --superseded-by <new>` links the two. Both forms refuse inside an unattended run, so an agent there writes a plain note and a person links the entries afterwards. See [Superseding an entry](reference.md#superseding-an-entry).
 

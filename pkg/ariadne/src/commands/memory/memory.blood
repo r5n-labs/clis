@@ -95,7 +95,7 @@ priv fn memory_outcome(root: str, request: MemoryRequest, json: bool) -> clikit.
             clikit.Outcome { doc: .Null, text: "", raw: true }
         },
         .Archive { id, force, superseded_by } => {
-            let entry = archive_knowledge(root, local_directory(root)?, id, ArchiveOptions { force, superseded_by: superseded_by.clone() })?
+            let entry = archive_knowledge(root, local_directory(root)?, id, ArchiveOptions { force, superseded_by: superseded_by.clone(), link_version: true })?
             clikit.Outcome { doc: entry_json(entry), text: render_archived(entry) }
         },
         .Unarchive { id } => {
