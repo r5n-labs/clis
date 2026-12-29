@@ -94,11 +94,6 @@ priv fn surviving(directory: str, mutants: [Mutant], specs: [CommandSpec]) -> Ve
     out
 }
 
-/// Writes `text` into the file `path` that is there, whose mode stays.
-priv fn write_over(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
-    std.sys.Fs.write(path, std.bytes.of_str(text)) catch { e => fail file_fault("open", path, e) }
-}
-
 priv fn mutant_text(mutant: Mutant) -> str {
     "${one_line(mutant.path)}:${mutant.line} \"${mutant.from.trim()}\" as \"${mutant.to.trim()}\""
 }

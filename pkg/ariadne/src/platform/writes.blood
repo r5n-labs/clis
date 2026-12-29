@@ -98,3 +98,8 @@ priv fn random_id() -> str needs { std.sys.Random } fails { clikit.Fault } {
     let id = std.Uuid.v4() catch { std.os.Errno { code } => fail plain_fault("${system_words(std.sys.io_of(code, "").kind)}, getrandom") }
     id.text()
 }
+
+/// Writes `text` into the file `path` that is there, whose mode stays.
+priv fn write_over(path: str, text: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    std.sys.Fs.write(path, std.bytes.of_str(text)) catch { e => fail file_fault("open", path, e) }
+}
