@@ -1,5 +1,22 @@
 # @r5n/ariadne
 
+## ✨ 0.21.0 (2026-12-29)
+
+### 🪨 Features
+
+- [`573ca98`](https://github.com/r5n-labs/clis/commit/573ca98) feat(ariadne): remove merged tasks and repeated knowledge with ari compact (#295)
+  <details>
+  <summary>Details</summary>
+
+  * feat(ariadne): remove merged tasks and repeated knowledge with ari compact
+  
+  * fix(ariadne): keep both notes with an option of its own and link versions on request
+  
+  * test(ariadne): leave --keep-both out of the TypeScript comparisons
+  
+  * test(ariadne): wait until the killed agent group is gone
+  </details>
+
 ## 🐛 0.20.1 (2026-12-29)
 
 ### 🪨 Performance
