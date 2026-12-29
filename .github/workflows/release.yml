@@ -52,26 +52,6 @@ jobs:
           echo "::error title=Release source::${ERROR:-The publish-only check exited with $STATUS and wrote no typed error; see the report above}"
           exit 1
 
-  tested:
-    name: CI has passed
-    runs-on: ubuntu-latest
-    timeout-minutes: 100
-    if: startsWith(github.event.head_commit.message, 'chore(release):')
-    permissions:
-      actions: read
-      contents: read
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ github.sha }}
-
-      - name: Wait until CI has passed for these files
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: sh scripts/ci-passed.sh "$GITHUB_SHA"
-
   plan:
     name: Release plan
     runs-on: ubuntu-latest
@@ -123,6 +103,24 @@ jobs:
         working-directory: ${{ matrix.root }}
         run: ~/.blood/bin/blood pkg fetch
 
+      - name: Install npm 11 for the unit tests
+        env:
+          NPM_VERSION: "11.21.3"
+        run: |
+          NPM_DIR="$RUNNER_TEMP/npm11"
+          npm install --prefix "$NPM_DIR" --no-fund --no-audit "npm@$NPM_VERSION" >/dev/null
+          echo "$NPM_DIR/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Run the unit tests
+        env:
+          UNIT: ${{ matrix.unit }}
+        run: sh scripts/test.sh "$UNIT"
+
+      - name: Test the npm launcher
+        env:
+          UNIT: ${{ matrix.unit }}
+        run: sh scripts/launcher-test.sh "$UNIT"
+
       - name: Build the release binary
         env:
           BUDGET: ${{ matrix.budget }}
@@ -160,12 +158,11 @@ jobs:
     name: Release
     runs-on: macos-latest
     environment: release
-    needs: [release-source, tested, plan, binaries]
+    needs: [release-source, plan, binaries]
     if: >-
       !cancelled()
       && startsWith(github.event.head_commit.message, 'chore(release):')
       && needs.release-source.result == 'success'
-      && needs.tested.result == 'success'
       && needs.plan.result == 'success'
       && (needs.binaries.result == 'success' || needs.binaries.result == 'skipped')
     outputs:

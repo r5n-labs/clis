@@ -81,7 +81,7 @@ Sisyphus treats the unit as one package named `@r5n/atlas`, with the changelog `
 
 `release.yml` does all of it once the release PR is merged; the [CI and release guide](../../.github/AGENTS.md#releases) describes its jobs.
 
-1. The `binaries` job builds each platform's binary on its own runner from the release commit, and records its SHA-256. The tests have run in CI on the same files, which the job `CI has passed` checks.
+1. The `binaries` job builds and tests each platform's binary on its own runner from the release commit, and records its SHA-256.
 2. The `release` job, in the `release` environment, checks the digests and puts the binaries into the directory that `SIS_PREBUILT_DIR` names. Sisyphus runs the unit's `prebuilt` command, which is `pack.sh --binaries "$SIS_PREBUILT_DIR"`.
 3. Sisyphus publishes the platform packages in the order of `members` and `@r5n/atlas` last, with npm trusted publishing. A published launcher package must never point at platform versions that are not on the registry, because the install would succeed without a binary and the launcher would report the package as missing.
 
@@ -94,7 +94,6 @@ A new platform package needs its name on npm and a trusted publisher on npmjs.co
 The [CI guide](../../.github/AGENTS.md#ci) lists every job of `ci.yml`. For atlas they do this:
 
 - `Type Check` and `Lint` run `blood check` and `blood lint` at the repository root, which covers every member.
-- `package-tests` runs `sh scripts/test.sh atlas` on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`.
-- `Blood` runs on the same runners. It runs `sh scripts/launcher-test.sh atlas` and `sh scripts/build-release.sh atlas`, then `sh scripts/pack.sh atlas --binaries <dir> --dry-run` on that release binary, and uploads the binary as the `atlas-<platform>` artifact, kept for seven days.
+- `Blood` runs on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`. It runs `sh scripts/test.sh atlas`, `sh scripts/launcher-test.sh atlas` and `sh scripts/build-release.sh atlas`, then `sh scripts/pack.sh atlas --binaries <dir> --dry-run` on that release binary, and uploads the binary as the `atlas-<platform>` artifact, kept for seven days.
 - On both Linux runners `Blood` also runs the launcher in an Alpine container, which must refuse with the supported platforms. On `ubuntu-24.04` it runs the release binary under `qemu-x86_64 -cpu qemu64`, a CPU without AVX, after showing that a binary built for Blood's default CPU fails there.
 - `Ariadne Verify` runs the checks of the pull request's tasks again. Those of atlas tasks call `blood` and the scripts above, so the job installs Blood and fetches the locked packages first.

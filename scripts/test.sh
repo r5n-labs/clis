@@ -2,7 +2,6 @@
 # Tests one package with the toolchain that workspace.blood pins, or the repository around the packages.
 #
 #   sh scripts/test.sh <package> [-k <area>:]...     for example: test.sh atlas -k export:
-#   sh scripts/test.sh <package> --part <i>/<n>      the i-th of n parts, for runners that share the work
 #   sh scripts/test.sh repository [<name>...]        for example: test.sh repository documents packaging
 #
 # The tests of a package run the program that this builds in its .build/. Those of the repository are
@@ -12,7 +11,7 @@ set -eu
 repository=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
 usage() {
-  echo "usage: test.sh <package> [-k <area>:]... | test.sh <package> --part <i>/<n> | test.sh repository [<name>...]" >&2
+  echo "usage: test.sh <package> [-k <area>:]... | test.sh repository [<name>...]" >&2
   echo "packages: $(cd "$repository/pkg" && echo *)" >&2
   exit 2
 }
@@ -79,16 +78,5 @@ case $package in
   *) export "$(printf %s "$package" | tr '[:lower:]' '[:upper:]')_BIN=$program" ;;
 esac
 
-# Blood refuses to pick more than 500 tests without --all-reaching, which lifts nothing but that limit.
-if [ "${1:-}" = --part ]; then
-  part=${2%/*}
-  parts=${2#*/}
-  list=$here/.build/tests
-  "$blood" test "$package" --all-reaching --list --json > "$list.json"
-  jq -r '.choices[].name' "$list.json" | LC_ALL=C sort -u | awk -v part="$part" -v parts="$parts" 'NR % parts == part - 1' > "$list"
-  [ -s "$list" ] || { echo "error: part $2 of the tests of $package is empty" >&2; exit 2; }
-  shift 2
-  while IFS= read -r name; do set -- "$@" -k "$name"; done < "$list"
-  set -- --exact "$@"
-fi
+# Blood refuses to pick more than 500 tests without this flag, which lifts nothing but that limit.
 "$blood" test "$package" --all-reaching "$@"

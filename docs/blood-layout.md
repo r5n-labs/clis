@@ -121,6 +121,6 @@ Package {
 ## CI and scripts
 
 - `.github/actions/blood` reads `toolchain` from `workspace.blood`, installs that release and checks it against the digests pinned in `scripts/install-blood.sh`.
-- The jobs `Type Check` and `Lint` run `blood check` and `blood lint` at the repository root, which covers every member. The job `package-tests` runs `sh scripts/test.sh` for `clikit` and each CLI on every platform. The `Blood` job runs the launcher test and the release build of each CLI there, and packs or updates the npm packages with those binaries. Both install npm 11 first, which the sisyphus tests need, and every job fetches the locked packages.
+- The jobs `Type Check` and `Lint` run `blood check` and `blood lint` at the repository root, which covers every member. The `Blood` job runs `sh scripts/test.sh` for `clikit` and each CLI, its launcher test and release build on every platform, and packs or updates the npm packages with those binaries. It installs npm 11 first, which the sisyphus tests need, and every job fetches the locked packages.
 - `Ariadne Verify` and the release workflow's binary jobs install the same Blood and fetch the same packages.
-- A new CLI joins with a directory in `pkg/`, its tests in the matrix of `package-tests`, its steps in the `Blood` job and its commands to the root `AGENTS.md` Quick Reference.
+- A new CLI joins with a directory in `pkg/`, its steps to the `Blood` job and its commands to the root `AGENTS.md` Quick Reference.
