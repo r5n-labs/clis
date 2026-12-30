@@ -8,11 +8,14 @@ priv struct MemoryFlags {
     archive: bool = false
     browse: bool = false
     dry_run: bool = false
+    evidence: Option<str> = .None
     force: bool = false
     from: Option<str> = .None
+    helped: bool = false
     if_due: bool = false
     import_: bool = false
     kind: Option<str> = .None
+    misled: bool = false
     notes: bool = false
     path: Option<str> = .None
     reason: Option<str> = .None
@@ -58,6 +61,8 @@ priv enum MemoryRequest {
     Browse,
     Archive { id: str, force: bool, superseded_by: Option<str> },
     Unarchive { id: str },
+    Mark { id: str, mark: EntryMark, task: Option<str> },
+    Evidence { id: str, places: str },
     Snapshot { reason: Option<str>, task: Option<str> },
     Snapshots { task: Option<str> },
     SnapshotView { id: str },
@@ -78,11 +83,14 @@ priv enum MemoryMode {
     Import,
     Notes,
     Browse,
+    Helped,
+    Misled,
+    Evidence,
 }
 
-priv const MEMORY_MODES: [(str, MemoryMode); 10] = [
+priv const MEMORY_MODES: [(str, MemoryMode); 13] = [
     ("search", .Search), ("archive", .Archive), ("unarchive", .Unarchive), ("snapshot", .Snapshot), ("snapshots", .Snapshots), ("restore", .Restore), ("sleep", .Sleep), ("import", .Import), ("notes", .Notes),
-    ("browse", .Browse),
+    ("browse", .Browse), ("helped", .Helped), ("misled", .Misled), ("evidence", .Evidence),
 ]
 priv const LIST_FORM: str = "ari memory [--all] [--kind <kinds>] [--task <id>] [--path <globs>] [--tier <tier>]"
 priv const SHOW_FORM: str = "ari memory <id>"
@@ -94,7 +102,10 @@ priv fn memory_form(mode: MemoryMode) -> str {
     match mode {
         .Archive => "ari memory <id> --archive [--force] [--superseded-by <id>]",
         .Browse => "ari memory --browse",
+        .Evidence => "ari memory <id> --evidence <path>:<from>-<to>",
+        .Helped => "ari memory <id> --helped [--task <id>]",
         .Import => "ari memory --import [--from <dir>], ari memory --import --apply <file> [--from <dir>] [--dry-run] or ari memory --import --undo [<ledger-id>] [--dry-run]",
+        .Misled => "ari memory <id> --misled [--task <id>]",
         .Notes => "ari memory --notes [<task>]",
         .Restore => "ari memory --restore <snapshot-id> [--dry-run]",
         .Search => "ari memory --search <words...> [--all] [--kind <kinds>] [--task <id>] [--path <globs>] [--tier <tier>]",
@@ -135,7 +146,15 @@ priv fn memory_request(flags: MemoryFlags, operands: [str], json: bool) -> Memor
         .Notes => .Notes { id: operand_at(operands, 0) },
         .Import => .Import(import_request(flags, operands)?),
         .Browse => .Browse,
+        .Helped => mark_request(flags, operands, chosen, .Helped)?,
+        .Misled => mark_request(flags, operands, chosen, .Misled)?,
+        .Evidence => .Evidence { id: one_operand(operands, chosen, "entry id")?, places: flags.evidence.clone() ?? "" },
     }
+}
+
+priv fn mark_request(flags: MemoryFlags, operands: [str], mode: MemoryMode, mark: EntryMark) -> MemoryRequest fails { clikit.Fault } {
+    let task: Option<str> = if flags.task is .Some(value) { .Some(asked_task(value)?) } else { .None }
+    .Mark { id: one_operand(operands, mode, "entry id")?, mark, task }
 }
 
 priv fn operand_at(operands: [str], at: u64) -> Option<str> {
@@ -154,6 +173,9 @@ priv fn is_given(flags: MemoryFlags, mode: MemoryMode) -> bool {
         .Import => flags.import_,
         .Notes => flags.notes,
         .Browse => flags.browse,
+        .Helped => flags.helped,
+        .Misled => flags.misled,
+        .Evidence => flags.evidence.is_some(),
     }
 }
 
@@ -181,7 +203,8 @@ priv fn require_dependent_options(flags: MemoryFlags, mode: Option<MemoryMode>, 
         let near = if mode == .Some(.Snapshots) { "; --snapshots lists or shows snapshots, --snapshot saves one" } else { "" }
         fail mode_error("--reason applies only with --snapshot$near", .Snapshot)
     }
-    if flags.task.is_some() && !(filters_entries(mode, operands) || takes_snapshot_task(mode, operands)) { fail task_usage() }
+    let marks = mode == .Some(.Helped) || mode == .Some(.Misled)
+    if flags.task.is_some() && !(marks || filters_entries(mode, operands) || takes_snapshot_task(mode, operands)) { fail task_usage() }
     if flags.dry_run && !(mode == .Some(.Restore) || mode == .Some(.Sleep)) {
         fail clikit.usage_error("--dry-run applies only with --restore, --sleep, --import --apply or --import --undo", "Run '${memory_form(.Restore)}', 'ari memory --sleep --dry-run' or 'ari memory --import --apply <file> --dry-run'")
     }
@@ -268,7 +291,7 @@ priv fn value_named<T: Copy>(table: [(str, T)], name: str) -> Option<T> {
 }
 
 priv fn task_usage() -> clikit.Fault {
-    clikit.usage_error("--task applies only to the list, --search, --snapshot and a bare --snapshots", "Run 'ari memory --task <id>', 'ari memory --search <words> --task <id>' or 'ari memory --snapshots --task <id>'")
+    clikit.usage_error("--task applies only to the list, --search, --helped, --misled, --snapshot and a bare --snapshots", "Run 'ari memory --task <id>', 'ari memory --search <words> --task <id>' or 'ari memory --snapshots --task <id>'")
 }
 
 priv fn entry_request(flags: MemoryFlags, operands: [str], filter: EntryFilter) -> MemoryRequest fails { clikit.Fault } {

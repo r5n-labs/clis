@@ -1,0 +1,131 @@
+namespace ariadne
+
+/// What a source of an entry begins with when it names the code that shows the entry. Every ari takes any text
+/// as a source, so older ones read such an entry too, and a merge carries its evidence on.
+priv const EVIDENCE_MARK: str = "file:"
+/// The digest of a place begins with that of its first line, by which moved lines are found again.
+priv const FIRST_LINE_DIGITS: u64 = 8
+priv const LINES_DIGITS: u64 = 16
+/// The digits of the greatest line number that a place can have.
+priv const LINE_NUMBER_DIGITS: u64 = 9
+
+/// A file of the repository, or some of its lines, counted from 1.
+@derive(std.Eq, std.Show)
+priv struct EvidencePlace {
+    path: str
+    lines: Option<(u64, u64)> = .None
+}
+
+/// A place and the digest of what stood there when somebody named it.
+@derive(std.Eq, std.Show)
+priv struct Evidence {
+    place: EvidencePlace
+    digest: str
+}
+
+/// An entry whose evidence is no longer what it was, and where.
+@derive(std.Eq, std.Show)
+priv struct ChangedEvidence {
+    id: str
+    places: Vec<str>
+}
+
+/// `text`, such as `src/app.ts:12-30`, `src/app.ts:4` or `src/app.ts`, as a place.
+priv fn read_place(text: str) -> Option<EvidencePlace> {
+    let colon = text.len()
+    while colon > 0 && text.byte(colon - 1) != ':' { colon -= 1 }
+    if colon == 0 { return if text.is_empty() { .None } else { .Some(EvidencePlace { path: text.clone() }) } }
+    let parts = text[colon..].clone().split("-")
+    let numbers: Vec<u64> = []
+    for part in parts { if line_number(part) is .Some(n) { numbers.push(n) } }
+    if numbers.len() != parts.len() || parts.len() > 2 { return .Some(EvidencePlace { path: text.clone() }) }
+    let (from, to) = (numbers[0], numbers[numbers.len() - 1])
+    if colon == 1 || from == 0 || to < from { return .None }
+    .Some(EvidencePlace { path: text[..colon - 1].clone(), lines: .Some((from, to)) })
+}
+
+priv fn line_number(text: str) -> Option<u64> {
+    if text.is_empty() || text.len() > LINE_NUMBER_DIGITS { return .None }
+    let n: u64 = 0
+    for byte in std.bytes.of_str(text) {
+        if !is_digit(byte) { return .None }
+        n = n * 10 + (byte - '0').to_u64()
+    }
+    .Some(n)
+}
+
+priv fn place_text(place: EvidencePlace) -> str {
+    let .Some((from, to)) = place.lines else { return place.path.clone() }
+    if from == to { "${place.path}:$from" } else { "${place.path}:$from-$to" }
+}
+
+/// `source` as evidence, none when it names something else.
+priv fn read_evidence(source: str) -> Option<Evidence> {
+    let digits = FIRST_LINE_DIGITS + LINES_DIGITS
+    if !source.starts_with(EVIDENCE_MARK) || source.len() <= EVIDENCE_MARK.len() + digits + 1 { return .None }
+    let at = source.len() - digits - 1
+    if source.byte(at) != '@' || !is_lower_hex(source[at + 1..]) { return .None }
+    let .Some(place) = read_place(source[EVIDENCE_MARK.len()..at].clone()) else { return .None }
+    .Some(Evidence { place, digest: source[at + 1..].clone() })
+}
+
+priv fn evidence_source(evidence: Evidence) -> str {
+    "$EVIDENCE_MARK${place_text(evidence.place)}@${evidence.digest}"
+}
+
+/// The evidence among `sources`.
+priv fn evidence_in(sources: [str]) -> Vec<Evidence> {
+    let out: Vec<Evidence> = []
+    for source in sources { if read_evidence(source) is .Some(evidence) { out.push(evidence.clone()) } }
+    out
+}
+
+/// `sources` without the evidence: the tasks and the files of an agent's memory.
+priv fn origins_in(sources: [str]) -> Vec<str> {
+    sources.to_vec().filter({ source => read_evidence(source).is_none() })
+}
+
+/// The lines of `data` from their first to behind their last byte, without what ends them.
+priv fn line_ranges(data: [u8]) -> Vec<(u64, u64)> {
+    let out: Vec<(u64, u64)> = []
+    let start: u64 = 0
+    for i in 0..data.len {
+        if data[i] != '\n' { continue }
+        out.push((start, if i > start && data[i - 1] == '\r' { i - 1 } else { i }))
+        start = i + 1
+    }
+    if start < data.len { out.push((start, data.len)) }
+    out
+}
+
+/// The digest of `lines`, which are at least one, of `data`.
+priv fn lines_digest(data: [u8], lines: [(u64, u64)]) -> str {
+    let hash = std.crypto.Sha256.new()
+    for (from, to) in lines {
+        hash.update(data[from..to])
+        hash.update(['\n'])
+    }
+    let digest: [u8; 32] = [0; 32]
+    hash.finish_into(mut digest)
+    "${first_line_digest(data, lines[0])}${std.text.to_hex(digest.to_vec())[..LINES_DIGITS]}"
+}
+
+priv fn first_line_digest(data: [u8], line: (u64, u64)) -> str {
+    sha256_hex(data[line.0..line.1])[..FIRST_LINE_DIGITS].clone()
+}
+
+/// Whether `data`, the file of `evidence` as it is now, still holds what `evidence` was taken from. Lines may
+/// have moved within the file.
+priv fn still_holds(evidence: Evidence, data: [u8]) -> bool {
+    let lines = line_ranges(data)
+    if lines.is_empty() { return false }
+    let .Some((from, to)) = evidence.place.lines else { return lines_digest(data, lines) == evidence.digest }
+    let count = to - from + 1
+    if count > lines.len() { return false }
+    if to <= lines.len() && lines_digest(data, lines[from - 1..to]) == evidence.digest { return true }
+    let first = evidence.digest[..FIRST_LINE_DIGITS]
+    for start in 0..lines.len() - count + 1 {
+        if first_line_digest(data, lines[start]) == first && lines_digest(data, lines[start..start + count]) == evidence.digest { return true }
+    }
+    false
+}

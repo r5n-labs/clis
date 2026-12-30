@@ -14,6 +14,8 @@ priv struct NoteInput {
     force: bool = false
     /// Writes an entry also beside one that says nearly the same.
     keep_both: bool = false
+    /// The places that show an entry, separated by commas.
+    evidence: Option<str> = .None
 }
 
 /// A note as it got into the record of the task.
@@ -46,9 +48,10 @@ priv fn note_document<E>(root: str, input: NoteInput, read_text: () -> str fails
     require_note_usage(input)?
     let kind = given_kind(input.kind)?
     let text = read_text()?
-    if input.supersedes is .Some(old) { return .Superseded(supersede_entry(root, old, SupersedeInput { kind, scope: input.scope.clone(), text }, input.force)?) }
+    let evidence: Vec<str> = if input.evidence is .Some(asked) { taken_evidence(root, asked)? } else { [] }
+    if input.supersedes is .Some(old) { return .Superseded(supersede_entry(root, old, SupersedeInput { kind, scope: input.scope.clone(), text, evidence }, input.force)?) }
     if input.global || input.local {
-        let draft = EntryDraft { kind: kind ?? .Fact, scope: input.scope.clone() ?? [], text }
+        let draft = EntryDraft { kind: kind ?? .Fact, scope: input.scope.clone() ?? [], text, evidence }
         return if input.local { .Local(add_local_note(root, draft)?) } else { .Knowledge(add_global_note(root, draft, input.keep_both)?) }
     }
     let _ = read_ari_config(root)?
@@ -65,6 +68,9 @@ priv fn require_note_usage(input: NoteInput) fails { clikit.Fault } {
     }
     if !input.global && !input.local && (input.kind.is_some() || input.scope.is_some()) {
         fail clikit.usage_error("--kind and --scope apply only to knowledge entries", "Add --global or --local, or drop them")
+    }
+    if input.evidence.is_some() && !input.global && !input.local {
+        fail clikit.usage_error("--evidence applies only to knowledge entries", "Add --global or --local, or drop it")
     }
     if input.supersedes.is_some() && !input.global {
         fail clikit.usage_error("--supersedes applies only with --global", "Add --global to correct a committed knowledge entry; archive a local entry with 'ari memory <id> --archive'")

@@ -1,0 +1,75 @@
+namespace ariadne
+
+/// What a task says about an entry that it read.
+@derive(Copy, std.Eq, std.Show)
+priv enum EntryMark { Helped, Misled }
+
+/// The marks stand among the entries that a task used, as `helped:<id>` and `misled:<id>`. No entry has such an
+/// id, so an older ari reads the record and counts nothing for them.
+priv const ENTRY_MARKS: [(str, EntryMark); 2] = [("helped", .Helped), ("misled", .Misled)]
+
+/// How many tasks said that an entry helped or misled them.
+@derive(Copy, std.Eq, std.Show)
+priv struct MarkCount {
+    helped: u64 = 0
+    misled: u64 = 0
+}
+
+/// An entry that misled more tasks than it helped.
+@derive(std.Eq, std.Show)
+priv struct MisledEntry {
+    id: str
+    marks: MarkCount
+}
+
+priv fn mark_text(mark: EntryMark, id: str) -> str {
+    "${name_of(ENTRY_MARKS, mark)}:$id"
+}
+
+/// The mark in `used` and its entry, none when `used` is an entry itself.
+priv fn read_mark(used: str) -> Option<(EntryMark, str)> {
+    for (name, mark) in ENTRY_MARKS { if used.starts_with("$name:") { return .Some((mark, used[name.len() + 1..].clone())) } }
+    .None
+}
+
+/// The entries in `used`, without the marks.
+priv fn used_entries(used: [str]) -> Vec<str> {
+    used.to_vec().filter({ one => read_mark(one).is_none() })
+}
+
+/// `record` with the mark `mark` on the entry `id`, in the place of an earlier one.
+priv fn with_entry_mark(record: TaskRecord, id: str, mark: EntryMark) -> TaskRecord {
+    let out = record.clone()
+    out.knowledge_used.retain { used => if read_mark(used) is .Some((_, marked)) { marked != id } else { true } }
+    with_knowledge_used(out, [id.clone(), mark_text(mark, id)])
+}
+
+/// Adds the marks in `used` to `counts`.
+priv fn count_marks(mut counts: Map<str, MarkCount>, used: [str]) {
+    for one in used {
+        let .Some((mark, id)) = read_mark(one) else { continue }
+        let count = counts.lookup(id) ?? MarkCount {}
+        match mark {
+            .Helped => { count.helped += 1 },
+            .Misled => { count.misled += 1 },
+        }
+        counts.insert(id.clone(), count)
+    }
+}
+
+priv fn marks_of(counts: Map<str, MarkCount>, id: str) -> MarkCount {
+    counts.lookup(id) ?? MarkCount {}
+}
+
+priv fn is_marked(marks: MarkCount) -> bool {
+    marks.helped + marks.misled > 0
+}
+
+priv fn misleads(marks: MarkCount) -> bool {
+    marks.misled > marks.helped
+}
+
+/// The more useful one of two entries is the greater one. Equal marks say nothing.
+priv fn compare_marks(left: MarkCount, right: MarkCount) -> std.Ordering {
+    (left.helped + right.misled).cmp(right.helped + left.misled)
+}

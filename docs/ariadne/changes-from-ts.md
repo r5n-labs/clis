@@ -39,6 +39,7 @@ Every deliberate difference between Ariadne and its last version in TypeScript, 
 | A directory without the right to write, which a check left in the worktree of the base commit, makes its removal fail: the gate ends with `ENOTEMPTY`, and the directory stays | ari gives itself the right and removes it | the worktree has to go on every path, and the directory is ari's own |
 | When git is stopped while it makes that worktree, `.git/worktrees` keeps an entry for it | ari looks for the entry that names its directory and removes it | nothing of a gate should stay after a signal |
 | `ari next` fails with `EACCES` when the `lock` of a ready task matches a file that ari may not read | it names the next action; `ari task <id> --start` still fails for that task | `ari next` needs only the names of the locked files, so it reads none of them |
+| | `ari check --mutants <n>` alters changed lines in a copy and names those that no check notices | a check that passes whatever the code says proves nothing |
 
 ## Reviews
 
@@ -176,6 +177,8 @@ Every deliberate difference between Ariadne and its last version in TypeScript, 
 | The same answer to the same question of a task becomes a second entry | the active decision that holds both stays the only one; one that holds only the answer, as earlier versions wrote it, gets the question and keeps its id, scope and date. Another answer to the same question becomes an entry of its own, as before | one decision stands once in the knowledge |
 | `ari note --global` writes every text, one that an entry already says as `<id>-2` | refused with `KnowledgeRepeated` when an active entry says the same or nearly the same; `--supersedes` corrects that entry and `--keep-both` keeps both | a reworded note made a second and a third version of one fact |
 | `ari memory <id> --archive` sets `supersededBy` only with `--superseded-by` | also when an active fact, pattern or gotcha begins with the same six words | whoever reads the old entry finds the one that holds now |
+| | `--evidence` names the code that shows an entry, and the context, `ari memory`, the sleep pass and `ari doctor` say when it changed | knowledge about changed code can be wrong, and nobody noticed |
+| | `ari memory <id> --helped` and `--misled` record what an entry did for a task; one that misled more tasks than it helped comes last | how often an entry was read says nothing about whether it was right |
 
 ## Sleep
 
@@ -183,6 +186,7 @@ Every deliberate difference between Ariadne and its last version in TypeScript, 
 |------------|-------|--------|
 | Two entries are merge candidates from `mergeSimilarity` on | also below it when two facts, patterns or gotchas have the same first six words; the cluster then has `sameOpening` | versions of one fact in other words share little more than their start |
 | | the candidates have `gone`: entries that name files which a commit deleted | knowledge about removed code is wrong knowledge |
+| | the candidates have `changed` and `misled`, and the budget archives entries that misled tasks first | what is probably wrong should be looked at, and go, before the rest |
 | An entry of the sleep ledger may keep a file in base64 that is none, or has no padding or the letters of an address; what can be read of it is used | refused: `Invalid sleep ledger entry <file>: archived[0].original.content must be base64` | an undo would write other bytes than the ones that were kept; ari itself writes the common form |
 | When ari may not look into `.ari/knowledge`, an undo says that every file `is missing` | a failure: `EACCES: permission denied, stat '<path>'` | the files are there, and the hint to restore them from git would be wrong |
 

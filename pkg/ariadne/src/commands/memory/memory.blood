@@ -16,11 +16,14 @@ priv fn memory_command() -> clikit.CommandDoc {
             clikit.OptionDoc { flag: "--archive", description: "Archive the knowledge entry <id>" },
             clikit.OptionDoc { flag: "--browse", description: "Browse knowledge, task notes and snapshots interactively; needs a terminal" },
             clikit.OptionDoc { flag: "--dry-run", description: "With --restore, --sleep, --import --apply or --import --undo: show what would change and write nothing" },
+            clikit.OptionDoc { flag: "--evidence", value: "value", description: "Name the code that shows entry <id>, as <path>, <path>:<line> or <path>:<from>-<to>, separated by commas, in the place of what it named; also after a check that it still holds" },
             clikit.OptionDoc { flag: "--force", description: "With --archive: allow a constraint or decision; with --sleep --apply: allow retiring them" },
             clikit.OptionDoc { flag: "--from", value: "value", description: "With --import: read Claude Code's auto memory from this directory instead of looking it up" },
+            clikit.OptionDoc { flag: "--helped", description: "Record that entry <id> helped the active task, or --task <id>" },
             clikit.OptionDoc { flag: "--if-due", description: "With --sleep: run the pass only when sleep is due, otherwise say that nothing is due" },
             clikit.OptionDoc { flag: "--import", description: "Read Claude Code's auto memory for this repository and print the files to judge; writes nothing" },
             clikit.OptionDoc { flag: "--kind", value: "value", description: "With the list or --search: only these kinds, separated by commas (fact, decision, constraint, pattern, gotcha)" },
+            clikit.OptionDoc { flag: "--misled", description: "Record that entry <id> misled the active task, or --task <id>; it then stands behind the others" },
             clikit.OptionDoc { flag: "--notes", description: "List the tasks with counts of their notes, answers and entries, or show task <task>'s in full" },
             clikit.OptionDoc { flag: "--path", value: "value", description: "With the list or --search: only entries whose scope covers these paths or globs, separated by commas" },
             clikit.OptionDoc { flag: "--reason", value: "value", description: "With --snapshot: why the snapshot is taken" },
@@ -30,7 +33,7 @@ priv fn memory_command() -> clikit.CommandDoc {
             clikit.OptionDoc { flag: "--snapshot", description: "Save the plan and context pack of a task" },
             clikit.OptionDoc { flag: "--snapshots", description: "List saved snapshots and restores, or show snapshot <id>" },
             clikit.OptionDoc { flag: "--superseded-by", value: "value", description: "With --archive: the active committed entry that replaces it, recorded as its supersededBy" },
-            clikit.OptionDoc { flag: "--task", value: "value", description: "With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots: the task (default: the active task)" },
+            clikit.OptionDoc { flag: "--task", value: "value", description: "With the list or --search: only entries learned in this task; with --snapshot or a bare --snapshots, --helped or --misled: the task (default: the active task)" },
             clikit.OptionDoc { flag: "--tier", value: "value", description: "With the list or --search: only committed or only local entries" },
             clikit.OptionDoc { flag: "--unarchive", description: "Give an archived entry back, byte for byte when the sleep ledger holds its original" },
             clikit.OptionDoc { flag: "--undo", description: "With --sleep: undo a sleep ledger entry (default: the latest pass or --apply that changed knowledge); with --import: undo an import" },
@@ -44,6 +47,8 @@ priv fn memory_command() -> clikit.CommandDoc {
             "ari memory --notes",
             "ari memory --notes add-profile-inheritance",
             "ari memory build-uses-bun",
+            "ari memory build-uses-bun --evidence package.json:4-9",
+            "ari memory build-uses-bun --misled",
             "ari memory --snapshot --reason \"Before the design review\"",
             "ari memory --snapshots",
             "ari memory --snapshots 20261202T101530123Z --json",
@@ -74,7 +79,8 @@ priv fn memory_outcome(root: str, request: MemoryRequest, json: bool) -> clikit.
         .Show { id } => {
             let listing = tasks_matching(root, TaskFilter {})?
             let view = show_knowledge(root, local_directory(root)?, id, listing.tasks)?
-            clikit.Outcome { doc: js_object([("entry", entry_json(view.entry)), ("uses", count_json(view.uses))]), text: render_entry(view) }
+            let standing = entry_standing(root, view.entry)?
+            clikit.Outcome { doc: entry_view_json(view, standing), text: render_entry(view, standing) }
         },
         .Search { query, all, filter } => {
             let matches = search_knowledge(root, local_directory(root)?, query, list_options(root, all, filter)?)?
@@ -101,6 +107,14 @@ priv fn memory_outcome(root: str, request: MemoryRequest, json: bool) -> clikit.
         .Unarchive { id } => {
             let entry = restore_knowledge(root, local_directory(root)?, id)?
             clikit.Outcome { doc: entry_json(entry), text: render_unarchived(entry) }
+        },
+        .Mark { id, mark, task } => {
+            let marked = mark_entry(root, id, mark, task)?
+            clikit.Outcome { doc: marked_entry_json(marked), text: render_marked(marked) }
+        },
+        .Evidence { id, places } => {
+            let entry = set_evidence(root, id, places)?
+            clikit.Outcome { doc: entry_json(entry), text: render_evidence_set(entry) }
         },
         .Import(wanted) => import_outcome(root, wanted)?,
         .Snapshot { reason, task } => {

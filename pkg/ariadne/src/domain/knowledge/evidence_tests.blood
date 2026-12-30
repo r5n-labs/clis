@@ -1,0 +1,57 @@
+namespace ariadne
+
+priv const SHOWN_CODE: str = "import a\n\nfn one() {\n  return 1\n}\n"
+
+priv fn evidence_of(place: str, text: str) -> Evidence fails { clikit.Fault } {
+    let .Some(read) = read_place(place) else { fail plain_fault("$place is no place") }
+    let data = std.bytes.of_str(text)
+    let lines = line_ranges(data)
+    let (from, to) = read.lines ?? (1, lines.len())
+    Evidence { digest: lines_digest(data, lines[from - 1..to]), place: read }
+}
+
+test "knowledge: a place is a file or lines of it, and a range that cannot be is none" {
+    for (text, path, lines) in [
+        ("src/a.ts", "src/a.ts", Option<(u64, u64)>.None), ("src/a.ts:4", "src/a.ts", .Some((4, 4))), ("src/a.ts:4-9", "src/a.ts", .Some((4, 9))),
+        ("odd:name", "odd:name", .None), ("odd:1-2-3", "odd:1-2-3", .None), ("a:b:7", "a:b", .Some((7, 7))), ("a:1234567890", "a:1234567890", .None),
+    ] { assert read_place(text) == .Some(EvidencePlace { path: path.clone(), lines }) }
+    for text in ["", "a.ts:0", "a.ts:9-4", ":4"] { assert read_place(text).is_none() }
+}
+
+test "knowledge: evidence is a source that reads back, and other sources are none" {
+    for place in ["src/a.ts", "src/a.ts:3-5", "odd name@home:2"] {
+        let evidence = evidence_of(place, SHOWN_CODE)?
+        let source = evidence_source(evidence)
+        assert source.starts_with("file:$place@") && read_evidence(source) == .Some(evidence)
+        assert evidence_in(["a-task", source.clone()]).len() == 1 && origins_in(["a-task", source]) == ["a-task"]
+    }
+    for source in ["", "a-task", "file:a.ts", "file:a.ts@", "file:a.ts@0123", "file:@${"0".repeat(24)}", "file:a.ts@${"G".repeat(24)}", "claude-memory:${"a".repeat(64)}"] { assert read_evidence(source).is_none() }
+}
+
+test "knowledge: evidence holds while its lines stand somewhere in the file, however they end" {
+    let shown = evidence_of("a.ts:3-5", SHOWN_CODE)?
+    for (text, holds) in [
+        (SHOWN_CODE, true), (SHOWN_CODE.replace("\n", "\r\n"), true), ("// new\n$SHOWN_CODE", true), ("fn one() {\n  return 1\n}", true),
+        (SHOWN_CODE.replace("return 1", "return 2"), false), ("fn one() {\n\n  return 1\n}\n", false), ("fn one() {\n", false), ("", false),
+        ("fn one() {\n  return 2\n}\nfn one() {\n  return 1\n}\n", true),
+    ] { assert still_holds(shown, std.bytes.of_str(text)) == holds }
+    let whole = evidence_of("a.ts", SHOWN_CODE)?
+    assert still_holds(whole, std.bytes.of_str(SHOWN_CODE)) && !still_holds(whole, std.bytes.of_str("$SHOWN_CODE\n"))
+}
+
+test "knowledge: a task has one mark for an entry, and marks are no uses" {
+    let record = new_record("one", FIRST_TIME)
+    record.knowledge_used = ["other"]
+    let helped = with_entry_mark(record, "rule", .Helped)
+    assert helped.knowledge_used.contains("helped:rule") && helped.knowledge_used.contains("rule")
+    let misled = with_entry_mark(helped, "rule", .Misled)
+    assert misled.knowledge_used.contains("misled:rule") && !misled.knowledge_used.contains("helped:rule")
+    assert used_entries(misled.knowledge_used).len() == 2
+    let counts: Map<str, MarkCount> = Map.new()
+    count_marks(mut counts, helped.knowledge_used)
+    assert !misleads(marks_of(counts, "rule"))
+    for _ in 0..2 { count_marks(mut counts, misled.knowledge_used) }
+    let marks = marks_of(counts, "rule")
+    assert marks == MarkCount { helped: 1, misled: 2 } && misleads(marks) && !is_marked(marks_of(counts, "other"))
+    assert compare_marks(marks, MarkCount {}) == .Less && compare_marks(MarkCount { helped: 3, misled: 1 }, MarkCount { helped: 1 }) == .Greater && compare_marks(MarkCount { helped: 1, misled: 1 }, MarkCount {}) == .Equal
+}

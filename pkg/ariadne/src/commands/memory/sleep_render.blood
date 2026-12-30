@@ -39,6 +39,8 @@ priv fn sleep_lines(report: SleepReport) -> Vec<str> {
         lines.push("  merge? ${std.text.join(cluster.ids, ", ")} (similarity ${js_number(cluster.similarity)}$opening$differed)")
     }
     for one in found.gone { lines.push("  gone? ${one.id} names ${std.text.join(one.paths, ", ")}, which the repository no longer has") }
+    for one in found.changed { lines.push("  outdated? ${one.id}: ${std.text.join(one.places, ", ")} changed; check it, then 'ari memory ${one.id} --evidence <path>:<from>-<to>' or correct it") }
+    for one in found.misled { lines.push("  misleading? ${one.id} misled ${counted(one.marks.misled, "task")} and helped ${one.marks.helped}") }
     for note in found.notes { lines.push("  promote? ${note.task} note ${note.note}: ${first_line_of(note.text)}") }
     for (left, right) in found.decisions { lines.push("  reconcile? $left and $right") }
     lines

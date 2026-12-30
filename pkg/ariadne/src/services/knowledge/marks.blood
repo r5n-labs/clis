@@ -1,0 +1,52 @@
+namespace ariadne
+
+/// An entry with the mark that a task gave it, and all its marks.
+@derive(std.Eq, std.Show)
+priv struct MarkedEntry {
+    entry: KnowledgeEntry
+    mark: EntryMark
+    task: str
+    marks: MarkCount
+}
+
+/// Notes in the record of `task`, or of the active one, that the entry `id` helped or misled it.
+priv fn mark_entry(root: str, id: str, mark: EntryMark, task: Option<str>) -> MarkedEntry needs { Store } fails { clikit.Fault } {
+    if is_local_id(id) {
+        fail clikit.usage_error("Only a committed entry takes --helped or --misled: the mark goes into the record of the task, which must not name a local one", "Archive a local entry that is wrong with 'ari memory $id --archive'")
+    }
+    let config = read_ari_config(root)?
+    let entry = require_entry(root, id)?
+    let state = state_directory(root)?
+    let marking = if task is .Some(given) { given.clone() } else {
+        let .Some(active) = read_active(state)? else { fail exit_fault("No task is active in this worktree", "Name the task that read the entry: --task <id>") }
+        active.task
+    }
+    let _ = read_task(root, marking, config)?
+    let _ = update_record(root, state, marking) { fresh => with_entry_mark(fresh, id, mark) }?
+    MarkedEntry { marks: marks_of(stored_marks(root)?, id), entry, mark, task: marking }
+}
+
+priv fn marks_json(marks: MarkCount) -> std.json.Value {
+    js_object([("helped", count_json(marks.helped)), ("misled", count_json(marks.misled))])
+}
+
+priv fn marked_entry_json(marked: MarkedEntry) -> std.json.Value {
+    js_object([("entry", entry_json(marked.entry)), ("mark", clikit.str_json(name_of(ENTRY_MARKS, marked.mark))), ("marks", marks_json(marked.marks)), ("task", clikit.str_json(marked.task))])
+}
+
+/// The marks of every task, whatever its status, and of those that `ari compact` removed. A record without a mark
+/// is not parsed, because every session start asks. One that cannot be read counts for nothing here; the
+/// commands that list the tasks name it.
+priv fn stored_marks(root: str) -> Map<str, MarkCount> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: Map<str, MarkCount> = Map.new()
+    let ids = record_ids(root)?
+    for id in ids {
+        let .Ok(text) = try read_file(join_path(root, "$TASKS_PREFIX$id.json")) else { continue }
+        if !ENTRY_MARKS.any({ known => text.contains("\"${known.0}:") }) { continue }
+        let .Ok(record) = try read_task_record(root, id) else { continue }
+        count_marks(mut out, record.knowledge_used)
+    }
+    // A record that git brought back counts itself.
+    for task in pruned_uses(root)? { if !ids.contains(task.id) { count_marks(mut out, task.used) } }
+    out
+}

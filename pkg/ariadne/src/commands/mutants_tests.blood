@@ -1,0 +1,50 @@
+namespace ariadne
+
+priv const MUTANT_LINES: [str; 5] = ["task one --start", "check --mutants 10", "check --mutants 1 --json", "check --mutants 0", "check --mutants 1.5"]
+priv const TWO_PARTS: str = "# Two parts\nfirst() { true && echo a; }\nsecond() { true && echo b; }\n"
+
+test "command: ari check --mutants names the changed lines that no check notices, and alters only a copy" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-mutants")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let programs: Vec<str> = []
+        for line in MUTANT_LINES { programs.push(released_program(line.split(" "))?) }
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_UPDATE_CHECK", "0")])?) } {
+            let w = new_world(std.path.join(dir, "project"))?
+            plan_in(mut w, "one", WorldContract { run: ". ./src/parts.sh; test \"$$(first)\" = a" })?
+            save_world(mut w, "planned", [])?
+            check_out_world(w)?
+            let root = w.root.clone()
+            let started = program_transcript(programs[0], root, ProgramCall { line: MUTANT_LINES[0].clone() })?
+            assert started.starts_with("exit 0\n")
+            let nothing = program_transcript(programs[1], root, ProgramCall { line: MUTANT_LINES[1].clone() })?
+            assert nothing.starts_with("exit 0\nNo changed line of \"one\" has something to alter; nothing was tried\n")
+            put("$root/src/parts.sh", TWO_PARTS)?
+            put("$root/src/notes.md", "true\n")?
+            put("$dir/outside.sh", "true\n")?
+            build_fixture(root, "ln -s ../../outside.sh src/link.sh")?
+            let before = watched_files(root)?
+            let told = program_transcript(programs[1], root, ProgramCall { line: MUTANT_LINES[1].clone() })?
+            assert told.starts_with("exit 1\nThe checks of \"one\" noticed 1 of 2 altered lines, out of 2 possible\n  not noticed: src/parts.sh:3 \"true\" as \"false\"\nAdd a test for each of these lines")
+            assert told.contains("mutant 2 of 2: src/parts.sh:3 \"true\" as \"false\"\n")
+            assert read_file("$root/src/parts.sh")? == TWO_PARTS && read_file("$dir/outside.sh")? == "true\n" && watched_files(root)? == before
+            assert run_git(root, ["worktree", "list", "--porcelain"], GitOptions {})?.stdout.split("worktree ").len() == 2
+            let document = program_transcript(programs[2], root, ProgramCall { line: MUTANT_LINES[2].clone() })?
+            for part in ["exit 0\n", "\"ok\": true", "\"possible\": 2", "\"tried\": 1", "\"survived\": []", "\"task\": \"one\""] { assert document.contains(part) }
+            for at in [3u64, 4] { assert program_transcript(programs[at], root, ProgramCall { line: MUTANT_LINES[at].clone() })?.starts_with("exit 2\n") }
+            put("$root/src/parts.sh", TWO_PARTS.replace("echo a", "echo c"))?
+            assert program_transcript(programs[1], root, ProgramCall { line: MUTANT_LINES[1].clone() })?.contains("The checks do not pass in a copy of the working tree: works should pass but exited with 1")
+        }
+    }
+}
+
+test "mutants: a check may take five times as long as before, and at least ten seconds, but never more than its own limit" {
+    let specs: Vec<CommandSpec> = []
+    let evidence: Vec<CheckEvidence> = []
+    for (timeout, took) in [(600.0f64, 100u64), (600.0, 20_000), (30.0, 20_000), (5.0, 100)] {
+        specs.push(CommandSpec { name: "a", run: "true", timeout_seconds: timeout })
+        evidence.push(CheckEvidence { name: "a", expect: .Pass, ok: true, outcome: CommandOutcome { command: "true", exit_code: .Some(0), timed_out: false, duration_ms: took, output_sha256: "", output_tail: "" } })
+    }
+    assert hurried(specs, evidence).map({ spec => spec.timeout_seconds }) == [10.0, 100.0, 30.0, 5.0]
+}

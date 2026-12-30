@@ -1,0 +1,114 @@
+namespace ariadne
+
+priv const EVIDENCE_LINES: [str; 10] = [
+    "note --global --evidence src/profile.ts:2-3 a-profile-inherits", "memory a-profile-inherits", "context one", "memory a-profile-inherits --evidence src/profile.ts:3-4",
+    "memory a-profile-inherits --misled --task one", "memory a-profile-inherits --helped --task one --json", "memory --sleep --dry-run", "memory a-profile-inherits --json", "doctor", "memory --unarchive --misled a-profile-inherits",
+]
+priv const PROFILE: str = "// Profiles\nexport const parent = 1\nexport const depth = 1\n"
+priv const CHANGED_PROFILE: str = "// Profiles\n// New\nexport const parent = 2\nexport const depth = 1\n"
+priv const NINE_PLACES: str = "long.ts:1,long.ts:2,long.ts:3,long.ts:4,long.ts:5,long.ts:6,long.ts:7,long.ts:8,long.ts:9"
+
+priv fn evidence_told(programs: [str], root: str, at: u64) -> str needs { Programs } fails { clikit.Fault } {
+    program_transcript(programs[at], root, ProgramCall { line: EVIDENCE_LINES[at].clone() })?
+}
+
+priv fn first_of(text: str) -> bool {
+    (text.find("a-profile-inherits") ?? 0) < (text.find("b-other") ?? 0)
+}
+
+test "command: an entry names the code that shows it, and ari says where that changed until somebody looks" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-evidence")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let programs: Vec<str> = []
+        for line in EVIDENCE_LINES { programs.push(released_program(line.split(" "))?) }
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_UPDATE_CHECK", "0")])?) } {
+            let root = finished_world(dir, "project")?.root
+            put("$root/src/profile.ts", PROFILE)?
+            assert evidence_told(programs, root, 0)?.starts_with("exit 0\n")
+            let stored = list_knowledge(root)?[0].clone()
+            assert stored.id == "a-profile-inherits" && evidence_in(stored.sources).len() == 1
+            assert evidence_told(programs, root, 1)?.contains("Evidence: src/profile.ts:2-3 (unchanged)\n") && !evidence_told(programs, root, 1)?.contains("file:src/profile.ts")
+            assert !evidence_told(programs, root, 2)?.contains("may be outdated")
+            put("$root/src/profile.ts", "// Moved\n$PROFILE")?
+            assert evidence_told(programs, root, 1)?.contains("(unchanged)")
+            put("$root/src/profile.ts", CHANGED_PROFILE)?
+            assert evidence_told(programs, root, 1)?.contains("Evidence: src/profile.ts:2-3 (changed or gone)")
+            assert evidence_told(programs, root, 2)?.contains("(may be outdated: `src/profile.ts:2-3` changed since):")
+            assert evidence_told(programs, root, 6)?.contains("  outdated? a-profile-inherits: src/profile.ts:2-3 changed; check it, then 'ari memory a-profile-inherits --evidence <path>:<from>-<to>' or correct it")
+            assert evidence_told(programs, root, 8)?.contains("1 entry has evidence that changed")
+            let document = evidence_told(programs, root, 7)?
+            assert document.contains("\"holds\": false") && document.contains("\"place\": \"src/profile.ts:2-3\"") && !document.contains("\"marks\"")
+            assert evidence_told(programs, root, 3)? == "exit 0\nEvidence of fact a-profile-inherits: src/profile.ts:3-4\n--- stderr\n"
+            assert evidence_told(programs, root, 1)?.contains("Evidence: src/profile.ts:3-4 (unchanged)\n") && !evidence_told(programs, root, 2)?.contains("may be outdated")
+        }
+    }
+}
+
+test "command: an entry that misled more tasks than it helped stands behind the others, and one task has one mark" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-marks")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let programs: Vec<str> = []
+        for line in EVIDENCE_LINES { programs.push(released_program(line.split(" "))?) }
+        provide { std.sys.Env.Fixed(fixture_env(dir, [("ARI_UPDATE_CHECK", "0")])?) } {
+            let root = finished_world(dir, "project")?.root
+            for id in ["a-profile-inherits", "b-other"] { put("$root/.ari/knowledge/$id.md", serialise_entry(written_entry(id, .Fact, "Profiles: $id.")))? }
+            assert first_of(evidence_told(programs, root, 2)?)
+            assert evidence_told(programs, root, 4)? == "exit 0\nfact a-profile-inherits misled the task \"one\" (helped 0, misled 1). If it is wrong, correct it with 'ari note --global --supersedes a-profile-inherits \"<text>\"'\n--- stderr\n"
+            let context = evidence_told(programs, root, 2)?
+            assert !first_of(context) && context.contains("(misled 1 task, helped 0):")
+            assert evidence_told(programs, root, 6)?.contains("  misleading? a-profile-inherits misled 1 task and helped 0") && evidence_told(programs, root, 8)?.contains("1 entry misled more tasks than it helped")
+            assert evidence_told(programs, root, 1)?.contains("Used by done tasks: 1 (helped 0, misled 1)")
+            let state = state_directory(root)?
+            assert read_task_record(root, "one")?.status is .Done
+            // The mark outlives the record of its task.
+            commit_all(root, "marked")?
+            build_fixture(root, "git update-ref refs/remotes/origin/main HEAD")?
+            assert pruned_ids(run_compaction(root, PRUNE_TASKS)?) == ["one"] && !exists_at(journal_path(state, "one")?)
+            assert marks_of(stored_marks(root)?, "a-profile-inherits") == MarkCount { misled: 1 }
+            build_fixture(root, "git checkout -q HEAD -- .ari")?
+            let helped = evidence_told(programs, root, 5)?
+            for part in ["\"mark\": \"helped\"", "\"helped\": 1", "\"misled\": 0", "\"task\": \"one\""] { assert helped.contains(part) }
+            assert first_of(evidence_told(programs, root, 2)?) && !evidence_told(programs, root, 2)?.contains("misled")
+            assert evidence_told(programs, root, 9)?.starts_with("exit 2\n")
+        }
+    }
+}
+
+test "memory: evidence is refused where nothing can show an entry, and a mark where no task can carry it" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-evidence")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            let f = memory_fixture(dir)?
+            for (path, text) in [("a.ts", "one\n\ntwo\n"), ("long.ts", "x\n".repeat(300)), ("empty.ts", ""), (".gitignore", "secret.ts\n"), ("secret.ts", "x\n"), ("big.ts", "x".repeat(1_048_577))] { put("${f.root}/$path", text)? }
+            put("$dir/outside.ts", "x\n")?
+            build_fixture(f.root, "ln -s ../outside.ts link.ts; mkfifo pipe.ts")?
+            for (asked, words) in [
+                ("secret.ts", "git knows no file secret.ts"), ("../outside.ts", "git knows no file ../outside.ts"), ("$dir/outside.ts", "git knows no file $dir/outside.ts"), ("a.ts:4", "a.ts has 3 lines"), ("a.ts:2", "a.ts:2 is empty"),
+                ("a.ts:0", "names no lines"), ("a.ts:3-1", "names no lines"), ("long.ts:1-201", "more than 200 lines"), ("empty.ts", "empty.ts has 0 lines"), ("big.ts", "no readable regular file"),
+                (NINE_PLACES.clone(), "at most 8 places, got 9"),
+            ] {
+                let f_ = refused(try taken_evidence(f.root, asked))
+                assert f_.tag == EVIDENCE_REFUSED && f_.message.contains(words)
+            }
+            assert refused(try taken_evidence(f.root, " , ")).code == 2
+            assert taken_evidence(f.root, "./a.ts:1, a.ts:1,a.ts")?.len() == 2 && taken_evidence(f.root, "long.ts:1-200")?.len() == 1
+            for path in ["link.ts", "pipe.ts"] { assert bounded_file("$dir/none/$path").is_none() }
+            assert bounded_file("${f.root}/pipe.ts").is_none()
+            let entry = with_evidence(written_entry("odd", .Fact, "Odd."), ["file:../outside.ts@${"0".repeat(24)}", "file:gone.ts:2@${"0".repeat(24)}"])?
+            assert changed_evidence(f.root, [entry], repository_files(f.root)?) == [ChangedEvidence { id: "odd", places: ["../outside.ts", "gone.ts:2"] }]
+            assert refused(try mark_entry(f.root, "old", .Helped, .None)).message == "No task is active in this worktree"
+            assert refused(try mark_entry(f.root, "missing", .Helped, .Some("one"))).tag == refused(try require_entry(f.root, "missing")).tag
+            assert refused(try mark_entry(f.root, "local:old", .Misled, .Some("one"))).code == 2
+            let _ = archive_knowledge(f.root, f.local, "old", ArchiveOptions { link_version: true })?
+            assert refused(try set_evidence(f.root, "old", "a.ts:1")).tag == KNOWLEDGE_ARCHIVED
+            let local = add_local_note(f.root, EntryDraft { kind: .Fact, text: "Only here." })?
+            assert set_evidence(f.root, local.id, "a.ts:3")?.sources.len() == 1 && evidence_standing(f.root, require_any_entry(f.root, f.local, local.id)?, repository_files(f.root)?) == [EvidenceStanding { place: "a.ts:3", holds: true }]
+        }
+    }
+}

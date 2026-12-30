@@ -1,0 +1,146 @@
+namespace ariadne
+
+priv const EVIDENCE_REFUSED: str = "EvidenceRefused"
+priv const EVIDENCE_HINT: str = "Name lines of files that git knows, from the root of the repository: --evidence src/app.ts:12-30,src/config.ts:4"
+priv const EVIDENCE_MAX_PLACES: u64 = 8
+priv const EVIDENCE_MAX_LINES: u64 = 200
+priv const EVIDENCE_MAX_BYTES: u64 = 1_048_576
+
+/// A place that an entry names as its evidence, and whether it still says the same.
+@derive(std.Eq, std.Show)
+priv struct EvidenceStanding {
+    place: str
+    holds: bool
+}
+
+/// What speaks for or against an entry.
+@derive(std.Eq, std.Show)
+priv struct EntryStanding {
+    evidence: Vec<EvidenceStanding> = []
+    marks: MarkCount = MarkCount {}
+}
+
+priv fn entry_standing(root: str, entry: KnowledgeEntry) -> EntryStanding needs { Programs } fails { clikit.Fault } {
+    let files: Vec<str> = if evidence_in(entry.sources).is_empty() { [] } else { repository_files(root)? }
+    EntryStanding { evidence: evidence_standing(root, entry, files), marks: marks_of(stored_marks(root)?, entry.id) }
+}
+
+/// The document about one entry. What it has neither evidence nor marks for is left out.
+priv fn entry_view_json(view: KnowledgeView, standing: EntryStanding) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [("entry", entry_json(view.entry)), ("uses", count_json(view.uses))]
+    if !standing.evidence.is_empty() {
+        let places: Vec<std.json.Value> = []
+        for one in standing.evidence { places.push(js_object([("holds", .Bool(one.holds)), ("place", clikit.str_json(one.place))])) }
+        out.push(("evidence", js_list(places)))
+    }
+    if is_marked(standing.marks) { out.push(("marks", marks_json(standing.marks))) }
+    js_object(out)
+}
+
+/// The places in `asked`, separated by commas, as sources of an entry that say what stands there now. Only a file
+/// that git tracks or would add can be one: an entry gets committed, and so would the name of a private file.
+priv fn taken_evidence(root: str, asked: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
+    let files = repository_files(root)?
+    let out: Vec<str> = []
+    for part in asked.split(",") {
+        let text = js_trimmed(part)
+        if text.is_empty() { continue }
+        let given = if text.starts_with("./") { text[2..].clone() } else { text }
+        let .Some(place) = read_place(given) else { fail refused_evidence("\"$given\" names no lines: the first one is 1, and the last one does not stand before it") }
+        let source = evidence_source(Evidence { digest: place_digest(root, place, files)?, place })
+        if !out.contains(source) { out.push(source) }
+    }
+    if out.is_empty() { fail clikit.usage_error("--evidence needs at least one place", EVIDENCE_HINT) }
+    if out.len() > EVIDENCE_MAX_PLACES { fail refused_evidence("an entry takes at most $EVIDENCE_MAX_PLACES places, got ${out.len()}") }
+    out
+}
+
+/// The digest of what stands at `place` now.
+priv fn place_digest(root: str, place: EvidencePlace, files: [str]) -> str needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = place.path
+    if !files.any({ file => file == path }) { fail refused_evidence("git knows no file $path") }
+    let .Some(data) = bounded_file(join_path(root, path)) else { fail refused_evidence("$path is no readable regular file of at most $EVIDENCE_MAX_BYTES bytes") }
+    let lines = line_ranges(data)
+    let (from, to) = place.lines ?? (1, lines.len())
+    if lines.is_empty() || to > lines.len() { fail refused_evidence("$path has ${lines.len()} lines") }
+    if place.lines.is_some() && to - from >= EVIDENCE_MAX_LINES { fail refused_evidence("${place_text(place)} is more than $EVIDENCE_MAX_LINES lines; name those that show it") }
+    if lines[from - 1..to].all({ line => is_blank_range(data, line) }) { fail refused_evidence("${place_text(place)} is empty") }
+    lines_digest(data, lines[from - 1..to])
+}
+
+priv fn is_blank_range(data: [u8], line: (u64, u64)) -> bool {
+    data[line.0..line.1].all({ byte => byte == ' ' || byte == '\t' })
+}
+
+priv fn refused_evidence(message: str) -> clikit.Fault {
+    clikit.fault(EVIDENCE_REFUSED, "No evidence: $message", EVIDENCE_HINT)
+}
+
+/// How the evidence of `entry` stands. `files` are those of the repository: ari opens no other file, whatever an
+/// entry names.
+priv fn evidence_standing(root: str, entry: KnowledgeEntry, files: [str]) -> Vec<EvidenceStanding> needs { std.sys.Fs } {
+    let out: Vec<EvidenceStanding> = []
+    for evidence in evidence_in(entry.sources) {
+        let known = files.any({ file => file == evidence.place.path })
+        let data: Option<Vec<u8>> = if known { bounded_file(join_path(root, evidence.place.path)) } else { .None }
+        out.push(EvidenceStanding { place: place_text(evidence.place), holds: if data is .Some(now) { still_holds(evidence, now) } else { false } })
+    }
+    out
+}
+
+/// Those of `entries` whose evidence changed or is gone.
+priv fn changed_evidence(root: str, entries: [KnowledgeEntry], files: [str]) -> Vec<ChangedEvidence> needs { std.sys.Fs } {
+    let out: Vec<ChangedEvidence> = []
+    for entry in entries {
+        let places: Vec<str> = []
+        for one in evidence_standing(root, entry, files) { if !one.holds { places.push(one.place.clone()) } }
+        if !places.is_empty() { out.push(ChangedEvidence { id: entry.id.clone(), places }) }
+    }
+    out
+}
+
+/// The bytes of the regular file `path`, none when it is something else, cannot be read or is too long. Nothing
+/// waits for the writer of a pipe.
+priv fn bounded_file(path: str) -> Option<Vec<u8>> needs { std.sys.Fs } {
+    let .Ok(fd) = try std.sys.Fs.open(path, .ReadNonBlock) else { return .None }
+    let read = try bounded_bytes(fd)
+    std.sys.Fs.close_quiet(move fd)
+    read.ok().unwrap_or(.None)
+}
+
+priv fn bounded_bytes(fd: std.os.Fd) -> Option<Vec<u8>> needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !(std.sys.Fs.stat_fd(fd)?.kind is .File) { return .None }
+    let bytes = std.bytes.Bytes.new()
+    loop {
+        let count = std.sys.Fs.read_some_max(fd, mut bytes, EVIDENCE_MAX_BYTES + 1 - bytes.len())?
+        if count == 0 { return .Some(bytes.view_of().to_vec()) }
+        if bytes.len() > EVIDENCE_MAX_BYTES { return .None }
+    }
+}
+
+/// Gives the entry `id` the evidence `asked` in the place of what it had.
+priv fn set_evidence(root: str, id: str, asked: str) -> KnowledgeEntry needs { Store } fails { clikit.Fault } {
+    let local = local_directory(root)?
+    let _ = require_any_entry(root, local, id)?
+    let taken = taken_evidence(root, asked)?
+    if is_local_id(id) {
+        return with_local_lock(local) { =>
+            let entry = with_evidence(require_any_entry(root, local, id)?, taken)?
+            rewrite_local_entry(local, entry)?
+            entry
+        }?
+    }
+    with_sleep_lock(state_directory(root)?) { =>
+        let entry = with_evidence(require_changeable_entry(root, id)?, taken)?
+        rewrite_entry(root, entry)?
+        entry
+    }?
+}
+
+priv fn with_evidence(entry: KnowledgeEntry, evidence: [str]) -> KnowledgeEntry fails { clikit.Fault } {
+    if entry.status is .Archived { fail clikit.fault(KNOWLEDGE_ARCHIVED, "Knowledge entry \"${entry.id}\" is archived", "Run 'ari memory ${entry.id} --unarchive' first") }
+    let out = entry.clone()
+    out.sources = origins_in(entry.sources)
+    out.sources.append_move(evidence.to_vec())
+    out
+}

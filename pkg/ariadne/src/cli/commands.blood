@@ -49,7 +49,7 @@ priv fn run_named_command(name: str, call: CommandCall) -> clikit.Outcome needs 
     match name {
         "next" => run_next()?,
         "task" => run_task(asked_task_flags(call.options), operand_at(call.operands, 0), call.json)?,
-        "check" => run_check()?,
+        "check" => run_check(if flag_text(call.options, "mutants") is .Some(typed) { .Some(js_number_value(typed)) } else { .None })?,
         "done" => run_done()?,
         "approve" => run_approve(asked_approve_flags(call.options), operand_at(call.operands, 0), call.json)?,
         "propose" => run_propose(asked_propose_flags(call.options), operand_at(call.operands, 0))?,

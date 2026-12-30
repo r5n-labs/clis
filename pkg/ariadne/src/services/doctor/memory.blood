@@ -48,8 +48,12 @@ priv fn sleep_check(facts: SleepFacts) -> DoctorCheck {
     doctor_warn(SLEEP_CHECK, "sleep is due: ${std.text.join(reasons, "; ")}", SLEEP_PASS_COMMAND)
 }
 
-priv fn gone_text(gone: u64) -> str {
-    if gone == 0 { "" } else { ", and $gone entr${if gone == 1 { "y names" } else { "ies name" }} files that are gone" }
+priv fn doubted_text(facts: SleepFacts) -> str {
+    let out = ""
+    for (count, one, more) in [(facts.gone, "y names files that are gone", "ies name files that are gone"), (facts.changed, "y has evidence that changed", "ies have evidence that changed"), (facts.misled, "y misled more tasks than it helped", "ies misled more tasks than they helped")] {
+        if count > 0 { out.push(", and $count entr${if count == 1 { one } else { more }}") }
+    }
+    out
 }
 
 priv fn due_text(reason: SleepDueReason, facts: SleepFacts) -> str {
@@ -57,6 +61,6 @@ priv fn due_text(reason: SleepDueReason, facts: SleepFacts) -> str {
         .Journals => "journals of done tasks remain (${std.text.join(facts.journaled, ", ")})",
         .Budget => "active knowledge exceeds ${facts.max_bytes} bytes",
         .Stale => "${facts.stale} entr${if facts.stale == 1 { "y waits" } else { "ies wait" }} to be archived as exact duplicates or by decay",
-        .Candidates => "${facts.clusters} cluster(s), ${facts.notes} note(s) and ${facts.decisions} decision(s) are waiting for a proposal${gone_text(facts.gone)}",
+        .Candidates => "${facts.clusters} cluster(s), ${facts.notes} note(s) and ${facts.decisions} decision(s) are waiting for a proposal${doubted_text(facts)}",
     }
 }

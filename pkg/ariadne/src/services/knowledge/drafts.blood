@@ -6,6 +6,8 @@ priv struct EntryDraft {
     kind: KnowledgeKind
     scope: Vec<str> = []
     text: str
+    /// The code that shows it, as `taken_evidence` gives it.
+    evidence: Vec<str> = []
 }
 
 /// Where a new entry comes from.
@@ -42,16 +44,20 @@ priv fn read_draft(kind: Option<view std.json.Value>, scope: Option<view std.jso
 /// `input` as a note may hold it.
 priv fn note_draft(config: AriConfig, input: EntryDraft) -> EntryDraft fails { clikit.Fault } {
     let (kind, scope, text) = (clikit.str_json(name_of(KNOWLEDGE_KINDS, input.kind)), texts_json(input.scope), clikit.str_json(input.text))
-    with_validation("note", NOTE_DRAFT_HINT, try read_draft(.Some(kind), .Some(scope), .Some(text), "note", config.knowledge.max_entry_bytes))?
+    let out = with_validation("note", NOTE_DRAFT_HINT, try read_draft(.Some(kind), .Some(scope), .Some(text), "note", config.knowledge.max_entry_bytes))?
+    out.evidence = input.evidence.clone()
+    out
 }
 
 /// The new entry `id`.
 priv fn entry_from(draft: EntryDraft, id: str, origin: EntryOrigin) -> KnowledgeEntry {
+    let sources = origin.sources.clone()
+    sources.append_move(draft.evidence.clone())
     KnowledgeEntry {
         id: id.clone(),
         kind: draft.kind,
         scope: draft.scope.clone(),
-        sources: origin.sources.clone(),
+        sources,
         supersedes: origin.supersedes.clone(),
         created: origin.created.clone(),
         text: draft.text.clone(),

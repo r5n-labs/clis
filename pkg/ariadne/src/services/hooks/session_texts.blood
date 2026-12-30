@@ -27,10 +27,13 @@ priv const UNATTENDED_SESSION_RULES: [str; 7] = [
     "- When you need a person, run 'ari task <id> --block \"<question>\"', file the answer that you suggest, or the reason for a changed contract, with 'ari propose', put the one command that it prints into your final message for the person, and stop.",
     "- Only people decide: never run 'ari approve', 'ari memory --restore' or 'ari uninstall'; they refuse during this run.",
 ]
-priv const SESSION_MEMORY: [str; 5] = [
+/// The line about entries that may be wrong. The TypeScript program had none.
+priv const ENTRY_DOUBT_RULE: str = "- An entry can be wrong: check one marked '(may be outdated ..)' against the code first. Say with 'ari memory <id> --helped' or '--misled' what an entry did for you, and name the code that shows a new one with '--evidence <path>:<from>-<to>'."
+priv const SESSION_MEMORY: [str; 6] = [
     "Memory:",
     "- Before you design or decide, run 'ari memory --search <words>'.",
     "- Record what you learn with 'ari note \"<text>\"'; add '--global --kind <fact|decision|constraint|pattern|gotcha>' for what outlives the task.",
+    ENTRY_DOUBT_RULE,
     "- Run 'ari memory --snapshot --reason \"<why>\"' before a risky change and before you ask a person to approve a design; after a reset, 'ari memory --snapshots' and 'ari memory --snapshots <id>' print the saved plan.",
     "- Never put tokens or credentials into a note, and put private host names and personal data only into 'ari note --local \"<text>\"', which stays in this clone: .ari/tasks/ and .ari/knowledge/ are committed, and the sleep pass can promote notes into knowledge.",
 ]

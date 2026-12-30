@@ -424,6 +424,8 @@ An agent that learns that a committed entry is wrong could only add a second ent
 | Consolidation after an awake phase (the sleep framework) | The journal is written while tasks run; `ari memory --sleep` folds it into the records (`journalStats`, `knowledgeUsed`) and then merges and archives knowledge |
 | Pruning after consolidation (the sleep framework) | A journal is deleted only after it has been folded into its record; entries are archived, never deleted |
 | Rehearsal before trusting a consolidated entry | The rehearsal replays the usage records of recent done tasks against the proposal and refuses a change that loses an entry they used |
+| Counters of what helped and what harmed on every item (agentic context engineering) | `ari memory <id> --helped` and `--misled` in the record of the task; the order in the context and the budget follow them, and nothing else archives an entry for them |
+| Memories that cite the code and are checked when they are read | `--evidence` keeps a digest of the lines that show an entry, and the context says when they changed |
 | Small, localised edits that name the failure behind them (weight-space programming) | Each edit touches one entry file and carries its reason: a duplicate of an older entry, unused by the last N tasks, over budget, or the proposal's `reason` |
 | A change is kept only if it does not make things worse | The rehearsal, with `--force` as the deliberate override |
 | Everything is logged and can be reverted | The ledger, which logs every change and keeps its newest 200 entries, `ari memory --sleep --undo` and `ari memory <id> --unarchive` |

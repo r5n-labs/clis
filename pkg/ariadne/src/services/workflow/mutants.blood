@@ -1,0 +1,107 @@
+namespace ariadne
+
+/// A mutant gets this many times what the checks took before it, but never less than the shortest time.
+priv const MUTANT_TIME_FACTOR: f64 = 5.0
+priv const MUTANT_LEAST_SECONDS: f64 = 10.0
+
+/// Which small changes of the present work the checks of its task noticed.
+@derive(std.Eq, std.Show)
+priv struct MutantReport {
+    task: str
+    /// How many mutants the changed lines have.
+    possible: u64
+    tried: u64
+    /// Those that no check noticed.
+    survived: Vec<Mutant>
+}
+
+/// Alters up to `limit` changed lines of the active task, one after the other and only in a copy, and runs the
+/// checks each time. Records nothing: some mutants do the same as the line that they replace, so a person or an
+/// agent has to look at what survived.
+priv fn probe_tests(root: str, limit: u64) -> MutantReport needs { Workflow } fails { clikit.Fault } {
+    let workspace = open_workspace(root)?
+    let task = active_stored_task(workspace, .None)?.task
+    let id = task.contract.id
+    let specs = command_specs(task.contract.checks.clone().filter({ check => !(check.expect is .Fail) }))
+    if specs.is_empty() { fail exit_fault("Task \"$id\" has no check that has to pass, so nothing can notice a changed line", "Add a check to its contract") }
+    let base = base_of_gates(task)?
+    let input = RegressionInput { root: root.clone(), contract: task.contract.clone(), config: workspace.config.clone(), base: base.clone(), changed_files: outside_ari(changed_files_since(root, base)?) }
+    let mutants = changed_mutants(input)?
+    let chosen = spread_mutants(mutants, limit)
+    let report = MutantReport { task: id.clone(), possible: mutants.len(), tried: chosen.len(), survived: [] }
+    if chosen.is_empty() { return report }
+    report.survived = with_base_worktree(root, base, []) { directory =>
+        for path in input.changed_files { apply_file(root, directory, path)? }
+        let setup = run_regression_setup(input, directory) { action => require_trusted_config(TrustContext { root: root.clone(), config: workspace.config.clone() }, action)? }?
+        let evidence = if setup.all({ one => one.ok }) { run_specs(specs, .Pass, directory, .None)? } else { setup }
+        let problems = failing_checks(evidence)
+        if !problems.is_empty() { fail exit_fault("The checks do not pass in a copy of the working tree: ${std.text.join(problems, "; ")}", "Let 'ari check' pass first. The copy has no ignored files; the commands of regression.setup in .ari/config.json prepare it") }
+        surviving(directory, chosen, hurried(specs, evidence))?
+    }?
+    report
+}
+
+/// The mutants of the changed files that hold a program inside the scope and are no tests.
+priv fn changed_mutants(input: RegressionInput) -> Vec<Mutant> needs { Programs } fails { clikit.Fault } {
+    let (scope, tests) = (globs_of(input.contract.scope), globs_of(input.config.test_globs))
+    let entries = tree_entries(input.root, input.base)?
+    let out: Vec<Mutant> = []
+    for path in input.changed_files {
+        if !holds_program(path) || !any_glob_matches(scope, path) || any_glob_matches(tests, path) || through_link(input.root, path, mut Map.new())? { continue }
+        let place = join_path(input.root, path)
+        // A link would lead a mutant out of the copy.
+        let .Some(found) = entry_at(place)? else { continue }
+        if !(found.kind is .File) { continue }
+        let .Some(data) = bounded_file(place) else { continue }
+        let .Ok(now) = try std.text.from_utf8(data) else { continue }
+        let blob = entries.lookup(path) ?? SYMLINK_BLOB_PREFIX
+        let before = if blob.starts_with(SYMLINK_BLOB_PREFIX) { "" } else { read_blobs(input.root, [blob])?[0].clone() }
+        out.append_move(mutants_of(path, before, now))
+    }
+    out
+}
+
+/// `specs` with the time that they may take for a mutant, after what `evidence` says they took. One that runs
+/// for ever is noticed by its time.
+priv fn hurried(specs: [CommandSpec], evidence: [CheckEvidence]) -> Vec<CommandSpec> {
+    let out: Vec<CommandSpec> = []
+    for i in 0..specs.len {
+        let took = evidence[i].outcome.duration_ms.to_f64() / 1000.0
+        let limit = std.num.max(MUTANT_LEAST_SECONDS, took * MUTANT_TIME_FACTOR)
+        out.push(CommandSpec { name: specs[i].name.clone(), run: specs[i].run.clone(), timeout_seconds: std.num.min(specs[i].timeout_seconds, limit) })
+    }
+    out
+}
+
+/// Those of `mutants` with which every check still passes in `directory`.
+priv fn surviving(directory: str, mutants: [Mutant], specs: [CommandSpec]) -> Vec<Mutant> needs { Workflow } fails { clikit.Fault } {
+    let out: Vec<Mutant> = []
+    for i in 0..mutants.len {
+        let mutant = mutants[i]
+        Progress.tell("mutant ${i + 1} of ${mutants.len}: ${mutant_text(mutant)}")
+        let place = join_path(directory, mutant.path)
+        let text = read_file(place)?
+        write_over(place, mutated(text, mutant))?
+        let noticed = false
+        for spec in specs {
+            noticed = !run_specs([spec.clone()], .Pass, directory, .None)?[0].ok
+            stop_if_interrupted()?
+            if noticed { break }
+        }
+        write_over(place, text)?
+        if !noticed { out.push(mutant.clone()) }
+    }
+    out
+}
+
+priv fn mutant_text(mutant: Mutant) -> str {
+    "${one_line(mutant.path)}:${mutant.line} \"${mutant.from.trim()}\" as \"${mutant.to.trim()}\""
+}
+
+priv fn mutant_report_json(report: MutantReport) -> std.json.Value {
+    let survived: Vec<std.json.Value> = []
+    for one in report.survived { survived.push(js_object([("from", clikit.str_json(one.from.trim())), ("line", count_json(one.line)), ("path", clikit.str_json(one.path)), ("to", clikit.str_json(one.to.trim()))])) }
+    js_object([
+        ("ok", .Bool(report.survived.is_empty())), ("possible", count_json(report.possible)), ("survived", js_list(survived)), ("task", clikit.str_json(report.task)), ("tried", count_json(report.tried)),
+    ])
+}

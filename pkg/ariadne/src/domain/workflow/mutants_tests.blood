@@ -1,0 +1,24 @@
+namespace ariadne
+
+test "mutants: a line is altered at its first operator, never inside a text or a comment" {
+    for (line, expected) in [
+        ("if (a === b) {", "if (a !== b) {"), ("  if a != b:", "  if a == b:"), ("while i < n && ok {", "while i >= n && ok {"), ("return a and b", "return a or b"), ("let x = a - 1", "let x = a + 1"),
+        ("say(\"a == b\", n + 1)", "say(\"a == b\", n - 1)"), ("say('it\\'s == so') || stop()", "say('it\\'s == so') && stop()"), ("fn f<'a>(x: &'a str) -> bool { x == y }", "fn f<'a>(x: &'a str) -> bool { x != y }"),
+        ("ok = true", "ok = false"), ("żółć = a * b", "żółć = a / b"),
+    ] {
+        let .Some((at, from, to)) = mutation_in(line) else { fail plain_fault("Nothing to alter in $line") }
+        assert mutated(line, Mutant { path: "a", line: 1, at, from, to }) == expected
+    }
+    for line in ["", "// a == b", "# a == b", " * a == b", "x() // a == b", "x() # a == b", "untrue(x)", "true_name()", "fn f(x: Vec<u8>) -> u8 {", "a => b", "\"true\""] { assert mutation_in(line).is_none() }
+}
+
+test "mutants: only lines that are new have one, and a limit takes them from the whole change" {
+    let before = "a == b\nkept\n"
+    let now = "kept\r\n  a == b\nc == d\n\ne == f\n"
+    let found = mutants_of("src/a.ts", before, now)
+    assert found.map({ one => one.line }) == [3, 5]
+    assert mutated(now, found[0]) == "kept\r\n  a == b\nc != d\n\ne == f\n" && mutated(now, found[1]).ends_with("e != f\n")
+    let many = mutants_of("a.ts", "", "x == 1\nx == 2\nx == 3\nx == 4\nx == 5\nx == 6\n")
+    assert spread_mutants(many, 3).map({ one => one.line }) == [1, 3, 5] && spread_mutants(many, 6) == many && spread_mutants(many, 100) == many
+    assert holds_program("src/a.ts") && holds_program("run") && !holds_program("docs/a.md") && !holds_program("package.json")
+}
