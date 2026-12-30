@@ -1,5 +1,11 @@
 # @r5n/ariadne
 
+## ✨ 0.22.0 (2026-12-30)
+
+### 🪨 Features
+
+- [`4210296`](https://github.com/r5n-labs/clis/commit/4210296) feat(ariadne): tell when knowledge may be outdated, and which changed lines no check notices (#297)
+
 ## ✨ 0.21.0 (2026-12-29)
 
 ### 🪨 Features
