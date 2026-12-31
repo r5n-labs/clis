@@ -115,7 +115,7 @@ test "runner: a link that cannot be read keeps every download, and one target is
 }
 
 test "runner: a cleanup keeps the version whose files an unfinished update moved away" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, Child.Live } {
         let t = std.r#test.TempDir.with_prefix("hydra-cleanup")?
         defer std.r#test.TempDir.close_quiet(move t)
         build_fleet(t.path())?
