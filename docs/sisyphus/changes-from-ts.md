@@ -53,13 +53,13 @@ Sisyphus up to 0.17 was written in TypeScript and ran on Bun. Since 0.18 it is a
 | --- | --- |
 | The id of a release in the ledger never equals the one 0.17 gives the same release. A release is refused as done when any readable ledger in the history records the same base commit, options, packages and stones. | The id of 0.17 depended on the order in which its code listed the options; comparing the content keeps the guard for releases that either version completed. |
 | A Git failure while the release source is hashed or checked has the `_tag` `GitFailed` and names the command and Git's message. A failed `npm pack` or `npm view` names the command, its exit code and directory, with npm's stderr as a cause. | 0.17 passed on a general shell error. |
+| The npm dist-tag also follows the members of a release unit whose launcher is private, and a prerelease channel cannot be called `latest`. | 0.17 gave such a prerelease the tag `latest`, which every `npm install` without a version takes. |
 | A checkout that cannot be restored after `roll --pr` carries Git's message in `causes`, and a failure whose recovery also fails reports both as `causes` under `_tag` `AggregateError`. | The causes of 0.17 did not say what Git had answered. |
 | When a run fails and its run lock cannot be given back either, that warning is one of the failure's `causes`. | 0.17 logged it as a line of its own, which JSON output did not hold. |
 | A publish manifest whose dependency section is not an object, or whose specifier is not a string, fails with `_tag` `TypeError` naming the section, the dependency and the package. | 0.17 failed there only by accident, or published an object made from the characters of a string. |
 | The checks for `release.npmVisibilityTimeout` ask for one package after another instead of all at once. Each may take at least five seconds, so several registries that do not answer can overrun the timeout by that much per package. | Each package keeps a time limit of its own. Only registries that do not answer make a round longer. |
 | A release that 0.17 began cannot be resumed when its push remote has a host name with some rare international characters; it is refused as having a changed push remote. | Blood's URL parser leaves the mapping of such names to the program. The release is refused, never pushed elsewhere. |
 | Lock files whose `pid` or `schemaVersion` is written as a fraction or with an exponent (`2.0`, `1e3`) are malformed. | Both versions write plain integers; only a file edited by hand differs. |
-| The npm dist-tag also follows the members of a release unit whose launcher is private, and a prerelease channel cannot be called `latest`. | 0.17 gave such a prerelease the tag `latest`, which every `npm install` without a version takes. |
 
 ## Release units
 
