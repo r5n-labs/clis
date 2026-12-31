@@ -1,6 +1,6 @@
 namespace ariadne
 
-/// What may change while the gates run: ari writes there itself.
+/// What may change while the gates run and after them: ari writes there itself.
 priv const UNJUDGED_PATHS: [str; 1] = [".ari/knowledge/**"]
 priv const STAGE_CLASSES: [(str, StageClass); 5] = [("passed", .Passed), ("failed", .Failed), ("escalated", .Escalated), ("waiting", .Waiting), ("unavailable", .Unavailable)]
 
