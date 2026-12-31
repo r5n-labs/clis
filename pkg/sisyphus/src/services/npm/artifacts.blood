@@ -274,7 +274,7 @@ priv fn prepare_build_outputs(mut s: ReleaseSession) needs { std.sys.Fs, std.sys
     s.npm.outputs_prepared = true
 }
 
-/// The catalogs of the root `package.json` and the versions of the workspace, read once.
+/// The catalogs of the root `package.json` and `pnpm-workspace.yaml`, and the versions of the workspace, read once.
 priv fn publish_context(mut s: ReleaseSession) -> PublishContext needs { std.sys.Fs } fails { clikit.Fault } {
     if s.npm.context is .Some(c) { return c.clone() }
     let root = session_root_known(s)
@@ -286,7 +286,8 @@ priv fn publish_context(mut s: ReleaseSession) -> PublishContext needs { std.sys
     let parsed = try std.json.Value.parse(text)
     let .Ok(manifest) = parsed else { fail clikit.fault(ERROR_TAG, "Failed to parse $path: not valid JSON", "") }
     let workspace = scan_workspace(root, "", s.config.single, s.config.units)?
-    let context = PublishContext { catalogs: extract_catalogs(manifest), workspace_versions: workspace_versions_from_packages(workspace.packages) }
+    let pnpm = read_pnpm_workspace(root)?
+    let context = PublishContext { catalogs: extract_catalogs(manifest, pnpm), workspace_versions: workspace_versions_from_packages(workspace.packages) }
     s.npm.context = .Some(context.clone())
     context
 }

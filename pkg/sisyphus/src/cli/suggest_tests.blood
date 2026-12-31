@@ -59,6 +59,25 @@ test "cli: help suggests the next commands from the repository state as TypeScri
 }
 
 @timeout(ms: 600000)
+test "cli: help suggests sis init for a pnpm workspace rather than --single" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-suggest-pnpm")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let dir = "${t.path()}/pnpm"
+            std.sys.Fs.make_dir_all(dir)?
+            put("$dir/package.json", "{\"name\":\"root\",\"private\":true}\n")?
+            put("$dir/pnpm-workspace.yaml", "packages:\n  - 'packages/*'\n")?
+            let lines = suggestion_lines(sis(dir, ["--help", "--json"])?)
+            assert lines.contains("sis init | Versioning is not set up here")
+            assert !lines.contains("sis init --single | Versioning is not set up here")
+            put("$dir/pnpm-workspace.yaml", "catalog:\n  react: 19.0.0\n")?
+            assert suggestion_lines(sis(dir, ["--help", "--json"])?).contains("sis init --single | Versioning is not set up here")
+        }
+    }
+}
+
+@timeout(ms: 600000)
 test "cli: help suggests reinstalling workflows that pin another version, and reads no git from the environment" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-cli-suggest-ci")?

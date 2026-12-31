@@ -100,17 +100,22 @@ priv fn read_json(root: str, file: str) -> std.json.Value needs { std.sys.Fs } f
     doc
 }
 
-/// The workspace patterns of the root `package.json`: `workspaces`, or its `packages`. An entry that is
-/// not text fails, because it could be an exclusion.
+/// The workspace patterns of the root `package.json`: `workspaces`, or its `packages`, or when
+/// there is no `workspaces`, the `packages` of `pnpm-workspace.yaml`. An entry that is not text
+/// fails, because it could be an exclusion.
 priv fn workspace_patterns(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let doc = read_json(root, PACKAGE_JSON)?
-    let .Some(ws) = field(doc, "workspaces") else { return [] }
-    let list: std.json.Value = if ws is .List { .. } { ws } else { field(ws, "packages") ?? std.json.Value.Null }
-    let patterns = strs_of(list)
-    if list is .List { items } && items.len() != patterns.len() {
-        fail clikit.fault("InvalidWorkspaces", "workspaces in $PACKAGE_JSON has an entry that is not a string", "List every pattern as a string, such as \"packages/*\" or \"!packages/old\"")
+    let ws = field(doc, "workspaces")
+    if ws is .Some(w) {
+        let list: std.json.Value = if w is .List { .. } { w } else { field(w, "packages") ?? std.json.Value.Null }
+        let patterns = strs_of(list)
+        if list is .List { items } && items.len() != patterns.len() {
+            fail clikit.fault("InvalidWorkspaces", "workspaces in $PACKAGE_JSON has an entry that is not a string", "List every pattern as a string, such as \"packages/*\" or \"!packages/old\"")
+        }
+        return patterns
     }
-    patterns
+    let .Some(pnpm) = read_pnpm_workspace(root)? else { return [] }
+    pnpm.packages
 }
 
 /// `pattern` without `./` prefixes, `.` segments and empty segments, as Bun reads a path: `./a/`
@@ -164,7 +169,7 @@ priv fn filter_names(move names: Vec<str>, filter: str) -> Vec<str> {
 }
 
 /// The workspace at `root`: in single mode only the root package, otherwise every package the
-/// root `workspaces` name, then one package per release unit of `units`. `filter` narrows the
+/// root `workspaces` or `pnpm-workspace.yaml` name, then one package per release unit of `units`. `filter` narrows the
 /// selectable names by substring; every package stays in `packages`.
 priv fn scan_workspace(root: str, filter: str, single: bool, units: [(str, UnitConfig)]) -> Workspace needs { std.sys.Fs } fails { clikit.Fault } {
     let packages: Vec<Package> = if single { [package_from_json(read_json(root, PACKAGE_JSON)?, PACKAGE_JSON)?] } else { scan_workspace_packages(root)? }
@@ -176,11 +181,11 @@ priv fn scan_workspace(root: str, filter: str, single: bool, units: [(str, UnitC
     Workspace { packages, names: filter_names(move names, filter) }
 }
 
-/// Every package the root `workspaces` name.
+/// Every package the root `workspaces` or `pnpm-workspace.yaml` name.
 priv fn scan_workspace_packages(root: str) -> Vec<Package> needs { std.sys.Fs } fails { clikit.Fault } {
     let patterns = workspace_patterns(root)?
     if patterns.is_empty() {
-        fail clikit.fault("NoWorkspaces", "No workspaces found in package.json.", "Use --single flag or set `single: true` in config for single-package mode.")
+        fail clikit.fault("NoWorkspaces", "No workspaces found in package.json or pnpm-workspace.yaml.", "Use --single flag or set `single: true` in config for single-package mode, or add `workspaces` to package.json or `packages` to pnpm-workspace.yaml.")
     }
     let packages: Vec<Package> = []
     for file in workspace_files(root, patterns)? {

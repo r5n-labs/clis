@@ -32,7 +32,7 @@ Sisyphus runs `git`, and further programs only for what you turn on: `npm` to pu
 
 ## Quick start
 
-In a Git repository whose root `package.json` has `workspaces`:
+In a Git repository whose root `package.json` has `workspaces`, or whose root `pnpm-workspace.yaml` lists `packages`:
 
 ```sh
 sis init

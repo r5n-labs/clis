@@ -26,7 +26,7 @@ Bare `sis`, `sis --help` and `sis --help --json` (as `suggestions: [{ command, r
 | An interrupted release is recorded under the Git directory (also in a linked worktree) | `sis roll --resume`, then `sis roll --abort` |
 | No `.git` in this directory or above | `git init` |
 | No config here, but a parent directory inside the repository has one | `cd <project root>` |
-| No config here | `sis init`, or `sis init --single` when the `package.json` here has no `workspaces` |
+| No config here | `sis init`, or `sis init --single` when the `package.json` here has no `workspaces` and no `pnpm-workspace.yaml` lists packages |
 | Pending stones | `sis check`, then `sis roll --dry-run` |
 | No stones and no release baseline | `sis init` (records HEAD as the baseline for `version --from-commits`) |
 | No stones and a recorded baseline | `sis version`, then `sis version --from-commits --dry-run` |
@@ -188,7 +188,7 @@ When a run cannot ask for credentials (`--json`, `--yes`, a `CI` environment, or
 
 Provider releases require tags to be pushed to the same repository first, so normal releases must enable `--tags --push --create-release`; publish-only releases require `--tags --create-release` and push those exact tags before creating releases.
 
-Publishing builds each public package (see [Build](configuration.md#build)), copies the files that npm would pack to a temporary directory, writes a clean publish manifest there, and packs an immutable tarball, all before any package is uploaded. `workspace:` specifiers are resolved against actual workspace versions (`workspace:*` pins the exact version and `workspace:^`/`workspace:~` become ranges), `catalog:` specifiers are resolved from the root `catalog`/`catalogs`, and `devDependencies` are stripped. The `package.json` in your checkout stays as it is, and a build that changes a tracked file stops the release. Private packages (`"private": true`) are skipped, and a public package that names a private one with `workspace:` outside `devDependencies` is refused, because nobody could install it.
+Publishing builds each public package (see [Build](configuration.md#build)), copies the files that npm would pack to a temporary directory, writes a clean publish manifest there, and packs an immutable tarball, all before any package is uploaded. `workspace:` specifiers are resolved against actual workspace versions (`workspace:*` pins the exact version and `workspace:^`/`workspace:~` become ranges), `catalog:` specifiers are resolved from the root `catalog`/`catalogs` of `package.json` and `pnpm-workspace.yaml`, with `package.json` winning when both define one, and `devDependencies` are stripped. The `package.json` in your checkout stays as it is, and a build that changes a tracked file stops the release. Private packages (`"private": true`) are skipped, and a public package that names a private one with `workspace:` outside `devDependencies` is refused, because nobody could install it.
 
 Publication defaults to public access and honours `publishConfig.access: "restricted"` from the immutable package manifest. Invalid access values fail before publication.
 

@@ -1,0 +1,80 @@
+namespace sisyphus
+
+test "workspace: reads the pnpm-workspace.yaml subset with comments, quotes, flow lists and maps" {
+    let text = "\u{FEFF}# pnpm workspace\r\npackages:\r\n  - packages/* # plain\r\n  - '!packages/old' # single\r\n  - \"tools\"\r\n\r\ncatalog:\r\n  react: 19.0.0\r\n  'left-pad': '1.3.0' # comment\r\ncatalogs:\r\n  web:\r\n    react: ^19.0.0\r\n    \"@scope/pkg\": \"2.0.0\"\r\nonlyBuiltDependencies:\r\n  - esbuild\r\n  - \"@scope/native\"\r\n"
+    let ws = parse_pnpm_workspace(text, PNPM_WORKSPACE)?
+    assert ws.packages == ["packages/*", "!packages/old", "tools"]
+    assert ws.catalog == [("react", "19.0.0"), ("left-pad", "1.3.0")]
+    assert ws.catalogs == [("web", [("react", "^19.0.0"), ("@scope/pkg", "2.0.0")])]
+}
+
+test "workspace: reads a flow list and skips unknown top-level keys by indentation" {
+    let text = "packages: [packages/*, '!packages/old', \"tools\"] # comment\nother: &anchor\n  tag: !thing\n  block: |\n    text\n  list:\n\t- tabbed\ncatalog:\n  a: '1'\n"
+    let ws = parse_pnpm_workspace(text, PNPM_WORKSPACE)?
+    assert ws.packages == ["packages/*", "!packages/old", "tools"]
+    assert ws.catalog == [("a", "1")]
+    assert ws.catalogs.is_empty()
+}
+
+test "workspace: reads empty packages, catalog and catalogs keys and quoted escapes" {
+    let empty = parse_pnpm_workspace("packages:\ncatalog:\ncatalogs:\n", PNPM_WORKSPACE)?
+    assert empty.packages.is_empty() && empty.catalog.is_empty() && empty.catalogs.is_empty()
+    let quoted = parse_pnpm_workspace("packages:\n  - 'it''s'\n  - \"a\\\"b\\\\c\"\n", PNPM_WORKSPACE)?
+    assert quoted.packages == ["it's", "a\"b\\c"]
+}
+
+test "workspace: reads a document start and values with a colon inside" {
+    let ws = parse_pnpm_workspace("# top\n--- # start\npackages:\n- a\ncatalog:\n  alias: npm:react@19\n  '@scope/pkg': ^1.0.0\nhttps://example.com: skipped\n", PNPM_WORKSPACE)?
+    assert ws.packages == ["a"]
+    assert ws.catalog == [("alias", "npm:react@19"), ("@scope/pkg", "^1.0.0")]
+}
+
+test "workspace: skips an unknown list or map whose closing bracket stands at column 0" {
+    let ws = parse_pnpm_workspace("onlyBuiltDependencies: [\n  esbuild\n]\noverrides: {\n  a: 1\n}\npackages:\n  - a\n", PNPM_WORKSPACE)?
+    assert ws.packages == ["a"]
+}
+
+test "workspace: refuses YAML that the pnpm reader does not understand, naming the line" {
+    let cases: Vec<(str, str, u64, str)> = [
+        ("tab indentation", "packages:\n\t- packages/*\n", 2, "spaces for indentation"),
+        ("anchor", "packages:\n  - &pkgs packages/*\n", 2, "anchors, tags"),
+        ("tag", "packages:\n  - !packages/old\n", 2, "anchors, tags"),
+        ("alias", "packages:\n  - *pkgs\n", 2, "anchors, tags"),
+        ("block scalar", "packages:\n  - |\n    packages/*\n", 2, "block scalars"),
+        ("flow unclosed", "packages: [packages/*, tools\n", 1, "closing \"]\""),
+        ("flow missing comma", "packages: [a, 'b' c]\n", 1, "\",\" or \"]\""),
+        ("flow nested", "packages: [a, [b]]\n", 1, "flow collections"),
+        ("unclosed single quote", "packages:\n  - 'packages/*\n", 2, "closing single quote"),
+        ("unclosed double quote", "packages:\n  - \"packages/*\n", 2, "closing double quote"),
+        ("bad escape", "packages:\n  - \"a\\qb\"\n", 2, "supported escape"),
+        ("trailing after quote", "packages:\n  - \"a\" b\n", 2, "end of the line"),
+        ("block list junk", "packages:\n  - a\n  junk\n", 3, "block list item"),
+        ("top level key missing colon", "packages\n", 1, "mapping entry"),
+        ("indented top level", " packages:\n  - a\n", 1, "top-level key at column 0"),
+        ("catalog value missing", "catalog:\n  react:\n", 2, "a string"),
+        ("catalog list item", "catalog:\n  - react\n", 2, "map entry"),
+        ("catalog inline map", "catalog: {react: 19}\n", 1, "block map under"),
+        ("catalogs inline map", "catalogs: {web: {react: 19}}\n", 1, "block map under"),
+        ("catalogs list item", "catalogs:\n  - web\n", 2, "catalog name"),
+        ("catalogs missing value", "catalogs:\n  web:\n    react:\n", 3, "a string"),
+        ("catalogs bad nested indent", "catalogs:\n  web:\n    react: 19\n   vue: 3\n", 4, "map entry at the same indentation"),
+        ("map in the list", "packages:\n  - a: b\n", 2, "a string, quoted"),
+        ("map in the flow list", "packages: [a, b: c]\n", 1, "a string, quoted"),
+        ("colon in a version", "catalog:\n  react: npm: 19\n", 2, "a string, quoted"),
+        ("key without a space after its colon", "catalog:\n  react:19\n", 2, "mapping entry"),
+        ("list in the list", "packages:\n  - - '!packages/old'\n", 2, "not a list in a list"),
+        ("default catalog twice", "catalog:\n  a: 1\ncatalogs:\n  default:\n    a: 2\n", 3, "not under both"),
+        ("packages twice", "packages:\n  - '!a'\npackages:\n  - b\n", 3, "only once"),
+        ("dependency twice", "catalog:\n  a: 1\n  a: 2\n", 3, "only once"),
+        ("catalog name twice", "catalogs:\n  web:\n    a: 1\n  web:\n    b: 1\n", 4, "only once"),
+        ("merge key", "base: &base\n  packages: [a]\n<<: *base\n", 3, "no merge"),
+        ("second document", "packages: [a]\n---\npackages: [b]\n", 2, "mapping entry"),
+    ]
+    for (name, text, line, expected) in cases {
+        let f = fault_of(try parse_pnpm_workspace(text, PNPM_WORKSPACE))
+        assert f.tag == "InvalidWorkspaces"
+        assert f.message.contains("pnpm-workspace.yaml")
+        assert f.message.contains("at line $line:")
+        assert f.message.contains(expected)
+    }
+}

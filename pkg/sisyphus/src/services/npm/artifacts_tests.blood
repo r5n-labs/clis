@@ -22,6 +22,21 @@ priv fn tar_listing(path: str) -> str needs { std.sys.Process, std.sys.Fs, Child
     join(utf16_sorted(non_empty_lines(r.stdout)), ",")
 }
 
+test "npm: publish context reads pnpm-workspace.yaml catalogs with package.json winning" {
+    provide { std.sys.MemFs } {
+        put("$MEM_ROOT/package.json", "{\"name\":\"root\",\"catalog\":{\"a\":\"1.0.0\"},\"catalogs\":{\"web\":{\"react\":\"18.0.0\"}}}")?
+        put("$MEM_ROOT/pnpm-workspace.yaml", "packages:\n  - 'packages/*'\ncatalog:\n  a: 0.1.0\n  left-pad: 1.3.0\ncatalogs:\n  web:\n    react: 19.0.0\n    vue: 3\n")?
+        put("$MEM_ROOT/packages/a/package.json", "{\"name\":\"a\",\"version\":\"1.0.0\"}")?
+        let s = new_release_session(Config {}, ReleaseOptions {}, MEM_ROOT, false, OwnProcess { pid: 1, started_at: .None, hostname: "test" })
+        let context = publish_context(mut s)?
+        let manifest = "{\n  \"name\": \"a\",\n  \"dependencies\": {\"left-pad\": \"catalog:\", \"a\": \"catalog:\", \"react\": \"catalog:web\"}\n}\n"
+        let rendered = render_publish_manifest(manifest, context.catalogs, context.workspace_versions)?
+        assert rendered.contains("\"left-pad\": \"1.3.0\"")
+        assert rendered.contains("\"a\": \"1.0.0\"")
+        assert rendered.contains("\"react\": \"18.0.0\"")
+    }
+}
+
 test "publish: reads the npm access of a manifest as npm-access does" {
     assert resolve_npm_access("{}")? == "public"
     assert resolve_npm_access("{\"publishConfig\": {}}")? == "public"
