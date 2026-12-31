@@ -5,6 +5,10 @@ test "clikit: sanitise drops colours and escapes every other control character" 
     assert sanitise("a\tb\nc\u{7f}\u{85}", true) == "a\tb\nc\\u007f\\u0085"
     assert sanitise("a\tb\nc", false) == "a\\u0009b\\u000ac"
     assert sanitise("za\u{17c}\u{f3}\u{142}\u{107}", false) == "za\u{17c}\u{f3}\u{142}\u{107}"
+    let once = sanitise("bad\u{1b}[31mred\u{7}id\u{85}", true)
+    assert sanitise(once, true) == once
+    let plain = sanitise("a\tb\nc", false)
+    assert sanitise(plain, false) == plain
 }
 
 test "clikit: strip_vt drops whole terminal control sequences" {

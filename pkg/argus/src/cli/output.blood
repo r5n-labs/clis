@@ -10,18 +10,9 @@ priv fn say(text: str) needs { std.sys.Stdio } {
     let _ = clikit.write_stdout("$text\n")
 }
 
-/// `f` with `clean` applied to its message, its hint and each cause.
-priv fn with_clean_text(f: clikit.Fault, clean: str -> str) -> clikit.Fault {
-    let causes: Vec<str> = []
-    for cause in f.causes {
-        causes.push(clean(cause))
-    }
-    clikit.Fault { message: clean(f.message), hint: clean(f.hint), causes, ..f.clone() }
-}
-
 /// The JSON document of the failure `f`, without control sequences; one without a hint has no `hint`.
 priv fn failure_document(f: clikit.Fault) -> std.json.Value {
-    let doc = clikit.fault_json(with_clean_text(f) { text => clikit.strip_vt(text) })
+    let doc = clikit.fault_json(clikit.clean_fault(f) { text => clikit.strip_vt(text) })
     if !f.hint.is_empty() { return doc }
     let error = js_members(member(js_members(doc), "error") ?? .Null)
     error.retain(|entry| entry.0 != "hint")
@@ -33,7 +24,7 @@ priv fn failure_document(f: clikit.Fault) -> std.json.Value {
 /// written about a quiet one, such as a cancelled question.
 priv fn report_failure(f: clikit.Fault, json: bool) -> u8 needs { std.sys.Stdio, std.sys.Env } {
     if f.quiet { return f.code }
-    clikit.write_fault(with_clean_text(f) { text => clikit.sanitise(text, true) }, json)
+    clikit.write_fault(clikit.clean_fault(f) { text => clikit.sanitise(text, true) }, json)
     if json && !f.reported { let _ = clikit.write_stdout(pretty_json(failure_document(f))) }
     f.code
 }

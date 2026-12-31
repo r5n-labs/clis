@@ -54,7 +54,7 @@ It never replaces an existing config, nor a link at its path; there is no `--for
 
 ### `profiles`
 
-Lists every profile sorted by name with the config it came from, the configs found, the default profiles and the export file. With a profile name it shows that profile as its config writes it. An unknown name fails with `AtlasUnknownProfile`.
+Lists every profile sorted by name with the config it came from, the configs found, the default profiles and the export file. With a profile name it shows that profile as its config writes it. An unknown name fails with `AtlasUnknownProfile`. Text output escapes control characters in names, descriptions and paths with `\uXXXX`; JSON keeps them as they are.
 
 ### `export`
 
@@ -184,7 +184,7 @@ ATLAS_TRUSTED_DIRS=/workspace atlas export
 
 `layer` is `global` or `project`, and `shadows` is the global config that a project profile overrides, or `null`. `run` writes no JSON: the command owns stdout, and `atlas run --help --json` reports `json` as `false`.
 
-A failure writes `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }` to stdout in JSON mode, and `error:`, `hint:` and `caused by:` lines to stderr in every mode. A terminal shows `error:` in red and the hint dimmed; `NO_COLOR` and `TERM=dumb` turn that off.
+A failure writes `{ "error": { "_tag", "message", "hint", "exitCode", "causes" } }` to stdout in JSON mode, and `error:`, `hint:` and `caused by:` lines to stderr in every mode. A terminal shows `error:` in red and the hint dimmed; `NO_COLOR` and `TERM=dumb` turn that off. In text mode the message, hint and causes have colour sequences removed and other control characters written as `\uXXXX` escapes; the JSON document drops terminal control sequences, and JSON escapes the remaining control characters.
 
 ### Error tags
 
