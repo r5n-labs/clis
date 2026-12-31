@@ -54,6 +54,7 @@ test "stones: the highest number skips ids without a number and numbers that no 
     assert highest_stone_number([]) == 0
     assert highest_stone_number(["merged-123", "0007-a", "0010-b", "-5", "0009"]) == 10
     assert highest_stone_number(["handwritten"]) == 0
+    assert highest_stone_number(["0002-a", "0011_notes"]) == 11
     assert highest_stone_number(["0009-a", "20261231120000-a", "999999999999999999999-a"]) == 9
 }
 

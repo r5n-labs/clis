@@ -225,7 +225,9 @@ priv fn hex_byte(b: u8) -> str {
 priv fn highest_stone_number(ids: [str]) -> u64 {
     let highest: u64 = 0
     for id in ids {
-        let .Some(number) = parse_number(id[..id.find("-") ?? id.len()]) else { continue }
+        let digits: u64 = 0
+        while digits < id.len() && id.byte(digits) >= '0' && id.byte(digits) <= '9' { digits += 1 }
+        let .Some(number) = parse_number(id[..digits]) else { continue }
         if number > highest && number <= STONE_NUMBER_LIMIT { highest = number }
     }
     highest
