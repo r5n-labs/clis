@@ -10,6 +10,7 @@ import {
   pageOf,
   selectResults,
   shareOf,
+  statusLabel,
 } from "./results.mjs";
 import { sourceTokens, sourceViews } from "./source.mjs";
 
@@ -381,7 +382,6 @@ function resultsTable(report, onSort) {
 function resultRow(item, report, onToggle) {
   const answer = item.evaluation?.answer;
   const needsReview = isReviewCandidate(item, report.questions);
-  const state = needsReview ? "Needs review" : label(item.status);
   const toggle = button(
     {
       "aria-expanded": "false",
@@ -416,7 +416,7 @@ function resultRow(item, report, onToggle) {
         "span",
         { class: `status status-${needsReview ? "flagged" : item.status}` },
         hidden(""),
-        item.verification ? label(item.verification.verdict) : state,
+        statusLabel(item, needsReview),
       ),
     ),
     make("td", {}, toggle),

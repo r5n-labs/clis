@@ -19,12 +19,18 @@ export function isReviewCandidate(item, questions, includeVerified = false) {
   return candidate && (includeVerified || !settled);
 }
 
+/** The word in the status column: the verdict, that a person has to look, or what became of the check. */
+export function statusLabel(item, needsReview) {
+  if (item.verification) return label(item.verification.verdict);
+  return needsReview ? "Needs review" : label(item.status);
+}
+
 /** The checks that match every filter, in the order of `sort`. */
 export function selectResults(results, filters, sort, questions = {}) {
   const query = filters.search.trim().toLowerCase();
   const candidates = new Set(results.filter((item) => isReviewCandidate(item, questions)));
   return results
-    .filter((item) => matches(item, filters, candidates) && (!query || searchedText(item).includes(query)))
+    .filter((item) => matches(item, filters, candidates) && (!query || searchedText(item, candidates).includes(query)))
     .sort(
       (left, right) =>
         compare(left, right, sort, candidates) ||
@@ -46,10 +52,12 @@ function matches(item, filters, candidates) {
   return item.status === filters.status;
 }
 
-function searchedText(item) {
+/** What a search looks through: names as the report has them and as the page shows them. */
+function searchedText(item, candidates) {
   const { path, target, question, group, status, reason, verification } = item;
-  const choice = item.evaluation?.answer.choice;
-  return [path, target, question, group, status, choice, reason, verification?.verdict, verification?.rationale]
+  const names = [question, group, status, item.evaluation?.answer.choice, verification?.verdict].filter(Boolean);
+  const shown = [...names.map(label), statusLabel(item, candidates.has(item))];
+  return [path, target, ...names, ...shown, reason, verification?.rationale]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
@@ -70,6 +78,10 @@ function compare(left, right, sort, candidates) {
     return (a.confidence - b.confidence) * direction;
   }
   if (sort.key === "answer") return collator.compare(a?.choice ?? "", b?.choice ?? "") * direction;
+  if (sort.key === "status") {
+    const [first, second] = [left, right].map((item) => statusLabel(item, candidates.has(item)));
+    return collator.compare(first, second) * direction;
+  }
   return collator.compare(left[sort.key], right[sort.key]) * direction;
 }
 
