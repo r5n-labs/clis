@@ -101,7 +101,7 @@ priv fn http_date_ms(text: str) -> Option<f64> {
     let year = full_year(words[if day_first { 2 } else { 3 }])
     let date = days_since_epoch(year, month, day) ?? return .None
     let time = clock_ms(words[clock]) ?? return .None
-    let zone: f64 = if day_first { zone_ms(words[4..]) ?? return .None } else { 0.0 }
+    let zone: f64 = if day_first && words.len() > 4 { zone_ms(words[4..]) ?? return .None } else { 0.0 }
     .Some(date * MS_PER_DAY + time - zone)
 }
 

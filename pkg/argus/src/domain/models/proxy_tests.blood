@@ -47,3 +47,10 @@ test "models: a request takes a proxy in the cases in which fetch takes it" {
         close_recording(r)?
     }
 }
+
+test "models: a range of addresses in NO_PROXY may name a port" {
+    for (exempt, goes_direct) in [("127.0.0.0/8:80", true), ("10.0.0.0/8 127.0.0.0/8:80", true), ("127.0.0.0/8", true), ("127.0.0.0/8:81", false), ("10.0.0.0/8:80", false)] {
+        let vars = ["http_proxy=http://proxy.example:8080", "NO_PROXY=$exempt"]
+        assert request_proxy(std.url.parse("http://127.0.0.1:80/v1")?, vars).is_none() == goes_direct
+    }
+}
