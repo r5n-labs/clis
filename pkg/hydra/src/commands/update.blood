@@ -169,7 +169,14 @@ priv fn update_recorded(mut provider: Provider, mut github: GitHub, record: Runn
     }
     if was_running && is_runner_busy(directory)? { return .Skipped { reason: .Busy } }
     if was_running { let _ = stop_runner(record.id, directory)? }
-    update_runner(mut provider, mut github, record.id)?
+    let updated = try update_runner(mut provider, mut github, record.id)
+    if updated is .Err(failure) {
+        if was_running && provisioning_problem(directory).is_none() {
+            let restarted = try start_runner(record.id, directory, || true)
+            if restarted is .Err(again) { fail with_cause(failure.clone(), again.clone()) }
+        }
+        fail failure.clone()
+    }
     if was_running { let _ = start_runner(record.id, directory, || true)? }
     .Replaced { restarted: was_running }
 }

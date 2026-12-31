@@ -1,0 +1,183 @@
+namespace hydra
+
+/// Puts a complete unpacked runner version into the shared directory of the site `root`.
+priv fn plant_update_version(root: str, version: str, tag: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let base = "shared/github/$version"
+    put_mode(root, "$base/bin/Runner.Listener", "0755", "$tag listener")?
+    put_mode(root, "$base/bin/sub/lib.txt", "0644", "$tag lib")?
+    put_mode(root, "$base/externals/node/bin/node", "0755", "$tag node")?
+    put_mode(root, "$base/config.sh", "0755", "$tag config")?
+    put_mode(root, "$base/run.sh", "0755", "$tag run")?
+    put_mode(root, "$base/run-helper.sh.template", "0644", "$tag template")?
+    put_mode(root, "$base/.hidden.sh", "0644", "$tag hidden")?
+    put_mode(root, "$base/notes.txt", "0644", "$tag notes")?
+}
+
+/// Updates the runner `id` of the site `root` to the planted version `version`.
+priv fn update_runner_at(root: str, id: str, version: str) -> Result<(), clikit.Fault> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } {
+    try {
+        let home = std.path.join(root, ".hydra")
+        let config = load_config(home)?
+        let provider = new_provider(home, config.profiles[0].clone())
+        provider.downloaded = .Some(Download { version: version.clone(), path: std.path.join(root, "shared/github/$version") })
+        let github = connect_github(config)
+        update_runner(mut provider, mut github, id)?
+    }
+}
+
+/// How often the runner in `directory` was launched, once it has reached `count`.
+priv fn wait_for_update_launches(directory: str, count: u64) -> u64 needs { std.sys.Fs, std.sys.Clock } {
+    let note = std.path.join(directory, "starts")
+    let deadline = std.sys.Clock.now() + HELPER_WAIT_NS
+    loop {
+        let text = std.sys.Fs.read_text(note) ?? ""
+        let lines = if text.ends_with("\n") { text.split("\n").len() - 1 } else { 0 }
+        if lines >= count || std.sys.Clock.now() >= deadline { return lines }
+        std.sys.Clock.sleep(std.time.millis(HELPER_POLL_MS))
+    }
+}
+
+test "runner: an update whose placement fails leaves every old file and the old version" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-update-tree")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        build_site(root, "")?
+        provide { Child.Fixed(site_vars(root)) } {
+            let _ = run_site(root, [step("create", "1")])?
+        }
+        plant_update_version(root, "2.3.5", "new")?
+        let broken = std.path.join(root, "shared/github/2.3.5/bin/broken")
+        std.sys.Fs.make_dir_all(broken)?
+        put(std.path.join(broken, "file"), "x")?
+        chmod("000", broken)?
+        defer chmod("755", broken) ?? ()
+        let directory = std.path.join(root, "runners/r-1")
+        let before = tree(root, ["runners"])?
+        provide { Child.Fixed(site_vars(root)) } {
+            let failed = fault_of(update_runner_at(root, "r-1", "2.3.5"))
+            assert failed.tag == "Error"
+            assert failed.message.starts_with("Cannot put the runner files into $directory: ")
+        }
+        assert runner_version(directory) == .Some("2.3.4")
+        assert tree(root, ["runners"])? == before
+        assert !names_in(directory)?.contains(".hydra-update")
+    }
+}
+
+test "runner: an update that fails during the swap puts the old files back" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-update-tree")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        build_site(root, "")?
+        provide { Child.Fixed(site_vars(root)) } {
+            let _ = run_site(root, [step("create", "1")])?
+        }
+        plant_update_version(root, "2.3.5", "new")?
+        put_mode(root, "shared/github/2.3.5/blocked.sh", "0644", "new blocked")?
+        let directory = std.path.join(root, "runners/r-1")
+        std.sys.Fs.make_dir_all(std.path.join(directory, "blocked.sh"))?
+        put(std.path.join(directory, "blocked.sh/keep"), "mine")?
+        let before = tree(root, ["runners"])?
+        provide { Child.Fixed(site_vars(root)) } {
+            let failed = fault_of(update_runner_at(root, "r-1", "2.3.5"))
+            assert failed.tag == "Error"
+            assert failed.message.starts_with("Cannot put the runner files into $directory: ")
+        }
+        assert runner_version(directory) == .Some("2.3.4")
+        assert tree(root, ["runners"])? == before
+        assert !names_in(directory)?.contains(".hydra-update")
+    }
+}
+
+test "runner: a staging directory left behind does not disturb the next update" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-update-tree")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        build_site(root, "")?
+        provide { Child.Fixed(site_vars(root)) } {
+            let _ = run_site(root, [step("create", "1")])?
+        }
+        plant_update_version(root, "2.3.5", "new")?
+        let directory = std.path.join(root, "runners/r-1")
+        put(std.path.join(directory, ".hydra-update/old/junk"), "left")?
+        put(std.path.join(directory, ".hydra-update/new/bin/junk"), "left")?
+        put(std.path.join(directory, "extra.sh"), "old")?
+        put(std.path.join(directory, "_work/keep"), "work")?
+        put(std.path.join(directory, "_diag/keep"), "diag")?
+        put(std.path.join(directory, "hydra-hooks/keep"), "hook")?
+        let env = text_at(std.path.join(directory, ".env"))
+        let registration = text_at(std.path.join(directory, ".runner"))
+        assert names_in(directory)?.contains(".hydra-update")
+        provide { Child.Fixed(site_vars(root)) } {
+            let updated = update_runner_at(root, "r-1", "2.3.5")
+            assert updated.is_ok()
+        }
+        assert runner_version(directory) == .Some("2.3.5")
+        assert text_at(std.path.join(directory, "bin/Runner.Listener")) == "new listener"
+        assert text_at(std.path.join(directory, "config.sh")) == "new config"
+        assert text_at(std.path.join(directory, "run.sh")) == "new run"
+        assert !std.sys.Fs.exists(std.path.join(directory, "extra.sh"))?
+        assert text_at(std.path.join(directory, ".env")) == env
+        assert text_at(std.path.join(directory, ".runner")) == registration
+        assert text_at(std.path.join(directory, "_work/keep")) == "work"
+        assert text_at(std.path.join(directory, "_diag/keep")) == "diag"
+        assert text_at(std.path.join(directory, "hydra-hooks/keep")) == "hook"
+        assert !names_in(directory)?.contains(".hydra-update")
+    }
+}
+
+test "runner: the old files that an interrupted update moved away come back when the next one fails" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-update-tree")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        build_site(root, "")?
+        provide { Child.Fixed(site_vars(root)) } {
+            let _ = run_site(root, [step("create", "1")])?
+        }
+        plant_update_version(root, "2.3.5", "new")?
+        let directory = std.path.join(root, "runners/r-1")
+        let before = tree(root, ["runners"])?
+        let old_dir = std.path.join(directory, "$UPDATE_STAGING/$UPDATE_OLD")
+        std.sys.Fs.make_dir_all(old_dir)?
+        for name in runner_file_names(directory)? {
+            std.sys.Fs.rename(std.path.join(directory, name), std.path.join(old_dir, name))?
+        }
+        let blocked = std.path.join(root, "shared/github/2.3.5/bin/blocked")
+        std.sys.Fs.make_dir_all(blocked)?
+        chmod("000", blocked)?
+        let updated = provide { Child.Fixed(site_vars(root)) } { update_runner_at(root, "r-1", "2.3.5") }
+        chmod("755", blocked)?
+        assert fault_of(updated).message.starts_with("Cannot put the runner files into $directory: ")
+        assert runner_version(directory) == .Some("2.3.4")
+        assert tree(root, ["runners"])? == before
+    }
+}
+
+test "runner: old files that cannot be put back are kept, and the failure says where" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-update-tree")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        build_site(root, "")?
+        provide { Child.Fixed(site_vars(root)) } {
+            let _ = run_site(root, [step("create", "1")])?
+        }
+        plant_update_version(root, "2.3.5", "new")?
+        let directory = std.path.join(root, "runners/r-1")
+        let listener = text_at(std.path.join(directory, "bin/Runner.Listener"))
+        let old_dir = std.path.join(directory, "$UPDATE_STAGING/$UPDATE_OLD")
+        std.sys.Fs.make_dir_all(old_dir)?
+        std.sys.Fs.rename(std.path.join(directory, "bin"), std.path.join(old_dir, "bin"))?
+        chmod("555", directory)?
+        let updated = provide { Child.Fixed(site_vars(root)) } { update_runner_at(root, "r-1", "2.3.5") }
+        chmod("755", directory)?
+        let failed = fault_of(updated)
+        assert failed.message.starts_with("Cannot put the runner files into $directory: ")
+        assert failed.hint.contains(old_dir)
+        assert text_at(std.path.join(old_dir, "bin/Runner.Listener")) == listener
+    }
+}

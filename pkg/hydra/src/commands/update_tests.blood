@@ -88,3 +88,85 @@ test "command: a runner that cannot be updated does not keep the others from it"
         ])?
     }
 }
+
+/// Runs `update_recorded` for the runner `id` of the site `root` against the planted version.
+priv fn update_recorded_at(root: str, id: str, version: str, was_running: bool) -> Result<Updated, clikit.Fault> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child, Groups } {
+    try {
+        let home = std.path.join(root, ".hydra")
+        let config = load_config(home)?
+        let found: Option<RunnerRecord> = config.runners.find { r => r.id == id }
+        let .Some(record) = found else { fail clikit.fault("Error", "no record of $id", "") }
+        let provider = new_provider(home, config.profiles[0].clone())
+        provider.downloaded = .Some(Download { version: version.clone(), path: std.path.join(root, "shared/github/$version") })
+        let github = connect_github(config)
+        update_recorded(mut provider, mut github, record, version, was_running)?
+    }
+}
+
+test "command: a failed update restarts a runner that was running and reports the placement failure" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-update-restart")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        build_site(root, "")?
+        provide { Child.Fixed(site_vars(root)) } {
+            let _ = run_site(root, [step("create", "1")])?
+            let directory = std.path.join(root, "runners/r-1")
+            assert start_runner("r-1", directory) { true }? == .Started
+            let old_pid: u64 = read_pid(directory) ?? 0
+            assert wait_for_update_launches(directory, 1) >= 1
+            plant_update_version(root, "2.3.5", "new")?
+            let broken = std.path.join(root, "shared/github/2.3.5/bin/broken")
+            std.sys.Fs.make_dir_all(broken)?
+            put(std.path.join(broken, "file"), "x")?
+            chmod("000", broken)?
+            defer chmod("755", broken) ?? ()
+            let old_listener = text_at(std.path.join(directory, "bin/Runner.Listener"))
+            let old_config = text_at(std.path.join(directory, "config.sh"))
+            let old_link = std.sys.Fs.read_link(std.path.join(directory, "externals"))?
+            let failed = fault_of(update_recorded_at(root, "r-1", "2.3.5", true))
+            let kept_version = runner_version(directory)
+            let kept_listener = text_at(std.path.join(directory, "bin/Runner.Listener"))
+            let kept_config = text_at(std.path.join(directory, "config.sh"))
+            let kept_link = std.sys.Fs.read_link(std.path.join(directory, "externals")) ?? ""
+            let staging = names_in(directory)?.contains(".hydra-update")
+            let launches = wait_for_update_launches(directory, 2)
+            let new_pid: u64 = read_pid(directory) ?? 0
+            let alive = is_listed(new_pid)?
+            end_group(new_pid, root)?
+            assert failed.tag == "Error"
+            assert failed.message.starts_with("Cannot put the runner files into $directory: ")
+            assert kept_version == .Some("2.3.4")
+            assert kept_listener == old_listener && kept_config == old_config && kept_link == old_link
+            assert !staging
+            assert launches >= 2 && new_pid != old_pid && alive
+        }
+    }
+}
+
+test "command: a failed update whose restart fails keeps the placement failure and adds the restart as a cause" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-update-restart")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        build_site(root, "")?
+        provide { Child.Fixed(site_vars(root)) } {
+            let _ = run_site(root, [step("create", "1")])?
+            let directory = std.path.join(root, "runners/r-1")
+            assert start_runner("r-1", directory) { true }? == .Started
+            assert wait_for_update_launches(directory, 1) >= 1
+            plant_update_version(root, "2.3.5", "new")?
+            let broken = std.path.join(root, "shared/github/2.3.5/bin/broken")
+            std.sys.Fs.make_dir_all(broken)?
+            put(std.path.join(broken, "file"), "x")?
+            chmod("000", broken)?
+            defer chmod("755", broken) ?? ()
+            std.sys.Fs.remove(std.path.join(root, "tools/bash"))?
+            let failed = fault_of(update_recorded_at(root, "r-1", "2.3.5", true))
+            assert failed.tag == "Error"
+            assert failed.message.starts_with("Cannot put the runner files into $directory: ")
+            assert failed.causes.len() == 1
+            assert failed.causes[0] == "Cannot start runner r-1 in $directory"
+        }
+    }
+}
