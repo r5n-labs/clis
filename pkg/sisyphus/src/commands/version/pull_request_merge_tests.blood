@@ -135,3 +135,35 @@ test "cli: version --from-pr reads every merge shape and selection as TypeScript
         }
     }
 }
+
+@timeout(ms: 600000)
+test "cli: version --from-pr writes no stone for a merge that a shallow clone cuts off, and still skips what pr.skip names" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-version-shallow")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(pr_cli_env(f, t.path())) } {
+            let root = "${t.path()}/repo"
+            let clone = "${t.path()}/shallow"
+            let s = merge_repo(root)?
+            let _ = tgit(root, ["branch", "at-merge", s.merge.clone()])?
+            let _ = tgit(t.path(), ["clone", "-q", "--depth", "2", "--branch", "at-merge", "file://$root", clone.clone()])?
+            let _ = tgit(clone, ["remote", "set-url", "origin", "https://github.com/acme/tools.git"])?
+            gh_answers(f, [
+                ("--version", "gh version 2.0.0\n", "", 0),
+                ("auth status", "", "", 0),
+                ("api repos/acme/tools/pulls/21", rest_pr_by(21, "feat: add m", [], "m", s.merge, "dev"), "", 0),
+                ("api repos/acme/tools/pulls/31", rest_pr_by(31, "feat: add m", [], "m", s.merge, "bot"), "", 0),
+            ])?
+            let args: [str] = ["version", "--from-pr", "--url", "https://github.com/acme/tools/pull/21", "--yes", "--json"]
+            assert error_line(sis(clone, args)?) == "1 Exit: Failed to read the commits merged by ${s.merge} | Run: git fetch --unshallow | 1"
+            let skipped = sis(clone, ["version", "--from-pr", "--url", "https://github.com/acme/tools/pull/31", "--yes", "--json"])?
+            assert skipped.code == 0 && str_field(field(stdout_doc(skipped), "reason") ?? std.json.Value.Null, "code") == "skip-author"
+            assert saved_stones(clone)?.is_empty()
+            let _ = tgit(clone, ["fetch", "-q", "--unshallow", "file://$root"])?
+            assert sis(clone, args)?.code == 0
+            let saved = saved_stones(clone)?
+            assert saved.len() == 1 && saved[0].contains("\"packages\":[\"a\"]") && saved[0].contains("\"minor\":[\"a\"]")
+        }
+    }
+}

@@ -27,10 +27,14 @@ priv fn run_from_pr(cwd: str, a: VersionArgs, interactive: bool, mut log: Vec<st
     let message_flag = normalise_non_empty(a.message, "--message")?
     let requested: Option<Vec<str>> = if a.packages is .Some(_) { .Some(parse_package_list(a.packages, "--packages")?) } else { .None }
     let config = load_config(cwd)?
-    let analysis = analyse_pr(cwd, config, a.url)?
-    let pr = analysis.pr
+    let p = create_git_provider(cwd, .None, config.provider)?
+    let pr: ProviderPr = match a.url {
+        .Some(u) => pr_from_url(cwd, config, p, u)?,
+        .None => provider_pr_from_branch(p)?,
+    }
     log_pr_summary(pr, mut log)
     if pr_skip_reason(config, pr, mut log) is .Some(reason) { return skipped_pr(pr, reason, mut log) }
+    let analysis = analyse_pr(cwd, config, p, pr)?
     if analysis.packages.is_empty() && pr.merged && requested is .None {
         return skipped_pr(pr, PrSkipReason { code: "no-affected-packages", message: "no workspace packages affected (only root files or files outside packages changed)" }, mut log)
     }
@@ -174,14 +178,8 @@ priv fn log_pr_stone(s: Stone, dry_run: bool, mut log: Vec<str>) {
     }
 }
 
-/// The request `url` names, or the one of the current branch, read as `PullRequestAnalyzer`
-/// reads it.
-priv fn analyse_pr(root: str, config: Config, url: Option<str>) -> PrAnalysis needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
-    let p = create_git_provider(root, .None, config.provider)?
-    let pr: ProviderPr = match url {
-        .Some(u) => pr_from_url(root, config, p, u)?,
-        .None => provider_pr_from_branch(p)?,
-    }
+/// The commits, packages and suggested bump of `pr`, read as `PullRequestAnalyzer` reads them.
+priv fn analyse_pr(root: str, config: Config, p: GitProvider, pr: ProviderPr) -> PrAnalysis needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     let w = scan_workspace(root, "", config.single, config.units)?
     let dirs: Vec<(str, str)> = []
     for pkg in w.packages {

@@ -263,6 +263,87 @@ test "rollpr: fetches and pushes without prompting when the run cannot ask for c
     }
 }
 
+/// Makes the clone at `root` track only `feature`, as `git clone --single-branch --branch feature` does.
+priv fn track_only_feature(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let _ = tgit(root, ["config", "remote.origin.fetch", "+refs/heads/feature:refs/remotes/origin/feature"])?
+}
+
+test "rollpr: prepares and previews a release in a clone that has never tracked the base branch" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-untracked-base")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = pr_fixture(t.path())?
+            track_only_feature(root)?
+            for dry_run in [true, false] {
+                let _ = tgit(root, ["update-ref", "-d", "refs/remotes/origin/main"])?
+                let result = result_of(run_pr(root, "${t.path()}/calls", dry_run, .None, true))
+                assert result.status == (if dry_run { "dry-run" } else { "created" })
+            }
+            assert tgit(root, ["rev-parse", "$RELEASE_BRANCH^"])? == tgit(root, ["rev-parse", "main"])?
+        }
+    }
+}
+
+test "rollpr: cuts the release from the current base in a clone that tracks only another branch, and brings no tags in" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-stale-base")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = pr_fixture(t.path())?
+            track_only_feature(root)?
+            let fix = land_fix_from_another_clone(t.path())?
+            let _ = tgit("${t.path()}/other", ["push", "-q", "origin", "$fix:refs/tags/$PR_PACKAGE@1.0.0"])?
+            let result = result_of(run_pr(root, "${t.path()}/calls", false, .None, true))
+            assert result.status == "created"
+            assert tgit(root, ["rev-parse", "$RELEASE_BRANCH^"])? == fix
+            assert tgit(root, ["tag", "--list"])? == ""
+        }
+    }
+}
+
+test "rollpr: refuses a shallow clone whose history is cut off after the last release, until the rest is fetched" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-shallow")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let remote = "${t.path()}/remote.git"
+            let baseline = tgit(root, ["rev-parse", "HEAD"])?
+            let last = jstr_map([("commit", baseline.clone()), ("date", "2026-01-01T00:00:00.000Z")])
+            save_config(root, [ConfigChange { path: ["lastStone"], value: .Some(last) }])?
+            push_fixture(root)?
+            let _ = tgit(root, ["checkout", "-qb", "feature"])?
+            for change in [(FIX_FILE, "feat: extend foo"), ("unrelated.txt", "docs: describe foo")] {
+                put("$root/${change.0}", "changed\n")?
+                let _ = tgit(root, ["add", "-A"])?
+                let _ = tgit(root, ["commit", "-q", "--no-verify", "-m", change.1.clone()])?
+            }
+            let _ = tgit(root, ["push", "-q", "origin", "feature"])?
+            let clone = "${t.path()}/shallow"
+            let _ = tgit(t.path(), ["clone", "-q", "--depth", "1", "--branch", "feature", "file://$remote", clone.clone()])?
+            configure_identity(clone)?
+            let _ = tgit(root, ["checkout", "-q", "main"])?
+            let _ = tgit(root, ["merge", "-q", "--no-ff", "-m", "Merge branch 'feature'", "feature"])?
+            let _ = tgit(root, ["push", "-q", "origin", "main"])?
+            let before = checkout_state(clone, remote)?
+            let calls = "${t.path()}/calls"
+            for dry_run in [true, false] {
+                let run = run_pr(clone, calls, dry_run, .None, true)
+                let f = fault_of(move run.result)
+                assert f.message == "The history of this shallow clone is too short to read $baseline..HEAD"
+                assert f.hint == "Run: git fetch --unshallow"
+                assert checkout_state(clone, remote)? == before
+            }
+            assert calls_in(calls).is_empty()
+            let _ = tgit(clone, ["fetch", "-q", "--unshallow"])?
+            let result = result_of(run_pr(clone, calls, false, .None, true))
+            assert result.status == "created"
+            assert result.packages[0].new_version == .Some("1.1.0")
+        }
+    }
+}
+
 test "rollpr: the release branch holds what TypeScript pushes, and either release loads" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-pr-interop")?
