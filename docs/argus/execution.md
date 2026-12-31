@@ -12,6 +12,12 @@ During `run`, a terminal progress bar shows saved requests and percentage on std
 
 `run` defaults to eight concurrent requests. Use `run --concurrency 4` to adjust the worker count (1–32), or `--concurrency 1` for sequential execution. Starts are paced at at most 15 per second, with a shared 200,000-byte rolling one-second input allowance. Bytes are a conservative pacing proxy, not an exact token count; requests larger than that allowance wait for it to clear and delay subsequent starts. API rate limits can change, so all workers share server-requested cooldowns as well.
 
+`--fail-on` makes `run` exit 1 on what the review found, for a CI job. `candidates` fails it when there is an open candidate, as `argus report list` shows them: flagged by the thresholds of its question and not settled by a verdict, or a check that could not be asked. `confirmed` fails it when a result has the saved verdict `confirmed`. The text and the JSON document are printed as usual, and the document gets `failOn: { rule, count, failed }`. Only saved answers are judged, so with `--limit` or `--dry-run` stderr says how many checks have none yet. Blocked checks exit 1 with and without the option.
+
+```sh
+argus run --fail-on candidates
+```
+
 `--only <globs>` restricts `run`, `run --dry-run` and `report create` to the files whose project-relative path matches a glob. Separate several globs with newlines, for example `--only $'src/**\nlib/**'`, and put a backslash before a glob character that is part of a file name (`lib/odd\[1\].ts`). The filter drops targets after the plan has computed their fingerprints, so it never changes the identity of an answer: answers that a filtered run saves serve the full plan afterwards, and `run --only 'src/**' --limit 5` spends its five requests on matching files instead of on whatever comes first in plan order. It does not change what Argus reads as context, so related files outside the filter still supply evidence. A filtered `report create` saves a snapshot of the matching checks only, and that snapshot becomes the latest one. An `--only` without a glob is a usage error. [Ariadne](ariadne.md) uses it to spend a review's request budget on the files of the change.
 
 ## Cache semantics

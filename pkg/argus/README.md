@@ -76,6 +76,7 @@ Everything in `.argus/` but the configuration can hold source code, so keep it o
 - `--config <path>` names a configuration outside the project, so that Argus leaves nothing in it: `argus init --root ../game --config ../game-review/config.json`, then the same `--config` on every command.
 - `--base <revision>` is needed on `run`, `report create` and `report verify` once a configuration has questions about changes.
 - `--only <globs>` limits `run` and `report create` to the files that match, and keeps every answer valid for the whole project ([details](https://github.com/r5n-labs/clis/blob/develop/docs/argus/execution.md#running-a-review)).
+- `--fail-on <candidates|confirmed>` makes `run` exit 1 when the review has open candidates or saved `confirmed` verdicts, for CI jobs.
 - `--json` writes one JSON document to stdout. [Scripts and agents](https://github.com/r5n-labs/clis/blob/develop/docs/argus/scripting.md) describes the documents and the exit codes.
 - `argus --help` suggests the next command for the project you are in, `argus <command> --help` describes one command, and `argus -i` opens a menu.
 

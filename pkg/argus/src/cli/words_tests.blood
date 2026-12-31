@@ -31,7 +31,7 @@ test "cli: an option that is unknown, repeated, misplaced or without its value f
             // The end of the options.
             "run --", "-- run", "-- --help", "-- run --help", "run -- extra", "run -- --help", "report show -- --nope", "help -- run",
         ]
-        assert_course("cli-options", in_both_modes(lines), false)?
+        assert_course_as("cli-options", in_both_modes(lines), false) { text => without_fail_on_option(text) }?
     }
 }
 

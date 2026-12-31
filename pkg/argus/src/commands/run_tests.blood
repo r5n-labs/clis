@@ -29,6 +29,28 @@ priv fn part_of(text: str, start: str, end: str) -> str {
     rest[..rest.find(end) ?? rest.len()].clone()
 }
 
+/// The part of a course's text that the `at`-th step wrote, counting from 0, for the step that ran
+/// `words`.
+priv fn step_at(text: str, words: [str], at: u64) -> str {
+    let start = query_texts(words)
+    let seen: u64 = 0
+    for piece in text.split("$$ argus ")[1..] {
+        if piece.starts_with(start) {
+            if seen == at { return piece.clone() }
+            seen += 1
+        }
+    }
+    ""
+}
+
+/// Two functions in two files, for the rules of `--fail-on`.
+priv fn fail_on_sources() -> Vec<RunStep> {
+    [
+        puts_file("a.ts", "export function a() {\n  return 1;\n}\n"),
+        puts_file("b.ts", "export function b() {\n  return 2;\n}\n"),
+    ]
+}
+
 /// How many requests each run in `text` sent.
 priv fn requests_of(text: str) -> Vec<u64> {
     let out: Vec<u64> = []
@@ -201,6 +223,125 @@ test "command: a run whose report cannot be saved keeps its answers and gives th
         assert text.contains("\nexit 1\n") && text.contains("Cannot save run report: <dir>/.argus/reports/<time>.json\nCheck permissions and free space in the state directory")
         assert requests_of(text) == [4, 0] && !text.contains("run.lock")
         assert part_of(text, "# .argus/reports\n", "\n").starts_with("- .argus/reports/<time>.json 600 ")
+    }
+}
+
+@timeout(ms: 600000)
+test "command: argus run --fail-on candidates counts open candidates and ignores settled ones" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-fail-on")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let steps = fail_on_sources()
+        steps.push(asked_config("", [run_question("naming")]))
+        steps.append_cloned([
+            asks("run --fail-on candidates", [ModelRule { has: "", choice: "wrong" }]),
+            asks("run --fail-on candidates --json", []),
+            asks("run --json", []),
+            asks("report create", []), judges("verdicts.json", "confirmed"), asks("report verify verdicts.json", []),
+            asks("run --fail-on candidates", []),
+            asks("run --fail-on candidates --json", []),
+        ])
+        let text = timeless(blood_run_course(std.sys.Fs.resolve(t.path())?, steps)?)
+        let open = step_at(text, ["run", "--fail-on", "candidates"], 0)
+        assert open.contains("\nexit 1\n") && open.contains("Failed by --fail-on candidates: 2 open candidates. Save them for a review: argus report create --config ")
+        let open_json = step_at(text, ["run", "--fail-on", "candidates", "--json"], 0)
+        assert open_json.contains("\nexit 1\n") && open_json.contains("\"failOn\": {\n    \"rule\": \"candidates\",\n    \"count\": 2,\n    \"failed\": true\n  }")
+        assert open_json.contains("\"reportPath\":") && open_json.contains("\"prunedReports\":")
+        let plain = step_at(text, ["run", "--json"], 0)
+        assert plain.contains("\nexit 0\n") && !plain.contains("\"failOn\"")
+        let settled = step_at(text, ["run", "--fail-on", "candidates"], 1)
+        assert settled.contains("\nexit 0\n") && !settled.contains("open candidates")
+        let settled_json = step_at(text, ["run", "--fail-on", "candidates", "--json"], 1)
+        assert settled_json.contains("\nexit 0\n") && settled_json.contains("\"failOn\": {\n    \"rule\": \"candidates\",\n    \"count\": 0,\n    \"failed\": false\n  }")
+    }
+}
+
+@timeout(ms: 600000)
+test "command: argus run --fail-on confirmed counts saved confirmed verdicts" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-fail-on")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let steps = fail_on_sources()
+        steps.push(asked_config("", [run_question("naming")]))
+        steps.append_cloned([
+            asks("run", [ModelRule { has: "", choice: "wrong" }]),
+            asks("run --fail-on confirmed", []),
+            asks("run --fail-on confirmed --json", []),
+            asks("report create", []), judges("verdicts.json", "confirmed"), asks("report verify verdicts.json", []),
+            asks("run --fail-on confirmed", []),
+            asks("run --fail-on confirmed --json", []),
+            asks("run --dry-run --fail-on confirmed --json", []),
+        ])
+        let text = timeless(blood_run_course(std.sys.Fs.resolve(t.path())?, steps)?)
+        let none = step_at(text, ["run", "--fail-on", "confirmed"], 0)
+        assert none.contains("\nexit 0\n") && !none.contains("confirmed result")
+        let none_json = step_at(text, ["run", "--fail-on", "confirmed", "--json"], 0)
+        assert none_json.contains("\nexit 0\n") && none_json.contains("\"failOn\": {\n    \"rule\": \"confirmed\",\n    \"count\": 0,\n    \"failed\": false\n  }")
+        let confirmed = step_at(text, ["run", "--fail-on", "confirmed"], 1)
+        assert confirmed.contains("\nexit 1\n") && confirmed.contains("Failed by --fail-on confirmed: 2 confirmed results. Save them for a review: argus report create --config ")
+        let confirmed_json = step_at(text, ["run", "--fail-on", "confirmed", "--json"], 1)
+        assert confirmed_json.contains("\nexit 1\n") && confirmed_json.contains("\"failOn\": {\n    \"rule\": \"confirmed\",\n    \"count\": 2,\n    \"failed\": true\n  }")
+        let dry_json = step_at(text, ["run", "--dry-run", "--fail-on", "confirmed", "--json"], 0)
+        assert dry_json.contains("\"confirmed\": 0")
+        assert dry_json.contains("\nexit 1\n") && dry_json.contains("\"failOn\": {\n    \"rule\": \"confirmed\",\n    \"count\": 2,\n    \"failed\": true\n  }")
+    }
+}
+
+@timeout(ms: 600000)
+test "command: argus run --fail-on keeps blocked checks failing and refuses an unknown rule" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-fail-on")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let steps: Vec<RunStep> = [
+            asked_config("\"maxRequestBytes\":4096,", [run_question("naming")]),
+            puts_file("large.ts", "export function large() {\n  return \"${repeated("x", 8192)}\";\n}\n"),
+            puts_file("small.ts", "export function small() {\n  return 1;\n}\n"),
+            puts_file("broken.gd", "func broken(:\n"),
+            asks("run --fail-on confirmed", []),
+            asks("run --fail-on confirmed --json", []),
+            asks("run --fail-on nope", []),
+            asks("run --fail-on nope --json", []),
+        ]
+        let text = timeless(blood_run_course(std.sys.Fs.resolve(t.path())?, steps)?)
+        let blocked = step_at(text, ["run", "--fail-on", "confirmed"], 0)
+        assert blocked.contains("\nexit 1\n") && !blocked.contains("confirmed result")
+        let blocked_json = step_at(text, ["run", "--fail-on", "confirmed", "--json"], 0)
+        assert blocked_json.contains("\nexit 1\n") && blocked_json.contains("\"failOn\": {\n    \"rule\": \"confirmed\",\n    \"count\": 0,\n    \"failed\": false\n  }")
+        let unknown = step_at(text, ["run", "--fail-on", "nope"], 0)
+        assert unknown.contains("\nexit 2\n") && unknown.contains("--fail-on must be one of candidates, confirmed")
+        let unknown_json = step_at(text, ["run", "--fail-on", "nope", "--json"], 0)
+        assert unknown_json.contains("\nexit 2\n") && unknown_json.contains("--fail-on must be one of candidates, confirmed")
+    }
+}
+
+@timeout(ms: 600000)
+test "command: argus run --fail-on says how many checks have no answer yet" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-fail-on")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let steps = fail_on_sources()
+        steps.push(asked_config("", [run_question("naming")]))
+        steps.append_cloned([
+            asks("run --dry-run --fail-on candidates", []),
+            asks("run --dry-run --fail-on candidates --json", []),
+            asks("run --limit 1 --fail-on candidates", [ModelRule { has: "", choice: "wrong" }]),
+            asks("run", [ModelRule { has: "", choice: "wrong" }]),
+            asks("run --dry-run --fail-on candidates", []),
+            asks("run --dry-run --fail-on candidates --json", []),
+        ])
+        let text = timeless(blood_run_course(std.sys.Fs.resolve(t.path())?, steps)?)
+        let pending = step_at(text, ["run", "--dry-run", "--fail-on", "candidates"], 0)
+        assert pending.contains("\nexit 0\n") && pending.contains("--fail-on judged only the saved answers: 2 checks have none yet") && !pending.contains("open candidates")
+        let pending_json = step_at(text, ["run", "--dry-run", "--fail-on", "candidates", "--json"], 0)
+        assert pending_json.contains("\nexit 0\n") && pending_json.contains("--fail-on judged only the saved answers: 2 checks have none yet") && pending_json.contains("\"failOn\": {\n    \"rule\": \"candidates\",\n    \"count\": 0,\n    \"failed\": false\n  }")
+        let limited = step_at(text, ["run", "--limit", "1", "--fail-on", "candidates"], 0)
+        assert limited.contains("\nexit 1\n") && limited.contains("1 check has none yet") && limited.contains("candidates: 1 open candidate. Save")
+        let cached = step_at(text, ["run", "--dry-run", "--fail-on", "candidates"], 1)
+        assert cached.contains("\nexit 1\n") && cached.contains("Failed by --fail-on candidates: 2 open candidates. Save them for a review: argus report create --config ") && !cached.contains("judged only")
+        let cached_json = step_at(text, ["run", "--dry-run", "--fail-on", "candidates", "--json"], 1)
+        assert cached_json.contains("\nexit 1\n") && cached_json.contains("\"failOn\": {\n    \"rule\": \"candidates\",\n    \"count\": 2,\n    \"failed\": true\n  }")
+        let sent = requests_of(text)
+        assert sent[0] == 0 && sent[1] == 0 && sent[2] == 1 && sent[3] == 1 && sent[4] == 0 && sent[5] == 0
     }
 }
 
