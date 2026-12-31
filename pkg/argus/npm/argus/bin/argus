@@ -70,7 +70,8 @@ if [ -e /lib64/ld-linux-x86-64.so.2 ]; then _argus_platform=${_argus_platform}li
 if [ -e /lib/ld-linux-aarch64.so.1 ]; then _argus_platform=${_argus_platform}linux-arm64; fi
 if [ -d /System/Library/CoreServices ]; then _argus_platform=${_argus_platform}darwin-arm64; fi
 
-for _argus_scope in "${_argus_self%/*}/../.." "${_argus_self%/*}/../node_modules/@r5n"; do
+# As in Node, its own node_modules comes first: the package beside it can be of another version.
+for _argus_scope in "${_argus_self%/*}/../node_modules/@r5n" "${_argus_self%/*}/../.."; do
   _argus_binary=$_argus_scope/argus-$_argus_platform/bin/argus
   if [ -f "$_argus_binary" ] && [ -s "$_argus_binary" ] && [ -x "$_argus_binary" ]; then exec "$_argus_binary" "$@"; fi
 done

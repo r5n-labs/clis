@@ -70,7 +70,8 @@ if [ -e /lib64/ld-linux-x86-64.so.2 ]; then _ari_platform=${_ari_platform}linux-
 if [ -e /lib/ld-linux-aarch64.so.1 ]; then _ari_platform=${_ari_platform}linux-arm64; fi
 if [ -d /System/Library/CoreServices ]; then _ari_platform=${_ari_platform}darwin-arm64; fi
 
-for _ari_scope in "${_ari_self%/*}/../.." "${_ari_self%/*}/../node_modules/@r5n"; do
+# As in Node, its own node_modules comes first: the package beside it can be of another version.
+for _ari_scope in "${_ari_self%/*}/../node_modules/@r5n" "${_ari_self%/*}/../.."; do
   _ari_binary=$_ari_scope/ariadne-$_ari_platform/bin/ariadne
   if [ -f "$_ari_binary" ] && [ -s "$_ari_binary" ] && [ -x "$_ari_binary" ]; then exec "$_ari_binary" "$@"; fi
 done
