@@ -104,6 +104,42 @@ test "stones: listing without a stones directory creates nothing, and new stones
     }
 }
 
+test "stones: a new stone is numbered after the highest pending stone even after a gap" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed } {
+        let c = store_test_config()?
+        save_stone(MEM_ROOT, c, Stone { id: "0001-aaaaaaaa", message: "first", patch: ["@fixture/foo"] })?
+        save_stone(MEM_ROOT, c, Stone { id: "0002-bbbbbbbb", message: "second", patch: ["@fixture/foo"] })?
+        delete_stone(MEM_ROOT, c, "0001-aaaaaaaa")?
+        let third = add_stone(MEM_ROOT, c, Stone { id: "", message: "third", patch: ["@fixture/foo"] })?
+        let fourth = add_stone(MEM_ROOT, c, Stone { id: "", message: "fourth", patch: ["@fixture/foo"] })?
+        assert third.id.starts_with("0003-") && fourth.id.starts_with("0004-")
+    }
+}
+
+test "stones: a hand-written id without a numeric first part does not affect numbering" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed } {
+        let c = store_test_config()?
+        save_stone(MEM_ROOT, c, Stone { id: "notes-abc", message: "hand written", patch: ["@fixture/foo"] })?
+        let first = add_stone(MEM_ROOT, c, Stone { id: "", message: "first", patch: ["@fixture/foo"] })?
+        assert first.id.starts_with("0001-")
+        save_stone(MEM_ROOT, c, Stone { id: "0002-bbbbbbbb", message: "second", patch: ["@fixture/foo"] })?
+        let third = add_stone(MEM_ROOT, c, Stone { id: "", message: "third", patch: ["@fixture/foo"] })?
+        assert third.id.starts_with("0003-")
+    }
+}
+
+test "stones: numbering goes on past four digits and does not count on from a huge number" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed } {
+        let c = store_test_config()?
+        save_stone(MEM_ROOT, c, Stone { id: "9999-aaaaaaaa", message: "high", patch: ["@fixture/foo"] })?
+        let next = add_stone(MEM_ROOT, c, Stone { id: "", message: "next", patch: ["@fixture/foo"] })?
+        assert next.id.starts_with("10000-")
+        save_stone(MEM_ROOT, c, Stone { id: "18446744073709551616-aaaaaaaa", message: "huge", patch: ["@fixture/foo"] })?
+        let after = add_stone(MEM_ROOT, c, Stone { id: "", message: "after", patch: ["@fixture/foo"] })?
+        assert after.id.starts_with("10001-")
+    }
+}
+
 test "stones: custom sisyphusDir and stonesPath move the storage" {
     provide { std.sys.MemFs, FixedWall(TEST_WALL_NS) } {
         put(config_path(MEM_ROOT), "{\"sisyphusDir\":\".release\",\"stonesPath\":\"meta/stones\"}")?

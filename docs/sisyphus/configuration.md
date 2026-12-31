@@ -153,7 +153,7 @@ Each stone is a JSON file at `.sisyphus/stones/<id>.json`, safe to commit and re
 }
 ```
 
-Stones may also carry a `tag` (prerelease) and the `commits` they were generated from. `roll` merges every pending stone, keeping the highest bump per package. Every pending stone must agree on the prerelease tag, and a package cannot be both a snapshot and a normal release in one roll.
+A new stone's id starts with a number one more than the highest number among the pending stones, or 1 when there is none, padded to at least four digits and followed by eight hexadecimal digits; a pending id that starts with no number, or with one above 1,000,000,000, does not affect it. Stones may also carry a `tag` (prerelease) and the `commits` they were generated from. `roll` merges every pending stone, keeping the highest bump per package. Every pending stone must agree on the prerelease tag, and a package cannot be both a snapshot and a normal release in one roll.
 
 ## Dependents
 

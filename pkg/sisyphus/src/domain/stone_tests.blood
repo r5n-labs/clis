@@ -50,6 +50,13 @@ test "stones: create numbers ids after the existing stones with eight hexadecima
     }
 }
 
+test "stones: the highest number skips ids without a number and numbers that no count reaches" {
+    assert highest_stone_number([]) == 0
+    assert highest_stone_number(["merged-123", "0007-a", "0010-b", "-5", "0009"]) == 10
+    assert highest_stone_number(["handwritten"]) == 0
+    assert highest_stone_number(["0009-a", "20261231120000-a", "999999999999999999999-a"]) == 9
+}
+
 test "stones: fromJson rejects package lists that are not arrays of names" {
     for b in BUMP_ORDER {
         let f = fault_of(stone_of("{\"id\":\"invalid-shape\",\"message\":\"Invalid\",\"${bump_name(b)}\":\"@fixture/pkg\"}"))

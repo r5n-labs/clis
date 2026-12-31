@@ -117,8 +117,8 @@ priv fn release_dependents(config: Config) -> DependentsOptions {
     DependentsOptions { ignore: config.ignore.clone(), kinds: config.dependents.kinds.clone(), update_internal: config.dependents.update_internal.clone() }
 }
 
-/// A stone for each group of commits since the last release, numbered after `existing` stones.
-priv fn generate_stones_from_commits(dir: str, config: Config, existing: u64, dry_run: bool, mut log: Vec<str>) -> Vec<Stone> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+/// A stone for each group of commits since the last release, numbered from the one after `highest`.
+priv fn generate_stones_from_commits(dir: str, config: Config, highest: u64, dry_run: bool, mut log: Vec<str>) -> Vec<Stone> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
     let groups = analyze_commits(dir, config, "", config.single)?
     if groups.is_empty() { return [] }
     let packages = scan_workspace(dir, "", config.single, config.units)?.packages
@@ -127,7 +127,7 @@ priv fn generate_stones_from_commits(dir: str, config: Config, existing: u64, dr
     let stones: Vec<Stone> = []
     for i in 0..groups.len() {
         let group = groups[i].clone()
-        stones.push(create_stone(group_stone(group, packages, opts)?, existing + i)?)
+        stones.push(create_stone(group_stone(group, packages, opts)?, highest + i)?)
         log.push("$label ${group.message}")
     }
     stones
@@ -157,7 +157,10 @@ priv fn collect_release_data(dir: str, config: Config, carried: Option<CarriedRe
         .None => [],
     }
     let generated: Vec<Stone> = carried_stones.clone()
-    for s in generate_stones_from_commits(dir, config, pending.len() + carried_stones.len(), dry_run, mut log)? {
+    let ids: Vec<str> = []
+    for s in pending { ids.push(s.id.clone()) }
+    for s in carried_stones { ids.push(s.id.clone()) }
+    for s in generate_stones_from_commits(dir, config, highest_stone_number(ids), dry_run, mut log)? {
         generated.push(s.clone())
     }
     let collected: Vec<Stone> = pending.clone()
