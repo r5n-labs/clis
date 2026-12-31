@@ -19,11 +19,13 @@ priv fn probability_of(a: Answer, choice: str) -> f64 {
 }
 
 /// Flags an answer that is one of `q.flag` and sure enough, and one that leaves the answers
-/// in `q.flag` likely enough together.
+/// in `q.flag` likely enough together. One that is listed twice counts once.
 priv fn select_candidate(q: Question, evaluation: Option<Evaluation>) -> CandidateChoice {
     let .Some(e) = evaluation else { return CandidateChoice { flagged: false, concern_probability: 0.0, reason: .None } }
     let concern: f64 = 0.0
-    for choice in q.flag { concern += probability_of(e.answer, choice) }
+    for i in 0..q.flag.len() {
+        if !has_text(q.flag[..i], q.flag[i]) { concern += probability_of(e.answer, q.flag[i]) }
+    }
     if has_text(q.flag, e.answer.choice) && e.answer.confidence >= q.min_confidence {
         return CandidateChoice { flagged: true, concern_probability: concern, reason: .Some("Flagged winning answer") }
     }

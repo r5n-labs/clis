@@ -44,3 +44,12 @@ test "report: a report takes the sources of its plan over instead of copying the
     assert std.perf.heap_bytes() - start < 2 * hashing + 10 * source_bytes
     assert kept.contexts[0].1.related.len() == 52
 }
+
+test "report: a flagged answer that a question lists twice counts once" {
+    let answered = sample_answer("okay", 0.6, [("problem", 0.4), ("okay", 0.6)])
+    for flag in [["problem"].to_vec(), ["problem", "problem"].to_vec()] {
+        let q = Question { min_concern_probability: .Some(0.6), flag: flag.clone(), ..sample_question("contract", ["problem"]) }
+        let chosen = select_candidate(q, .Some(answered.clone()))
+        assert !chosen.flagged && chosen.concern_probability == 0.4
+    }
+}
