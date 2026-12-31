@@ -1,0 +1,49 @@
+namespace atlas
+
+priv fn problem_json(p: clikit.Fault) -> std.json.Value {
+    let o = std.json.object()
+    o.push("_tag", clikit.str_json(p.tag))
+    o.push("message", clikit.str_json(p.message))
+    o.push("hint", clikit.str_json(p.hint))
+    o.finish()
+}
+
+priv fn problem_text(p: clikit.Fault) -> str {
+    if p.hint.is_empty() { p.message.clone() } else { "${p.message}\nhint: ${p.hint}" }
+}
+
+/// `atlas check`.
+pub fn run_check(cwd: Option<str>, profile: Option<str>, usage: str) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, clikit.Sys } fails { clikit.Fault } {
+    let dir = working_dir(cwd, usage)?
+    let names = profile_names(profile, usage)?
+    let loaded = load(dir)?
+    let (resolved, problems) = check_env(loaded, names)?
+    let keys: Vec<str> = []
+    for key in resolved.env.keys_view() {
+        keys.push(key.clone())
+    }
+    keys.sort()
+    let ok = problems.is_empty()
+    let items = std.buf.new<std.json.Value>()
+    for p in problems {
+        items.push(problem_json(p))
+    }
+    let doc = std.json.object()
+    doc.push("ok", .Bool { value: ok })
+    doc.push("profiles", strings_json(resolved.profiles))
+    doc.push("keys", strings_json(keys))
+    doc.push("problems", .List { items: move items })
+    let text: str = if ok {
+        let count = resolved.env.len()
+        let noun: str = if count == 1 { "variable" } else { "variables" }
+        let applied: str = if resolved.profiles.is_empty() { "none" } else { join(resolved.profiles, ", ") }
+        "$count $noun using $applied"
+    } else {
+        let lines: Vec<str> = []
+        for p in problems {
+            lines.push(problem_text(p))
+        }
+        join(lines, "\n")
+    }
+    clikit.Outcome { doc: doc.finish(), text: clikit.sanitise(text, true), code: if ok { 0 } else { 1 } }
+}

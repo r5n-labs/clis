@@ -67,8 +67,9 @@ Run `atlas` without arguments at any point: it reads the configs that it would u
 | Run a command with the profiles applied | `atlas run [-p <names>] [--] <command...>` |
 | Export a dotenv file | `atlas export [-p <names>] [-o <path>] [--force]` |
 | Print the dotenv file instead | `atlas export [-p <names>] --out -` |
+| Check that the profiles resolve, without writing or running anything | `atlas check [-p <names>] [--cwd <dir>]` |
 
-`<names>` is one profile or several, separated by commas, such as `app:web,env:dev`. `profiles`, `run` and `export` take `--cwd <dir>` to work in another directory. `atlas <command> --help` lists every option, and the [reference](https://github.com/r5n-labs/clis/blob/develop/docs/atlas/reference.md#commands) explains them.
+`<names>` is one profile or several, separated by commas, such as `app:web,env:dev`. `profiles`, `run`, `export` and `check` take `--cwd <dir>` to work in another directory. `atlas <command> --help` lists every option, and the [reference](https://github.com/r5n-labs/clis/blob/develop/docs/atlas/reference.md#commands) explains them.
 
 ## Profiles
 
@@ -92,7 +93,7 @@ Atlas applies the project config that it finds without asking, and a secret may 
 
 ### Scripts and agents
 
-With `--json` every command but `run` writes exactly one JSON document to stdout, never a secret's value, and a failure carries a `_tag` to match on. Exit code 0 is success, 1 a failure and 2 a usage error; `run` returns the exit code of the command. `atlas --help --json` describes the whole CLI. The reference lists the [documents, error tags and exit codes](https://github.com/r5n-labs/clis/blob/develop/docs/atlas/reference.md#scripts-and-agents).
+With `--json` every command but `run` writes exactly one JSON document to stdout, never a secret's value, and a failure carries a `_tag` to match on. Exit code 0 is success, 1 a failure or a `check` finding and 2 a usage error; `run` returns the exit code of the command. `atlas --help --json` describes the whole CLI. The reference lists the [documents, error tags and exit codes](https://github.com/r5n-labs/clis/blob/develop/docs/atlas/reference.md#scripts-and-agents).
 
 ## Documentation
 

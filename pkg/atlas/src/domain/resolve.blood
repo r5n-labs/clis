@@ -101,38 +101,64 @@ pub fn unknown_profile(name: str) -> clikit.Fault {
 
 /// The default profiles of `loaded`, then `extra`, each applied once after what it extends.
 pub fn resolve_env(loaded: Loaded, extra: [str]) -> Resolved needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let problems = Problems { strict: true }
+    apply_profiles(loaded, extra, mut problems)?
+}
+
+/// `resolve_env` that goes on after a problem: what could be resolved, and every problem once, in
+/// the order in which they were met.
+pub fn check_env(loaded: Loaded, extra: [str]) -> (Resolved, Vec<clikit.Fault>) needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let problems = Problems { strict: false }
+    let resolved = apply_profiles(loaded, extra, mut problems)?
+    (resolved, problems.found.clone())
+}
+
+/// The problems met so far; a strict one fails at the first instead.
+priv struct Problems {
+    strict: bool
+    found: Vec<clikit.Fault> = []
+}
+
+priv fn note_problem(mut problems: Problems, problem: clikit.Fault) fails { clikit.Fault } {
+    if problems.strict { fail problem.clone() }
+    if !problems.found.any(|p| p.message == problem.message) { problems.found.push(problem.clone()) }
+}
+
+priv fn apply_profiles(loaded: Loaded, extra: [str], mut problems: Problems) -> Resolved needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
     let out = Resolved { env: Map.new(), profiles: [] }
     for name in loaded.default_profiles {
-        apply_profile(loaded, name, [], mut out)?
+        apply_profile(loaded, name, [], mut out, mut problems)?
     }
     for name in extra {
-        apply_profile(loaded, name, [], mut out)?
+        apply_profile(loaded, name, [], mut out, mut problems)?
     }
     out
 }
 
-priv fn apply_profile(loaded: Loaded, name: str, stack: Vec<str>, mut out: Resolved) needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+priv fn apply_profile(loaded: Loaded, name: str, stack: Vec<str>, mut out: Resolved, mut problems: Problems) needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
     if out.profiles.contains(name) { return }
-    let .Some(entry) = find_entry(loaded, name) else { fail unknown_profile(name) }
+    let .Some(entry) = find_entry(loaded, name) else { return note_problem(mut problems, unknown_profile(name))? }
     if stack.contains(name) {
         let chain: Vec<str> = stack.clone()
         chain.push(name.clone())
         let last: str = stack.get_cloned(stack.len() - 1) ?? name.clone()
-        fail clikit.fault("AtlasProfileCycle", "Profile inheritance cycle: ${join(chain, " -> ")}", "Remove $name from the extends of $last")
+        return note_problem(mut problems, clikit.fault("AtlasProfileCycle", "Profile inheritance cycle: ${join(chain, " -> ")}", "Remove $name from the extends of $last"))?
     }
     if entry.profile.extends is .Some(parents) {
         let next: Vec<str> = stack.clone()
         next.push(name.clone())
         for parent in parents {
-            apply_profile(loaded, parent, next, mut out)?
+            apply_profile(loaded, parent, next, mut out, mut problems)?
         }
     }
     let home = loaded.found.home.clone()
     if entry.profile.env_files is .Some(files) {
         for file in files {
             let path = expand_path(file, entry.root, home)
-            let values = read_env_file(path)?
-            assign(mut out.env, values, "env file $path")?
+            match (try read_env_file(path)) {
+                .Ok(values) => assign(mut out.env, values, "env file $path", mut problems)?,
+                .Err(f) => note_problem(mut problems, f)?,
+            }
         }
     }
     if entry.profile.vars is .Some(vars) {
@@ -140,25 +166,30 @@ priv fn apply_profile(loaded: Loaded, name: str, stack: Vec<str>, mut out: Resol
         for pair in vars {
             values.insert(pair.0.clone(), pair.1.clone())
         }
-        assign(mut out.env, values, "the vars of profile $name")?
+        assign(mut out.env, values, "the vars of profile $name", mut problems)?
     }
     if entry.profile.secrets is .Some(secrets) {
         for pair in secrets {
-            if resolve_secret(pair.0, pair.1, entry.root, home)? is .Some(value) {
-                let values: Map<str, str> = Map.new()
-                values.insert(pair.0.clone(), value)
-                assign(mut out.env, values, "the secrets of profile $name")?
+            match (try resolve_secret(pair.0, pair.1, entry.root, home)) {
+                .Ok(.Some(value)) => {
+                    let values: Map<str, str> = Map.new()
+                    values.insert(pair.0.clone(), value)
+                    assign(mut out.env, values, "the secrets of profile $name", mut problems)?
+                },
+                .Ok(.None) => {},
+                .Err(f) => note_problem(mut problems, f)?,
             }
         }
     }
     out.profiles.push(name.clone())
 }
 
-priv fn assign(mut env: Map<str, str>, values: Map<str, str>, source: str) fails { clikit.Fault } {
+priv fn assign(mut env: Map<str, str>, values: Map<str, str>, source: str, mut problems: Problems) fails { clikit.Fault } {
     for key in values.keys_view() {
         let value: str = values.get_cloned(key) ?? ""
         if value.contains("\0") {
-            fail clikit.fault("AtlasNulValue", "Value of $key from $source contains a NUL byte", "Environment values cannot hold NUL bytes; remove it from the source")
+            note_problem(mut problems, clikit.fault("AtlasNulValue", "Value of $key from $source contains a NUL byte", "Environment values cannot hold NUL bytes; remove it from the source"))?
+            continue
         }
         env.insert(key.clone(), value)
     }
