@@ -130,7 +130,7 @@ priv fn resolve_release_npm_tag(packages: [Bumped], configured_tag: str) -> str 
             let found: Option<str> = if canonical is .Some(_) { canonical } else { infer_npm_prerelease_tag(version) }
             let .Some(c) = found else { fail clikit.fault(EXIT_TAG, cannot, INVALID_CHANNEL_HINT) }
             if c.is_empty() || !is_valid_npm_tag(c) { fail clikit.fault(EXIT_TAG, cannot, INVALID_CHANNEL_HINT) }
-            if c == DEFAULT_NPM_TAG { fail clikit.fault(EXIT_TAG, cannot, "npm installs \"$DEFAULT_NPM_TAG\" by default, so a prerelease must have another identifier (e.g. beta, rc)") }
+            if c == DEFAULT_NPM_TAG { fail clikit.fault(EXIT_TAG, cannot, "npm installs \"$DEFAULT_NPM_TAG\" by default, so a prerelease must have another identifier (e.g. rc)") }
             c
         }
         if !channels.contains(channel) { channels.push(channel) }

@@ -2,6 +2,7 @@ namespace sisyphus
 
 priv const SSH_HOST: str = "git@sisyphus.test"
 priv const SSH_REPOSITORY: str = "acme/widgets.git"
+priv const LATEST_STONE: str = "{\"id\":\"0001-testtest\",\"message\":\"fix: repair foo\",\"patch\":[\"@fixture/foo\"],\"tag\":\"latest\"}\n"
 
 /// The names in `dir`, sorted.
 priv fn names_of(dir: str) -> Vec<str> needs { std.sys.Fs } {
@@ -73,6 +74,62 @@ test "rollpr: failed preparation removes the files it created and keeps files ig
             assert tgit(root, ["status", "--porcelain"])? == ""
             assert names_of("$root/.sisyphus/stones") == stones
             assert !(std.sys.Fs.exists("$root/.sisyphus/released") ?? true)
+        }
+    }
+}
+
+/// The PR fixture with public packages, `foo` at a stable version and `bar`, which depends on it,
+/// on the beta channel; `stone` is pending and `npm` is the config's `release.npm`.
+priv fn npm_pr_fixture(dir: str, stone: str, npm: bool) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let root = pr_fixture(dir)?
+    put("$root/$PR_PACKAGE_FILE", "{\"name\":\"$PR_PACKAGE\",\"version\":\"1.0.0\"}\n")?
+    put("$root/packages/bar/package.json", "{\"name\":\"@fixture/bar\",\"version\":\"1.1.0-beta.0\",\"dependencies\":{\"$PR_PACKAGE\":\"^1.0.0\"}}\n")?
+    put("$root/.sisyphus/config.json", "{\"release\":{\"npm\":$npm}}\n")?
+    put("$root/$PR_STONE_FILE", stone)?
+    push_fixture(root)?
+    root
+}
+
+/// A preview and a run that both fail with `message` and leave origin, the stones and the checkout
+/// as they were.
+priv fn no_npm_tag_case(dir: str, stone: str, message: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault, std.sys.IoError } {
+    let root = npm_pr_fixture(dir, stone, true)?
+    let base = tgit(root, ["rev-parse", "HEAD"])?
+    let remote_refs = tgit(root, ["ls-remote", "--heads", "origin"])?
+    let calls = "$dir/calls"
+    for dry_run in [true, false] {
+        let run = run_pr(root, calls, dry_run, .None, true)
+        assert fault_of(move run.result).message == message
+        assert tgit(root, ["ls-remote", "--heads", "origin"])? == remote_refs
+        assert calls_in(calls).is_empty()
+        assert tgit(root, ["branch", "--show-current"])? == "feature"
+        assert tgit(root, ["status", "--porcelain"])? == ""
+    }
+    assert tgit(root, ["rev-parse", RELEASE_BRANCH])? == base
+}
+
+test "rollpr: refuses a release without a single npm dist-tag before anything is pushed" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-dist-tag")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            no_npm_tag_case("${t.path()}/channel", LATEST_STONE, "Cannot derive an npm dist-tag for $PR_PACKAGE@1.0.1-latest.0")?
+            let mixed = "{\"id\":\"0001-testtest\",\"message\":\"fix: repair foo\",\"patch\":[\"$PR_PACKAGE\"],\"dependency\":[\"@fixture/bar\"]}\n"
+            no_npm_tag_case("${t.path()}/mixed", mixed, "Release mixes npm dist-tags (beta, latest)")?
+        }
+    }
+}
+
+test "rollpr: the npm dist-tag of a release stops nothing when it is sound or npm is off" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-dist-tag")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            for (name, stone, npm) in [("off", LATEST_STONE.clone(), false), ("beta", LATEST_STONE.replace("latest", "beta"), true)] {
+                let dir = "${t.path()}/$name"
+                let root = npm_pr_fixture(dir, stone, npm)?
+                assert result_of(run_pr(root, "$dir/calls", false, .None, true)).status == "created"
+            }
         }
     }
 }

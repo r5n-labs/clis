@@ -169,6 +169,30 @@ test "carry: names dropping the unpublished release when its stones reference a 
     }
 }
 
+test "carry: names dropping the unpublished release when its stones leave the release without an npm dist-tag" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-fail")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let _ = land_commit(root, [(PR_PACKAGE_FILE, "{\"name\":\"$PR_PACKAGE\",\"version\":\"1.0.0\"}\n"), (PR_STONE_FILE, LATEST_STONE)], "chore: release on a channel called latest")?
+            let stale = prepare_stale_release(root, calls)?
+            let config = file_text("$root/.sisyphus/config.json").replace("{\n  \"commit\"", "{\n  \"release\": { \"npm\": true },\n  \"commit\"")
+            let _ = land_commit(root, [(".sisyphus/config.json", config.clone())], "chore: publish to npm")?
+            let run = run_pr(root, calls, false, .None, true)
+            let f = fault_of(move run.result)
+            assert f.message == "Cannot derive an npm dist-tag for $PR_PACKAGE@1.0.1-latest.1"
+            assert f.hint.ends_with("(e.g. rc); if the unpublished release ${stale.timestamp} causes this, remove currentRelease from .sisyphus/config.json on the base branch to drop it")
+            assert tgit(root, ["branch", "--show-current"])? == "main"
+            assert tgit(root, ["status", "--porcelain", "--untracked-files=all"])? == ""
+            let _ = land_commit(root, [(".sisyphus/config.json", config.replace("{\n  \"release\"", "{\n  \"tag\": \"1.0\",\n  \"release\""))], "chore: configure an invalid dist-tag")?
+            let invalid = run_pr(root, calls, false, .None, true)
+            assert fault_text(fault_of(move invalid.result)) == "Exit|Invalid npm dist-tag \"1.0\"|$NPM_TAG_HINT"
+        }
+    }
+}
+
 test "carry: a carried stone that is also pending keeps the pending file and the stones generated later are numbered after it" {
     provide { std.sys.Host } {
         provide { Child.Fixed(git_test_env()) } {

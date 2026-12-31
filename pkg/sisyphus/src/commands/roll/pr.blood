@@ -306,6 +306,19 @@ priv fn create_or_update_pr(base_branch: str, title: str, body: str, mut log: Ve
     (created, STATUS_CREATED.clone())
 }
 
+/// Refuses `packages` without a single npm dist-tag: publish-only would refuse them too, but only
+/// once their versions are on the base branch. The configured tag is checked first, because no
+/// carried release can cause its refusal.
+priv fn assert_single_npm_tag(dir: str, config: Config, packages: [Bumped], carried: Option<CarriedRelease>) fails { clikit.Fault } {
+    let _ = get_npm_tag(config.tag)?
+    let resolved = try resolve_release_npm_tag(packages, config.tag)
+    let .Err(f) = resolved else { return }
+    if carried is .Some(c) {
+        f.hint = "${f.hint}; if the unpublished release ${c.release.timestamp} causes this, remove currentRelease from ${relative_from(dir, config_path(dir))} on the base branch to drop it"
+    }
+    fail f
+}
+
 /// Plans the release on the checked-out base and, unless previewing, applies, pushes and opens it,
 /// as `prepareRelease` does.
 priv fn prepare_release(checkout: ReleaseCheckout, dry_run: bool, mut log: Vec<str>) -> ReleasePrResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child, Forge } fails { clikit.Fault } {
@@ -317,6 +330,7 @@ priv fn prepare_release(checkout: ReleaseCheckout, dry_run: bool, mut log: Vec<s
         log.push("No pending stones found, skipping release PR")
         return ReleasePrResult { status: STATUS_SKIPPED.clone() }
     }
+    if config.release.npm { assert_single_npm_tag(dir, config, data.packages, carried)? }
     let released = released_all(data.packages)
     let described: Option<UnpublishedRelease> = match carried {
         .Some(c) => .Some(c.release.clone()),
