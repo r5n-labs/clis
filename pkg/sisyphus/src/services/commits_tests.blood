@@ -403,6 +403,28 @@ test "commits: a branch range that a shallow clone cuts off is refused until its
     }
 }
 
+test "commits: the hint for a branch that a clone of one branch lacks brings it in" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-single-branch")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = "${t.path()}/repo"
+            let _ = analysis_fixture(root, true)?
+            let _ = tgit(root, ["checkout", "-q", "-b", "topic"])?
+            change_foo(root, "7")?
+            let _ = tgit(root, ["commit", "-q", "-am", "feat: on topic"])?
+            let clone = clone_origin(root, "${t.path()}/single", ["--single-branch"])?
+            let f = fault_of(try commits_in_range(clone, "main", "topic"))
+            assert f.message == "Commits between main and topic are not available locally" && f.hint.starts_with("Run: git fetch origin ")
+            let hinted = f.hint.replace("Run: git ", "")
+            let _ = tgit(clone, hinted.split(" "))?
+            let between = commits_in_range(clone, "main", "topic")?
+            assert between.len() == 1 && between[0].files == ["packages/foo/src/index.ts"]
+        }
+    }
+}
+
 test "commits: an older commit that a shallow clone no longer finds behind the base is refused" {
     provide { std.sys.Host } {
         let env = git_test_env()

@@ -104,7 +104,7 @@ priv fn commits_in_range(root: str, base: str, head: str) -> Vec<GitCommit> need
             return list
         }
     }
-    fail clikit.fault(EXIT_TAG, "Commits between $base and $head are not available locally", "Run: git fetch origin $base $head")
+    fail clikit.fault(EXIT_TAG, "Commits between $base and $head are not available locally", "Run: git fetch origin +refs/heads/$base:refs/remotes/origin/$base +refs/heads/$head:refs/remotes/origin/$head")
 }
 
 /// The commit `hash` with its files, `.None` when git cannot read it.
