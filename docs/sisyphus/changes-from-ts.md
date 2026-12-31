@@ -59,6 +59,8 @@ Sisyphus up to 0.17 was written in TypeScript and ran on Bun. Since 0.18 it is a
 | The checks for `release.npmVisibilityTimeout` ask for one package after another instead of all at once. Each may take at least five seconds, so several registries that do not answer can overrun the timeout by that much per package. | Each package keeps a time limit of its own. Only registries that do not answer make a round longer. |
 | A release that 0.17 began cannot be resumed when its push remote has a host name with some rare international characters; it is refused as having a changed push remote. | Blood's URL parser leaves the mapping of such names to the program. The release is refused, never pushed elsewhere. |
 | Lock files whose `pid` or `schemaVersion` is written as a fraction or with an exponent (`2.0`, `1e3`) are malformed. | Both versions write plain integers; only a file edited by hand differs. |
+| A package's `publishConfig["<scope>:registry"]` is read before npm's configured scope registry and `publishConfig.registry`. | npm lays every key of `publishConfig` over its configuration when it publishes, so the scope registry in the manifest names the package's registry; without it a private package can land on the public registry. |
+| In an npm workspace the registries of npm's settings are read at the root of the workspace. | `npm config get` refuses to run in a member of a workspace. 0.17 took that for a missing setting, so a scope registry in `.npmrc` was passed over. |
 
 ## Release units
 

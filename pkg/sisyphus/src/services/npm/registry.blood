@@ -160,14 +160,29 @@ priv fn child_env_var(name: str) -> Option<str> needs { std.sys.Env, Child } {
     .None
 }
 
-/// The trimmed output of `npm config get <key>` in `dir`, or `.None` when npm fails or prints
-/// nothing, `undefined` or `null`.
+/// What npm's configuration holds under `key` for the package in `dir`, or `.None`. npm does not answer
+/// in a member of a workspace. The settings are then those of the directory that `npm prefix` names,
+/// where `npm publish` reads them.
 priv fn npm_config_value(dir: str, key: str) -> Option<str> needs { std.sys.Process, std.sys.Fs, Child } {
-    let r: Option<std.sys.Output> = try std.sys.Process.run_status(child_command("npm", ["config", "get", key.clone()], dir))
-    let .Some(out) = r else { return .None }
-    if exit_code(out.status) != 0 { return .None }
-    let value = js_trim(out.stdout)
+    let asked = ["config", "get", key.clone()]
+    let answer = npm_answer(dir, asked)
+    if answer.is_none() {
+        let .Some(prefix) = npm_answer(dir, ["prefix"]) else { return .None }
+        let own: Option<str> = try std.sys.Fs.resolve(dir)
+        if own == .Some(prefix.clone()) { return .None }
+        answer = npm_answer(prefix, asked)
+    }
+    let .Some(value) = answer else { return .None }
     if value.is_empty() || value == "undefined" || value == "null" { .None } else { .Some(value) }
+}
+
+/// What npm prints for `arguments` in `dir`, or `.None` when it fails.
+priv fn npm_answer(dir: str, arguments: [str]) -> Option<str> needs { std.sys.Process, std.sys.Fs, Child } {
+    let words: Vec<str> = []
+    for word in arguments { words.push(word.clone()) }
+    let ran: Option<std.sys.Output> = try std.sys.Process.run_status(child_command("npm", words, dir))
+    let .Some(out) = ran else { return .None }
+    if exit_code(out.status) == 0 { .Some(js_trim(out.stdout)) } else { .None }
 }
 
 /// The `package.json` of `pkg` as an object, with the TypeScript read, parse and shape failures.
@@ -183,24 +198,35 @@ priv fn read_package_manifest(root: str, pkg: Package) -> std.json.Value needs {
     manifest
 }
 
-/// The registry `pkg` publishes to: its scope registry, its `publishConfig.registry`, the
-/// registry in the environment, then npm's configured registry, each credential-free.
+/// The registry `pkg` publishes to: its scope registry in `publishConfig`, npm's configured scope
+/// registry, `publishConfig.registry`, the registry in the environment, then npm's configured
+/// registry, each credential-free.
 priv fn resolve_npm_registry(root: str, pkg: Package) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env, Child } fails { clikit.Fault } {
     let dir = std.path.join(root, dir_of(pkg.file))
+    let manifest = read_package_manifest(root, pkg)?
+    let publish_config: std.json.Value = match field(manifest, "publishConfig") {
+        .None => jempty(),
+        .Some(config) => {
+            if !is_object(config) { fail clikit.fault(EXIT_TAG, "Invalid publishConfig in ${pkg.name}", "publishConfig must be an object") }
+            config
+        },
+    }
     if package_scope(pkg.name) is .Some(scope) {
+        let key = "$scope:registry"
+        if field(publish_config, key) is .Some(configured) {
+            let .Str(text) = configured else { fail clikit.fault(EXIT_TAG, "Invalid publishConfig.$key in ${pkg.name}", "Registry must be an HTTP or HTTPS URL") }
+            let .Some(registry) = credential_free_http_url(text) else { fail clikit.fault(EXIT_TAG, "Invalid publishConfig.$key in ${pkg.name}", CREDENTIAL_FREE_HINT) }
+            return registry
+        }
         if npm_config_value(dir, "$scope:registry") is .Some(value) {
             let .Some(registry) = credential_free_http_url(value) else { fail clikit.fault(EXIT_TAG, "Invalid $scope:registry for ${pkg.name}", CREDENTIAL_FREE_HINT) }
             return registry
         }
     }
-    let manifest = read_package_manifest(root, pkg)?
-    if field(manifest, "publishConfig") is .Some(config) {
-        if !is_object(config) { fail clikit.fault(EXIT_TAG, "Invalid publishConfig in ${pkg.name}", "publishConfig must be an object") }
-        if field(config, "registry") is .Some(configured) {
-            let .Str(text) = configured else { fail clikit.fault(EXIT_TAG, "Invalid publishConfig.registry in ${pkg.name}", "Registry must be an HTTP or HTTPS URL") }
-            let .Some(registry) = credential_free_http_url(text) else { fail clikit.fault(EXIT_TAG, "Invalid publishConfig.registry in ${pkg.name}", CREDENTIAL_FREE_HINT) }
-            return registry
-        }
+    if field(publish_config, "registry") is .Some(configured) {
+        let .Str(text) = configured else { fail clikit.fault(EXIT_TAG, "Invalid publishConfig.registry in ${pkg.name}", "Registry must be an HTTP or HTTPS URL") }
+        let .Some(registry) = credential_free_http_url(text) else { fail clikit.fault(EXIT_TAG, "Invalid publishConfig.registry in ${pkg.name}", CREDENTIAL_FREE_HINT) }
+        return registry
     }
     let upper: Option<str> = child_env_var("NPM_CONFIG_REGISTRY")
     let environment: Option<str> = if upper is .Some(_) { upper } else { child_env_var("npm_config_registry") }

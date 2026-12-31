@@ -96,6 +96,38 @@ test "publish: publishes each artifact once, crossing the boundary, and keeps th
 }
 
 @timeout(ms: 600000)
+test "publish: publishes to the scope registry in publishConfig although npm is configured for another" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-publish-scope-registry")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(git_test_env()) } {
+            let (registry, server) = start_publish_registry(t.path(), "publish", "{}")?
+            defer stop_fake_registry(move server)
+            provide { Child.Fixed(npm_publish_env(t.path(), UNUSED_REGISTRY)?) } {
+                let root = publish_workspace(t.path())?
+                let manifest = std.path.join(root, "$PUBLIC_DIR/package.json")
+                let extra = ",\n  \"publishConfig\": { \"@fixture:registry\": ${quote(registry.url)} },\n  \"dependencies\": { \"left-pad\": \"catalog:\" }"
+                assert io_ok("private registry manifest", try put(manifest, member_manifest(PUBLIC_PKG, false, extra))) == "ok"
+                let _ = tgit(root, ["commit", "-q", "--no-verify", "-am", "private registry"])?
+                let host = registry.url.replace("http://", "").replace("/", "")
+                put(std.path.join(t.path(), "home/.npmrc"), "registry=$UNUSED_REGISTRY\n@fixture:registry=$UNUSED_REGISTRY\n//$host/:$NPMRC_AUTH_KEY=$FIXTURE_AUTH\n")?
+                let args_log = std.path.join(t.path(), "publish-args")
+                npm_stand_in(t.path(), "if [ \"$1\" = publish ]; then printf '%s\\n' \"$@\" > ${quote(args_log)}; fi")?
+                let own = own_process()?
+                let s = npm_release(root, BuildConfig {}, own)?
+                assert s.ledger.value.npm_registries == [(PUBLIC_PKG, registry.url.clone())]
+                assert step_outcome(try publish_step(mut s, release_packages())) == "ok"
+                let args = non_empty_lines(file_text(args_log))
+                let at = args.find_index(|a| a == "--registry") ?? args.len()
+                assert at + 1 < args.len() && args[at + 1] == registry.url
+                assert args.contains("--@fixture:registry=${registry.url}")
+                assert uploads(registry) == PUBLIC_PKG
+            }
+        }
+    }
+}
+
+@timeout(ms: 600000)
 test "publish: keeps the session's ledger current when a later package fails to prepare" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-publish-current")?

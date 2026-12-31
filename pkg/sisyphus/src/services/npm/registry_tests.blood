@@ -123,6 +123,38 @@ test "npm: resolves the registry from the scope, publishConfig, the environment 
             assert registry_resolution(root, plain) == "Exit|Invalid publishConfig.registry in plain|Registry must be a credential-free HTTP or HTTPS URL"
             let _ = npm_package(root, "packages/plain", "{\"name\": \"plain\"}")?
         }
+        put("$home/.npmrc", "@fixture:registry=https://scoped.example/npm\nregistry=https://user.example\n")?
+        provide { Child.Fixed(registry_env(home, .Some("https://env.example"))?) } {
+            let _ = npm_package(root, "packages/public", "{\"name\": \"@fixture/public\", \"publishConfig\": {\"@fixture:registry\": \"https://manifest.example/\", \"registry\": \"https://pc.example/\"}}")?
+            assert registry_resolution(root, scoped) == "https://manifest.example/"
+            let _ = npm_package(root, "packages/public", "{\"name\": \"@fixture/public\", \"publishConfig\": {\"registry\": \"https://pc.example/\"}}")?
+            assert registry_resolution(root, scoped) == "https://scoped.example/npm"
+            put("$home/.npmrc", "registry=https://user.example\n")?
+            let _ = npm_package(root, "packages/public", "{\"name\": \"@fixture/public\", \"publishConfig\": {\"@other:registry\": \"https://other.example/\"}}")?
+            assert registry_resolution(root, scoped) == "https://env.example/"
+            let _ = npm_package(root, "packages/public", "{\"name\": \"@fixture/public\", \"publishConfig\": {\"@other:registry\": 5}}")?
+            assert registry_resolution(root, scoped) == "https://env.example/"
+            let _ = npm_package(root, "packages/public", "{\"name\": \"@fixture/public\", \"publishConfig\": {\"registry\": \"https://pc.example/\"}}")?
+            assert registry_resolution(root, scoped) == "https://pc.example/"
+            let _ = npm_package(root, "packages/plain", "{\"name\": \"plain\", \"publishConfig\": {\"@fixture:registry\": \"https://other.example/\", \"registry\": \"https://pc.example/\"}}")?
+            assert registry_resolution(root, plain) == "https://pc.example/"
+            let _ = npm_package(root, "packages/plain", "{\"name\": \"plain\", \"publishConfig\": {\"@fixture:registry\": 5}}")?
+            assert registry_resolution(root, plain) == "https://env.example/"
+            let _ = npm_package(root, "packages/plain", "{\"name\": \"plain\", \"publishConfig\": {\"@fixture:registry\": \"https://other.example/\"}}")?
+            assert registry_resolution(root, plain) == "https://env.example/"
+            put("$home/.npmrc", "@fixture:registry=https://scoped.example/npm\n")?
+            let _ = npm_package(root, "packages/public", "{\"name\": \"@fixture/public\", \"publishConfig\": {\"@fixture:registry\": 5}}")?
+            assert registry_resolution(root, scoped) == "Exit|Invalid publishConfig.@fixture:registry in @fixture/public|Registry must be an HTTP or HTTPS URL"
+            let _ = npm_package(root, "packages/public", "{\"name\": \"@fixture/public\", \"publishConfig\": {\"@fixture:registry\": \"ftp://manifest.example/\"}}")?
+            assert registry_resolution(root, scoped) == "Exit|Invalid publishConfig.@fixture:registry in @fixture/public|Registry must be a credential-free HTTP or HTTPS URL"
+            let _ = npm_package(root, "packages/public", "{\"name\": \"@fixture/public\", \"publishConfig\": {\"@fixture:registry\": \"https://user:pw@manifest.example/\"}}")?
+            assert registry_resolution(root, scoped) == "Exit|Invalid publishConfig.@fixture:registry in @fixture/public|Registry must be a credential-free HTTP or HTTPS URL"
+            let _ = npm_package(root, "packages/public", "{\"name\": \"@fixture/public\", \"publishConfig\": \"x\"}")?
+            assert registry_resolution(root, scoped) == "Exit|Invalid publishConfig in @fixture/public|publishConfig must be an object"
+        }
+        put("$home/.npmrc", "")?
+        let _ = npm_package(root, "packages/public", "{\"name\": \"@fixture/public\"}")?
+        let _ = npm_package(root, "packages/plain", "{\"name\": \"plain\"}")?
         provide { Child.Fixed(registry_env(home, .Some("https://user:pw@env.example/"))?) } {
             assert registry_resolution(root, plain) == "Exit|Cannot resolve a credential-free npm registry for plain|Configure registry or @scope:registry as an HTTP or HTTPS URL without embedded credentials"
         }
@@ -153,5 +185,35 @@ test "npm: reads which packages are publishable from their manifests" {
         let _ = npm_package(root, "f", "{")?
         let parse = try publishable_packages(root, [npm_pkg("f", "f")])
         assert fault_of(move parse).message == "Failed to parse f: not valid JSON"
+    }
+}
+
+@timeout(ms: 600000)
+test "npm: a member of an npm workspace gets the registries that npm is configured with" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-npm-workspace-registry")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let home = std.path.join(root, "home")
+        std.sys.Fs.make_dir_all(home)?
+        put("$root/package.json", "{\"name\": \"root\", \"private\": true, \"workspaces\": [\"packages/*\"]}")?
+        let scoped = npm_pkg("@fixture/public", "packages/public")
+        let plain = npm_pkg("plain", "packages/plain")
+        let _ = npm_package(root, "packages/public", "{\"name\": \"@fixture/public\", \"publishConfig\": {\"registry\": \"https://pc.example/\"}}")?
+        let _ = npm_package(root, "packages/plain", "{\"name\": \"plain\"}")?
+        put("$home/.npmrc", "@fixture:registry=https://scoped.example/npm\nregistry=https://user.example\n")?
+        provide { Child.Fixed(registry_env(home, .Some("https://env.example"))?) } {
+            assert registry_resolution(root, scoped) == "https://scoped.example/npm"
+        }
+        provide { Child.Fixed(registry_env(home, .None)?) } {
+            assert registry_resolution(root, plain) == "https://user.example/"
+            put("$root/.npmrc", "@fixture:registry=https://project.example/\n")?
+            assert registry_resolution(root, scoped) == "https://project.example/"
+            put("$root/package.json", "{\"name\": \"root\", \"private\": true, \"workspaces\": [\"packages/*\", \"apps/web/packages/*\"]}")?
+            let _ = npm_package(root, "apps/web", "{\"name\": \"web\", \"private\": true, \"workspaces\": [\"packages/*\"]}")?
+            put("$root/apps/web/.npmrc", "@fixture:registry=https://nested.example/\n")?
+            let _ = npm_package(root, "apps/web/packages/inner", "{\"name\": \"@fixture/inner\"}")?
+            assert registry_resolution(root, npm_pkg("@fixture/inner", "apps/web/packages/inner")) == "https://nested.example/"
+        }
     }
 }
