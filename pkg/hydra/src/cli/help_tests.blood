@@ -17,6 +17,7 @@ test "cli: every help page and its JSON document are the TypeScript ones but for
         ])
         steps.push(hydra_words([], []))
         for command in hydra_commands() {
+            if command.path == "completions" { continue }
             for line in ["${command.path} --help", "${command.path} --help --json", "help ${command.path}", "help ${command.path} --all"] {
                 steps.push(hydra_line(line))
             }

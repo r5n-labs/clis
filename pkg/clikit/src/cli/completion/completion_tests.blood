@@ -1,0 +1,110 @@
+namespace clikit
+
+/// A toy CLI for the scripts, registered as `toy` and `toi`. The descriptions of `make` and
+/// `--force` hold what a shell could take for code of its own; run, it would create `marker`.
+priv fn completion_toy(marker: str) -> CompletionSpec {
+    let awkward = r#"it's a $HOME `cmd` back\slash colon: [bracket] and $(touch "#
+    awkward.push(marker)
+    awkward.push(")")
+    completion_of_info(Info {
+        name: "toy",
+        version: "1.2.3",
+        description: "A toy CLI",
+        globals: [
+            OptionDoc { flag: "--json", short: "-j", description: "Write JSON" },
+            OptionDoc { flag: "--help", short: "-h", description: "Print help" },
+            OptionDoc { flag: "--interactive", short: "-i", description: "Open the menu" },
+            OptionDoc { flag: "--version", short: "-v", description: "Print version" },
+        ],
+        commands: [
+            CommandDoc {
+                name: "make",
+                description: awkward.clone(),
+                options: [
+                    OptionDoc { flag: "--force", short: "-f", description: awkward.clone() },
+                    OptionDoc { flag: "--out", short: "-o", value: "PATH", description: "Output path" },
+                    OptionDoc { flag: "--push", negatable: true, description: "Push it" },
+                ],
+                positionals: [PositionalDoc { name: "FILE", description: "A file" }],
+            },
+            CommandDoc { name: "report", description: "Report things" },
+            CommandDoc { name: "report export", description: "Export a report", options: [OptionDoc { flag: "--html", description: "Write HTML" }] },
+            CommandDoc {
+                name: "run",
+                description: "Run a program",
+                json: false,
+                options: [
+                    OptionDoc { flag: "--cwd", value: "DIR", description: "Working directory" },
+                    OptionDoc { flag: "--profile", short: "-p", value: "NAMES", description: "Profiles" },
+                ],
+                positionals: [PositionalDoc { name: "COMMAND", variadic: true, description: "Command" }],
+            },
+            CommandDoc {
+                name: "pick",
+                description: "Pick a value",
+                options: [OptionDoc { flag: "--as", value: "NAME", description: "Name" }],
+                positionals: [PositionalDoc { name: "CHOICE", description: "A choice", values: ["one", "two"].to_vec() }],
+            },
+        ],
+        passthrough: "run",
+    }, ["toy", "toi"])
+}
+
+/// Every `name` in the usual directories and on `PATH`, such as the bash of macOS and a newer one.
+/// Says so when there is none, because its tests then check nothing.
+priv fn shells_installed(name: str) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let dirs: Vec<str> = ["/bin", "/usr/bin", "/usr/local/bin", "/opt/homebrew/bin"]
+    dirs.append_move((std.sys.Env.var("PATH") ?? "").split(":"))
+    let found: Vec<str> = []
+    for dir in dirs {
+        let path = std.path.join(dir, name)
+        if dir.starts_with("/") && !found.contains(path) && (std.sys.Fs.exists(path) ?? false) { found.push(path) }
+    }
+    if found.is_empty() { std.sys.Stdio.eprintln("clikit: $name is not installed, skipping the check of its completions") }
+    found
+}
+
+priv fn shell_ran(shell: str, cwd: str, args: [str]) -> Ran needs { std.sys.Process } fails { std.sys.IoError } {
+    spawn(shell, cwd, cwd, args, [])?
+}
+
+test "clikit: completion scripts pass the syntax check of their shell and run nothing of a description" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("clikit-completion")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let marker = std.path.join(t.path(), "ran")
+        let spec = completion_toy(marker)
+        for shell in COMPLETION_SHELLS {
+            let script = completion_script(spec, shell) ?? ""
+            assert script.contains("Report things") == (shell != "bash")
+            let path = std.path.join(t.path(), "completion.$shell")
+            std.sys.write_text(path, script)?
+            for program in shells_installed(shell) {
+                let checked = shell_ran(program, t.path(), ["-n", path.clone()])?
+                assert checked.code == 0 && checked.err == ""
+            }
+        }
+        for zsh in shells_installed("zsh") {
+            assert zsh_completion(zsh, t.path(), std.path.join(t.path(), "completion.zsh"), "toy make --f")?.contains("--force:it's a $$HOME `cmd`")
+        }
+        for fish in shells_installed("fish") {
+            assert fish_completion(fish, t.path(), std.path.join(t.path(), "completion.fish"), "toy make --f")?.starts_with("--force\tit's a $$HOME `cmd` back\\slash colon: [bracket] and $$(touch ")
+        }
+        assert !(std.sys.Fs.exists(marker) ?? true)
+    }
+}
+
+test "clikit: completion outcome carries the script or { shell, script } and refuses an unknown shell" {
+    let spec = completion_toy("/tmp/unused")
+    let outcome = completion_outcome(spec, "bash")?
+    assert outcome.doc.get_view("shell") == .Some(std.json.Value.Str { value: "bash" })
+    assert str_at(outcome.doc, "script") == outcome.text
+    assert outcome.text.contains("_toy_complete 'toy' 'toi'\n")
+    let refused = match (try completion_outcome(spec, "pwsh")) {
+        .Ok(_) => Fault { tag: "", message: "", hint: "" },
+        .Err(f) => f,
+    }
+    assert refused.tag == USAGE_TAG && refused.code == 2
+    assert refused.message.contains("pwsh")
+    assert refused.hint.contains("bash") && refused.hint.contains("zsh") && refused.hint.contains("fish")
+}

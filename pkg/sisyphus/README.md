@@ -81,6 +81,10 @@ sis roll --yes
 
 `sis` on its own prints the help and suggests up to three next commands for the state of the current directory; `sis <command> --help` lists the options. The [command reference](https://github.com/r5n-labs/clis/blob/develop/docs/sisyphus/commands.md) has the details.
 
+## Shell completions
+
+`sis completions bash`, `sis completions zsh` and `sis completions fish` print static completion scripts for both `sis` and `sisyphus` that call no program. Add `eval "$(sis completions bash)"` to `~/.bashrc`, which also works in the bash 3.2 of macOS and needs no bash-completion, or `source <(sis completions zsh)` to `~/.zshrc` below the line that runs `compinit`, or install the fish script with `sis completions fish > ~/.config/fish/completions/sis.fish`, and once more as `sisyphus.fish` if you use that name.
+
 ## How it works
 
 - **For scripts.** Every command takes `--json` and then writes one document to stdout. Exit codes are `0` for success, `1` for a failure and `2` for a usage error, such as an unknown option. Without a terminal `roll` needs `--yes`. See [shared behaviour](https://github.com/r5n-labs/clis/blob/develop/docs/sisyphus/commands.md#behaviour-shared-by-every-command).

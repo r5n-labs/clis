@@ -137,8 +137,13 @@ priv fn run_command_line(place: Place, command: CommandSpec, words: [str], json:
     let takes = command.positionals.len()
     let variadic = command.positionals.any(|p| p.variadic)
     if !variadic && read.operands.len() > takes { fail clikit.usage_error("Unexpected argument: ${read.operands[takes]}", hint) }
+    for i in 0..takes {
+        let p = command.positionals[i].clone()
+        let absent = i >= read.operands.len() || read.operands[i].is_empty()
+        if p.required && absent { fail clikit.usage_error("Missing required argument: <${p.name}>", hint) }
+    }
     let interactive = command.prompts && read.operands.is_empty() && clikit.can_ask(json)
-    let config = if command.path == "doctor" { empty_config(place.home) } else { load_config(place.home)? }
+    let config = if command.path == "doctor" || command.path == "completions" { empty_config(place.home) } else { load_config(place.home)? }
     dispatch(Call { place: place.clone(), config, command: command.clone(), words: read, json, interactive })?
 }
 
@@ -158,6 +163,7 @@ priv fn dispatch(call: Call) -> Finished needs { std.sys.Fs, std.sys.Env, std.sy
         "service uninstall" => run_service_uninstall(call)?,
         "alerts" => run_alerts(call)?,
         "doctor" => run_doctor(call)?,
+        "completions" => Finished { outcome: clikit.completion_outcome(completion_spec(), operand(call, 0) ?? "")? },
         _ => run_supervise(call)?,
     }
 }

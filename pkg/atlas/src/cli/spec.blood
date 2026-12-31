@@ -44,6 +44,11 @@ pub enum Cmd {
         @cli.Command(positional: true, trailing_var_arg: true, allow_hyphen_values: true, value_name: "COMMAND", help: "Command and its arguments, passed on unchanged")
         command: Vec<str>,
     },
+    @cli.Command(help: "Print a shell completion script")
+    Completions {
+        @cli.Command(positional: true, value_name: "SHELL", help: "Shell: bash, zsh or fish")
+        shell: str,
+    },
 }
 
 /// Profile-based env composition for apps and environments
@@ -109,7 +114,18 @@ pub fn command_docs() -> Vec<clikit.CommandDoc> {
             options: [cwd_doc(), profile_doc()],
             positionals: [clikit.PositionalDoc { name: "COMMAND", variadic: true, description: "Command and its arguments, passed on unchanged" }],
         },
+        clikit.CommandDoc {
+            name: "completions",
+            description: "Print a shell completion script",
+            options: [],
+            positionals: [clikit.PositionalDoc { name: "SHELL", required: true, description: "Shell: bash, zsh or fish", values: ["bash", "zsh", "fish"].to_vec() }],
+        },
     ]
+}
+
+/// Atlas as the shell completion generator sees it.
+pub fn completion_spec() -> clikit.CompletionSpec {
+    clikit.completion_of_info(info(), ["atlas"])
 }
 
 /// The retired command paths and the commands that replace them.

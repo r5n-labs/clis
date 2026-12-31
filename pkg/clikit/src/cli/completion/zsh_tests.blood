@@ -1,0 +1,119 @@
+namespace clikit
+
+/// Stands in for the functions of zsh that only work while it completes: `_describe` prints the
+/// entries of the array that it is given by name, as zsh takes them, `_command_names` needs `PATH`,
+/// `_files` prints the part of the word that it completes and finds nothing for `whoa`, and `compset -P`
+/// cuts that part: up to the first match with the number 1, up to the last one without a number.
+priv const ZSH_STAND_INS: str = r#"
+compset() {
+  if [[ $2 == 1 ]]; then PREFIX="${PREFIX#${~3}}"; else PREFIX="${PREFIX##${~2}}"; fi
+}
+_files() { print -r -- "files $PREFIX"; [[ "$PREFIX" != whoa ]]; }
+_command_names() { command -v ls > /dev/null && print commands; }
+_describe() {
+  if [[ $1 == -o ]]; then shift; fi
+  local -a given=("${(@P)2}")
+  if (( $#given )); then print -rl -- "${given[@]}"; fi
+}
+source "$1"
+CURRENT=${#words}
+PREFIX="${words[-1]}"
+_toy_complete
+"#
+
+/// What zsh would offer for the last of `words`: entries, `commands` or `files` with the part of the
+/// word that a file name has to begin with. A status other than 0 tells zsh that nothing matched.
+priv fn zsh_completion(shell: str, dir: str, script: str, words: str) -> str needs { std.sys.Process } fails { std.sys.IoError } {
+    let ran = shell_ran(shell, dir, ["-fc", "words=(${words})$ZSH_STAND_INS", "zsh", script.clone()])?
+    if ran.code != 0 || !ran.err.is_empty() { return "<failed: ${ran.err}>" }
+    ran.out
+}
+
+/// Checks in every zsh that is installed what it offers for the last word of each of `cases`: the
+/// words of the line, then the expected answer.
+priv fn assert_zsh_offers(cases: [(str, str)]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.r#test.Asserts } fails { std.sys.IoError } {
+    let t = std.r#test.TempDir.with_prefix("clikit-zsh")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let script = std.path.join(t.path(), "completion.zsh")
+    std.sys.write_text(script.clone(), completion_script(completion_toy("/tmp/unused"), "zsh") ?? "")?
+    let wrong: Vec<str> = []
+    for zsh in shells_installed("zsh") {
+        for case in cases {
+            let got = zsh_completion(zsh, t.path(), script, case.0)?
+            if got != case.1 { wrong.push("$zsh: ${case.0}: $got") }
+        }
+    }
+    assert_none("not what zsh has to offer:", wrong)
+}
+
+test "clikit: zsh completion describes commands and options, and offers fixed values" {
+    provide { std.sys.Host } {
+        // _describe takes a backslash and a colon with a backslash before them; the rest is literal.
+        let make = r#"make:it's a $HOME `cmd` back\\slash colon\: [bracket] and $(touch /tmp/unused)"#
+        assert_zsh_offers([
+            ("toy ma", "$make\nreport:Report things\nrun:Run a program\npick:Pick a value\n"),
+            ("toy report ''", "export:Export a report\n"),
+            ("toy -j report export --h", "--json:Write JSON\n-j:Write JSON\n--help:Print help\n-h:Print help\n--html:Write HTML\n"),
+            ("toy report -", "--json:Write JSON\n-j:Write JSON\n--help:Print help\n-h:Print help\n"),
+            ("toy pick ''", "one\ntwo\n"),
+        ])?
+    }
+}
+
+test "clikit: zsh completion says of a --no- form that it turns the option off" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("clikit-zsh")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let script = std.path.join(t.path(), "completion.zsh")
+        std.sys.write_text(script.clone(), completion_script(completion_toy("/tmp/unused"), "zsh") ?? "")?
+        for zsh in shells_installed("zsh") {
+            assert zsh_completion(zsh, t.path(), script, "toy make --no")?.contains("\n--push:Push it\n--no-push:Turn off --push\n")
+        }
+    }
+}
+
+test "clikit: zsh completion offers no option that the command refuses" {
+    provide { std.sys.Host } {
+        assert_zsh_offers([
+            ("toy -", "--json:Write JSON\n-j:Write JSON\n--help:Print help\n-h:Print help\n--interactive:Open the menu\n-i:Open the menu\n--version:Print version\n-v:Print version\n"),
+            ("toy run --", "--help:Print help\n-h:Print help\n--cwd:Working directory\n--profile:Profiles\n-p:Profiles\n"),
+            // Behind "--" every word is an operand.
+            ("toy make -- --f", "files --f\n"),
+            ("toy make -- --out=al", "files --out=al\n"),
+            ("toy run -- --c", "commands\nfiles --c\n"),
+            ("toy pick -- ''", "one\ntwo\n"),
+        ])?
+    }
+}
+
+test "clikit: zsh completion offers no command where the program takes none" {
+    provide { std.sys.Host } {
+        assert_zsh_offers([("toy maek pi", ""), ("toy report zz ex", ""), ("toy -- ma", "")])?
+    }
+}
+
+test "clikit: zsh completion offers files for values, operands and the words of another program" {
+    provide { std.sys.Host } {
+        assert_zsh_offers([
+            ("toy make --out al", "files al\n"),
+            ("toy make -o al", "files al\n"),
+            ("toy make al", "files al\n"),
+            ("toy make --out=al", "files al\n"),
+            // Only the first "=" ends the option; the others belong to the file name.
+            ("toy make --out=a=b", "files a=b\n"),
+            ("toy run ls al", "files al\n"),
+            ("toy run ls --file=a=b", "files a=b\n"),
+        ])?
+    }
+}
+
+test "clikit: zsh completion after a passthrough command offers programs and files, and says when either matched" {
+    provide { std.sys.Host } {
+        assert_zsh_offers([
+            ("toy run ''", "commands\nfiles \n"),
+            // No file matches here. Told that nothing did, zsh would try its looser matchers on a word that fits.
+            ("toy run whoa", "commands\nfiles whoa\n"),
+            ("toy run -p env:dev l", "commands\nfiles l\n"),
+        ])?
+    }
+}

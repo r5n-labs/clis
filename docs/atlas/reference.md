@@ -5,6 +5,7 @@ Every command, the configuration, the trust model, and what scripts can rely on.
 - [Commands](#commands): [`init`](#init), [`profiles`](#profiles), [`export`](#export), [`run`](#run)
 - [Configuration](#configuration): [profiles](#what-a-profile-holds), [order](#order), [dotenv files](#dotenv-files), [trust model](#trust-model)
 - [Scripts and agents](#scripts-and-agents): [error tags](#error-tags), [exit codes](#exit-codes), [suggestions](#suggestions)
+- [Shell completions](#completions)
 - [The npm package](#the-npm-package)
 
 ## Commands
@@ -18,6 +19,7 @@ Every command, the configuration, the trust model, and what scripts can rely on.
 | Export a dotenv file | `atlas export [-p a,b] [--cwd <dir>] [-o <path>] [-f]` |
 | Print the dotenv body | `atlas export -p env:dev --out -` |
 | Describe the CLI as JSON | `atlas --help --json`, `atlas <command> --help --json` |
+| Print a shell completion script | `atlas completions <bash, zsh or fish>` |
 | Print the version | `atlas -V`, `atlas --version [--json]` |
 
 | Option | Commands | Meaning |
@@ -86,6 +88,10 @@ Atlas forwards `SIGTERM`, `SIGHUP`, `SIGUSR1` and `SIGUSR2` to the command and w
 - **Without a terminal**, as under CI runners, supervisors, cron and containers, the command starts in its own session and process group, and Atlas forwards `SIGINT` and `SIGQUIT` too. Each signal reaches the command exactly once whether it was sent to the PID of Atlas or to its group, as by `docker stop`, `timeout` or `kill -TERM -<pgid>`, and a reload signal such as `kill -HUP <pid>` reaches only the command. When a signal that Atlas forwarded ends the command, Atlas sends that signal to whatever remains of the command's process group, so a command that does not pass signals on, such as `sh -c 'build; test'`, leaves nothing running. The command has no controlling terminal, so it cannot open `/dev/tty`.
 
 A signal that Atlas cannot catch, such as `SIGKILL`, ends Atlas alone and leaves the command running; send `SIGTERM` first.
+
+### `completions`
+
+`atlas completions <bash, zsh or fish>` prints a static completion script on stdout; the script calls no program. With `--json` it prints `{ "shell", "script" }`. An unknown shell is a usage error with exit code 2.
 
 ## Configuration
 

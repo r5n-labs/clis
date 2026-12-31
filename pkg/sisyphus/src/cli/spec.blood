@@ -99,6 +99,10 @@ pub enum Cmd {
         @cli.Command(short: "y")
         yes: bool,
     },
+    Completions {
+        @cli.Command(positional: true, value_name: "SHELL")
+        shell: str,
+    },
 }
 
 /// The command line of Sisyphus: the global flags, accepted before or after the command, and the command.

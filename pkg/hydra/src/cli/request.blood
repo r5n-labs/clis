@@ -179,6 +179,7 @@ priv fn request_kind(words: [str]) -> RequestKind {
     let .Some(command) = walk.command else { return .Help }
     if walk.unknown.is_some() { return .Help }
     if command.path == "doctor" { return .Diagnose }
+    if command.path == "completions" { return .Help }
     let options: Vec<OptionSpec> = joined(command.options, shared_options())
     let judged = try open_words(walk.words, options, options)
     match judged {

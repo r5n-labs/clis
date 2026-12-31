@@ -1,0 +1,88 @@
+namespace hydra
+
+@timeout(ms: 300000)
+test "cli: completions prints a script and its JSON document" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-cli-completions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let vars: Vec<str> = ["HOME=$root", "PATH=/usr/bin:/bin"]
+        let bash = run_hydra(["completions", "bash"], root, vars)?
+        assert bash.code == 0 && bash.stderr == ""
+        assert bash.stdout.starts_with("# bash completion for hydra\n")
+        assert bash.stdout.contains("complete -o bashdefault -o default -F")
+        let doc = clikit.doc_of(run_hydra(["completions", "bash", "--json"], root, vars)?.stdout)
+        assert clikit.str_at(doc, "shell") == "bash"
+        assert clikit.str_at(doc, "script") == bash.stdout
+        let zsh = run_hydra(["completions", "zsh"], root, vars)?
+        assert zsh.code == 0 && zsh.stdout.starts_with("#compdef hydra\n")
+        let fish = run_hydra(["completions", "fish"], root, vars)?
+        assert fish.code == 0 && fish.stdout.contains("complete -c 'hydra'")
+        let help = run_hydra(["completions", "--help"], root, vars)?
+        assert help.code == 0 && help.stdout.contains("Print a shell completion script") && help.stdout.contains("<shell>")
+        let help_doc = clikit.doc_of(run_hydra(["completions", "--help", "--json"], root, vars)?.stdout)
+        assert clikit.str_at(help_doc, "name") == "completions" && clikit.str_at(help_doc, "path") == "hydra completions"
+        let root_doc = run_hydra(["--help", "--json"], root, vars)?
+        assert root_doc.stdout.contains("\"name\": \"completions\"") && root_doc.stdout.contains("\"path\": \"hydra completions\"")
+    }
+}
+
+@timeout(ms: 300000)
+test "cli: completions refuses an unknown shell naming bash, zsh and fish" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-cli-completions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let vars: Vec<str> = ["HOME=$root", "PATH=/usr/bin:/bin"]
+        let ran = run_hydra(["completions", "pwsh"], root, vars)?
+        assert ran.code == 2 && ran.stdout == ""
+        assert ran.stderr.contains("Unknown shell: pwsh")
+        assert ran.stderr.contains("bash") && ran.stderr.contains("zsh") && ran.stderr.contains("fish")
+        let doc = run_hydra(["completions", "pwsh", "--json"], root, vars)?
+        assert doc.code == 2
+        assert clikit.error_field(doc.stdout, "_tag") == "UsageError"
+        assert clikit.error_field(doc.stdout, "hint") == "Use bash, zsh or fish"
+        let missing = run_hydra(["completions"], root, vars)?
+        assert missing.code == 2 && missing.stderr.contains("Missing required argument: <shell>")
+    }
+}
+
+test "cli: every command of the table is in every completion script" {
+    clikit.assert_none("commands without a completion:", clikit.commands_left_out(completion_spec(), hydra_commands().map({ command => command.path.clone() })))
+}
+
+test "cli: completions offers behind a command only the global options that it takes" {
+    let spec = completion_spec()
+    let before = spec.globals.map({ option => option.flag.clone() })
+    assert before == ["--help", "--interactive", "--version", "--json", "--home"]
+    for i in 0..spec.commands.len() {
+        let command = hydra_commands()[i].clone()
+        let flags = spec.commands[i].options.map({ option => option.flag.clone() })
+        assert flags.contains("--help") && flags.contains("--home") && flags.contains("--json") == command.json
+        assert !flags.contains("--interactive") && !flags.contains("--version")
+    }
+}
+
+test "cli: completions knows --home, which stands anywhere and takes a path" {
+    let spec = completion_spec()
+    for shell in ["bash", "zsh"] {
+        let script = clikit.completion_script(spec, shell) ?? ""
+        for path in ["", "alerts", "service install"] { assert script.contains("    '$path|--home') return 0 ;;\n") }
+    }
+    let fish = clikit.completion_script(spec, "fish") ?? ""
+    for path in ["", "alerts", "service install"] { assert fish.contains("        case '$path|--home'\n            return 0\n") }
+}
+
+@timeout(ms: 300000)
+test "cli: completions works with a config.json that cannot be read" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-cli-completions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        std.sys.write_text(std.path.join(root, "config.json"), "{broken")?
+        let vars: Vec<str> = ["HOME=$root", "HYDRA_HOME=$root", "PATH=/usr/bin:/bin"]
+        assert run_hydra(["status"], root, vars)?.code == 1
+        let ran = run_hydra(["completions", "bash"], root, vars)?
+        assert ran.code == 0 && ran.stderr == "" && ran.stdout.starts_with("# bash completion for hydra\n")
+    }
+}

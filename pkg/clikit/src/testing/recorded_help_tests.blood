@@ -1,0 +1,126 @@
+namespace clikit
+
+priv const COMMAND_HEADINGS: [str; 3] = ["Commands:", "More commands:", "Internal commands:"]
+
+/// The name in a row of a command list, `  name   description`, and the rest of the row with its blanks.
+priv fn command_row(line: str) -> Option<(str, str)> {
+    if !line.starts_with("  ") || line.starts_with("   ") { return .None }
+    let row = line[2..]
+    let end: u64 = row.find("  ") ?? return .None
+    .Some((row[..end].clone(), row[end..].clone()))
+}
+
+/// The help page `lines` without the command `name`, and without the blanks that its row adds to the
+/// others when it is the longest name. A page stays as it is unless it has one such row and every other
+/// row has those blanks; so does every other blank. Some transcripts have single spaces only, and no
+/// columns.
+priv fn without_command_row(lines: [str], name: str) -> Vec<str> {
+    let kept: Vec<str> = []
+    let rows: Vec<Option<(str, str)>> = []
+    let width: u64 = 0
+    let wide: u64 = 0
+    let found: u64 = 0
+    let in_list = false
+    for line in lines {
+        in_list = COMMAND_HEADINGS.any({ heading => heading == line }) || in_list && !line.is_empty()
+        if in_list && line.starts_with("$name ") { continue }
+        let row: Option<(str, str)> = if in_list { command_row(line) } else { .None }
+        if row is .Some((other, _)) {
+            if other == name { found += 1 }
+            if other != name && other.len() > width { width = other.len() }
+            if other.len() > wide { wide = other.len() }
+        }
+        rows.push(row)
+        kept.push(line.clone())
+    }
+    if found != 1 { return kept }
+    let extra = " ".repeat(wide - width)
+    let out: Vec<str> = []
+    for i in 0..kept.len() {
+        match rows[i].clone() {
+            .None => out.push(kept[i].clone()),
+            .Some((other, rest)) => {
+                if other == name { continue }
+                if !rest.starts_with(extra) { return kept }
+                out.push("  $other${rest[extra.len()..]}")
+            },
+        }
+    }
+    out
+}
+
+/// The indented JSON `lines` without the element of `commands` whose `path` is `path`.
+priv fn without_command_element(lines: [str], path: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let start: u64 = 0
+    let found = false
+    for line in lines {
+        if line == "    {" { start = out.len(); found = false }
+        if line == "      \"path\": \"$path\"," { found = true }
+        out.push(line.clone())
+        if !found || !line.starts_with("    }") { continue }
+        found = false
+        out.truncate(start)
+        // The last element has no comma after it.
+        if line == "    }" && !out.is_empty() && out[out.len() - 1].ends_with(",") {
+            let before: str = out.pop() ?? ""
+            out.push(before[..before.len() - 1].clone())
+        }
+    }
+    out
+}
+
+/// `text`, the help pages and documents of a transcript whose calls start with `$ `, without the
+/// command `path`, such as `argus completions`: what a recording holds that is older than it.
+pub fn without_command(text: str, path: str) -> str {
+    let name = path[(path.find(" ") ?? 0) + 1..]
+    let out: Vec<str> = []
+    let page: Vec<str> = []
+    for line in without_command_element(text.split("\n"), path) {
+        if line.starts_with("$$ ") {
+            out.append_move(without_command_row(page, name))
+            page = []
+        }
+        page.push(line.clone())
+    }
+    out.append_move(without_command_row(page, name))
+    std.text.join(out, "\n")
+}
+
+/// A help page with the command `completions`, which makes the first column of its list wider.
+priv const PAGE_WITH_COMMAND: str = r#"$ toy --help
+A toy CLI
+
+Commands:
+  make         Make a thing
+  run          Run a program
+  completions  Print a shell completion script
+
+Options:
+  -h, --help  Print help"#
+
+/// The same page from before that command.
+priv const PAGE_BEFORE_COMMAND: str = r#"$ toy --help
+A toy CLI
+
+Commands:
+  make  Make a thing
+  run   Run a program
+
+Options:
+  -h, --help  Print help"#
+
+test "clikit: without_command takes out one row and the width that it needs, and nothing else" {
+    assert without_command(PAGE_WITH_COMMAND, "toy completions") == PAGE_BEFORE_COMMAND
+    for pair in [("  run          Run", "  run           Run"), ("Run a program", "Run a program "), ("  make         Make", "  make       Make")] {
+        assert without_command(PAGE_WITH_COMMAND.replace(pair.0, pair.1), "toy completions") != PAGE_BEFORE_COMMAND
+    }
+    // A row that lost its padding, a second row, and one below another heading.
+    let row = "  completions  Print a shell completion script\n"
+    for pair in [("  make         Make", "  make  Make"), (row.clone(), "$row$row"), ("Options:", "More commands:\n$row\nOptions:")] {
+        assert without_command(PAGE_WITH_COMMAND.replace(pair.0, pair.1), "toy completions") != PAGE_BEFORE_COMMAND
+    }
+    // A page that does not list the command stays as it is, also when its columns are ragged.
+    let ragged = PAGE_BEFORE_COMMAND.replace("  run   Run", "  run      Run")
+    assert without_command(ragged, "toy completions") == ragged
+}

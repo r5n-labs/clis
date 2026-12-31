@@ -99,7 +99,7 @@ priv fn assert_course_as(name: str, steps: [ShellStep], exact: bool, shown: str 
     let t = std.r#test.TempDir.with_prefix("argus-shell")?
     defer std.r#test.TempDir.close_quiet(move t)
     let theirs = shown(answer(mut r, name)?)
-    let mine = shown(blood_course(std.sys.Fs.resolve(t.path())?, steps, exact)?)
+    let mine = clikit.without_command(shown(blood_course(std.sys.Fs.resolve(t.path())?, steps, exact)?), "argus completions")
     keep_differing(name, theirs, mine)?
     assert_same(name, theirs, mine)
     close_recording(r)?

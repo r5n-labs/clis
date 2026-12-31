@@ -112,6 +112,7 @@ priv fn dispatch(cmd: Cmd, tokens: [str], json: bool, mut log: Vec<str>) -> clik
             let va = VersionArgs { message_arg: message_arg.clone(), description_arg: description_arg.clone(), all, bump: bump.clone(), dry_run, filter: filter.clone(), from_commits, from_pr, major: major.clone(), message: message.clone(), minor: minor.clone(), packages: packages.clone(), patch: patch.clone(), tag: tag.clone(), url: url.clone(), yes }
             run_version(working_dir()?, va, can_ask && message_arg.is_none() && description_arg.is_none(), mut log)?
         },
+        .Completions { shell } => clikit.completion_outcome(completion_spec(), shell)?,
     }
 }
 

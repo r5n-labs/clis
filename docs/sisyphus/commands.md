@@ -2,7 +2,7 @@
 
 [Sisyphus](../../pkg/sisyphus/README.md) / Command reference
 
-Sisyphus has five commands. `check`, `version`, `stone` and `roll` are the everyday ones; `init` sets up the config and the CI workflows. Run `sis` or `sis --help` for up to three suggestions of what to run next, read from the files in the current directory (see [Suggestions](#suggestions)). Upgrading from 0.15? See [Migrating from 0.15](#migrating-from-015).
+Sisyphus has six commands. `check`, `version`, `stone` and `roll` are the everyday ones; `init` sets up the config and the CI workflows, and `completions` prints a static shell completion script for bash, zsh or fish. Run `sis` or `sis --help` for up to three suggestions of what to run next, read from the files in the current directory (see [Suggestions](#suggestions)). Upgrading from 0.15? See [Migrating from 0.15](#migrating-from-015).
 
 ## Behaviour shared by every command
 

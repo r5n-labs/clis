@@ -22,3 +22,9 @@ priv fn ari_info() -> clikit.Info {
         retired: retired_commands(),
     }
 }
+
+/// Ariadne as the shell completion generator sees it, under both of its names.
+pub fn completion_spec() -> clikit.CompletionSpec {
+    let base = ari_info()
+    clikit.completion_of_info(clikit.Info { commands: ari_commands(), ..base }, ["ari", "ariadne"])
+}

@@ -1,0 +1,61 @@
+namespace ariadne
+
+/// Runs the built ari with `args` in `root`.
+priv fn ran_in(root: str, args: [str]) -> std.sys.Output needs { std.sys.Env, std.sys.Process } fails { clikit.Fault } {
+    let cmd = std.sys.command(built_program()?)
+    for arg in args { cmd.args.push(arg.clone()) }
+    cmd.cwd = root.clone()
+    cmd.env = .Some(["HOME=$root", "PATH=/usr/bin:/bin", "TMPDIR=$root"])
+    std.sys.Process.run_status(cmd) catch {
+        std.sys.IoError { kind, .. } => fail clikit.fault("Error", "Could not run ari: ${kind.message()}", ""),
+    }
+}
+
+@timeout(ms: 300000)
+test "cli: completions prints a script and its JSON document" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-cli-completions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let bash = ran_in(root, ["completions", "bash"])?
+        assert exit_code(bash.status) == 0 && bash.stderr == ""
+        assert bash.stdout.starts_with("# bash completion for ari\n")
+        assert bash.stdout.contains("complete -o bashdefault -o default -F") && bash.stdout.contains("'ariadne'")
+        let doc = clikit.doc_of(ran_in(root, ["completions", "bash", "--json"])?.stdout)
+        assert clikit.str_at(doc, "shell") == "bash"
+        assert clikit.str_at(doc, "script") == bash.stdout
+        let zsh = ran_in(root, ["completions", "zsh"])?
+        assert exit_code(zsh.status) == 0 && zsh.stdout.starts_with("#compdef ari ariadne\n")
+        let fish = ran_in(root, ["completions", "fish"])?
+        assert exit_code(fish.status) == 0 && fish.stdout.contains("complete -c 'ari'") && fish.stdout.contains("complete -c 'ariadne'")
+        let help = ran_in(root, ["completions", "--help"])?
+        assert exit_code(help.status) == 0 && help.stdout.contains("Print a shell completion script") && help.stdout.contains("<shell>")
+        let help_doc = clikit.doc_of(ran_in(root, ["completions", "--help", "--json"])?.stdout)
+        assert clikit.str_at(help_doc, "name") == "completions" && clikit.str_at(help_doc, "path") == "ari completions"
+        let root_doc = ran_in(root, ["--help", "--json"])?
+        assert root_doc.stdout.contains("\"name\": \"completions\"") && root_doc.stdout.contains("\"path\": \"ari completions\"")
+    }
+}
+
+@timeout(ms: 300000)
+test "cli: completions refuses an unknown shell naming bash, zsh and fish" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-cli-completions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let ran = ran_in(root, ["completions", "pwsh"])?
+        assert exit_code(ran.status) == 2 && ran.stdout == ""
+        assert ran.stderr.contains("Unknown shell: pwsh")
+        assert ran.stderr.contains("bash") && ran.stderr.contains("zsh") && ran.stderr.contains("fish")
+        let doc = ran_in(root, ["completions", "pwsh", "--json"])?
+        assert exit_code(doc.status) == 2
+        assert clikit.error_field(doc.stdout, "_tag") == "UsageError"
+        assert clikit.error_field(doc.stdout, "hint") == "Use bash, zsh or fish"
+        let missing = ran_in(root, ["completions"])?
+        assert exit_code(missing.status) == 2 && missing.stderr.contains("Missing required argument: <shell>")
+    }
+}
+
+test "cli: every command of the table is in every completion script" {
+    clikit.assert_none("commands without a completion:", clikit.commands_left_out(completion_spec(), ari_commands().map({ command => command.name.clone() })))
+}

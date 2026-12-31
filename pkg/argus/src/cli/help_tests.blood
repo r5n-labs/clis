@@ -7,7 +7,10 @@ test "cli: every help page and the version are those of TypeScript, also as JSON
             "", "--help", "-h", "help", "help --all", "--version", "-v", "--version --help", "-hv",
             "report", "help report", "help report create", "report create --help", "help config set", "report --help list", "report -h",
         ]
-        for command in argus_commands() { lines.append_cloned(["help ${command.path}", "${command.path} --help"]) }
+        for command in argus_commands() {
+            if command.path == "completions" { continue }
+            lines.append_cloned(["help ${command.path}", "${command.path} --help"])
+        }
         for line in ["--version", "run --help", "report --help", "config -h", "help init", "help config question"] { lines.push("$line --json") }
         lines.append_cloned(["-jh", "--json --help report", "run --help=true --json=true", "run --help --no-json", "--version -j", "help run -j"])
         assert_course("cli-help", runs_each(lines), true)?

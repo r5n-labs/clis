@@ -1,0 +1,141 @@
+namespace clikit
+
+/// The completion script for bash. It has to work in the bash 3.2 of macOS, without the package
+/// bash-completion, and under `set -u`.
+priv fn bash_script(spec: CompletionSpec) -> str {
+    let base = function_base(spec)
+    let out = "# bash completion for ${spec.names[0]}\n"
+    out.push(r#"@FN@_options() {
+  @ITEMS@=()
+  case "$1" in
+"#)
+    for (path, options) in options_by_path(spec) {
+        let words: Vec<str> = []
+        for o in options {
+            words.push(o.flag.clone())
+            if !o.short.is_empty() { words.push(o.short.clone()) }
+            if negated_option(o) is .Some(off) { words.push(off.flag.clone()) }
+        }
+        out.push("    ${single_quoted(path)}) @ITEMS@=(${quoted_words(words)}) ;;\n")
+    }
+    out.push(r#"  esac
+}
+
+@FN@_children() {
+  @ITEMS@=()
+  case "$1" in
+"#)
+    for (path, below) in command_groups(spec) {
+        out.push("    ${single_quoted(path)}) @ITEMS@=(${quoted_words(below.map({ cmd => command_child(cmd.name) }))}) ;;\n")
+    }
+    out.push(r#"  esac
+}
+"#)
+    push_shared_functions(mut out, spec)
+    out.push(r#"
+@FN@_positional() {
+  @ITEMS@=()
+  case "$1|$2" in
+"#)
+    for cmd in spec.commands {
+        for (number, p) in numbered_positionals(cmd) {
+            if p.values.is_empty() { continue }
+            out.push("    ${positional_pattern(cmd.name, number)}) @ITEMS@=(${quoted_words(p.values)}) ;;\n")
+        }
+    }
+    out.push(r#"  esac
+}
+
+@FN@_add() {
+  local item
+  # An empty array is an unset one to "set -u" in bash 3.2.
+  [ "${#@ITEMS@[@]}" -gt 0 ] || return 0
+  for item in "${@ITEMS@[@]}"; do
+    if [[ "$item" == "$1"* ]]; then COMPREPLY+=("$item"); fi
+  done
+}
+
+@FN@() {
+  # Readline replaces $2, which is only a part of the word when that holds a "=" or ":".
+  local cur="${2-}" rest="${COMP_LINE:0:$COMP_POINT}"
+  local place="" i=0 count=0 word
+  local expect=0 positional=0 passthrough=0 ended=0
+  local -a @ITEMS@=() words
+  # Before bash 4.3 COMP_POINT counts bytes.
+  if ((BASH_VERSINFO[0] * 10 + BASH_VERSINFO[1] < 43)); then
+    rest="$(LC_ALL=C; printf '%s' "${COMP_LINE:0:$COMP_POINT}")"
+  fi
+  # Bash 4 and later also cut words at "=", ":" and "@": join what no blank separates in the line.
+  while [ "$i" -lt "$COMP_CWORD" ]; do
+    word="${COMP_WORDS[$i]}"
+    if [ "$count" -gt 0 ] && [[ "$rest" == "$word"* ]]; then
+      words[$((count - 1))]+="$word"
+    else
+      words[$count]="$word"
+      count=$((count + 1))
+    fi
+    rest="${rest#*"$word"}"
+    i=$((i + 1))
+  done
+  # What is left is the word before the cursor, which may have begun in the last piece.
+  if [ "$count" -gt 1 ] && [[ "$rest" != [[:space:]]* ]]; then
+    count=$((count - 1))
+    rest="${words[$count]}$rest"
+  else
+    rest="${rest#"${rest%%[![:space:]]*}"}"
+  fi
+  i=1
+  while [ "$i" -lt "$count" ]; do
+    word="${words[$i]}"
+    i=$((i + 1))
+    # The backslash at the end of a line that goes on is a word of its own here.
+    if [ "$word" = $'\\\n' ]; then continue; fi
+    if [ "$expect" = 1 ]; then expect=0; continue; fi
+    if [ "$ended" = 0 ] && [ "$word" = "--" ]; then ended=1; continue; fi
+    if [ "$ended" = 0 ] && [[ "$word" == -?* ]]; then
+      if @FN@_takes_value "$place" "$word"; then expect=1; fi
+    elif @FN@_is_child "$place" "$word"; then
+      place="${place:+$place }$word"
+    else
+      if @FN@_is_passthrough "$place"; then passthrough=1; break; fi
+      positional=$((positional + 1))
+    fi
+  done
+  # With an empty COMPREPLY readline completes a file name and quotes it.
+  COMPREPLY=()
+  if [ "$expect" = 1 ] || [ "$passthrough" = 1 ]; then return 0; fi
+  # Behind a ">", ":" or "=" inside a word stands no command, option or fixed value.
+  case "${rest%"$cur"}" in "" | \" | \') ;; *) return 0 ;; esac
+  if [ "$ended" = 0 ] && [[ "$cur" == -* ]]; then
+    if [[ "$cur" != *=* ]]; then
+      @FN@_options "$place"
+      @FN@_add "$cur"
+    elif [[ "$cur" != *\$* ]] && @FN@_takes_value "$place" "${cur%%=*}"; then
+      # COMP_WORDBREAKS has no "=", so readline replaces the option as well. A variable would be quoted
+      # here, and no longer expand.
+      while IFS= read -r word; do
+        if [ -d "$word" ]; then
+          word+=/
+          # Bash 3.2 has no compopt and puts a blank behind the slash.
+          compopt -o nospace 2> /dev/null || true
+        fi
+        COMPREPLY+=("${cur%%=*}=$(printf %q "$word")")
+      done < <(compgen -f -- "${cur#*=}")
+    fi
+    return 0
+  fi
+  if @FN@_is_passthrough "$place"; then
+    # compgen -c also finds paths, but gives no slash behind a directory and quotes nothing.
+    if [[ "$cur" == */* ]] || { [ -d "$cur" ] && ! type -P "$cur" > /dev/null; }; then return 0; fi
+    while IFS= read -r word; do COMPREPLY+=("$word"); done < <(compgen -c -- "$cur")
+    return 0
+  fi
+  if [ "$ended" = 0 ] && [ "$positional" = 0 ]; then @FN@_children "$place"; fi
+  if [ "${#@ITEMS@[@]}" -eq 0 ]; then @FN@_positional "$place" "$positional"; fi
+  @FN@_add "$cur"
+}
+
+"#)
+    out.push("complete -o bashdefault -o default -F @FN@${quoted_words(spec.names)}\n")
+    out.replace("@FN@", "_${base}_complete").replace("@ITEMS@", "_${base}_items")
+}

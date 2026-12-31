@@ -2,9 +2,9 @@
 
 [Ariadne](../../pkg/ariadne/README.md) / Command reference
 
-Every command runs inside a git working tree and finds the repository root itself. Commands other than `install`, `uninstall`, `doctor`, `update` and `hook` need `.ari/` (run `ari install` first). `ari doctor`, `ari update`, `ari install --scope user` and `ari uninstall --scope user` also work outside a repository.
+Every command runs inside a git working tree and finds the repository root itself. Commands other than `install`, `uninstall`, `doctor`, `update`, `hook` and `completions` need `.ari/` (run `ari install` first). `ari doctor`, `ari update`, `ari completions`, `ari install --scope user` and `ari uninstall --scope user` also work outside a repository.
 
-`ari --help` lists `next`, `task`, `check`, `done`, `approve` and `propose` first, then the other commands under "More commands". `hook` and `scope`, which agents and git hooks call, are internal: `ari help --all` lists them, and `ari --help --json` gives every command with its `tier` (`primary`, `advanced` or `internal`).
+`ari --help` lists `next`, `task`, `check`, `done`, `approve` and `propose` first, then the other commands under "More commands". `hook` and `scope`, which agents and git hooks call, are internal: `ari help --all` lists them, and `ari --help --json` gives every command with its `tier` (`primary`, `advanced` or `internal`). `ari completions <bash, zsh or fish>` prints a static completion script, or `{ "shell", "script" }` with `--json`.
 
 ## Global options and exit codes
 

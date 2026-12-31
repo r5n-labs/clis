@@ -17,6 +17,7 @@
 | `argus report export` | `{ snapshotId, batches, parts: [{ number, text }] }` |
 | `argus report export --html` | `{ path, verdictFile }` |
 | `argus report verify` | `{ imported, remaining, uncertain }` |
+| `argus completions` | `{ shell, script }` |
 
 Any other command rejects `--json` as a usage error, so `argus config preset`, `argus config question` and `argus config set` have only text and an exit code.
 
@@ -40,7 +41,7 @@ A blocked check is no failure of this kind: `run` and `run --dry-run` print thei
 
 ## Describe the commands
 
-`argus --help --json` describes every command, option and positional argument, with the `tier` of each command, the `suggestions` for the current directory and the `retired` commands. `argus <command> --help --json` describes one command. `argus --version --json` prints the name, the binary and the version.
+`argus --help --json` describes every command, option and positional argument, with the `tier` of each command, the `suggestions` for the current directory and the `retired` commands. `argus <command> --help --json` describes one command. `argus --version --json` prints the name, the binary and the version. `argus completions <bash, zsh or fish>` prints a static completion script, or `{ "shell", "script" }` with `--json`.
 
 ## Suggestions
 

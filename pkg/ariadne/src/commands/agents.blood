@@ -36,7 +36,7 @@ priv fn agents_add_command() -> clikit.CommandDoc {
             clikit.OptionDoc { flag: "--auto", description: "OpenCode: approve whatever none of its rules denies, such as reading .env files; a person has to trust it with 'ari approve --config'" },
             clikit.OptionDoc { flag: "--archived", description: "OpenCode: create its sessions archived" },
         ],
-        positionals: [clikit.PositionalDoc { name: "preset", required: true, description: "Preset: ${preset_names()}" }],
+        positionals: [clikit.PositionalDoc { name: "preset", required: true, description: "Preset: ${preset_names()}", values: agent_presets().map({ preset => preset.name.clone() }) }],
         examples: ["ari agents add claude", "ari agents add codex --name codex-review --role review --model gpt-5.5", "ari agents add gemini --role both"],
     }
 }

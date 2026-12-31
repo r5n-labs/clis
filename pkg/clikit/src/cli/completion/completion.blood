@@ -1,0 +1,236 @@
+namespace clikit
+
+/// The shells for which a CLI can print a completion script.
+pub const COMPLETION_SHELLS: [str; 3] = ["bash", "zsh", "fish"]
+
+/// One option as a shell completion needs it: its long `flag`, its `short` form when it has one,
+/// whether it takes a `value`, whether it is `negatable`, and the `description` shown by shells that
+/// show one.
+pub struct CompletionOption {
+    pub flag: str
+    pub short: str = ""
+    pub value: bool = false
+    pub negatable: bool = false
+    pub description: str = ""
+}
+
+/// One positional argument: the fixed `values` it accepts when the table knows them, and otherwise a
+/// value that completes as a file name. `variadic` says whether the last positional repeats.
+pub struct CompletionPositional {
+    pub values: Vec<str> = []
+    pub variadic: bool = false
+}
+
+/// One command as a shell completion needs it. `name` is its whole path, such as `report export`,
+/// and `options` are all that may stand behind it, the global ones that it takes among them.
+/// A `passthrough` command gives every word after its first operand to another program.
+pub struct CompletionCommand {
+    pub name: str
+    pub description: str = ""
+    pub options: Vec<CompletionOption> = []
+    pub positionals: Vec<CompletionPositional> = []
+    pub passthrough: bool = false
+}
+
+/// What the generator needs to know about a CLI: every `names` it is registered under, the
+/// `globals` that may stand before a command, and every command.
+pub struct CompletionSpec {
+    pub names: Vec<str>
+    pub globals: Vec<CompletionOption> = []
+    pub commands: Vec<CompletionCommand> = []
+}
+
+/// The completion option of an option table row.
+pub fn completion_of_option(doc: OptionDoc) -> CompletionOption {
+    CompletionOption {
+        flag: doc.flag.clone(),
+        short: doc.short.clone(),
+        value: !doc.value.is_empty(),
+        negatable: doc.negatable,
+        description: doc.description.clone(),
+    }
+}
+
+/// The completion spec of a CLI described by `info`, registered under `names`. Of the global
+/// options, every such CLI takes `--help` behind a command, and `--json` behind one that writes a
+/// document.
+pub fn completion_of_info(info: Info, names: [str]) -> CompletionSpec {
+    let globals: Vec<CompletionOption> = []
+    for o in info.globals { globals.push(completion_of_option(o)) }
+    let commands: Vec<CompletionCommand> = []
+    for doc in info.commands {
+        let options: Vec<CompletionOption> = []
+        for o in globals {
+            if o.flag == "--help" || o.flag == "--json" && doc.json { options.push(o.clone()) }
+        }
+        for o in doc.options { options.push(completion_of_option(o)) }
+        let positionals: Vec<CompletionPositional> = []
+        for p in doc.positionals { positionals.push(CompletionPositional { values: p.values.clone(), variadic: p.variadic }) }
+        commands.push(CompletionCommand {
+            name: doc.name.clone(),
+            description: doc.description.clone(),
+            options,
+            positionals,
+            passthrough: is_passthrough(info, doc.name),
+        })
+    }
+    let spec_names: Vec<str> = []
+    for name in names { spec_names.push(name.clone()) }
+    CompletionSpec { names: spec_names, globals, commands }
+}
+
+/// The script for `shell`, or `.None` for a shell this library does not know.
+pub fn completion_script(spec: CompletionSpec, shell: str) -> Option<str> {
+    match shell {
+        "bash" => .Some(bash_script(spec)),
+        "zsh" => .Some(zsh_script(spec)),
+        "fish" => .Some(fish_script(spec)),
+        _ => .None,
+    }
+}
+
+/// The outcome of the `completions` command: the script in text mode and `{ shell, script }` in JSON
+/// mode. An unknown shell is a usage error that names the three.
+pub fn completion_outcome(spec: CompletionSpec, shell: str) -> Outcome fails { Fault } {
+    let .Some(script) = completion_script(spec, shell) else {
+        fail usage_error("Unknown shell: $shell", "Use bash, zsh or fish")
+    }
+    let doc = std.json.object()
+    doc.push("shell", str_json(shell))
+    doc.push("script", str_json(script))
+    Outcome { doc: doc.finish(), text: script, raw: true }
+}
+
+/// The name of the CLI as a part of a function name.
+priv fn function_base(spec: CompletionSpec) -> str {
+    let name = if spec.names.is_empty() { "cli" } else { spec.names[0].clone() }
+    let out = ""
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        let ok = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+        if ok { out.push(name[i..i + 1]) } else { out.push("_") }
+    }
+    out
+}
+
+/// `text` as one word of bash and zsh.
+priv fn single_quoted(text: str) -> str {
+    "'${text.replace("'", "'\\''")}'"
+}
+
+/// `items` as words of bash and zsh, each with a blank before it.
+priv fn quoted_words(items: [str]) -> str {
+    let out = ""
+    for item in items { out.push(" ${single_quoted(item)}") }
+    out
+}
+
+priv fn command_parent(name: str) -> str {
+    let words = name.split(" ")
+    if words.len() <= 1 { return "" }
+    let parent = ""
+    for i in 0..words.len() - 1 {
+        if i > 0 { parent.push(" ") }
+        parent.push(words[i].clone())
+    }
+    parent
+}
+
+priv fn command_child(name: str) -> str {
+    let words = name.split(" ")
+    words[words.len() - 1].clone()
+}
+
+priv fn children_of(spec: CompletionSpec, parent: str) -> Vec<CompletionCommand> {
+    let prefix: str = if parent.is_empty() { "" } else { "$parent " }
+    let out: Vec<CompletionCommand> = []
+    for cmd in spec.commands {
+        if cmd.name.starts_with(prefix) && !cmd.name[prefix.len()..].contains(" ") && cmd.name != parent {
+            out.push(cmd.clone())
+        }
+    }
+    out
+}
+
+/// The paths below which `spec` has commands, each with those commands: the root, which is the
+/// empty path, and every command that others stand behind.
+priv fn command_groups(spec: CompletionSpec) -> Vec<(str, Vec<CompletionCommand>)> {
+    let paths: Vec<str> = [""]
+    for cmd in spec.commands { paths.push(cmd.name.clone()) }
+    let out: Vec<(str, Vec<CompletionCommand>)> = []
+    for path in paths {
+        let below = children_of(spec, path)
+        if !below.is_empty() { out.push((path.clone(), below)) }
+    }
+    out
+}
+
+/// The options that may stand at each path of `spec`: the root, which is the empty path, and every
+/// command.
+priv fn options_by_path(spec: CompletionSpec) -> Vec<(str, Vec<CompletionOption>)> {
+    let out: Vec<(str, Vec<CompletionOption>)> = [("", spec.globals.clone())]
+    for cmd in spec.commands { out.push((cmd.name.clone(), cmd.options.clone())) }
+    out
+}
+
+/// The positionals of `command`, each with its number, counted from 0, and the last one again as
+/// `*` when it repeats.
+priv fn numbered_positionals(command: CompletionCommand) -> Vec<(str, CompletionPositional)> {
+    let out: Vec<(str, CompletionPositional)> = []
+    for i in 0..command.positionals.len() { out.push(("$i", command.positionals[i].clone())) }
+    if command.positionals.any({ p => p.variadic }) { out.push(("*", command.positionals[command.positionals.len() - 1].clone())) }
+    out
+}
+
+/// The `--no-` form of `option`, when it has one.
+priv fn negated_option(option: CompletionOption) -> Option<CompletionOption> {
+    if !option.negatable || !option.flag.starts_with("--") { return .None }
+    .Some(CompletionOption { flag: "--no-${option.flag[2..]}", description: "Turn off ${option.flag}" })
+}
+
+/// The functions that bash and zsh read alike. Each answers with its status: whether `$2` is a
+/// command below the path `$1`, whether it is an option there that takes a value, and whether the
+/// command `$1` gives its words to another program.
+priv fn push_shared_functions(mut out: str, spec: CompletionSpec) {
+    out.push(r#"
+@FN@_is_child() {
+  case "$1|$2" in
+"#)
+    for cmd in spec.commands {
+        out.push("    ${single_quoted("${command_parent(cmd.name)}|${command_child(cmd.name)}")}) return 0 ;;\n")
+    }
+    out.push(r#"  esac
+  return 1
+}
+
+@FN@_takes_value() {
+  case "$1|$2" in
+"#)
+    for (path, options) in options_by_path(spec) {
+        for o in options {
+            if !o.value { continue }
+            out.push("    ${single_quoted("${path}|${o.flag}")}")
+            if !o.short.is_empty() { out.push("|${single_quoted("${path}|${o.short}")}") }
+            out.push(") return 0 ;;\n")
+        }
+    }
+    out.push(r#"  esac
+  return 1
+}
+
+@FN@_is_passthrough() {
+  case "$1" in
+"#)
+    for cmd in spec.commands {
+        if cmd.passthrough { out.push("    ${single_quoted(cmd.name)}) return 0 ;;\n") }
+    }
+    out.push(r#"  esac
+  return 1
+}
+"#)
+}
+
+/// The pattern for the positional `number` of the command `name` in a `case "$1|$2"` of bash and zsh.
+priv fn positional_pattern(name: str, number: str) -> str {
+    if number == "*" { "${single_quoted("${name}|")}*" } else { single_quoted("${name}|${number}") }
+}

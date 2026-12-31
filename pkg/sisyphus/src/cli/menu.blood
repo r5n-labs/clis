@@ -20,6 +20,7 @@ priv fn menu_entries(advanced: bool) -> Vec<(clikit.Choice, MenuEntry)> {
     let out: Vec<(clikit.Choice, MenuEntry)> = []
     let tier: str = if advanced { ADVANCED_TIER } else { clikit.PRIMARY_TIER }
     for doc in cli_info().commands {
+        if doc.name == "completions" { continue }
         if doc.tier == tier { out.push((clikit.Choice { label: doc.name.clone(), hint: doc.description.clone() }, .Run { command: doc.name.clone() })) }
     }
     if advanced {

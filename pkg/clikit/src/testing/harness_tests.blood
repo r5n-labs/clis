@@ -45,6 +45,11 @@ pub fn spawn(bin: str, dir: str, home: str, args: [str], pairs: [(str, str)]) ->
     Ran { code, out: output.stdout, err: output.stderr }
 }
 
+/// Fails the running test unless `found` is empty, naming each of its lines below `label`.
+pub fn assert_none(label: str, found: [str]) needs { std.r#test.Asserts } {
+    std.r#test.assert_eq("$label\n  ${std.text.join(found.to_vec(), "\n  ")}", found.len(), 0)
+}
+
 /// The JSON document `text` holds, or `null` when it holds none.
 pub fn doc_of(text: str) -> std.json.Value {
     std.json.Value.parse(text) ?? std.json.Value.Null

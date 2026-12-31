@@ -10,8 +10,8 @@ priv fn hook_command() -> clikit.CommandDoc {
         json: false,
         tier: INTERNAL_TIER,
         positionals: [
-            clikit.PositionalDoc { name: "agent", required: true, description: "Agent name" },
-            clikit.PositionalDoc { name: "event", required: true, description: "before-edit, before-shell, after-tool, stop, pre-compact or session-start" },
+            clikit.PositionalDoc { name: "agent", required: true, description: "Agent name", values: HOOK_AGENTS.to_vec().map({ pair => pair.0.clone() }) },
+            clikit.PositionalDoc { name: "event", required: true, description: "before-edit, before-shell, after-tool, stop, pre-compact or session-start", values: HOOK_EVENTS.to_vec().map({ pair => pair.0.clone() }) },
         ],
         examples: ["ari hook claude before-edit < payload.json"],
     }

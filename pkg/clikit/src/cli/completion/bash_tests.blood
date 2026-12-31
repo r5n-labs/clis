@@ -1,0 +1,206 @@
+namespace clikit
+
+/// What one Tab gives a completion function in bash. `words` is `COMP_WORDS` as bash 3.2 cuts the
+/// line, at blanks only; `split` is what bash 4 and later make of it when that differs, because they
+/// also cut at `=`, `:` and `@`. `cur` is `$2`, the text that readline replaces: in every version it
+/// begins behind the last of those characters, which `COMP_WORDBREAKS` lists. `behind` is the text
+/// behind the cursor. `offers` is what the function has to answer, with its calls of `compopt`; an empty
+/// answer leaves the word to readline, which then completes file names. The words and `$2` are what an
+/// interactive bash 3.2 and 5.3 gave to a function that printed them.
+priv struct BashTab {
+    line: str
+    behind: str = ""
+    words: str
+    split: str = ""
+    cur: str = ""
+    offers: str = ""
+}
+
+priv const BASH_TAB: str = r#"
+set -u
+PATH=/usr/bin
+compopt() { printf 'compopt %s\n' "$*"; }
+# COMP_POINT comes in bytes here, as bash 3.2 gives it in every locale and a later one only in this.
+if [ "${BASH_VERSINFO[0]}" = 3 ]; then LC_ALL=en_US.UTF-8; else LC_ALL=C; fi
+source "$1"
+COMP_LINE="$2" COMP_POINT="$3"
+COMP_CWORD=$((${#COMP_WORDS[@]} - 1))
+_toy_complete toy "$4" "${COMP_WORDS[$((COMP_CWORD - 1))]}"
+[ "${#COMPREPLY[@]}" -eq 0 ] || printf '%s\n' "${COMPREPLY[@]}"
+"#
+
+/// What the script answers to `tab` when the shell cuts its line into `words`.
+priv fn bash_offers(shell: str, dir: str, script: str, tab: BashTab, words: str) -> str needs { std.sys.Process } fails { std.sys.IoError } {
+    let line = "${tab.line}${tab.behind}"
+    let ran = shell_ran(shell, dir, ["-c", "COMP_WORDS=(${words})$BASH_TAB", "bash", script.clone(), line, "${tab.line.len()}", tab.cur.clone()])?
+    if ran.code != 0 || !ran.err.is_empty() { return "<failed: ${ran.err}>" }
+    ran.out
+}
+
+/// Checks the answer to each of `tabs` in every bash that is installed, for each form of its words.
+priv fn assert_bash_offers(tabs: [BashTab]) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.r#test.Asserts } fails { std.sys.IoError } {
+    let t = std.r#test.TempDir.with_prefix("clikit-bash")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let script = std.path.join(t.path(), "completion.bash")
+    std.sys.write_text(script.clone(), completion_script(completion_toy("/tmp/unused"), "bash") ?? "")?
+    for name in ["alpha.txt", "my file.txt"] { std.sys.write_text(std.path.join(t.path(), name), "x")? }
+    for name in ["printenv", "tools/my dir"] { std.sys.Fs.make_dir_all(std.path.join(t.path(), name))? }
+    let wrong: Vec<str> = []
+    for bash in shells_installed("bash") {
+        for tab in tabs {
+            for words in [tab.words.clone(), tab.split.clone()] {
+                if words.is_empty() { continue }
+                let got = bash_offers(bash, t.path(), script, tab, words)?
+                if got != tab.offers { wrong.push("$bash: ${tab.line} ($words): $got") }
+            }
+        }
+    }
+    assert_none("not what bash has to offer:", wrong)
+}
+
+test "clikit: bash completion offers commands, subcommands, options and fixed values" {
+    provide { std.sys.Host } {
+        assert_bash_offers([
+            BashTab { line: "toy ma", words: "toy ma", cur: "ma", offers: "make\n" },
+            BashTab { line: "toy rep", words: "toy rep", cur: "rep", offers: "report\n" },
+            BashTab { line: "toy report ex", words: "toy report ex", cur: "ex", offers: "export\n" },
+            BashTab { line: "toy make --f", words: "toy make --f", cur: "--f", offers: "--force\n" },
+            BashTab { line: "toy -j make -", words: "toy -j make -", cur: "-", offers: "--json\n-j\n--help\n-h\n--force\n-f\n--out\n-o\n--push\n--no-push\n" },
+            BashTab { line: "toy pick o", words: "toy pick o", cur: "o", offers: "one\n" },
+            BashTab { line: "toy pick ", words: "toy pick ''", offers: "one\ntwo\n" },
+            // $2 has no opening quote, COMP_WORDS has it.
+            BashTab { line: "toy \"ma", words: "toy '\"ma'", cur: "ma", offers: "make\n" },
+            // The cursor stands inside the word, and COMP_WORDS holds the whole word.
+            BashTab { line: "toy ma", behind: "zz", words: "toy mazz", cur: "ma", offers: "make\n" },
+            BashTab { line: "toy make --f", behind: "zz", words: "toy make --fzz", cur: "--f", offers: "--force\n" },
+            // Letters of two bytes before the cursor, and text behind it.
+            BashTab { line: "toy make --out żółć --f", behind: " zz", words: "toy make --out żółć --f", cur: "--f", offers: "--force\n" },
+            BashTab { line: "toy make --out żółć ", behind: " --force", words: "toy make --out żółć ''" },
+        ])?
+    }
+}
+
+test "clikit: bash completion leaves file names to readline, which quotes them" {
+    provide { std.sys.Host } {
+        assert_bash_offers([
+            BashTab { line: "toy make al", words: "toy make al", cur: "al" },
+            BashTab { line: "toy make --out al", words: "toy make --out al", cur: "al" },
+            BashTab { line: "toy make -o al", words: "toy make -o al", cur: "al" },
+            BashTab { line: "toy make --out=al", words: "toy make --out=al", split: "toy make --out = al", cur: "al" },
+            BashTab { line: "toy --json make --out=", words: "toy --json make --out=", split: "toy --json make --out =" },
+            BashTab { line: "toy make --out \"my f", words: "toy make --out '\"my f'", cur: "my f" },
+            // Nothing is left to offer; the list of the script is empty here.
+            BashTab { line: "toy report export ", words: "toy report export ''" },
+            BashTab { line: "toy pick one ", words: "toy pick one ''" },
+        ])?
+        let t = std.r#test.TempDir.with_prefix("clikit-bash")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let script = std.path.join(t.path(), "completion.bash")
+        std.sys.write_text(script.clone(), completion_script(completion_toy("/tmp/unused"), "bash") ?? "")?
+        for bash in shells_installed("bash") {
+            let registered = shell_ran(bash, t.path(), ["-c", "source \"$1\"; complete -p toy toi", "bash", script.clone()])?
+            assert registered.code == 0
+            for line in registered.out.trim().lines() { assert line.contains("-o bashdefault") && line.contains("-o default") }
+        }
+    }
+}
+
+test "clikit: bash completion replaces the whole word where = does not end one" {
+    provide { std.sys.Host } {
+        // Somebody took "=" out of COMP_WORDBREAKS: every version then gives the option and its value as
+        // one word, in COMP_WORDS and in $2.
+        assert_bash_offers([
+            BashTab { line: "toy make --out=al", words: "toy make --out=al", cur: "--out=al", offers: "--out=alpha.txt\n" },
+            BashTab { line: "toy make --out=my", words: "toy make --out=my", cur: "--out=my", offers: "--out=my\\ file.txt\n" },
+            BashTab { line: "toy make --force=al", words: "toy make --force=al", cur: "--force=al" },
+            // The next Tab goes on in the directory.
+            BashTab { line: "toy make --out=too", words: "toy make --out=too", cur: "--out=too", offers: "compopt -o nospace\n--out=tools/\n" },
+            // Quoted, the variable would reach the program as it is written.
+            BashTab { line: "toy make --out=$$HOME/al", words: "toy make '--out=$$HOME/al'", cur: "--out=$$HOME/al" },
+        ])?
+    }
+}
+
+test "clikit: bash completion counts the words as the program does" {
+    provide { std.sys.Host } {
+        assert_bash_offers([
+            BashTab { line: "toy make --out=al --f", words: "toy make --out=al --f", split: "toy make --out = al --f", cur: "--f", offers: "--force\n" },
+            BashTab { line: "toy make --out= --f", words: "toy make --out= --f", split: "toy make --out = --f", cur: "--f", offers: "--force\n" },
+            BashTab { line: "toy pick --as=a o", words: "toy pick --as=a o", split: "toy pick --as = a o", cur: "o", offers: "one\n" },
+            BashTab { line: "toy pick --as= o", words: "toy pick --as= o", split: "toy pick --as = o", cur: "o", offers: "one\n" },
+            BashTab { line: "toy pick --as env:dev o", words: "toy pick --as env:dev o", split: "toy pick --as env : dev o", cur: "o", offers: "one\n" },
+            BashTab { line: "toy pick --as=https://a.b/@c o", words: "toy pick --as=https://a.b/@c o", split: "toy pick --as = https : //a.b/ @ c o", cur: "o", offers: "one\n" },
+            BashTab { line: "toy pick --as \"a b\":c o", words: "toy pick --as '\"a b\":c' o", split: "toy pick --as '\"a b\"' : c o", cur: "o", offers: "one\n" },
+            BashTab { line: "toy pick --as 'a*[b' o", words: "toy pick --as \"'a*[b'\" o", cur: "o", offers: "one\n" },
+            BashTab { line: "toy  pick   --as  a  o", words: "toy pick --as a o", cur: "o", offers: "one\n" },
+            // A backslash at the end of a line that goes on is a word of its own to bash.
+            BashTab { line: "toy \\\n  ma", words: "toy $$'\\\\\\n' ma", cur: "ma", offers: "make\n" },
+            BashTab { line: "toy pick --as=a \\\n  o", words: "toy pick --as=a $$'\\\\\\n' o", split: "toy pick --as = a $$'\\\\\\n' o", cur: "o", offers: "one\n" },
+        ])?
+    }
+}
+
+test "clikit: bash completion offers commands, options and fixed values for whole words only" {
+    provide { std.sys.Host } {
+        assert_bash_offers([
+            // A file name belongs behind a redirection, and a command there would name the file to write.
+            BashTab { line: "toy make>ma", words: "toy make '>' ma", cur: "ma" },
+            BashTab { line: "toy make<ma", words: "toy make '<' ma", cur: "ma" },
+            BashTab { line: "toy make --force>", words: "toy make --force '>'" },
+            BashTab { line: "toy run printf>printen", words: "toy run printf '>' printen", cur: "printen" },
+            BashTab { line: "toy x:ma", words: "toy x:ma", split: "toy x : ma", cur: "ma" },
+            BashTab { line: "toy pick a=o", words: "toy pick a=o", split: "toy pick a = o", cur: "o" },
+        ])?
+    }
+}
+
+test "clikit: bash completion offers no command where the program takes none" {
+    provide { std.sys.Host } {
+        assert_bash_offers([
+            BashTab { line: "toy maek pi", words: "toy maek pi", cur: "pi" },
+            BashTab { line: "toy report zz ex", words: "toy report zz ex", cur: "ex" },
+            BashTab { line: "toy -- ma", words: "toy -- ma", cur: "ma" },
+        ])?
+    }
+}
+
+test "clikit: bash completion offers no option that the command refuses" {
+    provide { std.sys.Host } {
+        assert_bash_offers([
+            BashTab { line: "toy --i", words: "toy --i", cur: "--i", offers: "--interactive\n" },
+            BashTab { line: "toy --v", words: "toy --v", cur: "--v", offers: "--version\n" },
+            BashTab { line: "toy make --i", words: "toy make --i", cur: "--i" },
+            BashTab { line: "toy make --v", words: "toy make --v", cur: "--v" },
+            BashTab { line: "toy make --j", words: "toy make --j", cur: "--j", offers: "--json\n" },
+            BashTab { line: "toy run --j", words: "toy run --j", cur: "--j" },
+            BashTab { line: "toy run --h", words: "toy run --h", cur: "--h", offers: "--help\n" },
+            // Behind "--" every word is an operand.
+            BashTab { line: "toy make -- --f", words: "toy make -- --f", cur: "--f" },
+            BashTab { line: "toy make -- -", words: "toy make -- -", cur: "-" },
+            BashTab { line: "toy pick -- o", words: "toy pick -- o", cur: "o", offers: "one\n" },
+            BashTab { line: "toy run -- --h", words: "toy run -- --h", cur: "--h" },
+        ])?
+    }
+}
+
+test "clikit: bash completion after a passthrough command offers programs, then leaves files to readline" {
+    provide { std.sys.Host } {
+        assert_bash_offers([
+            // The directory printenv stands beside the program: offered as well, readline would take the directory.
+            BashTab { line: "toy run printen", words: "toy run printen", cur: "printen", offers: "printenv\n" },
+            BashTab { line: "toy run -- printen", words: "toy run -- printen", cur: "printen", offers: "printenv\n" },
+            BashTab { line: "toy run -p env:dev printen", words: "toy run -p env:dev printen", split: "toy run -p env : dev printen", cur: "printen", offers: "printenv\n" },
+            BashTab { line: "toy run -p env:dev --c", words: "toy run -p env:dev --c", split: "toy run -p env : dev --c", cur: "--c", offers: "--cwd\n" },
+            BashTab { line: "toy run ./al", words: "toy run ./al", cur: "./al" },
+            // As the program too, a path is for readline: it puts a slash behind a directory and quotes blanks.
+            BashTab { line: "toy run ./too", words: "toy run ./too", cur: "./too" },
+            BashTab { line: "toy run tools/my", words: "toy run tools/my", cur: "tools/my" },
+            BashTab { line: "toy run /usr/bin/printen", words: "toy run /usr/bin/printen", cur: "/usr/bin/printen" },
+            BashTab { line: "toy run tools", words: "toy run tools", cur: "tools" },
+            BashTab { line: "toy run cat al", words: "toy run cat al", cur: "al" },
+            BashTab { line: "toy run cat --file=al", words: "toy run cat --file=al", split: "toy run cat --file = al", cur: "al" },
+            BashTab { line: "toy run cat --file=", words: "toy run cat --file=", split: "toy run cat --file =" },
+            BashTab { line: "toy run cat --h", words: "toy run cat --h", cur: "--h" },
+        ])?
+    }
+}

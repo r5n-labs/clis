@@ -104,8 +104,8 @@ priv fn command_help(command: CommandSpec, all: bool) -> str {
     let arguments: Vec<(str, str)> = []
     for p in command.positionals {
         let name: str = if p.variadic { "${p.name}..." } else { p.name.clone() }
-        usage.push(" [$name]")
-        arguments.push((name, "${p.description} (optional)"))
+        usage.push(if p.required { " <$name>" } else { " [$name]" })
+        arguments.push((name, if p.required { p.description.clone() } else { "${p.description} (optional)" }))
     }
     let lines: Vec<str> = []
     if !below.is_empty() { lines.push("  $NAME ${command.path} <command> [options]") }

@@ -13,6 +13,7 @@ Atlas 0.8 and earlier were written in TypeScript and ran on Bun. Since 0.9 Atlas
 - The interactive menu is gone: `-i` and `--interactive` are unknown options.
 - `-V` prints the version; `-v` is no longer accepted.
 - `--version` prints `atlas <version>`, not `ATLAS <version>`, and `--version --json` has no `bin` key.
+- `atlas completions <bash|zsh|fish>` prints a static completion script, so Tab does not start Atlas; 0.8 had no completion command.
 - `atlas help <command>` is gone: use `atlas <command> --help`. The help and usage texts have the form that Blood's `std.cli` gives them.
 - A repeated boolean flag, such as `-f -f`, is accepted.
 - Text output has no colour, except that a terminal shows `error:` in red and dims the hint of a failure. `NO_COLOR` and `TERM=dumb` turn that off.
