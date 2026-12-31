@@ -74,14 +74,15 @@ Run `argus report export --sarif` to save the candidates of the latest snapshot 
 
 Each file holds one SARIF run. `tool.driver` names Argus, its version and the [Argus README](https://github.com/r5n-labs/clis/blob/develop/pkg/argus/README.md) as `informationUri`. Each question with a result gets one rule, with the id `<group>/<question-id>`, the question instructions as `shortDescription`, and its criteria and other question fields as `help`. Each candidate gets one result with its rule id and index, a message with the target, the question and the answer with its confidence (or the status of a pending or blocked check), and a location whose URI is relative to the `root` of the configuration (`/` separators, percent-encoded), `uriBaseId` `%SRCROOT%`, and a region whose `startLine` and `endLine` count from 1. `partialFingerprints.reviewId` carries the review id so a system can match a result between runs. The file never contains project source text.
 
-The level is chosen from the review queue, because Argus questions have no severity of their own: `findings` is `error`, `documentation` is `warning`, and `context` is `note`; a result without a queue is `warning`. Settled candidates are omitted unless `--include-verified` is given; a false positive then carries a suppression with kind `external` and status `accepted`.
+The level is chosen from the review queue, because Argus questions have no severity of their own: `findings` is `error`, `documentation` is `warning`, and `context` is `note`. An answer that its question assigns to no queue counts as `findings`, as in `argus report list`. Settled candidates are omitted unless `--include-verified` is given; a false positive then carries a suppression with kind `external` and status `accepted`.
 
 GitHub reads the paths from the root of the repository, so the `root` of the configuration has to be that directory.
 
-In GitHub Actions, upload the file with `github/codeql-action/upload-sarif`. The job needs `security-events: write`, and `argus run` the credentials of the [model](models.md). An exported file holds only answers that are saved, so run the questions first:
+In GitHub Actions, upload the file with `github/codeql-action/upload-sarif`. The job needs `security-events: write`, in a private repository also `actions: read`, and `argus run` the credentials of the [model](models.md). An exported file holds only answers that are saved, so run the questions first:
 
 ```yaml
 permissions:
+  actions: read
   contents: read
   security-events: write
 steps:

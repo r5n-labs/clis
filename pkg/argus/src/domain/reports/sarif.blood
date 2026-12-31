@@ -5,17 +5,18 @@ priv const SARIF_SCHEMA: str = "https://json.schemastore.org/sarif-2.1.0.json"
 priv const SARIF_INFO_URI: str = "https://github.com/r5n-labs/clis/blob/develop/pkg/argus/README.md"
 priv const SARIF_BASE_ID: str = "%SRCROOT%"
 
-/// The URI of the project-relative `path` as SARIF writes it.
+/// The URI of the project-relative `path` as SARIF writes it. A colon is encoded too, because one in the
+/// first segment would end the name of a scheme.
 priv fn sarif_uri(path: str) -> str {
     let uri = ""
-    std.enc.push_percent(mut uri, path.replace("\\", "/"), .Path)
-    uri
+    std.enc.push_percent(mut uri, path, .Path)
+    uri.replace(":", "%3A")
 }
 
 /// What a result says: the target and what was asked about it, then the answer with its confidence, or
 /// the status of a check without one.
-priv fn sarif_message(item: ReportResult) -> str {
-    let asked = "${item.target}: ${item.instructions}"
+priv fn sarif_message(r: Report, item: ReportResult) -> str {
+    let asked = "${item.target}: ${r.questions[item.definition].1.instructions}"
     if item.evaluation is .Some(e) {
         let percent = (e.answer.confidence * 100.0).round().to_u64()
         return "$asked\nAnswer: ${e.answer.choice} (confidence ${percent}%)"
@@ -28,7 +29,6 @@ priv fn sarif_message(item: ReportResult) -> str {
 priv fn sarif_level(r: Report, item: ReportResult) -> str {
     match result_queue(r, item) {
         "findings" => "error",
-        "documentation" => "warning",
         "context" => "note",
         _ => "warning",
     }
@@ -91,7 +91,7 @@ priv fn sarif_result(r: Report, item: ReportResult, rule_id: str, rule_index: u6
         ("ruleId", clikit.str_json(rule_id)),
         ("ruleIndex", count_json(rule_index)),
         ("level", clikit.str_json(sarif_level(r, item))),
-        ("message", moved_object([("text", clikit.str_json(sarif_message(item)))])),
+        ("message", moved_object([("text", clikit.str_json(sarif_message(r, item)))])),
         ("locations", moved_list([sarif_location(item)])),
         ("partialFingerprints", moved_object([("reviewId", clikit.str_json(item.review_id))])),
     ]
