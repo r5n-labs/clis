@@ -82,6 +82,34 @@ test "cli: suggests a project config when only the global one applies outside HO
     }
 }
 
+test "cli: suggests a project config after an empty global config outside HOME" {
+    provide { std.sys.MemFs } {
+        put(GLOBAL_CONFIG, EMPTY_CONFIG)?
+        let outside = suggest_in(MEM_WORK)
+        assert commands_of(outside) == ["atlas profiles", "atlas init"]
+        assert outside[0].reason == "No profiles yet; add them to $GLOBAL_CONFIG"
+        assert commands_of(suggest_in(MEM_HOME)) == ["atlas profiles"]
+    }
+}
+
+test "cli: suggests a project config after an undefined default in a global config" {
+    provide { std.sys.MemFs } {
+        put(GLOBAL_CONFIG, "{\"defaults\":{\"profiles\":[\"a\",\"ghost\"]},\"profiles\":{\"a\":{}}}")?
+        let outside = suggest_in(MEM_WORK)
+        assert commands_of(outside) == ["atlas profiles", "atlas init"]
+        assert outside[0].reason == "Default profile ghost is not defined in any config"
+        assert commands_of(suggest_in(MEM_HOME)) == ["atlas profiles"]
+    }
+}
+
+test "cli: an empty project config suggests no project init" {
+    provide { std.sys.MemFs } {
+        put(GLOBAL_CONFIG, EMPTY_CONFIG)?
+        put(PROJECT_CONFIG, EMPTY_CONFIG)?
+        assert commands_of(suggest_in(MEM_WORK)) == ["atlas profiles"]
+    }
+}
+
 test "cli: quotes profile names a shell would split" {
     assert run_with("app:web") == "atlas run -p app:web <command>"
     assert run_with("my profile") == "atlas run -p 'my profile' <command>"
