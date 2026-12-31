@@ -1,6 +1,7 @@
 namespace ariadne
 
-/// Stand-ins for agents. `@` is the directory of the fixture's programs.
+/// Stand-ins for agents. `@` is the directory of the fixture's programs. One that writes to both outputs waits
+/// in between: they are two pipes, so ari cannot tell which of two writes came first.
 priv const STAND_INS: [str; 54] = [
     r#"{"argv":["/bin/sh","-c","echo out; exit 3"],"stdout":"capture"}"#,
     r#"{"argv":["/bin/sh","-c","cat; echo \"<$1><$2>\"","sh","a b","é\n"],"stdout":"capture"}"#,
@@ -13,10 +14,10 @@ priv const STAND_INS: [str; 54] = [
     r#"{"argv":["/bin/sh","-c","kill -HUP $$"],"stdout":"log","recorder":"review"}"#,
     r#"{"argv":["/bin/sh","-c","kill -ALRM $$"],"stdout":"log","recorder":"review"}"#,
     r#"{"argv":["/bin/sh","-c","exit 143"],"stdout":"log","recorder":"task"}"#,
-    r#"{"argv":["/bin/sh","-c","echo '{\"type\":\"thread.started\",\"thread_id\":\"t-1\"}'; echo '{\"type\":\"turn.failed\"}' >&2; exit 1"],"stdout":"log","recorder":"task","usage":"codex-jsonl"}"#,
+    r#"{"argv":["/bin/sh","-c","echo '{\"type\":\"thread.started\",\"thread_id\":\"t-1\"}'; sleep 0.2; echo '{\"type\":\"turn.failed\"}' >&2; exit 1"],"stdout":"log","recorder":"task","usage":"codex-jsonl"}"#,
     r#"{"argv":["/bin/sh","-c","echo '{\"response\":\"x\"}'; exit 53"],"stdout":"log","recorder":"task","usage":"gemini-json"}"#,
     r#"{"argv":["/bin/sh","-c","echo verdict; sleep 0.2; printf '\\303'"],"stdout":"capture","recorder":"review"}"#,
-    r#"{"argv":["/bin/sh","-c","cat; echo told; echo loud >&2; exit 7"],"stdout":"log","recorder":"notify","stdin":"{\"event\":\"x\"}\n"}"#,
+    r#"{"argv":["/bin/sh","-c","cat; echo told; sleep 0.2; echo loud >&2; exit 7"],"stdout":"log","recorder":"notify","stdin":"{\"event\":\"x\"}\n"}"#,
     r#"{"argv":["missing-program"],"stdout":"capture"}"#,
     r#"{"argv":["missing-program","x"],"stdout":"log","recorder":"task"}"#,
     r#"{"argv":["./missing-program"],"stdout":"log","recorder":"review"}"#,

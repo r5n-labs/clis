@@ -120,12 +120,14 @@ priv fn act_value(v: std.json.Value, root: str, s: QueueScene) -> std.json.Value
     }
 }
 
+/// Linux tells the start of a process by a number, which can stand inside another one, such as a pid.
 priv fn masked_text(text: str, s: QueueScene) -> str {
     text.replace(s.home, "<dir>")
         .replace(js_string(s.here.host), "\"<host>\"")
         .replace(s.here.process_space ?? "\0", "<space>")
-        .replace(s.start, "<start>")
+        .replace(js_string(s.start), "\"<start>\"")
         .replace("\\\"${s.here.host}\\\"", "\\\"<host>\\\"")
+        .replace("\\\"${s.start}\\\"", "\\\"<start>\\\"")
         .replace("\"pid\":${s.pid},", "\"pid\":<pid>,")
         .replace("pid\\\": ${s.pid},", "pid\\\": <pid>,")
         .replace("(pid ${s.pid},", "(pid <pid>,")
