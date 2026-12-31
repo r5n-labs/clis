@@ -46,6 +46,7 @@ Sisyphus up to 0.17 was written in TypeScript and ran on Bun. Since 0.18 it is a
 | `commits.skip.messagePatterns` and `pr.skip.titlePatterns` are PCRE patterns that ignore case. Lookahead, lookbehind and backreferences work as in JavaScript, but JavaScript-only syntax (for example `\cX` escapes or the `v` flag's set notation) may be refused. Some syntax is read differently: `\A`, `\z`, `\h`, `\R`, `\K`, `\Q..\E`, `\p{..}`, `[[:alpha:]]` and `{,3}` have a meaning of their own, `\w` and `\b` know letters beyond ASCII, and `$` also matches before a final line end. | Blood has no JavaScript regular expressions; the PCRE dialect is the closest. |
 | A breaking note cut at 240 characters is never cut inside a character. | 0.17 could leave half of an emoji in the note. |
 | When the id in a malformed stone file is a list or an object, the message shows it as JSON. | Blood has no JavaScript `String()`. |
+| `version --from-commits`, and `version --from-pr` for the commits of a merged request, count a moved file for the package that it left as well as for the one that it is in now. | 0.17 let Git report only the new path, so the package that lost the file got no release. The file lists of GitHub and GitLab always gave both. |
 
 ## Release
 

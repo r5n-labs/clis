@@ -48,13 +48,14 @@ priv fn parse_log(stdout: str) -> Vec<GitCommit> {
     out
 }
 
-/// The commits `git log <args>` lists, with their files.
+/// The commits `git log <args>` lists, with their files: of a moved file both paths, because the package
+/// that it left changed too.
 priv fn read_commits(root: str, args: [str]) -> Vec<GitCommit> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let all: Vec<str> = ["log"]
     for a in args {
         all.push(a.clone())
     }
-    for a in ["-z", LOG_FORMAT, "--name-only", "--root"] {
+    for a in ["-z", LOG_FORMAT, "--name-only", "--no-renames", "--root"] {
         all.push(a.clone())
     }
     parse_log(git_out(root, all)?)
