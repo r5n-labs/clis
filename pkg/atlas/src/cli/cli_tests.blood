@@ -296,6 +296,7 @@ test "cli: a stdout that cannot be written fails, and a closed reader does not" 
         assert stderr_now().starts_with("error: Failed to write to stdout")
         assert exec_failing_stdout(.Denied, ["profiles"]) == 1
         assert exec_failing_stdout(.Denied, ["--help"]) == 1
+        assert exec_failing_stdout(.Invalid, ["--help"]) == if std.os.macos() { 0 } else { clikit.STDOUT_FAILED }
     }
 }
 
