@@ -32,7 +32,7 @@ test "check: a clean resolution reports the count, profiles and sorted keys with
     provide { std.sys.MemFs } {
         let config = "{\"defaults\":{\"profiles\":[\"base\"],\"exportFile\":\"out/.env\"},\"profiles\":{\"base\":{\"envFiles\":[\"base.env\"],\"vars\":{\"PLAIN\":\"visible-value\"},\"secrets\":{\"TOKEN\":{\"env\":\"CHECK_TOKEN\"},\"OPT\":{\"env\":\"CHECK_UNSET\",\"optional\":true},\"OPTFILE\":{\"file\":\"missing-optional.txt\",\"optional\":true}}}}}"
         put(PROJECT_CONFIG, config)?
-        put("/work/app/base.env", "FROM_FILE=file-value\n")?
+        put("/work/app/base.env", "ZED_FILE=file-value\n")?
         let text = check_mem(MEM_WORK, ["check"], [("CHECK_TOKEN", "secret-token-value")])
         assert text.code == 0
         assert text.out == "3 variables using base\n"
@@ -43,7 +43,7 @@ test "check: a clean resolution reports the count, profiles and sorted keys with
         let doc = clikit.doc_of(json.out)
         assert doc.get_view("ok") == .Some(std.json.Value.Bool { value: true })
         assert clikit.strings_at(doc, "profiles") == ["base"]
-        assert clikit.strings_at(doc, "keys") == ["FROM_FILE", "PLAIN", "TOKEN"]
+        assert clikit.strings_at(doc, "keys") == ["PLAIN", "TOKEN", "ZED_FILE"]
         let .Some(problems) = doc.get_view("problems") else { assert false; return }
         assert problems.len() == 0
         assert !json.out.contains("visible-value") && !json.out.contains("secret-token-value") && !json.out.contains("file-value")
