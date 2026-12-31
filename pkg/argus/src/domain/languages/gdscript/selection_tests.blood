@@ -454,3 +454,30 @@ test "gdscript: super() calls the same method of the nearest ancestor" {
         assert script_unresolved_has(outside_notes, "super()")
     }
 }
+
+test "gdscript: a lambda that assigns to a variable around it changes only its own copy" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let project = scripts_project([
+            ("a.gd", "class_name A\nfunc start():\n\tvar target = B.new()\n\tvar cb = func():\n\t\ttarget = C.new()\n\t\ttarget.stop()\n\tcb.call()\n\ttarget.run()\n"),
+            ("b.gd", "class_name B\nfunc run():\n\treturn \"run\"\nfunc stop():\n\treturn \"stopped\"\n"),
+            ("c.gd", "class_name C\nfunc stop():\n\treturn 1\n"),
+        ])?
+        let selection = selected_script_method(mut project, "a.gd", "start", ReferenceOptions {})
+        assert related_text(selection, "b.gd").contains("return \"run\"") && !related_text(selection, "b.gd").contains("return \"stopped\"")
+    }
+}
+
+test "gdscript: a method that calls super() is a caller of the method that it extends" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let p = scripts_project([
+            ("a.gd", "class_name A\nextends B\nfunc go():\n\tsuper()\n"),
+            ("b.gd", "class_name B\nfunc go():\n\treturn 1\n"),
+        ])?
+        let file = file_place(p.files, "b.gd").get()?
+        let at = p.files.files[file].targets.find_index({ t => t.group == "methods" && t.name == "go" }).get()?
+        let target = p.files.files[file].targets[at].clone()
+        let callers = script_usages(mut p.scripts, p.files, target)
+        assert callers.len() == 1
+        assert p.files.files[callers[0].file].path == "a.gd"
+    }
+}

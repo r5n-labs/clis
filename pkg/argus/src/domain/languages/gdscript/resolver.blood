@@ -292,6 +292,9 @@ priv fn script_node_receiver(mut s: ScriptSelection, index: ScriptIndex, files: 
         .Name { name, position } => {
             if site.method is .Some(method) {
                 if script_local_binding(script_method_at(index, ScriptMethodPlace { class: site.class, method }), name, position).is_some() { return .None }
+            } else {
+                let own = script_class_at(index, site.class)
+                if script_scoped_binding(own.lambda_locals, own.lambda_bindings, name, position).is_some() { return .None }
             }
             site.class
         },
