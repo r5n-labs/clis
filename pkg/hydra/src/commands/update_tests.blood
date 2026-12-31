@@ -144,7 +144,7 @@ test "command: a failed update restarts a runner that was running and reports th
     }
 }
 
-test "command: a failed update whose restart fails keeps the placement failure and adds the restart as a cause" {
+test "command: a failed update whose restart fails names both failures" {
     provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
         let t = std.r#test.TempDir.with_prefix("hydra-update-restart")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -165,8 +165,30 @@ test "command: a failed update whose restart fails keeps the placement failure a
             let failed = fault_of(update_recorded_at(root, "r-1", "2.3.5", true))
             assert failed.tag == "Error"
             assert failed.message.starts_with("Cannot put the runner files into $directory: ")
-            assert failed.causes.len() == 1
-            assert failed.causes[0] == "Cannot start runner r-1 in $directory"
+            assert failed.message.ends_with(". The runner stays stopped: Cannot start runner r-1 in $directory")
+        }
+    }
+}
+
+test "command: an update that stopped after its last file is finished, not taken for the latest version" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-update-stopped")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        build_site(root, "")?
+        provide { Child.Fixed(site_vars(root)) } {
+            let _ = run_site(root, [step("create", "1")])?
+            let directory = std.path.join(root, "runners/r-1")
+            plant_update_version(root, "2.3.5", "new")?
+            stop_swap(directory, std.path.join(root, "shared/github/2.3.5"), 100)?
+            assert runner_version(directory) == .Some("2.3.5")
+            let refused = fault_of(try { let _ = start_runner("r-1", directory) { true }? })
+            assert refused.tag == NOT_PROVISIONED_TAG && refused.message.contains("an update stopped while it replaced its runner files") && refused.hint == "Run hydra update to restore its runner files"
+            let updated = update_recorded_at(root, "r-1", "2.3.5", false)
+            assert updated.is_ok()
+            assert runner_version(directory) == .Some("2.3.5")
+            assert text_at(std.path.join(directory, "bin/Runner.Listener")) == "new listener"
+            assert provisioning_problem(directory).is_none() && !names_in(directory)?.contains(".hydra-update")
         }
     }
 }

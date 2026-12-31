@@ -162,7 +162,7 @@ priv fn update_recorded(mut provider: Provider, mut github: GitHub, record: Runn
     assert_recorded_directory(profile, record)?
     let directory = runner_directory(profile, record.id)?
     if !is_registered(directory) { return .Skipped { reason: .NotRegistered } }
-    if runner_version(directory) == .Some(latest.clone()) {
+    if runner_version(directory) == .Some(latest.clone()) && !is_swap_unfinished(directory) {
         let sync = configure_job_hooks(profile, record.id)?
         if !sync.env_changed && !sync.scripts_changed { return .Current }
         return .Refreshed { needs_restart: sync.env_changed && was_running }
@@ -173,7 +173,7 @@ priv fn update_recorded(mut provider: Provider, mut github: GitHub, record: Runn
     if updated is .Err(failure) {
         if was_running && provisioning_problem(directory).is_none() {
             let restarted = try start_runner(record.id, directory, || true)
-            if restarted is .Err(again) { fail with_cause(failure.clone(), again.clone()) }
+            if restarted is .Err(again) { fail clikit.Fault { message: "${failure.message}. The runner stays stopped: ${again.message}", ..failure.clone() } }
         }
         fail failure.clone()
     }

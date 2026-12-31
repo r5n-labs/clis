@@ -4,6 +4,7 @@ pub const DIRECTORY_EXISTS_TAG: str = "RunnerDirectoryExists"
 priv const UPDATE_STAGING: str = ".hydra-update"
 priv const UPDATE_NEW: str = "new"
 priv const UPDATE_OLD: str = "old"
+priv const UPDATE_REPLACED: str = "replaced"
 
 /// Makes the directory of a new runner, which nobody else can then make: whoever has it registers
 /// the runner.
@@ -79,25 +80,47 @@ priv fn replace_runner_files(version_dir: str, directory: str) needs { std.sys.F
     }
     if replaced is .Err(e) {
         let fault = file_fault("put the runner files into $directory", e)
-        if holds_runner_files(old_dir) { fail clikit.Fault { hint: "Files of the old version that could not be put back are in $old_dir", ..fault } }
+        if holds_runner_files(old_dir) { fail clikit.Fault { hint: "Files of the old version that could not be put back are in $old_dir; run hydra update again to restore them", ..fault } }
         std.sys.Fs.remove_tree(staging) ?? ()
         fail fault
     }
-    let removed = try remove_whole(staging)
+    let removed: Result<(), std.sys.IoError> = try {
+        std.sys.Fs.rename(old_dir, std.path.join(staging, UPDATE_REPLACED))?
+        remove_whole(staging)?
+    }
     if removed is .Err(e) { fail file_fault("remove $staging", e) }
 }
 
-/// Removes what an interrupted update left in `staging`. Old program files that `directory` lacks go
-/// back first, since this may be their only copy.
+/// Removes what an interrupted update left in `staging`. While it holds old program files, the swap did
+/// not finish, so they go back first in place of the new ones: the runner is then whole again, whatever
+/// comes next.
 priv fn recover_staging(directory: str, staging: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     let old_dir = std.path.join(staging, UPDATE_OLD)
     if holds_runner_files(old_dir) {
-        let present = runner_file_names(directory)?
-        for name in runner_file_names(old_dir)? {
-            if !present.contains(name) { std.sys.Fs.rename(std.path.join(old_dir, name), std.path.join(directory, name))? }
+        let new_dir = std.path.join(staging, UPDATE_NEW)
+        std.sys.Fs.make_dir_all(new_dir)?
+        let old = runner_file_names(old_dir)?
+        // `externals` leaves last and comes back first: while it is away, `directory` has only new files.
+        let only_new = old.contains("externals")
+        for name in runner_file_names(directory)? {
+            if only_new || old.contains(name) { std.sys.Fs.rename(std.path.join(directory, name), std.path.join(new_dir, name))? }
+        }
+        for i in 0..old.len() {
+            let name = old[old.len() - 1 - i]
+            std.sys.Fs.rename(std.path.join(old_dir, name), std.path.join(directory, name))?
         }
     }
     remove_whole(staging)?
+}
+
+/// Where an update keeps the old program files of `directory` until all new ones are in place.
+priv fn swapped_out_files(directory: str) -> str {
+    std.path.join(directory, "$UPDATE_STAGING/$UPDATE_OLD")
+}
+
+/// Whether an update of `directory` stopped while it swapped the program files.
+priv fn is_swap_unfinished(directory: str) -> bool needs { std.sys.Fs } {
+    holds_runner_files(swapped_out_files(directory))
 }
 
 /// Whether program files are in `directory`, or may be there because it cannot be read.
@@ -130,7 +153,7 @@ priv fn update_runner(mut provider: Provider, mut github: GitHub, id: str) needs
     let latest = ensure_downloaded(mut provider, mut github)?
     let directory = runner_directory(provider.profile, id)?
     let problem = provisioning_problem(directory)
-    if problem is .Some(found) && !(found is .Incomplete) { fail not_provisioned(id, directory, found, "update") }
+    if problem is .Some(found) && !(found is .Incomplete | .Unfinished) { fail not_provisioned(id, directory, found, "update") }
     replace_runner_files(latest.path, directory)?
     let _ = write_job_hooks(directory, hooks)?
 }

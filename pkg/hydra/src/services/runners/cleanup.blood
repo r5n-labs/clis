@@ -230,11 +230,13 @@ priv struct Unread {
 }
 
 /// The versions the `externals` links of all runners name: the recorded ones and every directory
-/// beside them.
+/// beside them, each also with the old files that an unfinished update keeps.
 priv fn used_versions(request: CleanupRequest) -> Vec<str> needs { std.sys.Fs } fails { Unread } {
     let out: Vec<str> = []
     for directory in runner_directories(request)? {
-        if linked_version(directory)? is .Some(version) { out.push(version.clone()) }
+        for holder in [directory.clone(), swapped_out_files(directory)] {
+            if linked_version(holder)? is .Some(version) { out.push(version.clone()) }
+        }
     }
     out
 }
