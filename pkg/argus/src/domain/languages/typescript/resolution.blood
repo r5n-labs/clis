@@ -39,7 +39,7 @@ priv enum TsStep {
 /// to its class, a base, a member of a base, a name behind the star export number `star`.
 priv enum TsPurpose {
     Receiver { name: str }
-    Callee { is_new: bool }
+    Callee { is_new: bool, receiver: Option<TsResolved> }
     Constructor(TsResolved)
     Base { record: u64, base: u64, name: str }
     Inherited { record: u64, base: u64, name: str }
@@ -75,9 +75,33 @@ priv fn ts_answer(mut p: TsProject, modules: [TsModule], m: u64, expression: u64
     while links.try_pop() is .Some(link) {
         let .Some((purpose, _)) = ts_purpose(modules[m].expressions[link]) else { continue }
         let resolved = p.answers[answer].resolved
+        if purpose is .Callee { is_new: false, .. } { purpose = .Callee { is_new: false, receiver: ts_known_receiver(p, modules, m, link, scope) } }
         answer = ts_keep_answer(mut p, modules, m, link, scope, .Some(answer), .Resume { purpose: purpose.clone(), resolved })
     }
     answer
+}
+
+/// The class around a call of a method of `super`: the method is called on that class, not on its base.
+priv fn ts_super_receiver(p: TsProject, modules: [TsModule], m: u64, call: u64, scope: u64) -> Option<TsResolved> {
+    let .Call { callee } = modules[m].expressions[call] else { return .None }
+    let .Member { receiver, .. } = modules[m].expressions[callee] else { return .None }
+    let .Name { name, .. } = modules[m].expressions[receiver] else { return .None }
+    if name != "super" { return .None }
+    loop (at: Option<u64> = .Some(scope)) {
+        let here = at?
+        if modules[m].scopes[here].this_boundary { return .None }
+        if modules[m].scopes[here].this_owner is .Some(owner) { return .Some(.Unit(ts_record(p, m, owner))) }
+        continue(modules[m].scopes[here].parent)
+    }
+}
+
+/// What the receiver of the method call `call` leads to, whose answer is kept.
+priv fn ts_known_receiver(p: TsProject, modules: [TsModule], m: u64, call: u64, scope: u64) -> Option<TsResolved> {
+    let around = ts_super_receiver(p, modules, m, call, scope)
+    if around.is_some() { return around }
+    let .Call { callee } = modules[m].expressions[call] else { return .None }
+    let .Member { receiver, .. } = modules[m].expressions[callee] else { return .None }
+    p.answers[p.answer_places[m].lookup((scope, receiver))?].resolved
 }
 
 priv fn ts_keep_answer(mut p: TsProject, modules: [TsModule], m: u64, expression: u64, scope: u64, before: Option<u64>, move first: TsStep) -> u64 {
@@ -107,8 +131,8 @@ priv fn ts_taken(mut p: TsProject, answer: u64, taker: u64) -> Vec<u64> {
 priv fn ts_purpose(e: TsExpression) -> Option<(TsPurpose, u64)> {
     match e {
         .Member { receiver, name } => .Some((.Receiver { name: name.clone() }, receiver)),
-        .Call { callee } => .Some((.Callee { is_new: false }, callee)),
-        .New { callee } => .Some((.Callee { is_new: true }, callee)),
+        .Call { callee } => .Some((.Callee { is_new: false, receiver: .None }, callee)),
+        .New { callee } => .Some((.Callee { is_new: true, receiver: .None }, callee)),
         _ => .None,
     }
 }
@@ -157,7 +181,8 @@ priv fn ts_wait(mut way: TsWay, move purpose: TsPurpose) {
 /// bindings, `this` to the class or object around it, and `super` to the first base of that.
 priv fn ts_step_read(mut way: TsWay, p: TsProject, modules: [TsModule], m: u64, expression: u64, scope: u64) -> TsStep {
     if ts_purpose(modules[m].expressions[expression]) is .Some((purpose, inner)) {
-        ts_wait(mut way, purpose.clone())
+        let asked: TsPurpose = if purpose is .Callee { is_new: false, .. } { .Callee { is_new: false, receiver: ts_super_receiver(p, modules, m, expression, scope) } } else { purpose }
+        ts_wait(mut way, move asked)
         return .Read { module: m, expression: inner, scope }
     }
     let (name, in_type): (str, bool) = match modules[m].expressions[expression] {
@@ -231,7 +256,11 @@ priv fn ts_step_bindings(mut way: TsWay, mut p: TsProject, modules: [TsModule], 
         return .Exported { module: dependency, name: name.clone() }
     }
     let scope = b.evaluation_scope ?? b.scope
-    if b.annotation is .Some(expression) { return .Read { module: m, expression, scope } }
+    if b.annotation is .Some(expression) {
+        // The type `this` of a field is the class it is read from, which is not known here.
+        if b.member && ts_is_this_type(modules[m].expressions[expression]) { return .Answer(.None) }
+        return .Read { module: m, expression, scope }
+    }
     if b.unit is .Some(unit) {
         let kind = modules[m].units[unit].kind
         if kind == .Function || kind == .Class || modules[m].units[unit].members.is_some() || b.value.is_none() { return .Answer(.Some(.Unit(ts_record(p, m, unit)))) }
@@ -283,11 +312,12 @@ priv fn ts_from_star(mut way: TsWay, mut p: TsProject, modules: [TsModule], m: u
 /// What follows from the answer `resolved` to a question that was asked for `purpose`.
 priv fn ts_step_resume(mut way: TsWay, mut p: TsProject, modules: [TsModule], purpose: TsPurpose, resolved: Option<TsResolved>) -> TsStep {
     match purpose {
-        .Receiver { name } => match resolved {
-            .Some(receiver) => .Member { receiver, name: name.clone() },
-            .None => .Answer(.None),
-        },
-        .Callee { is_new } => ts_called(mut way, p, modules, is_new, resolved),
+        .Receiver { name } => {
+            let .Some(receiver) = resolved else { return .Answer(.None) }
+            ts_tell_receiver(mut way, receiver)
+            .Member { receiver, name: name.clone() }
+        }
+        .Callee { is_new, receiver } => ts_called(mut way, p, modules, is_new, resolved, receiver),
         .Constructor(class) => .Answer(.Some(class)),
         .Base { record, base, name } => {
             let .Some(receiver) = resolved else { return ts_from_base(mut way, p, modules, record, base + 1, name) }
@@ -306,9 +336,23 @@ priv fn ts_step_resume(mut way: TsWay, mut p: TsProject, modules: [TsModule], pu
     }
 }
 
+priv fn ts_is_this_type(e: TsExpression) -> bool {
+    match e {
+        .Name { name, in_type } => in_type && name == "this",
+        _ => false,
+    }
+}
+
+/// Tells the call that waits for a member of `receiver` what it is called on, unless it knows.
+priv fn ts_tell_receiver(mut way: TsWay, receiver: TsResolved) {
+    let .Some((purpose, depth)) = way.waiting.try_pop() else { return }
+    let told: TsPurpose = if purpose is .Callee { is_new, receiver: .None } { .Callee { is_new, receiver: .Some(receiver) } } else { purpose }
+    way.waiting.push((told, depth))
+}
+
 /// What a call of `callee` gives: the class after `new`, with its constructor on the way, or what
-/// the return type of a function names.
-priv fn ts_called(mut way: TsWay, p: TsProject, modules: [TsModule], is_new: bool, callee: Option<TsResolved>) -> TsStep {
+/// the return type of a function names. A `this` type is the receiver of the call.
+priv fn ts_called(mut way: TsWay, p: TsProject, modules: [TsModule], is_new: bool, callee: Option<TsResolved>, receiver: Option<TsResolved>) -> TsStep {
     let .Some(called) = callee else { return .Answer(.None) }
     let record: u64 = match called {
         .Module(_) => return .Answer(.None),
@@ -321,5 +365,6 @@ priv fn ts_called(mut way: TsWay, p: TsProject, modules: [TsModule], is_new: boo
         return .Member { receiver: called, name: TS_CONSTRUCTOR }
     }
     let .Some(expression) = modules[m].units[unit].return_type else { return .Answer(.None) }
+    if receiver.is_some() && ts_is_this_type(modules[m].expressions[expression]) { return .Answer(receiver) }
     .Read { module: m, expression, scope: modules[m].units[unit].return_scope ?? modules[m].units[unit].scope }
 }

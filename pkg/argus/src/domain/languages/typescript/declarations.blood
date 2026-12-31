@@ -69,6 +69,39 @@ priv fn ts_visit_class(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u6
     }
 }
 
+/// Reads what the signature `n`, the unit `unit` in the scope `parent`, returns. Its own type parameters
+/// hide the types around it.
+priv fn ts_read_return(mut x: TsExtraction, s: TsText, n: SyntaxNode, unit: u64, parent: u64) {
+    let .Some(result) = child_in_field(s.tree, n, s.fields.return_type) else { return }
+    let scope = ts_open_scope(mut x.module, TsScope { name: x.module.scopes[parent].name.clone(), names: 0, parent: .Some(parent) })
+    ts_bind_type_parameters(mut x.module, s, n, scope)
+    x.module.units[unit].return_scope = .Some(scope)
+    x.module.units[unit].return_type = .Some(ts_read(mut x.reader, s.tree, s.fields, .Some(result)))
+}
+
+/// Adds the interface `n` as a declaration, with the scope of its members. Its method signatures
+/// are declarations in that scope; the rest of the interface is visited as types, as before.
+priv fn ts_visit_interface(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64) {
+    let name = ts_field_text(s, n, s.fields.name) ?? "default"
+    let unit = ts_add_unit(mut x, s, n, name, .Declaration, parent)
+    ts_bind_declaration(mut x.module, parent, TsBinding { name: name.clone(), unit: .Some(unit) })
+    let around = "${x.module.scopes[parent].name}.$name"
+    let scope = ts_open_scope(mut x.module, TsScope { name: around, names: 0, parent: .Some(parent), owner: .Some(unit) })
+    x.module.units[unit].members = .Some(scope)
+    ts_bind_type_parameters(mut x.module, s, n, scope)
+    if ts_named_of_kind(s.tree, n, "interface_body") is .Some(body) {
+        for member in named_child_nodes(s.tree, body) {
+            let kind = node_kind(s.tree, member)
+            if kind != "method_signature" && kind != "abstract_method_signature" { continue }
+            let .Some(member_name) = ts_field_text(s, member, s.fields.name) else { continue }
+            let method = ts_add_unit(mut x, s, member, member_name, .Declaration, scope)
+            ts_bind_declaration(mut x.module, scope, TsBinding { name: member_name, unit: .Some(method), overload_signature: ts_is_overload(kind) })
+            ts_read_return(mut x, s, member, method, scope)
+        }
+    }
+    ts_visit_type(mut x, s, n, parent)
+}
+
 /// `get` or `set` when `n` is an accessor.
 priv fn ts_accessor(t: SyntaxTree, n: SyntaxNode) -> Option<str> {
     loop (at: Option<SyntaxNode> = node_first_child(t, n)) {

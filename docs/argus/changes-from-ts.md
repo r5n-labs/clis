@@ -110,6 +110,7 @@ The Blood Argus keeps the features, file formats, `_tag`s and messages of the Ty
 | --- | --- |
 | Half of a surrogate pair that a string writes as an escape without its other half, such as `"\uD83E"`, is U+FFFD in the strings and names of a target. | Blood strings are always valid UTF-8. The source of the target is unchanged, because the escape itself is ASCII; a test with such a title is asked about once more. |
 | A source that nests tens of thousands of levels deep, or a chain of that many names, is reviewed like any other. | The TypeScript Argus ended in `RangeError: Maximum call stack size exceeded` there. |
+| A method that returns `this` is followed to the type of the receiver of the call, including a subclass, and the declared return types of `declare function`, interface methods and abstract methods are followed. | The TypeScript Argus did not read these return types, so calls on their results stayed unresolved. |
 
 ## Blood
 

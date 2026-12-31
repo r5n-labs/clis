@@ -11,6 +11,34 @@ priv struct TsShown {
     expressions: Map<u64, u64>
     uses: Map<u64, u64>
     units: Utf16Index
+    recorded: bool = false
+}
+
+/// Whether `unit` is an interface. An object is a declaration with members too, so the text tells
+/// them apart.
+priv fn ts_is_interface(m: TsModule, unit: u64) -> bool {
+    if m.units[unit].kind != .Declaration || m.units[unit].members.is_none() { return false }
+    let text = ts_unit_source(m, unit)
+    for word in ["export ", "default ", "declare "] {
+        if text.starts_with(word) { text = text[word.len()..] }
+    }
+    text.starts_with("interface ")
+}
+
+/// Whether `unit` is a method of an interface.
+priv fn ts_is_interface_method(m: TsModule, unit: u64) -> bool {
+    let .Some(owner) = m.scopes[m.units[unit].scope].owner else { return false }
+    m.units[unit].kind == .Declaration && ts_is_interface(m, owner)
+}
+
+/// The unit number in the recordings, where the methods of an interface were no units.
+priv fn ts_recorded_unit(m: TsModule, unit: Option<u64>) -> Option<u64> {
+    let .Some(at) = unit else { return .None }
+    let skipped: u64 = 0
+    for i in 0..at {
+        if ts_is_interface_method(m, i) { skipped += 1 }
+    }
+    .Some(at - skipped)
 }
 
 priv fn ts_text_or_null(text: Option<str>) -> str {
@@ -109,15 +137,24 @@ priv fn ts_show_unit(mut d: TsShown, m: TsModule, file: SourceFile, unit: u64) {
     let names = query_texts([u.id.clone(), u.name.clone(), ts_unit_kind_label(u.kind), ts_unit_source(m, unit).to_owned(), ts_unit_header(m, unit).to_owned(), u.documentation.clone()])
     d.lines.push("unit ${names[..names.len() - 1]},${u.line},${u.end_line}]")
     let scope = ts_scope_number(mut d, .Some(u.scope))
-    let members = ts_scope_number(mut d, u.members)
+    let members = ts_scope_number(mut d, if d.recorded && ts_is_interface(m, unit) { .None } else { u.members })
     d.lines.push("at [${utf16_offset(d.units, m.source, u.start)},${utf16_offset(d.units, m.source, u.end)},${ts_count_or_null(scope)},${ts_count_or_null(members)},${ts_role_label(u.role)}]")
     let uses: Vec<u64> = []
     for use in u.uses { uses.push(ts_use_number(mut d, m, use)) }
     let bases: Vec<u64> = []
     for base in u.bases { bases.push(ts_expression_number(mut d, m, .Some(base)) ?? 0) }
     d.lines.push("rests on [${ts_counts(uses)},${ts_counts(bases)}]")
-    let gives = ts_expression_number(mut d, m, u.return_type)
-    let returns = ts_scope_number(mut d, u.return_scope)
+    let gives: Option<u64> = if d.recorded && u.kind == .Declaration { .None } else {
+        match u.return_type {
+            .Some(e) => match m.expressions[e] {
+                .Name { name, in_type } => if d.recorded && in_type && name == "this" { .Some(0) } else { .Some(e) },
+                _ => .Some(e),
+            },
+            .None => .None,
+        }
+    }
+    let gives = ts_expression_number(mut d, m, gives)
+    let returns = ts_scope_number(mut d, if d.recorded && u.kind == .Declaration { .None } else { u.return_scope })
     let target: str = match u.target {
         .Some(t) => js_string(file.targets[t].id),
         .None => "null",
@@ -135,14 +172,17 @@ priv fn ts_binding_text(mut d: TsShown, m: TsModule, binding: u64) -> str {
         .Some((module, name)) => query_texts([module.clone(), name.clone()]),
         .None => "null",
     }
+    let unit = if d.recorded { ts_recorded_unit(m, b.unit) } else { b.unit }
     let flags = "${ts_bit(b.reassigned)}${ts_bit(b.reserved)}${ts_bit(b.member)}${ts_bit(b.overload_signature)}${ts_bit(b.type_parameter)}"
-    "[${js_string(b.name)},${ts_count_or_null(scope)},${ts_count_or_null(evaluated)},${ts_count_or_null(b.unit)},${ts_count_or_null(value)},${ts_count_or_null(annotation)},$imported,\"$flags\"]"
+    "[${js_string(b.name)},${ts_count_or_null(scope)},${ts_count_or_null(evaluated)},${ts_count_or_null(unit)},${ts_count_or_null(value)},${ts_count_or_null(annotation)},$imported,\"$flags\"]"
 }
 
 priv fn ts_show_scope(mut d: TsShown, m: TsModule, scope: u64) {
     let s = m.scopes[scope].clone()
     let parent = ts_scope_number(mut d, s.parent)
-    d.lines.push("scope [${js_string(s.name)},${ts_count_or_null(parent)},${ts_count_or_null(s.owner)},${ts_count_or_null(s.this_owner)},\"${ts_bit(s.this_boundary)}${ts_bit(s.declaration_boundary)}\"]")
+    let owner = if d.recorded { ts_recorded_unit(m, s.owner) } else { s.owner }
+    let this_owner = if d.recorded { ts_recorded_unit(m, s.this_owner) } else { s.this_owner }
+    d.lines.push("scope [${js_string(s.name)},${ts_count_or_null(parent)},${ts_count_or_null(owner)},${ts_count_or_null(this_owner)},\"${ts_bit(s.this_boundary)}${ts_bit(s.declaration_boundary)}\"]")
     if d.table_numbers.lookup(s.names) is .Some(known) {
         d.lines.push("table of [$known]")
         return
@@ -155,15 +195,23 @@ priv fn ts_show_scope(mut d: TsShown, m: TsModule, scope: u64) {
     }
 }
 
-/// A parsed file as the recordings hold it.
-priv fn ts_parsed_lines(file: SourceFile, m: TsModule) -> Vec<str> {
-    let d = TsShown { scope_numbers: Map.new(), table_numbers: Map.new(), expressions: Map.new(), uses: Map.new(), units: utf16_index(m.source) }
+/// A parsed file as the recordings hold it. `recorded` leaves out what this version adds to
+/// symbols and the TypeScript Argus did not have: the return types of declarations with their scopes, a `this`
+/// type, and the members of interfaces.
+priv fn ts_parsed_lines(file: SourceFile, m: TsModule, recorded: bool) -> Vec<str> {
+    let d = TsShown { scope_numbers: Map.new(), table_numbers: Map.new(), expressions: Map.new(), uses: Map.new(), units: utf16_index(m.source), recorded }
     let head = query_texts([file.adapter_id.clone(), file.language.clone(), file.path.clone()])
     d.lines.push("${head[..head.len() - 1]},${query_texts(file.references)}]")
     for t in file.targets { d.lines.push(ts_target_line(t)) }
     ts_scope_number(mut d, .Some(0))
-    for unit in 0..m.units.len() { ts_show_unit(mut d, m, file, unit) }
-    for e in m.exports { d.lines.push("export [${js_string(e.name)},${ts_text_or_null(e.local)},${ts_text_or_null(e.from)},${ts_text_or_null(e.imported)},${ts_count_or_null(e.unit)}]") }
+    for unit in 0..m.units.len() {
+        if recorded && ts_is_interface_method(m, unit) { continue }
+        ts_show_unit(mut d, m, file, unit)
+    }
+    for e in m.exports {
+        let unit = if recorded { ts_recorded_unit(m, e.unit) } else { e.unit }
+        d.lines.push("export [${js_string(e.name)},${ts_text_or_null(e.local)},${ts_text_or_null(e.from)},${ts_text_or_null(e.imported)},${ts_count_or_null(unit)}]")
+    }
     for star in m.stars { d.lines.push("star [${js_string(star.0)},${star.1}]") }
     let next: u64 = 0
     while next < d.scopes.len() {
@@ -176,7 +224,15 @@ priv fn ts_parsed_lines(file: SourceFile, m: TsModule) -> Vec<str> {
 /// What the file `path` with the text `source` gives, or how it fails.
 priv fn typescript_lines(path: str, source: str) -> Vec<str> needs { NativeTrees } {
     match try parse_typescript(path, source[0..].clone()) {
-        .Ok((file, module)) => ts_parsed_lines(file, module),
+        .Ok((file, module)) => ts_parsed_lines(file, module, false),
+        .Err(f) => [failure_line(f, "<none>")],
+    }
+}
+
+/// `typescript_lines` in the form of the recordings.
+priv fn typescript_recorded_lines(path: str, source: str) -> Vec<str> needs { NativeTrees } {
+    match try parse_typescript(path, source[0..].clone()) {
+        .Ok((file, module)) => ts_parsed_lines(file, module, true),
         .Err(f) => [failure_line(f, "<none>")],
     }
 }

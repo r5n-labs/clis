@@ -7,7 +7,7 @@ test "typescript: every target and symbol of dense sources is what TypeScript ex
         let shown: Vec<str> = []
         for (path, source) in ts_sample(samples, "dense")? {
             shown.push("# $path")
-            shown.append_move(typescript_lines(path, source))
+            shown.append_move(typescript_recorded_lines(path, source))
         }
         assert shown.len() > 1000
         assert_same("dense", answer(mut r, "dense")?, std.text.join(shown, "\n"))
@@ -21,7 +21,7 @@ test "typescript: the sources of the TypeScript tests give the same targets and 
         let samples = ts_samples_path()?
         let shown: Vec<str> = []
         for project in ts_samples(samples)? {
-            for (path, source) in project.files { shown.push("${project.title} $path ${lines_digest(typescript_lines(path, source))}") }
+            for (path, source) in project.files { shown.push("${project.title} $path ${lines_digest(typescript_recorded_lines(path, source))}") }
         }
         assert_same("files", answer(mut r, "files")?, std.text.join(shown, "\n"))
         close_recording(r)?
