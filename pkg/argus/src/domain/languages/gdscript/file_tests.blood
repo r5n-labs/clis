@@ -2,6 +2,8 @@ namespace argus
 
 priv const SCRIPT_THROWS: u64 = 40
 priv const DEEP_SCRIPT: u64 = 100000
+/// Scripts whose recorded symbols are of TypeScript, which did not follow lambda bodies.
+priv const SCRIPT_LAMBDA_RECORDINGS: [str; 6] = ["example.gd", "calls.gd", "lambdas.gd", "crlf/example.gd", "crlf/calls.gd", "crlf/lambdas.gd"]
 
 /// Literals that TypeScript's tests pin, and others at the edges of the escapes.
 priv fn written_script_literals() -> Vec<str> {
@@ -239,12 +241,45 @@ priv fn scripts_text(sources: [(str, str)]) -> str needs { NativeTrees } {
     std.text.join(lines, "\n")
 }
 
+/// Compares each script of the recording except those whose lambda bodies this version reads.
+priv fn assert_written_scripts(expected: str, sources: [(str, str)], text: str) needs { std.sys.Stdio } {
+    let theirs = expected.split("\n")
+    let mine = text.split("\n")
+    assert theirs.len() == mine.len()
+    for i in 0..theirs.len() {
+        if has_text(SCRIPT_LAMBDA_RECORDINGS, sources[i].0) { continue }
+        assert_same("written:${sources[i].0}", theirs[i], mine[i])
+    }
+}
+
 test "gdscript: a script gives the targets and symbols of TypeScript, and a malformed one its message and place" {
     provide { std.sys.Host, NativeTrees.Live, TreeSitter } {
         let r = recording("script-files")?
-        for group in [("written", written_scripts()), ("thrown", thrown_scripts(SCRIPT_THROWS))] {
-            assert_same(group.0, answer(mut r, group.0)?, scripts_text(group.1))
-        }
+        let written = written_scripts()
+        assert_written_scripts(answer(mut r, "written")?, written, scripts_text(written))
+        assert_same("thrown", answer(mut r, "thrown")?, scripts_text(thrown_scripts(SCRIPT_THROWS)))
         close_recording(r)?
+    }
+}
+
+test "gdscript: a lambda's parameters and locals belong to its body and its calls to the unit that holds it" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let example = parse_script_file("example.gd", "class_name Example\nextends Node\nstatic func value(input: int) -> int:\n    var callback = func(): return input\n    return callback.call()\n")?
+        let uses: Vec<str> = []
+        for use in example.symbols.classes[0].methods[0].uses { uses.push(use.name.clone()) }
+        assert has_text(uses, "input")
+        let lambdas = parse_script_file("lambdas.gd", "var on = func named(x):\n\tvar inner = x\n\treturn inner.run()\nfunc f():\n\tvar go = func(a, b := 1) -> int:\n\t\tvar deep = a\n\t\tdeep = 2\n\t\tgo2.call(deep)\n\t\treturn b\n\tgo.call(func(): return self.f())\n\tcallbacks.map(func(c): return c.id)\n")?
+        let class_operations: Vec<str> = []
+        for number in lambdas.symbols.classes[0].operations { class_operations.push(script_expression_text(lambdas.symbols.expressions, number)) }
+        assert has_text(class_operations, "inner.run()")
+        let method = lambdas.symbols.classes[0].methods[0]
+        let operations: Vec<str> = []
+        for number in method.operations { operations.push(script_expression_text(lambdas.symbols.expressions, number)) }
+        assert has_text(operations, "go2.call()")
+        assert has_text(operations, "self.f()")
+        assert has_text(operations, "c.id")
+        let bindings: Vec<str> = []
+        for binding in method.bindings { bindings.push(binding.name.clone()) }
+        for name in ["go", "a", "b", "deep", "c"] { assert has_text(bindings, name) }
     }
 }

@@ -64,11 +64,32 @@ test "contexts: scripts, scenes and autoloads are what TypeScript makes of its o
         let after = thrown_sources(mut d, CHANGED_GODOT_PROJECTS)
         for group in [("pinned", pinned_script_projects()), ("written", written_script_projects()), ("scenes", written_godot_projects())] {
             let cases = provide { Child.Fixed(git_test_vars(home)) } { godot_cases(home, group.0, group.1, [])? }
-            assert_contexts(mut r, group.0, home, cases)?
+            if group.0 == "written" { assert_contexts_without(mut r, group.0, home, cases, ["written 6", "written 6, any size"])? } else { assert_contexts(mut r, group.0, home, cases)? }
         }
         let cases = provide { Child.Fixed(git_test_vars(home)) } { godot_cases(home, "thrown", after, before)? }
         assert_contexts(mut r, "thrown", home, cases)?
         close_recording(r)?
+    }
+}
+
+test "contexts: a bare super() context names the parent method instead of an unresolved call" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-contexts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        let files: Vec<(str, str)> = [
+            ("a.gd", "class_name A\nextends B\nfunc start():\n\tself.go()\nfunc go():\n\tsuper()\n"),
+            ("b.gd", "class_name B\nfunc go():\n\treturn 1\n"),
+        ]
+        let v = provide { Child.Fixed(git_test_vars(home)) } { scanned_versions(home, "\"include\":[\"**/*.gd\"],${sample_questions("")}", files, files, .None)? }
+        let q = method_questions(["references"], v)[0]
+        let targets = review_targets(v)
+        let .Some(at) = targets.find_index({ target => review_target(v, target).id == "methods:a.gd:A.start" }) else { fail std.NotFound {} }
+        let context = build_context(mut ContextBuilder { request_bytes: SAMPLE_REQUEST_BYTES }, mut v, targets[at], q, true)?
+        let found = false
+        for entry in context.related { if entry.path == "b.gd" && entry.source.contains("func go():") { found = true } }
+        assert found
+        if context.unresolved is .Some(notes) { for note in notes { assert !has_text(note.expressions, "super()") } }
     }
 }
 

@@ -93,6 +93,39 @@ priv fn assert_script_projects(mut r: Recording, title: str, projects: [ScriptPr
     assert_same(title, answer(mut r, title)?, std.text.join(lines, "\n"))
 }
 
+/// Whether `line` contains any of `parts`.
+priv fn script_line_omitted(line: str, parts: [str]) -> bool {
+    for part in parts { if line.contains(part) { return true } }
+    false
+}
+
+/// Asserts the lines of `projects`, leaving out those that contain one of `omitted`.
+priv fn assert_script_projects_without(mut r: Recording, title: str, projects: [ScriptProject], omitted: [str]) needs { std.sys.Host, NativeTrees } fails { clikit.Fault } {
+    let lines: Vec<str> = []
+    let scopes: Vec<str> = ["="]
+    for p in projects {
+        for line in script_project_lines(p, mut scopes) { if !script_line_omitted(line, omitted) { lines.push(line.clone()) } }
+    }
+    let expected: Vec<str> = []
+    let text = answer(mut r, title)?
+    for line in text.split("\n") { if !script_line_omitted(line, omitted) { expected.push(line.clone()) } }
+    assert_same(title, std.text.join(expected, "\n"), std.text.join(lines, "\n"))
+}
+
+/// Whether one of `notes` is `expression`.
+priv fn script_unresolved_has(notes: [Unresolved], expression: str) -> bool {
+    for entry in notes { if has_text(entry.expressions, expression) { return true } }
+    false
+}
+
+/// What the class of the script at `path` selects.
+priv fn selected_script_class(mut p: GodotProject, path: str, options: ReferenceOptions) -> Option<ReferenceSelection> {
+    let .Some(file) = file_place(p.files, path) else { return .None }
+    let .Some(at) = p.files.files[file].targets.find_index({ t => t.group == "classes" }) else { return .None }
+    let target = p.files.files[file].targets[at].clone()
+    select_script(mut p.scripts, p.files, target, options)
+}
+
 /// Each depth, with and without fixtures.
 priv fn every_script_depth() -> Vec<ReferenceOptions> {
     let out: Vec<ReferenceOptions> = []
@@ -302,11 +335,122 @@ test "gdscript: selections, callers, declarations and uses of literals are those
         assert_script_projects(mut r, "pinned", pinned)?
         let written: Vec<ScriptProject> = []
         for given in written_script_projects() { written.push(ScriptProject { given: given.clone(), options: every_script_depth() }) }
-        assert_script_projects(mut r, "written", written)?
+        assert_script_projects_without(mut r, "written", written, ["super(x)"])?
         assert_script_projects(mut r, "tight", tight_script_projects())?
         let d = Dice { state: 123456789362436069 }
         let thrown = thrown_script_projects(mut d, SCRIPT_PROJECT_THROWS)
         assert_script_projects(mut r, "thrown", thrown)?
         close_recording(r)?
+    }
+}
+
+test "gdscript: a lambda's calls, parameters and locals belong to the method that holds it" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let basic = scripts_project([("a.gd", "class_name A\nfunc start():\n\tvar cb = func(): helper()\n\tcb.call()\nfunc helper():\n\treturn 1\n")])?
+        let .Some(basic_selection) = selected_script_method(mut basic, "a.gd", "start", ReferenceOptions {}) else { fail std.NotFound {} }
+        assert basic_selection.source.contains("func helper():")
+
+        let passed = scripts_project([
+            ("a.gd", "class_name A\nfunc start():\n\tcallbacks.map(func(item: B): return item.run())\n"),
+            ("b.gd", "class_name B\nfunc run():\n\treturn 1\n"),
+        ])?
+        assert related_text(selected_script_method(mut passed, "a.gd", "start", ReferenceOptions {}), "b.gd").contains("func run():")
+
+        let nested = scripts_project([
+            ("a.gd", "class_name A\nfunc start():\n\tvar outer = func(target: B):\n\t\ttarget.run()\n\t\tvar inner = func(target: C):\n\t\t\ttarget.run()\n\t\tinner.call()\n\touter.call()\n"),
+            ("b.gd", "class_name B\nfunc run():\n\treturn \"b\"\n"),
+            ("c.gd", "class_name C\nfunc run():\n\treturn \"c\"\n"),
+        ])?
+        let nested_selection = selected_script_method(mut nested, "a.gd", "start", ReferenceOptions {})
+        assert related_text(nested_selection, "b.gd").contains("return \"b\"")
+        assert related_text(nested_selection, "c.gd").contains("return \"c\"")
+
+        let member = scripts_project([
+            ("a.gd", "class_name A\nvar target: B\nvar cb = func(): target.run()\n"),
+            ("b.gd", "class_name B\nfunc run():\n\treturn 1\n"),
+        ])?
+        assert related_text(selected_script_class(mut member, "a.gd", ReferenceOptions {}), "b.gd").contains("func run():")
+    }
+}
+
+test "gdscript: a lambda parameter and local shadow names outside it while enclosing locals stay visible" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let param = scripts_project([
+            ("a.gd", "class_name A\nvar target: C\nfunc start():\n\tvar cb = func(target: B): target.run()\n\tcb.call()\n"),
+            ("b.gd", "class_name B\nfunc run():\n\treturn \"b\"\n"),
+            ("c.gd", "class_name C\nfunc run():\n\treturn \"c\"\n"),
+        ])?
+        let param_selection = selected_script_method(mut param, "a.gd", "start", ReferenceOptions {})
+        assert related_text(param_selection, "b.gd").contains("func run():")
+        assert related_text(param_selection, "c.gd").is_empty()
+
+        let local = scripts_project([
+            ("a.gd", "class_name A\nfunc start():\n\tvar target = C.new()\n\tvar cb = func():\n\t\tvar target = B.new()\n\t\ttarget.run()\n\tcb.call()\n\ttarget.run()\n"),
+            ("b.gd", "class_name B\nfunc run():\n\treturn \"b\"\n"),
+            ("c.gd", "class_name C\nfunc run():\n\treturn \"c\"\n"),
+        ])?
+        let local_selection = selected_script_method(mut local, "a.gd", "start", ReferenceOptions {})
+        assert related_text(local_selection, "b.gd").contains("return \"b\"")
+        assert related_text(local_selection, "c.gd").contains("return \"c\"")
+
+        let outer = scripts_project([
+            ("a.gd", "class_name A\nfunc start():\n\tvar target = B.new()\n\tvar cb = func(): target.run()\n\tcb.call()\n"),
+            ("b.gd", "class_name B\nfunc run():\n\treturn 1\n"),
+        ])?
+        assert related_text(selected_script_method(mut outer, "a.gd", "start", ReferenceOptions {}), "b.gd").contains("func run():")
+
+        let member = scripts_project([
+            ("a.gd", "class_name A\nvar target: C\nvar typed = func(target: B): target.run()\nvar local = func():\n\tvar other = B.new()\n\tother.stop()\nvar unknown = func(target): target.go()\n"),
+            ("b.gd", "class_name B\nfunc run():\n\treturn \"b\"\nfunc stop():\n\treturn \"stopped\"\n"),
+            ("c.gd", "class_name C\nfunc run():\n\treturn \"c\"\nfunc go():\n\treturn \"gone\"\n"),
+        ])?
+        let member_selection = selected_script_class(mut member, "a.gd", ReferenceOptions {})
+        assert related_text(member_selection, "b.gd").contains("return \"b\"") && related_text(member_selection, "b.gd").contains("return \"stopped\"")
+        assert !related_text(member_selection, "c.gd").contains("return \"c\"") && !related_text(member_selection, "c.gd").contains("return \"gone\"")
+    }
+}
+
+test "gdscript: super() calls the same method of the nearest ancestor" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let direct = scripts_project([
+            ("a.gd", "class_name A\nextends B\nfunc start():\n\tself.go()\nfunc go():\n\tsuper()\n"),
+            ("b.gd", "class_name B\nfunc go():\n\treturn \"b\"\n"),
+        ])?
+        assert related_text(selected_script_method(mut direct, "a.gd", "start", ReferenceOptions {}), "b.gd").contains("return \"b\"")
+
+        let init = scripts_project([
+            ("a.gd", "class_name A\nextends B\nfunc start():\n\tA.new()\nfunc _init():\n\tsuper()\n"),
+            ("b.gd", "class_name B\nfunc _init():\n\tpass\n"),
+        ])?
+        assert related_text(selected_script_method(mut init, "a.gd", "start", ReferenceOptions {}), "b.gd").contains("func _init():")
+
+        let nearest = scripts_project([
+            ("a.gd", "class_name A\nextends B\nfunc start():\n\tself.go()\nfunc go():\n\tsuper()\n"),
+            ("b.gd", "class_name B\nextends C\nfunc go():\n\treturn \"b\"\n"),
+            ("c.gd", "class_name C\nfunc go():\n\treturn \"c\"\n"),
+        ])?
+        let nearest_selection = selected_script_method(mut nearest, "a.gd", "start", ReferenceOptions {})
+        assert related_text(nearest_selection, "b.gd").contains("return \"b\"")
+        assert !related_text(nearest_selection, "c.gd").contains("return \"c\"")
+
+        let far = scripts_project([
+            ("a.gd", "class_name A\nextends B\nfunc start():\n\tself.go()\nfunc go():\n\tsuper()\n"),
+            ("b.gd", "class_name B\nextends C\nfunc other():\n\tpass\n"),
+            ("c.gd", "class_name C\nfunc go():\n\treturn \"c\"\n"),
+        ])?
+        assert related_text(selected_script_method(mut far, "a.gd", "start", ReferenceOptions {}), "c.gd").contains("return \"c\"")
+
+        let absent = scripts_project([
+            ("a.gd", "class_name A\nextends B\nfunc start():\n\tself.go()\nfunc go():\n\tsuper()\n"),
+            ("b.gd", "class_name B\nfunc other():\n\tpass\n"),
+        ])?
+        let .Some(absent_selection) = selected_script_method(mut absent, "a.gd", "start", ReferenceOptions {}) else { fail std.NotFound {} }
+        let .Some(absent_notes) = absent_selection.unresolved else { fail std.NotFound {} }
+        assert script_unresolved_has(absent_notes, "super()")
+
+        let outside = scripts_project([("a.gd", "class_name A\nextends Node\nfunc start():\n\tself.go()\nfunc go():\n\tsuper()\n")])?
+        let .Some(outside_selection) = selected_script_method(mut outside, "a.gd", "start", ReferenceOptions {}) else { fail std.NotFound {} }
+        let .Some(outside_notes) = outside_selection.unresolved else { fail std.NotFound {} }
+        assert script_unresolved_has(outside_notes, "super()")
     }
 }
