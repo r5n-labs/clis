@@ -41,7 +41,7 @@ priv fn gitlab_auth(root: str, api_url: str) -> str needs { std.sys.Fs, std.sys.
 priv fn ensure_curl_available(root: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let probe = try command_run("curl", ["--version"], root)
     if probe is .Ok(r) && r.ok { return }
-    fail clikit.Fault { tag: EXIT_TAG, message: "curl is not installed", hint: "Install curl: Sisyphus reaches the GitLab API through it (for example: apk add curl)" }
+    fail clikit.Fault { tag: EXIT_TAG, message: "curl is not installed", hint: "Install curl: Sisyphus reaches the GitLab API through it (for example: apt-get install curl)" }
 }
 
 /// Whether `text` holds a CR or LF, which would end a curl config line or a header.

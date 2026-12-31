@@ -76,7 +76,7 @@ test "provider: resolves GitLab credentials from GITLAB_TOKEN, CI_JOB_TOKEN or g
             assert gitlab_requests(g) == ["GET /api/v4/projects/acme%2Ftools private-token=$FIXTURE_GITLAB_TOKEN"]
             provide { Child.Fixed(git_only_env(f, provider_env(f))?) } {
                 provide { std.sys.Env.Fixed(both.clone()) } {
-                    assert creation_outcome(root, .Some(info.clone()), .None) == "Exit: curl is not installed | Install curl: Sisyphus reaches the GitLab API through it (for example: apk add curl)"
+                    assert creation_outcome(root, .Some(info.clone()), .None) == "Exit: curl is not installed | Install curl: Sisyphus reaches the GitLab API through it (for example: apt-get install curl)"
                 }
             }
             let padded = std.sys.EnvMap.from([("GITLAB_TOKEN", " $FIXTURE_GITLAB_TOKEN\n")])?
