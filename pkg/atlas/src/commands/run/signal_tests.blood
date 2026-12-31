@@ -236,3 +236,16 @@ test "run:signal forwards only what a terminal does not send itself" {
     assert exit_code(.Signal { number: 15 }) == 143
     assert exit_code(.Unknown) == 1
 }
+
+test "run:signal a reader that went away leaves Atlas with exit code 0, not with a signal" {
+    provide { std.sys.Host, std.sys.ProcSys } {
+        let t = std.r#test.TempDir.with_prefix("atlas-pipe")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = files_in(t)?
+        for words in ["--help", "--help --json", "--version"] {
+            let script = "{ sleep 0.3; \"$$0\" $words; echo \"code $$?\" >&2; } | true"
+            let _ = exit_of(start_detached(f, ["/bin/sh", "-c", script, atlas_bin()])?)
+            assert std.sys.Fs.read_text(f.out)? == "code 0\n"
+        }
+    }
+}

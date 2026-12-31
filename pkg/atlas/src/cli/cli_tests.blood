@@ -268,6 +268,9 @@ priv layer FailingStdout(kind: std.sys.IoKind): std.sys.Stdio needs { std.sys.St
     fn write_out(bytes: [u8]) fails { std.sys.IoError } {
         fail std.sys.IoError { kind, path: "<stdout>" }
     }
+    fn write_out_no_sigpipe(bytes: [u8]) fails { std.sys.IoError } {
+        fail std.sys.IoError { kind, path: "<stdout>" }
+    }
     ..
 }
 

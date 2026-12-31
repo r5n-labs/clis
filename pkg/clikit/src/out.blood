@@ -19,9 +19,10 @@ pub fn pretty(v: std.json.Value) -> str {
 pub const STDOUT_FAILED: u8 = 1
 
 /// Writes `text` to stdout and returns the exit code that leaves: 0 when it was written or the
-/// reader went away, otherwise `STDOUT_FAILED` after saying why on stderr.
+/// reader went away, otherwise `STDOUT_FAILED` after saying why on stderr. A reader that went away
+/// must not end the program by a signal, which a pipeline reports as a failure.
 pub fn write_stdout(text: str) -> u8 needs { std.sys.Stdio } {
-    try { std.sys.Stdio.write_out(text)? } catch {
+    try { std.sys.Stdio.write_out_no_sigpipe(std.bytes.of_str(text))? } catch {
         std.sys.IoError { kind, .. } => {
             if kind is .BrokenPipe { return 0 }
             write_stderr("error: Failed to write to stdout: ${kind.message()}")
