@@ -193,6 +193,21 @@ test "run:cli runs the command in --cwd, resolved and with ~ expanded" {
     }
 }
 
+test "run:cli resolves --cwd through symbolic links for the config and the command" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-run")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let p = project_in(t, "{\"profiles\":{\"linked\":{\"vars\":{\"FROM_LINK\":\"yes\"}}}}")?
+        let src = std.path.join(p.root, "src")
+        std.sys.Fs.make_dir_all(src)?
+        let alias = t.join("alias")?
+        std.sys.Fs.symlink(src, alias)?
+        let ran = atlas_run(p, ["--cwd", alias, "-p", "linked", "sh", "-c", "printf '%s|%s' \"$$FROM_LINK\" \"$$(pwd)\""], [])?
+        assert ran.code == 0
+        assert ran.out == "yes|$src"
+    }
+}
+
 test "run:cli looks a command up on a PATH the profiles set, from the command's directory" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("atlas-run")?

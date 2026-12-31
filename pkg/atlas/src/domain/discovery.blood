@@ -30,6 +30,56 @@ pub fn exists_followed(path: str) -> bool needs { std.sys.Fs } {
     std.sys.Fs.exists(target) ?? false
 }
 
+/// Whether a config stands at `path` after following symbolic links: only a missing entry or a
+/// component that is no directory means there is none.
+priv fn config_presence(path: str) -> Result<bool, std.sys.IoError> needs { std.sys.Fs } {
+    let target: str = try { std.sys.Fs.resolve(path)? } catch {
+        std.sys.IoError { kind, path: at } => {
+            if kind is .NotFound || kind is .NotDir { return .Ok(false) }
+            return .Err(std.sys.IoError { kind, path: at })
+        },
+    }
+    let present: bool = try { std.sys.Fs.exists(target)? } catch {
+        std.sys.IoError { kind, path: at } => {
+            if kind is .NotFound || kind is .NotDir { return .Ok(false) }
+            return .Err(std.sys.IoError { kind, path: at })
+        },
+    }
+    .Ok(present)
+}
+
+/// Whether the `.atlas` directory that would hold the config `path` is visible.
+priv fn atlas_dir_present(path: str) -> bool needs { std.sys.Fs } {
+    let _ = try { std.sys.Fs.lstat(parent_dir(path))? } catch {
+        std.sys.IoError { .. } => return false,
+    }
+    true
+}
+
+/// Whether a project config stands at `path`; an inspection failure is refused when `.atlas`
+/// is present, while an ancestor that cannot be searched is treated as having no config.
+priv fn project_config_present(path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    match config_presence(path) {
+        .Ok(present) => present,
+        .Err(e) => {
+            if !atlas_dir_present(path) { return false }
+            fail inspect_failed(path, path, e)
+        },
+    }
+}
+
+/// Whether the global config stands at `path`; an inspection failure is reported as a read
+/// failure when `.atlas` is present.
+priv fn global_config_present(path: str) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    match config_presence(path) {
+        .Ok(present) => present,
+        .Err(e) => {
+            if !atlas_dir_present(path) { return false }
+            fail clikit.io_fault("AtlasReadFailed", "Failed to read Atlas config $path", "Check that the path is a readable file", e)
+        },
+    }
+}
+
 /// The user's home directory, from `HOME`.
 pub fn home_dir() -> str needs { std.sys.Env } fails { clikit.Fault } {
     let .Some(home) = std.sys.Env.var("HOME") else { fail clikit.fault("AtlasNoHome", "Cannot find the home directory: HOME is not set", "Set HOME to your home directory") }
@@ -41,8 +91,8 @@ pub fn home_dir() -> str needs { std.sys.Env } fails { clikit.Fault } {
 pub fn discover(cwd: str, home: str) -> Discovered needs { std.sys.Fs, std.sys.Env, clikit.Sys } fails { clikit.Fault } {
     let global_candidate = config_path_in(home)
     let found = Discovered { cwd: cwd.clone(), home: home.clone() }
-    if exists_followed(global_candidate) { found.global_path = .Some(global_candidate) }
-    if nearest_project_config(cwd, home) is .Some(path) {
+    if global_config_present(global_candidate)? { found.global_path = .Some(global_candidate) }
+    if nearest_project_config(cwd, home)? is .Some(path) {
         let root = parent_dir(parent_dir(path))
         check_trusted(root, path)?
         found.project_path = .Some(path)
@@ -52,11 +102,11 @@ pub fn discover(cwd: str, home: str) -> Discovered needs { std.sys.Fs, std.sys.E
 }
 
 /// The nearest `.atlas/config.json` from `cwd` upward that is not the home directory's own.
-pub fn nearest_project_config(cwd: str, home: str) -> Option<str> needs { std.sys.Fs } {
+pub fn nearest_project_config(cwd: str, home: str) -> Option<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let home_identity = canonical(home)
     loop (current: str = cwd.clone()) {
         let candidate = config_path_in(current)
-        if exists_followed(candidate) {
+        if project_config_present(candidate)? {
             let is_home = current == home || canonical(current) == home_identity
             if !is_home { break .Some(candidate) }
         }

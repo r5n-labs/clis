@@ -34,6 +34,23 @@ test "cli: points at atlas profiles when the config cannot be used" {
     }
 }
 
+test "cli: --help still answers beside an unreadable project config" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-cli")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.join("home")?
+        let work = t.join("work")?
+        std.sys.Fs.make_dir_all(home)?
+        let atlas = std.path.join(work, ".atlas")
+        put(std.path.join(atlas, "config.json"), EMPTY_CONFIG)?
+        chmod("000", atlas)?
+        let help = spawn_atlas(work, home, ["--help"], [])?
+        assert help.code == 0
+        assert help.out.contains("Shows why the Atlas config here cannot be used")
+        chmod("755", atlas)?
+    }
+}
+
 test "cli: suggests adding profiles to a config without any" {
     provide { std.sys.MemFs } {
         put(PROJECT_CONFIG, EMPTY_CONFIG)?

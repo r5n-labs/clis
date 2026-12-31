@@ -64,6 +64,26 @@ test "init: has no --force" {
     }
 }
 
+test "init: still writes its config beside an unreadable ancestor .atlas" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-init")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.join("home")?
+        std.sys.Fs.make_dir_all(home)?
+        let outer = t.join("outer")?
+        let atlas = std.path.join(outer, ".atlas")
+        put(std.path.join(atlas, "config.json"), EMPTY_CONFIG)?
+        let work = std.path.join(outer, "work")
+        std.sys.Fs.make_dir_all(work)?
+        chmod("000", atlas)?
+        let ran = spawn_atlas(work, home, ["init"], [])?
+        assert ran.code == 0
+        assert ran.out == "Created ${std.path.join(work, ".atlas/config.json")}\n"
+        assert ran.err == ""
+        chmod("755", atlas)?
+    }
+}
+
 test "init: warns once that an ancestor's profiles are now hidden" {
     provide { std.sys.MemFs } {
         put("/work/.atlas/config.json", EMPTY_CONFIG)?
