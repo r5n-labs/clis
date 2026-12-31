@@ -23,10 +23,13 @@ pub struct PrRequest {
 pub service Forge default Forge.Missing {
     /// The repository's default branch.
     fn default_branch() -> str fails { clikit.Fault };
-    /// The open pull request from `head` that carries `label`, if any.
-    fn find_pr(head: str, label: str) -> Option<PullRequest> fails { clikit.Fault };
+    /// The open pull request from `head` in this repository, preferring one that carries `label`,
+    /// then one based on `base`; an empty filter is ignored.
+    fn find_pr(head: str, label: str, base: str) -> Option<PullRequest> fails { clikit.Fault };
     /// Sets the title and body of pull request `number`.
     fn update_pr(number: u64, title: str, body: str) fails { clikit.Fault };
+    /// Adds the label `name` to pull request `number`.
+    fn add_label(number: u64, name: str) fails { clikit.Fault };
     /// Creates the label `name` unless it exists.
     fn ensure_label(name: str, color: str, description: str) fails { clikit.Fault };
     /// Opens a pull request.
@@ -44,8 +47,9 @@ priv fn missing_provider() -> clikit.Fault {
 /// No git host: every call fails `ProviderNotDetected`.
 pub layer Forge.Missing: Forge {
     fn default_branch() -> str fails { clikit.Fault } { fail missing_provider() }
-    fn find_pr(_head: str, _label: str) -> Option<PullRequest> fails { clikit.Fault } { fail missing_provider() }
+    fn find_pr(_head: str, _label: str, _base: str) -> Option<PullRequest> fails { clikit.Fault } { fail missing_provider() }
     fn update_pr(_number: u64, _title: str, _body: str) fails { clikit.Fault } { fail missing_provider() }
+    fn add_label(_number: u64, _name: str) fails { clikit.Fault } { fail missing_provider() }
     fn ensure_label(_name: str, _color: str, _description: str) fails { clikit.Fault } { fail missing_provider() }
     fn create_pr(_request: PrRequest) -> PullRequest fails { clikit.Fault } { fail missing_provider() }
 }
@@ -65,12 +69,12 @@ priv fn record_call(path: str, line: str) needs { std.sys.Fs } fails { clikit.Fa
 }
 
 /// A git host for tests: it records each call as one line in the file `log` (`find`, `label`,
-/// `create`, `update`, and the title and body of a created or updated pull request in
-/// `<log>.title` and `<log>.body`), reports `base` as the default branch and `existing` as the open
-/// release pull request, and creates pull request #42.
+/// `label <number> <name>`, `create`, `update`, and the title and body of a created or updated
+/// pull request in `<log>.title` and `<log>.body`), reports `base` as the default branch and
+/// `existing` as the open release pull request, and creates pull request #42.
 pub layer Forge.Recorded(move log: str, move base: str, move existing: Option<PullRequest>): Forge needs { std.sys.Fs } {
     fn default_branch() -> str fails { clikit.Fault } { base.clone() }
-    fn find_pr(_head: str, _label: str) -> Option<PullRequest> fails { clikit.Fault } {
+    fn find_pr(_head: str, _label: str, _base: str) -> Option<PullRequest> fails { clikit.Fault } {
         record_call(log, "find")?
         existing.clone()
     }
@@ -78,6 +82,9 @@ pub layer Forge.Recorded(move log: str, move base: str, move existing: Option<Pu
         record_call(log, "update $number")?
         record_call("$log.title", title)?
         record_call("$log.body", body)?
+    }
+    fn add_label(number: u64, name: str) fails { clikit.Fault } {
+        record_call(log, "label $number $name")?
     }
     fn ensure_label(name: str, _color: str, _description: str) fails { clikit.Fault } {
         record_call(log, "label $name")?

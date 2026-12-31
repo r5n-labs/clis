@@ -276,18 +276,38 @@ priv fn gitlab_default_branch(p: GitProvider) -> str needs { std.sys.Fs, std.sys
     if branch.is_empty() { DEFAULT_BRANCH } else { branch }
 }
 
-priv fn gitlab_find_pr(p: GitProvider, head: str, label: str) -> Option<ProviderPr> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
-    let params: Vec<(str, str)> = [("per_page", "1"), ("state", "opened")]
+/// Whether merge request `v` has its head in the target project: a fork has another source
+/// project. A missing or malformed project field does not count.
+priv fn gitlab_same_project(v: std.json.Value) -> bool {
+    let .Some(.Number(source)) = field(v, "source_project_id") else { return false }
+    let .Some(source_id) = parse_number(source.text) else { return false }
+    let target: Option<u64> = match field(v, "target_project_id") {
+        .Some(.Number(target_number)) => parse_number(target_number.text),
+        .None => match field(v, "project_id") {
+            .Some(.Number(project_number)) => parse_number(project_number.text),
+            _ => .None,
+        },
+        _ => .None,
+    }
+    let .Some(target_id) = target else { return false }
+    source_id == target_id
+}
+
+priv fn gitlab_find_pr(p: GitProvider, head: str, label: str, base: str) -> Option<ProviderPr> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    let params: Vec<(str, str)> = [("per_page", "100"), ("state", "opened")]
     if !head.is_empty() { params.push(("source_branch", head.clone())) }
-    if !label.is_empty() { params.push(("labels", label.clone())) }
     let r = try gitlab_json(p, "GET", "/projects/${gitlab_project(p)}/merge_requests?${query_of(params)}", .None)
     let doc = match r {
         .Ok(found) => found,
         .Err(f) => fail gitlab_failed(p, "list merge requests", f),
     }
     let .List { items } = doc else { return .None }
-    if items.len() == 0 { return .None }
-    .Some(gitlab_mr(items[0]))
+    let own: Vec<ProviderPr> = []
+    for i in 0..items.len() {
+        if !gitlab_same_project(items[i]) { continue }
+        own.push(gitlab_mr(items[i]))
+    }
+    preferred_pr(own, label, base)
 }
 
 priv fn gitlab_create_pr(p: GitProvider, request: PrRequest) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
@@ -301,6 +321,11 @@ priv fn gitlab_update_pr(p: GitProvider, number: u64, title: str, body: str) nee
     if !title.is_empty() { pairs.push(("title", clikit.str_json(title))) }
     if !body.is_empty() { pairs.push(("description", clikit.str_json(body))) }
     let _ = gitlab_api(p, "PUT", "/projects/${gitlab_project(p)}/merge_requests/$number", .Some(std.json.encode(from_members(pairs))), false)?
+}
+
+priv fn gitlab_add_label(p: GitProvider, number: u64, name: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    let body = from_members([("add_labels", clikit.str_json(name))])
+    let _ = gitlab_api(p, "PUT", "/projects/${gitlab_project(p)}/merge_requests/$number", .Some(std.json.encode(body)), false)?
 }
 
 priv fn gitlab_get_pr(p: GitProvider, number: u64) -> ProviderPr needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
