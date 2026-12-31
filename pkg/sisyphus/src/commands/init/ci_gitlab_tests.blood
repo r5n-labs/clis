@@ -150,12 +150,33 @@ test "ci: GitLab updates the release merge request on a push, in one queue with 
     }
 }
 
+test "ci: GitLab jobs use a glibc image, install with apt and carry what sis needs" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-gitlab-image")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let w = gitlab_workflow(t.path())?
+        assert !w.text.contains("apk")
+        for job in ["handle-merge", "handle-push", "release"] {
+            assert node_text(w.doc, [job.clone(), "image"]) == "oven/bun:debian"
+            let before = strs_of(jlist(items_at(w.doc, [job.clone(), "before_script"])))
+            let script = join(strs_of(jlist(items_at(w.doc, [job.clone(), "script"]))), "\n")
+            assert script.contains("sis ")
+            let install = if job == "release" {
+                "apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates nodejs npm"
+            } else {
+                "apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates"
+            }
+            assert contains_str(before, install)
+        }
+    }
+}
+
 test "ci: GitLab provisions npm 11 and registry authentication" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-ci-gitlab-npm")?
         defer std.r#test.TempDir.close_quiet(move t)
         let w = gitlab_workflow(t.path())?
-        for part in ["apk add --no-cache git nodejs npm", "npm@11.21.3", "if [ -n \"$$NPM_TOKEN\" ]; then", "npm config set //registry.npmjs.org/:_authToken", "NPM_TOKEN is not set", "\"$${CI_SERVER_URL}/$${CI_PROJECT_PATH}.git\"", "rm -f $RUN_LEDGER_DIR/.write.lock", "$RUN_LEDGER_DIR/.write.lock.*.claim", "sis roll --resume"] {
+        for part in ["apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates nodejs npm", "npm@11.21.3", "if [ -n \"$$NPM_TOKEN\" ]; then", "npm config set //registry.npmjs.org/:_authToken", "NPM_TOKEN is not set", "\"$${CI_SERVER_URL}/$${CI_PROJECT_PATH}.git\"", "rm -f $RUN_LEDGER_DIR/.write.lock", "$RUN_LEDGER_DIR/.write.lock.*.claim", "sis roll --resume"] {
             assert w.text.contains(part)
         }
         assert !w.text.contains("https://$${CI_SERVER_HOST}")
