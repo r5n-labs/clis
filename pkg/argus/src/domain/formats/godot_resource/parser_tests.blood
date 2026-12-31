@@ -148,3 +148,13 @@ test "resource: a scene is searched once however many nodes it holds" {
         }
     }
 }
+
+/// The TypeScript version read on to the next quotation mark, so the recording has no such string.
+test "resource: a string may end in an escaped backslash" {
+    provide { NativeTrees.Live, TreeSitter } {
+        for (literal, value) in [("\"C:\\\\\"", "C:\\"), ("\"a\\\\\\\"b\"", "a\\\"b"), ("\"\\\\\\\\\"", "\\\\")] {
+            let (sections, _) = parse_resource("paths.tres", "[resource]\nfirst = $literal\nsecond = \"last\"\n")?
+            assert sections.len() == 1 && sections[0].strings == [value.clone(), "last"]
+        }
+    }
+}

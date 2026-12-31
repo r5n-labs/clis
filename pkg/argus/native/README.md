@@ -15,7 +15,7 @@ Argus parses TypeScript, TSX, GDScript, Godot resources and Blood with tree-sitt
 
 The licence texts are in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-The patch for TypeScript adds `export type * from` and `export type * as name from`, import types as array elements and in indexed types, variance annotations and auto-accessor fields. The one for Godot resources adds trailing commas in arrays and dictionaries, and dots in property paths. The one for Blood adds `let assert <pattern> = <value>`.
+The patch for TypeScript adds `export type * from` and `export type * as name from`, import types as array elements and in indexed types, variance annotations and auto-accessor fields. The one for Godot resources adds trailing commas in arrays and dictionaries, and dots in property paths, and ends a string after an escaped backslash (`"C:\\"`). The one for Blood adds `let assert <pattern> = <value>`.
 
 Take the Blood grammar from `anomalyco/blood` at the tag of a release, not from the mirror `anomalyco/tree-sitter-blood`, which can be older than the syntax in use. What it still refuses in the 6,248 sources of Blood 0.0.25 are eight files: tagged strings such as `sql"…"` where one expression is expected, type arguments that end an expression (`Option.None<f32>`), a pipe closure after a call, `${...}` in the title of a test, and the manifest of a migration. It also reads `if a is .List { items } && items.len() != n() { … }` as an `if` that ends after `{ items }`; the source of the function is whole, but `items` is then no local.
 
