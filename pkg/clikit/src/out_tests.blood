@@ -77,6 +77,7 @@ test "clikit: report_fault cleans its message, hint and causes for text and for 
     }
     provide { std.sys.Stdio.Capture, std.sys.Env.Fixed(env_with("/", [])) } {
         assert report_fault(f, true) == 3
+        assert stdout_of().contains("\\u0085") && !stdout_of().contains("\u{85}")
         assert error_field(stdout_of(), "message") == raw
         assert error_field(stdout_of(), "hint") == raw
         let doc = doc_of(stdout_of())

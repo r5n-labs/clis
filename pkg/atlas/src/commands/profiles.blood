@@ -61,7 +61,7 @@ pub fn show_profile(loaded: Loaded, name: str) -> clikit.Outcome fails { clikit.
         .Some(p) => ", overrides ${clikit.sanitise(p, false)}",
         .None => "",
     }
-    let text = "${clikit.sanitise(entry.name, false)} (${layer_name(entry.layer)}: ${clikit.sanitise(entry.path, false)}$shadows)\n${std.json.encode_pretty(profile)}"
+    let text = "${clikit.sanitise(entry.name, false)} (${layer_name(entry.layer)}: ${clikit.sanitise(entry.path, false)}$shadows)\n${clikit.sanitise(std.json.encode_pretty(profile), true)}"
     clikit.Outcome { doc: doc.finish(), text }
 }
 
