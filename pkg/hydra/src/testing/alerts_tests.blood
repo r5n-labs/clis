@@ -40,7 +40,7 @@ priv fn open_course_queue(root: str) -> AlertQueue needs { std.sys.Fs, std.sys.E
 /// What the queue of the home in `root` does in the steps of `course`, when curl prints `printed`:
 /// after each delivery the requests, what came of them, what the command sink got and what the file
 /// of the queue holds.
-priv fn run_alert_course(root: str, course: str, printed: [str]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, clikit.Sys } fails { clikit.Fault, std.sys.IoError } {
+priv fn run_alert_course(root: str, course: str, printed: [str]) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Random, clikit.Sys } fails { clikit.Fault, std.sys.IoError } {
     let doc: std.json.Value = parse_json(course) ?? .Null
     let vars = alert_vars(root)?
     for i in 0..printed.len {
@@ -57,10 +57,10 @@ priv fn run_alert_course(root: str, course: str, printed: [str]) -> str needs { 
             match action {
                 "advance" => std.sys.Clock.Test.advance(std.time.millis(words[1].as_i64() ?? 0)),
                 "put" => put(std.path.join(root, words[1].as_str() ?? ""), (words[2].as_str() ?? "").replace("<root>", root))?,
-                "raise" => raise_alert(mut queue, alert_in(words[1]))?,
+                "raise" => raise_alert(mut queue, alert_in(words[1])),
                 "raise-many" => {
                     for n in 0..(words[1].as_u64() ?? 0) {
-                        raise_alert(mut queue, Alert { reason: .RunnerDown, profile: "p$n" })?
+                        raise_alert(mut queue, Alert { reason: .RunnerDown, profile: "p$n" })
                     }
                 },
                 "reopen" => { queue = open_course_queue(root)? },

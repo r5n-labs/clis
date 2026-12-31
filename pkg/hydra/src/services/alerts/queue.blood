@@ -13,6 +13,8 @@ pub struct AlertQueue {
     pub state: QueueState
     /// What came of each message sent, in order.
     pub events: Vec<DeliveryEvent> = []
+    /// A queue that cannot be opened this pass: raises go to the log and nothing is saved or sent.
+    priv closed: bool = false
 }
 
 /// What came of one message for `sink`.
@@ -36,14 +38,34 @@ priv fn open_alert_queue(home: str, alerts: Option<AlertsConfig>) -> AlertQueue 
     AlertQueue { home: home.clone(), host: std.sys.Env.hostname() ?? "", sinks, state: load_queue(home)? }
 }
 
-/// Queues `alert` for every sink, or counts it when one of its kind was sent lately.
-priv fn raise_alert(mut queue: AlertQueue, alert: Alert) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
+/// A queue that cannot be used in this pass; alerts raised with it go to the log alone.
+priv fn closed_alert_queue(home: str) -> AlertQueue needs { std.sys.Env } {
+    AlertQueue { home: home.clone(), host: std.sys.Env.hostname() ?? "", sinks: [], state: QueueState {}, closed: true }
+}
+
+/// Queues `alert` for every sink, or counts it when one of its kind was sent lately. When the queue
+/// cannot be used, or cannot be written, the alert goes to the log: a supervisor that cannot keep an
+/// alert must still look after the other runners.
+priv fn raise_alert(mut queue: AlertQueue, alert: Alert) needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Random } {
+    if !queue.closed {
+        let kept = try keep_alert(mut queue, alert)
+        let .Err(f) = kept else { return }
+        emit_line("alerts unavailable: ${f.message}")
+        queue.closed = true
+    }
+    for line in render_alert(alert, wall_ms(), 1, .None, queue.host).split("\n") {
+        emit_line(line)
+    }
+}
+
+priv fn keep_alert(mut queue: AlertQueue, alert: Alert) needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { clikit.Fault } {
     raise_beside(mut queue, alert, .None)?
     save_queue(queue.home, queue.state)?
 }
 
 /// Sends what is due, sink after sink. With `flush` it does not wait for the time of a digest.
 priv fn deliver_alerts(mut queue: AlertQueue, flush: bool) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, clikit.Sys, Child } fails { clikit.Fault } {
+    if queue.closed { return }
     for admitted in due_repeats(mut queue.state.reasons, wall_ms()) {
         enqueue_alert(mut queue, admitted, .None)?
     }
