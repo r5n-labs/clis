@@ -44,6 +44,9 @@ test "command: status --github shows the load of this home's runners and says wh
         assert some_idle.stdout.contains("2 online, 1 busy\n") && !some_idle.stdout.contains("all busy")
         let changed = github_scopes(run_hydra(["status", "--github", "--json"], root, vars)?)
         assert changed.len() == 1 && load_numbers(changed[0]) == "2,1,1,2"
+        let planned = parse_json(run_hydra(["cleanup", "--registrations", "--dry-run", "--json"], root, vars)?.stdout) ?? jempty()
+        let planned_scopes = items_of(member(member(planned, "registrations") ?? jempty(), "scopes") ?? jempty())
+        assert planned_scopes.len() == 1 && load_numbers(planned_scopes[0]) == "2,1,1,2"
     }
 }
 
@@ -53,8 +56,8 @@ test "command: status --github gives a scope without runners of this home a zero
         defer std.r#test.TempDir.close_quiet(move t)
         let root = std.sys.Fs.resolve(t.path())?
         build_shell_site(root, ShellCourse { name: "", steps: [], records: [], planted: [] })?
-        let config = r#"{"defaultProfile":"main","profiles":{"main":{"directory":"<root>/runners","name":"r","numberOfMachines":1,"os":"linux","provider":"github","url":"https://github.com/example/repo"},"other":{"directory":"<root>/other","name":"o","numberOfMachines":1,"os":"linux","provider":"github","url":"https://github.com/example/other"}},"runners":[<records>]}"#
-        put(std.path.join(root, ".hydra/config.json"), config.replace("<root>", root).replace("<records>", record_text("r-1", 1, "")))?
+        let config = r#"{"defaultProfile":"main","profiles":{"main":{"directory":"<root>/runners","name":"r","numberOfMachines":1,"os":"linux","provider":"github","url":"https://github.com/example/repo"},"other":{"directory":"<root>/other","name":"o","numberOfMachines":1,"os":"linux","provider":"github","url":"https://github.com/example/other"}},"runners":[<records>]}"#.replace("<records>", record_text("r-1", 1, ""))
+        put(std.path.join(root, ".hydra/config.json"), config.replace("<root>", root))?
         put(std.path.join(root, "api/runners"), listing_text([(1, "r-1", "online", true), (9, "other-9", "online", false)]))?
         let vars = shell_vars(root)?
         let text = run_hydra(["status", "--github"], root, vars)?
