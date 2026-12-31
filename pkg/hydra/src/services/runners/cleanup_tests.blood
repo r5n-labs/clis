@@ -24,7 +24,7 @@ priv fn build_fleet(root: str) needs { std.sys.Fs, std.sys.Process } fails { std
     std.sys.Fs.symlink("$root/keep", std.path.join(root, "runners/r-1/_work/link"))?
     put_old(root, "runners/r-1/.pid", 1, "$NO_PID")?
     put_old(root, "runners/r-2/_work/busy", 1, "12")?
-    put_old(root, "runners/r-2/.pid", 1, "${std.sys.Process.pid()}")?
+    put(std.path.join(root, "runners/r-2/.pid"), "${std.sys.Process.pid()}")?
     put_old(root, "runners/r-3/externals/node", 1, "")?
     for version in ["2.3.4", "2.3.8", "2.3.9", "2.3.10", "2.3", "junk"] {
         put_old(root, "shared/github/$version/bin/Runner.Listener", 1, version)?
@@ -46,7 +46,7 @@ priv struct CleanupCase {
     extra: Vec<str> = []
 }
 
-priv fn cleaned(root: str, c: CleanupCase) -> str needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault, std.sys.IoError } {
+priv fn cleaned(root: str, c: CleanupCase) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault, std.sys.IoError } {
     let runners: Vec<RunnerRecord> = []
     for id in names_in(std.path.join(root, "runners"))? {
         runners.push(recorded(std.path.join(root, "runners/$id")))
@@ -79,7 +79,7 @@ priv fn recorded(directory: str) -> RunnerRecord {
 }
 
 test "runner: a cleanup removes what the TypeScript code removes and nothing else" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, Child.Live } {
         let cases: Vec<CleanupCase> = [
             CleanupCase { title: "all targets" },
             CleanupCase { title: "a dry run", dry_run: true },
@@ -100,7 +100,7 @@ test "runner: a cleanup removes what the TypeScript code removes and nothing els
 }
 
 test "runner: a link that cannot be read keeps every download, and one target is cleaned once" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, Child.Live } {
         let t = std.r#test.TempDir.with_prefix("hydra-cleanup")?
         defer std.r#test.TempDir.close_quiet(move t)
         build_fleet(t.path())?
@@ -143,6 +143,85 @@ test "runner: sizes, tails and the output of a failed program are shown as in Ty
         let r = recording("log-helpers")?
         assert_same("helpers", answer(mut r, "helpers")?, std.text.join(mine, "\n"))
         close_recording(r)?
+    }
+}
+
+test "runner: a linked _work and its target keep their files in a real cleanup and in a dry run" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-cleanup-link")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let runner = std.path.join(root, "runners/r-1")
+        std.sys.Fs.make_dir_all(runner)?
+        put(std.path.join(root, "keep/file"), "precious")?
+        std.sys.Fs.symlink(std.path.join(root, "keep"), std.path.join(runner, "_work"))?
+        for dry in [true, false] {
+            let outcomes = perform_cleanup(CleanupRequest { dry_run: dry, runners: [recorded(runner)], now_ms: NOW_MS, older_than_days: 7.0, profile_directories: [], shared: std.path.join(root, "shared"), targets: ["work"] })?
+            assert outcomes.len() == 1
+            assert outcomes[0].removed == 0 && outcomes[0].freed_bytes == 0 && outcomes[0].skipped.is_empty()
+            assert outcomes[0].linked == ["r-1"] && outcomes[0].error.is_none()
+            assert text_at(std.path.join(root, "keep/file")) == "precious"
+            assert (std.sys.Fs.lstat(std.path.join(runner, "_work"))?).kind is .Symlink
+        }
+    }
+}
+
+test "runner: a runner with a live process in its directory and no pid file keeps its workspace" {
+    provide { std.sys.Host, Child.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-cleanup-live")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let runner = std.path.join(root, "runners/r-1")
+        plant_runner(runner)?
+        put_old(root, "runners/r-1/_work/job/file", 1, "busy")?
+        let pid = spawn_named(root, "${runner}/bin/Runner.Listener run")?
+        let cleaned = try perform_cleanup(CleanupRequest { dry_run: false, runners: [recorded(runner)], now_ms: NOW_MS, older_than_days: 7.0, profile_directories: [], shared: std.path.join(root, "shared"), targets: ["work"] })
+        end_group(pid, root)?
+        let outcomes = cleaned?
+        assert outcomes.len() == 1 && outcomes[0].skipped == ["r-1"]
+        assert outcomes[0].removed == 0 && outcomes[0].freed_bytes == 0
+        assert text_at(std.path.join(runner, "_work/job/file")) == "busy"
+    }
+}
+
+test "runner: a runner that starts while another workspace is emptied keeps its own, and a linked one is named even when it runs" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("hydra-cleanup-late")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let runners: Vec<RunnerRecord> = []
+        for id in ["r-1", "r-2", "r-3"] {
+            plant_runner(std.path.join(root, "runners/$id"))?
+            runners.push(recorded(std.path.join(root, "runners/$id")))
+        }
+        for id in ["r-1", "r-2"] { put_old(root, "runners/$id/_work/job/file", 1, id)? }
+        put(std.path.join(root, "keep/file"), "precious")?
+        std.sys.Fs.symlink(std.path.join(root, "keep"), std.path.join(root, "runners/r-3/_work"))?
+        let running = "echo \"4242 4242 S 00:01 $root/runners/r-2/bin/Runner.Listener run\"; echo \"4343 4343 S 00:01 $root/runners/r-3/bin/Runner.Listener run\""
+        put_mode(root, "bin/ps", "0755", "#!/bin/sh\n[ -e '$root/runners/r-1/_work/job' ] && exit 0\n$running\n")?
+        provide { Child.Fixed(["PATH=$root/bin:/usr/bin:/bin"]) } {
+            let outcomes = perform_cleanup(CleanupRequest { dry_run: false, runners, now_ms: NOW_MS, older_than_days: 7.0, profile_directories: [], shared: std.path.join(root, "shared"), targets: ["work"] })?
+            assert outcomes[0].error.is_none() && outcomes[0].removed == 1
+            assert outcomes[0].skipped == ["r-2"] && outcomes[0].linked == ["r-3"]
+        }
+        assert text_at(std.path.join(root, "runners/r-2/_work/job/file")) == "r-2"
+        assert text_at(std.path.join(root, "keep/file")) == "precious"
+    }
+}
+
+test "runner: a stopped runner has its workspace cleaned" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-cleanup-stopped")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path()
+        let runner = std.path.join(root, "runners/r-1")
+        plant_runner(runner)?
+        put_old(root, "runners/r-1/_work/job/file", 1, "idle")?
+        put_old(root, "runners/r-1/.pid", 1, "$NO_PID")?
+        let outcomes = perform_cleanup(CleanupRequest { dry_run: false, runners: [recorded(runner)], now_ms: NOW_MS, older_than_days: 7.0, profile_directories: [], shared: std.path.join(root, "shared"), targets: ["work"] })?
+        assert outcomes.len() == 1 && outcomes[0].skipped.is_empty()
+        assert outcomes[0].removed == 1 && outcomes[0].freed_bytes == 4
+        assert !(std.sys.Fs.exists(std.path.join(runner, "_work/job/file")) ?? true)
     }
 }
 

@@ -101,7 +101,7 @@ When more than one runner matches and no id is given, `logs` exits 2 and lists t
 
 ### cleanup
 
-`hydra cleanup` frees disk space. By default it prunes `_diag` log files older than 7 days (always keeping the newest runner and worker log per runner) and removes shared runner versions no runner's `externals` link points to (the newest installed version is always kept). `_work` holds job checkouts and caches, so it is never cleaned by default — pass `-w` explicitly. Runners that are currently running are skipped for `_work` cleanup; the [workspace cleanup hook](#workspace-cleanup) clears each job's workspace while runners keep running.
+`hydra cleanup` frees disk space. By default it prunes `_diag` log files older than 7 days (always keeping the newest runner and worker log per runner) and removes shared runner versions no runner's `externals` link points to (the newest installed version is always kept). `_work` holds job checkouts and caches, so it is never cleaned by default — pass `-w` explicitly. Runners that are currently running are skipped for `_work` cleanup and listed in the report: a runner counts as running when its `run.sh`, `Runner.Listener` or `Runner.Worker` appears in the process list, or when its `.pid` names a process that did not start after the file was written. A runner started by hand, or one whose `.pid` is missing or stale while its processes still run, is therefore skipped too. A runner whose `_work` is a symbolic link is left alone together with its target and named in the report (`linked` in JSON); the [workspace cleanup hook](#workspace-cleanup) clears each job's workspace while runners keep running.
 
 - `-l, --logs` prune old `_diag` log files
 - `-w, --work` delete `_work` contents of stopped runners

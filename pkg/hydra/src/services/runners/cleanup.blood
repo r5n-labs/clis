@@ -35,6 +35,8 @@ pub struct CleanupOutcome {
     pub removed: u64 = 0
     /// The runners that were left alone because they run.
     pub skipped: Vec<str> = []
+    /// The runners whose work directory is a symbolic link, which is left alone with its target.
+    pub linked: Vec<str> = []
     pub error: Option<str> = .None
 }
 
@@ -58,7 +60,7 @@ priv fn is_cleanup_due(plan: CleanupPlan, now_ms: i64) -> bool {
 }
 
 /// Cleans every target of `request` and tells what each gave, in the order they are named.
-priv fn perform_cleanup(request: CleanupRequest) -> Vec<CleanupOutcome> needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault } {
+priv fn perform_cleanup(request: CleanupRequest) -> Vec<CleanupOutcome> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
     let out: Vec<CleanupOutcome> = []
     for target in request.targets {
         let done = out.any { o => o.target == target }
@@ -67,7 +69,7 @@ priv fn perform_cleanup(request: CleanupRequest) -> Vec<CleanupOutcome> needs { 
     out
 }
 
-priv fn clean_target(target: str, request: CleanupRequest) -> CleanupOutcome needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault } {
+priv fn clean_target(target: str, request: CleanupRequest) -> CleanupOutcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
     let outcome = CleanupOutcome { target: target.clone() }
     if target == "logs" { clean_logs(request, mut outcome)? }
     if target == "work" { clean_work(request, mut outcome)? }
@@ -113,24 +115,35 @@ priv fn prunable_logs(files: [RunnerLogFile], cutoff: f64) -> Vec<RunnerLogFile>
     out
 }
 
-/// Empties the work directory of every runner whose pid file names no living process.
-priv fn clean_work(request: CleanupRequest, mut outcome: CleanupOutcome) needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault } {
+/// Empties the work directory of every runner that does not run, leaving a linked work directory alone.
+priv fn clean_work(request: CleanupRequest, mut outcome: CleanupOutcome) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, Child } fails { clikit.Fault } {
     for runner in request.runners {
-        if is_runner_active(runner.directory)? {
+        let work = std.path.join(runner.directory, WORK_DIR)
+        let looked = try std.sys.Fs.lstat(work)
+        let linked = match looked {
+            .Ok(st) => st.kind is .Symlink,
+            .Err(e) => if e.kind is .NotFound | .NotDir { false } else { fail file_fault("read $work", e) },
+        }
+        if linked {
+            outcome.linked.push(runner.id.clone())
+            continue
+        }
+        // Looked at anew for each runner: emptying the last directory may have taken minutes.
+        if is_runner_active(runner.directory, list_processes()?) {
             outcome.skipped.push(runner.id.clone())
             continue
         }
-        let work = std.path.join(runner.directory, WORK_DIR)
         if !(std.sys.Fs.exists(work) ?? false) { continue }
         let cleaned = try empty_directory(work, request.dry_run, mut outcome)
         if cleaned is .Err(e) { fail file_fault("clean $work", e) }
     }
 }
 
-priv fn is_runner_active(directory: str) -> bool needs { std.sys.Fs, std.sys.Process } fails { clikit.Fault } {
-    let text: str = text_if_present(std.path.join(directory, PID_FILE))? ?? ""
-    let .Some(pid) = read_pid_text(text) else { return false }
-    pid_answers(pid)
+/// Whether the runner in `directory` runs: a process of it is listed, or its pid file names a process
+/// that did not start after the file was written.
+priv fn is_runner_active(directory: str, list: ProcessList) -> bool needs { std.sys.Fs } {
+    if pid_file_state(directory, list) is .Alive { .. } { return true }
+    !runner_groups(directory_names(directory), list).is_empty()
 }
 
 priv fn empty_directory(directory: str, dry_run: bool, mut outcome: CleanupOutcome) needs { std.sys.Fs } fails { std.sys.IoError } {
