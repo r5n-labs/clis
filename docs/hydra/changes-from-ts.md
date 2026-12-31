@@ -70,6 +70,7 @@ The Blood Hydra keeps the features, `_tag`s, messages and JSON documents of the 
 | `hydra doctor` has two more checks when `config.json` names a GitHub App: `program:openssl` and `program:curl` fail when that program is not on `PATH`, and the text says to install it. | A GitHub App needs both programs here (see GitHub), so their absence would first show when a command needs them. |
 | A file that is not JSON is called `not valid JSON`, and a damaged `alerts/queue.json` has no `causes`. TypeScript passed on what the JavaScript parser or its own checker said, such as `"bad banditype" is not a function`. | Those texts belong to an engine that is gone. The message names the file and what to do, as before. |
 | `hydra -- --help` fails with `Unknown command: --help`. | What follows `--` is no option. TypeScript meant the same, but Bun took the first `--` away before Hydra saw it. |
+| The summary line of each scope of `hydra status --github` ends with how many of this home's runners are online and busy, adding `(all busy)` when every online runner is busy, and each scope of its `--json` document (and of `cleanup --registrations --json`) carries `load` with `online`, `busy`, `idle` and `offline`. Registrations that only GitHub knows are not counted. | Hydra 2's summary counted registrations and runners without saying whether the fleet had spare capacity; the counts come from the same listing, without another request. |
 
 ## Package
 

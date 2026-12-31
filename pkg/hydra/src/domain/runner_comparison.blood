@@ -38,6 +38,34 @@ priv fn keep_reason_name(reason: KeepReason) -> str {
     }
 }
 
+/// How the runners of this home in a scope stand on GitHub.
+@derive(Copy)
+pub struct ScopeLoad {
+    pub online: u64
+    pub busy: u64
+    pub idle: u64
+    pub offline: u64
+}
+
+/// Counts the runners of this home in `rows` by their GitHub state. A registration that only GitHub
+/// knows belongs to somebody else and is left out.
+pub fn scope_load(rows: [RunnerRow]) -> ScopeLoad {
+    let online: u64 = 0
+    let busy: u64 = 0
+    let idle: u64 = 0
+    let offline: u64 = 0
+    for row in rows {
+        if row.local.is_none() { continue }
+        if row.github is .Some(runner) && runner.status == "online" {
+            online += 1
+            if runner.busy { busy += 1 } else { idle += 1 }
+        } else {
+            offline += 1
+        }
+    }
+    ScopeLoad { online, busy, idle, offline }
+}
+
 /// Where a runner exists.
 @derive(std.Eq, Copy)
 pub enum Placement {

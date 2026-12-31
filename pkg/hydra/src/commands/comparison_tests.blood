@@ -1,0 +1,93 @@
+namespace hydra
+
+/// The numbers of the `load` of `scope`, as `online,busy,idle,offline`.
+priv fn load_numbers(scope: std.json.Value) -> str {
+    let load = member(scope, "load") ?? jempty()
+    let online = safe_integer(member(load, "online") ?? .Null) ?? 99
+    let busy = safe_integer(member(load, "busy") ?? .Null) ?? 99
+    let idle = safe_integer(member(load, "idle") ?? .Null) ?? 99
+    let offline = safe_integer(member(load, "offline") ?? .Null) ?? 99
+    "$online,$busy,$idle,$offline"
+}
+
+/// The scopes of the `github` document of `status --json`.
+priv fn github_scopes(ran: Ran) -> Vec<std.json.Value> {
+    let doc = parse_json(ran.stdout) ?? jempty()
+    let github = member(doc, "github") ?? jempty()
+    items_of(member(github, "scopes") ?? jempty())
+}
+
+test "command: status --github shows the load of this home's runners and says when all are busy" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-status")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let records = [record_text("r-1", 1, ""), record_text("r-2", 2, ""), record_text("r-3", 3, ""), record_text("r-4", 4, "")]
+        build_shell_site(root, ShellCourse { name: "", steps: [], records: records.to_vec(), planted: [] })?
+        let registration = r#"{"agentId":<id>,"agentName":"r-<id>","gitHubUrl":"https://github.com/example/repo"}"#
+        for id in [1u64, 2] {
+            put(std.path.join(root, "runners/r-$id/.runner"), registration.replace("<id>", "$id"))?
+        }
+        put(std.path.join(root, "api/runners"), listing_text([(1, "r-1", "online", true), (2, "r-2", "online", true), (3, "r-3", "offline", false), (9, "other-9", "online", true)]))?
+        let vars = shell_vars(root)?
+        let all_busy = run_hydra(["status", "--github"], root, vars)?
+        assert all_busy.code == 0
+        assert all_busy.stdout.contains("4 on GitHub, 4 in this home: 2 in both, 1 recorded without a runner, 1 only here, 1 only on GitHub, 1 stale, 2 online, 2 busy (all busy)")
+        let scopes = github_scopes(run_hydra(["status", "--github", "--json"], root, vars)?)
+        assert scopes.len() == 1
+        assert load_numbers(scopes[0]) == "2,2,0,2"
+        assert member(scopes[0], "rows").is_some() && member(scopes[0], "scope").is_some()
+
+        put(std.path.join(root, "api/runners"), listing_text([(1, "r-1", "online", true), (2, "r-2", "online", false), (3, "r-3", "offline", false), (9, "other-9", "online", true)]))?
+        let some_idle = run_hydra(["status", "--github"], root, vars)?
+        assert some_idle.code == 0
+        assert some_idle.stdout.contains("2 online, 1 busy\n") && !some_idle.stdout.contains("all busy")
+        let changed = github_scopes(run_hydra(["status", "--github", "--json"], root, vars)?)
+        assert changed.len() == 1 && load_numbers(changed[0]) == "2,1,1,2"
+    }
+}
+
+test "command: status --github gives a scope without runners of this home a zero load" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-status")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_shell_site(root, ShellCourse { name: "", steps: [], records: [], planted: [] })?
+        let config = r#"{"defaultProfile":"main","profiles":{"main":{"directory":"<root>/runners","name":"r","numberOfMachines":1,"os":"linux","provider":"github","url":"https://github.com/example/repo"},"other":{"directory":"<root>/other","name":"o","numberOfMachines":1,"os":"linux","provider":"github","url":"https://github.com/example/other"}},"runners":[<records>]}"#
+        put(std.path.join(root, ".hydra/config.json"), config.replace("<root>", root).replace("<records>", record_text("r-1", 1, "")))?
+        put(std.path.join(root, "api/runners"), listing_text([(1, "r-1", "online", true), (9, "other-9", "online", false)]))?
+        let vars = shell_vars(root)?
+        let text = run_hydra(["status", "--github"], root, vars)?
+        assert text.code == 0
+        assert text.stdout.contains("1 online, 1 busy (all busy)")
+        assert text.stdout.contains("0 online, 0 busy\n")
+        let scopes = github_scopes(run_hydra(["status", "--github", "--json"], root, vars)?)
+        assert scopes.len() == 2
+        for scope in scopes {
+            if member(scope, "scope") == .Some(jstr("example/repo")) {
+                assert load_numbers(scope) == "1,1,0,0"
+            } else {
+                assert member(scope, "scope") == .Some(jstr("example/other"))
+                assert load_numbers(scope) == "0,0,0,0"
+            }
+        }
+    }
+}
+
+test "github: status --github fails and writes no summary when a scope cannot be read" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-status")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_shell_site(root, ShellCourse { name: "", steps: [], records: [], planted: [] })?
+        let vars = shell_vars(root)?
+        let text = run_hydra(["status", "--github"], root, vars)?
+        assert text.code == 1
+        assert !text.stdout.contains(" online, ") && text.stderr.contains("List the runners of example/repo failed")
+        let json = run_hydra(["status", "--github", "--json"], root, vars)?
+        assert json.code == 1
+        let doc = parse_json(json.stdout) ?? jempty()
+        assert member(doc, "github").is_none()
+        assert member(member(doc, "error") ?? jempty(), "_tag") == .Some(jstr("Exit"))
+    }
+}

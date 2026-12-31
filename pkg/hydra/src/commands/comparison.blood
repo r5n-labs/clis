@@ -91,7 +91,9 @@ priv fn rows_summary(rows: [RunnerRow]) -> str {
     let local = count_placed(rows, .Local)
     let recorded = count_placed(rows, .Recorded)
     let github = count_placed(rows, .GitHub)
-    "${both + recorded + github} on GitHub, ${both + recorded + local} in this home: $both in both, $recorded recorded without a runner, $local only here, $github only on GitHub, ${count_stale(rows)} stale"
+    let load = scope_load(rows)
+    let all_busy = if load.online > 0 && load.busy == load.online { " (all busy)" } else { "" }
+    "${both + recorded + github} on GitHub, ${both + recorded + local} in this home: $both in both, $recorded recorded without a runner, $local only here, $github only on GitHub, ${count_stale(rows)} stale, ${load.online} online, ${load.busy} busy$all_busy"
 }
 
 priv fn scopes_json(scopes: [ScopeComparison]) -> std.json.Value {
@@ -101,7 +103,8 @@ priv fn scopes_json(scopes: [ScopeComparison]) -> std.json.Value {
         for row in scope.rows {
             rows.push(row_json(row))
         }
-        out.push(from_members([("rows", jlist(rows)), ("scope", jstr(describe_target(scope.target)))]))
+        let load = scope_load(scope.rows)
+        out.push(from_members([("load", from_members([("online", jnum(load.online)), ("busy", jnum(load.busy)), ("idle", jnum(load.idle)), ("offline", jnum(load.offline))])), ("rows", jlist(rows)), ("scope", jstr(describe_target(scope.target)))]))
     }
     jlist(out)
 }
