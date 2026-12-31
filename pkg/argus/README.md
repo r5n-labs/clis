@@ -47,7 +47,7 @@ argus report list
 argus report export --html
 ```
 
-Every answer is saved when it arrives, so repeating `run` asks only for the missing ones. `report create` saves the answers with their sources, `report list` shows the candidates, and `report export --html` prints the path of a page to open in a browser. The page holds its data and scripts and loads nothing.
+Every answer is saved when it arrives, so repeating `run` asks only for the missing ones. `report create` saves the answers with their sources, `report list` shows the candidates, `report export --html` prints the path of a page to open in a browser, and `report export --sarif` writes SARIF 2.1.0 for code scanning. The page holds its data and scripts and loads nothing.
 
 Everything in `.argus/` but the configuration can hold source code, so keep it out of Git:
 
@@ -66,7 +66,7 @@ Everything in `.argus/` but the configuration can hold source code, so keep it o
 | Save the answers and their evidence as a snapshot | `argus report create` |
 | Browse candidates | `argus report list` |
 | Read a saved check or its source | `argus report show <review-id or evidence-id>` |
-| Export the handoff for an agent, one part of it, or the HTML viewer | `argus report export` / `argus report export 1` / `argus report export --html` |
+| Export the handoff for an agent, one part of it, the HTML viewer or SARIF | `argus report export` / `argus report export 1` / `argus report export --html` / `argus report export --sarif` |
 | Import completed verdicts | `argus report verify <verdicts.json>` |
 | Add built-in questions | `argus config preset <names...>` |
 | Add, edit or remove a question of your own | `argus config question <group> [id]` |
@@ -105,7 +105,7 @@ A flag alone does not establish a defect. A report keeps the evidence, the proba
 | [Configuration and questions](https://github.com/r5n-labs/clis/blob/develop/docs/argus/configuration.md) | Presets, the questions about Blood, custom questions, filters and confidence thresholds |
 | [Source and context](https://github.com/r5n-labs/clis/blob/develop/docs/argus/source-and-context.md) | Supported syntax, evidence selection and analysis limits |
 | [Running and caching](https://github.com/r5n-labs/clis/blob/develop/docs/argus/execution.md) | Request budgets, retries, concurrency, cache recovery and storage |
-| [Review and verification](https://github.com/r5n-labs/clis/blob/develop/docs/argus/review.md) | HTML reports, evidence snapshots, review queues and verdict imports |
+| [Review and verification](https://github.com/r5n-labs/clis/blob/develop/docs/argus/review.md) | HTML and SARIF reports, evidence snapshots, review queues and verdict imports |
 | [Scripts and agents](https://github.com/r5n-labs/clis/blob/develop/docs/argus/scripting.md) | JSON documents, failures, exit codes, help as JSON and suggestions |
 | [Using Argus from Ariadne](https://github.com/r5n-labs/clis/blob/develop/docs/argus/ariadne.md) | Candidates in an Ariadne review prompt, in cached or run mode, and the reviewer's answers |
 | [Upgrading](https://github.com/r5n-labs/clis/blob/develop/docs/argus/upgrading.md) | What changes between versions, and the commands that 0.7 removed |

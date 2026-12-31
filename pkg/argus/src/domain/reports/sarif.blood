@@ -1,0 +1,146 @@
+namespace argus
+
+priv const SARIF_VERSION: str = "2.1.0"
+priv const SARIF_SCHEMA: str = "https://json.schemastore.org/sarif-2.1.0.json"
+priv const SARIF_INFO_URI: str = "https://github.com/r5n-labs/clis/blob/develop/pkg/argus/README.md"
+priv const SARIF_BASE_ID: str = "%SRCROOT%"
+
+/// The URI of the project-relative `path` as SARIF writes it.
+priv fn sarif_uri(path: str) -> str {
+    let uri = ""
+    std.enc.push_percent(mut uri, path.replace("\\", "/"), .Path)
+    uri
+}
+
+/// What a result says: the target and what was asked about it, then the answer with its confidence, or
+/// the status of a check without one.
+priv fn sarif_message(item: ReportResult) -> str {
+    let asked = "${item.target}: ${item.instructions}"
+    if item.evaluation is .Some(e) {
+        let percent = (e.answer.confidence * 100.0).round().to_u64()
+        return "$asked\nAnswer: ${e.answer.choice} (confidence ${percent}%)"
+    }
+    if item.reason is .Some(reason) { return "$asked\nNo answer, ${item.status}: $reason" }
+    "$asked\nNo answer, ${item.status}"
+}
+
+/// The SARIF level of a result: its queue says how urgent it is.
+priv fn sarif_level(r: Report, item: ReportResult) -> str {
+    match result_queue(r, item) {
+        "findings" => "error",
+        "documentation" => "warning",
+        "context" => "note",
+        _ => "warning",
+    }
+}
+
+/// What the fields of `q` say about it, for the help of its rule.
+priv fn question_help(q: Question) -> str {
+    let lines: Vec<str> = []
+    if !q.criteria.is_empty() {
+        lines.push("Criteria:")
+        for pair in q.criteria { lines.push("  ${pair.0}: ${pair.1}") }
+    }
+    lines.push("Context: ${q.context}")
+    if !q.context_files.is_empty() { lines.push("Context files: ${joined(q.context_files, ", ")}") }
+    if !q.include.is_empty() { lines.push("Include: ${joined(q.include, ", ")}") }
+    if q.has_comments { lines.push("Comments included") }
+    if !q.flag.is_empty() { lines.push("Flagged answers: ${joined(q.flag, ", ")}") }
+    if q.min_confidence > 0.0 { lines.push("Minimum confidence: ${js_number(q.min_confidence)}") }
+    if q.min_concern_probability is .Some(least) { lines.push("Minimum concern probability: ${js_number(least)}") }
+    if q.review_queues is .Some(queues) {
+        if queues.is_empty() {
+            lines.push("Review queues: none")
+        } else {
+            let pairs: Vec<str> = []
+            for pair in queues { pairs.push("${pair.0} -> ${pair.1}") }
+            lines.push("Review queues: ${joined(pairs, ", ")}")
+        }
+    }
+    joined(lines, "\n")
+}
+
+priv fn sarif_rule(id: str, q: Question) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [
+        ("id", clikit.str_json(id)),
+        ("shortDescription", moved_object([("text", clikit.str_json(q.instructions))])),
+    ]
+    let help = question_help(q)
+    if !help.is_empty() { members.push(("help", moved_object([("text", clikit.str_json(help))]))) }
+    moved_object(members)
+}
+
+priv fn sarif_location(item: ReportResult) -> std.json.Value {
+    let physical: Vec<(str, std.json.Value)> = [
+        ("artifactLocation", moved_object([
+            ("uri", clikit.str_json(sarif_uri(item.path))),
+            ("uriBaseId", clikit.str_json(SARIF_BASE_ID)),
+        ])),
+    ]
+    if item.line > 0 {
+        physical.push(("region", moved_object([
+            ("startLine", count_json(item.line)),
+            ("endLine", count_json(item.line)),
+        ])))
+    }
+    moved_object([("physicalLocation", moved_object(physical))])
+}
+
+priv fn sarif_result(r: Report, item: ReportResult, rule_id: str, rule_index: u64) -> std.json.Value {
+    let members: Vec<(str, std.json.Value)> = [
+        ("ruleId", clikit.str_json(rule_id)),
+        ("ruleIndex", count_json(rule_index)),
+        ("level", clikit.str_json(sarif_level(r, item))),
+        ("message", moved_object([("text", clikit.str_json(sarif_message(item)))])),
+        ("locations", moved_list([sarif_location(item)])),
+        ("partialFingerprints", moved_object([("reviewId", clikit.str_json(item.review_id))])),
+    ]
+    if item.verification is .Some(v) && v.result.verdict == "false_positive" {
+        members.push(("suppressions", moved_list([
+            moved_object([("kind", clikit.str_json("external")), ("status", clikit.str_json("accepted"))]),
+        ])))
+    }
+    moved_object(members)
+}
+
+/// The SARIF 2.1.0 document of the candidates of `r` that the selection asks for.
+priv fn sarif_document(r: Report, include_verified: bool, queue: Option<str>) -> std.json.Value {
+    let all = review_candidates(r, include_verified)
+    let candidates = match queue {
+        .Some(wanted) => all.filter { at => result_queue(r, r.results[at]) == wanted },
+        .None => all,
+    }
+    let rules: Vec<std.json.Value> = []
+    let places: Map<str, u64> = Map.new()
+    let results: Vec<std.json.Value> = []
+    for at in candidates {
+        let item = r.results[at]
+        let q = r.questions[item.definition].1
+        let rule_id = "${item.group}/${q.id}"
+        let place = match places.lookup(rule_id.clone()) {
+            .Some(known) => known,
+            .None => {
+                let next = rules.len()
+                places.insert(rule_id.clone(), next)
+                rules.push(sarif_rule(rule_id, q))
+                next
+            },
+        }
+        results.push(sarif_result(r, item, rule_id, place))
+    }
+    let driver: Vec<(str, std.json.Value)> = [
+        ("name", clikit.str_json(NAME)),
+        ("version", clikit.str_json(VERSION)),
+        ("informationUri", clikit.str_json(SARIF_INFO_URI)),
+        ("rules", moved_list(rules)),
+    ]
+    let run: Vec<(str, std.json.Value)> = [
+        ("tool", moved_object([("driver", moved_object(driver))])),
+        ("results", moved_list(results)),
+    ]
+    moved_object([
+        ("$$schema", clikit.str_json(SARIF_SCHEMA)),
+        ("version", clikit.str_json(SARIF_VERSION)),
+        ("runs", moved_list([moved_object(run)])),
+    ])
+}

@@ -13,7 +13,11 @@ priv fn part_number(text: str) -> u64 fails { clikit.Fault } {
 
 /// `argus report export`.
 priv fn run_report_export(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Random, clikit.Sys } fails { clikit.Fault } {
-    if has_flag(call, "html") { return export_page(call)? }
+    if has_flag(call, "html") {
+        if has_flag(call, "sarif") { fail clikit.usage_error("--html and --sarif cannot be combined", "Choose one output format") }
+        return export_page(call)?
+    }
+    if has_flag(call, "sarif") { return export_sarif(call)? }
     let wanted: Option<u64> = if operand(call, 0) is .Some(target) { .Some(part_number(target)?) } else { .None }
     let queue = selected_queue(call)?
     let SavedReview { report, .. } = open_snapshot(call, candidate_template(call))?
@@ -49,6 +53,16 @@ priv fn export_page(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.St
     let path = if target.is_empty() { html_report_path(review.loaded.state_dir, std.sys.Clock.wall()) } else { absolute(target)? }
     let _ = write_html_report(review.report, path)?
     clikit.Outcome { doc: pairs_json([("path", path.clone()), ("verdictFile", template)]), text: "Report: $path" }
+}
+
+/// `argus report export --sarif`, with the candidates that the selection asks for.
+priv fn export_sarif(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock, clikit.Sys } fails { clikit.Fault } {
+    let queue = selected_queue(call)?
+    let SavedReview { loaded, report, .. } = open_snapshot(call, candidate_template(call))?
+    let target: str = operand(call, 0) ?? ""
+    let path = if target.is_empty() { sarif_report_path(loaded.state_dir, std.sys.Clock.wall()) } else { absolute(target)? }
+    let _ = write_sarif_report(report, queue, has_flag(call, "includeVerified"), path)?
+    clikit.Outcome { doc: pairs_json([("path", path.clone())]), text: "Report: $path" }
 }
 
 /// Says on stderr where the verdicts can be filled in.

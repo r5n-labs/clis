@@ -16,6 +16,7 @@
 | `argus report show <id>` | one check with its question, context and verdict template, or `{ snapshotId, evidenceId, path, source }` for an evidence ID |
 | `argus report export` | `{ snapshotId, batches, parts: [{ number, text }] }` |
 | `argus report export --html` | `{ path, verdictFile }` |
+| `argus report export --sarif` | `{ path }` |
 | `argus report verify` | `{ imported, remaining, uncertain }` |
 
 Any other command rejects `--json` as a usage error, so `argus config preset`, `argus config question` and `argus config set` have only text and an exit code.
