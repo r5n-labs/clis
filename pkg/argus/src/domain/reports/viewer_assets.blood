@@ -102,9 +102,10 @@ function matches(item, filters, candidates) {
 /** What a search looks through: names as the report has them and as the page shows them. */
 function searchedText(item, candidates) {
   const { path, target, question, group, status, reason, verification } = item;
-  const names = [question, group, status, item.evaluation?.answer.choice, verification?.verdict].filter(Boolean);
-  const shown = [...names.map(label), statusLabel(item, candidates.has(item))];
-  return [path, target, ...names, ...shown, reason, verification?.rationale]
+  const choice = item.evaluation?.answer.choice;
+  const shown = [question, group, status, choice, verification?.verdict].filter(Boolean).map(label);
+  const saved = [path, target, question, group, status, choice, reason, verification?.verdict, verification?.rationale];
+  return [...saved, ...shown, statusLabel(item, candidates.has(item))]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
