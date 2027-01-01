@@ -74,6 +74,23 @@ test "profiles: shows one profile as configured with its source" {
     }
 }
 
+test "profiles: control characters in a description are escaped in text and kept in JSON" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, "{\"profiles\":{\"osc\":{\"description\":\"a\\u001b]0;title\\u0007b\\u009dc\"}}}")?
+        let ran = run_mem(MEM_WORK, ["profiles"])
+        assert ran.code == 0
+        assert ran.out.starts_with("osc - a\\u001b]0;title\\u0007b\\u009dc (project)\n")
+        let doc = clikit.doc_of(run_mem(MEM_WORK, ["profiles", "--json"]).out)
+        let .Some(list) = doc.get_view("profiles") else { assert false; return }
+        let .Some(first) = list.at_view(0) else { assert false; return }
+        assert clikit.str_at(first, "description") == "a\u{1b}]0;title\u{7}b\u{9d}c"
+        let shown = run_mem(MEM_WORK, ["profiles", "osc"])
+        assert shown.code == 0
+        assert shown.out.starts_with("osc (project: $PROJECT_CONFIG)\n")
+        assert shown.out.contains("a\\u001b]0;title\\u0007b\\u009dc")
+    }
+}
+
 test "profiles: an unknown profile fails with AtlasUnknownProfile" {
     provide { std.sys.MemFs } {
         profiles_fixture()?

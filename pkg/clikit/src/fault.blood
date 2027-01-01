@@ -32,6 +32,15 @@ pub fn io_fault(tag: str, message: str, hint: str, e: std.sys.IoError) -> Fault 
     Fault { tag: tag.clone(), message: message.clone(), hint: hint.clone(), causes: [describe_io(e)] }
 }
 
+/// `f` with `clean` applied to its message, its hint and each cause.
+pub fn clean_fault(f: Fault, clean: str -> str) -> Fault {
+    let causes: Vec<str> = []
+    for cause in f.causes {
+        causes.push(clean(cause))
+    }
+    Fault { message: clean(f.message), hint: clean(f.hint), causes, ..f.clone() }
+}
+
 /// The operating system's words for `e`, with the path it names.
 pub fn describe_io(e: std.sys.IoError) -> str {
     let text = e.kind.message()

@@ -89,11 +89,12 @@ pub fn write_fault(f: Fault, json: bool) needs { std.sys.Stdio, std.sys.Env } {
 }
 
 /// Writes `f` for people on stderr and, in JSON mode, its document on stdout unless the command
-/// already wrote one; returns its code. A `quiet` one is not written at all.
+/// already wrote one; returns its code. A `quiet` one is not written at all. No control character
+/// reaches the terminal: JSON has an escape for each.
 pub fn report_fault(f: Fault, json: bool) -> u8 needs { std.sys.Stdio, std.sys.Env } {
     if f.quiet { return f.code }
-    if json && !f.reported { let _ = write_stdout(pretty(fault_json(f))) }
-    write_fault(f, json)
+    if json && !f.reported { let _ = write_stdout(sanitise(pretty(fault_json(clean_fault(f) { text => strip_vt(text) })), true)) }
+    write_fault(clean_fault(f) { text => sanitise(text, true) }, json)
     f.code
 }
 

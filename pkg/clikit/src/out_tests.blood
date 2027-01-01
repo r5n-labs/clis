@@ -65,6 +65,28 @@ test "clikit: a failure has colours only for a person at a terminal that shows t
     }
 }
 
+test "clikit: report_fault cleans its message, hint and causes for text and for JSON" {
+    let sample = "a\u{7}b\u{1b}[31mc\nd\u{85}\u{6f22}"
+    let raw = "a\u{7}bc\nd\u{85}\u{6f22}"
+    let shown = "a\\u0007bc\nd\\u0085\u{6f22}"
+    let f = Fault { tag: "ThingFailed", message: sample.clone(), hint: sample.clone(), code: 3, causes: [sample.clone()] }
+    provide { std.sys.Stdio.Capture, std.sys.Env.Fixed(env_with("/", [])) } {
+        assert report_fault(f, false) == 3
+        assert stdout_of() == ""
+        assert stderr_of() == "error: $shown\nhint: $shown\ncaused by: $shown\n"
+    }
+    provide { std.sys.Stdio.Capture, std.sys.Env.Fixed(env_with("/", [])) } {
+        assert report_fault(f, true) == 3
+        assert stdout_of().contains("\\u0085") && !stdout_of().contains("\u{85}")
+        assert error_field(stdout_of(), "message") == raw
+        assert error_field(stdout_of(), "hint") == raw
+        let doc = doc_of(stdout_of())
+        let .Some(e) = doc.get_view("error") else { assert false; return }
+        assert strings_at(e, "causes") == [raw]
+        assert stderr_of() == "error: $shown\nhint: $shown\ncaused by: $shown\n"
+    }
+}
+
 test "clikit: a result that is no success gives its own exit code once it is written" {
     let failed = Outcome { doc: .Null, text: "1 problem", code: 4 }
     provide { std.sys.Stdio.Capture } {
