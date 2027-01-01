@@ -1,5 +1,24 @@
 # @r5n/ariadne
 
+## 🐛 0.23.1 (2027-01-01)
+
+### 🪨 Build
+
+- [`dd8fd3e`](https://github.com/r5n-labs/clis/commit/dd8fd3e) build(blood): build with Blood 0.0.30 (#333)
+  <details>
+  <summary>Details</summary>
+
+  The current Blood refuses to work in a checkout that pins an older release,
+  so everyone with an updated toolchain had to override the pin.
+  
+  No source changes: 0.0.30 leaves the library's signatures as they were, and
+  the contents of the three locked packages are the same.
+  
+  For arm64 outside Windows, Blood now needs Clang 18, or Apple Clang 17. The
+  action that installs Blood asks Linux arm64 runners for 18, and the documents
+  name the new floors.
+  </details>
+
 ## ✨ 0.23.0 (2027-01-01)
 
 ### 🪨 Features

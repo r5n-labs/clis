@@ -1,0 +1,22 @@
+{
+  "commits": [
+    {
+      "body": "The current Blood refuses to work in a checkout that pins an older release,\nso everyone with an updated toolchain had to override the pin.\n\nNo source changes: 0.0.30 leaves the library's signatures as they were, and\nthe contents of the three locked packages are the same.\n\nFor arm64 outside Windows, Blood now needs Clang 18, or Apple Clang 17. The\naction that installs Blood asks Linux arm64 runners for 18, and the documents\nname the new floors.",
+      "hash": "dd8fd3e",
+      "message": "build with Blood 0.0.30 (#333)",
+      "packages": [
+        "@r5n/ariadne",
+        "@r5n/atlas"
+      ],
+      "scope": "blood",
+      "subject": "build(blood): build with Blood 0.0.30 (#333)",
+      "type": "build"
+    }
+  ],
+  "id": "0001-dabdd7bb",
+  "message": "Build",
+  "patch": [
+    "@r5n/ariadne",
+    "@r5n/atlas"
+  ]
+}
