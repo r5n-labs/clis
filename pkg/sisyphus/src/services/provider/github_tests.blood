@@ -4,7 +4,21 @@ priv const RELEASE_TAG_PATH: str = "%40fixture%2Fpublic%401.0.1"
 
 /// A `gh pr list` / `gh pr view` record of pull request 7.
 priv fn gh_cli_record() -> str {
-    "{\"number\": 7, \"url\": \"https://github.com/acme/tools/pull/7\", \"title\": \"Release\", \"body\": null, \"labels\": [{\"name\": \"release\"}], \"author\": {\"login\": \"bot\"}, \"headRefName\": \"sisyphus/release\", \"baseRefName\": \"develop\", \"mergeCommit\": null, \"state\": \"OPEN\"}"
+    "{\"number\": 7, \"url\": \"https://github.com/acme/tools/pull/7\", \"title\": \"Release\", \"body\": null, \"labels\": [{\"name\": \"release\"}], \"author\": {\"login\": \"bot\"}, \"headRefName\": \"sisyphus/release\", \"baseRefName\": \"develop\", \"mergeCommit\": null, \"state\": \"OPEN\", \"isCrossRepository\": false}"
+}
+
+/// A `gh pr list` record of pull request `number` from `head`, based on `base`, with `labels`;
+/// `cross` adds `isCrossRepository` when set.
+priv fn gh_list_record(number: u64, head: str, labels: [str], base: str, cross: Option<bool>) -> str {
+    let items: Vec<str> = []
+    for l in labels {
+        items.push("{\"name\": ${quote(l)}}")
+    }
+    let cross_field: str = match cross {
+        .Some(flag) => ", \"isCrossRepository\": $flag",
+        .None => "",
+    }
+    "{\"number\": $number, \"url\": \"https://github.com/acme/tools/pull/$number\", \"title\": \"Release\", \"body\": null, \"labels\": [${join(items, ", ")}], \"author\": {\"login\": \"bot\"}, \"headRefName\": ${quote(head)}, \"baseRefName\": ${quote(base)}, \"mergeCommit\": null, \"state\": \"OPEN\"$cross_field}"
 }
 
 /// A REST record of pull request 7, merged.
@@ -55,19 +69,19 @@ test "provider: reads pull requests through gh with the TypeScript arguments" {
             assert provider_outcome(try { let _ = provider_default_branch(p)? }) == "$PROVIDER_REQUEST_FAILED: Failed to read the default branch on acme/tools: HTTP 502 | Check gh access and retry"
             assert provider_outcome(try { let _ = provider_default_branch(ghe)? }) == "$PROVIDER_REQUEST_FAILED: Failed to read the default branch on ghe.example.com/acme/tools: Failed with exit code 1 | Check gh access and retry"
             let _ = gh_calls(f)
-            gh_answers(f, [("pr list --repo acme/tools --json $GH_PR_FIELDS --limit 1 --head sisyphus/release", "[${gh_cli_record()}]", "", 0), ("pr list", "[]", "", 0), ("api repos/acme/tools/pulls/7/commits", "a1\nb2\n", "", 0), ("api repos/acme/tools/pulls/7/files", "[[{\"filename\": \"a.ts\", \"status\": \"modified\"}, {\"filename\": \"b.ts\", \"previous_filename\": \"old.ts\", \"status\": \"renamed\"}], [{\"filename\": \"a.ts\", \"status\": \"modified\"}]]", "", 0), ("api repos/acme/tools/pulls/7", gh_rest_record(), "", 0), ("pr view main", gh_cli_record(), "", 0)])?
-            let .Some(found) = provider_find_pr(p, "sisyphus/release", "release")? else { fail clikit.fault("Expected", "a pull request", "") }
+            gh_answers(f, [("pr list --repo acme/tools --json $GH_PR_FIELDS --limit 100 --head sisyphus/release", "[${gh_cli_record()}]", "", 0), ("pr list", "[]", "", 0), ("api repos/acme/tools/pulls/7/commits", "a1\nb2\n", "", 0), ("api repos/acme/tools/pulls/7/files", "[[{\"filename\": \"a.ts\", \"status\": \"modified\"}, {\"filename\": \"b.ts\", \"previous_filename\": \"old.ts\", \"status\": \"renamed\"}], [{\"filename\": \"a.ts\", \"status\": \"modified\"}]]", "", 0), ("api repos/acme/tools/pulls/7", gh_rest_record(), "", 0), ("pr view main", gh_cli_record(), "", 0)])?
+            let .Some(found) = provider_find_pr(p, "sisyphus/release", "release", "develop")? else { fail clikit.fault("Expected", "a pull request", "") }
             assert found.number == 7 && found.labels == ["release"] && found.author == "bot" && found.body == "" && !found.merged
             assert found.base_branch == "develop" && found.head_branch == "sisyphus/release" && found.merge_commit_sha.is_none()
-            assert provider_find_pr(p, "", "")?.is_none()
+            assert provider_find_pr(p, "", "", "")?.is_none()
             let rest = provider_get_pr(p, 7)?
             assert rest.merged && rest.merge_commit_sha == .Some("abc123") && rest.body == "notes" && rest.base_branch == "main"
             assert provider_pr_from_branch(p)?.url == "https://github.com/acme/tools/pull/7"
             assert provider_pr_commits(p, 7)? == ["a1", "b2"]
             assert provider_pr_files(p, 7)? == ["a.ts", "old.ts", "b.ts"]
             assert gh_calls(f) == [
-                "pr list --repo acme/tools --json $GH_PR_FIELDS --limit 1 --head sisyphus/release --label release",
-                "pr list --repo acme/tools --json $GH_PR_FIELDS --limit 1",
+                "pr list --repo acme/tools --json $GH_PR_FIELDS --limit 100 --head sisyphus/release",
+                "pr list --repo acme/tools --json $GH_PR_FIELDS --limit 100",
                 "api repos/acme/tools/pulls/7",
                 "pr view main --repo acme/tools --json $GH_VIEW_FIELDS",
                 "api repos/acme/tools/pulls/7/commits --paginate --jq .[].sha",
@@ -137,6 +151,53 @@ test "provider: writes through gh and reads releases as GitHubProvider does" {
             let hidden = provider_outcome(try { let _ = provider_create_pr(p, PrRequest { base: "main", head: "h", title: "T", body: "body-text-placeholder" })? })
             assert hidden.starts_with("$PROVIDER_REQUEST_FAILED: Failed to create a pull request on acme/tools: gh could not be started: ") && !hidden.contains("body-text-placeholder")
             assert provider_outcome(try { let _ = provider_get_pr(p, 7)? }) == "$PROVIDER_REQUEST_FAILED: Failed to fetch PR #7 | Make sure the PR exists and you have access"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "provider: finds a GitHub release pull request in this repository, ignoring forks and restoring its label" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-gh-release-pr")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(provider_env(f)) } {
+            let root = provider_repo(t.path(), "https://github.com/acme/tools.git")?
+            let p = github_at(root, "github.com")
+            let list = "pr list --repo acme/tools --json $GH_PR_FIELDS --limit 100 --head sisyphus/release"
+            let label = "sisyphus-release"
+            let ours = gh_list_record(7, "sisyphus/release", [], "develop", .Some(false))
+            let fork_labeled = gh_list_record(8, "sisyphus/release", [label.clone()], "develop", .Some(true))
+            let fork_plain = gh_list_record(9, "sisyphus/release", [], "develop", .Some(true))
+            gh_answers(f, [("$list", "[$ours]", "", 0)])?
+            let .Some(found) = provider_find_pr(p, "sisyphus/release", label, "develop")? else { fail clikit.fault("Expected", "the pull request", "") }
+            assert found.number == 7 && found.labels.is_empty()
+            assert gh_calls(f) == ["$list"]
+            gh_answers(f, [("$list", "[$fork_labeled, $fork_plain]", "", 0)])?
+            assert provider_find_pr(p, "sisyphus/release", label, "develop")?.is_none()
+            let _ = gh_calls(f)
+            gh_answers(f, [("$list", "[$fork_labeled, $ours]", "", 0)])?
+            let .Some(second) = provider_find_pr(p, "sisyphus/release", label, "develop")? else { fail clikit.fault("Expected", "our pull request", "") }
+            assert second.number == 7
+            let _ = gh_calls(f)
+            let missing = gh_list_record(10, "sisyphus/release", [label.clone()], "develop", .None)
+            gh_answers(f, [("$list", "[$missing]", "", 0)])?
+            assert provider_find_pr(p, "sisyphus/release", label, "develop")?.is_none()
+            let _ = gh_calls(f)
+            let labeled = gh_list_record(11, "sisyphus/release", [label.clone()], "other", .Some(false))
+            let based = gh_list_record(12, "sisyphus/release", [], "develop", .Some(false))
+            let other = gh_list_record(13, "sisyphus/release", [], "other", .Some(false))
+            gh_answers(f, [("$list", "[$based, $labeled]", "", 0)])?
+            let .Some(picked) = provider_find_pr(p, "sisyphus/release", label, "develop")? else { fail clikit.fault("Expected", "the labelled pull request", "") }
+            assert picked.number == 11
+            let _ = gh_calls(f)
+            gh_answers(f, [("$list", "[$other, $based]", "", 0)])?
+            let .Some(by_base) = provider_find_pr(p, "sisyphus/release", label, "develop")? else { fail clikit.fault("Expected", "the pull request based on develop", "") }
+            assert by_base.number == 12
+            let _ = gh_calls(f)
+            gh_answers(f, [("api repos/acme/tools/issues/7/labels", "", "", 0)])?
+            provider_add_label(p, 7, label)?
+            assert gh_calls(f) == ["api repos/acme/tools/issues/7/labels --method POST -f labels[]=sisyphus-release"]
         }
     }
 }

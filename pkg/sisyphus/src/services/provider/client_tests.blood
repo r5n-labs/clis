@@ -124,23 +124,25 @@ test "provider: passes release pull requests through the Forge layer" {
         let f = provider_fakes(t.path(), "exit 1")?
         provide { Child.Fixed(provider_env(f)) } {
             let root = provider_repo(t.path(), "https://github.com/acme/tools.git")?
-            let pr = "{\"number\": 7, \"url\": \"https://github.com/acme/tools/pull/7\", \"title\": \"t\", \"body\": \"b\", \"labels\": [], \"author\": null, \"headRefName\": \"sisyphus/release\", \"baseRefName\": \"main\", \"mergeCommit\": null, \"state\": \"OPEN\"}"
+            let pr = "{\"number\": 7, \"url\": \"https://github.com/acme/tools/pull/7\", \"title\": \"t\", \"body\": \"b\", \"labels\": [], \"author\": null, \"headRefName\": \"sisyphus/release\", \"baseRefName\": \"main\", \"mergeCommit\": null, \"state\": \"OPEN\", \"isCrossRepository\": false}"
             let rest = "{\"number\": 8, \"html_url\": \"https://github.com/acme/tools/pull/8\", \"title\": \"t\", \"body\": null, \"merged\": false, \"merge_commit_sha\": null, \"user\": null, \"base\": null, \"head\": null, \"labels\": null}"
-            gh_answers(f, [("api repos/acme/tools --jq", "trunk\n", "", 0), ("pr list", "[$pr]", "", 0), ("api repos/acme/tools/pulls --method", "{\"number\": 8}", "", 0), ("api repos/acme/tools/pulls/8", rest, "", 0), ("pr edit", "", "", 0), ("label create", "", "", 0)])?
+            gh_answers(f, [("api repos/acme/tools --jq", "trunk\n", "", 0), ("pr list", "[$pr]", "", 0), ("api repos/acme/tools/pulls --method", "{\"number\": 8}", "", 0), ("api repos/acme/tools/pulls/8", rest, "", 0), ("pr edit", "", "", 0), ("api repos/acme/tools/issues/7/labels", "", "", 0), ("label create", "", "", 0)])?
             let p = github_at(root, "github.com")
             provide { Forge.Live(p) } {
                 assert Forge.default_branch()? == "trunk"
-                let .Some(found) = Forge.find_pr("sisyphus/release", "release")? else { fail clikit.fault("Expected", "a pull request", "") }
+                let .Some(found) = Forge.find_pr("sisyphus/release", "release", "main")? else { fail clikit.fault("Expected", "a pull request", "") }
                 assert found.number == 7 && found.url == "https://github.com/acme/tools/pull/7"
                 Forge.update_pr(7, "title", "body")?
+                Forge.add_label(7, "release")?
                 Forge.ensure_label("release", "0e8a16", "Release PR")?
                 let created = Forge.create_pr(PrRequest { base: "main", head: "sisyphus/release", title: "T", body: "B" })?
                 assert created.number == 8 && created.url == "https://github.com/acme/tools/pull/8"
             }
             assert gh_calls(f) == [
                 "api repos/acme/tools --jq .default_branch",
-                "pr list --repo acme/tools --json $GH_PR_FIELDS --limit 1 --head sisyphus/release --label release",
+                "pr list --repo acme/tools --json $GH_PR_FIELDS --limit 100 --head sisyphus/release",
                 "pr edit 7 --repo acme/tools --title title --body body",
+                "api repos/acme/tools/issues/7/labels --method POST -f labels[]=release",
                 "label create release --repo acme/tools --description Release PR --color 0e8a16 --force",
                 "api repos/acme/tools/pulls --method POST -f head=sisyphus/release -f base=main -f title=T -f body=B",
                 "api repos/acme/tools/pulls/8",

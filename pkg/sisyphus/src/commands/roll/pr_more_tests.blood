@@ -3,6 +3,33 @@ namespace sisyphus
 priv const SSH_HOST: str = "git@sisyphus.test"
 priv const SSH_REPOSITORY: str = "acme/widgets.git"
 
+/// A recording git host whose label call fails, as a provider does when the label cannot be added.
+priv layer Forge.LabelFails(move log: str, move base: str, move existing: Option<PullRequest>): Forge needs { std.sys.Fs } {
+    fn default_branch() -> str fails { clikit.Fault } { base.clone() }
+    fn find_pr(_head: str, _label: str, _base: str) -> Option<PullRequest> fails { clikit.Fault } {
+        record_call(log, "find")?
+        existing.clone()
+    }
+    fn update_pr(number: u64, title: str, body: str) fails { clikit.Fault } {
+        record_call(log, "update $number")?
+        record_call("$log.title", title)?
+        record_call("$log.body", body)?
+    }
+    fn add_label(number: u64, name: str) fails { clikit.Fault } {
+        record_call(log, "label $number $name")?
+        fail clikit.fault(EXIT_TAG, "label service failed", "")
+    }
+    fn ensure_label(name: str, _color: str, _description: str) fails { clikit.Fault } {
+        record_call(log, "label $name")?
+    }
+    fn create_pr(request: PrRequest) -> PullRequest fails { clikit.Fault } {
+        record_call(log, "create ${request.base} ${request.head} ${join(request.labels, ",")}")?
+        record_call("$log.title", request.title)?
+        record_call("$log.body", request.body)?
+        PullRequest { number: RECORDED_PR_NUMBER, url: RECORDED_PR_URL }
+    }
+}
+
 /// The names in `dir`, sorted.
 priv fn names_of(dir: str) -> Vec<str> needs { std.sys.Fs } {
     let out: Vec<str> = []
@@ -162,7 +189,7 @@ test "rollpr: an open release pull request is updated with the new title and bod
             assert result.status == "updated"
             let .Some(pr) = result.pr else { fail clikit.fault("Error", "no pull request in the result", "") }
             assert pr.number == 7 && pr.url == "https://example.invalid/pull/7"
-            assert calls_in(calls) == ["find", "update 7"]
+            assert calls_in(calls) == ["find", "update 7", "label 7 sisyphus-release"]
             assert file_text("$calls.title") == "chore(release): $PR_PACKAGE@1.0.1\n"
         }
     }
@@ -279,6 +306,27 @@ test "rollpr: the release branch holds what TypeScript pushes, and either releas
                 assert_prepared(repo, "$PR_PACKAGE@1.0.0->1.0.1 0001-testtest")?
             }
             close_recording(r)?
+        }
+    }
+}
+
+test "rollpr: a label that cannot be restored after updating is a warning" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-pr-label-warning")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = pr_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let log: Vec<str> = []
+            let open = PullRequest { number: 7, url: "https://example.invalid/pull/7" }
+            let result = provide { Forge.LabelFails(calls.clone(), "main", .Some(open)) } {
+                try run_release_pr(root, ReleasePrFlags {}, false, true, mut log)
+            }
+            let done = result_of(PrRun { result, log: log.clone() })
+            assert done.status == "updated"
+            assert log.contains("Release PR updated: https://example.invalid/pull/7")
+            assert log.find_index(|line| line == "Could not add the sisyphus-release label to pull request #7: label service failed").is_some()
+            assert calls_in(calls) == ["find", "update 7", "label 7 sisyphus-release"]
         }
     }
 }

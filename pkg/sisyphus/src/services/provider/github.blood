@@ -4,7 +4,7 @@ priv const GITHUB_FILE_LIMIT: u64 = 3000
 priv const GH_NOT_STARTED: i64 = 127
 priv const HTTP_OK: u64 = 200
 priv const HTTP_NOT_FOUND: u64 = 404
-priv const GH_PR_FIELDS: str = "number,url,title,body,labels,author,headRefName,baseRefName,mergeCommit,state"
+priv const GH_PR_FIELDS: str = "number,url,title,body,labels,author,headRefName,baseRefName,mergeCommit,state,isCrossRepository"
 priv const GH_VIEW_FIELDS: str = "number,title,body,labels,author,headRefName,baseRefName,url,mergeCommit,state"
 
 /// `x` encoded as JavaScript's `encodeURIComponent` encodes it.
@@ -96,20 +96,21 @@ priv fn gh_json(text: str, what: str) -> std.json.Value fails { clikit.Fault } {
     doc
 }
 
-priv fn gh_find_pr(p: GitProvider, head: str, label: str) -> Option<ProviderPr> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
-    let args: Vec<str> = ["pr", "list", "--repo", gh_repository(p), "--json", GH_PR_FIELDS, "--limit", "1"]
+priv fn gh_find_pr(p: GitProvider, head: str, label: str, base: str) -> Option<ProviderPr> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let args: Vec<str> = ["pr", "list", "--repo", gh_repository(p), "--json", GH_PR_FIELDS, "--limit", "100"]
     if !head.is_empty() {
         args.push("--head")
         args.push(head.clone())
     }
-    if !label.is_empty() {
-        args.push("--label")
-        args.push(label.clone())
-    }
     let doc = gh_json(gh_call(p, "list pull requests", args)?, "gh pr list")?
     let .List { items } = doc else { return .None }
-    if items.len() == 0 { return .None }
-    .Some(gh_cli_pr(items[0]))
+    let own: Vec<ProviderPr> = []
+    for i in 0..items.len() {
+        let .Some(.Bool(cross)) = field(items[i], "isCrossRepository") else { continue }
+        if cross { continue }
+        own.push(gh_cli_pr(items[i]))
+    }
+    preferred_pr(own, label, base)
 }
 
 priv fn gh_create_pr(p: GitProvider, request: PrRequest) -> ProviderPr needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
@@ -126,6 +127,11 @@ priv fn gh_create_pr(p: GitProvider, request: PrRequest) -> ProviderPr needs { s
         let _ = gh_call(p, "label pull request #$number", gh_args(["api", "$path/issues/$number/labels"], p, labels))?
     }
     gh_get_pr(p, number)?
+}
+
+priv fn gh_add_label(p: GitProvider, number: u64, name: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    let path = gh_api_path(p)
+    let _ = gh_call(p, "label pull request #$number", gh_args(["api", "$path/issues/$number/labels"], p, ["--method", "POST", "-f", "labels[]=$name"]))?
 }
 
 priv fn gh_update_pr(p: GitProvider, number: u64, title: str, body: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {

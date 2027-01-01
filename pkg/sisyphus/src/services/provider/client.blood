@@ -99,10 +99,26 @@ priv fn provider_default_branch(p: GitProvider) -> str needs { std.sys.Fs, std.s
     gh_default_branch(p)?
 }
 
-/// The first open pull request from `head` carrying `label`; an empty filter is left out.
-priv fn provider_find_pr(p: GitProvider, head: str, label: str) -> Option<ProviderPr> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
-    if p.info.provider == "gitlab" { return gitlab_find_pr(p, head, label)? }
-    gh_find_pr(p, head, label)?
+/// The pull request to take among `items`: the one carrying `label`, then the one based on
+/// `base`, then the first.
+priv fn preferred_pr(items: [ProviderPr], label: str, base: str) -> Option<ProviderPr> {
+    let best: Option<ProviderPr> = .None
+    let best_score: u64 = 0
+    for pr in items {
+        let score: u64 = (if !label.is_empty() && pr.labels.contains(label) { 2 } else { 0 }) + (if !base.is_empty() && pr.base_branch == base { 1 } else { 0 })
+        if best.is_none() || score > best_score {
+            best = .Some(pr.clone())
+            best_score = score
+        }
+    }
+    best
+}
+
+/// The open pull request from `head` in this repository, preferring one carrying `label`, then
+/// one based on `base`; an empty filter is left out.
+priv fn provider_find_pr(p: GitProvider, head: str, label: str, base: str) -> Option<ProviderPr> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    if p.info.provider == "gitlab" { return gitlab_find_pr(p, head, label, base)? }
+    gh_find_pr(p, head, label, base)?
 }
 
 /// Opens a pull request.
@@ -142,6 +158,15 @@ priv fn provider_pr_commits(p: GitProvider, number: u64) -> Vec<str> needs { std
 priv fn provider_pr_files(p: GitProvider, number: u64) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
     if p.info.provider == "gitlab" { return gitlab_pr_files(p, number)? }
     gh_pr_files(p, number)?
+}
+
+/// Adds the label `name` to pull request `number`.
+priv fn provider_add_label(p: GitProvider, number: u64, name: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
+    if p.info.provider == "gitlab" {
+        gitlab_add_label(p, number, name)?
+        return
+    }
+    gh_add_label(p, number, name)?
 }
 
 /// Creates the label `name` unless it exists; a failure is ignored, as the TypeScript does.
@@ -229,11 +254,12 @@ priv fn unique_strs(items: [str]) -> Vec<str> {
 /// A git host for release pull requests, backed by the real provider `p`.
 pub layer Forge.Live(move p: GitProvider): Forge needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } {
     fn default_branch() -> str fails { clikit.Fault } { provider_default_branch(p)? }
-    fn find_pr(head: str, label: str) -> Option<PullRequest> fails { clikit.Fault } {
-        let .Some(found) = provider_find_pr(p, head, label)? else { return .None }
+    fn find_pr(head: str, label: str, base: str) -> Option<PullRequest> fails { clikit.Fault } {
+        let .Some(found) = provider_find_pr(p, head, label, base)? else { return .None }
         .Some(PullRequest { number: found.number, url: found.url.clone() })
     }
     fn update_pr(number: u64, title: str, body: str) fails { clikit.Fault } { provider_update_pr(p, number, title, body)? }
+    fn add_label(number: u64, name: str) fails { clikit.Fault } { provider_add_label(p, number, name)? }
     fn ensure_label(name: str, color: str, description: str) fails { clikit.Fault } { provider_ensure_label(p, name, color, description) }
     fn create_pr(request: PrRequest) -> PullRequest fails { clikit.Fault } {
         let created = provider_create_pr(p, request)?

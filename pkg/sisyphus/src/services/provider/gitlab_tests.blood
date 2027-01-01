@@ -4,7 +4,24 @@ priv const GL_PROJECT: str = "/api/v4/projects/acme%2Ftools"
 
 /// A merge request record of !5.
 priv fn gl_record(state: str) -> str {
-    "{\"iid\": 5, \"title\": \"Release\", \"description\": null, \"web_url\": \"https://gitlab.example.com/acme/tools/-/merge_requests/5\", \"state\": ${quote(state)}, \"target_branch\": \"main\", \"source_branch\": \"sisyphus/release\", \"merge_commit_sha\": null, \"author\": {\"username\": \"bot\"}, \"labels\": [\"release\"]}"
+    "{\"iid\": 5, \"title\": \"Release\", \"description\": null, \"web_url\": \"https://gitlab.example.com/acme/tools/-/merge_requests/5\", \"state\": ${quote(state)}, \"target_branch\": \"main\", \"source_branch\": \"sisyphus/release\", \"merge_commit_sha\": null, \"author\": {\"username\": \"bot\"}, \"labels\": [\"release\"], \"source_project_id\": 11, \"target_project_id\": 11}"
+}
+
+/// A merge request record of `iid` with `labels` and `target`, and the project ids when set.
+priv fn gl_mr_record(iid: u64, label_list: [str], target: str, source: Option<u64>, target_project: Option<u64>) -> str {
+    let labels: Vec<str> = []
+    for l in label_list {
+        labels.push(quote(l))
+    }
+    let source_field: str = match source {
+        .Some(id) => ", \"source_project_id\": $id",
+        .None => "",
+    }
+    let target_field: str = match target_project {
+        .Some(id) => ", \"target_project_id\": $id",
+        .None => "",
+    }
+    "{\"iid\": $iid, \"title\": \"Release\", \"description\": null, \"web_url\": \"https://gitlab.example.com/acme/tools/-/merge_requests/$iid\", \"state\": \"opened\", \"target_branch\": ${quote(target)}, \"source_branch\": \"sisyphus/release\", \"merge_commit_sha\": null, \"author\": {\"username\": \"bot\"}, \"labels\": [${join(labels, ", ")}]$source_field$target_field}"
 }
 
 /// A GitLab provider for `acme/tools` against the fake `g`, with the fixture token.
@@ -40,8 +57,8 @@ test "provider: runs GitLab requests through curl with the token kept off its ar
             let mrs = "$GL_PROJECT/merge_requests"
             gitlab_routes(g, [
                 route("GET $GL_PROJECT", 200, "OK", "{\"default_branch\": \"\"}"),
-                route("GET $mrs?per_page=1&state=opened&source_branch=release%2Fnext&labels=release+notes", 200, "OK", "[${gl_record("opened")}]"),
-                route("GET $mrs?per_page=1&state=opened", 200, "OK", "[]"),
+                route("GET $mrs?per_page=100&state=opened&source_branch=release%2Fnext", 200, "OK", "[${gl_record("opened")}]"),
+                route("GET $mrs?per_page=100&state=opened", 200, "OK", "[]"),
                 route("POST $mrs", 201, "Created", gl_record("opened")),
                 route("PUT $mrs/5", 200, "OK", gl_record("opened")),
                 route("GET $mrs/5", 200, "OK", gl_record("merged")),
@@ -56,9 +73,9 @@ test "provider: runs GitLab requests through curl with the token kept off its ar
                 route("POST $GL_PROJECT/releases", 201, "Created", "{}"),
             ])?
             assert provider_default_branch(p)? == "main"
-            let .Some(found) = provider_find_pr(p, "release/next", "release notes")? else { fail clikit.fault("Expected", "a merge request", "") }
+            let .Some(found) = provider_find_pr(p, "release/next", "release notes", "main")? else { fail clikit.fault("Expected", "a merge request", "") }
             assert found.number == 5 && found.author == "bot" && found.labels == ["release"] && found.body == "" && !found.merged
-            assert provider_find_pr(p, "", "")?.is_none()
+            assert provider_find_pr(p, "", "", "")?.is_none()
             let created = provider_create_pr(p, PrRequest { base: "main", head: "sisyphus/release", title: "T", body: "B", labels: ["release", "auto"] })?
             assert created.url == "https://gitlab.example.com/acme/tools/-/merge_requests/5"
             provider_update_pr(p, 5, "T", "")?
@@ -72,8 +89,8 @@ test "provider: runs GitLab requests through curl with the token kept off its ar
             provider_create_release(p, ReleaseRequest { tag: "v1", title: "T", notes: "line\n\"quoted\" \\ end" })?
             assert gitlab_requests(g) == [
                 "GET $GL_PROJECT $auth",
-                "GET $mrs?per_page=1&state=opened&source_branch=release%2Fnext&labels=release+notes $auth",
-                "GET $mrs?per_page=1&state=opened $auth",
+                "GET $mrs?per_page=100&state=opened&source_branch=release%2Fnext $auth",
+                "GET $mrs?per_page=100&state=opened $auth",
                 "POST $mrs $auth {\"description\":\"B\",\"source_branch\":\"sisyphus/release\",\"target_branch\":\"main\",\"title\":\"T\",\"labels\":\"release,auto\"}",
                 "PUT $mrs/5 $auth {\"title\":\"T\"}",
                 "GET $mrs/5 $auth",
@@ -178,4 +195,56 @@ test "provider: follows GitLab redirects as fetch does and ignores a user curlrc
     }
     let interim = parse_http_response("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 201 Created\r\nLocation: /next\r\nContent-Type: application/json\r\n\r\n{\"ok\": true}")?
     assert interim.status == 201 && interim.reason == "Created" && interim.location == "/next" && interim.body == "{\"ok\": true}"
+}
+
+@timeout(ms: 300000)
+test "provider: finds a GitLab merge request in this project, ignoring forks and restoring its label" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-provider-gitlab-release-pr")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(provider_env(f)) } {
+            let (g, server) = start_fake_gitlab(t.path(), "{}")?
+            defer stop_fake_registry(move server)
+            let root = provider_repo(t.path(), "https://gitlab.example.com/acme/tools.git")?
+            let p = gitlab_at(root, g.api)?
+            let auth = "private-token=$FIXTURE_GITLAB_TOKEN"
+            let mrs = "$GL_PROJECT/merge_requests"
+            let list = "$mrs?per_page=100&state=opened&source_branch=sisyphus%2Frelease"
+            let label = "sisyphus-release"
+            let ours = gl_mr_record(7, [], "develop", .Some(11), .Some(11))
+            let fork_labeled = gl_mr_record(8, [label.clone()], "develop", .Some(99), .Some(11))
+            let fork_plain = gl_mr_record(9, [], "develop", .Some(99), .Some(11))
+            gitlab_routes(g, [route("GET $list", 200, "OK", "[$ours]")])?
+            let .Some(found) = provider_find_pr(p, "sisyphus/release", label, "develop")? else { fail clikit.fault("Expected", "the merge request", "") }
+            assert found.number == 7 && found.labels.is_empty()
+            assert gitlab_requests(g) == ["GET $list $auth"]
+            gitlab_routes(g, [route("GET $list", 200, "OK", "[$fork_labeled, $fork_plain]")])?
+            assert provider_find_pr(p, "sisyphus/release", label, "develop")?.is_none()
+            let _ = gitlab_requests(g)
+            gitlab_routes(g, [route("GET $list", 200, "OK", "[$fork_labeled, $ours]")])?
+            let .Some(second) = provider_find_pr(p, "sisyphus/release", label, "develop")? else { fail clikit.fault("Expected", "our merge request", "") }
+            assert second.number == 7
+            let _ = gitlab_requests(g)
+            let missing_source = gl_mr_record(10, [label.clone()], "develop", .None, .Some(11))
+            let missing_target = gl_mr_record(11, [label.clone()], "develop", .Some(11), .None)
+            gitlab_routes(g, [route("GET $list", 200, "OK", "[$missing_source, $missing_target]")])?
+            assert provider_find_pr(p, "sisyphus/release", label, "develop")?.is_none()
+            let _ = gitlab_requests(g)
+            let labeled = gl_mr_record(12, [label.clone()], "other", .Some(11), .Some(11))
+            let based = gl_mr_record(13, [], "develop", .Some(11), .Some(11))
+            let other = gl_mr_record(14, [], "other", .Some(11), .Some(11))
+            gitlab_routes(g, [route("GET $list", 200, "OK", "[$based, $labeled]")])?
+            let .Some(picked) = provider_find_pr(p, "sisyphus/release", label, "develop")? else { fail clikit.fault("Expected", "the labelled merge request", "") }
+            assert picked.number == 12
+            let _ = gitlab_requests(g)
+            gitlab_routes(g, [route("GET $list", 200, "OK", "[$other, $based]")])?
+            let .Some(by_base) = provider_find_pr(p, "sisyphus/release", label, "develop")? else { fail clikit.fault("Expected", "the merge request based on develop", "") }
+            assert by_base.number == 13
+            let _ = gitlab_requests(g)
+            gitlab_routes(g, [route("PUT $mrs/7", 200, "OK", ours)])?
+            provider_add_label(p, 7, label)?
+            assert gitlab_requests(g) == ["PUT $mrs/7 $auth {\"add_labels\":\"sisyphus-release\"}"]
+        }
+    }
 }

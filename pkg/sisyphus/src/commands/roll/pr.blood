@@ -294,9 +294,13 @@ priv fn commit_and_push(config: Config, data: ReleaseData, checkout: ReleaseChec
 
 /// Updates the open release pull request, or labels and creates one, as `createOrUpdatePr` does.
 priv fn create_or_update_pr(base_branch: str, title: str, body: str, mut log: Vec<str>) -> (PullRequest, str) needs { Forge } fails { clikit.Fault } {
-    let existing = Forge.find_pr(RELEASE_BRANCH, RELEASE_LABEL)?
+    let existing = Forge.find_pr(RELEASE_BRANCH, RELEASE_LABEL, base_branch)?
     if existing is .Some(pr) {
         Forge.update_pr(pr.number, title, body)?
+        let labeled = try Forge.add_label(pr.number, RELEASE_LABEL)
+        if labeled is .Err(f) {
+            log.push("Could not add the $RELEASE_LABEL label to pull request #${pr.number}: ${f.message}")
+        }
         log.push("Release PR updated: ${pr.url}")
         return (pr, STATUS_UPDATED.clone())
     }
