@@ -33,7 +33,7 @@ priv fn operand(call: Call, at: u64) -> Option<str> {
 }
 
 /// Runs Argus on the command-line words `args` and returns the exit code.
-priv fn exec(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Tty, clikit.Sys, clikit.Console, FileMode, Child, NativeTrees, ModelWire, EndSignals } {
+priv fn exec(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.os.Libc, std.sys.Tty, clikit.Sys, clikit.Console, FileMode, Child, NativeTrees, ModelWire, EndSignals } {
     let ran = try route(args)
     match ran {
         .Ok(code) => code,
@@ -42,7 +42,7 @@ priv fn exec(args: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process
 }
 
 /// Runs the request `words`.
-priv fn route(words: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Tty, clikit.Sys, clikit.Console, FileMode, Child, NativeTrees, ModelWire, EndSignals } fails { clikit.Fault } {
+priv fn route(words: [str]) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.os.Libc, std.sys.Tty, clikit.Sys, clikit.Console, FileMode, Child, NativeTrees, ModelWire, EndSignals } fails { clikit.Fault } {
     let opening = open_words(words, global_options(), shared_options())?
     let json = is_on(opening.flags, "json")
     let help = is_on(opening.flags, "help")
@@ -76,17 +76,17 @@ priv fn refuse_retired(words: [str]) fails { clikit.Fault } {
     if clikit.retired_match(info, words) is .Some(r) { fail clikit.retired_fault(info, r) }
 }
 
-priv fn show_root_help(json: bool, all: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Tty, clikit.Sys } {
+priv fn show_root_help(json: bool, all: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Stdio, std.os.Libc, std.sys.Tty, clikit.Sys } {
     let suggestions = suggest_for()
     if json { clikit.write_stdout(pretty_json(root_document(suggestions))) } else { clikit.write_page("${root_help(suggestions, all)}\n") }
 }
 
-priv fn show_command_help(command: CommandSpec, json: bool, all: bool) -> u8 needs { std.sys.Stdio, std.sys.Tty } {
+priv fn show_command_help(command: CommandSpec, json: bool, all: bool) -> u8 needs { std.sys.Stdio, std.os.Libc, std.sys.Tty } {
     if json { clikit.write_stdout(pretty_json(command_document(command))) } else { clikit.write_page("${command_help(command, all)}\n") }
 }
 
 /// Parses the `words` of `command` and runs it.
-priv fn run_command_line(command: CommandSpec, words: [str], json: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Tty, clikit.Sys, clikit.Console, FileMode, Child, NativeTrees, ModelWire, EndSignals } fails { clikit.Fault } {
+priv fn run_command_line(command: CommandSpec, words: [str], json: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.os.Libc, std.sys.Tty, clikit.Sys, clikit.Console, FileMode, Child, NativeTrees, ModelWire, EndSignals } fails { clikit.Fault } {
     let hint = "Run \"$PROGRAM ${command.path} --help\" for usage."
     let options: Vec<OptionSpec> = with_more(command.options, shared_options())
     let read = parse_words(words, options)?
@@ -110,7 +110,7 @@ priv fn refuse_missing(command: CommandSpec, words: Words, hint: str) fails { cl
     }
 }
 
-priv fn dispatch(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Tty, clikit.Sys, clikit.Console, FileMode, Child, NativeTrees, ModelWire, EndSignals } fails { clikit.Fault } {
+priv fn dispatch(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.os.Libc, std.sys.Tty, clikit.Sys, clikit.Console, FileMode, Child, NativeTrees, ModelWire, EndSignals } fails { clikit.Fault } {
     match call.command.path {
         "run" => run_review(call)?,
         "report create" => run_report_create(call)?,

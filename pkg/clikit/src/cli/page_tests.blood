@@ -84,7 +84,7 @@ test "clikit: page: every word stays, and only words that no row can hold are to
 }
 
 test "clikit: page: only a terminal that tells its width changes a page" {
-    provide { CellsInRow(40) } {
+    provide { std.os.Libc, CellsInRow(40) } {
         provide { std.sys.Stdio.Capture } {
             assert write_page(TASKS) == 0
             assert captured(0).out == TASKS
@@ -94,7 +94,7 @@ test "clikit: page: only a terminal that tells its width changes a page" {
             assert captured(0).out == fit_page(TASKS, 40)
         }
     }
-    provide { CellsInRow(0), std.sys.Stdio.Capture } {
+    provide { std.os.Libc, CellsInRow(0), std.sys.Stdio.Capture } {
         provide { AtTerminal } { assert write_page(TASKS) == 0 }
         assert captured(0).out == TASKS
     }

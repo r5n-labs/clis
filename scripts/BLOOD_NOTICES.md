@@ -1,6 +1,6 @@
-# Licences of Blood 0.0.26
+# Licences of Blood 0.0.29
 
-The binary in this package is written in Blood and compiles in parts of Blood's library. This file holds the licence of Blood, its third-party notices and the Unicode licence, as Blood 0.0.26 ships them. Not every part that they name is in the binary.
+The binary in this package is written in Blood and compiles in parts of Blood's library. This file holds the licence of Blood, its third-party notices and the Unicode licence, as Blood 0.0.29 ships them. Not every part that they name is in the binary.
 
 ## LICENSE
 
@@ -38,6 +38,7 @@ Unicode character data and property tables used by `std/unicode.blood`, `std/uni
 `std/url/idna/data.blood`, and `pkg/regex/` are Copyright © 1991-2026 Unicode, Inc.
 Licensed under the Unicode License V3; the full text is in [UNICODE-LICENSE.txt](UNICODE-LICENSE.txt)
 (copied into each packaged tool release archive).
+This notice also covers the normalization tables in `std/text/norm_data.blood`.
 
 ## notcurses — Apache License 2.0
 
@@ -257,7 +258,9 @@ tests in `sourcegraph/zoekt/index/*_test.go` using fresh synthetic data.
 The generated Wayland protocol client stubs in `pkg/ui/linux/third_party/`
 (`xdg-shell-client-protocol.h`, `xdg-shell-protocol.c`,
 `xdg-decoration-unstable-v1-client-protocol.h`, `xdg-decoration-unstable-v1-protocol.c`,
-`cursor-shape-v1-client-protocol.h`, and `cursor-shape-v1-protocol.c`) are produced from
+`cursor-shape-v1-client-protocol.h`, `cursor-shape-v1-protocol.c`,
+`viewporter-client-protocol.h`, `viewporter-protocol.c`,
+`fractional-scale-v1-client-protocol.h`, and `fractional-scale-v1-protocol.c`) are produced from
 upstream `wayland-protocols` XML definitions and retain their upstream MIT headers.
 
 - `xdg-shell`: Copyright © 2008-2013 Kristian Høgsberg; Copyright © 2013 Rafael Antognolli;
@@ -265,6 +268,8 @@ upstream `wayland-protocols` XML definitions and retain their upstream MIT heade
   Copyright © 2015-2017 Samsung Electronics Co., Ltd; Copyright © 2015-2017 Red Hat Inc.
 - `xdg-decoration-unstable-v1`: Copyright © 2018 Simon Ser
 - `cursor-shape-v1`: Copyright 2018 The Chromium Authors; Copyright 2023 Simon Ser
+- `viewporter`: Copyright © 2013-2016 Collabora, Ltd.
+- `fractional-scale-v1`: Copyright © 2022 Kenny Levinsen
 - Licensed under the MIT License (text below)
 - Source: <https://gitlab.freedesktop.org/wayland/wayland-protocols>
 

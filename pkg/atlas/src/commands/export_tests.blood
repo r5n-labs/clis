@@ -90,12 +90,12 @@ priv fn race_command(root: str, home: str) -> std.sys.Command needs { std.sys.En
     cmd
 }
 
-priv fn run_export_mem(args: [str]) -> clikit.Ran needs { std.sys.Fs } {
+priv fn run_export_mem(args: [str]) -> clikit.Ran needs { std.os.Libc, std.sys.Fs } {
     run_mem(MEM_WORK, args)
 }
 
 test "export: resolves --out against the working directory and expands ~" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put(PROJECT_CONFIG, EXPORT_CONFIG)?
         std.sys.Fs.make_dir_all("/work/app/sub")?
         let relative = run_mem("/work/app/sub", ["export", "-o", "here.env", "--json"])
@@ -118,7 +118,7 @@ test "export: resolves --out against the working directory and expands ~" {
 }
 
 test "export: --out - writes only the body to stdout" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put(PROJECT_CONFIG, EXPORT_CONFIG)?
         let cases: Vec<Vec<str>> = [["export", "--out", "-"], ["export", "--out=-"], ["export", "-o", "-"], ["export", "-o", "-", "--force"]]
         for args in cases {
@@ -135,7 +135,7 @@ test "export: --out - writes only the body to stdout" {
 }
 
 test "export: refuses a directory at the output path and reports write failures" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put(PROJECT_CONFIG, EXPORT_CONFIG)?
         std.sys.Fs.make_dir_all("/work/app/dir.env")?
         let dir = run_export_mem(["export", "--out", "dir.env", "--json"])
@@ -151,7 +151,7 @@ test "export: refuses a directory at the output path and reports write failures"
 }
 
 test "export: warns about a temporary file it cannot remove" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put(PROJECT_CONFIG, EXPORT_CONFIG)?
         provide { RefuseRemove } {
             let ran = run_export_mem(["export", "--out", "kept.env"])
@@ -165,7 +165,7 @@ test "export: warns about a temporary file it cannot remove" {
 }
 
 test "export: with nothing to apply it says where to start" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let none = run_export_mem(["export", "--json"])
         assert none.code == 1
         assert clikit.error_field(none.out, "_tag") == "AtlasNothingToExport"
@@ -178,7 +178,7 @@ test "export: with nothing to apply it says where to start" {
 }
 
 test "export: refuses a value it cannot write, naming only the key" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put(PROJECT_CONFIG, EXPORT_CONFIG)?
         let ran = run_export_mem(["export", "-p", "bad", "--json"])
         assert ran.code == 1

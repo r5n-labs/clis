@@ -6,7 +6,7 @@ priv fn profiles_fixture() needs { std.sys.Fs } fails { std.sys.IoError } {
 }
 
 test "profiles: lists every profile sorted with its source" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         profiles_fixture()?
         let ran = run_mem(MEM_WORK, ["profiles", "--json"])
         assert ran.code == 0
@@ -32,7 +32,7 @@ test "profiles: lists every profile sorted with its source" {
 }
 
 test "profiles: the list text names each profile, the configs and the defaults" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         profiles_fixture()?
         let ran = run_mem(MEM_WORK, ["profiles"])
         assert ran.code == 0
@@ -41,7 +41,7 @@ test "profiles: the list text names each profile, the configs and the defaults" 
 }
 
 test "profiles: an empty list says so" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let ran = run_mem(MEM_WORK, ["profiles"])
         assert ran.out.starts_with("No Atlas profiles configured\n\nGlobal config: none\nProject config: none\nDefault profiles: none\n")
         let doc = clikit.doc_of(run_mem(MEM_WORK, ["profiles", "-j"]).out)
@@ -51,7 +51,7 @@ test "profiles: an empty list says so" {
 }
 
 test "profiles: shows one profile as configured with its source" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         profiles_fixture()?
         let ran = run_mem(MEM_WORK, ["profiles", "web", "--json"])
         assert ran.code == 0
@@ -75,7 +75,7 @@ test "profiles: shows one profile as configured with its source" {
 }
 
 test "profiles: control characters in a description are escaped in text and kept in JSON" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put(PROJECT_CONFIG, "{\"profiles\":{\"osc\":{\"description\":\"a\\u001b]0;title\\u0007b\\u009dc\"}}}")?
         let ran = run_mem(MEM_WORK, ["profiles"])
         assert ran.code == 0
@@ -92,7 +92,7 @@ test "profiles: control characters in a description are escaped in text and kept
 }
 
 test "profiles: an unknown profile fails with AtlasUnknownProfile" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         profiles_fixture()?
         let ran = run_mem(MEM_WORK, ["profiles", "nope", "--json"])
         assert ran.code == 1
@@ -120,7 +120,7 @@ test "profiles: --cwd resolves symbolic links like cd" {
 }
 
 test "profiles: --cwd reports the configs of that directory and refuses a non-directory first" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         profiles_fixture()?
         put("/other/.atlas/config.json", "{\"profiles\":{\"elsewhere\":{}}}")?
         put("/work/app/file.txt", "x")?

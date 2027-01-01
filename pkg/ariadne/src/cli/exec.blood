@@ -56,7 +56,7 @@ priv fn answered(args: [str]) -> u8 needs { Deciding, std.os.Libc, std.sys.Tty }
 }
 
 /// Writes `page`, and leaves its colours out where the reader does not want them. A document is written as it is.
-priv fn write_page(page: str, json: bool) -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Tty } {
+priv fn write_page(page: str, json: bool) -> u8 needs { std.sys.Env, std.sys.Stdio, std.os.Libc, std.sys.Tty } {
     let shown = if colour_supported() { page.clone() } else { clikit.strip_vt(page) }
     if json { clikit.write_stdout(shown) } else { clikit.write_page(shown) }
 }

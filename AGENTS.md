@@ -64,7 +64,7 @@ scripts/     tests, packaging and release tools that the packages share, and the
 
 | Where | Value |
 |-------|-------|
-| `workspace.blood` `toolchain` | Blood `0.0.26` for every member; `scripts/install-blood.sh` pins each platform archive's SHA-256, so move both together, then run `sh scripts/notices.sh`, and `blood pkg update` in `pkg/sisyphus/` and `pkg/ariadne/`: the root `package.lock` pins Blood's own packages at the toolchain's tag |
+| `workspace.blood` `toolchain` | Blood `0.0.29` for every member; `scripts/install-blood.sh` pins each platform archive's SHA-256, so move both together, then run `sh scripts/notices.sh`, and `blood pkg update` in `pkg/sisyphus/` and `pkg/ariadne/`: the root `package.lock` pins Blood's own packages at the toolchain's tag |
 | `package.json` and `package-lock.json` | the released `@r5n/sisyphus`, `@r5n/argus` and `@r5n/ariadne` that release, review and track this repository, and lefthook |
 | Release workflow `NPM_VERSION` | `11.21.3` (latest npm 11), bootstrapped into `$RUNNER_TEMP` |
 | `ci.yml` `BUN_IMAGES` | digest-pinned `oven/bun` images: people install and start the CLIs with Bun, so the entry files are tested with it |

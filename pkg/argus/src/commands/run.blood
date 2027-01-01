@@ -47,7 +47,7 @@ priv fn fail_on_option(call: Call) -> Option<FailOn> fails { clikit.Fault } {
 
 /// `argus run`. The lock is taken before the plan is made, so a run that finds the cache locked says
 /// that first.
-priv fn run_review(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Tty, clikit.Sys, clikit.Console, FileMode, Child, NativeTrees, ModelWire, EndSignals } fails { clikit.Fault } {
+priv fn run_review(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.os.Libc, std.sys.Tty, clikit.Sys, clikit.Console, FileMode, Child, NativeTrees, ModelWire, EndSignals } fails { clikit.Fault } {
     let limits = run_limits(call)?
     let fail_on = fail_on_option(call)?
     let loaded = open_review(call)?
@@ -78,7 +78,7 @@ priv fn preview_review(loaded: LoadedConfig, move store: EvaluationStore, base: 
 }
 
 /// Asks the model what the cache does not answer and saves the report on it.
-priv fn evaluate_review(loaded: LoadedConfig, move store: EvaluationStore, base: Option<str>, only: Option<Vec<str>>, limits: RunLimits, fail_on: Option<FailOn>, json: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Tty, FileMode, Child, NativeTrees, ModelWire, EndSignals } fails { clikit.Fault } {
+priv fn evaluate_review(loaded: LoadedConfig, move store: EvaluationStore, base: Option<str>, only: Option<Vec<str>>, limits: RunLimits, fail_on: Option<FailOn>, json: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.os.Libc, std.sys.Tty, FileMode, Child, NativeTrees, ModelWire, EndSignals } fails { clikit.Fault } {
     let PreparedReview { planner, plan } = prepare_review(loaded, store, base, only)?
     let left = answer_pending(mut planner, mut plan, loaded.config, limits)?
     let now = std.sys.Clock.wall()
@@ -100,7 +100,7 @@ priv fn evaluate_review(loaded: LoadedConfig, move store: EvaluationStore, base:
 
 /// Asks what is open in `plan` as far as `limits` allow and gives the number of requests that are left.
 /// Without a request it needs no credentials.
-priv fn answer_pending(mut planner: ReviewPlanner, mut plan: ReviewPlan, config: Config, limits: RunLimits) -> u64 needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Tty, FileMode, Child, ModelWire, EndSignals } fails { clikit.Fault } {
+priv fn answer_pending(mut planner: ReviewPlanner, mut plan: ReviewPlan, config: Config, limits: RunLimits) -> u64 needs { std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.os.Libc, std.sys.Tty, FileMode, Child, ModelWire, EndSignals } fails { clikit.Fault } {
     let pending = request_batches(plan, config)?
     let quota = BatchQuota { requests: limits.requests, follow_ups: limits.follow_ups }
     let total = select_batches(plan, pending, quota).len()

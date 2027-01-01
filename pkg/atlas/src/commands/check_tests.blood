@@ -1,6 +1,6 @@
 namespace atlas
 
-priv fn check_mem(cwd: str, args: [str], pairs: [(str, str)]) -> clikit.Ran needs { std.sys.Fs } {
+priv fn check_mem(cwd: str, args: [str], pairs: [(str, str)]) -> clikit.Ran needs { std.os.Libc, std.sys.Fs } {
     provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, pairs)), std.sys.Random.Fixed, clikit.Sys.Fixed(cwd.clone(), TEST_UID, Map.new()) } {
         std.sys.Fs.make_dir_all(cwd) ?? ()
         std.sys.Fs.make_dir_all(MEM_HOME) ?? ()
@@ -29,7 +29,7 @@ priv fn problem_tags(doc: std.json.Value) -> Vec<str> {
 }
 
 test "check: a clean resolution reports the count, profiles and sorted keys without writing" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let config = "{\"defaults\":{\"profiles\":[\"base\"],\"exportFile\":\"out/.env\"},\"profiles\":{\"base\":{\"envFiles\":[\"base.env\"],\"vars\":{\"PLAIN\":\"visible-value\"},\"secrets\":{\"TOKEN\":{\"env\":\"CHECK_TOKEN\"},\"OPT\":{\"env\":\"CHECK_UNSET\",\"optional\":true},\"OPTFILE\":{\"file\":\"missing-optional.txt\",\"optional\":true}}}}}"
         put(PROJECT_CONFIG, config)?
         put("/work/app/base.env", "ZED_FILE=file-value\n")?
@@ -52,7 +52,7 @@ test "check: a clean resolution reports the count, profiles and sorted keys with
 }
 
 test "check: no profile to apply is an empty, successful resolution" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put(PROJECT_CONFIG, EMPTY_CONFIG)?
         let text = check_mem(MEM_WORK, ["check"], [])
         assert text.code == 0
@@ -67,7 +67,7 @@ test "check: no profile to apply is an empty, successful resolution" {
 }
 
 test "check: collects every problem in order and prints no value" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let config = r#"{
             "defaults": {"profiles": ["bad"], "exportFile": "out/.env"},
             "profiles": {
@@ -135,7 +135,7 @@ test "check: collects every problem in order and prints no value" {
 }
 
 test "check: a problem that two profiles share is reported once" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put(PROJECT_CONFIG, "{\"profiles\":{\"a\":{\"envFiles\":[\"gone.env\"]},\"b\":{\"envFiles\":[\"gone.env\"]}}}")?
         let ran = check_mem(MEM_WORK, ["check", "-p", "a,b", "--json"], [])
         assert ran.code == 1
@@ -144,7 +144,7 @@ test "check: a problem that two profiles share is reported once" {
 }
 
 test "check: reports unreadable env and secret files and invalid encoding" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put(PROJECT_CONFIG, "{\"profiles\":{\"p\":{\"envFiles\":[\"denied.env\",\"latin1.env\"],\"secrets\":{\"S\":{\"file\":\"denied.txt\"}}}}}")?
         put("/work/app/denied.env", "A=1\n")?
         put("/work/app/denied.txt", "denied-secret-value\n")?
@@ -168,7 +168,7 @@ test "check: reports unreadable env and secret files and invalid encoding" {
 }
 
 test "check: config failures still fail, and bad options are usage errors" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put(PROJECT_CONFIG, "{\"profiles\":")?
         let invalid = check_mem(MEM_WORK, ["check", "--json"], [])
         assert invalid.code == 1
@@ -193,7 +193,7 @@ test "check: config failures still fail, and bad options are usage errors" {
 test "check: an untrusted project config is refused" {
     let owners: Map<str, u32> = Map.new()
     owners.insert(PROJECT_CONFIG.clone(), OTHER_UID)
-    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), std.sys.Random.Fixed, clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, move owners) } {
+    provide { std.os.Libc, std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), std.sys.Random.Fixed, clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, move owners) } {
         put(PROJECT_CONFIG, EMPTY_CONFIG)?
         std.sys.Fs.make_dir_all(MEM_HOME)?
         let ran = run_in(["check", "--json"])

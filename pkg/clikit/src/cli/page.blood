@@ -15,17 +15,17 @@ priv struct PageLine {
 
 /// Writes a help page to stdout and returns the exit code that leaves. A person at a terminal gets it
 /// in the width of that terminal; every other reader gets `page` byte for byte.
-pub fn write_page(page: str) -> u8 needs { std.sys.Stdio, std.sys.Tty } {
+pub fn write_page(page: str) -> u8 needs { std.sys.Stdio, std.os.Libc, std.sys.Tty } {
     write_stdout(shown_page(page))
 }
 
 /// `page` as `write_page` writes it.
-pub fn shown_page(page: str) -> str needs { std.sys.Stdio, std.sys.Tty } {
+pub fn shown_page(page: str) -> str needs { std.sys.Stdio, std.os.Libc, std.sys.Tty } {
     if page_columns() is .Some(columns) { fit_page(page, columns) } else { page.clone() }
 }
 
 /// The cells in a row of the terminal behind stdout, or nothing when it is none or does not tell.
-priv fn page_columns() -> Option<u64> needs { std.sys.Stdio, std.sys.Tty } {
+priv fn page_columns() -> Option<u64> needs { std.sys.Stdio, std.os.Libc, std.sys.Tty } {
     if !std.sys.Stdio.is_tty(STDOUT) { return .None }
     let fd = std.os.from_raw(STDOUT)
     defer { let _ = std.os.into_raw(move fd) }

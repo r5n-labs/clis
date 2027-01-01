@@ -32,7 +32,7 @@ priv service ConsoleControl {
 }
 
 /// A terminal of `window` without colour that hears `cues` in turn and hangs up after them.
-priv layer Scripted(move cues: Vec<Cue>, person: bool, window: (u64, u64)): Console, ConsoleControl needs { std.sys.Poll, std.sys.Signals, std.sys.Tty } {
+priv layer Scripted(move cues: Vec<Cue>, person: bool, window: (u64, u64)): Console, ConsoleControl needs { std.os.Libc, std.sys.Poll, std.sys.Signals, std.sys.Tty } {
     let state: std.sync.Shared<std.sync.Mutex<Seen>> = std.sync.Shared.new_mutex<Seen>(Seen {})
     fn attended() -> bool { person }
     fn colour() -> bool { false }
@@ -83,17 +83,17 @@ priv fn ending(move r: Result<u64, Fault>) -> str {
 }
 
 test "clikit: prompt questions return the answer and leave one line that records it" {
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\u{1b}[B" }, .Keys { text: "\r" }], true, SMALL) } {
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\u{1b}[B" }, .Keys { text: "\r" }], true, SMALL) } {
         assert ask_select(size_question())? == 1
         let s = ConsoleControl.seen()
         assert s.opened == 1 && s.closed == 1
         assert s.drawn.ends_with("\r\u{1b}[4A\u{1b}[J\u{1b}[?25l✓ Which size? large\r\n\u{1b}[?25h")
     }
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "n" }], true, SMALL) } { assert !ask_confirm(Confirm { message: "Go?" })? }
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true, SMALL) } { assert ask_confirm(Confirm { message: "Go?" })? }
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true, SMALL) } { assert !ask_confirm(Confirm { message: "Go?", initial: false })? }
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "é!\r" }], true, SMALL) } { assert ask_text(Text { message: "Say", initial: "caf" })? == "café!" }
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }, .Keys { text: "jj \r" }], true, SMALL) } {
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "n" }], true, SMALL) } { assert !ask_confirm(Confirm { message: "Go?" })? }
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true, SMALL) } { assert ask_confirm(Confirm { message: "Go?" })? }
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true, SMALL) } { assert !ask_confirm(Confirm { message: "Go?", initial: false })? }
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "é!\r" }], true, SMALL) } { assert ask_text(Text { message: "Say", initial: "caf" })? == "café!" }
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }, .Keys { text: "jj \r" }], true, SMALL) } {
         let q = SelectMany { message: "Which?", choices: [Choice { label: "a" }, Choice { label: "b" }, Choice { label: "c" }], needed: "Pick one" }
         assert ask_many(q)? == [2]
         assert ConsoleControl.seen().drawn.contains("! Pick one")
@@ -104,14 +104,14 @@ test "clikit: prompt questions start on a choice that can be picked, and refuse 
     let choices: Vec<Choice> = [Choice { label: "a", disabled: true }, Choice { label: "b" }, Choice { label: "c", disabled: true }, Choice { label: "d" }]
     let starts: Vec<(u64, u64)> = [(0, 1), (1, 1), (2, 3), (3, 3), (9, 1)]
     for (initial, expected) in starts {
-        provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true, SMALL) } {
+        provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true, SMALL) } {
             assert ask_select(Select { message: "Which?", choices: choices.clone(), initial })? == expected
         }
     }
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: " \r" }], true, SMALL) } {
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: " \r" }], true, SMALL) } {
         assert ask_many(SelectMany { message: "Which?", choices: choices.clone() })? == [1]
     }
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([], true, SMALL) } {
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([], true, SMALL) } {
         assert ending(try ask_select(Select { message: "Which?", choices: [Choice { label: "a", disabled: true }] })) == "Error 1 false"
         assert ConsoleControl.seen().opened == 0
     }
@@ -119,11 +119,11 @@ test "clikit: prompt questions start on a choice that can be picked, and refuse 
 
 test "clikit: a prompt for several choices starts with the ticked ones" {
     let q = SelectMany { message: "Which?", choices: [Choice { label: "a" }, Choice { label: "b" }, Choice { label: "c" }], ticked: [0, 2, 3], needed: "Pick one" }
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true, SMALL) } {
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }], true, SMALL) } {
         assert ask_many(q)? == [0, 2]
         assert ConsoleControl.seen().drawn.contains("✓ Which? a, c")
     }
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: " j \r" }], true, SMALL) } { assert ask_many(q)? == [1, 2] }
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: " j \r" }], true, SMALL) } { assert ask_many(q)? == [1, 2] }
 }
 
 test "clikit: prompt questions give the terminal back on every way out" {
@@ -138,7 +138,7 @@ test "clikit: prompt questions give the terminal back on every way out" {
         ([.Keys { text: "\r" }], "none"),
     ]
     for (cues, expected) in endings {
-        provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted(cues.clone(), true, SMALL) } {
+        provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted(cues.clone(), true, SMALL) } {
             assert ending(try ask_select(size_question())) == expected
             let s = ConsoleControl.seen()
             assert s.opened == 1 && s.closed == 1
@@ -149,7 +149,7 @@ test "clikit: prompt questions give the terminal back on every way out" {
 test "clikit: prompt questions of every kind can be multiline, and a fault names them in one line" {
     let message = "Which?\nof\u{7}"
     let choices: Vec<Choice> = [Choice { label: "a" }]
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }, .Keys { text: "\r" }, .Keys { text: "\r" }, .Keys { text: "\r" }], true, SMALL) } {
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r" }, .Keys { text: "\r" }, .Keys { text: "\r" }, .Keys { text: "\r" }], true, SMALL) } {
         assert ask_confirm(Confirm { message: message.clone(), multiline: true })?
         assert ask_text(Text { message: message.clone(), multiline: true })?.is_empty()
         assert ask_select(Select { message: message.clone(), multiline: true, choices: choices.clone() })? == 0
@@ -158,7 +158,7 @@ test "clikit: prompt questions of every kind can be multiline, and a fault names
         assert steps.len() == 8
         for i in 0..4 { assert steps[i * 2].1.contains("? Which?\r\n  of\\u0007\r\n") && steps[i * 2 + 1].1.contains("✓ Which?\r\n  of\\u0007\r\n  ") }
     }
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([], false, SMALL) } {
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([], false, SMALL) } {
         let rows = try ask_confirm(Confirm { message: message.clone(), multiline: true })
         assert rows is .Err(f) && f.message == "Cannot prompt for Which? of\\u0007 without a terminal"
         let escaped = try ask_confirm(Confirm { message })
@@ -167,25 +167,25 @@ test "clikit: prompt questions of every kind can be multiline, and a fault names
 }
 
 test "clikit: prompt questions drop the keys left after an answer" {
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r\r\r" }], true, SMALL) } {
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\r\r\r" }], true, SMALL) } {
         assert ask_select(size_question())? == 0
         assert is_cancel(match try ask_select(size_question()) { .Ok(_) => fault("none", "", ""), .Err(f) => f })
     }
 }
 
 test "clikit: prompt questions read an escape sequence that arrives in pieces" {
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\u{1b}" }, .Keys { text: "[B" }, .Keys { text: "\r" }], true, SMALL) } {
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "\u{1b}" }, .Keys { text: "[B" }, .Keys { text: "\r" }], true, SMALL) } {
         assert ask_select(size_question())? == 1
     }
 }
 
 test "clikit: prompt questions need a person at the terminal and something to choose" {
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([], false, SMALL) } {
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([], false, SMALL) } {
         let refused = try ask_confirm(Confirm { message: "Go?" })
         assert refused is .Err(f) && f.tag == USAGE_TAG && f.code == 2 && f.message == "Cannot prompt for Go? without a terminal"
         assert !can_ask(false) && ConsoleControl.seen().opened == 0
     }
-    provide { std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([], true, SMALL) } {
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([], true, SMALL) } {
         assert can_ask(false) && !can_ask(true)
         assert ending(try ask_select(Select { message: "Which?", choices: [] })) == "Error 1 false"
         assert ConsoleControl.seen().opened == 0

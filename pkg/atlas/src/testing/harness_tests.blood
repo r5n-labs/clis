@@ -6,7 +6,7 @@ priv const MEM_HOME: str = "/home/ada"
 priv const MEM_WORK: str = "/work/app"
 
 /// Atlas run in this process on `args`, its output captured.
-priv fn run_in(args: [str]) -> clikit.Ran needs { std.sys.Fs, std.sys.Env, std.sys.Random, clikit.Sys } {
+priv fn run_in(args: [str]) -> clikit.Ran needs { std.os.Libc, std.sys.Fs, std.sys.Env, std.sys.Random, clikit.Sys } {
     let words: Vec<str> = []
     for a in args {
         words.push(a.clone())
