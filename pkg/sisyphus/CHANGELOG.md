@@ -1,5 +1,30 @@
 # @r5n/sisyphus
 
+## ✨ 0.21.0 (2027-01-01)
+
+### 🪨 Features
+
+- [`d78a859`](https://github.com/r5n-labs/clis/commit/d78a859) feat(sisyphus): let a newer release replace one that waits for its approval (#336)
+  <details>
+  <summary>Details</summary>
+
+  A release can wait for its approval while newer changes land. Both were then
+  published one after the other, and the second one held only the packages that
+  changed since, so the first could not simply be cancelled: its other packages
+  would never have been published.
+  
+  With `release.replaceWaiting` on, `sis roll --pr` carries the stones of the
+  waiting release into the next release pull request once something newer would
+  be released. It is off by default. A release with any of its tags on origin is
+  never replaced, because a roll pushes the tags before it publishes; without
+  `release.tags` and `release.push` nothing would show that, so the setting then
+  has no effect.
+  
+  Versions roll forward and the replaced ones stay a gap, as for a release that
+  can never be published. Reusing them would break the case in which a person
+  approves the waiting release after all.
+  </details>
+
 ## ✨ 0.20.0 (2027-01-01)
 
 ### 🪨 Features
