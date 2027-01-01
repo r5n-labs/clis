@@ -12,11 +12,47 @@ priv fn workflow_digests(root: str) -> str needs { std.sys.Fs } {
     join(lines, "\n")
 }
 
-/// `same_init`, and `root` then holds the workflow files that TypeScript writes.
-priv fn same_init_ci(mut r: Recording, root: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
-    let ours = same_init(mut r, root, args)?
-    settle(mut r, "the workflow files", workflow_digests(root))?
-    ours
+/// `digests` without the lines of the GitLab templates, which differ from 0.17 on purpose.
+priv fn without_gitlab_digests(digests: str) -> str {
+    let kept: Vec<str> = []
+    for line in digests.split("\n") {
+        if !line.contains("gitlab") { kept.push(line.clone()) }
+    }
+    join(kept, "\n")
+}
+
+/// `text` with every workflow content hash replaced by `<workflow>`.
+priv fn without_workflow_digest(text: str) -> str {
+    let out: str = ""
+    let rest: str = text.clone()
+    loop {
+        let at = rest.find("<workflow ") ?? rest.len()
+        if at == rest.len() { out.push(rest); break }
+        let end = rest.find_from(">", at) ?? rest.len()
+        if end == rest.len() { out.push(rest); break }
+        out.push(rest[..at])
+        out.push("<workflow>")
+        rest = rest[end + 1..].clone()
+    }
+    out
+}
+
+/// `same_init`, except that the content hash of the GitLab include is not compared, because its
+/// templates differ from 0.17 on purpose.
+priv fn same_init_ci(mut r: Recording, root: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let full: Vec<str> = args.to_vec()
+    full.push("--json")
+    let result = sis(root, full)?
+    let expected = next_entry(mut r, command_title(full))?
+    let actual = "exit ${result.code}\n${normalised(result.stdout, root)}"
+    if actual.contains(GITLAB_SISYPHUS_FILE) || expected.contains(GITLAB_SISYPHUS_FILE) {
+        assert without_workflow_digest(actual) == without_workflow_digest(expected)
+    } else {
+        assert actual == expected
+    }
+    let expected_digests = next_entry(mut r, "the workflow files")?
+    assert without_gitlab_digests(workflow_digests(root)) == without_gitlab_digests(expected_digests)
+    result
 }
 
 /// Which of the generated files `root` has.
@@ -28,7 +64,7 @@ priv fn installed_workflows(root: str) -> Vec<str> needs { std.sys.Fs } {
     out
 }
 
-test "cli: the embedded CI templates are the TypeScript templates byte for byte" {
+test "cli: the embedded GitHub CI templates are the TypeScript templates byte for byte" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-cli-templates")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -38,13 +74,13 @@ test "cli: the embedded CI templates are the TypeScript templates byte for byte"
             for (file, text) in [
                 ("github/sis-create-stone.yml", GITHUB_CREATE_STONE_TEMPLATE),
                 ("github/sis-release.yml", GITHUB_RELEASE_TEMPLATE),
-                ("gitlab/sis-create-stone.yml", GITLAB_CREATE_STONE_TEMPLATE),
-                ("gitlab/sis-release.yml", GITLAB_RELEASE_TEMPLATE),
             ] {
                 assert text.contains(VERSION_PLACEHOLDER)
                 lines.push("${text_digest(text)}  $file")
             }
-            assert join(lines, "\n") == next_entry(mut r, "templates")?
+            assert GITLAB_CREATE_STONE_TEMPLATE.contains(VERSION_PLACEHOLDER)
+            assert GITLAB_RELEASE_TEMPLATE.contains(VERSION_PLACEHOLDER)
+            assert join(lines, "\n") == without_gitlab_digests(next_entry(mut r, "templates")?)
             close_recording(r)?
         }
     }

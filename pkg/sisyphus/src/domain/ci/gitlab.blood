@@ -1,12 +1,13 @@
 namespace sisyphus
 
-/// `gitlab/sis-create-stone.yml` of the TypeScript templates, byte for byte.
+/// The GitLab create-stone jobs, which differ from `gitlab/sis-create-stone.yml` of the TypeScript
+/// templates: they use a Debian image and apt-get so the glibc binary of Sisyphus runs.
 pub const GITLAB_CREATE_STONE_TEMPLATE: str = r#"handle-merge:
   stage: sisyphus
-  image: oven/bun:alpine
+  image: oven/bun:debian
   resource_group: sisyphus-release-mr
   before_script: &sisyphus_before_script
-    - apk add --no-cache git
+    - apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates
     - |
       if [ -z "${GITLAB_TOKEN:-}" ]; then
         echo "Set GITLAB_TOKEN with api and write_repository access to create release merge requests" >&2
@@ -62,7 +63,7 @@ pub const GITLAB_CREATE_STONE_TEMPLATE: str = r#"handle-merge:
 
 handle-push:
   stage: sisyphus
-  image: oven/bun:alpine
+  image: oven/bun:debian
   resource_group: sisyphus-release-mr
   before_script: *sisyphus_before_script
   rules:
@@ -74,10 +75,11 @@ handle-push:
     - sis roll --pr
 "#
 
-/// `gitlab/sis-release.yml` of the TypeScript templates, byte for byte.
+/// The GitLab release job, which differs from `gitlab/sis-release.yml` of the TypeScript templates:
+/// it uses a Debian image and apt-get so the glibc binary of Sisyphus runs.
 pub const GITLAB_RELEASE_TEMPLATE: str = r#"release:
   stage: sisyphus
-  image: oven/bun:alpine
+  image: oven/bun:debian
   resource_group: sisyphus-release
   variables:
     GIT_STRATEGY: clone
@@ -88,7 +90,7 @@ pub const GITLAB_RELEASE_TEMPLATE: str = r#"release:
     paths:
       - .git/sisyphus/release/
   before_script:
-    - apk add --no-cache git nodejs npm
+    - apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates nodejs npm
     - rm -f .git/sisyphus/release/.write.lock .git/sisyphus/release/.write.lock.*.owner .git/sisyphus/release/.write.lock.*.claim
     - npm install --global npm@11.21.3
     - |

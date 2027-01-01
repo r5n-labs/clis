@@ -77,6 +77,7 @@ Sisyphus up to 0.17 was written in TypeScript and ran on Bun. Since 0.18 it is a
 | A GitLab request has 30 seconds to connect and 5 minutes in all; a transport failure reads `GitLab API request failed: <curl's message>`. | 0.17 had no limit, so a server that never answered held the release for ever. |
 | A redirect to another origin drops the token, and one to a scheme other than `http` or `https` fails. | `fetch` drops only the `Authorization` header there, so this is stricter than 0.17. |
 | A `gh` that cannot be started fails with `gh could not be started: <reason>`, without its arguments, and one that fails without a message ends with `Failed with exit code <n>`. | The arguments can carry a pull request body or release notes; 0.17 printed the whole command line. |
+| The GitLab workflow templates that `sis init --ci` writes use the `oven/bun:debian` image and install `git`, `curl`, `ca-certificates` and, in the release job, `nodejs` and `npm` with `apt-get` instead of `apk`. | Sisyphus has no binary for Alpine since 0.18, and `curl` carries every GitLab API call, so the jobs of 0.17 could not run. |
 
 ## Command line
 

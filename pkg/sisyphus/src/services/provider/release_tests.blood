@@ -224,7 +224,7 @@ test "provider: a failed GitLab release on resume reports an incomplete release"
                 let remote = std.path.join(t.path(), "remote.git")
                 let base = s.ledger.value.base_commit.clone()
                 provide { Child.Fixed(git_only_env(f, ssh_routed_env(f)?)?) } {
-                    assert resume_outcome(root, own) == "curl is not installed | Install curl: Sisyphus reaches the GitLab API through it (for example: apk add curl)"
+                    assert resume_outcome(root, own) == "curl is not installed | Install curl: Sisyphus reaches the GitLab API through it (for example: apt-get install curl)"
                 }
                 assert tgit(remote, ["rev-parse", "refs/heads/main"])? == base && push_state(root, own)? == "pending"
                 assert gitlab_requests(g).is_empty()
