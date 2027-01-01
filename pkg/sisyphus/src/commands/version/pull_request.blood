@@ -107,9 +107,9 @@ priv fn log_pr_summary(pr: ProviderPr, mut log: Vec<str>) {
 priv fn pr_skip_reason(config: Config, pr: ProviderPr, mut log: Vec<str>) -> Option<PrSkipReason> {
     let skip = config.pr.skip
     for label in pr.labels {
-        if skip.labels.any(|s| s.lower() == label.lower()) { return .Some(PrSkipReason { code: "skip-label", message: "label \"$label\" is in skip list" }) }
+        if skip.labels.any(|s| same_ignoring_case(s, label)) { return .Some(PrSkipReason { code: "skip-label", message: "label \"$label\" is in skip list" }) }
     }
-    if skip.authors.any(|s| s.lower() == pr.author.lower()) {
+    if skip.authors.any(|s| same_ignoring_case(s, pr.author)) {
         return .Some(PrSkipReason { code: "skip-author", message: "author \"${pr.author}\" is in skip list" })
     }
     for pattern in skip.title_patterns {

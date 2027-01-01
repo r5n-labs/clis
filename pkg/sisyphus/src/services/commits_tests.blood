@@ -126,6 +126,35 @@ test "commits: skip rules drop commits by author and by case-insensitive pattern
             assert analyze_commits(root, c, "", false)?.is_empty()
             c.commits_skip.message_patterns = ["^fix(?=\\(deps\\))"]
             assert analyze_commits(root, c, "", false)?.len() == 1
+            c.commits_skip.message_patterns = []
+
+            let start = tgit(root, ["rev-parse", "HEAD"])?
+            c.last_stone.commit = start.clone()
+            change_foo(root, "3")?
+            let _ = tgit(root, ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-q", "-am", "fix: lower-case author"])?
+            let lower = tgit(root, ["rev-parse", "HEAD"])?
+            c.commits_skip.authors = ["Fixture"]
+            assert analyze_commits(root, c, "", false)?.is_empty()
+
+            c.last_stone.commit = lower.clone()
+            change_foo(root, "4")?
+            let _ = tgit(root, ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-q", "-am", "fix: upper-case author"])?
+            let upper = tgit(root, ["rev-parse", "HEAD"])?
+            c.commits_skip.authors = ["fixture"]
+            assert analyze_commits(root, c, "", false)?.is_empty()
+
+            c.last_stone.commit = upper.clone()
+            change_foo(root, "5")?
+            let _ = tgit(root, ["-c", "user.name=żółw", "-c", "user.email=fixture@example.invalid", "commit", "-q", "-am", "fix: non-ASCII author"])?
+            let non_ascii = tgit(root, ["rev-parse", "HEAD"])?
+            c.commits_skip.authors = ["Żółw"]
+            assert analyze_commits(root, c, "", false)?.is_empty()
+
+            c.last_stone.commit = non_ascii.clone()
+            change_foo(root, "6")?
+            let _ = tgit(root, ["-c", "user.name=Fixture Bot", "-c", "user.email=fixture@example.invalid", "commit", "-q", "-am", "fix: containing author"])?
+            c.commits_skip.authors = ["Fixture"]
+            assert analyze_commits(root, c, "", false)?.len() == 1
         }
     }
 }

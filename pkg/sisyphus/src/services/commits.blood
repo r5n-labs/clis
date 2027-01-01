@@ -211,7 +211,7 @@ priv fn skip_rules(config: Config) -> SkipRules fails { clikit.Fault } {
 }
 
 priv fn should_skip(c: GitCommit, rules: SkipRules) -> bool {
-    if rules.authors.contains(c.author) { return true }
+    if rules.authors.any(|s| same_ignoring_case(s, c.author)) { return true }
     for m in rules.patterns {
         if m.is_match(std.bytes.of_str(c.subject)) { return true }
     }

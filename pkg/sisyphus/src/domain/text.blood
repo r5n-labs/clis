@@ -67,6 +67,11 @@ priv fn join(items: [str], sep: str) -> str {
     out
 }
 
+/// Whether `a` and `b` are the same ignoring case.
+priv fn same_ignoring_case(a: str, b: str) -> bool {
+    a.lower() == b.lower()
+}
+
 /// Whether `items` holds `item`.
 priv fn contains_str(items: [str], item: str) -> bool {
     for x in items {
