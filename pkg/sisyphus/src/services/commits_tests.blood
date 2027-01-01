@@ -19,6 +19,14 @@ priv fn analysis_fixture(root: str, linked: bool) -> str needs { std.sys.Fs, std
     base
 }
 
+/// The linked fixture, committed in the past: the check of a shallow clone compares dates, so what a test
+/// commits on top has to be newer.
+priv fn old_fixture(root: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    provide { Child.Fixed(child_env_with("GIT_COMMITTER_DATE", "2024-01-01T00:00:00Z")) } {
+        analysis_fixture(root, true)?
+    }
+}
+
 priv fn change_both(root: str, n: str, message: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     try {
         put("$root/packages/foo/src/index.ts", "export const foo = $n;\n")?
@@ -353,6 +361,148 @@ test "commits: branch ranges and merges are read from git" {
             let merged = commits_from_merge(root, merge)?
             assert merged.len() == 1 && merged[0].subject == "feat: on topic"
             assert commits_from_merge(root, tgit(root, ["rev-parse", "HEAD^1"])?)?.is_empty()
+        }
+    }
+}
+
+test "commits: a merge that a shallow clone cuts off is refused until its history is fetched" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-shallow-merge")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = "${t.path()}/repo"
+            let _ = old_fixture(root)?
+            let _ = tgit(root, ["checkout", "-q", "-b", "topic"])?
+            change_foo(root, "7")?
+            let _ = tgit(root, ["commit", "-q", "-am", "feat: on topic"])?
+            let _ = tgit(root, ["checkout", "-q", "main"])?
+            let _ = tgit(root, ["merge", "-q", "--no-ff", "-m", "merge topic", "topic"])?
+            let merge = tgit(root, ["rev-parse", "HEAD"])?
+            let cut = clone_origin(root, "${t.path()}/cut", ["--depth", "2"])?
+            let f = fault_of(try commits_from_merge(cut, merge))
+            assert f.message == "Failed to read the commits merged by $merge" && f.hint == "Run: git fetch --unshallow"
+            assert f.causes.len() == 1 && f.causes[0].starts_with("The history of this shallow clone is too short to read $merge^1..")
+            let _ = tgit(cut, ["fetch", "-q", "--unshallow"])?
+            let deep_enough = clone_origin(root, "${t.path()}/deep", ["--depth", "3"])?
+            assert tgit(deep_enough, ["rev-parse", "--is-shallow-repository"])? == "true"
+            for clone in [cut, deep_enough] {
+                let merged = commits_from_merge(clone, merge)?
+                assert merged.len() == 1 && merged[0].subject == "feat: on topic" && merged[0].files == ["packages/foo/src/index.ts"]
+            }
+        }
+    }
+}
+
+test "commits: a baseline range that a shallow clone cuts off is refused until its history is fetched" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-shallow-since")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = "${t.path()}/repo"
+            let old = old_fixture(root)?
+            let baseline = tgit(root, ["rev-parse", "HEAD"])?
+            let since: Option<str> = .Some(baseline.clone())
+            let clone = clone_origin(root, "${t.path()}/shallow", ["--depth", "1"])?
+            change_foo(root, "8")?
+            let _ = tgit(root, ["commit", "-q", "-am", "feat: on main"])?
+            let _ = tgit(clone, ["pull", "-q", "--ff-only"])?
+            assert commits_since(clone, since)?.len() == 1
+            let _ = tgit(root, ["checkout", "-q", "-b", "early", old])?
+            put("$root/packages/bar/src/early.ts", "export const early = 1;\n")?
+            let _ = tgit(root, ["add", "packages"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "feat: cut before the baseline"])?
+            let _ = tgit(root, ["checkout", "-q", "main"])?
+            let _ = tgit(root, ["merge", "-q", "--no-ff", "-m", "merge early", "early"])?
+            let _ = tgit(clone, ["pull", "-q", "--ff-only"])?
+            let f = fault_of(try commits_since(clone, since))
+            assert f.message == "The history of this shallow clone is too short to read $baseline..HEAD" && f.hint == "Run: git fetch --unshallow"
+            let _ = tgit(clone, ["fetch", "-q", "--unshallow"])?
+            assert commits_since(clone, since)?.len() == 2
+            // A complete clone may hold a root commit inside the range: a history that was merged in.
+            let _ = tgit(root, ["checkout", "-q", "--orphan", "other"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "chore: another root"])?
+            let _ = tgit(root, ["checkout", "-q", "main"])?
+            let _ = tgit(root, ["merge", "-q", "--allow-unrelated-histories", "-m", "merge other", "other"])?
+            assert commits_since(root, since)?.len() == 3
+        }
+    }
+}
+
+test "commits: a branch range that a shallow clone cuts off is refused until its history is fetched" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-shallow-range")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = "${t.path()}/repo"
+            let _ = analysis_fixture(root, true)?
+            let _ = tgit(root, ["checkout", "-q", "-b", "topic"])?
+            change_foo(root, "7")?
+            let _ = tgit(root, ["commit", "-q", "-am", "feat: on topic"])?
+            let _ = tgit(root, ["checkout", "-q", "main"])?
+            let clone = clone_origin(root, "${t.path()}/shallow", ["--depth", "1"])?
+            let _ = tgit(clone, ["fetch", "-q", "--depth", "1", "origin", "topic:refs/remotes/origin/topic"])?
+            let f = fault_of(try commits_in_range(clone, "main", "topic"))
+            assert f.message == "The history of this shallow clone is too short to read origin/main..origin/topic" && f.hint == "Run: git fetch --unshallow"
+            let _ = tgit(clone, ["fetch", "-q", "--unshallow"])?
+            let between = commits_in_range(clone, "main", "topic")?
+            assert between.len() == 1 && between[0].files == ["packages/foo/src/index.ts"]
+        }
+    }
+}
+
+test "commits: the hint for a branch that a clone of one branch lacks brings it in" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-single-branch")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = "${t.path()}/repo"
+            let _ = analysis_fixture(root, true)?
+            let _ = tgit(root, ["checkout", "-q", "-b", "topic"])?
+            change_foo(root, "7")?
+            let _ = tgit(root, ["commit", "-q", "-am", "feat: on topic"])?
+            let clone = clone_origin(root, "${t.path()}/single", ["--single-branch"])?
+            let f = fault_of(try commits_in_range(clone, "main", "topic"))
+            assert f.message == "Commits between main and topic are not available locally" && f.hint.starts_with("Run: git fetch origin ")
+            let hinted = f.hint.replace("Run: git ", "")
+            let _ = tgit(clone, hinted.split(" "))?
+            let between = commits_in_range(clone, "main", "topic")?
+            assert between.len() == 1 && between[0].files == ["packages/foo/src/index.ts"]
+        }
+    }
+}
+
+test "commits: an older commit that a shallow clone no longer finds behind the base is refused" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-shallow-base")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = "${t.path()}/repo"
+            let _ = old_fixture(root)?
+            let _ = tgit(root, ["branch", "one"])?
+            commit_file(root, "packages/bar/src/landed.ts", "export const landed = 1;\n", "feat: landed before topic two")?
+            let _ = tgit(root, ["branch", "two"])?
+            for n in ["3", "4", "5"] { change_both(root, n, "fix: moved main on")? }
+            for topic in ["one", "two"] {
+                let _ = tgit(root, ["checkout", "-q", topic.clone()])?
+                commit_file(root, "packages/foo/src/$topic.ts", "export const v = 1;\n", "feat: on topic $topic")?
+                let _ = tgit(root, ["checkout", "-q", "main"])?
+                let _ = tgit(root, ["merge", "-q", "--no-ff", "-m", "merge $topic", topic.clone()])?
+            }
+            let merge = tgit(root, ["rev-parse", "HEAD"])?
+            let baseline = tgit(root, ["rev-parse", "HEAD^1"])?
+            // Four commits deep, main is cut before it reaches the commit that topic two started from.
+            let clone = clone_origin(root, "${t.path()}/shallow", ["--depth", "4"])?
+            assert fault_of(try commits_from_merge(clone, merge)).message == "Failed to read the commits merged by $merge"
+            assert fault_of(try commits_since(clone, .Some(baseline.clone()))).message == "The history of this shallow clone is too short to read $baseline..HEAD"
+            let _ = tgit(clone, ["fetch", "-q", "--unshallow"])?
+            for list in [commits_from_merge(clone, merge)?, commits_since(clone, .Some(baseline.clone()))?] {
+                assert list.len() == 1 && list[0].subject == "feat: on topic two"
+            }
         }
     }
 }

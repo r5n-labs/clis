@@ -100,7 +100,10 @@ priv fn checkout_release_branch(dir: str, dry_run: bool, interactive: bool) -> R
     let original_ref: str = if branch.is_empty() { read_git(dir, ["rev-parse", "HEAD"], "Failed to read HEAD")? } else { branch }
     let base_branch = Forge.default_branch()?
     let base = "origin/$base_branch"
-    let _ = run_remote_git(dir, ["fetch", "origin", base_branch.clone()], interactive, "Failed to fetch $base")?
+    // A bare branch name moves origin/<base> only in a clone that tracks that branch, and a refspec
+    // with a destination makes git bring in tags as well unless told not to.
+    let refspec = "+refs/heads/$base_branch:refs/remotes/$base"
+    let _ = run_remote_git(dir, ["fetch", "--no-tags", "origin", refspec], interactive, "Failed to fetch $base")?
     if dry_run {
         let _ = git_in_context(dir, ["checkout", "--detach", base.clone()], "Failed to check out $base")?
     } else {

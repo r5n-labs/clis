@@ -4,6 +4,7 @@ pub const LOG_FORMAT: str = "--format=%x00%H%x00%s%x00%an%x00%b"
 pub const LOG_FIELD_COUNT: u64 = 4
 pub const TEMPLATE_PLACEHOLDERS: [str; 3] = ["{message}", "{packages}", "{versions}"]
 pub const BASELINE_HINT: str = "Fetch the missing commit or correct the configured baseline before creating stones"
+pub const UNSHALLOW_HINT: str = "Run: git fetch --unshallow"
 
 /// Commits that touch packages and ask for the same kind of release, as one stone would hold them.
 pub struct CommitGroup {
@@ -65,6 +66,19 @@ priv fn range_commits(root: str, range: str) -> Vec<GitCommit> needs { std.sys.F
     read_commits(root, [range.clone(), "--no-merges"])?
 }
 
+/// Refuses the range `base..head` when the history of a shallow clone is too short for it. Git does not
+/// fail there: it lists a commit at a cut with every file of the repository, and commits from before the
+/// range when the cut hides that `base` holds them.
+priv fn assert_range_complete(root: str, base: str, head: str) needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
+    // Only a shallow clone is asked, because a complete one can hold a root commit in the range too.
+    if js_trim(git_out(root, ["rev-parse", "--is-shallow-repository"])?) != "true" { return }
+    // What lies behind a cut is unknown, but it is older: a range newer than every cut holds none of it.
+    let newest_cut = git_out(root, ["rev-list", "--max-count=1", "--max-parents=0", "--timestamp", base.clone(), head.clone(), "--"])?
+    let cut_at: str = newest_cut.split(" ")[0].clone()
+    if js_trim(git_out(root, ["rev-list", "--max-count=1", "--min-age=$cut_at", "$base..$head"])?).is_empty() { return }
+    fail clikit.fault(EXIT_TAG, "The history of this shallow clone is too short to read $base..$head", UNSHALLOW_HINT)
+}
+
 /// The commits since `baseline` (or the whole history up to HEAD for `.None`), newest first. A
 /// baseline that does not name a commit fails instead of reading the whole history.
 priv fn commits_since(root: str, baseline: Option<str>) -> Vec<GitCommit> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
@@ -74,18 +88,24 @@ priv fn commits_since(root: str, baseline: Option<str>) -> Vec<GitCommit> needs 
         range_commits(root, "$resolved..HEAD")?
     }
     match read {
-        .Ok(list) => list,
+        .Ok(list) => {
+            assert_range_complete(root, base, "HEAD")?
+            list
+        },
         .Err(f) => fail clikit.Fault { tag: EXIT_TAG, message: "Failed to read commits since $base", hint: BASELINE_HINT, causes: [f.message.clone()] },
     }
 }
 
 /// The commits between the branches `base` and `head`, from their `origin` copies when present.
 priv fn commits_in_range(root: str, base: str, head: str) -> Vec<GitCommit> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
-    for range in ["origin/$base..origin/$head", "$base..$head"] {
-        let read = try range_commits(root, range)
-        if read is .Ok(list) { return list }
+    for ends in [("origin/$base", "origin/$head"), (base.clone(), head.clone())] {
+        let read = try range_commits(root, "${ends.0}..${ends.1}")
+        if read is .Ok(list) {
+            assert_range_complete(root, ends.0, ends.1)?
+            return list
+        }
     }
-    fail clikit.fault(EXIT_TAG, "Commits between $base and $head are not available locally", "Run: git fetch origin $base $head")
+    fail clikit.fault(EXIT_TAG, "Commits between $base and $head are not available locally", "Run: git fetch origin +refs/heads/$base:refs/remotes/origin/$base +refs/heads/$head:refs/remotes/origin/$head")
 }
 
 /// The commit `hash` with its files, `.None` when git cannot read it.
@@ -102,10 +122,13 @@ priv fn commits_from_merge(root: str, sha: str) -> Vec<GitCommit> needs { std.sy
     let r = git_run(root, ["rev-parse", "--verify", "--quiet", "$sha^2"])?
     let tip = if r.ok { js_trim(r.stdout) } else { "" }
     if tip.is_empty() { return [] }
-    let read = try range_commits(root, "$sha^1..$tip")
+    let read = try {
+        assert_range_complete(root, "$sha^1", tip)?
+        range_commits(root, "$sha^1..$tip")?
+    }
     match read {
         .Ok(list) => list,
-        .Err(f) => fail clikit.Fault { tag: EXIT_TAG, message: "Failed to read the commits merged by $sha", hint: "Run: git fetch --unshallow", causes: [f.message.clone()] },
+        .Err(f) => fail clikit.Fault { tag: EXIT_TAG, message: "Failed to read the commits merged by $sha", hint: UNSHALLOW_HINT, causes: [f.message.clone()] },
     }
 }
 
