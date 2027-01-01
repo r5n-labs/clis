@@ -245,6 +245,12 @@ ARM64=/lib/ld-linux-aarch64.so.1
 MUSL_X64=/lib/ld-musl-x86_64.so.1
 MUSL_ARM64=/lib/ld-musl-aarch64.so.1
 MAC=/System/Library/CoreServices
+# link_musl <name> <marker>: the loader of musl as a link, as the musl package of Debian has it.
+link_musl() {
+  rmdir "$systems/$1$2"
+  mkdir "$systems/$1/musl"
+  ln -s "$systems/$1/musl" "$systems/$1$2"
+}
 system mac $MAC
 system x64 $X64
 system arm64 $ARM64
@@ -252,6 +258,12 @@ system musl-x64 $MUSL_X64
 system musl-arm64 $MUSL_ARM64
 system gcompat-x64 $X64 $MUSL_X64
 system gcompat-arm64 $ARM64 $MUSL_ARM64
+system linked-x64 $X64 $MUSL_X64
+link_musl linked-x64 $MUSL_X64
+system linked-arm64 $ARM64 $MUSL_ARM64
+link_musl linked-arm64 $MUSL_ARM64
+system linked-only $MUSL_X64
+link_musl linked-only $MUSL_X64
 system both $X64 $ARM64
 system bare
 for marker in "$X64" "$ARM64"; do
@@ -293,6 +305,9 @@ expect_program "Linux on x64 with musl" musl-x64 Linux x86_64 linux-x64 -static
 expect_program "Linux on arm64 with musl" musl-arm64 Linux aarch64 linux-arm64 -static
 expect_program "Linux on x64 with both loaders" gcompat-x64 Linux x86_64 linux-x64 -static
 expect_program "Linux on arm64 with both loaders" gcompat-arm64 Linux aarch64 linux-arm64 -static
+expect_program "Debian on x64 with the musl package" linked-x64 Linux x86_64 linux-x64 ""
+expect_program "Debian on arm64 with the musl package" linked-arm64 Linux aarch64 linux-arm64 ""
+expect_program "Linux on x64 with a linked musl loader alone" linked-only Linux x86_64 linux-x64 -static
 expect_program "Linux on x64 with neither loader" bare Linux x86_64 linux-x64 -static
 expect_program "Linux on arm64 with neither loader" bare Linux aarch64 linux-arm64 -static
 expect_program "Linux on x64 with a loader for arm64" both Linux x86_64 linux-x64 ""

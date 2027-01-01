@@ -22,11 +22,11 @@ locate() (
       ;;
     "Linux x86_64")
       platform=linux-x64
-      if [ -e /lib/ld-musl-x86_64.so.1 ] || [ ! -e /lib64/ld-linux-x86-64.so.2 ]; then suffix=-static; else suffix=; fi
+      if [ ! -e /lib64/ld-linux-x86-64.so.2 ] || { [ -e /lib/ld-musl-x86_64.so.1 ] && [ ! -L /lib/ld-musl-x86_64.so.1 ]; }; then suffix=-static; else suffix=; fi
       ;;
     "Linux aarch64" | "Linux arm64")
       platform=linux-arm64
-      if [ -e /lib/ld-musl-aarch64.so.1 ] || [ ! -e /lib/ld-linux-aarch64.so.1 ]; then suffix=-static; else suffix=; fi
+      if [ ! -e /lib/ld-linux-aarch64.so.1 ] || { [ -e /lib/ld-musl-aarch64.so.1 ] && [ ! -L /lib/ld-musl-aarch64.so.1 ]; }; then suffix=-static; else suffix=; fi
       ;;
     *) unsupported "$os $machine" ;;
   esac
@@ -70,10 +70,11 @@ done
 # A machine with the loaders of two processors gets a name that no package has, and locate asks uname.
 _atlas_platform=
 _atlas_suffix=
-# Musl comes first: Alpine with gcompat has the loader of glibc too.
-if [ -e /lib/ld-musl-x86_64.so.1 ]; then _atlas_platform=${_atlas_platform}linux-x64 _atlas_suffix=-static
+# Both loaders can be there. Alpine has musl's as a file, and with gcompat one in the name of glibc's. The
+# musl package of Debian and Ubuntu, for building, only adds a link, and glibc's program is the faster one.
+if [ -e /lib/ld-musl-x86_64.so.1 ] && { [ ! -L /lib/ld-musl-x86_64.so.1 ] || [ ! -e /lib64/ld-linux-x86-64.so.2 ]; }; then _atlas_platform=${_atlas_platform}linux-x64 _atlas_suffix=-static
 elif [ -e /lib64/ld-linux-x86-64.so.2 ]; then _atlas_platform=${_atlas_platform}linux-x64; fi
-if [ -e /lib/ld-musl-aarch64.so.1 ]; then _atlas_platform=${_atlas_platform}linux-arm64 _atlas_suffix=-static
+if [ -e /lib/ld-musl-aarch64.so.1 ] && { [ ! -L /lib/ld-musl-aarch64.so.1 ] || [ ! -e /lib/ld-linux-aarch64.so.1 ]; }; then _atlas_platform=${_atlas_platform}linux-arm64 _atlas_suffix=-static
 elif [ -e /lib/ld-linux-aarch64.so.1 ]; then _atlas_platform=${_atlas_platform}linux-arm64; fi
 if [ -d /System/Library/CoreServices ]; then _atlas_platform=${_atlas_platform}darwin-arm64; fi
 
