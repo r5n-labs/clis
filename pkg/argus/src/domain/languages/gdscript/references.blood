@@ -38,7 +38,11 @@ priv fn called_script_methods(index: ScriptIndex, files: SourceFiles, class: u64
     let calls: Set<ScriptMethodPlace> = Set.new()
     for operation in script_class_at(index, class).methods[method].operations {
         let .Call { callee, .. } = script_expression_at(index, class, operation) else { continue }
-        if resolve_script_expression(mut s, index, files, callee, site, look) is .Some(.Method(place)) { calls.insert(place) }
+        let called = match script_expression_at(index, class, callee) {
+            .Name { name, .. } if name == "super" => resolve_script_super_call(mut s, index, files, site, look),
+            _ => resolve_script_expression(mut s, index, files, callee, site, look),
+        }
+        if called is .Some(.Method(place)) { calls.insert(place) }
     }
     calls.items()
 }

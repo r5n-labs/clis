@@ -52,6 +52,9 @@ priv struct ScriptClass {
     declarations: Vec<ScriptDeclaration>
     bindings: Vec<ScriptBinding>
     operations: Vec<u64>
+    /// What the lambdas in its member initialisers introduce, and the places of these by name.
+    lambda_bindings: Vec<ScriptBinding>
+    lambda_locals: Map<str, Vec<u64>>
     methods: Vec<ScriptMethod>
 }
 

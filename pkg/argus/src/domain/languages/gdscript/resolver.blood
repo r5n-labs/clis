@@ -168,6 +168,9 @@ priv fn resolve_script_name(mut s: ScriptSelection, index: ScriptIndex, files: S
     if site.method is .Some(method) {
         let own = script_method_at(index, ScriptMethodPlace { class: site.class, method })
         if script_local_binding(own, name, position) is .Some(place) { return resolve_script_expression(mut s, index, files, own.bindings[place].value, site, look) }
+    } else {
+        let own = script_class_at(index, site.class)
+        if script_scoped_binding(own.lambda_locals, own.lambda_bindings, name, position) is .Some(place) { return resolve_script_expression(mut s, index, files, own.lambda_bindings[place].value, site, look) }
     }
     if find_script_member(mut s, index, files, site.class, name, look) is .Some(member) { return resolve_found_script_member(mut s, index, files, member, site.class, look) }
     if index.runtime.singletons.get_view(name) is .Some(reference) {
@@ -246,6 +249,7 @@ priv fn script_base_class(mut s: ScriptSelection, index: ScriptIndex, files: Sou
 priv fn resolve_script_call(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, callee: u64, arguments: [u64], site: ScriptSite, look: ScriptLookup) -> Option<ScriptValue> {
     let changes = s.reach.changes.len()
     let called = match script_expression_at(index, site.class, callee) {
+        .Name { name, .. } if name == "super" => ScriptMemberValue { value: resolve_script_super_call(mut s, index, files, site, look) },
         .Member { receiver, .. } => resolve_script_member(mut s, index, files, callee, receiver, site, look),
         _ => ScriptMemberValue { value: resolve_script_expression(mut s, index, files, callee, site, look) },
     }
@@ -270,6 +274,15 @@ priv fn resolve_script_call(mut s: ScriptSelection, index: ScriptIndex, files: S
     }
 }
 
+/// The method that a bare `super()` calls: the one with the name of the method at `site` in the
+/// nearest ancestor that declares it.
+priv fn resolve_script_super_call(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, site: ScriptSite, look: ScriptLookup) -> Option<ScriptValue> {
+    let .Some(method) = site.method else { return .None }
+    let name = script_class_at(index, site.class).methods[method].name.clone()
+    let .Some(base) = script_base_class(mut s, index, files, site.class, look) else { return .None }
+    resolve_class_script_member(mut s, index, files, base, name, look)
+}
+
 /// The class whose scene `callee` looks a node up in. `known` is what `callee` was followed to: its
 /// receiver is not followed twice, which would double the work with each call of a chain.
 priv fn script_node_receiver(mut s: ScriptSelection, index: ScriptIndex, files: SourceFiles, callee: u64, known: ScriptMemberValue, site: ScriptSite, look: ScriptLookup) -> Option<u64> {
@@ -279,6 +292,9 @@ priv fn script_node_receiver(mut s: ScriptSelection, index: ScriptIndex, files: 
         .Name { name, position } => {
             if site.method is .Some(method) {
                 if script_local_binding(script_method_at(index, ScriptMethodPlace { class: site.class, method }), name, position).is_some() { return .None }
+            } else {
+                let own = script_class_at(index, site.class)
+                if script_scoped_binding(own.lambda_locals, own.lambda_bindings, name, position).is_some() { return .None }
             }
             site.class
         },

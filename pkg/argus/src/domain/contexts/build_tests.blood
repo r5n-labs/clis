@@ -10,6 +10,26 @@ priv fn assert_contexts(mut r: Recording, title: str, home: str, cases: [Context
     assert_same(title, expected, said)
 }
 
+/// The sections of `text` whose title is not one of `omitted`.
+priv fn context_text_without(text: str, omitted: [str]) -> str {
+    let out: Vec<str> = []
+    let skip = false
+    for line in text.split("\n") {
+        if line.starts_with("## ") { skip = has_text(omitted, line[3..].clone()) }
+        if !skip { out.push(line.clone()) }
+    }
+    std.text.join(out, "\n")
+}
+
+/// Asserts the contexts of `cases` except those whose title is one of `omitted`.
+priv fn assert_contexts_without(mut r: Recording, title: str, home: str, cases: [ContextCase], omitted: [str]) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Random, FileMode, clikit.Sys, NativeTrees } fails { clikit.Fault } {
+    let kept: Vec<ContextCase> = []
+    for c in cases { if !has_text(omitted, c.title) { kept.push(c.clone()) } }
+    let said = provide { Child.Fixed(git_test_vars(home)) } { case_sections(kept, home) { c => try context_lines(c) } }
+    let expected = context_text_without(answer(mut r, title)?, omitted)
+    assert_same(title, expected, said)
+}
+
 test "contexts: every context of the samples is that of TypeScript" {
     provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
         let t = std.r#test.TempDir.with_prefix("argus-contexts")?
