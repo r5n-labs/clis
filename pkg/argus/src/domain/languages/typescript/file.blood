@@ -2,6 +2,8 @@ namespace argus
 
 priv const TYPESCRIPT_ID: str = "typescript"
 priv const TYPESCRIPT_LABEL: str = "TypeScript"
+priv const JAVASCRIPT_ID: str = "javascript"
+priv const JAVASCRIPT_LABEL: str = "JavaScript"
 
 priv fn is_typescript_path(path: str) -> bool {
     for extension in [".ts", ".tsx", ".mts", ".cts"] {
@@ -10,20 +12,35 @@ priv fn is_typescript_path(path: str) -> bool {
     false
 }
 
-/// Parses the TypeScript file `path` into its targets and its symbols. Syntax that is not
-/// understood fails `SyntaxNotUnderstood`.
+/// Whether `path` is a JavaScript file that Argus reads with the TSX grammar.
+priv fn is_javascript_path(path: str) -> bool {
+    for extension in [".js", ".mjs", ".cjs", ".jsx"] {
+        if path.ends_with(extension) { return true }
+    }
+    false
+}
+
+/// Parses the TypeScript or JavaScript file `path` into its targets and its symbols. Syntax that is
+/// not understood fails `SyntaxNotUnderstood`.
 priv fn parse_typescript(path: str, move source: str) -> (SourceFile, TsModule) needs { NativeTrees } fails { clikit.Fault } {
-    let language: SyntaxLanguage = if path.ends_with(".tsx") { .Tsx } else { .TypeScript }
+    let javascript = is_javascript_path(path)
+    let language: SyntaxLanguage = if path.ends_with(".tsx") || javascript { .Tsx } else { .TypeScript }
     typescript_file(ts_text(path, parse_syntax(language, path, move source)?))
 }
 
 /// The targets and symbols of a file that is parsed.
 priv fn typescript_file(s: TsText) -> (SourceFile, TsModule) {
+    let javascript = is_javascript_path(s.path)
     let x = ts_extraction(s)
     ts_collect_imports(mut x, s)
     ts_hoist_variables(mut x, s, tree_root(s.tree), 0)
     ts_walk(mut x, s, tree_root(s.tree))
+    if javascript {
+        ts_link_prototypes(mut x)
+        ts_bind_javascript_objects(mut x, s)
+    }
     ts_collect_exports(mut x, s)
+    if javascript { ts_collect_commonjs_exports(mut x, s) }
     ts_mark_assignments(mut x, s)
     ts_collect_uses(mut x, s)
     ts_collect_targets(mut x, s)
@@ -32,8 +49,8 @@ priv fn typescript_file(s: TsText) -> (SourceFile, TsModule) {
     let TsReader { expressions, .. } = move reader
     module.expressions = move expressions
     let file = SourceFile {
-        adapter_id: TYPESCRIPT_ID,
-        language: TYPESCRIPT_LABEL,
+        adapter_id: if javascript { JAVASCRIPT_ID.clone() } else { TYPESCRIPT_ID.clone() },
+        language: if javascript { JAVASCRIPT_LABEL.clone() } else { TYPESCRIPT_LABEL.clone() },
         path: s.path.clone(),
         source: s.tree.source.clone(),
         references: ts_modules_named(module),
@@ -43,7 +60,7 @@ priv fn typescript_file(s: TsText) -> (SourceFile, TsModule) {
 }
 
 /// The modules that the file names: what it imports in the order of the names, then what it exports
-/// from elsewhere.
+/// from elsewhere, then the literal modules of its `require` calls.
 priv fn ts_modules_named(m: TsModule) -> Vec<str> {
     let names: Set<str> = Set.new()
     for bindings in m.tables[0].values_view() {
@@ -55,5 +72,8 @@ priv fn ts_modules_named(m: TsModule) -> Vec<str> {
         if entry.from is .Some(module) { names.insert(module.clone()) }
     }
     for star in m.stars { names.insert(star.0.clone()) }
+    for expression in m.expressions {
+        if expression is .Require { module } { names.insert(module.clone()) }
+    }
     names.items()
 }

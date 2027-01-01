@@ -27,6 +27,9 @@ priv struct TsExtraction {
     ids: Set<str>
     waiting: Vec<TsVisit> = []
     facts: TsFacts
+    prototypes: Map<(u64, str), u64> = Map.new()
+    assumed: Set<u64> = Set.new()
+    prototype_methods: Vec<(u64, u64)> = []
 }
 
 /// A node that is still to be visited, a part of a value or of a type. `declares` says that a
@@ -61,7 +64,7 @@ priv fn ts_extraction(s: TsText) -> TsExtraction {
     ts_open_scope(mut module, TsScope { name: ts_file_name(s.path), names: 0, declaration_boundary: true })
     TsExtraction {
         module,
-        reader: ts_reader(),
+        reader: ts_reader(is_javascript_path(s.path)),
         decorators: Map.new(),
         scopes: Vec.filled(tree_len(s.tree), 0),
         callbacks: Map.new(),
@@ -137,6 +140,7 @@ priv fn ts_visit(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64, dec
     if kind == "call_expression" {
         if ts_test_call(x.module, s, n, parent) is .Some((callback, call)) { x.callbacks.insert(callback, call) }
     }
+    if is_javascript_path(s.path) && kind == "assignment_expression" && ts_visit_javascript_assignment(mut x, s, n, parent) { return }
     ts_visit_block(mut x, s, n, parent, declares)
 }
 

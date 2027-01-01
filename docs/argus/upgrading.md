@@ -4,6 +4,18 @@
 
 Update with `npm install -g @r5n/argus@latest`, then read the sections from the version that you had. In every step so far the files in `.argus/` stayed valid, and `argus run --dry-run` shows what a run would ask before it costs anything. Windows and Intel Macs have no version after [0.7](#platforms); Alpine needs a version after 0.11.0.
 
+## From 0.11 to 0.12
+
+Argus 0.12 reads [JavaScript](source-and-context.md#javascript): `.js`, `.mjs`, `.cjs` and `.jsx` files. Nothing in `.argus/` has to be converted, and saved answers about other files keep counting.
+
+| Your configuration | What happens to JavaScript files |
+| --- | --- |
+| names no `include` | they are reviewed from now on, with every question of the groups `methods`, `classes`, `tests` and `files`; that costs requests |
+| has an `include`, as `argus init` writes it | nothing, unless a pattern matches them; `argus run --dry-run` says that they are left out |
+| has an `include` that matches them | the questions of `files` and `changes` are asked again, because Argus read these files as plain text before, and those of `methods`, `classes` and `tests` are asked for the first time |
+
+Run `argus run --dry-run` to see how much a run would ask, and [leave out what a tool has built](configuration.md#javascript) before the first run.
+
 ## From 0.9 to 0.10
 
 Nothing changes for a configuration that you have: it asks what it asked, and saved answers keep counting. If it reviews Blood code and has none of the [questions about Blood](configuration.md#blood-questions), `argus run --dry-run` names the command that adds them.

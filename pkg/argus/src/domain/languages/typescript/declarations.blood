@@ -28,6 +28,19 @@ priv fn ts_binding_name(s: TsText, n: SyntaxNode) -> Option<str> {
             }
         }
     }
+    if is_javascript_path(s.path) && kind == "assignment_expression" {
+        if child_in_field(s.tree, parent, s.fields.left) is .Some(left) {
+            match ts_assignment_target(s, left) {
+                .ExportsName { name } => return .Some(name),
+                .PrototypeMethod { method, .. } | .ObjectMethod { method, .. } => return .Some(method),
+                .Member { name } => return .Some(name),
+                .ModuleExports => {
+                    if ts_field_text(s, n, s.fields.name).is_none() { return .Some(JS_EXPORTS.clone()) }
+                },
+                _ => {}
+            }
+        }
+    }
     let is_default = kind == "export_statement" && child_in_field(s.tree, n, s.fields.name).is_none() && ts_has_child(s.tree, parent, "default")
     if is_default { .Some("default") } else { .None }
 }
@@ -41,10 +54,18 @@ priv fn ts_visit_class(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u6
     let name: str = bound.clone() ?? own.clone() ?? "default"
     let unit = ts_add_unit(mut x, s, n, name, .Class, parent)
     let around = "${x.module.scopes[parent].name}.$name"
-    let scope = ts_open_scope(mut x.module, TsScope { name: around.clone(), names: 0, parent: .Some(parent), owner: .Some(unit), this_owner: .Some(unit) })
+    let scope: u64 = match x.prototypes.lookup((parent, name.clone())) {
+        .Some(known) => {
+            x.module.scopes[known].owner = .Some(unit)
+            x.module.scopes[known].this_owner = .Some(unit)
+            x.module.scopes[known].prototype = true
+            known
+        },
+        .None => ts_open_scope(mut x.module, TsScope { name: around.clone(), names: 0, parent: .Some(parent), owner: .Some(unit), this_owner: .Some(unit) }),
+    }
     x.module.units[unit].members = .Some(scope)
     ts_bind_type_parameters(mut x.module, s, n, scope)
-    if ts_given(bound).is_some() || ts_names_itself(kind) {
+    if (ts_given(bound).is_some() || ts_names_itself(kind)) && !(is_javascript_path(s.path) && ts_is_unbound_value(s, n)) {
         let place = ts_declaration_scope(x.module, s, n, parent)
         ts_bind_declaration(mut x.module, place, TsBinding { name, unit: .Some(unit), evaluation_scope: .Some(parent) })
     }
@@ -128,6 +149,7 @@ priv fn ts_visit_function(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent:
     let own = ts_field_text(s, n, s.fields.name)
     let given = ts_binding_name(s, n)
     let bound: Option<str> = if given.is_some() { given.clone() } else { own.clone() }
+    let key_name: Option<str> = ts_given(bound)
     let unit: Option<u64> = .None
     if ts_given(ts_function_name(s.tree, n, call, bound)) is .Some(name) {
         let node: SyntaxNode = match call {
@@ -138,11 +160,17 @@ priv fn ts_visit_function(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent:
         unit = .Some(added)
         if call is .Some(made) { x.module.units[added].role = .Some(made.role) }
         if child_in_field(s.tree, n, s.fields.return_type) is .Some(result) { x.module.units[added].return_type = .Some(ts_read(mut x.reader, s.tree, s.fields, .Some(result))) }
-        if call.is_none() && (ts_given(given).is_some() || ts_names_itself(kind)) {
+        if call.is_none() && !(is_javascript_path(s.path) && ts_is_unbound_value(s, n)) && (ts_given(given).is_some() || ts_names_itself(kind)) {
             if ts_given(bound) is .Some(name) {
                 let place = ts_declaration_scope(x.module, s, n, parent)
                 ts_bind_declaration(mut x.module, place, TsBinding { name, unit, evaluation_scope: .Some(parent) })
             }
+        }
+    }
+    if unit is .Some(u) && key_name is .Some(bound_name) {
+        if x.prototypes.lookup((parent, bound_name.clone())) is .Some(proto) {
+            x.module.scopes[proto].owner = .Some(u)
+            if x.module.units[u].members.is_none() { x.module.units[u].members = .Some(proto) }
         }
     }
     let around = x.module.scopes[parent].name.clone()
@@ -150,12 +178,15 @@ priv fn ts_visit_function(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent:
         .Some(u) => "$around.${x.module.units[u].name}",
         .None => around,
     }
-    let is_method = kind == "method_definition"
+    let in_prototype = is_javascript_path(s.path) && x.module.scopes[parent].prototype && kind != "arrow_function"
+    let in_object_pair = is_javascript_path(s.path) && kind != "arrow_function" && ts_is_pair_value(s, n)
+    let is_method = kind == "method_definition" || in_prototype || in_object_pair
     let this_owner: Option<u64> = if is_method { x.module.scopes[parent].owner } else { .None }
     let this_boundary = !is_method && kind != "arrow_function"
     let scope = ts_open_scope(mut x.module, TsScope { name: name.clone(), names: 0, parent: .Some(parent), owner: unit, declaration_boundary: true, this_boundary, this_owner })
     ts_bind_type_parameters(mut x.module, s, n, scope)
     if unit is .Some(u) {
+        if in_prototype { x.prototype_methods.push((u, scope)) }
         x.module.units[u].return_scope = .Some(scope)
         let names_itself_inside = kind == "function_expression" || kind == "generator_function"
         if names_itself_inside && own is .Some(inner) { ts_bind(mut x.module, scope, TsBinding { name: inner.clone(), unit }) }
@@ -214,6 +245,28 @@ priv fn ts_visit_variable(mut x: TsExtraction, s: TsText, n: SyntaxNode, scope: 
         x.waiting.push(.Value { node: v, scope, declares: false })
         return
     }
+    if is_javascript_path(s.path) && value is .Some(v) && pattern is .Some(p) {
+        let unwrapped_value = ts_unwrapped(s.tree, v)
+        if node_kind(s.tree, p) == "object_pattern" && ts_require_module(s, unwrapped_value) is .Some(module) {
+            if ts_require_pattern(s, p, module) is .Some(pairs) {
+                let names: Vec<str> = []
+                for pair in pairs { names.push(pair.0.clone()) }
+                let unit = ts_add_unit(mut x, s, n, std.text.join(names, ", "), .Declaration, scope)
+                let place = ts_declaration_scope(x.module, s, n, scope)
+                for pair in pairs { ts_bind_declaration(mut x.module, place, TsBinding { name: pair.0.clone(), unit: .Some(unit), imported: .Some((module.clone(), pair.1.clone())), evaluation_scope: .Some(scope) }) }
+                ts_await(mut x, named_child_nodes(s.tree, n), scope, false)
+                return
+            }
+        }
+        if node_kind(s.tree, p) == "identifier" && ts_require_import(s, value) is .Some((module, exported)) {
+            let name = node_text(s.tree, p).to_owned()
+            let unit = ts_add_unit(mut x, s, n, name.clone(), .Declaration, scope)
+            let place = ts_declaration_scope(x.module, s, n, scope)
+            ts_bind_declaration(mut x.module, place, TsBinding { name, unit: .Some(unit), imported: .Some((module, exported)), evaluation_scope: .Some(scope) })
+            ts_await(mut x, named_child_nodes(s.tree, n), scope, false)
+            return
+        }
+    }
     let names = ts_pattern_names(s.tree, s.fields, pattern)
     if pattern is .Some(p) {
         let named = node_kind(s.tree, p)
@@ -248,6 +301,7 @@ priv fn ts_visit_object(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u
             added
         }
     }
+    if is_javascript_path(s.path) { x.objects.insert(n, unit) }
     let name = "${x.module.scopes[parent].name}.${x.module.units[unit].name}"
     let scope = ts_open_scope(mut x.module, TsScope { name, names: 0, parent: .Some(parent), owner: .Some(unit) })
     x.module.units[unit].members = .Some(scope)

@@ -1,0 +1,457 @@
+namespace argus
+
+priv const JS_MODULE: str = "module"
+priv const JS_EXPORTS: str = "exports"
+priv const JS_PROTOTYPE: str = "prototype"
+priv const JS_REQUIRE: str = "require"
+
+/// What the left side of an assignment in a JavaScript file defines.
+priv enum JsAssignmentTarget {
+    ModuleExports
+    ExportsName { name: str }
+    PrototypeMethod { class_name: str, method: str }
+    PrototypeObject { class_name: str }
+    ObjectMethod { object_name: str, method: str }
+    Member { name: str }
+    Other
+}
+
+/// The literal module of a `require("./relative")` call at `n`, none for another node or a dynamic
+/// `require(name)`.
+priv fn ts_require_module_of(t: SyntaxTree, f: TsFields, n: SyntaxNode) -> Option<str> {
+    if node_kind(t, n) != "call_expression" { return .None }
+    let .Some(callee) = child_in_field(t, n, f.function) else { return .None }
+    if node_kind(t, callee) != "identifier" || node_text(t, callee) != JS_REQUIRE { return .None }
+    let .Some(arguments) = child_in_field(t, n, f.arguments) else { return .None }
+    let first = ts_first_named(t, arguments)
+    ts_literal(t, first)
+}
+
+priv fn ts_require_module(s: TsText, n: SyntaxNode) -> Option<str> {
+    if !is_javascript_path(s.path) { return .None }
+    ts_require_module_of(s.tree, s.fields, n)
+}
+
+/// The object and name of `object.name` or `object["name"]`.
+priv fn ts_member_name(s: TsText, n: SyntaxNode) -> Option<(SyntaxNode, str)> {
+    let t = s.tree
+    if node_kind(t, n) == "member_expression" {
+        let .Some(object) = child_in_field(t, n, s.fields.object) else { return .None }
+        let .Some(property) = child_in_field(t, n, s.fields.property) else { return .None }
+        let name = match node_kind(t, property) {
+            "identifier" | "property_identifier" | "private_property_identifier" => node_text(t, property).to_owned(),
+            "string" => ts_literal(t, .Some(property)) ?? "",
+            _ => "",
+        }
+        if name.is_empty() { return .None }
+        return .Some((object, name))
+    }
+    if node_kind(t, n) == "subscript_expression" {
+        let .Some(object) = child_in_field(t, n, s.fields.object) else { return .None }
+        let .Some(index) = child_in_field(t, n, s.fields.index) else { return .None }
+        let .Some(name) = ts_literal(t, .Some(index)) else { return .None }
+        if name.is_empty() { return .None }
+        return .Some((object, name))
+    }
+    .None
+}
+
+priv fn ts_named_identifier(s: TsText, n: SyntaxNode, name: str) -> bool {
+    node_kind(s.tree, n) == "identifier" && node_text(s.tree, n) == name
+}
+
+/// Whether `n` is `exports` or `module.exports`.
+priv fn ts_is_exports_object(s: TsText, n: SyntaxNode) -> bool {
+    if ts_named_identifier(s, n, JS_EXPORTS) { return true }
+    let .Some((object, name)) = ts_member_name(s, n) else { return false }
+    name == JS_EXPORTS && ts_named_identifier(s, object, JS_MODULE)
+}
+
+/// What the assignment target `left` defines in a JavaScript file.
+priv fn ts_assignment_target(s: TsText, left: SyntaxNode) -> JsAssignmentTarget {
+    let .Some((object, name)) = ts_member_name(s, left) else { return .Other }
+    if name == JS_EXPORTS && ts_named_identifier(s, object, JS_MODULE) { return .ModuleExports }
+    if ts_is_exports_object(s, object) { return .ExportsName { name } }
+    if name == JS_PROTOTYPE && node_kind(s.tree, object) == "identifier" {
+        return .PrototypeObject { class_name: node_text(s.tree, object).to_owned() }
+    }
+    if ts_member_name(s, object) is .Some((base, property)) {
+        if property == JS_PROTOTYPE && node_kind(s.tree, base) == "identifier" {
+            return .PrototypeMethod { class_name: node_text(s.tree, base).to_owned(), method: name }
+        }
+    }
+    if !ts_is_assigned_code(s, left) { return .Other }
+    if node_kind(s.tree, object) == "identifier" { return .ObjectMethod { object_name: node_text(s.tree, object).to_owned(), method: name } }
+    .Member { name }
+}
+
+/// Whether the assignment to `left` gives it a function or a class that is written there.
+priv fn ts_is_assigned_code(s: TsText, left: SyntaxNode) -> bool {
+    let .Some(assignment) = node_parent(s.tree, left) else { return false }
+    let .Some(right) = child_in_field(s.tree, assignment, s.fields.right) else { return false }
+    let kind = node_kind(s.tree, ts_unwrapped(s.tree, right))
+    ts_is_function(kind) || ts_is_class(kind)
+}
+
+priv fn ts_assignment_target_of(s: TsText, assignment: SyntaxNode) -> JsAssignmentTarget {
+    let .Some(left) = child_in_field(s.tree, assignment, s.fields.left) else { return .Other }
+    ts_assignment_target(s, left)
+}
+
+/// Whether `n` is the whole left side of an assignment that defines an export or a member, which is
+/// no use to follow.
+priv fn ts_is_definition_left(s: TsText, n: SyntaxNode) -> bool {
+    let .Some(parent) = node_parent(s.tree, n) else { return false }
+    if node_kind(s.tree, parent) != "assignment_expression" { return false }
+    let .Some(left) = child_in_field(s.tree, parent, s.fields.left) else { return false }
+    if left != n { return false }
+    match ts_assignment_target(s, left) {
+        .Other => false,
+        _ => true,
+    }
+}
+
+/// Whether `assignment` defines an export or a member, and so assigns to nothing that is there.
+priv fn ts_is_definition_assignment(s: TsText, assignment: SyntaxNode) -> bool {
+    match ts_assignment_target_of(s, assignment) {
+        .Other | .Member { .. } => false,
+        _ => true,
+    }
+}
+
+/// The member scope and the name of the method that `assignment` defines on an object whose other
+/// members the file does not show. `app.run = function () {}` may replace a method when `app` is a
+/// parameter or the result of a call.
+priv fn ts_assumed_method(x: TsExtraction, s: TsText, assignment: SyntaxNode) -> Option<(u64, str)> {
+    let .ObjectMethod { object_name, method } = ts_assignment_target_of(s, assignment) else { return .None }
+    let .Some(own) = x.prototypes.lookup((ts_scope_of(x, assignment) ?? 0, object_name)) else { return .None }
+    if x.assumed.contains(own) { .Some((own, method)) } else { .None }
+}
+
+/// Whether `n` is the value of a property pair in an object literal, whose function is a method of
+/// that object.
+priv fn ts_is_pair_value(s: TsText, n: SyntaxNode) -> bool {
+    match node_parent(s.tree, ts_wrapper(s.tree, n)) {
+        .Some(parent) => node_kind(s.tree, parent) == "pair",
+        .None => false,
+    }
+}
+
+/// Whether `n` is the value of `exports.name = ...`, `module.exports = ...` or `this.name = ...`,
+/// whose function or class gives the scope around it no name.
+priv fn ts_is_unbound_value(s: TsText, n: SyntaxNode) -> bool {
+    let .Some(parent) = node_parent(s.tree, ts_wrapper(s.tree, n)) else { return false }
+    if node_kind(s.tree, parent) != "assignment_expression" { return false }
+    let .Some(right) = child_in_field(s.tree, parent, s.fields.right) else { return false }
+    if ts_wrapper(s.tree, right) != ts_wrapper(s.tree, n) { return false }
+    match ts_assignment_target_of(s, parent) {
+        .ModuleExports | .ExportsName { .. } | .Member { .. } => true,
+        _ => false,
+    }
+}
+
+/// The module and exported name of `const x = require("./m")` or `const x = require("./m").name`.
+priv fn ts_require_import(s: TsText, value: Option<SyntaxNode>) -> Option<(str, str)> {
+    let .Some(node) = value else { return .None }
+    let whole = ts_unwrapped(s.tree, node)
+    if ts_require_module(s, whole) is .Some(module) { return .Some((module, TS_EXPORT_EQUALS.clone())) }
+    if node_kind(s.tree, whole) != "member_expression" { return .None }
+    let .Some(object) = child_in_field(s.tree, whole, s.fields.object) else { return .None }
+    let .Some(module) = ts_require_module(s, ts_unwrapped(s.tree, object)) else { return .None }
+    let .Some(property) = child_in_field(s.tree, whole, s.fields.property) else { return .None }
+    let name = match node_kind(s.tree, property) {
+        "identifier" | "property_identifier" | "private_property_identifier" => node_text(s.tree, property).to_owned(),
+        "string" => ts_literal(s.tree, .Some(property)) ?? "",
+        _ => "",
+    }
+    if name.is_empty() { return .None }
+    .Some((module, name))
+}
+
+/// The local names that `const { a, b: c } = require("./m")` binds, with the export each names.
+priv fn ts_require_pattern(s: TsText, pattern: SyntaxNode, module: str) -> Option<Vec<(str, str)>> {
+    if node_kind(s.tree, pattern) != "object_pattern" { return .None }
+    let out: Vec<(str, str)> = []
+    for child in named_child_nodes(s.tree, pattern) {
+        match node_kind(s.tree, child) {
+            "shorthand_property_identifier_pattern" => {
+                let name = node_text(s.tree, child).to_owned()
+                out.push((name.clone(), name))
+            },
+            "pair_pattern" => {
+                let .Some(key) = ts_child_in_either(s.tree, child, s.fields.key, s.fields.name) else { return .None }
+                let .Some(exported) = ts_literal_or_text(s.tree, .Some(key)) else { return .None }
+                let .Some(value) = child_in_field(s.tree, child, s.fields.value) else { return .None }
+                let names = ts_pattern_names(s.tree, s.fields, .Some(value))
+                if names.len() != 1 { return .None }
+                out.push((names[0].clone(), exported))
+            },
+            "object_assignment_pattern" => {
+                let .Some(left) = child_in_field(s.tree, child, s.fields.left) else { return .None }
+                let names = ts_pattern_names(s.tree, s.fields, .Some(left))
+                if names.len() != 1 { return .None }
+                out.push((names[0].clone(), names[0].clone()))
+            },
+            _ => return .None,
+        }
+    }
+    .Some(out)
+}
+
+/// The member scope that stands for `class_name.prototype`, or for the object `class_name` itself, in
+/// `parent`, making one when needed. A scope is assumed when the file does not show what else the
+/// object holds.
+priv fn ts_prototype_scope(mut x: TsExtraction, s: TsText, parent: u64, class_name: str) -> u64 {
+    if x.prototypes.lookup((parent, class_name.clone())) is .Some(known) { return known }
+    let found = ts_lookup(x.module, parent, class_name, false)
+    if found.len() == 1 {
+        if x.module.bindings[found[0]].unit is .Some(unit) {
+            if x.module.units[unit].members is .Some(existing) {
+                x.module.scopes[existing].prototype = true
+                x.prototypes.insert((parent, class_name.clone()), existing)
+                return existing
+            }
+            let around = "${x.module.scopes[parent].name}.$class_name"
+            let scope = ts_open_scope(mut x.module, TsScope { name: around, names: 0, parent: .Some(parent), owner: .Some(unit), prototype: true })
+            if x.module.units[unit].kind != .Function { x.assumed.insert(scope) }
+            x.module.units[unit].members = .Some(scope)
+            x.prototypes.insert((parent, class_name.clone()), scope)
+            return scope
+        }
+    }
+    let around = "${x.module.scopes[parent].name}.$class_name"
+    let scope = ts_open_scope(mut x.module, TsScope { name: around, names: 0, parent: .Some(parent), prototype: true })
+    x.assumed.insert(scope)
+    x.prototypes.insert((parent, class_name.clone()), scope)
+    scope
+}
+
+/// Visits a JavaScript assignment that defines a method of a prototype or an object, or a whole
+/// prototype; false for every other assignment, which the ordinary walk visits.
+priv fn ts_visit_javascript_assignment(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64) -> bool {
+    let .Some(left) = child_in_field(s.tree, n, s.fields.left) else { return false }
+    match ts_assignment_target(s, left) {
+        .PrototypeMethod { class_name, method } => {
+            let proto = ts_prototype_scope(mut x, s, parent, class_name)
+            let .Some(right) = child_in_field(s.tree, n, s.fields.right) else { return true }
+            let value = ts_unwrapped(s.tree, right)
+            let kind = node_kind(s.tree, value)
+            if ts_is_function(kind) || ts_is_class(kind) {
+                x.waiting.push(.Value { node: right, scope: proto, declares: false })
+                return true
+            }
+            let expression = ts_read(mut x.reader, s.tree, s.fields, .Some(right))
+            ts_bind(mut x.module, proto, TsBinding { name: method, value: .Some(expression), evaluation_scope: .Some(parent), member: true })
+            ts_visit_block(mut x, s, n, parent, false)
+            true
+        },
+        .ObjectMethod { object_name, .. } => {
+            let .Some(right) = child_in_field(s.tree, n, s.fields.right) else { return true }
+            x.waiting.push(.Value { node: right, scope: ts_prototype_scope(mut x, s, parent, object_name), declares: false })
+            true
+        },
+        .PrototypeObject { class_name } => {
+            let proto = ts_prototype_scope(mut x, s, parent, class_name)
+            let .Some(right) = child_in_field(s.tree, n, s.fields.right) else { return true }
+            let value = ts_unwrapped(s.tree, right)
+            if node_kind(s.tree, value) != "object" { return false }
+            ts_visit_prototype_object(mut x, s, value, proto, parent)
+            true
+        },
+        _ => false,
+    }
+}
+
+/// Visits the properties of `Foo.prototype = { ... }` as members of the prototype scope.
+priv fn ts_visit_prototype_object(mut x: TsExtraction, s: TsText, object: SyntaxNode, proto: u64, parent: u64) {
+    let waiting: Vec<(SyntaxNode, u64)> = []
+    for child in named_child_nodes(s.tree, object) {
+        let kind = node_kind(s.tree, child)
+        if kind == "method_definition" {
+            waiting.push((child, proto))
+            continue
+        }
+        if kind == "pair" {
+            let name: Option<str> = match ts_child_in_either(s.tree, child, s.fields.key, s.fields.name) {
+                .Some(key) => ts_literal_or_text(s.tree, .Some(key)),
+                .None => .None,
+            }
+            let .Some(property) = name else { continue }
+            let .Some(value) = child_in_field(s.tree, child, s.fields.value) else { continue }
+            let unwrapped = ts_unwrapped(s.tree, value)
+            let value_kind = node_kind(s.tree, unwrapped)
+            if ts_is_function(value_kind) || ts_is_class(value_kind) {
+                waiting.push((value, proto))
+                continue
+            }
+            let expression = ts_read(mut x.reader, s.tree, s.fields, .Some(value))
+            if !ts_has_name(x.module, proto, property) {
+                ts_bind(mut x.module, proto, TsBinding { name: property, value: .Some(expression), evaluation_scope: .Some(parent), member: true })
+            }
+            waiting.push((value, parent))
+            continue
+        }
+        if kind == "shorthand_property_identifier" {
+            let name = node_text(s.tree, child).to_owned()
+            if !ts_has_name(x.module, proto, name) {
+                let expression = ts_name(mut x.reader, name.clone())
+                ts_bind(mut x.module, proto, TsBinding { name, value: .Some(expression), evaluation_scope: .Some(parent), member: true })
+            }
+            continue
+        }
+        waiting.push((child, parent))
+    }
+    for i in 0..waiting.len() {
+        let (node, scope) = waiting[waiting.len() - 1 - i]
+        x.waiting.push(.Value { node, scope, declares: false })
+    }
+}
+
+/// Links the prototype scopes of a file to the class or constructor function that they belong to.
+priv fn ts_link_prototypes(mut x: TsExtraction) {
+    for i in 0..x.prototypes.len() {
+        let scope = x.prototypes.values_view()[i]
+        if x.module.scopes[scope].owner.is_some() { continue }
+        let key = x.prototypes.keys_view()[i].clone()
+        let found = ts_lookup(x.module, key.0, key.1, false)
+        if found.len() != 1 { continue }
+        if x.module.bindings[found[0]].unit is .Some(unit) {
+            x.module.scopes[scope].owner = .Some(unit)
+            if x.module.units[unit].members.is_none() { x.module.units[unit].members = .Some(scope) }
+            let kind = x.module.units[unit].kind
+            if kind == .Function || kind == .Class { x.assumed.remove(scope) }
+        }
+    }
+    for i in 0..x.prototypes.len() {
+        let scope = x.prototypes.values_view()[i]
+        let .Some(owner) = x.module.scopes[scope].owner else { continue }
+        if x.module.units[owner].kind != .Function { continue }
+        if x.module.units[owner].return_scope is .Some(this_scope) && x.module.scopes[this_scope].this_owner.is_none() {
+            x.module.scopes[this_scope].this_owner = .Some(owner)
+            x.module.scopes[this_scope].this_boundary = false
+        }
+    }
+    for pair in x.prototype_methods {
+        let unit = pair.0
+        let this_scope = pair.1
+        let proto = x.module.units[unit].scope
+        if x.module.scopes[proto].owner is .Some(owner) && x.module.scopes[this_scope].this_owner.is_none() {
+            x.module.scopes[this_scope].this_owner = .Some(owner)
+            x.module.scopes[this_scope].this_boundary = false
+        }
+    }
+}
+
+/// Gives the properties of every JavaScript object literal a member binding, so that members such as
+/// shorthand properties and pairs of a CommonJS export can be followed.
+priv fn ts_bind_javascript_objects(mut x: TsExtraction, s: TsText) {
+    for i in 0..x.objects.len() {
+        let object = x.objects.keys_view()[i]
+        let unit = x.objects.values_view()[i]
+        let .Some(scope) = x.module.units[unit].members else { continue }
+        let enclosing = ts_scope_of(x, object) ?? 0
+        for child in named_child_nodes(s.tree, object) {
+            let kind = node_kind(s.tree, child)
+            if kind == "shorthand_property_identifier" {
+                let name = node_text(s.tree, child).to_owned()
+                if ts_has_name(x.module, scope, name) { continue }
+                let expression = ts_name(mut x.reader, name.clone())
+                ts_bind(mut x.module, scope, TsBinding { name, value: .Some(expression), evaluation_scope: .Some(enclosing), member: true })
+                continue
+            }
+            if kind != "pair" { continue }
+            let name: Option<str> = match ts_child_in_either(s.tree, child, s.fields.key, s.fields.name) {
+                .Some(key) => ts_literal_or_text(s.tree, .Some(key)),
+                .None => .None,
+            }
+            let .Some(property) = name else { continue }
+            let .Some(value) = child_in_field(s.tree, child, s.fields.value) else { continue }
+            let value_kind = node_kind(s.tree, ts_unwrapped(s.tree, value))
+            if ts_is_function(value_kind) || ts_is_class(value_kind) { continue }
+            if ts_has_name(x.module, scope, property) { continue }
+            let expression = ts_read(mut x.reader, s.tree, s.fields, .Some(value))
+            ts_bind(mut x.module, scope, TsBinding { name: property, value: .Some(expression), evaluation_scope: .Some(enclosing), member: true })
+        }
+    }
+}
+
+/// The unit whose node is `n`, if the walk added one.
+priv fn ts_unit_for_node(x: TsExtraction, n: SyntaxNode) -> Option<u64> {
+    for unit in 0..x.nodes.len() {
+        if x.nodes[unit] == n { return .Some(unit) }
+    }
+    .None
+}
+
+/// Adds the exports of `module.exports = ...` and `exports.name = ...` in a JavaScript file.
+priv fn ts_collect_commonjs_exports(mut x: TsExtraction, s: TsText) {
+    for assignment in grouped_nodes(s.groups, "assignments") {
+        if node_kind(s.tree, assignment) != "assignment_expression" { continue }
+        let scope = ts_scope_of(x, assignment) ?? 0
+        if scope != 0 { continue }
+        let target = ts_assignment_target_of(s, assignment)
+        let .Some(right) = child_in_field(s.tree, assignment, s.fields.right) else { continue }
+        match target {
+            .ModuleExports => {
+                let value = ts_unwrapped(s.tree, right)
+                if node_kind(s.tree, value) == "object" {
+                    if ts_unit_for_node(x, value) is .Some(unit) {
+                        x.module.exports.push(TsExport { name: TS_EXPORT_EQUALS.clone(), unit: .Some(unit) })
+                    }
+                    ts_collect_object_exports(mut x, s, value, scope)
+                    continue
+                }
+                ts_collect_export_value(mut x, s, TS_EXPORT_EQUALS.clone(), right, scope)
+            },
+            .ExportsName { name } => ts_collect_export_value(mut x, s, name, right, scope),
+            _ => {}
+        }
+    }
+}
+
+/// Adds the export `name` for the value `right`, which is a unit when the walk made one, a local name
+/// when it is an identifier, and an expression otherwise.
+priv fn ts_collect_export_value(mut x: TsExtraction, s: TsText, name: str, right: SyntaxNode, scope: u64) {
+    let value = ts_unwrapped(s.tree, right)
+    let kind = node_kind(s.tree, value)
+    if ts_is_function(kind) || ts_is_class(kind) || kind == "object" {
+        if ts_unit_for_node(x, value) is .Some(unit) {
+            x.module.exports.push(TsExport { name: name.clone(), unit: .Some(unit) })
+            return
+        }
+    }
+    if kind == "identifier" {
+        x.module.exports.push(TsExport { name: name.clone(), local: .Some(node_text(s.tree, value).to_owned()) })
+        return
+    }
+    let expression = ts_read(mut x.reader, s.tree, s.fields, .Some(right))
+    x.module.exports.push(TsExport { name: name.clone(), value: .Some(expression), scope })
+}
+
+/// Adds one named export for each property of an object that `module.exports` holds.
+priv fn ts_collect_object_exports(mut x: TsExtraction, s: TsText, object: SyntaxNode, scope: u64) {
+    for child in named_child_nodes(s.tree, object) {
+        match node_kind(s.tree, child) {
+            "shorthand_property_identifier" => {
+                let name = node_text(s.tree, child).to_owned()
+                x.module.exports.push(TsExport { name: name.clone(), local: .Some(name) })
+            },
+            "pair" => {
+                let name: Option<str> = match ts_child_in_either(s.tree, child, s.fields.key, s.fields.name) {
+                    .Some(key) => ts_literal_or_text(s.tree, .Some(key)),
+                    .None => .None,
+                }
+                let .Some(property) = name else { continue }
+                let .Some(value) = child_in_field(s.tree, child, s.fields.value) else { continue }
+                ts_collect_export_value(mut x, s, property, value, scope)
+            },
+            "method_definition" => {
+                let .Some(name) = ts_field_text(s, child, s.fields.name) else { continue }
+                if ts_unit_for_node(x, child) is .Some(unit) {
+                    x.module.exports.push(TsExport { name, unit: .Some(unit) })
+                }
+            },
+            _ => {}
+        }
+    }
+}

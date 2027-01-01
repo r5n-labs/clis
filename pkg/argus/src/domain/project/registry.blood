@@ -30,7 +30,7 @@ priv struct ParsedSource {
 
 priv fn source_kind(path: str) -> SourceKind {
     if path.ends_with(SCRIPT_EXTENSION) { return .Script }
-    if is_typescript_path(path) { return .TypeScript }
+    if is_typescript_path(path) || is_javascript_path(path) { return .TypeScript }
     if path.ends_with(BLOOD_EXTENSION) { return .Blood }
     if path.ends_with(".po") { return .Catalogue }
     if path.ends_with(".tres") || path.ends_with(SCENE_EXTENSION) { return .Resource }

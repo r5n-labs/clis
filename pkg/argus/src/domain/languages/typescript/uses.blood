@@ -63,7 +63,8 @@ priv fn ts_declares(mut facts: TsFacts, s: TsText, n: SyntaxNode, parent: Syntax
     named.name == .Some(n) || named.pattern == .Some(n) || named.parameter == .Some(n)
 }
 
-/// The place of the fact of `n`, none for a node that declares a name or stands in an import.
+/// The place of the fact of `n`, none for a node that declares a name, stands in an import or is
+/// the whole left side of a CommonJS or prototype definition.
 priv fn ts_fact(mut x: TsExtraction, s: TsText, n: SyntaxNode) -> Option<u64> {
     let noted = x.facts.places[n.index.to_u64()]
     if noted == TS_NO_FACT { return .None }
@@ -74,6 +75,10 @@ priv fn ts_fact(mut x: TsExtraction, s: TsText, n: SyntaxNode) -> Option<u64> {
             x.facts.places[n.index.to_u64()] = TS_NO_FACT
             return .None
         }
+    }
+    if is_javascript_path(s.path) && ts_is_definition_left(s, n) {
+        x.facts.places[n.index.to_u64()] = TS_NO_FACT
+        return .None
     }
     let expression = if kind == "shorthand_property_identifier" { ts_name(mut x.reader, node_text(s.tree, n)) } else { ts_read(mut x.reader, s.tree, s.fields, .Some(n)) }
     let label: Option<str> = if ts_is_reported(kind) { .Some(ts_label(s.tree, s.arguments, n)) } else { .None }
@@ -139,6 +144,17 @@ priv fn ts_mark_assignments(mut x: TsExtraction, s: TsText) {
     let members: Option<Map<str, Vec<u64>>> = .None
     let all_marked = false
     for assignment in grouped_nodes(s.groups, "assignments") {
+        if is_javascript_path(s.path) && node_kind(s.tree, assignment) == "assignment_expression" && ts_is_definition_assignment(s, assignment) {
+            if ts_assumed_method(x, s, assignment) is .Some((own, name)) {
+                if members.is_none() { members = .Some(ts_member_bindings(x.module)) }
+                if !all_marked && members is .Some(known) {
+                    for binding in known.lookup(name) ?? [] {
+                        if x.module.bindings[binding].scope != own { x.module.bindings[binding].reassigned = true }
+                    }
+                }
+            }
+            continue
+        }
         let .Some(target) = ts_child_in_either(s.tree, assignment, s.fields.left, s.fields.argument) else { continue }
         let scope = ts_scope_of(x, assignment) ?? 0
         let waiting: Vec<SyntaxNode> = [target]

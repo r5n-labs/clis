@@ -8,7 +8,7 @@
 
 Argus asks a decision model fixed review questions about your code, such as whether the name of a method says what the method does, and keeps every answer until the code, the question or the model changes. It is for people, and for the coding agents that work with them, who want the same questions asked of every method, class, test, translation and change without paying for an answer twice. A flagged answer is a candidate: you or an agent checks it independently, and Argus saves the verdict.
 
-Argus reads **GDScript, TypeScript and TSX, Blood, Godot scenes and resources, and gettext catalogues**, and asks **Jev, Cloudflare Clef or Clef Flash**. It never executes or edits the reviewed source. It is one native executable and needs no runtime such as Node or Bun.
+Argus reads **GDScript, TypeScript, JavaScript, TSX and JSX, Blood, Godot scenes and resources, and gettext catalogues**, and asks **Jev, Cloudflare Clef or Clef Flash**. It never executes or edits the reviewed source. It is one native executable and needs no runtime such as Node or Bun.
 
 ## Install
 
@@ -35,7 +35,7 @@ argus init
 argus run --dry-run
 ```
 
-`init` writes `.argus/config.json` with one question, whether the name of each method fits what it does. When the project has Blood code, eleven questions about Blood come along, and `init` says so. `run --dry-run` shows how many requests a run would send; it calls no model, needs no credentials and writes nothing.
+`init` writes `.argus/config.json` with one question, whether the name of each method fits what it does. When the project has Blood code, eleven questions about Blood come along, and `init` says so. `run --dry-run` shows how many requests a run would send; it calls no model, needs no credentials and writes nothing, and tells you when the project has Blood code whose questions are not configured or JavaScript that `include` leaves out.
 
 Then set the credentials of your [model](https://github.com/r5n-labs/clis/blob/develop/docs/argus/models.md), by default Jev from TypeSafe, and try a small run:
 
@@ -86,7 +86,7 @@ Everything in `.argus/` but the configuration can hold source code, so keep it o
 
 ## Questions
 
-`argus init` starts with the preset `naming`. `--preset all`, or `argus config preset all` later, adds architecture, translations, regressions in a change, comments that contradict the code, contracts without an explanation, and tests that prove nothing or not what they promise. With either preset, `init` also adds the [questions about Blood code](https://github.com/r5n-labs/clis/blob/develop/docs/argus/configuration.md#blood-questions) when the project has some. You can [write your own](https://github.com/r5n-labs/clis/blob/develop/docs/argus/configuration.md#custom-questions) as well: a question is an instruction, the possible answers, and which of them to flag.
+`argus init` starts with the preset `naming`. `--preset all`, or `argus config preset all` later, adds architecture, translations, regressions in a change, comments that contradict the code, contracts without an explanation, and tests that prove nothing or not what they promise. With either preset, `init` also adds the [questions about Blood code](https://github.com/r5n-labs/clis/blob/develop/docs/argus/configuration.md#blood-questions) when the project has some. New configurations include TypeScript and JavaScript, and `run --dry-run` says when [JavaScript](https://github.com/r5n-labs/clis/blob/develop/docs/argus/configuration.md#javascript) is left out by `include`. You can [write your own](https://github.com/r5n-labs/clis/blob/develop/docs/argus/configuration.md#custom-questions) as well: a question is an instruction, the possible answers, and which of them to flag.
 
 ## From answer to verdict
 

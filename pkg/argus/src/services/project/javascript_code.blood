@@ -1,0 +1,12 @@
+namespace argus
+
+/// Whether the project at `root` has a JavaScript file that `config.include` leaves out. It walks as
+/// a run does, so what `exclude` takes away does not count.
+priv fn finds_unincluded_javascript(root: str, config: Config) -> bool needs { std.sys.Fs } fails { clikit.Fault } {
+    let selection = selection_of(config)
+    let walk = project_walk(root, selection.exclude)
+    while next_project_path(mut walk)? is .Some(path) {
+        if is_javascript_path(path) && !any_glob_matches(selection.include, path) { return true }
+    }
+    false
+}

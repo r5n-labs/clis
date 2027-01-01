@@ -21,6 +21,7 @@ priv struct TsFields {
     pattern: u32
     property: u32
     return_type: u32
+    right: u32
     source: u32
     type_: u32
     type_parameters: u32
@@ -48,6 +49,7 @@ priv fn ts_fields(t: SyntaxTree) -> TsFields {
         pattern: field_number(t, "pattern"),
         property: field_number(t, "property"),
         return_type: field_number(t, "return_type"),
+        right: field_number(t, "right"),
         source: field_number(t, "source"),
         type_: field_number(t, "type"),
         type_parameters: field_number(t, "type_parameters"),

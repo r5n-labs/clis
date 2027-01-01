@@ -128,7 +128,7 @@ priv fn ts_probe(mut p: TsProject, path: str) -> Option<u64> {
     if ts_probe_exact(mut p, path) is .Some(m) { return .Some(m) }
     let folder: str = if path == "." { "" } else if path.ends_with("/") { path[0..].clone() } else { "$path/" }
     for prefix in [path[0..].clone(), "${folder}index"] {
-        for suffix in [".ts", ".tsx", ".mts", ".cts", ".d.ts", ".d.mts", ".d.cts"] {
+        for suffix in [".ts", ".tsx", ".mts", ".cts", ".d.ts", ".d.mts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs"] {
             if ts_probe_exact(mut p, "$prefix$suffix") is .Some(m) { return .Some(m) }
         }
     }

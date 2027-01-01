@@ -144,7 +144,7 @@ priv fn ts_follow(mut p: TsProject, modules: [TsModule], move first: TsStep) -> 
     let step = move first
     loop {
         step = match step {
-            .Read { module, expression, scope } => ts_step_read(mut way, p, modules, module, expression, scope),
+            .Read { module, expression, scope } => ts_step_read(mut way, mut p, modules, module, expression, scope),
             .Member { receiver, name } => ts_step_member(mut way, p, modules, receiver, name),
             .Bindings { module, bindings } => ts_step_bindings(mut way, mut p, modules, module, bindings),
             .Exported { module, name } => ts_step_exported(mut way, mut p, modules, module, name),
@@ -179,13 +179,19 @@ priv fn ts_wait(mut way: TsWay, move purpose: TsPurpose) {
 
 /// The next step for an expression. What it starts from is asked for first; a name leads to its
 /// bindings, `this` to the class or object around it, and `super` to the first base of that.
-priv fn ts_step_read(mut way: TsWay, p: TsProject, modules: [TsModule], m: u64, expression: u64, scope: u64) -> TsStep {
+priv fn ts_step_read(mut way: TsWay, mut p: TsProject, modules: [TsModule], m: u64, expression: u64, scope: u64) -> TsStep {
     if ts_purpose(modules[m].expressions[expression]) is .Some((purpose, inner)) {
         let asked: TsPurpose = if purpose is .Callee { is_new: false, .. } { .Callee { is_new: false, receiver: ts_super_receiver(p, modules, m, expression, scope) } } else { purpose }
         ts_wait(mut way, move asked)
         return .Read { module: m, expression: inner, scope }
     }
     let (name, in_type): (str, bool) = match modules[m].expressions[expression] {
+        .Require { module: reference } => {
+            return match ts_module_at(mut p, modules, m, reference) {
+                .Some(dependency) => .Exported { module: dependency, name: TS_EXPORT_EQUALS.clone() },
+                .None => .Answer(.None),
+            }
+        },
         .Name { name, in_type } => (name.clone(), in_type),
         _ => return .Answer(.None),
     }
@@ -210,8 +216,12 @@ priv fn ts_step_member(mut way: TsWay, p: TsProject, modules: [TsModule], receiv
         .Module(m) => return .Exported { module: m, name: name[0..].clone() },
         .Unit(r) => r,
     }
-    if !ts_pass(mut way, .Unit(record)) { return .Answer(.None) }
     let m = p.records[record].module
+    if is_javascript_path(modules[m].path) && name == JS_PROTOTYPE {
+        let kind = modules[m].units[p.records[record].unit].kind
+        if kind == .Class || kind == .Function { return .Answer(.Some(receiver)) }
+    }
+    if !ts_pass(mut way, .Unit(record)) { return .Answer(.None) }
     if modules[m].units[p.records[record].unit].members is .Some(members) {
         let own: Vec<u64> = []
         for binding in modules[m].tables[modules[m].scopes[members].names].lookup(name) ?? [] {
@@ -279,6 +289,13 @@ priv fn ts_step_exported(mut way: TsWay, mut p: TsProject, modules: [TsModule], 
     if entries.is_empty() {
         if name == TS_EXPORT_EQUALS { return .Answer(.Some(.Module(m))) }
         if name == TS_DEFAULT { return .Answer(.None) }
+        if is_javascript_path(modules[m].path) {
+            let exported: Vec<u64> = p.exports[m].lookup(TS_EXPORT_EQUALS) ?? []
+            if !exported.is_empty() {
+                ts_wait(mut way, .Receiver { name: name[0..].clone() })
+                return .Exported { module: m, name: TS_EXPORT_EQUALS.clone() }
+            }
+        }
         return ts_from_star(mut way, mut p, modules, m, 0, name, [])
     }
     let entry = modules[m].exports[entries[0]].clone()
@@ -288,6 +305,7 @@ priv fn ts_step_exported(mut way: TsWay, mut p: TsProject, modules: [TsModule], 
         return .Exported { module: dependency, name: entry.imported ?? name[0..].clone() }
     }
     if entry.local is .Some(local) { return .Bindings { module: m, bindings: ts_lookup(modules[m], 0, local, false) } }
+    if entry.value is .Some(expression) { return .Read { module: m, expression, scope: entry.scope } }
     match entry.unit {
         .Some(unit) => .Answer(.Some(.Unit(ts_record(p, m, unit)))),
         .None => .Answer(.None),
@@ -363,6 +381,9 @@ priv fn ts_called(mut way: TsWay, p: TsProject, modules: [TsModule], is_new: boo
     if is_new && modules[m].units[unit].kind == .Class {
         ts_wait(mut way, .Constructor(called))
         return .Member { receiver: called, name: TS_CONSTRUCTOR }
+    }
+    if is_new && is_javascript_path(modules[m].path) && modules[m].units[unit].kind == .Function {
+        return .Answer(.Some(called))
     }
     let .Some(expression) = modules[m].units[unit].return_type else { return .Answer(.None) }
     if receiver.is_some() && ts_is_this_type(modules[m].expressions[expression]) { return .Answer(receiver) }

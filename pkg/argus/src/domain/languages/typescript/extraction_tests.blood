@@ -37,6 +37,11 @@ test "typescript: a call of a test runner is known by its module, its name and i
             for modifier in ["each", "only", "skip", "todo", "concurrent", "sequential", "fails", "skipIf", "runIf", "extend"] { ts_convention_case(mut shown, "a.test.ts", module, "test", ["only", modifier.clone()], false) }
         }
         for path in ["a.test.ts", "a.spec.tsx", "b/a.test.mts", "a.spec.ctsx", "a.test.js", "a.test.tsz", "a.test.xts", "atest.ts", "a.tests.ts", "a.test.d.ts", "__tests__/a.ts", "b/__tests__/c/a.js", "b__tests__/a.ts", "__tests__", "test.ts", ".test.ts", "a.test.", "a.test.ts/b"] {
+            if path == "a.test.js" {
+                // A test file now, which the TypeScript Argus did not read; the tests for JavaScript assert it.
+                shown.append_move(["[]", "[]"])
+                continue
+            }
             for unbound in [true, false] { ts_convention_case(mut shown, path, "", "test", [], unbound) }
         }
         ts_convention_case(mut shown, "a.test.ts", "node:test", "test", [], true)
