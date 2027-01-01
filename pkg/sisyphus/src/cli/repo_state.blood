@@ -126,15 +126,21 @@ priv fn find_configured_root(cwd: str, stop: Option<str>) -> Option<str> needs {
     .None
 }
 
-/// `monorepo` when the `package.json` of `cwd` has `workspaces`, `single` when it has not, and
-/// `unknown` when it cannot be read as an object.
+/// `monorepo` when the `package.json` of `cwd` has `workspaces` or `pnpm-workspace.yaml` lists
+/// packages or cannot be read, `single` when neither is so, and `unknown` when `package.json` cannot be read as an object.
 priv fn read_setup(cwd: str) -> str needs { std.sys.Fs } {
     let text: Option<str> = try std.sys.Fs.read_text(std.path.join(cwd, "package.json"))
     let .Some(content) = text else { return "unknown" }
     let doc: Option<std.json.Value> = try std.json.Value.parse(content)
     let .Some(manifest) = doc else { return "unknown" }
     if !is_object(manifest) { return "unknown" }
-    if manifest.get_view("workspaces") is .Some(_) { "monorepo" } else { "single" }
+    if manifest.get_view("workspaces") is .Some(_) { return "monorepo" }
+    let read = try read_pnpm_workspace(cwd)
+    match read {
+        .Ok(.Some(pnpm)) => if pnpm.packages.is_empty() { "single" } else { "monorepo" },
+        .Ok(.None) => "single",
+        .Err(_) => "monorepo",
+    }
 }
 
 /// The number of stones in `dir`: 0 when it does not exist, `.None` when it cannot be listed or

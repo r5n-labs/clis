@@ -120,17 +120,50 @@ test "workspace: a package records its workspace dependencies by section, its ve
     }
 }
 
-test "workspace: no workspaces and an unreadable root fail with the TypeScript messages" {
+test "workspace: no workspaces and an unreadable root fail with NoWorkspaces and PackageUnreadable" {
     provide { std.sys.MemFs } {
         let missing = fault_of(try scan_workspace(MEM_ROOT, "", false, []))
+        assert missing.tag == "PackageUnreadable"
         assert missing.message == "Could not read package.json"
         assert missing.hint == "Ensure you're in a project root directory."
         put_root("[]")?
         let none = fault_of(try scan_workspace(MEM_ROOT, "", false, []))
-        assert none.message == "No workspaces found in package.json."
-        assert none.hint == "Use --single flag or set `single: true` in config for single-package mode."
+        assert none.tag == "NoWorkspaces"
+        assert none.message == "No workspaces found in package.json or pnpm-workspace.yaml."
+        assert none.hint.contains("package.json") && none.hint.contains("pnpm-workspace.yaml")
+        put("$MEM_ROOT/pnpm-workspace.yaml", "catalog:\n  a: 1.0.0\n")?
+        let without_packages = fault_of(try scan_workspace(MEM_ROOT, "", false, []))
+        assert without_packages.tag == "NoWorkspaces"
+        assert without_packages.hint.contains("package.json") && without_packages.hint.contains("pnpm-workspace.yaml")
         put("$MEM_ROOT/package.json", "{\"name\":\"x\"")?
         assert fault_of(try scan_workspace(MEM_ROOT, "", false, [])).message == "Could not read package.json"
+    }
+}
+
+test "workspace: reads packages and exclusions from pnpm-workspace.yaml when package.json has no workspaces" {
+    provide { std.sys.MemFs } {
+        put("$MEM_ROOT/package.json", "{\"name\":\"root\",\"private\":true}")?
+        put("$MEM_ROOT/pnpm-workspace.yaml", "# pnpm workspace\npackages:\n  - 'packages/*'\n  - \"!packages/legacy\"\n  - '!packages/old/*'\n")?
+        put_pkg("packages/app", "app", "")?
+        put_pkg("packages/legacy", "legacy", "")?
+        put_pkg("packages/old/x", "old-x", "")?
+        let w = scan_workspace(MEM_ROOT, "", false, [])?
+        assert w.names == ["app"]
+        assert files_of(w) == ["packages/app/package.json"]
+    }
+}
+
+test "workspace: package.json workspaces wins when pnpm-workspace.yaml is also present" {
+    provide { std.sys.MemFs } {
+        put_root("[\"packages/*\"]")?
+        put("$MEM_ROOT/pnpm-workspace.yaml", "packages:\n  - 'apps/*'\n")?
+        put_pkg("packages/app", "app", "")?
+        put_pkg("apps/web", "web", "")?
+        let w = scan_workspace(MEM_ROOT, "", false, [])?
+        assert w.names == ["app"]
+        put_root("[\"packages/*\"]")?
+        put("$MEM_ROOT/pnpm-workspace.yaml", "packages: [\n")?
+        assert scan_workspace(MEM_ROOT, "", false, [])?.names == ["app"]
     }
 }
 

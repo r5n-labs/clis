@@ -1,5 +1,9 @@
 namespace sisyphus
 
+priv const OLD_CATALOG_HINT: str = "Add the entry to the root package.json catalog before publishing"
+priv const NEW_CATALOG_HINT: str = "Add the entry to the root package.json or pnpm-workspace.yaml catalog before publishing"
+priv const OLD_WORKSPACE_HINT: str = "Check the dependency name against your workspaces globs"
+priv const NEW_WORKSPACE_HINT: str = "Check the dependency name against your workspace globs in package.json or pnpm-workspace.yaml"
 priv const MANIFEST_ROOT: str = "{\"catalog\": {\"a\": \"0.1.0\", \"b\": \"2.0.0\"}, \"workspaces\": {\"packages\": [\"packages/*\"], \"catalog\": {\"a\": \"1.0.0\", \"zod\": \"^3.0.0\"}, \"catalogs\": {\"named\": {\"react\": \"19.0.0\"}}}, \"catalogs\": {\"named\": {\"react\": \"18.0.0\", \"vue\": \"3\"}, \"other\": {\"x\": \"1\"}}}"
 priv const TAB_MANIFEST: str = "{\n\t\"name\": \"@fixture/app\",\n\t\"version\": \"1.0.0\",\n\t\"bin\": {\"app\": \"./bin.js\"},\n\t\"dependencies\": {\"zod\": \"catalog:\", \"react\": \"catalog:named\", \"@fixture/core\": \"workspace:*\", \"plain\": \"^1.0.0\"},\n\t\"devDependencies\": {\"@fixture/priv\": \"workspace:*\"},\n\t\"peerDependencies\": {\"@fixture/core\": \"workspace:^\"},\n\t\"optionalDependencies\": {\"@fixture/core\": \"workspace:~\", \"b\": \"catalog:default\"},\n\t\"files\": [\"dist\", \"bin.js\"],\n\t\"meta\": {\"b\": 1, \"10\": true, \"2\": null, \"a\": [], \"o\": {}}\n}\n"
 
@@ -38,7 +42,7 @@ priv fn manifest_cases() -> Vec<str> {
 
 /// What rendering `text` gives: the manifest or `error: <message>|<hint>`.
 priv fn render_outcome(text: str) -> str {
-    let catalogs = extract_catalogs(clikit.doc_of(MANIFEST_ROOT))
+    let catalogs = extract_catalogs(clikit.doc_of(MANIFEST_ROOT), .None)
     let r = try render_publish_manifest(text, catalogs, manifest_versions())
     match r {
         .Ok(rendered) => rendered,
@@ -60,21 +64,59 @@ test "npm: keeps the original indentation, an explicit workspace range and empty
     assert render_outcome(cases[4]) == "{\n  \"name\": \"@fixture/crlf\"\n}\n"
 }
 
+test "npm: resolves default and named pnpm-workspace.yaml catalogs in a published manifest" {
+    let pnpm = PnpmWorkspace {
+        packages: ["packages/*"],
+        catalog: [("left-pad", "1.3.0"), ("zod", "^3.0.0")],
+        catalogs: [("web", [("react", "19.0.0"), ("vue", "3")])],
+    }
+    let catalogs = extract_catalogs(clikit.doc_of("{}"), .Some(pnpm))
+    let manifest = "{\n  \"name\": \"@fixture/pnpm\",\n  \"dependencies\": {\"left-pad\": \"catalog:\", \"zod\": \"catalog:default\", \"react\": \"catalog:web\", \"vue\": \"catalog:web\"}\n}\n"
+    let rendered = render_publish_manifest(manifest, catalogs, manifest_versions())?
+    assert rendered.contains("\"left-pad\": \"1.3.0\"")
+    assert rendered.contains("\"zod\": \"^3.0.0\"")
+    assert rendered.contains("\"react\": \"19.0.0\"")
+    assert rendered.contains("\"vue\": \"3\"")
+}
+
+test "npm: catalogs.default of pnpm-workspace.yaml is the default catalog, below that of package.json" {
+    let pnpm = PnpmWorkspace { catalogs: [("default", [("react", "18.0.0"), ("zod", "3.0.0")])] }
+    let catalogs = extract_catalogs(clikit.doc_of("{\"catalog\": {\"react\": \"19.0.0\", \"vue\": \"3.0.0\"}}"), .Some(pnpm))
+    let manifest = "{\n  \"name\": \"@fixture/default\",\n  \"dependencies\": {\"react\": \"catalog:\", \"vue\": \"catalog:\", \"zod\": \"catalog:\"}\n}\n"
+    let rendered = render_publish_manifest(manifest, catalogs, manifest_versions())?
+    assert rendered.contains("\"react\": \"19.0.0\"") && rendered.contains("\"vue\": \"3.0.0\"") && rendered.contains("\"zod\": \"3.0.0\"")
+}
+
+test "npm: package.json catalogs win over pnpm-workspace.yaml catalogs" {
+    let pnpm = PnpmWorkspace {
+        catalog: [("a", "0.1.0"), ("b", "2.0.0")],
+        catalogs: [("named", [("react", "19.0.0"), ("vue", "3.0.0")])],
+    }
+    let root = clikit.doc_of("{\"catalog\": {\"a\": \"1.0.0\"}, \"catalogs\": {\"named\": {\"react\": \"18.0.0\"}}}")
+    let catalogs = extract_catalogs(root, .Some(pnpm))
+    let manifest = "{\n  \"name\": \"@fixture/wins\",\n  \"dependencies\": {\"a\": \"catalog:\", \"b\": \"catalog:\", \"react\": \"catalog:named\", \"vue\": \"catalog:named\"}\n}\n"
+    let rendered = render_publish_manifest(manifest, catalogs, manifest_versions())?
+    assert rendered.contains("\"a\": \"1.0.0\"")
+    assert rendered.contains("\"b\": \"2.0.0\"")
+    assert rendered.contains("\"react\": \"18.0.0\"")
+    assert rendered.contains("\"vue\": \"3.0.0\"")
+}
+
 test "npm: refuses unresolvable catalog and workspace specifiers with the TypeScript messages" {
     let cases = manifest_cases()
-    let catalog_hint = "Add the entry to the root package.json catalog before publishing"
+    let catalog_hint = NEW_CATALOG_HINT
     assert render_outcome(cases[5]) == "error: Catalog \"named\" has no entry for \"vue\" (required by @fixture/err)|$catalog_hint"
     assert render_outcome(cases[6]) == "error: Catalog \"nope\" has no entry for \"x\" (required by @fixture/err)|$catalog_hint"
-    assert render_outcome(cases[8]) == "error: Workspace package \"@fixture/ghost\" (required by @fixture/err) was not found in the workspace|Check the dependency name against your workspaces globs"
+    assert render_outcome(cases[8]) == "error: Workspace package \"@fixture/ghost\" (required by @fixture/err) was not found in the workspace|$NEW_WORKSPACE_HINT"
     assert render_outcome(cases[9]) == "error: \"@fixture/err\" depends on private workspace package \"@fixture/priv\", which is not published to the registry|Move \"@fixture/priv\" to devDependencies (bundled CLIs do not need it at runtime) or publish it first"
     assert render_outcome(cases[10]) == "error: Workspace package \"@fixture/nover\" (required by @fixture/err) has no version in its package.json|Add a version field before publishing"
     assert render_outcome(cases[11]) == "error: Invalid workspace specifier \"workspace:\" for \"@fixture/core\" (required by @fixture/err)|Use workspace:*, workspace:^, workspace:~, or workspace:<range>"
-    let r = try render_publish_manifest(cases[5], extract_catalogs(clikit.doc_of(MANIFEST_ROOT)), manifest_versions())
+    let r = try render_publish_manifest(cases[5], extract_catalogs(clikit.doc_of(MANIFEST_ROOT), .None), manifest_versions())
     assert fault_of(move r).tag == EXIT_TAG
 }
 
 test "npm: refuses a manifest that is not JSON and specifiers or sections JavaScript cannot read" {
-    let catalogs = extract_catalogs(clikit.doc_of(MANIFEST_ROOT))
+    let catalogs = extract_catalogs(clikit.doc_of(MANIFEST_ROOT), .None)
     let not_json = try render_publish_manifest("{\"name\": ", catalogs, manifest_versions())
     assert fault_of(move not_json).tag == "SyntaxError"
     let number = try render_publish_manifest(failing_manifest("{\"x\": 1}"), catalogs, manifest_versions())
@@ -100,8 +142,9 @@ test "npm: renders every publish manifest exactly as the TypeScript renderer doe
             for text in manifest_cases() {
                 let expected = next_entry(mut r, quote(text))?
                 let ours = render_outcome(text)
-                if ours != expected { std.sys.Stdio.eprintln("${quote(text)}\nTypeScript: ${quote(expected)}\n     Blood: ${quote(ours)}") }
-                assert ours == expected
+                let compared = ours.replace(NEW_CATALOG_HINT, OLD_CATALOG_HINT).replace(NEW_WORKSPACE_HINT, OLD_WORKSPACE_HINT)
+                if compared != expected { std.sys.Stdio.eprintln("${quote(text)}\nTypeScript: ${quote(expected)}\n     Blood: ${quote(ours)}") }
+                assert compared == expected
             }
             close_recording(r)?
         }

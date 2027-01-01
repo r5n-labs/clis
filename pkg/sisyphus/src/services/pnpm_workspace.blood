@@ -1,0 +1,465 @@
+namespace sisyphus
+
+/// The pnpm workspace file that Sisyphus reads when the root package.json has no `workspaces`.
+pub const PNPM_WORKSPACE: str = "pnpm-workspace.yaml"
+
+/// The parts of `pnpm-workspace.yaml` that Sisyphus reads: the package patterns, the default
+/// catalog and the named catalogs.
+pub struct PnpmWorkspace {
+    pub packages: Vec<str> = []
+    pub catalog: Vec<(str, str)> = []
+    pub catalogs: Vec<(str, Vec<(str, str)>)> = []
+}
+
+/// A cursor over the lines of a YAML text.
+priv struct YamlCursor {
+    lines: Vec<str>
+    at: u64
+    file: str
+}
+
+priv fn yaml_fault(file: str, line: u64, expected: str) -> clikit.Fault {
+    clikit.fault("InvalidWorkspaces", "Invalid $file at line $line: expected $expected", "Use plain, single-quoted or double-quoted strings and spaces for indentation")
+}
+
+/// Reads `pnpm-workspace.yaml` at `root`, or `.None` when the file is absent.
+pub fn read_pnpm_workspace(root: str) -> Option<PnpmWorkspace> needs { std.sys.Fs } fails { clikit.Fault } {
+    let path = std.path.join(root, PNPM_WORKSPACE)
+    if !(std.sys.Fs.exists(path) ?? false) { return .None }
+    let text: str = std.sys.Fs.read_text(path) catch {
+        std.sys.IoError { .. } => fail clikit.fault("PackageUnreadable", "Could not read $PNPM_WORKSPACE", "Ensure you're in a project root directory."),
+        std.Malformed { .. } => fail clikit.fault("PackageUnreadable", "Could not read $PNPM_WORKSPACE", "Ensure you're in a project root directory."),
+    }
+    .Some(parse_pnpm_workspace(text, PNPM_WORKSPACE)?)
+}
+
+/// The lines of `text` without a byte order mark or carriage returns.
+priv fn yaml_lines(text: str) -> Vec<str> {
+    let body: str = if text.len() >= 3 && text.byte(0) == 239 && text.byte(1) == 187 && text.byte(2) == 191 {
+        text[3..].clone()
+    } else {
+        text.clone()
+    }
+    let lines: Vec<str> = []
+    for raw in body.split("\n") {
+        if raw.ends_with("\r") {
+            lines.push(raw[..raw.len() - 1].clone())
+        } else {
+            lines.push(raw.clone())
+        }
+    }
+    lines
+}
+
+/// Whether `line` is blank or a comment.
+priv fn yaml_content_line(line: str) -> bool {
+    let i: u64 = 0
+    while i < line.len() {
+        let b = line.byte(i)
+        if b == ' ' || b == '\t' {
+            i = i + 1
+            continue
+        }
+        return b != '#'
+    }
+    false
+}
+
+/// The first line at or after `from` that is neither blank nor a comment.
+priv fn next_yaml_content(lines: [str], from: u64) -> u64 {
+    let i = from
+    while i < lines.len() {
+        if yaml_content_line(lines[i]) { return i }
+        i = i + 1
+    }
+    i
+}
+
+/// The spaces that indent `line`, refusing a tab in the indentation.
+priv fn yaml_indent(line: str, file: str, number: u64) -> u64 fails { clikit.Fault } {
+    let i: u64 = 0
+    while i < line.len() {
+        let b = line.byte(i)
+        if b == ' ' {
+            i = i + 1
+            continue
+        }
+        if b == '\t' { fail yaml_fault(file, number, "spaces for indentation, not tabs") }
+        return i
+    }
+    i
+}
+
+priv fn skip_space_tabs(text: str, from: u64) -> u64 {
+    let i = from
+    while i < text.len() {
+        let b = text.byte(i)
+        if b == ' ' || b == '\t' {
+            i = i + 1
+            continue
+        }
+        break
+    }
+    i
+}
+
+priv fn trim_space_tabs(text: str) -> str {
+    let start = skip_space_tabs(text, 0)
+    let end = text.len()
+    while end > start {
+        let b = text.byte(end - 1)
+        if b != ' ' && b != '\t' { break }
+        end = end - 1
+    }
+    text[start..end].clone()
+}
+
+/// Whether the text after a mapping key holds only a comment or nothing.
+priv fn empty_or_comment(rest: str) -> bool {
+    let at = skip_space_tabs(rest, 0)
+    at >= rest.len() || rest.byte(at) == '#'
+}
+
+/// Refuses a plain scalar that YAML reads as something else than its text.
+priv fn check_plain(value: str, file: str, number: u64) fails { clikit.Fault } {
+    let b = value.byte(0)
+    if b == '!' || b == '&' || b == '*' || b == '|' || b == '>' || b == '[' || b == ']' || b == '{' || b == '}' {
+        fail yaml_fault(file, number, "a string without anchors, tags, block scalars or flow collections")
+    }
+    if value == "-" || value.starts_with("- ") { fail yaml_fault(file, number, "a string, not a list in a list") }
+    if value.ends_with(":") || mapping_colon(value, 0) is .Some(_) {
+        fail yaml_fault(file, number, "a string, quoted when it holds a colon and a space")
+    }
+}
+
+/// The quoted string at `at` of `text`, and the offset after its closing quote.
+priv fn parse_yaml_quoted(text: str, at: u64, file: str, number: u64) -> (str, u64) fails { clikit.Fault } {
+    let quote = text.byte(at)
+    if quote == '\'' {
+        let out = ""
+        let from = at + 1
+        let i = from
+        while i < text.len() {
+            if text.byte(i) == '\'' {
+                out.push(text[from..i])
+                if i + 1 < text.len() && text.byte(i + 1) == '\'' {
+                    out.push("'")
+                    i = i + 2
+                    from = i
+                    continue
+                }
+                return (out, i + 1)
+            }
+            i = i + 1
+        }
+        fail yaml_fault(file, number, "a closing single quote on this line")
+    }
+    if quote == '"' {
+        let out = ""
+        let from = at + 1
+        let i = from
+        while i < text.len() {
+            let b = text.byte(i)
+            if b == '"' {
+                out.push(text[from..i])
+                return (out, i + 1)
+            }
+            if b == '\\' {
+                out.push(text[from..i])
+                if i + 1 >= text.len() { fail yaml_fault(file, number, "an escape after the backslash") }
+                let escape = text.byte(i + 1)
+                if escape == '\\' { out.push("\\") }
+                else if escape == '"' { out.push("\"") }
+                else if escape == '/' { out.push("/") }
+                else if escape == 't' { out.push("\t") }
+                else if escape == 'n' { out.push("\n") }
+                else if escape == 'r' { out.push("\r") }
+                else { fail yaml_fault(file, number, "a supported escape in the double-quoted string") }
+                i = i + 2
+                from = i
+                continue
+            }
+            i = i + 1
+        }
+        fail yaml_fault(file, number, "a closing double quote on this line")
+    }
+    fail yaml_fault(file, number, "a quoted string")
+}
+
+/// A scalar on one line after a key or a list dash: plain, single-quoted or double-quoted, with an
+/// optional comment after it.
+priv fn parse_block_scalar(rest: str, file: str, number: u64) -> str fails { clikit.Fault } {
+    let at = skip_space_tabs(rest, 0)
+    if at >= rest.len() || rest.byte(at) == '#' { fail yaml_fault(file, number, "a string") }
+    let b = rest.byte(at)
+    if b == '\'' || b == '"' {
+        let (value, after) = parse_yaml_quoted(rest, at, file, number)?
+        let tail = skip_space_tabs(rest, after)
+        if tail < rest.len() && rest.byte(tail) != '#' {
+            fail yaml_fault(file, number, "the end of the line after the quoted string")
+        }
+        return value
+    }
+    let end = rest.len()
+    let i = at
+    while i < rest.len() {
+        let c = rest.byte(i)
+        if c == '#' && (i == at || rest.byte(i - 1) == ' ' || rest.byte(i - 1) == '\t') {
+            end = i
+            break
+        }
+        i = i + 1
+    }
+    let value = trim_space_tabs(rest[at..end])
+    if value.is_empty() { fail yaml_fault(file, number, "a string") }
+    check_plain(value, file, number)?
+    value
+}
+
+/// The place of the colon that ends a plain key: a space, a tab or nothing follows it.
+priv fn mapping_colon(text: str, from: u64) -> Option<u64> {
+    for i in from..text.len() {
+        if text.byte(i) != ':' { continue }
+        if i + 1 == text.len() || text.byte(i + 1) == ' ' || text.byte(i + 1) == '\t' { return .Some(i) }
+    }
+    .None
+}
+
+/// The key and the text after its colon of a mapping line.
+priv fn mapping_entry(content: str, file: str, number: u64) -> (str, str) fails { clikit.Fault } {
+    let at = skip_space_tabs(content, 0)
+    if at >= content.len() { fail yaml_fault(file, number, "a mapping entry \"name: value\"") }
+    let b = content.byte(at)
+    if b == '\'' || b == '"' {
+        let (key, after) = parse_yaml_quoted(content, at, file, number)?
+        let colon = skip_space_tabs(content, after)
+        if mapping_colon(content, after) != .Some(colon) {
+            fail yaml_fault(file, number, "\":\" after the key")
+        }
+        return (key, content[colon + 1..].clone())
+    }
+    let .Some(colon) = mapping_colon(content, at) else { fail yaml_fault(file, number, "a mapping entry \"name: value\"") }
+    let key = trim_space_tabs(content[at..colon])
+    if key.is_empty() { fail yaml_fault(file, number, "a key before \":\"") }
+    if key == "<<" { fail yaml_fault(file, number, "a key that is no merge") }
+    check_plain(key, file, number)?
+    (key, content[colon + 1..].clone())
+}
+
+/// A flow list of strings on one line, such as `[packages/*, '!packages/old']`.
+priv fn parse_flow_list(text: str, file: str, number: u64) -> Vec<str> fails { clikit.Fault } {
+    let at = skip_space_tabs(text, 0)
+    if at >= text.len() || text.byte(at) != '[' { fail yaml_fault(file, number, "a flow list starting with \"[\"") }
+    at = at + 1
+    let out: Vec<str> = []
+    loop {
+        at = skip_space_tabs(text, at)
+        if at >= text.len() { fail yaml_fault(file, number, "a closing \"]\" on this line") }
+        if text.byte(at) == ']' {
+            at = at + 1
+            break
+        }
+        let value = ""
+        if text.byte(at) == '\'' || text.byte(at) == '"' {
+            let (parsed, after) = parse_yaml_quoted(text, at, file, number)?
+            value = parsed
+            at = skip_space_tabs(text, after)
+            if at >= text.len() { fail yaml_fault(file, number, "a closing \"]\" on this line") }
+            if text.byte(at) != ',' && text.byte(at) != ']' {
+                fail yaml_fault(file, number, "\",\" or \"]\" after the string")
+            }
+        } else {
+            let start = at
+            let end = loop (i: u64 = at) {
+                if i >= text.len() { break i }
+                let c = text.byte(i)
+                if c == ',' || c == ']' { break i }
+                if c == '#' && (i == start || text.byte(i - 1) == ' ' || text.byte(i - 1) == '\t') { break i }
+                continue(i + 1)
+            }
+            let raw: str = text[start..end].clone()
+            value = trim_space_tabs(raw)
+            if value.is_empty() { fail yaml_fault(file, number, "a string in the flow list") }
+            check_plain(value, file, number)?
+            at = end
+            if at >= text.len() { fail yaml_fault(file, number, "a closing \"]\" on this line") }
+            if text.byte(at) != ',' && text.byte(at) != ']' {
+                fail yaml_fault(file, number, "\",\" or \"]\" after the string")
+            }
+        }
+        out.push(value)
+        if text.byte(at) == ']' {
+            at = at + 1
+            break
+        }
+        at = at + 1
+        at = skip_space_tabs(text, at)
+        if at < text.len() && text.byte(at) == ']' {
+            at = at + 1
+            break
+        }
+    }
+    at = skip_space_tabs(text, at)
+    if at < text.len() && text.byte(at) != '#' {
+        fail yaml_fault(file, number, "the end of the line after the flow list")
+    }
+    out
+}
+
+/// The `packages` value: a block list or a flow list of strings.
+priv fn parse_yaml_packages(mut c: YamlCursor, rest: str, key_line: u64) -> Vec<str> fails { clikit.Fault } {
+    if !empty_or_comment(rest) {
+        return parse_flow_list(rest, c.file, key_line)?
+    }
+    let out: Vec<str> = []
+    let item_indent: Option<u64> = .None
+    loop {
+        c.at = next_yaml_content(c.lines, c.at)
+        if c.at >= c.lines.len() { break }
+        let line = c.lines[c.at].clone()
+        let number = c.at + 1
+        let indent = yaml_indent(line, c.file, number)?
+        let content: str = line[indent..].clone()
+        if indent == 0 && !content.starts_with("-") { break }
+        if item_indent is .None { item_indent = .Some(indent) }
+        let expected = item_indent ?? 0
+        if indent != expected {
+            fail yaml_fault(c.file, number, "a block list item at the same indentation")
+        }
+        if content.len() < 2 || content.byte(0) != '-' || (content.byte(1) != ' ' && content.byte(1) != '\t') {
+            fail yaml_fault(c.file, number, "a block list item \"- value\"")
+        }
+        let value_text: str = content[2..].clone()
+        out.push(parse_block_scalar(value_text, c.file, number)?)
+        c.at = c.at + 1
+    }
+    out
+}
+
+/// A block map of strings to strings under `parent_indent`.
+priv fn parse_string_map(mut c: YamlCursor, parent_indent: u64) -> Vec<(str, str)> fails { clikit.Fault } {
+    let out: Vec<(str, str)> = []
+    let entry_indent: Option<u64> = .None
+    loop {
+        c.at = next_yaml_content(c.lines, c.at)
+        if c.at >= c.lines.len() { break }
+        let line = c.lines[c.at].clone()
+        let number = c.at + 1
+        let indent = yaml_indent(line, c.file, number)?
+        if indent <= parent_indent { break }
+        if entry_indent is .None { entry_indent = .Some(indent) }
+        let expected = entry_indent ?? 0
+        if indent != expected {
+            fail yaml_fault(c.file, number, "a map entry at the same indentation")
+        }
+        let content: str = line[indent..].clone()
+        if content.starts_with("-") {
+            fail yaml_fault(c.file, number, "a map entry \"name: value\"")
+        }
+        let (key, rest) = mapping_entry(content, c.file, number)?
+        if out.any(|e| e.0 == key) { fail yaml_fault(c.file, number, "\"$key\" only once") }
+        let value = parse_block_scalar(rest, c.file, number)?
+        out.push((key, value))
+        c.at = c.at + 1
+    }
+    out
+}
+
+/// The `catalog` value: a block map of dependency names to version specifiers.
+priv fn parse_catalog(mut c: YamlCursor, rest: str, key_line: u64) -> Vec<(str, str)> fails { clikit.Fault } {
+    if !empty_or_comment(rest) {
+        fail yaml_fault(c.file, key_line, "a block map under \"catalog:\"")
+    }
+    parse_string_map(mut c, 0)?
+}
+
+/// The `catalogs` value: named block maps of dependency names to version specifiers.
+priv fn parse_catalogs(mut c: YamlCursor, rest: str, key_line: u64) -> Vec<(str, Vec<(str, str)>)> fails { clikit.Fault } {
+    if !empty_or_comment(rest) {
+        fail yaml_fault(c.file, key_line, "a block map under \"catalogs:\"")
+    }
+    let out: Vec<(str, Vec<(str, str)>)> = []
+    let name_indent: Option<u64> = .None
+    loop {
+        c.at = next_yaml_content(c.lines, c.at)
+        if c.at >= c.lines.len() { break }
+        let line = c.lines[c.at].clone()
+        let number = c.at + 1
+        let indent = yaml_indent(line, c.file, number)?
+        if indent == 0 { break }
+        if name_indent is .None { name_indent = .Some(indent) }
+        let expected = name_indent ?? 0
+        if indent != expected {
+            fail yaml_fault(c.file, number, "a catalog name at the same indentation")
+        }
+        let content: str = line[indent..].clone()
+        if content.starts_with("-") {
+            fail yaml_fault(c.file, number, "a catalog name")
+        }
+        let (name, tail) = mapping_entry(content, c.file, number)?
+        if out.any(|e| e.0 == name) { fail yaml_fault(c.file, number, "\"$name\" only once") }
+        if !empty_or_comment(tail) {
+            fail yaml_fault(c.file, number, "a catalog name followed by \":\" and a block map")
+        }
+        c.at = c.at + 1
+        let entries = parse_string_map(mut c, indent)?
+        out.push((name, entries))
+    }
+    out
+}
+
+/// Skips a top-level key that Sisyphus does not read and everything indented under it. The bracket that
+/// closes a list or map of several lines may stand at column 0.
+priv fn skip_unknown(mut c: YamlCursor) {
+    loop {
+        c.at = next_yaml_content(c.lines, c.at)
+        if c.at >= c.lines.len() { return }
+        let line = c.lines[c.at].clone()
+        let first = line.byte(0)
+        let list_at_zero = first == '-' && (line.len() == 1 || line.byte(1) == ' ' || line.byte(1) == '\t')
+        if first == ' ' || first == '\t' || first == ']' || first == '}' || list_at_zero {
+            c.at = c.at + 1
+            continue
+        }
+        return
+    }
+}
+
+/// Parses the part of YAML that `pnpm-workspace.yaml` uses: comments, blank lines, top-level
+/// keys, block and flow lists of strings, and block maps of strings nested once for `catalogs`.
+priv fn parse_pnpm_workspace(text: str, file: str) -> PnpmWorkspace fails { clikit.Fault } {
+    let c = YamlCursor { lines: yaml_lines(text), at: 0, file: file.clone() }
+    let workspace = PnpmWorkspace {}
+    let catalogs_line: u64 = 0
+    let seen: Vec<str> = []
+    let first = next_yaml_content(c.lines, 0)
+    if first < c.lines.len() && c.lines[first].starts_with("---") && empty_or_comment(c.lines[first][3..]) { c.at = first + 1 }
+    loop {
+        c.at = next_yaml_content(c.lines, c.at)
+        if c.at >= c.lines.len() { break }
+        let line = c.lines[c.at].clone()
+        let number = c.at + 1
+        let indent = yaml_indent(line, c.file, number)?
+        if indent != 0 {
+            fail yaml_fault(c.file, number, "a top-level key at column 0")
+        }
+        let (key, rest) = mapping_entry(line, c.file, number)?
+        if seen.contains(key) { fail yaml_fault(c.file, number, "\"$key\" only once") }
+        seen.push(key.clone())
+        c.at = c.at + 1
+        if key == "packages" {
+            workspace.packages = parse_yaml_packages(mut c, rest, number)?
+        } else if key == "catalog" {
+            workspace.catalog = parse_catalog(mut c, rest, number)?
+        } else if key == "catalogs" {
+            workspace.catalogs = parse_catalogs(mut c, rest, number)?
+            catalogs_line = number
+        } else {
+            skip_unknown(mut c)
+        }
+    }
+    if seen.contains("catalog") && workspace.catalogs.find_index({ c => c.0 == "default" }).is_some() {
+        fail yaml_fault(c.file, catalogs_line, "the default catalog under \"catalog\" or \"catalogs\", not under both")
+    }
+    workspace
+}

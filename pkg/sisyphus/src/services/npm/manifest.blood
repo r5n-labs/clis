@@ -56,14 +56,29 @@ priv fn add_catalogs(catalogs: Vec<Catalog>, named: Option<std.json.Value>) -> V
 
 /// The catalogs of a root manifest as `extractCatalogs` builds them: `default` from `catalog`
 /// and `workspaces.catalog`, then `catalogs` and `workspaces.catalogs`, later entries winning.
-priv fn extract_catalogs(root: std.json.Value) -> Vec<Catalog> {
+/// Those of `pnpm-workspace.yaml` add the entries that the manifest does not have.
+priv fn extract_catalogs(root: std.json.Value, pnpm: Option<PnpmWorkspace>) -> Vec<Catalog> {
     let workspaces = workspaces_object(root)
     let defaults = spread_members([], field(root, "catalog") ?? jempty())
     if workspaces is .Some(w) { defaults = spread_members(defaults, field(w, "catalog") ?? jempty()) }
     let catalogs: Vec<Catalog> = [Catalog { name: DEFAULT_CATALOG.clone(), entries: defaults }]
     catalogs = add_catalogs(catalogs, field(root, "catalogs"))
     if workspaces is .Some(w) { catalogs = add_catalogs(catalogs, field(w, "catalogs")) }
+    if pnpm is .Some(p) {
+        lay_under(mut catalogs, DEFAULT_CATALOG, p.catalog)
+        for c in p.catalogs { lay_under(mut catalogs, c.0, c.1) }
+    }
     catalogs
+}
+
+/// Adds to the catalog `name` those of `entries` that it does not have.
+priv fn lay_under(mut catalogs: Vec<Catalog>, name: str, entries: [(str, str)]) {
+    let known = catalogs.find_index({ c => c.name == name })
+    if known.is_none() { catalogs.push(Catalog { name: name[0..].clone(), entries: [] }) }
+    let at = known ?? catalogs.len() - 1
+    for entry in entries {
+        if catalogs[at].entries.find_index({ e => e.0 == entry.0 }).is_none() { catalogs[at].entries.push((entry.0.clone(), clikit.str_json(entry.1))) }
+    }
 }
 
 /// The workspace versions of `packages`, an empty version read as none.
@@ -103,7 +118,7 @@ priv fn is_falsy(v: std.json.Value) -> bool {
 priv fn resolve_catalog_version(name: str, specifier: str, catalogs: [Catalog], package_name: str) -> std.json.Value fails { clikit.Fault } {
     let rest: str = specifier[CATALOG_PREFIX.len()..].clone()
     let catalog_name: str = if rest.is_empty() { DEFAULT_CATALOG.clone() } else { rest }
-    let missing = clikit.fault(EXIT_TAG, "Catalog \"$catalog_name\" has no entry for \"$name\" (required by $package_name)", "Add the entry to the root package.json catalog before publishing")
+    let missing = clikit.fault(EXIT_TAG, "Catalog \"$catalog_name\" has no entry for \"$name\" (required by $package_name)", "Add the entry to the root package.json or pnpm-workspace.yaml catalog before publishing")
     let .Some(ci) = catalogs.find_index(|c| c.name == catalog_name) else { fail missing }
     let .Some(version) = member(catalogs[ci].entries, name) else { fail missing }
     if is_falsy(version) { fail missing }
@@ -113,7 +128,7 @@ priv fn resolve_catalog_version(name: str, specifier: str, catalogs: [Catalog], 
 priv fn resolve_workspace_version(name: str, specifier: str, versions: [WorkspaceVersion], package_name: str) -> str fails { clikit.Fault } {
     let range: str = specifier[WORKSPACE_PREFIX.len()..].clone()
     let .Some(ei) = versions.find_index(|e| e.name == name) else {
-        fail clikit.fault(EXIT_TAG, "Workspace package \"$name\" (required by $package_name) was not found in the workspace", "Check the dependency name against your workspaces globs")
+        fail clikit.fault(EXIT_TAG, "Workspace package \"$name\" (required by $package_name) was not found in the workspace", "Check the dependency name against your workspace globs in package.json or pnpm-workspace.yaml")
     }
     let entry = versions[ei].clone()
     if entry.private {
