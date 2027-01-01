@@ -1,6 +1,6 @@
-# Licences of Blood 0.0.29
+# Licences of Blood 0.0.30
 
-The binary in this package is written in Blood and compiles in parts of Blood's library. This file holds the licence of Blood, its third-party notices and the Unicode licence, as Blood 0.0.29 ships them. Not every part that they name is in the binary.
+The binary in this package is written in Blood and compiles in parts of Blood's library. This file holds the licence of Blood, its third-party notices and the Unicode licence, as Blood 0.0.30 ships them. Not every part that they name is in the binary.
 
 ## LICENSE
 

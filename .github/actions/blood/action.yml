@@ -53,7 +53,7 @@ runs:
       if: runner.os == 'Linux'
       shell: bash
       env:
-        MINIMUM_CLANG: "16"
+        MINIMUM_CLANG: ${{ runner.arch == 'ARM64' && '18' || '16' }}
       run: |
         command -v script >/dev/null || { echo "::error::the terminal tests need the script command (util-linux)"; exit 1; }
         major="$(clang -dumpversion 2>/dev/null | cut -d. -f1 || true)"
