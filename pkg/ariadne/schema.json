@@ -1,0 +1,294 @@
+{
+  "$comment": "Add this to .ari/config.json: \"$schema\": \"https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/pkg/ariadne/schema.json\"",
+  "$id": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/pkg/ariadne/schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "agent": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "description": "Argument array that starts the agent; {prompt} and {model} are replaced",
+          "items": { "minLength": 1, "type": "string" },
+          "minItems": 1,
+          "type": "array"
+        },
+        "env": {
+          "description": "Names of environment variables to pass; never values",
+          "items": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "type": "string" },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "inheritEnv": {
+          "description": "Pass ari's whole environment; cannot be combined with env",
+          "type": "boolean"
+        },
+        "model": {
+          "description": "Model to use when neither --model nor the routing names one",
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+=\\[\\]#-]*$",
+          "type": "string"
+        },
+        "modelFlag": {
+          "description": "Option that ari appends before the model, such as --model",
+          "minLength": 2,
+          "pattern": "^-",
+          "type": "string"
+        },
+        "reviewCommand": {
+          "description": "Argument array used when the agent reviews; defaults to command",
+          "items": { "minLength": 1, "type": "string" },
+          "minItems": 1,
+          "type": "array"
+        },
+        "roles": {
+          "description": "Roles the agent may fill; defaults to task",
+          "items": { "enum": ["task", "review"], "type": "string" },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "timeoutSeconds": {
+          "description": "Stops the agent and its process group after this many seconds",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        }
+      },
+      "required": ["command"],
+      "type": "object"
+    },
+    "agentRef": {
+      "description": "An agent name, <agent>:<model>, or an object with agent and model",
+      "oneOf": [
+        { "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?::[A-Za-z0-9][A-Za-z0-9._:/@+=\\[\\]#-]*)?$", "type": "string" },
+        { "$ref": "#/definitions/agentRefObject" }
+      ]
+    },
+    "agentRefObject": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "description": "Name of a configured agent",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "model": {
+          "description": "Model for this reference",
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+=\\[\\]#-]*$",
+          "type": "string"
+        }
+      },
+      "required": ["agent"],
+      "type": "object"
+    },
+    "context": {
+      "additionalProperties": false,
+      "description": "The context pack that an agent reads before a task",
+      "properties": {
+        "briefBytes": { "default": 2000, "description": "Most bytes of the session brief", "minimum": 1, "type": "integer" },
+        "budget": { "default": 6000, "description": "Token budget of the context pack", "minimum": 1, "type": "integer" },
+        "journalTail": { "default": 20, "description": "Journal entries kept at the end of the context pack", "minimum": 0, "type": "integer" }
+      },
+      "type": "object"
+    },
+    "decisions": {
+      "additionalProperties": false,
+      "description": "Signing policy for people's decisions; absent means off",
+      "properties": {
+        "signing": { "description": "Whether decisions need a signature", "enum": ["off", "required"], "type": "string" }
+      },
+      "required": ["signing"],
+      "type": "object"
+    },
+    "hooks": {
+      "additionalProperties": false,
+      "description": "Agent hook settings",
+      "properties": {
+        "brief": { "default": true, "description": "Give an agent the session brief when no task is active", "type": "boolean" }
+      },
+      "type": "object"
+    },
+    "knowledge": {
+      "additionalProperties": false,
+      "description": "The knowledge store and its sleep pass",
+      "properties": {
+        "compactOnStop": { "default": false, "description": "Run ari compact at the stop hook when no task is active", "type": "boolean" },
+        "decayAfterTasks": { "default": 25, "description": "Tasks after which an entry decays", "minimum": 1, "type": "integer" },
+        "duplicateSimilarity": { "default": 0.95, "description": "Similarity from which an entry counts as a duplicate; mergeSimilarity must not exceed it", "exclusiveMinimum": 0, "maximum": 1, "type": "number" },
+        "maxBytes": { "default": 60000, "description": "Budget of active knowledge in bytes", "minimum": 1, "type": "integer" },
+        "maxEntryBytes": { "default": 1200, "description": "Most bytes of one entry; must not exceed maxBytes", "minimum": 1, "type": "integer" },
+        "mergeSimilarity": { "default": 0.75, "description": "Similarity from which two entries are merge candidates", "exclusiveMinimum": 0, "maximum": 1, "type": "number" },
+        "rehearsalTasks": { "default": 10, "description": "Tasks before a sleep proposal may be applied; 0 turns rehearsal off", "minimum": 0, "type": "integer" },
+        "sleepOnStop": { "default": false, "description": "Run the sleep pass at the stop hook when work is due", "type": "boolean" }
+      },
+      "type": "object"
+    },
+    "optionalAgentRef": {
+      "oneOf": [
+        { "$ref": "#/definitions/agentRef" },
+        { "type": "null" }
+      ]
+    },
+    "regression": {
+      "additionalProperties": false,
+      "description": "How the regression gate prepares the worktree of the base commit",
+      "properties": {
+        "setup": {
+          "description": "Commands that prepare the base-commit worktree, run in order",
+          "items": { "minLength": 1, "type": "string" },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "review": {
+      "additionalProperties": false,
+      "description": "How the review gate asks for a review",
+      "properties": {
+        "agent": {
+          "description": "Agent that reviews; alternative to command",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "type": ["string", "null"]
+        },
+        "argus": { "$ref": "#/definitions/reviewArgus" },
+        "command": { "description": "Command that reviews the change; alternative to agent", "type": ["string", "null"] },
+        "model": {
+          "description": "Model for review.agent",
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+=\\[\\]#-]*$",
+          "type": ["string", "null"]
+        },
+        "timeoutSeconds": { "description": "Time limit of a review in seconds", "exclusiveMinimum": 0, "type": "number" }
+      },
+      "type": "object"
+    },
+    "reviewArgus": {
+      "additionalProperties": false,
+      "description": "How the review asks argus for evidence",
+      "properties": {
+        "command": {
+          "description": "Argument array that starts argus",
+          "items": { "minLength": 1, "type": "string" },
+          "minItems": 1,
+          "type": "array"
+        },
+        "config": { "description": "Path of the argus configuration", "minLength": 1, "type": "string" },
+        "limit": { "default": 25, "description": "Most requests that one review lets argus make in run mode", "maximum": 1000, "minimum": 1, "type": "integer" },
+        "maxBytes": { "default": 6000, "description": "Most bytes of the argus section in the review prompt", "maximum": 20000, "minimum": 1, "type": "integer" },
+        "mode": { "default": "cached", "description": "Whether argus runs a model or reads its cached report", "enum": ["cached", "run"], "type": "string" },
+        "timeoutSeconds": { "description": "Time limit of an argus call in seconds", "exclusiveMinimum": 0, "type": "number" },
+        "verdicts": { "default": false, "description": "Let the reviewer answer argus candidates", "type": "boolean" }
+      },
+      "required": ["config"],
+      "type": "object"
+    },
+    "routing": {
+      "additionalProperties": false,
+      "description": "Which agent takes which stage and which reviews",
+      "properties": {
+        "default": { "$ref": "#/definitions/optionalAgentRef" },
+        "review": { "$ref": "#/definitions/optionalAgentRef" },
+        "stages": {
+          "additionalProperties": { "$ref": "#/definitions/agentRef" },
+          "description": "Agent references by stage name",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "run": {
+      "additionalProperties": false,
+      "description": "Settings of ari run and ari run --all",
+      "properties": {
+        "branch": { "default": "ari/integration", "description": "Integration branch of the run queue", "minLength": 1, "type": "string" },
+        "copy": {
+          "description": "File globs of ignored files to copy into a new run worktree",
+          "items": { "type": "string" },
+          "type": "array"
+        },
+        "notify": { "$ref": "#/definitions/runNotify" },
+        "retries": { "default": 2, "description": "Faults in a row before a run ends unavailable", "maximum": 10, "minimum": 0, "type": "integer" },
+        "retryDelaySeconds": { "default": 60, "description": "Seconds between two attempts after a fault", "minimum": 0, "type": "integer" },
+        "setup": {
+          "description": "Argument arrays that prepare a new run worktree, run in order",
+          "items": {
+            "items": { "minLength": 1, "type": "string" },
+            "minItems": 1,
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "turnTimeoutSeconds": { "default": 3600, "description": "Time limit of one turn for an agent without timeoutSeconds", "minimum": 1, "type": "integer" },
+        "usage": {
+          "additionalProperties": { "enum": ["claude-json", "claude-stream-json", "codex-jsonl", "gemini-json", "gemini-stream-json", "antigravity-json", "antigravity-stream-json"], "type": "string" },
+          "description": "Output form by task agent name for reading usage",
+          "type": "object"
+        },
+        "watchIntervalSeconds": { "default": 60, "description": "Seconds between checks of ari run --all --watch", "maximum": 3600, "minimum": 5, "type": "integer" },
+        "workers": { "default": 1, "description": "Tasks that ari run --all works on at once", "maximum": 8, "minimum": 1, "type": "integer" },
+        "worktrees": { "default": ".ari-worktrees", "description": "Directory of the worktrees of ari run --all", "minLength": 1, "type": "string" }
+      },
+      "type": "object"
+    },
+    "runNotify": {
+      "additionalProperties": false,
+      "description": "The command that ari run tells when it needs a person",
+      "properties": {
+        "command": {
+          "description": "Argument array that starts the notifier; it gets one JSON event on standard input",
+          "items": { "minLength": 1, "type": "string" },
+          "minItems": 1,
+          "type": "array"
+        },
+        "env": {
+          "description": "Names of environment variables to pass on top of the base set",
+          "items": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "type": "string" },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "timeoutSeconds": { "default": 10, "description": "Time limit of one notifier start in seconds", "maximum": 60, "minimum": 1, "type": "integer" }
+      },
+      "required": ["command"],
+      "type": "object"
+    },
+    "snapshots": {
+      "additionalProperties": false,
+      "description": "Plans saved for tasks that outlive a context",
+      "properties": {
+        "auto": { "default": true, "description": "Save a snapshot before a compaction, after an approval and when a stage advances", "type": "boolean" },
+        "keep": { "default": 25, "description": "Snapshots kept per task", "minimum": 1, "type": "integer" }
+      },
+      "type": "object"
+    }
+  },
+  "description": "Configuration for Ariadne, .ari/config.json",
+  "properties": {
+    "$schema": { "description": "JSON Schema reference for IDE support", "type": "string" },
+    "agents": {
+      "additionalProperties": { "$ref": "#/definitions/agent" },
+      "description": "The agents that ari run, ari review and the review gate start",
+      "propertyNames": { "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+      "type": "object"
+    },
+    "checkTimeoutSeconds": { "default": 300, "description": "Time limit of a check, an invariant, a command gate and run.setup", "exclusiveMinimum": 0, "type": "number" },
+    "context": { "$ref": "#/definitions/context" },
+    "decisions": { "$ref": "#/definitions/decisions" },
+    "hooks": { "$ref": "#/definitions/hooks" },
+    "knowledge": { "$ref": "#/definitions/knowledge" },
+    "pack": { "default": "basic", "description": "Default pack of a new task", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$", "type": "string" },
+    "regression": { "$ref": "#/definitions/regression" },
+    "requireTask": { "default": false, "description": "Refuse commits and changes that no task covers", "type": "boolean" },
+    "review": { "$ref": "#/definitions/review" },
+    "routing": { "$ref": "#/definitions/routing" },
+    "run": { "$ref": "#/definitions/run" },
+    "snapshots": { "$ref": "#/definitions/snapshots" },
+    "testGlobs": {
+      "description": "File globs that name the test files the tests-unchanged gate protects",
+      "items": { "type": "string" },
+      "type": "array"
+    }
+  },
+  "title": "Ariadne Configuration",
+  "type": "object"
+}

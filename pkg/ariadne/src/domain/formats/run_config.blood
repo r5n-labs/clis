@@ -1,5 +1,7 @@
 namespace ariadne
 
+priv const NOTIFY_KEYS: [str; 3] = ["command", "env", "timeoutSeconds"]
+
 priv fn read_run(v: Option<view std.json.Value>) -> RunSettings fails { ValidationError } {
     let raw = read_object(v, "run", RUN_KEYS)?
     let own = RunSettings {}
@@ -29,7 +31,7 @@ priv fn read_watch_interval(v: Option<view std.json.Value>, path: str) -> u64 fa
 }
 
 priv fn read_notify(v: Option<view std.json.Value>) -> RunNotify fails { ValidationError } {
-    let raw = read_object(v, "run.notify", ["command", "env", "timeoutSeconds"])?
+    let raw = read_object(v, "run.notify", NOTIFY_KEYS)?
     let command = read_argv(field(raw, "command"), "run.notify.command")?
     let env = setting(raw, "run.notify", "env", [], read_env_names)?
     for name in env {

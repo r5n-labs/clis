@@ -26,7 +26,7 @@ priv fn routing_choice(task: str, task_model: Option<str>, review: str, review_m
 /// Configurations with an entry of each preset for each role, with and without a model, and with settings of
 /// the routing and of the review in every form.
 priv fn routing_configs() -> Vec<str> fails { clikit.Fault } {
-    let out: Vec<str> = [default_config_text()?, "{}", "{\n\t// ours\n\t\"agents\": {}\n}\n", "[]", "{", "{\"agents\":null,\"routing\":null,\"review\":null}", "{\"routing\":{\"stages\":{\"plan\":\"claude\"}},\"agents\":{\"claude\":{\"command\":[\"mine\",\"{prompt}\"]}}}"]
+    let out: Vec<str> = [recorded_config_text()?, "{}", "{\n\t// ours\n\t\"agents\": {}\n}\n", "[]", "{", "{\"agents\":null,\"routing\":null,\"review\":null}", "{\"routing\":{\"stages\":{\"plan\":\"claude\"}},\"agents\":{\"claude\":{\"command\":[\"mine\",\"{prompt}\"]}}}"]
     for preset in recorded_presets() {
         for role in preset_roles(preset) {
             for model in PRESET_MODELS {

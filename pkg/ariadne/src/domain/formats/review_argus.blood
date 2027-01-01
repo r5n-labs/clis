@@ -6,6 +6,7 @@ priv const MAX_ARGUS_LIMIT: u64 = 1000
 priv const MAX_ARGUS_BYTES: u64 = 20_000
 priv const ARGUS_URL_VARIABLES: [str; 3] = ["TYPESAFE_API_URL", "CLEF_API_URL", "CLEF_FLASH_API_URL"]
 priv const ARGUS_CREDENTIAL_VARIABLES: [str; 6] = ["TYPESAFE_API_KEY", "CLEF_API_KEY", "CLEF_FLASH_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AUTH_TOKEN"]
+priv const REVIEW_ARGUS_KEYS: [str; 7] = ["config", "command", "mode", "limit", "maxBytes", "timeoutSeconds", "verdicts"]
 
 /// One call of argus.
 @derive(Copy, std.Eq, std.Show)
@@ -27,7 +28,7 @@ priv struct ArgusInvocation {
 }
 
 priv fn read_review_argus(v: Option<view std.json.Value>) -> ReviewArgus fails { ValidationError } {
-    let raw = read_object(v, "review.argus", ["config", "command", "mode", "limit", "maxBytes", "timeoutSeconds", "verdicts"])?
+    let raw = read_object(v, "review.argus", REVIEW_ARGUS_KEYS)?
     let no_time: Option<f64> = .None
     let timeout_seconds = read_optional(field(raw, "timeoutSeconds"), no_time) { given => .Some(read_positive_number(given, "review.argus.timeoutSeconds")?) }?
     let verdicts = read_optional(field(raw, "verdicts"), false) { given => read_boolean(given, "review.argus.verdicts")? }?

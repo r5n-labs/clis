@@ -4,6 +4,8 @@ namespace ariadne
 priv const PROMPT_PLACEHOLDER: str = "{prompt}"
 priv const MODEL_PLACEHOLDER: str = "{model}"
 priv const AGENT_KEYS: [str; 8] = ["command", "reviewCommand", "model", "modelFlag", "env", "inheritEnv", "timeoutSeconds", "roles"]
+priv const ROUTING_KEYS: [str; 3] = ["default", "stages", "review"]
+priv const AGENT_REF_KEYS: [str; 2] = ["agent", "model"]
 
 /// The roles of `agent`, the tasks alone when it names none.
 priv fn agent_roles(agent: AgentConfig) -> Vec<AgentRole> {
@@ -83,7 +85,7 @@ priv fn first_repeated(items: [str]) -> Option<str> {
 }
 
 priv fn read_routing(v: Option<view std.json.Value>) -> Routing fails { ValidationError } {
-    let raw = read_object(v, "routing", ["default", "stages", "review"])?
+    let raw = read_object(v, "routing", ROUTING_KEYS)?
     let none: Option<AgentRef> = .None
     let default = read_optional(field(raw, "default"), none.clone()) { given => read_agent_ref(given, "routing.default")? }?
     let review = read_optional(field(raw, "review"), none) { given => read_agent_ref(given, "routing.review")? }?
@@ -98,7 +100,7 @@ priv fn read_agent_ref(v: Option<view std.json.Value>, path: str) -> Option<Agen
         if value.is_null() { return .None }
         if value is .Str(text) { return .Some(parse_agent_ref(text, path)?) }
     }
-    let raw = read_object(v, path, ["agent", "model"])?
+    let raw = read_object(v, path, AGENT_REF_KEYS)?
     let agent = read_name(field(raw, "agent"), child_path(path, "agent"))?
     let no_model: Option<str> = .None
     let model = read_optional(field(raw, "model"), no_model) { given => .Some(read_model_name(given, child_path(path, "model"))?) }?

@@ -41,13 +41,15 @@ An `ari run` or `ari run --watch` that is going on during the update goes on. It
 
 ## Different versions on one repository
 
-An ari refuses a configuration, contract or record with a key that it does not know. So before you use one of these keys, update every copy of ari that reads the repository: on people's machines, in CI and where runs are started.
+An ari refuses a configuration, contract, pack or record with a key that it does not know. So before you use one of these keys, update every copy of ari that reads the repository: on people's machines, in CI and where runs are started.
 
 | Key | Needs |
 | --- | --- |
 | `run` in `.ari/config.json`, with `run.usage` and `run.workers`; a note that an agent wrote inside a run | 0.9 or later |
 | `run.notify` and `run.watchIntervalSeconds`; `priority` and `labels` in a contract | 0.10 or later |
 | `decisions` in `.ari/config.json` and the signatures that it brings; `review.timeoutSeconds` | 0.11 or later |
+
+Editors check and complete `.ari/config.json` with the JSON schema that `$schema` names. `ari install` writes that key into a new configuration only. To have it in an older one, add `"$schema": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/pkg/ariadne/schema.json"`; every ari accepts it, and trust and recorded gates stay valid.
 
 A contract of a done task cannot change, so there is no way back once a done task holds `priority` or `labels`. Runs keep state in the git directory as well, which 0.10 and 0.11 cannot always read when a later version wrote it, so resume a run with the version that started it or a later one.
 

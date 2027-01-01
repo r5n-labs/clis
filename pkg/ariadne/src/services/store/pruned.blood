@@ -10,7 +10,7 @@ priv fn read_pruned_tasks(root: str) -> Vec<PrunedTask> needs { std.sys.Fs } fai
 }
 
 priv fn parse_pruned(v: std.json.Value) -> Vec<PrunedTask> fails { clikit.Fault } {
-    with_validation(PRUNED_PATH, PRUNED_HINT, try read_pruned_value(v))?
+    with_shared_validation(PRUNED_PATH, PRUNED_HINT, try read_pruned_value(v))?
 }
 
 /// Adds `tasks` to the file, in the place of any with the same ids.

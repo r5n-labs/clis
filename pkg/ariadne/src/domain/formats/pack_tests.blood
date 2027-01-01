@@ -90,6 +90,14 @@ priv fn small_pack(name: str) -> str {
     "name: $name\ndescription: own $name\nstages: [{name: only, instruction: Do it, gates: [{kind: scope}]}]"
 }
 
+test "pack: an unknown key can be of a newer ari, and the hint says so for no other error" {
+    let unknown = refused(try parse_pack("name: x\nstages: [{name: a, instructions: b, gates: [{kind: scope}]}]", ".ari/packs/x.yaml"))
+    assert unknown.tag == "Exit" && unknown.message.contains("stages[0] has unknown key \"instructions\"")
+    assert unknown.hint == "$PACK_HINT$NEWER_KEY_HINT"
+    let wrong = refused(try parse_pack("name: x\nstages: []", ".ari/packs/x.yaml"))
+    assert wrong.hint == PACK_HINT
+}
+
 test "pack: the packs of a project stand beside the built-in ones or replace them" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-choices")?

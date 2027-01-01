@@ -122,7 +122,7 @@ priv fn import_record_json(record: ImportRecord) -> std.json.Value {
 
 /// What the file `file` of the import ledger holds. `hint` says what to do when it is no entry.
 priv fn parse_import_record(v: std.json.Value, file: str, hint: str) -> ImportRecord fails { clikit.Fault } {
-    with_validation("import ledger entry $file", hint, try read_import_record(.Some(v)))?
+    with_shared_validation("import ledger entry $file", hint, try read_import_record(.Some(v)))?
 }
 
 priv fn read_import_record(v: Option<view std.json.Value>) -> ImportRecord fails { ValidationError } {

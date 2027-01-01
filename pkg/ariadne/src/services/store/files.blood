@@ -25,10 +25,11 @@ priv fn ids_in(root: str, name: str, extension: str) -> Vec<str> needs { std.sys
     out
 }
 
-/// What `ari install` writes to `.ari/config.json`. The settings of `ari run` are not in it.
+/// What `ari install` writes to a new `.ari/config.json`, with the schema for editors. The settings of
+/// `ari run` are not in it.
 priv fn default_config_text() -> str fails { clikit.Fault } {
     let config = config_json(parse_config(js_object([]))?)
-    let members: Vec<(str, std.json.Value)> = []
+    let members: Vec<(str, std.json.Value)> = [("$$schema", clikit.str_json(SCHEMA_URL))]
     for key in object_keys(config) {
         if key == "run" { continue }
         if config.get_view(key) is .Some(value) { members.push((key.clone(), copied(value))) }
