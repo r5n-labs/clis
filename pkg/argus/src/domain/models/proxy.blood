@@ -41,9 +41,9 @@ priv fn skips_proxy(exempt: str, host: str, port: u16) -> bool {
 /// Whether the entry `item` of `NO_PROXY` stands for `host`: a host with everything below it, an
 /// address or a range of addresses, each with a port or without one.
 priv fn exempts(item: str, host: str, port: u16) -> bool {
-    if in_ipv4_range(item, host) { return true }
     let (name, item_port) = split_port(item)
     if item_port is .Some(p) && p != port.to_u64() { return false }
+    if in_ipv4_range(name, host) { return true }
     let bare = host.replace("[", "").replace("]", "")
     if name == host || name == bare { return true }
     if is_ipv4(host) || host.starts_with("[") { return false }

@@ -73,6 +73,7 @@ The Blood Argus keeps the features, file formats, `_tag`s and messages of the Ty
 | The reason behind `<provider> request failed or timed out` and `<provider> returned an invalid response` is in Argus's own words. | The TypeScript Argus passed on the text of `fetch`, of the JSON parser or a `TypeError` of its validation library. The messages, hints, tags and exit codes are unchanged, and curl's own text is left out because it can repeat an address with a password. |
 | A key with a character outside visible ASCII fails without a request. | `fetch` refused some of these characters and sent others, which the provider then refused. |
 | `Retry-After` with a date that names no zone is read as UTC. | JavaScript read it in the zone of the machine. HTTP dates are always in UTC. |
+| A range of addresses in `NO_PROXY` may name a port, as every other entry may: `10.0.0.0/8:8080`. | `fetch` in Bun passed over such an entry without a word, so the request went to the proxy. |
 | A SOCKS proxy in `ALL_PROXY` and its like is used. | `fetch` in Bun passed over it without a word and went to the provider directly, which a person who sets a proxy does not expect. curl supports it. |
 | git does not get `TYPESAFE_API_KEY`, `CLEF_API_KEY`, `CLEF_FLASH_API_KEY`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_AUTH_TOKEN`. | A filter or a pager that a repository configures has no use for the keys. |
 
