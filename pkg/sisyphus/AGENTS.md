@@ -66,7 +66,7 @@ What every Blood CLI shares comes from `clikit`, always qualified and never copi
 | `commands/roll/pr.blood` | `roll --pr`: the release branch, release data, commit and push, the pull request, recovery and the result document |
 | `commands/roll/command.blood`, `commands/roll/release.blood` | `sis roll`: mode flags and consent, abort, resume, publish-only and a new release under the run lock, the step sequence with rollback and the incomplete-release error |
 | `commands/roll/report.blood` | the roll report document: status, packages, operations, tags, blockers and errors |
-| `services/release/carry.blood` | finding a merged release that can never be published, judging it in a temporary worktree, and carrying its stones |
+| `services/release/carry.blood` | finding a merged release that can never be published, or that waits and is replaced (`release.replaceWaiting`), judging it in a temporary worktree, and carrying its stones |
 | `services/ledger/data.blood`, `services/ledger/store.blood`, `services/ledger/handle.blood` | the release ledger document (`LedgerData`, its validation and file layout); its storage under the git directory (paths, path-kind and containment checks, artifact integrity, the locked compare-and-swap write, `LedgerConflict`); and the `Ledger` handle (create, load, changes, claim, complete, remove) |
 | `services/npm/manifest.blood` | the publish manifest with `catalog:` and `workspace:` specifiers resolved |
 | `services/npm/registry.blood` | npm dist-tags, the registry of a package, published metadata and publishable packages |

@@ -90,6 +90,7 @@ The file is merged over these defaults: an object adds to the default object key
 - `pr.labelMapping` — the bump that a label of a pull request gives; the highest one wins
 - `release` — defaults for the corresponding `roll` flags, plus `release.build` (see [Build](#build))
 - `release.npmVisibilityTimeout` — seconds to wait after npm publication for each released version to appear on its registry with the integrity of the packed artifact. npm can take minutes, occasionally much longer, to list a new version, so versions still missing after the timeout become report warnings rather than a failed release. `0` skips the check
+- `release.replaceWaiting` — lets `roll --pr` carry a merged release that waits for its publication into the next release PR once there is a newer change; off by default, and it needs `release.tags` and `release.push`. See [Replacing a release that waits](commands.md#replacing-a-release-that-waits)
 - `dependents` — which manifest sections pull a dependent into a release (`kinds`) and whether dependents are always released or only when their published range no longer admits the new version (`updateInternal`); see [Dependents](#dependents)
 - `ignore` — package names or globs that are never released; they are skipped when selecting packages, never pulled in as dependents, and never traversed through. A `*` does not match a `/`, so scoped names need `@scope/*`
 - `provider` — the git hosting provider of `origin`; see [Self-hosted providers](#self-hosted-providers)

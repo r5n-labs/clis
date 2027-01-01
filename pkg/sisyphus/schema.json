@@ -156,6 +156,11 @@
           "description": "Seconds to wait after npm publication for each released version to become visible with the published integrity. Versions still missing are reported as warnings without failing the release. 0 skips the check."
         },
         "push": { "type": "boolean" },
+        "replaceWaiting": {
+          "type": "boolean",
+          "default": false,
+          "description": "Lets roll --pr carry a merged release that waits for its publication into the next release pull request once there is a newer change. Needs release.tags and release.push: a release with any of its tags on origin is never replaced. Cancel the waiting release run when the newer release merges."
+        },
         "tags": { "type": "boolean" }
       }
     },

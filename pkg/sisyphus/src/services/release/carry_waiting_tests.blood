@@ -1,0 +1,124 @@
+namespace sisyphus
+
+priv const WAITING_TEXT: str = "which waits for its publication; a release with a newer change replaces it"
+priv const BAR_TAG: str = "@fixture/bar@1.0.1"
+
+/// The release fixture with a second package and its stone, whose config pushes tags and replaces
+/// a waiting release.
+priv fn replacing_fixture(dir: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let root = release_fixture(dir)?
+    save_config(root, [
+        ConfigChange { path: ["release", "tags"], value: .Some(jbool(true)) },
+        ConfigChange { path: ["release", "push"], value: .Some(jbool(true)) },
+        ConfigChange { path: ["release", "replaceWaiting"], value: .Some(jbool(true)) },
+    ])?
+    let _ = land_commit(root, [
+        ("packages/bar/package.json", "{\n  \"name\": \"@fixture/bar\",\n  \"private\": true,\n  \"version\": \"1.0.0\"\n}\n"),
+        (".sisyphus/stones/0002-testtest.json", "{\"id\":\"0002-testtest\",\"message\":\"pending\",\"patch\":[\"@fixture/bar\"]}\n"),
+    ], "chore(release): prepare the fixture")?
+    root
+}
+
+test "carry: a newer change replaces a release that waits, and takes in the packages that only it released" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-waiting")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = replacing_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let waiting = prepare_sound_release(root, calls)?
+            let _ = land_commit(root, [(FIX_FILE, "export const fixed = true;\n")], "fix: repair foo")?
+            put("$calls.body", "")?
+            let run = run_pr(root, calls, false, .None, true)
+            assert logged(run.log, WAITING_TEXT) && !logged(run.log, CARRY_WARNING)
+            let result = result_of(run)
+            assert result.status == "created"
+            let carried = carried_of(result)
+            assert carried.commit == waiting.commit && carried.reason == "ReleaseReplaced" && carried.timestamp == waiting.timestamp
+            assert result.stones.len() == 3 && result.stones[0] == "0001-testtest" && result.stones[1] == "0002-testtest" && result.stones[2].starts_with("0003-")
+            let versions: Vec<str> = []
+            for p in result.packages {
+                versions.push("${p.pkg.name} ${p.pkg.version} ${p.new_version.clone() ?? ""}")
+            }
+            versions.sort()
+            assert versions == ["@fixture/bar 1.0.1 1.0.2", "@fixture/foo 1.0.1 1.0.2"]
+            let body = file_text("$calls.body")
+            assert body.contains(CARRIED_SECTION) && body.contains("cancel the release run of that commit when this merges") && !body.contains("can never be published:")
+            let _ = squash_merge_release(root, "chore(release): @fixture/bar@1.0.2, @fixture/foo@1.0.2")?
+            assert roll(root, calls, false)?.status == "skipped"
+        }
+    }
+}
+
+test "carry: leaves a release that waits alone while nothing newer would be released" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-waiting")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = replacing_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let _ = prepare_sound_release(root, calls)?
+            assert roll(root, calls, false)?.status == "skipped"
+            let _ = land_commit(root, [("unrelated.txt", "after the release\n")], "ci: change an unrelated file")?
+            assert roll(root, calls, false)?.status == "skipped"
+            save_config(root, [ConfigChange { path: ["ignore"], value: .Some(jstrs(["@fixture/foo"])) }])?
+            let _ = land_commit(root, [(FIX_FILE, "export const fixed = true;\n")], "fix: repair foo, which is ignored")?
+            assert roll(root, calls, false)?.status == "skipped"
+            assert created_count(calls) == 1
+        }
+    }
+}
+
+test "carry: never replaces a release whose publication has begun, which any of its tags on origin shows" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-waiting")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = replacing_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let waiting = prepare_sound_release(root, calls)?
+            let _ = tgit(root, ["tag", BAR_TAG.clone(), waiting.commit.clone()])?
+            let _ = tgit(root, ["push", "-q", "origin", "refs/tags/$BAR_TAG"])?
+            let _ = land_commit(root, [(FIX_FILE, "export const fixed = true;\n")], "fix: repair foo")?
+            let run = run_pr(root, calls, false, .None, true)
+            assert !logged(run.log, WAITING_TEXT)
+            let result = result_of(run)
+            assert result.status == "created" && result.carried.is_none()
+            assert result.packages.len() == 1 && result.packages[0].pkg.name == "@fixture/foo" && result.packages[0].new_version == .Some("1.0.2")
+        }
+    }
+}
+
+test "carry: still carries a stale release with its refusal when waiting releases are replaced" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-waiting")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = replacing_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            let stale = prepare_stale_release(root, calls)?
+            let result = roll(root, calls, false)?
+            assert result.status == "created" && result.stones == ["0001-testtest", "0002-testtest"]
+            assert carried_of(result).commit == stale.commit && carried_of(result).reason == "ReleaseSourceChanged"
+        }
+    }
+}
+
+test "carry: never replaces a release when its tags are not pushed, because nothing then shows that it was published" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            for key in ["tags", "push"] {
+                let t = std.r#test.TempDir.with_prefix("sis-carry-waiting")?
+                defer std.r#test.TempDir.close_quiet(move t)
+                let root = replacing_fixture(t.path())?
+                let calls = "${t.path()}/calls"
+                save_config(root, [ConfigChange { path: ["release", key.clone()], value: .Some(jbool(false)) }])?
+                let _ = land_commit(root, [], "chore(release): turn $key off")?
+                let _ = prepare_sound_release(root, calls)?
+                let _ = land_commit(root, [(FIX_FILE, "export const fixed = true;\n")], "fix: repair foo")?
+                let result = roll(root, calls, false)?
+                assert result.status == "created" && result.carried.is_none() && result.packages.len() == 1
+            }
+        }
+    }
+}

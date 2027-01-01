@@ -2,9 +2,12 @@ namespace sisyphus
 
 pub const RELEASE_BRANCH: str = "sisyphus/release"
 pub const RELEASE_PR_TITLE_PREFIX: str = "chore(release):"
+/// The reason of a carried release that could still be published (`release.replaceWaiting`).
+pub const REPLACED_REASON: str = "ReleaseReplaced"
 priv const SHORT_COMMIT_LENGTH: u64 = 7
 
-/// A merged release that can never be published, carried into the next release pull request.
+/// A merged release that can never be published, or that waits and is replaced, carried into the
+/// next release pull request.
 pub struct UnpublishedRelease {
     pub commit: str
     pub timestamp: str
@@ -57,10 +60,15 @@ priv fn carried_section(carried: UnpublishedRelease) -> str {
     for p in carried.packages {
         versions.push("`${p.0}@${p.1}`")
     }
+    let state: str = if carried.reason == REPLACED_REASON {
+        "which waits for its publication. This release replaces it: cancel the release run of that commit when this merges."
+    } else {
+        "which can never be published: publish-only refuses it with `${carried.reason}`."
+    }
     join([
         "## Unpublished release carried forward",
         "",
-        "`${short_commit(carried.commit)}` merged release `${carried.timestamp}` (${join(versions, ", ")}), which can never be published: publish-only refuses it with `${carried.reason}`.",
+        "`${short_commit(carried.commit)}` merged release `${carried.timestamp}` (${join(versions, ", ")}), $state",
         "Those versions stay unpublished, and their changes are released here under the new versions.",
         "",
     ], "\n")
