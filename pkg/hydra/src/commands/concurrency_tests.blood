@@ -1,14 +1,17 @@
 namespace hydra
 
 /// Waits until three of its kind are there at once and notes when that takes too long. The first
-/// runners are the last to be done.
+/// runners are the last to be done: each waits until the next one is recorded, however slow the machine is.
 priv const MEETS_TWO: str = r#"
 met() { set -- "$HOME"/met/*; [ $# -ge 3 ]; }
+recorded() { case $(/bin/cat "$HOME/.hydra/config.json") in *"\"$1\""*) return 0 ;; esac; return 1; }
 : > "$HOME/met/$4"
 n=0
 while ! met && [ $n -lt 100 ]; do sleep 0.1; n=$((n + 1)); done
 met || echo 'alone' >> "$HOME/config.calls"
-case $4 in r-1) sleep 0.6 ;; r-2) sleep 0.3 ;; esac
+case $4 in r-1) next=r-2 ;; r-2) next=r-3 ;; *) next= ;; esac
+n=0
+while [ -n "$next" ] && ! recorded "$next" && [ $n -lt 100 ]; do sleep 0.1; n=$((n + 1)); done
 "#
 
 /// Notes when more than two of its kind are there at once.
