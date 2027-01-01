@@ -37,20 +37,39 @@ priv fn sorted_lines(text: str) -> Vec<str> {
     lines
 }
 
+/// The exit code `sis check` now gives for the recorded document `doc`: 1 when the combined
+/// release has errors or a stone is invalid, 0 otherwise.
+priv fn expected_check_code(doc: std.json.Value) -> i64 {
+    let release: std.json.Value = field(doc, "release") ?? std.json.Value.Null
+    let errors: std.json.Value = field(release, "errors") ?? std.json.Value.Null
+    if errors is .List { items } && items.len() != 0 { return 1 }
+    let stones: std.json.Value = field(doc, "stones") ?? std.json.Value.Null
+    let .List { items: list } = stones else { return 0 }
+    for i in 0..list.len() {
+        if field(list[i], "invalid") is .Some(_) { return 1 }
+    }
+    0
+}
+
 /// Runs `sis check` and `sis check --json` in `root`, and asserts that they print what TypeScript
-/// prints, up to the order of the packages.
+/// prints, up to the order of the packages; the JSON document gained `warnings` and the exit code
+/// now fails an invalid or conflicting release.
 priv fn assert_check_matches(mut r: Recording, root: str) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let theirs = clikit.doc_of(next_entry(mut r, command_title(["check", "--json"]))?)
     let ours = sis(root, ["check", "--json"])?
-    assert ours.code == 0
-    assert std.json.encode(by_name(clikit.doc_of(normalised(ours.stdout, root)))) == std.json.encode(by_name(theirs))
+    let code = expected_check_code(theirs)
+    assert ours.code == code
+    let ours_doc = clikit.doc_of(normalised(ours.stdout, root))
+    let warnings = field(ours_doc, "warnings") ?? std.json.Value.Null
+    assert warnings is .List { .. }
+    assert without_keys(by_name(ours_doc), ["warnings"]) == std.json.encode(by_name(theirs))
     let theirs_text = next_entry(mut r, command_title(["check"]))?
     let ours_text = sis(root, ["check"])?
     let same = sorted_lines(normalised(ours_text.stdout, root)) == sorted_lines(theirs_text)
-    if ours_text.code != 0 || !same {
+    if ours_text.code != code || !same {
         std.sys.Stdio.eprintln("TypeScript:\n$theirs_text\nBlood (${ours_text.code}):\n${ours_text.stdout}${ours_text.stderr}")
     }
-    assert ours_text.code == 0 && same
+    assert ours_text.code == code && same
 }
 
 @timeout(ms: 600000)
@@ -114,6 +133,54 @@ test "cli: check fails like TypeScript outside a project" {
             assert "exit ${ours.code}\n${normalised(ours.stdout, t.path())}" == theirs.replace("\"_tag\": \"Exit\"", "\"_tag\": \"PackageUnreadable\"")
             assert ours.code == 1
             close_recording(r)?
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: check warns about config settings, carries warnings and exits 1 when stones cannot be released" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-check-warnings")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            let config = "{\n  \"release\": { \"npmm\": true },\n  \"plugins\": []\n}\n"
+            cli_repo(root, config)?
+            let warning_release = "$SETTINGS_FILE: unknown setting release.npmm has no effect; did you mean release.npm?"
+            let warning_plugins = "$SETTINGS_FILE: plugins has no effect since 0.18; remove it"
+            let expected_stderr = "$warning_release\n$warning_plugins\n"
+            let clean = sis(root, ["check", "--json"])?
+            assert clean.code == 0 && clean.stderr == expected_stderr
+            assert strs_field(stdout_doc(clean), "warnings") == [warning_release, warning_plugins]
+            let text = sis(root, ["check"])?
+            assert text.code == 0 && text.stderr == expected_stderr
+            assert !text.stdout.contains("unknown setting")
+            let stone = sis(root, ["stone"])?
+            assert stone.code == 0 && stone.stderr == expected_stderr
+            let stone_json = sis(root, ["stone", "--json"])?
+            assert stone_json.code == 0 && stone_json.stderr == expected_stderr
+            let invalid_root = "${t.path()}/invalid"
+            cli_repo(invalid_root, "{}\n")?
+            put_cli_stone(invalid_root, "0001-aaaaaaaa", "fix: unknown", [], ["zz"], [])?
+            let invalid = sis(invalid_root, ["check", "--json"])?
+            assert invalid.code == 1
+            let invalid_doc = stdout_doc(invalid)
+            assert strs_field(invalid_doc, "warnings").is_empty()
+            let release: std.json.Value = field(invalid_doc, "release") ?? std.json.Value.Null
+            let errors: std.json.Value = field(release, "errors") ?? std.json.Value.Null
+            let .List { items: error_items } = errors else { assert false; return }
+            assert error_items.len() != 0
+            let invalid_text = sis(invalid_root, ["check"])?
+            assert invalid_text.code == 1 && invalid_text.stdout.contains("Sisyphus check complete.")
+            let conflict_root = "${t.path()}/conflict"
+            cli_repo(conflict_root, "{}\n")?
+            put_cli_stone(conflict_root, "0001-aaaaaaaa", "fix: a", [], ["a"], [])?
+            put_cli_stone(conflict_root, "0002-bbbbbbbb", "chore: snap", [], [], ["a"])?
+            let conflict = sis(conflict_root, ["check", "--json"])?
+            assert conflict.code == 1
+            let conflict_doc = stdout_doc(conflict)
+            let conflict_release: std.json.Value = field(conflict_doc, "release") ?? std.json.Value.Null
+            assert std.json.encode(field(conflict_release, "errors") ?? std.json.Value.Null).contains("Pending stones conflict")
         }
     }
 }

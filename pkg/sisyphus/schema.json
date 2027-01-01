@@ -101,12 +101,6 @@
         }
       }
     },
-    "plugins": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
-    "stones": {
-      "type": "array",
-      "items": { "type": "string", "pattern": "^[0-9A-Za-z][0-9A-Za-z_-]*$" },
-      "uniqueItems": true
-    },
     "lastStone": {
       "type": "object",
       "additionalProperties": false,
@@ -178,7 +172,6 @@
         "packageHeader": { "type": "string" },
         "root": { "type": "boolean" },
         "rootHeader": { "type": "string" },
-        "template": { "type": "string" },
         "sections": {
           "type": "object",
           "additionalProperties": false,
@@ -198,14 +191,6 @@
             "test": { "type": "string" }
           }
         }
-      }
-    },
-    "scripts": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "pre": { "type": "object", "additionalProperties": { "type": "string" } },
-        "post": { "type": "object", "additionalProperties": { "type": "string" } }
       }
     },
     "commits": {

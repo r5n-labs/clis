@@ -78,6 +78,7 @@ priv fn run_init(cwd: str, a: InitArgs, interactive: bool, mut log: Vec<str>) ->
         if !flags.is_empty() { fail config_exists_fault(cwd, "Pass --force to merge these values into it") }
     }
     let config = load_config(cwd)?
+    if !a.default { write_warnings(config.warnings.clone()) }
     let asks = interactive && flags.is_empty() && !a.default
     let changes: Vec<ConfigChange> = []
     for setting in init_settings(if asks { ask_init_settings(config)? } else { a }) { changes.push(setting.1.clone()) }

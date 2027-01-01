@@ -151,7 +151,22 @@ test "cli: a release changes only the lastStone line of the config file, as Type
             let dir = "${t.path()}/blood"
             let _ = tgit(t.path(), ["clone", "-q", base.clone(), dir.clone()])?
             init_repo(dir)?
-            assert step(mut r, dir, ["roll", "--yes", "--json"])?.code == 0
+            let done = sis(dir, ["roll", "--yes", "--json"])?
+            assert done.code == 0
+            let expected = next_entry(mut r, command_title(["roll", "--yes", "--json"]))?
+            let at: u64 = expected.find("\n") ?? expected.len()
+            assert expected[..at] == "exit ${done.code}"
+            let raw_doc = clikit.doc_of(done.stdout)
+            let warnings = strs_field(raw_doc, "warnings")
+            assert warnings == [
+                "$SETTINGS_FILE: plugins has no effect since 0.18; remove it",
+                "$SETTINGS_FILE: stones has no effect since 0.18; remove it",
+                "$SETTINGS_FILE: scripts has no effect since 0.18; remove it",
+            ]
+            assert done.stderr == "${join(warnings, "\n")}\n"
+            let ours_doc = clikit.doc_of(normalised(done.stdout, dir))
+            let theirs_doc = clikit.doc_of(expected[at..].clone())
+            assert without_keys(ours_doc, ["warnings"]) == without_keys(theirs_doc, ["warnings"])
             let date = load_config(dir)?.last_stone.date.clone()
             assert !date.is_empty()
             let text = file_text("$dir/.sisyphus/config.json")

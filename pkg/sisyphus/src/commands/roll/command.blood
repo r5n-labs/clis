@@ -126,6 +126,12 @@ priv fn roll_modes(cwd: str, a: RollArgs, mut run: RollRun, mut config_seen: Opt
         return roll_abort(cwd, a, own, mut run)?
     }
     let config = load_config(cwd)?
+    write_warnings(config.warnings.clone())
+    if run.json {
+        for warning in config.warnings {
+            run.report.warnings.push(warning.clone())
+        }
+    }
     config_seen = .Some(config.clone())
     run.visibility_timeout = resolve_npm_visibility_timeout(config.release.npm_visibility_timeout)?
     if a.resume {
@@ -341,11 +347,12 @@ priv fn run_roll_pr(cwd: str, a: RollArgs, json: bool, mut log: Vec<str>) -> cli
     let flags = ReleasePrFlags { abort: a.abort, resume: a.resume, publish_only: a.publish_only, changelog: f.changelog, create_release: f.create_release, npm: f.npm, push: f.push, tags: f.tags, yes: a.yes }
     reject_release_pr_flags(flags)?
     let config = load_config(cwd)?
+    write_warnings(config.warnings.clone())
     let provider = create_git_provider(cwd, .None, config.provider)?
     let dry_run: bool = f.dry_run ?? false
     let result = provide { Forge.Live(provider) } { run_release_pr(cwd, flags, dry_run, can_ask_credentials(json, false), mut log)? }
     for w in result.warnings {
-        clikit.write_stderr(w)
+        if !config.warnings.contains(w) { clikit.write_stderr(w) }
     }
     clikit.Outcome { doc: release_pr_json(result), text: "", raw: true }
 }

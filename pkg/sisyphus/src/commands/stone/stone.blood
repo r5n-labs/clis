@@ -6,10 +6,11 @@ pub const STONE_NOT_FOUND_TAG: str = "StoneNotFound"
 /// `sis stone` in the project at `cwd`, writing its progress lines to `log`. A person at the
 /// terminal picks the stones when the command line names none (`can_pick`) and types the message a
 /// merge lacks (`can_ask`).
-priv fn run_stone(cwd: str, a: StoneArgs, can_pick: bool, can_ask: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock, clikit.Console } fails { clikit.Fault } {
+priv fn run_stone(cwd: str, a: StoneArgs, can_pick: bool, can_ask: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio, clikit.Console } fails { clikit.Fault } {
     let mode = resolve_stone_mode(a, can_pick, can_ask)?
     require_initialised(cwd)?
     let config = load_config(cwd)?
+    write_warnings(config.warnings.clone())
     match mode {
         .List { verbose } => stone_list_outcome(cwd, config, list_stones(cwd, config)?, verbose)?,
         .Pick { action, message, delete } => run_stone_picker(cwd, config, action, message, delete, mut log)?,

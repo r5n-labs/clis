@@ -70,7 +70,7 @@ test "units: the scan adds one package per unit, named after its launcher, and k
             assert filtered.names == ["@fixture/uses-atlas", UNIT_LAUNCHER]
             let plain = scan_workspace(root, "", false, [])?
             assert plain.names == ["@fixture/foo", "@fixture/uses-atlas"]
-            let _ = step(mut r, root, ["check", "--json"])?
+            let _ = step_check_json(mut r, root, ["check", "--json"])?
             close_recording(r)?
         }
     }

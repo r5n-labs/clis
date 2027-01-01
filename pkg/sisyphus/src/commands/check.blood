@@ -33,6 +33,7 @@ pub struct CheckReport {
     pub packages: Vec<(str, str)>
     pub stones: Vec<CheckStone>
     pub release: CheckRelease
+    pub warnings: Vec<str> = []
 }
 
 priv fn predictions_of(bumped: [Bumped]) -> Vec<CheckPrediction> {
@@ -61,7 +62,8 @@ priv fn build_check_report(cwd: str) -> CheckReport needs { std.sys.Fs, std.sys.
     for s in stones {
         checked.push(check_stone(s, scan.packages, config)?)
     }
-    CheckReport { root_name, root_version, packages, stones: checked, release: combined_release(stones, scan.packages, config)? }
+    let warnings = config.warnings.clone()
+    CheckReport { root_name, root_version, packages, stones: checked, release: combined_release(stones, scan.packages, config)?, warnings }
 }
 
 /// The name and version of the root `package.json`, `""` and `0.0.0` when it lacks them.
@@ -162,6 +164,7 @@ priv fn check_report_json(r: CheckReport) -> std.json.Value {
     doc.push("release", release.finish())
     doc.push("root", root.finish())
     doc.push("stones", .List { items: move stones })
+    doc.push("warnings", jstrs(r.warnings))
     doc.finish()
 }
 
@@ -215,8 +218,19 @@ priv fn release_text(release: CheckRelease) -> str {
     join(lines, "\n")
 }
 
+/// Whether the combined release or a pending stone cannot be released.
+priv fn check_failed(report: CheckReport) -> bool {
+    if !report.release.errors.is_empty() { return true }
+    for s in report.stones {
+        if s.invalid.is_some() { return true }
+    }
+    false
+}
+
 /// `sis check`.
-priv fn run_check(cwd: str) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+priv fn run_check(cwd: str) -> clikit.Outcome needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { clikit.Fault } {
     let report = build_check_report(cwd)?
-    clikit.Outcome { doc: check_report_json(report), text: check_report_text(report) }
+    write_warnings(report.warnings.clone())
+    let code: u8 = if check_failed(report) { 1 } else { 0 }
+    clikit.Outcome { doc: check_report_json(report), text: check_report_text(report), code }
 }

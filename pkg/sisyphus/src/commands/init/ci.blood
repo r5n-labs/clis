@@ -30,8 +30,10 @@ priv fn workflow_next_steps(provider: str) -> Vec<str> {
 }
 
 /// The provider of `cwd` when Sisyphus has workflows for it, as `requireCiProvider`.
-priv fn ci_provider(cwd: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
-    let provider = detect_provider(cwd, load_config(cwd)?.provider)?
+priv fn ci_provider(cwd: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+    let config = load_config(cwd)?
+    write_warnings(config.warnings.clone())
+    let provider = detect_provider(cwd, config.provider)?
     if provider == "github" || provider == "gitlab" { return provider }
     fail clikit.Fault {
         tag: "UnsupportedCiProvider",

@@ -95,6 +95,25 @@ priv fn step(mut r: Recording, cwd: str, args: [str]) -> GitResult needs { std.s
     step_in(mut r, cwd, args, cwd)?
 }
 
+/// `step` for `sis check --json`, whose successful document gained a `warnings` member after
+/// 0.17: the recorded document is compared without it, and the member must be a list.
+priv fn step_check_json(mut r: Recording, cwd: str, args: [str]) -> GitResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    let result = sis(cwd, args)?
+    let expected = next_entry(mut r, command_title(args))?
+    let at: u64 = expected.find("\n") ?? expected.len()
+    let expected_doc = clikit.doc_of(expected[at..].clone())
+    let ours_doc = clikit.doc_of(normalised(result.stdout, cwd))
+    assert expected[..at] == "exit ${result.code}"
+    if field(ours_doc, "warnings").is_some() {
+        let warnings = field(ours_doc, "warnings") ?? std.json.Value.Null
+        assert warnings is .List { .. }
+        assert without_keys(ours_doc, ["warnings"]) == std.json.encode(expected_doc)
+    } else {
+        assert std.json.encode(ours_doc) == std.json.encode(expected_doc)
+    }
+    result
+}
+
 /// The SHA-256 of `text` in hexadecimal digits.
 priv fn text_digest(text: str) -> str {
     hex_digest(std.crypto.sha256(std.bytes.of_str(text).view_of()))

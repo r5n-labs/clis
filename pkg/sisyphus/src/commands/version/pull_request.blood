@@ -27,6 +27,7 @@ priv fn run_from_pr(cwd: str, a: VersionArgs, interactive: bool, mut log: Vec<st
     let message_flag = normalise_non_empty(a.message, "--message")?
     let requested: Option<Vec<str>> = if a.packages is .Some(_) { .Some(parse_package_list(a.packages, "--packages")?) } else { .None }
     let config = load_config(cwd)?
+    write_warnings(config.warnings.clone())
     let p = create_git_provider(cwd, .None, config.provider)?
     let pr: ProviderPr = match a.url {
         .Some(u) => pr_from_url(cwd, config, p, u)?,
