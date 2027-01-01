@@ -55,11 +55,17 @@ priv fn finishing_commit(root: str, config: AriConfig, staged: [str]) -> Option<
     let records = staged.to_vec().filter({ path => glob_matches(record, path) })
     if records.len() != 1 { return .None }
     let id = base_name(records[0], RECORD_EXTENSION)
-    if !is_task_id(id) || !is_done(status_in(file_at(root, "", records[0])?)) { return .None }
-    if is_done(status_at(root, HEAD_REVISION, id)?) { return .None }
+    if !is_task_id(id) { return .None }
+    let .Some(content) = file_at(root, "", records[0])? else { return .None }
+    let .Some(stored) = parse_js_loosely(content) else { return .None }
+    if !says(stored, "status", name_of(TASK_STATUSES, .Done)) || is_done(status_at(root, HEAD_REVISION, id)?) { return .None }
     let .Some(text) = file_at(root, "", contract_file(id)?)? else { return .None }
     let report = scope_report(root, parse_contract(id, text, config)?, staged, "staged")?
     report.staged = true
+    if !report.checked.is_empty() && text_member(stored, "contractHash") is .Some(frozen) && hash_contract(text) != frozen {
+        report.ok = false
+        report.reason = .Some("the staged contract of the done task \"$id\" is not the one that its staged record froze; stage ${contract_file(id)?} as it was frozen, or, once a commit holds the frozen contract, ask a person to accept a change of its checks, invariants or criteria ('${accept_command(id)}') and stage ${records[0]} as well")
+    }
     .Some(report)
 }
 
@@ -81,13 +87,6 @@ priv fn artifacts_of(root: str, contract: Contract) -> Vec<str> needs { std.sys.
         .Ok(pack) => design_artifacts(.Some(pack.clone()), contract.id),
         .Err(f) => if is_exit(f) { [] } else { fail f.clone() },
     }
-}
-
-/// The status in the text of a record, or `.None` when it cannot be read.
-priv fn status_in(text: Option<str>) -> Option<std.json.Value> {
-    let .Some(found) = text else { return .None }
-    let .Some(record) = parse_js_loosely(found) else { return .None }
-    if member_of(record, "status") is .Some(status) { .Some(copied(status)) } else { .None }
 }
 
 priv fn is_done(status: Option<std.json.Value>) -> bool {

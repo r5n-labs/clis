@@ -11,8 +11,12 @@ priv const SCOPE_QUESTIONS: str = "[[\"openActiveWorkspace\"],[\"checkScope\",fa
 /// The shell script that writes the contract and the record of the task `id` with `status`. The contract
 /// is frozen as it is written.
 priv fn task_script(id: str, status: str, base: str, scope: str, pack: str) -> str {
-    let contract = "---\ntitle: \"Task $id\"\npack: \"$pack\"\nscope: $scope\n---\nA task of the tests.\n"
+    let contract = contract_with(id, scope, pack)
     task_script_with(id, status, base, contract, hash_contract(contract))
+}
+
+priv fn contract_with(id: str, scope: str, pack: str) -> str {
+    "---\ntitle: \"Task $id\"\npack: \"$pack\"\nscope: $scope\n---\nA task of the tests.\n"
 }
 
 priv fn task_script_with(id: str, status: str, base: str, contract: str, frozen: str) -> str {
@@ -196,5 +200,31 @@ test "scope: every report and every active task is that of TypeScript" {
         defer std.r#test.TempDir.close_quiet(move t)
         assert_same_hook_answers(mut r, real_path(t.path())?, scope_scenarios())?
         close_recording(r)?
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "scope: a commit that finishes a task under another contract than the one that its record froze is refused" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-finishing")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let started = "${task_script("work", "active", RECORDED_BASE, "[\"src/**\"]", "basic")}git add -A; git commit -qm work\n"
+        provide { std.sys.Env.Fixed(fixture_env(dir, [])?) } {
+            put(std.path.join(dir, ".gitconfig"), FIXTURE_CONFIG)?
+            for (name, scope, frozen, staging, checked, ok) in [
+                ("widened", "[\"**\"]", "[\"src/**\"]", "echo 2 >src/a.txt; echo 2 >docs/d.md; git add -A", "docs/d.md src/a.txt", false),
+                ("accepted", "[\"**\"]", "[\"**\"]", "echo 2 >src/a.txt; echo 2 >docs/d.md; git add -A", "docs/d.md src/a.txt", true),
+                ("accepted-but-not-staged", "[\"**\"]", "[\"**\"]", "echo 2 >src/a.txt; git add src .ari/tasks/work.json", "src/a.txt", false),
+                ("widened-ari-only", "[\"**\"]", "[\"src/**\"]", "git add -A", "", true),
+            ] {
+                let done = task_script_with("work", "done", RECORDED_BASE, contract_with("work", scope, "basic"), hash_contract(contract_with("work", frozen, "basic")))
+                let root = std.path.join(dir, name)
+                build_fixture(root, requiring(name, "$started$done$staging").script)?
+                let report = check_scope(root, true)?
+                let reason = if ok { "" } else { "the staged contract of the done task \"work\" is not the one that its staged record froze; stage .ari/tasks/work.md as it was frozen, or, once a commit holds the frozen contract, ask a person to accept a change of its checks, invariants or criteria ('ari approve work --contract --reason <text>') and stage .ari/tasks/work.json as well" }
+                assert "$name: ${report.task ?? ""} ${report.ok} [${std.text.join(report.checked, " ")}] ${report.reason ?? ""}" == "$name: work $ok [$checked] $reason"
+                assert report.outside.is_empty()
+            }
+        }
     } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
 }
