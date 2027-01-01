@@ -120,6 +120,7 @@ priv fn ts_visit(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64, dec
     let kind = node_kind(s.tree, n)
     if kind == "import_statement" { return }
     if ts_is_class(kind) { return ts_visit_class(mut x, s, n, parent) }
+    if kind == "interface_declaration" { return ts_visit_interface(mut x, s, n, parent) }
     if ts_is_function(kind) { return ts_visit_function(mut x, s, n, parent) }
     if ts_is_variable(kind) { return ts_visit_variable(mut x, s, n, parent) }
     if kind == "object" { return ts_visit_object(mut x, s, n, parent) }
@@ -128,6 +129,7 @@ priv fn ts_visit(mut x: TsExtraction, s: TsText, n: SyntaxNode, parent: u64, dec
             let name = node_text(s.tree, name_node).to_owned()
             let unit = ts_add_unit(mut x, s, n, name, .Declaration, parent)
             ts_bind_declaration(mut x.module, parent, TsBinding { name, unit: .Some(unit), overload_signature: ts_is_overload(kind) })
+            ts_read_return(mut x, s, n, unit, parent)
         }
         return ts_visit_type(mut x, s, n, parent)
     }

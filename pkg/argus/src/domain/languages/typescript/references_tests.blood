@@ -85,6 +85,49 @@ test "ts-references: every selection, usage and declaration of the sample projec
     }
 }
 
+test "ts-references: a method that returns this gives the subclass when its answer is kept in a variable" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "class Base {\n  next(): this { return this; }\n  show(): string { return \"base\"; }\n}\nclass Child extends Base {\n  show(): string { return \"child\"; }\n}\ndeclare const child: Child;\nconst saved = child.next();\nexport function run() { return saved.show(); }\n"
+        let s = ts_selected_function([("saved.ts", source)], "saved.ts", "run")?
+        assert s.source.contains("\"child\"") && !s.source.contains("\"base\"")
+        assert (s.unresolved ?? []).is_empty()
+    }
+}
+
+test "ts-references: a method of super that returns this gives the class around the call" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "class Base {\n  next(): this { return this; }\n  only(): string { return \"base\"; }\n}\nclass Child extends Base {\n  only(): string { return \"child\"; }\n  run(): string { return super.next().only(); }\n  kept(): string { const s = super.next(); return s.only(); }\n}\n"
+        for name in ["run", "kept"] {
+            let s = ts_selected_function([("super.ts", source.clone())], "super.ts", name)?
+            assert s.source.contains("\"child\"") && !s.source.contains("\"base\"")
+        }
+    }
+}
+
+test "ts-references: a field of the type this is not taken for the class that declares it" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "class Base {\n  self: this = this;\n  only(): string { return \"base\"; }\n}\nclass Child extends Base {\n  only(): string { return \"child\"; }\n  run(): string { return this.self.only(); }\n}\n"
+        let s = ts_selected_function([("field.ts", source)], "field.ts", "run")?
+        assert !s.source.contains("\"base\"")
+        assert (s.unresolved ?? []).len() == 1
+    }
+}
+
+test "ts-references: the type parameter of a signature hides a class of the same name" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let outer = "class T {\n  show(): string { return \"outer\"; }\n}\n"
+        let sources = [
+            "${outer}declare function load<T>(): T;\nexport function run() { const r = load(); return r.show(); }\n",
+            "${outer}interface Box {\n  map<T>(value: number): T;\n}\nexport function run(box: Box) { return box.map(1).show(); }\n",
+            "${outer}abstract class Box {\n  abstract map<T>(value: number): T;\n}\nexport function run(box: Box) { return box.map(1).show(); }\n",
+        ]
+        for source in sources {
+            let s = ts_selected_function([("generic.ts", source.clone())], "generic.ts", "run")?
+            assert !s.source.contains("\"outer\"")
+        }
+    }
+}
+
 /// `count` functions that call two others each and a name that leads nowhere.
 priv fn ts_interconnected(count: u64) -> str {
     let out = ""
@@ -140,6 +183,72 @@ test "ts-references: no chain of names, aliases, types or modules is too long" {
         }
         let node = t.files.files[1].targets.find_index { target => target.name == "end" }.get()?
         assert typescript_usages(mut p, t.modules, t.files, t.files.files[1].targets[node]).len() == 1
+    }
+}
+
+/// The selection of the function `name` of `path` in the project `files`.
+priv fn ts_selected_function(files: [(str, str)], path: str, name: str) -> ReferenceSelection needs { NativeTrees } fails { clikit.Fault, std.NotFound } {
+    let t = ts_parsed(files)?
+    let p = typescript_project(t.modules, Vec.from_fn(t.modules.len(), { i => i }), t.files)
+    let at = file_place(t.files, path).get()?
+    for target in t.files.files[at].targets {
+        if target.group == "methods" && target.name == name {
+            return typescript_selection(mut p, t.modules, target, ReferenceOptions { depth: .Some(1) }).get()?
+        }
+    }
+    fail clikit.fault("Test", "No function $name in $path", "Check the sample source")
+}
+
+test "ts-references: a chained call on a method that returns this reaches the called method" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let s = ts_selected_function([("chain.ts", "class Chain {\n  next(): this { return this; }\n  show(): number { return 1; }\n}\nexport function run(chain: Chain) { return chain.next().next().show(); }\n")], "chain.ts", "run")?
+        assert s.source.contains("next(): this") && s.source.contains("show(): number")
+        assert (s.unresolved ?? []).is_empty()
+    }
+}
+
+test "ts-references: a method that returns this gives the subclass that received the call" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "class Base {\n  next(): this { return this; }\n}\nclass Child extends Base {\n  only(): number { return 2; }\n}\nexport function run(child: Child) { return child.next().only(); }\n"
+        let s = ts_selected_function([("child.ts", source)], "child.ts", "run")?
+        assert s.source.contains("only(): number")
+        assert (s.unresolved ?? []).is_empty()
+    }
+}
+
+test "ts-references: the declared return type of a function signature is followed" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "declare function load(): Result;\nclass Result {\n  show(): string { return \"ok\"; }\n}\nexport function run() { const r = load(); return r.show(); }\n"
+        let s = ts_selected_function([("load.ts", source)], "load.ts", "run")?
+        assert s.source.contains("show(): string")
+        assert (s.unresolved ?? []).is_empty()
+    }
+}
+
+test "ts-references: the declared return type of an interface method is followed" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "interface Loader {\n  load(): Result;\n}\nclass Result {\n  show(): string { return \"ok\"; }\n}\nexport function run(loader: Loader) { const r = loader.load(); return r.show(); }\n"
+        let s = ts_selected_function([("loader.ts", source)], "loader.ts", "run")?
+        assert s.source.contains("show(): string")
+        assert (s.unresolved ?? []).is_empty()
+    }
+}
+
+test "ts-references: the declared return type of an abstract method is followed" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "abstract class Loader {\n  abstract load(): Result;\n}\nclass Result {\n  show(): string { return \"ok\"; }\n}\nexport function run(loader: Loader) { const r = loader.load(); return r.show(); }\n"
+        let s = ts_selected_function([("loader.ts", source)], "loader.ts", "run")?
+        assert s.source.contains("show(): string")
+        assert (s.unresolved ?? []).is_empty()
+    }
+}
+
+test "ts-references: an overloaded function keeps the return type of its implementation" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "class Result {\n  show(): string { return \"ok\"; }\n}\nclass Other {\n  hide(): string { return \"no\"; }\n}\nfunction load(a: string): Other;\nfunction load(a: number): Other;\nfunction load(a: unknown): Result { return new Result(); }\nexport function run() { const r = load(\"x\"); return r.show(); }\n"
+        let s = ts_selected_function([("over.ts", source)], "over.ts", "run")?
+        assert s.source.contains("show(): string") && !s.source.contains("hide(): string")
+        assert (s.unresolved ?? []).is_empty()
     }
 }
 

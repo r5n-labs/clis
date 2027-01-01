@@ -82,6 +82,7 @@ priv fn ts_read(mut r: TsReader, t: SyntaxTree, f: TsFields, node: Option<Syntax
 priv fn ts_form(mut r: TsReader, t: SyntaxTree, f: TsFields, n: SyntaxNode) -> TsForm {
     match node_kind(t, n) {
         "identifier" | "this" | "super" => .Whole(ts_name(mut r, node_text(t, n))),
+        "this_type" => .Whole(ts_type_name(mut r, "this")),
         "type_identifier" => .Whole(ts_type_name(mut r, node_text(t, n))),
         "member_expression" | "nested_type_identifier" => {
             let .Some(receiver) = ts_child_in_either(t, n, f.object, f.module) else { return .Whole(TS_UNKNOWN) }
