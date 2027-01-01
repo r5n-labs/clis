@@ -30,7 +30,7 @@ Every command, the configuration, the trust model, and what scripts can rely on.
 | `-j`, `--json` | all but `run` | Write one JSON document to stdout |
 | `-h`, `--help` | all | Print help |
 
-Options are parsed strictly. An unknown option, a value option given twice, an extra operand, a blank `--cwd`, `--out` or `--profile`, or a `--cwd` that is not a directory is a usage error with exit code 2. `--cwd` and `--out` expand a leading `~`.
+Options are parsed strictly. An unknown option, a value option given twice, an extra operand, a blank `--cwd`, `--out` or `--profile`, or a `--cwd` that is not a directory is a usage error with exit code 2. `--cwd` and `--out` expand a leading `~`. `--cwd` is resolved through symbolic links, as `cd` does, so a link to a directory uses the configs of its target.
 
 Usage errors never repeat an operand or value that was given, and name an option only when Atlas defines it (or, before the command of `atlas run`, when it is spelled like an option, such as `--watch`), so a mistyped secret on the command line does not reach a log.
 
@@ -159,9 +159,12 @@ Because discovery walks up through every ancestor, Atlas refuses a project confi
 
 - when the `.atlas` directory, the link at it, or the config is owned by a user other than you or root;
 - when the directory or the config is writable by every user;
-- when it cannot read the owner or the mode of one of them.
+- when it cannot read the owner or the mode of one of them;
+- when it cannot inspect `.atlas` or the config while looking for it, such as an `.atlas` directory it cannot search or a `config.json` that is a loop of symbolic links.
 
-Group-writable files are accepted, and under `sudo` the invoking user (`SUDO_UID`) is trusted too. The global config is not checked.
+A dangling `config.json` link counts as no config. An ancestor directory that cannot be searched is skipped when its own `.atlas` is not visible, as when a parent above the project belongs to another user.
+
+Group-writable files are accepted, and under `sudo` the invoking user (`SUDO_UID`) is trusted too. The global config is not checked, but if it cannot be inspected, such as an unsearchable `~/.atlas` or a `config.json` link loop, Atlas fails with `AtlasReadFailed` instead of ignoring it.
 
 To trust a project root anyway, as in a container whose workspace belongs to another user, set `ATLAS_TRUSTED_DIRS` to roots separated by `:`, or to `*` for all:
 
@@ -195,8 +198,8 @@ A failure writes `{ "error": { "_tag", "message", "hint", "exitCode", "causes" }
 | `AtlasUnknownProfile` | 1 | A requested, default or extended profile is not defined |
 | `AtlasProfileCycle` | 1 | Profiles extend each other in a cycle |
 | `AtlasInvalidConfig` | 1 | A config is not valid JSON or breaks the schema |
-| `AtlasReadFailed` | 1 | A config, env file or secret file exists but could not be read |
-| `AtlasUntrustedConfig` | 1 | A discovered project config fails the trust check |
+| `AtlasReadFailed` | 1 | A config, env file or secret file exists but could not be read, or a global config could not be inspected |
+| `AtlasUntrustedConfig` | 1 | A discovered project config fails the trust check or could not be inspected |
 | `AtlasEnvFileMissing` | 1 | An env file does not exist |
 | `AtlasInvalidDotenv` | 1 | An env file has a line that is not `KEY=VALUE` |
 | `AtlasMissingSecret` | 1 | A required secret's variable or file is missing |

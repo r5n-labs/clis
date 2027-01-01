@@ -181,6 +181,128 @@ test "config: refuses a world-writable .atlas or config and accepts group-writab
     }
 }
 
+test "config: refuses a project config whose .atlas cannot be searched" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-discovery")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.join("home")?
+        let root = t.join("work")?
+        std.sys.Fs.make_dir_all(home)?
+        let atlas = std.path.join(root, ".atlas")
+        let config = std.path.join(atlas, "config.json")
+        put(config, EMPTY_CONFIG)?
+        chmod("000", atlas)?
+        provide { std.sys.Env.Fixed(clikit.env_with(home, [])), clikit.Sys.Fixed(root.clone(), TEST_UID, Map.new()) } {
+            let f = load_fault(root)
+            assert f.tag == "AtlasUntrustedConfig"
+            assert f.message == "Failed to inspect Atlas config $config"
+            assert f.hint == "Check that $config is readable"
+            assert f.causes.len() == 1
+        }
+        chmod("755", atlas)?
+    }
+}
+
+test "config: refuses a project config whose config.json is a link loop" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-discovery")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.join("home")?
+        let root = t.join("work")?
+        std.sys.Fs.make_dir_all(home)?
+        let atlas = std.path.join(root, ".atlas")
+        std.sys.Fs.make_dir_all(atlas)?
+        let config = std.path.join(atlas, "config.json")
+        std.sys.Fs.symlink("config.json", config)?
+        provide { std.sys.Env.Fixed(clikit.env_with(home, [])), clikit.Sys.Fixed(root.clone(), TEST_UID, Map.new()) } {
+            let f = load_fault(root)
+            assert f.tag == "AtlasUntrustedConfig"
+            assert f.message == "Failed to inspect Atlas config $config"
+            assert f.hint == "Check that $config is readable"
+        }
+    }
+}
+
+test "config: treats a dangling project config link as no config" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-discovery")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.join("home")?
+        std.sys.Fs.make_dir_all(home)?
+        let outer = t.join("outer")?
+        let ancestor = std.path.join(outer, ".atlas/config.json")
+        put(ancestor, EMPTY_CONFIG)?
+        let root = std.path.join(outer, "app")
+        let atlas = std.path.join(root, ".atlas")
+        std.sys.Fs.make_dir_all(atlas)?
+        std.sys.Fs.symlink("missing.json", std.path.join(atlas, "config.json"))?
+        provide { std.sys.Env.Fixed(clikit.env_with(home, [])), clikit.Sys.Fixed(root.clone(), TEST_UID, Map.new()) } {
+            let found = discover(root, home)?
+            assert found.project_path == .Some(ancestor)
+        }
+    }
+}
+
+test "config: skips an ancestor that cannot be searched when no .atlas is visible" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-discovery")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.join("home")?
+        std.sys.Fs.make_dir_all(home)?
+        let ancestor = std.path.join(t.path(), ".atlas/config.json")
+        put(ancestor, EMPTY_CONFIG)?
+        let shared = t.join("shared")?
+        let root = std.path.join(shared, "app")
+        std.sys.Fs.make_dir_all(root)?
+        chmod("000", shared)?
+        provide { std.sys.Env.Fixed(clikit.env_with(home, [])), clikit.Sys.Fixed(root.clone(), TEST_UID, Map.new()) } {
+            let found = discover(root, home)?
+            assert found.project_path == .Some(ancestor)
+        }
+        chmod("755", shared)?
+    }
+}
+
+test "config: fails on a global config whose .atlas cannot be searched" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-discovery")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.join("home")?
+        let root = t.join("work")?
+        std.sys.Fs.make_dir_all(root)?
+        let atlas = std.path.join(home, ".atlas")
+        let config = std.path.join(atlas, "config.json")
+        put(config, EMPTY_CONFIG)?
+        chmod("000", atlas)?
+        provide { std.sys.Env.Fixed(clikit.env_with(home, [])), clikit.Sys.Fixed(root.clone(), TEST_UID, Map.new()) } {
+            let f = load_fault(root)
+            assert f.tag == "AtlasReadFailed"
+            assert f.message == "Failed to read Atlas config $config"
+            assert f.hint == "Check that the path is a readable file"
+        }
+        chmod("755", atlas)?
+    }
+}
+
+test "config: fails on a global config whose config.json is a link loop" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-discovery")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.join("home")?
+        let root = t.join("work")?
+        std.sys.Fs.make_dir_all(root)?
+        let atlas = std.path.join(home, ".atlas")
+        std.sys.Fs.make_dir_all(atlas)?
+        let config = std.path.join(atlas, "config.json")
+        std.sys.Fs.symlink("config.json", config)?
+        provide { std.sys.Env.Fixed(clikit.env_with(home, [])), clikit.Sys.Fixed(root.clone(), TEST_UID, Map.new()) } {
+            let f = load_fault(root)
+            assert f.tag == "AtlasReadFailed"
+            assert f.message == "Failed to read Atlas config $config"
+        }
+    }
+}
+
 test "config: refuses unknown keys and names fields without their values" {
     assert schema_problem("{\"x\":1}") == "config has unknown key \"x\""
     assert schema_problem("[]") == "config must be an object"

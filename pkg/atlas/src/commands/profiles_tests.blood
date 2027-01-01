@@ -83,6 +83,25 @@ test "profiles: an unknown profile fails with AtlasUnknownProfile" {
     }
 }
 
+test "profiles: --cwd resolves symbolic links like cd" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("atlas-profiles")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = t.join("home")?
+        std.sys.Fs.make_dir_all(home)?
+        let project = t.join("real/project")?
+        let config = std.path.join(project, ".atlas/config.json")
+        put(config, "{\"profiles\":{\"linked\":{}}}")?
+        let src = std.path.join(project, "src")
+        std.sys.Fs.make_dir_all(src)?
+        let alias = t.join("alias")?
+        std.sys.Fs.symlink(src, alias)?
+        let ran = spawn_atlas(t.path(), home, ["profiles", "--cwd", alias, "--json"], [])?
+        assert ran.code == 0
+        assert clikit.str_at(clikit.doc_of(ran.out), "projectPath") == config
+    }
+}
+
 test "profiles: --cwd reports the configs of that directory and refuses a non-directory first" {
     provide { std.sys.MemFs } {
         profiles_fixture()?

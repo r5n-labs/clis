@@ -21,7 +21,12 @@ pub fn run_init(global: bool) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env,
     }
     let path = config_path_in(root)
     let rerun: str = if global { "atlas init --global" } else { "atlas init" }
-    let hidden: Option<str> = if canonical(root) == canonical(home) { .None } else { nearest_project_config(root, home) }
+    let hidden: Option<str> = if canonical(root) == canonical(home) { .None } else {
+        match (try nearest_project_config(root, home)) {
+            .Ok(found) => found,
+            .Err(_) => .None,
+        }
+    }
     let opts = WriteOptions { exists_hint: "Delete $path and run '$rerun' again to start from an empty config", label: "Atlas config" }
     write_private(path, "$DEFAULT_CONFIG\n", opts)?
     if hidden is .Some(ancestor) {

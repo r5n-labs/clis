@@ -78,7 +78,7 @@ pub fn check_path_option(value: Option<str>, flag: str, usage: str) fails { clik
     }
 }
 
-/// The directory a command works in: `--cwd` resolved, or the process's own.
+/// The directory a command works in: `--cwd` resolved through symbolic links, or the process's own.
 pub fn working_dir(cwd: Option<str>, usage: str) -> str needs { std.sys.Fs, std.sys.Env, clikit.Sys } fails { clikit.Fault } {
     check_path_option(cwd, "cwd", usage)?
     let process_dir: str = try { clikit.Sys.cwd()? } catch {
@@ -88,7 +88,7 @@ pub fn working_dir(cwd: Option<str>, usage: str) -> str needs { std.sys.Fs, std.
     let home: str = std.sys.Env.var("HOME") ?? ""
     let dir = expand_path(raw, process_dir, home)
     if !is_directory(dir) { fail clikit.usage_error("--cwd is not a directory", usage) }
-    dir
+    canonical(dir)
 }
 
 /// The names of a `--profile` value: split at commas, trimmed, empty names dropped.
