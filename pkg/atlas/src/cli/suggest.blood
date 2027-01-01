@@ -35,6 +35,14 @@ priv fn suggestions_for(loaded: Loaded) -> Vec<Suggestion> needs { std.sys.Fs } 
         if in_home { return [init_global] }
         return [suggestion("atlas init", "Creates .atlas/config.json in this directory"), init_global]
     }
+    let out: Vec<Suggestion> = profile_suggestions(loaded, config_path)
+    if loaded.found.project_path.is_none() && !in_home {
+        out.push(suggestion("atlas init", "Adds project profiles in this directory"))
+    }
+    out
+}
+
+priv fn profile_suggestions(loaded: Loaded, config_path: str) -> Vec<Suggestion> needs { std.sys.Fs } {
     let names: Vec<str> = []
     for entry in loaded.entries {
         names.push(entry.name.clone())
@@ -48,11 +56,7 @@ priv fn suggestions_for(loaded: Loaded) -> Vec<Suggestion> needs { std.sys.Fs } 
     for name in defaults {
         if !names.contains(name) { return [suggestion(LIST_PROFILES, "Default profile $name is not defined in any config")] }
     }
-    let usable: Vec<Suggestion> = if defaults.is_empty() { without_defaults(names) } else { with_defaults(loaded, names, defaults) }
-    if loaded.found.project_path.is_none() && !in_home {
-        usable.push(suggestion("atlas init", "Adds project profiles in this directory"))
-    }
-    usable
+    if defaults.is_empty() { without_defaults(names) } else { with_defaults(loaded, names, defaults) }
 }
 
 priv fn with_defaults(loaded: Loaded, names: Vec<str>, defaults: Vec<str>) -> Vec<Suggestion> needs { std.sys.Fs } {
