@@ -109,6 +109,57 @@ priv fn var_of(r: Resolved, key: str) -> str {
     r.env.get_cloned(key) ?? "<unset>"
 }
 
+test "config: read_config reads any bytes and ends in a config or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all(parent_dir(PROJECT_CONFIG))?
+        for _ in 0..16 {
+            let bytes = if seed % 2 == 0 { t.bytes(120) } else { std.bytes.of_str(t.utf8(120)) }
+            std.sys.Fs.write(PROJECT_CONFIG, bytes)?
+            let _ = try read_config(PROJECT_CONFIG)
+        }
+    }
+}
+
+test "config: reads any env file bytes and ends in a value or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+        put(PROJECT_CONFIG, "{\"profiles\":{\"p\":{\"envFiles\":[\"e.env\"]},\"s\":{\"secrets\":{\"S\":{\"file\":\"e.env\"}}}}}")?
+        for _ in 0..16 {
+            let bytes = if seed % 2 == 0 { t.bytes(120) } else { std.bytes.of_str(t.utf8(120)) }
+            std.sys.Fs.write("/work/app/e.env", bytes)?
+            let _ = resolved_in(MEM_WORK, ["p"])
+            let _ = resolved_in(MEM_WORK, ["s"])
+        }
+    }
+}
+
+test "config: read_config reads hand seeds without trapping" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all(parent_dir(PROJECT_CONFIG))?
+        let deep = ""
+        for _ in 0..200 { deep.push("[") }
+        for _ in 0..200 { deep.push("]") }
+        let cases: Vec<Vec<u8>> = [
+            [],
+            [195],
+            [226, 130],
+            [240, 159],
+            [255],
+            [0],
+            [239, 187, 191, 123, 125],
+            std.bytes.of_str("{\r\n\"profiles\": {}\r\n}"),
+            std.bytes.of_str(deep),
+            std.bytes.of_str("{\"profiles\":{\"a\":{\"vars\":{\"N\":18446744073709551616}}}}"),
+            std.bytes.of_str("{\"profiles\":{\"a\":{\"vars\":{\"N\":-9223372036854775809}}}}"),
+            std.bytes.of_str("{\"profiles\":{\"a\":{},\"a\":{\"description\":\"last\"}}}"),
+            std.bytes.of_str(""),
+        ]
+        for bytes in cases {
+            std.sys.Fs.write(PROJECT_CONFIG, bytes)?
+            let _ = try read_config(PROJECT_CONFIG)
+        }
+    }
+}
+
 test "config: finds the global config and the nearest project config" {
     provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         put(GLOBAL_CONFIG, EMPTY_CONFIG)?
@@ -580,6 +631,104 @@ test "config: applies defaults then named profiles, each once, after what it ext
         assert var_of(r, "C") == "dev"
         assert var_of(r, "E") == "base-file"
         assert var_of(r, "OPT") == "<unset>"
+    }
+}
+
+test "config: reads hand-seeded env files without trapping" {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+        put(PROJECT_CONFIG, "{\"profiles\":{\"p\":{\"envFiles\":[\"e.env\"]},\"s\":{\"secrets\":{\"S\":{\"file\":\"e.env\"}}}}}")?
+        let cases: Vec<Vec<u8>> = [
+            [],
+            [195],
+            [226, 130],
+            [240, 159],
+            [255],
+            [65, 61, 0, 10],
+            [239, 187, 191, 65, 61, 49, 10],
+            std.bytes.of_str("A=1\r\nB=2\r\n"),
+            std.bytes.of_str("A=1\nA=2\n"),
+            std.bytes.of_str("A='first\nsecond'\n"),
+            std.bytes.of_str("A=\"unterminated\nB=2\n"),
+        ]
+        for bytes in cases {
+            std.sys.Fs.write("/work/app/e.env", bytes)?
+            let _ = resolved_in(MEM_WORK, ["p"])
+            let _ = resolved_in(MEM_WORK, ["s"])
+        }
+    }
+}
+
+test "config: discover reads any cwd and home" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+        for _ in 0..8 {
+            let cwd = if seed % 2 == 0 { t.utf8(30) } else { t.ascii(30) }
+            let home = t.ascii(30)
+            let result: Result<Discovered, clikit.Fault> = try discover(cwd, home)
+            let returned: str = match result {
+                .Ok(found) => found.cwd.clone(),
+                .Err(_) => "",
+            }
+            assert returned == cwd || returned.is_empty()
+        }
+    }
+}
+
+test "config: resolves any profile inheritance graph" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+        for _ in 0..8 {
+            let count = 1 + t.pick(10)
+            let config = "{\"profiles\":{"
+            let i: u64 = 0
+            while i < count {
+                if i > 0 { config.push(",") }
+                config.push("\"p$i\":{\"extends\":[")
+                let j: u64 = 0
+                let parents = t.pick(3)
+                while j < parents {
+                    if j > 0 { config.push(",") }
+                    config.push("\"p${t.pick(count + 2)}\"")
+                    j += 1
+                }
+                config.push("],\"vars\":{\"V$i\":\"x\"}}")
+                i += 1
+            }
+            config.push("}}")
+            put(PROJECT_CONFIG, config)?
+            match resolved_in(MEM_WORK, ["p0"]) {
+                .Ok(resolved) => {
+                    let seen: Vec<str> = []
+                    for name in resolved.profiles {
+                        assert !seen.contains(name)
+                        seen.push(name.clone())
+                    }
+                },
+                .Err(_) => {},
+            }
+        }
+    }
+}
+
+test "config: resolves a deep extends chain without overflowing the stack" {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+        let n: u64 = 5000
+        let config = "{\"profiles\":{"
+        let i: u64 = 0
+        while i < n {
+            if i > 0 { config.push(",") }
+            if i + 1 < n {
+                config.push("\"p$i\":{\"extends\":[\"p${i + 1}\"],\"vars\":{\"V$i\":\"x\"}}")
+            } else {
+                config.push("\"p$i\":{\"vars\":{\"V$i\":\"x\"}}")
+            }
+            i += 1
+        }
+        config.push("}}")
+        put(PROJECT_CONFIG, config)?
+        let resolved = resolved_in(MEM_WORK, ["p0"])?
+        assert resolved.profiles.len() == n
+        assert resolved.profiles[0] == "p${n - 1}"
+        assert resolved.profiles[n - 1] == "p0"
+        assert var_of(resolved, "V0") == "x" && var_of(resolved, "V${n - 1}") == "x"
     }
 }
 

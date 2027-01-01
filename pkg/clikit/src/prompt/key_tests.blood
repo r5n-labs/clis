@@ -6,6 +6,17 @@ priv fn keys_in(text: str) -> Vec<Key> {
     take_keys(mut typed, true)
 }
 
+test "clikit: prompt keys read any bytes and settle or wait" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let typed = t.bytes(80)
+        let before = typed.len()
+        let settled = seed % 2 == 0 || t.bool()
+        let keys = take_keys(mut typed, settled)
+        assert keys.len() <= before
+        if settled { assert typed.is_empty() }
+    }
+}
+
 test "clikit: prompt keys read characters, control keys and both forms of the cursor keys" {
     assert keys_in("aż\u{1f600} ") == [.Typed { text: "a" }, .Typed { text: "ż" }, .Typed { text: "\u{1f600}" }, .Typed { text: " " }]
     assert keys_in("\r\n\u{3}\u{4}\u{7f}\u{8}\u{15}\u{17}\u{1}\u{5}") == [.Enter, .Enter, .Interrupt, .End, .Backspace, .Backspace, .ClearLine, .ClearWord, .LineStart, .LineEnd]

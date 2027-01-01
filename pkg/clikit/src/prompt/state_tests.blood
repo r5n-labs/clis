@@ -13,6 +13,38 @@ priv fn on_line(mut s: LineState, text: str) -> Step {
     last
 }
 
+test "clikit: prompt lines edit any text and keys" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let text = t.utf8(24)
+        let at = text.floor_char_boundary(t.pick(text.len() + 1))
+        let s = LineState { text, at, needed: t.utf8(8) }
+        let typed = t.bytes(64)
+        for key in take_keys(mut typed, true) {
+            let _ = step_line(mut s, key)
+            assert s.at <= s.text.len() && s.text.is_char_boundary(s.at)
+        }
+    }
+}
+
+test "clikit: prompt lists read any keys" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let count = 1 + t.pick(6)
+        let many = t.bool()
+        let ticked: Vec<bool> = []
+        let off: Vec<bool> = []
+        for _ in 0..count {
+            ticked.push(t.bool())
+            off.push(t.bool())
+        }
+        let s = ListState { count, at: t.pick(count), many, yes_no: count == 2 && !many, ticked: if many { ticked } else { [] }, off, needed: t.utf8(8) }
+        let typed = t.bytes(64)
+        for key in take_keys(mut typed, true) {
+            let _ = step_list(mut s, key)
+            assert s.at < s.count
+        }
+    }
+}
+
 test "clikit: prompt lists move with arrows, k, j, Home and End and wrap around" {
     let s = ListState { count: 3 }
     assert on_list(mut s, "\u{1b}[B") == .Stay && s.at == 1

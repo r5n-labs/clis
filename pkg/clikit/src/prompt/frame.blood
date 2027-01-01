@@ -331,7 +331,8 @@ priv fn text_row(a: Asked, look: Look) -> (Row, u64) {
     let room: u64 = if look.width > left { look.width - left } else { 1 }
     let start: u64 = 0
     while start < a.line.at && std.text.str_width(sanitise(a.line.text[start..a.line.at], false)) >= room {
-        start = std.text.next_grapheme(a.line.text, start)
+        // What is typed before a mark joins it, so the pointer can stand inside a grapheme.
+        start = std.num.min(std.text.next_grapheme(a.line.text, start), a.line.at)
     }
     let shown = sanitise(a.line.text[start..], false)
     add(mut row, look, .Plain, shown[..fitting(shown, room)])

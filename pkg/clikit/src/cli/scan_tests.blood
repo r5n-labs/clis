@@ -1,5 +1,28 @@
 namespace clikit
 
+test "clikit: the raw scan and the parser read any command line" (seed: u64, mut t: std.Tape) {
+    let pool: [str; 18] = ["", "-", "--", "--json", "-j", "-fj", "-oj", "--out", "--out=x", "--profile", "-o", "make", "exec", "old", "--watch", "--Secret=x", "a b", "日本語"]
+    for _ in 0..16 {
+        let args: Vec<str> = []
+        for _ in 0..t.pick(8) {
+            if t.pick(4) == 0 { args.push("x".repeat(t.pick(160))) } else { args.push(pool[t.pick(pool.len())].clone()) }
+        }
+        let found = scan(toy_info(), args)
+        let _ = retired_match(toy_info(), found.operands)
+        let f = toy_fault(args)
+        assert f.tag == "NoUsageError" || f.tag == "UsageError"
+    }
+}
+
+test "clikit: the scan and parser read very long arguments" {
+    let long = "x".repeat(100000)
+    assert scan(toy_info(), [long.clone()]).operands.len() == 1
+    let _ = toy_fault([long.clone()])
+    let _ = toy_fault(["--out=$long"])
+    let _ = toy_fault([""])
+    let _ = toy_fault([])
+}
+
 test "clikit: scan finds --json and -j anywhere before --" {
     assert scan(toy_info(), ["make", "--json"]).json
     assert scan(toy_info(), ["-j", "make"]).json

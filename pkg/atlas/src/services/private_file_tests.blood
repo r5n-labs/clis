@@ -1,0 +1,25 @@
+namespace atlas
+
+test "private_file: writes what it reads back at any path" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs, std.sys.Random.Fixed, std.sys.Stdio.Null, clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+        std.sys.Fs.make_dir_all(MEM_WORK)?
+        std.sys.Fs.make_dir_all(MEM_HOME)?
+        let pieces: [str; 12] = ["a", ".", "..", "", "/", "~", "é", "Վ", " ", "\\", "\u{0}", "日本"]
+        for _ in 0..16 {
+            let raw = ""
+            for _ in 0..1 + t.pick(3) {
+                if t.pick(4) == 0 { raw.push(t.ascii(12)) } else { raw.push(pieces[t.pick(pieces.len())]) }
+            }
+            let path = expand_path(raw, MEM_WORK, MEM_HOME)
+            let body = t.utf8(30)
+            let options = WriteOptions { force: t.bool(), exists_hint: "Use --force", label: "Output" }
+            let outcome: Result<(), clikit.Fault> = try write_private(path, body.clone(), options)
+            if outcome is .Ok(_) {
+                match (try std.sys.Fs.read(path)) {
+                    .Ok(read) => assert read == std.bytes.of_str(body),
+                    .Err(_) => assert false,
+                }
+            }
+        }
+    }
+}

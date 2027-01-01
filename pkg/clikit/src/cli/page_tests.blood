@@ -19,6 +19,22 @@ priv fn page_words(text: str) -> Vec<str> {
     text.replace("\n", " ").split(" ").filter({ word => !word.is_empty() })
 }
 
+test "clikit: page fitting reads any text at any width" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let lines: Vec<str> = []
+        for _ in 0..t.pick(5) { lines.push(t.utf8(40)) }
+        let page = std.text.join(lines, "\n")
+        let width = t.pick(120)
+        let shown = fit_page(page, width)
+        let _ = wrap_words(page, width)
+        let cells = shown_cells(page)
+        let cols = clikit.columns([(t.utf8(12), t.utf8(24))])
+        assert shown.split("\n").len() >= page.split("\n").len()
+        assert cells <= page.len()
+        assert cols.len() == 1
+    }
+}
+
 test "clikit: page: a description goes on below its own column" {
     assert_screen(fit_page(TASKS, 40).trim_end(), """
         Tasks

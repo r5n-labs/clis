@@ -199,3 +199,9 @@ test "clikit: prompt endings the person chose are not written about" {
         assert r.out.is_empty() && r.err.is_empty()
     }
 }
+
+test "clikit: a letter typed before a mark that joins it is shown on a narrow terminal" {
+    provide { std.os.Libc, std.sys.Tty.Live, std.sys.Signals.Test, std.sys.Poll.Test, Scripted([.Keys { text: "ab\u{1F1F5}\u{1B}[D\u{1F1F5}" }, .Keys { text: "\r" }], true, (24, 7)) } {
+        assert ask_text(Text { message: "Say" })? == "ab\u{1F1F5}\u{1F1F5}"
+    }
+}

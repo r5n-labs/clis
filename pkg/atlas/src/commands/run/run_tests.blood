@@ -28,6 +28,17 @@ priv fn marker_left(p: Project) -> bool needs { std.sys.Fs } {
     std.sys.Fs.exists(std.path.join(p.root, "marker")) ?? true
 }
 
+test "run:cli locate reads any program and PATH" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/work/app")?
+        let program = if seed % 2 == 0 { t.utf8(24) } else { t.ascii(24) }
+        let search = t.ascii(60)
+        let resolved: Map<str, str> = Map.new()
+        resolved.insert("PATH", search)
+        let _: Result<str, clikit.Fault> = try locate(program, resolved, "/work/app")
+    }
+}
+
 test "run:cli passes every word from the command on to it unchanged" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("atlas-run")?

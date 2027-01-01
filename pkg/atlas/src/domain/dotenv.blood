@@ -185,6 +185,7 @@ pub fn serialize_dotenv(env: Map<str, str>) -> str fails { Unrepresentable } {
     if keys.is_empty() { return "\n" }
     let out = ""
     for key in keys {
+        if !is_env_key(key) { fail Unrepresentable { key: key.clone() } }
         let value: str = env.get_cloned(key) ?? ""
         let formatted = format_value(value, key)?
         if parse_value(formatted) != value { fail Unrepresentable { key: key.clone() } }
