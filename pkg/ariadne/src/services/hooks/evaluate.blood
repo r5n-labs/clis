@@ -111,8 +111,8 @@ priv fn stop_decision(workspace: ActiveWorkspace, mut warnings: Vec<str>) -> Hoo
     let id = task.contract.id
     let tree = tree_hash(workspace.root, [RECORD_GLOB])?
     let evidence = task.record.evidence
-    if !evidence.is_empty() && evidence[evidence.len() - 1].tree_hash == tree { return .Allow }
-    if task.record.last_failure is .Some(failure) && failure.tree_hash == tree && waits_for_person(workspace.root, task)? { return .Allow }
+    if !evidence.is_empty() && was_judged(workspace.root, task.contract.lock, evidence[evidence.len() - 1].tree_hash, tree)? { return .Allow }
+    if task.record.last_failure is .Some(failure) && was_judged(workspace.root, task.contract.lock, failure.tree_hash, tree)? && waits_for_person(workspace.root, task)? { return .Allow }
     let path = join_path(workspace.state, STOP_MARKER_FILE)
     if read_state(path) is .Some(marker) && string_field(marker, "task") == .Some(id.clone()) && string_field(marker, "tree") == .Some(tree.clone()) { return .Allow }
     let detail: Map<str, JournalDetail> = Map.new()
@@ -125,6 +125,17 @@ priv fn stop_decision(workspace: ActiveWorkspace, mut warnings: Vec<str>) -> Hoo
     let marker = js_object([("task", clikit.str_json(id)), ("tree", clikit.str_json(tree))])
     write_through_links(path, std.bytes.of_str("${compact_json(marker)}\n"), .None)?
     .Block { reason: "Task \"$id\" has changes that no gate has passed yet. Run 'ari check', fix what it reports, then 'ari done'. If you are stuck, run '${block_command(id)}' for a person." }
+}
+
+/// Whether what gates said about the tree `judged` holds for `tree` too: the knowledge may differ, apart from what
+/// `lock` names. A record may come from another clone, so `judged` could be an option for git, or a tree that is not
+/// here, which git must not ask a remote for while an agent waits.
+priv fn was_judged(root: str, lock: [str], judged: str, tree: str) -> bool needs { Programs } fails { clikit.Fault } {
+    if judged == tree { return true }
+    if !is_commit_hash(judged) { return false }
+    let options = GitOptions { vars: [("GIT_NO_LAZY_FETCH", .Some("1"))] }
+    let differing = run_git(root, diff_names([judged.clone(), tree.clone(), "--"]), options) catch { f => if is_interruption(f) { fail f } else { return false } }
+    split_nul(differing.stdout).all({ path => matches_any(path, UNJUDGED_PATHS) && !matches_any(path, lock) })
 }
 
 /// `waits`: whether the stage of `task` waits for a person.

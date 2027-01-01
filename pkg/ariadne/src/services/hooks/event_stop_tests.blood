@@ -1,0 +1,124 @@
+namespace ariadne
+
+/// Two stages, the second of which waits for a person.
+priv const NOTED_PACK: str = "name: noted\nstages:\n  - name: build\n    instruction: Build it.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n  - name: release\n    instruction: Release it.\n    gates:\n      - { kind: checks, select: all, expect: pass }\n      - { kind: approval }\n"
+/// A check that changes the knowledge whenever it runs, as another session may do meanwhile.
+priv const NOTING_CHECK: str = "echo noted >>.ari/knowledge/meanwhile.txt"
+/// The knowledge that the contract locks.
+priv const LOCKED_NOTE: str = ".ari/knowledge/locked.txt"
+
+/// Starts the task `ship-it` of `NOTED_PACK` in a new repository at `root`.
+priv fn begin_noted_task(home: str, root: str) needs { Storied } fails { clikit.Fault, std.sys.IoError } {
+    require_own_home(home)?
+    build_fixture(root, TASK_FIXTURE)?
+    put(std.path.join(root, ".ari/packs/noted.yaml"), NOTED_PACK)?
+    put(std.path.join(root, LOCKED_NOTE), "v1\n")?
+    let members = js_object([("pack", clikit.str_json("noted")), ("lock", texts_json([LOCKED_NOTE])), ("checks", js_object([("works", texts_object([("run", NOTING_CHECK.clone())]))]))])
+    for own in [step("createTask", [clikit.str_json("Ship it"), js_object([])]), contract_step("ship-it", "Ship it", members), told(["readyTask", "ship-it"]), told(["begin", "ship-it"])] {
+        let words = items_of(own)
+        let _ = task_act(root, words[0].as_str() ?? "", words[1..].to_vec())?
+    }
+}
+
+priv fn complete_noted_stage(root: str) -> CompletionOutcome needs { Workflow } fails { clikit.Fault } {
+    let none: Option<Ledger> = .None
+    complete_stage(root, CompletionOptions {}, mut none)?.outcome
+}
+
+/// Whether Claude Code may end its turn in `root`, once it is clear that ari remembers a refusal and no permission.
+priv fn may_stop(root: str) -> bool needs { Workflow, UserPlaces } fails { clikit.Fault, std.sys.IoError } {
+    let marker = std.path.join(root, ".git/ari/$STOP_MARKER_FILE")
+    if exists_at(marker) { std.sys.Fs.remove(marker)? }
+    let told = respond_to_hook(HookQuestion { agent: "claude", event: "stop", payload: "{\"cwd\":${js_string(root)}}", cwd: root.clone() })?
+    assert told.warning.is_none()
+    let allowed = told.stdout == render_decision(.Claude, .Stop, .Allow)
+    assert allowed || told.stdout.contains("Task \\\"ship-it\\\" has changes that no gate has passed yet")
+    assert exists_at(marker) != allowed
+    allowed
+}
+
+/// Has the record name `hash` wherever it names the tree that gates judged.
+priv fn name_judged_tree(root: str, hash: str) needs { Store } fails { clikit.Fault } {
+    let _ = update_record(root, state_directory(root)?, "ship-it") { record =>
+        let out = record.clone()
+        for i in 0..out.evidence.len() { out.evidence[i].tree_hash = hash.clone() }
+        if out.last_failure is .Some(failure) { out.last_failure = .Some(FailedAttempt { stage: failure.stage.clone(), at: failure.at.clone(), tree_hash: hash.clone(), gates: failure.gates.clone() }) }
+        out
+    }?
+}
+
+/// Makes the repository a partial clone, whose git runs `command` when it asks the remote for an object.
+priv fn make_partial(root: str, command: str) needs { Programs } fails { clikit.Fault } {
+    for (key, value) in [("core.repositoryFormatVersion", "1"), ("extensions.partialClone", "origin"), ("remote.origin.url", std.path.join(root, "nowhere")), ("remote.origin.promisor", "true"), ("remote.origin.uploadpack", command.clone())] {
+        let _ = run_git(root, ["config", key.clone(), value.clone()], GitOptions {})?
+    }
+}
+
+test "event: knowledge that is written while the gates of a stage run or after it stops no agent, unless it is locked" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-noted")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
+            begin_noted_task(home, root)?
+            assert !may_stop(root)?
+            assert complete_noted_stage(root)? is .Advanced
+            assert may_stop(root)?
+            let _ = add_global_note(root, EntryDraft { kind: .Fact, text: "The app has one file" }, false)?
+            assert may_stop(root)?
+            put(std.path.join(root, LOCKED_NOTE), "v2\n")?
+            assert !may_stop(root)?
+            put(std.path.join(root, LOCKED_NOTE), "v1\n")?
+            assert may_stop(root)?
+            put(std.path.join(root, "src/other.txt"), "more\n")?
+            assert !may_stop(root)?
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+test "event: knowledge that is written while a stage waits for a person stops no agent" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-noted-wait")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
+            begin_noted_task(home, root)?
+            assert complete_noted_stage(root)? is .Advanced
+            put(std.path.join(root, "src/app.txt"), "v2\n")?
+            assert !may_stop(root)?
+            assert complete_noted_stage(root)? is .Waiting
+            assert may_stop(root)?
+            let _ = add_global_note(root, EntryDraft { kind: .Fact, text: "The app has one file" }, false)?
+            assert may_stop(root)?
+            put(std.path.join(root, "src/other.txt"), "more\n")?
+            assert !may_stop(root)?
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
+
+/// A record comes with the repository, so it can name a tree that this clone never had, or an option of git.
+test "event: a record that names no tree of this clone is no permission to stop, and git asks no remote for the tree" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } { try {
+        let t = std.r#test.TempDir.with_prefix("ariadne-noted-elsewhere")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = real_path(t.path())?
+        let root = std.path.join(home, "root")
+        provide { std.sys.Env.Fixed(story_user(home, .Kept)?), CommandConsole(true) } {
+            begin_noted_task(home, root)?
+            assert complete_noted_stage(root)? is .Advanced
+            assert complete_noted_stage(root)? is .Waiting
+            assert may_stop(root)?
+            let written = std.path.join(home, "written")
+            let asked = std.path.join(home, "asked")
+            make_partial(root, "touch '$asked'; false")?
+            for hash in ["--output=$written", std.text.repeat("a", 40)] {
+                name_judged_tree(root, hash)?
+                assert !may_stop(root)?
+                assert !exists_at(written)
+                assert !exists_at(asked)
+            }
+        }
+    } catch { clikit.Fault { message, hint, .. } => ends_with(message, hint)?, _ => ? } }
+}
