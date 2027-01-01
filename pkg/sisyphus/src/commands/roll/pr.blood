@@ -151,6 +151,16 @@ priv fn without_pending(carried: [Stone], pending: [Stone], mut log: Vec<str>) -
     kept
 }
 
+/// Whether `carried` still waits for its publication and `fresh` holds nothing that would replace it.
+priv fn is_left_waiting(carried: Option<CarriedRelease>, fresh: [Stone], ignore: [str]) -> bool {
+    let .Some(c) = carried else { return false }
+    if c.release.reason != REPLACED_REASON { return false }
+    for s in strip_ignored_from_stones(fresh, ignore).stones {
+        if !all_packages(s).is_empty() { return false }
+    }
+    true
+}
+
 /// The pending stones, the stones of a carried release and the stones generated from commits,
 /// with the packages they release in publish order, as `collectReleaseData` gathers them.
 priv fn collect_release_data(dir: str, config: Config, carried: Option<CarriedRelease>, dry_run: bool, mut log: Vec<str>) -> ReleaseData needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
@@ -163,9 +173,12 @@ priv fn collect_release_data(dir: str, config: Config, carried: Option<CarriedRe
     let ids: Vec<str> = []
     for s in pending { ids.push(s.id.clone()) }
     for s in carried_stones { ids.push(s.id.clone()) }
+    let fresh: Vec<Stone> = pending.clone()
     for s in generate_stones_from_commits(dir, config, highest_stone_number(ids), dry_run, mut log)? {
         generated.push(s.clone())
+        fresh.push(s.clone())
     }
+    if is_left_waiting(carried, fresh, config.ignore) { return ReleaseData {} }
     let collected: Vec<Stone> = pending.clone()
     for s in generated {
         collected.push(s.clone())

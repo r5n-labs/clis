@@ -72,6 +72,8 @@ pub struct ReleaseConfig {
     /// Seconds to wait for published versions to appear on the registry; `0` skips the check.
     pub npm_visibility_timeout: f64 = 0.0
     pub push: bool = false
+    /// Whether `roll --pr` replaces a merged release that waits for its publication.
+    pub replace_waiting: bool = false
     pub tags: bool = false
 }
 
@@ -561,12 +563,17 @@ priv fn parse_release(v: std.json.Value) -> ReleaseConfig fails { clikit.Fault }
     let npm = flag_at(r, "npm", "release.npm")?
     let .Number { .. } = need(r, "npmVisibilityTimeout") else { fail invalid("release.npmVisibilityTimeout", "a number") }
     let timeout: f64 = need(r, "npmVisibilityTimeout").as_f64() ?? 0.0
+    let replace_waiting: bool = match field(r, "replaceWaiting") {
+        .Some(_) => flag_at(r, "replaceWaiting", "release.replaceWaiting")?,
+        .None => false,
+    }
     ReleaseConfig {
         build: BuildConfig { command, outputs, root },
         create_release,
         npm,
         npm_visibility_timeout: timeout,
         push: flag_at(r, "push", "release.push")?,
+        replace_waiting,
         tags: flag_at(r, "tags", "release.tags")?,
     }
 }

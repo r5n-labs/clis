@@ -11,7 +11,8 @@ priv const WORKTREE_MODE: u32 = 448
 priv const WORKTREE_NAME_BYTES: u64 = 6
 priv const WORKTREE_ATTEMPTS: u64 = 16
 
-/// A merged release that can never be published, with its archived stones.
+/// A merged release that can never be published, or that waits and is replaced, with its archived
+/// stones.
 pub struct CarriedRelease {
     pub release: UnpublishedRelease
     pub stones: Vec<Stone> = []
@@ -52,9 +53,9 @@ priv fn locate_release_files(dir: str, config: Config, timestamp: str, checkout:
     }
 }
 
-/// Whether every tag of the release is on origin.
-priv fn are_tags_on_origin(packages: [(str, str)], timestamp: str, checkout: ReleaseCheckout) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
-    if packages.is_empty() { return false }
+/// How many tags of the release are on origin.
+priv fn count_tags_on_origin(packages: [(str, str)], timestamp: str, checkout: ReleaseCheckout) -> u64 needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { clikit.Fault } {
+    if packages.is_empty() { return 0 }
     let refs: Vec<str> = []
     for p in packages {
         refs.push("$TAG_REF_PREFIX${p.0}@${p.1}")
@@ -69,10 +70,11 @@ priv fn are_tags_on_origin(packages: [(str, str)], timestamp: str, checkout: Rel
         let parts = line.split("\t")
         if parts.len() > 1 { listed.insert(js_trim(parts[1])) }
     }
+    let count: u64 = 0
     for r in refs {
-        if !listed.contains_str(r) { return false }
+        if listed.contains_str(r) { count += 1 }
     }
-    true
+    count
 }
 
 /// Whether `revision` names an object; fails on any other git error.
@@ -256,24 +258,38 @@ priv fn read_archived_stones(config: Config, ctx: CarryContext) -> Vec<Stone> ne
 }
 
 /// The release recorded in the base's config when it was merged after the base moved past its cut
-/// and so can never be published, as `findUnpublishableRelease` finds it.
+/// and so can never be published, as `findUnpublishableRelease` finds it. With
+/// `release.replaceWaiting` also a sound release without any tag on origin: a roll pushes the tags
+/// before it publishes anything, so the publication has not begun.
 priv fn find_unpublishable_release(config: Config, checkout: ReleaseCheckout, mut log: Vec<str>) -> Option<CarriedRelease> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
     let .Some(current) = config.current_release else { return .None }
     let packages: Vec<(str, str)> = []
     for p in current.packages {
         packages.push((p.0.clone(), p.1.new_version.clone()))
     }
-    if config.release.tags && are_tags_on_origin(packages, current.timestamp, checkout)? { return .None }
+    let tagged: u64 = if config.release.tags { count_tags_on_origin(packages, current.timestamp, checkout)? } else { 0 }
+    if tagged > 0 && tagged == packages.len() { return .None }
     let files = locate_release_files(checkout.dir, config, current.timestamp, checkout)?
     let ctx = CarryContext { dir: checkout.dir.clone(), checkout: checkout.clone(), current: current.clone(), files }
     let commit = find_adding_commit(checkout.cut_commit, ctx)?
-    let .Some(reason) = judge_at(commit, ctx)? else { return .None }
-    if is_publishable_elsewhere(commit, ctx, mut log)? { return .None }
+    let replaceable = config.release.replace_waiting && config.release.tags && config.release.push && tagged == 0
+    let verdict = judge_at(commit, ctx)?
+    if verdict.is_none() && !replaceable { return .None }
+    if verdict.is_some() && is_publishable_elsewhere(commit, ctx, mut log)? { return .None }
     let stones = read_archived_stones(config, ctx)?
     let names: Vec<str> = []
     for p in packages {
         names.push("${p.0}@${p.1}")
     }
-    log.push("${short_commit(commit)} merged ${join(names, ", ")} after ${checkout.base_branch} moved past its cut, so it can never be published ($reason); carrying its stones into this release")
+    let merged = "${short_commit(commit)} merged ${join(names, ", ")}"
+    let reason: str = match verdict {
+        .Some(r) => r.clone(),
+        .None => REPLACED_REASON.clone(),
+    }
+    if verdict.is_some() {
+        log.push("$merged after ${checkout.base_branch} moved past its cut, so it can never be published ($reason); carrying its stones into this release")
+    } else {
+        log.push("$merged, which waits for its publication; a release with a newer change replaces it")
+    }
     .Some(CarriedRelease { release: UnpublishedRelease { commit, timestamp: current.timestamp.clone(), reason, packages }, stones })
 }

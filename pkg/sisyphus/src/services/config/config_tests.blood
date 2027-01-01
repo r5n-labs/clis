@@ -76,6 +76,7 @@ test "config: a wrongly typed key fails with InvalidConfig and the TypeScript wo
         ("{\"lastStone\":{\"commit\":5}}", "lastStone.commit must be a string"),
         ("{\"pr\":{\"labelMapping\":{\"x\":\"huge\"}}}", "pr.labelMapping must be an object of \"major\", \"minor\" or \"patch\""),
         ("{\"release\":{\"npmVisibilityTimeout\":\"5\"}}", "release.npmVisibilityTimeout must be a number"),
+        ("{\"release\":{\"replaceWaiting\":\"yes\"}}", "release.replaceWaiting must be a boolean"),
         ("{\"release\":{\"build\":{\"root\":[[\"a\"],\"b\"]}}}", "release.build.root must be an array of string arrays"),
         ("{\"release\":{\"build\":{\"command\":\"bun\"}}}", "release.build.command must be an array of strings"),
         ("{\"currentRelease\":{\"packages\":{\"a\":{}}}}", "currentRelease.packages.*.newVersion must be a string"),
