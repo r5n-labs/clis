@@ -4,8 +4,8 @@ Atlas 0.8 and earlier were written in TypeScript and ran on Bun. Since 0.9 Atlas
 
 ## Platforms
 
-- There are binaries for macOS on arm64 and for Linux with glibc on x64 and arm64; the [README](../../pkg/atlas/README.md#install) names the versions. 0.8 ran wherever Bun does.
-- On Windows, Intel Macs and musl-based Linux such as Alpine only the old line is left. Install it with `npm install -g @r5n/atlas@0.8`; it needs Bun and gets no further releases.
+- There are binaries for macOS on arm64 and for Linux on x64 and arm64 with glibc or as a static musl program; the [README](../../pkg/atlas/README.md#install) names the versions. 0.8 ran wherever Bun does.
+- On Windows and Intel Macs only the old line is left. Install it with `npm install -g @r5n/atlas@0.8`; it needs Bun and gets no further releases.
 - Atlas needs neither Bun nor Node, and no flags of Bun to keep `.env` files out: the binary reads none.
 
 ## Command line

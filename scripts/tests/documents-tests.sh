@@ -71,6 +71,19 @@ for document in pkg/ariadne/npm/ariadne/bin/ariadne docs/ariadne/upgrading.md; d
   same "$document" "$(grep -oE '@r5n/ariadne@[0-9][0-9A-Za-z.-]*' "$document" | sort -u)" @r5n/ariadne@0.18
 done
 
+it "says that the static Linux program is slower and that an older glibc is not supported"
+for document in README.md pkg/argus/README.md pkg/ariadne/README.md pkg/atlas/README.md pkg/hydra/README.md pkg/sisyphus/README.md \
+  docs/argus/upgrading.md docs/ariadne/upgrading.md docs/hydra/upgrading.md docs/atlas/reference.md docs/hydra/reference.md; do
+  names "$document" "On Alpine, and on any Linux without glibc, a static program starts instead, which is slower at heavy work. A glibc older than 2.36 is not supported."
+done
+names docs/atlas/release.md "PT_INTERP" "musl 1.2.4" "glibc 2.36"
+names scripts/BLOOD_NOTICES.md "musl 1.2.4" "COPYRIGHT" "musl.libc.org"
+
+it "does not claim a released version runs on Alpine before the static program"
+names docs/argus/upgrading.md "after 0.11.0"
+names docs/ariadne/upgrading.md "after 0.23.1"
+names docs/hydra/upgrading.md "after 3.2.0"
+
 it "keeps the root guide short, with the commands and the hooks that a change needs"
 [ "$(wc -l < AGENTS.md)" -lt 150 ] || wrong "AGENTS.md has 150 lines or more"
 section AGENTS.md "## Quick Reference" > "$scratch/quick"

@@ -148,6 +148,23 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
+      - name: Pack every npm package with stand-in programs
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends musl-dev musl-tools
+          sh scripts/pack-stand-ins.sh "$RUNNER_TEMP/npm-packages"
+
+      - name: Install the packages in Alpine and start every command
+        env:
+          ALPINE_IMAGE: alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+        run: |
+          docker pull --quiet "$ALPINE_IMAGE"
+          docker run --rm --init --volume "$PWD:/repo:ro" --volume "$RUNNER_TEMP/npm-packages:/packages:ro" "$ALPINE_IMAGE" sh -c '
+            apk add --no-cache nodejs npm jq >/dev/null
+            cd /repo
+            sh scripts/install-test.sh /packages
+          '
+
       - name: Start what old runs and services start, in Docker
         env:
           BUN_IMAGES: >-
@@ -259,20 +276,6 @@ jobs:
       - name: Test the npm launcher of ariadne
         run: sh scripts/launcher-test.sh ariadne
 
-      - name: Check that the launcher refuses Alpine
-        if: runner.os == 'Linux'
-        env:
-          ALPINE_IMAGE: alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
-        run: |
-          docker pull --quiet "$ALPINE_IMAGE"
-          status=0
-          message="$(docker run --rm --network none --volume "$PWD/pkg/atlas/npm/atlas:/atlas:ro" "$ALPINE_IMAGE" /atlas/bin/atlas --version 2>&1)" || status=$?
-          echo "exit $status: $message"
-          case "$status $message" in
-            "1 atlas: unsupported platform Linux "*" without the glibc loader "*"; Atlas runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc)") ;;
-            *) echo "::error::the launcher does not name the supported platforms on Alpine"; exit 1 ;;
-          esac
-
       - name: Build the release binary
         id: release
         run: |
@@ -347,6 +350,18 @@ jobs:
           report="$(sh scripts/build-release.sh ariadne "$binary" | tee /dev/stderr | tail -n 1)"
           echo "\`ariadne-$PLATFORM\`: ${report#"$binary: "}" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Build the static release binaries
+        if: runner.os == 'Linux'
+        env:
+          PLATFORM: ${{ steps.release.outputs.platform }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/static"
+          for unit in atlas sisyphus hydra argus ariadne; do
+            binary="$RUNNER_TEMP/static/$unit-$PLATFORM-static"
+            report="$(sh scripts/build-release.sh "$unit" "$binary" --static | tee /dev/stderr | tail -n 1)"
+            echo "\`$unit-$PLATFORM-static\`: ${report#"$binary: "}" >> "$GITHUB_STEP_SUMMARY"
+          done
+
       - name: Review a small project with the release binary of argus
         env:
           PLATFORM: ${{ steps.release.outputs.platform }}
@@ -366,6 +381,56 @@ jobs:
             set -- qemu-x86_64 -cpu qemu64 "$@"
           fi
           sh pkg/ariadne/scripts/smoke-test.sh "$@"
+
+      - name: Review a small project with the static release binary of argus
+        if: runner.os == 'Linux'
+        env:
+          PLATFORM: ${{ steps.release.outputs.platform }}
+        run: |
+          set -- "$RUNNER_TEMP/static/argus-$PLATFORM-static"
+          if [ "$PLATFORM" = linux-x64 ]; then
+            set -- qemu-x86_64 -cpu qemu64 "$@"
+          fi
+          sh pkg/argus/scripts/smoke-test.sh "$@"
+
+      - name: Take a task to its end with the static release binary of ariadne
+        if: runner.os == 'Linux'
+        env:
+          PLATFORM: ${{ steps.release.outputs.platform }}
+        run: |
+          set -- "$RUNNER_TEMP/static/ariadne-$PLATFORM-static"
+          if [ "$PLATFORM" = linux-x64 ]; then
+            set -- qemu-x86_64 -cpu qemu64 "$@"
+          fi
+          sh pkg/ariadne/scripts/smoke-test.sh "$@"
+
+      - name: Start every static program in Alpine
+        if: runner.os == 'Linux'
+        env:
+          ALPINE_IMAGE: alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+          PLATFORM: ${{ steps.release.outputs.platform }}
+        run: |
+          docker pull --quiet "$ALPINE_IMAGE"
+          expected="$RUNNER_TEMP/static-expected"
+          : > "$expected"
+          for unit in atlas sisyphus hydra argus ariadne; do
+            reports=$(sed -n 's/^reports=//p' "pkg/$unit/release.conf")
+            version=$(sed -n 's/^ *version: *"\(.*\)" *$/\1/p' "pkg/$unit/package.blood")
+            printf '%s|%s %s\n' "$unit" "$reports" "$version" >> "$expected"
+          done
+          docker run --rm --network none -i -e PLATFORM \
+            --volume "$RUNNER_TEMP/static:/static:ro" "$ALPINE_IMAGE" sh -c '
+              status=0
+              while IFS="|" read -r unit answer; do
+                [ -n "$unit" ] || continue
+                actual=$("/static/$unit-$PLATFORM-static" --version) || status=1
+                if [ "$actual" != "$answer" ]; then
+                  echo "::error::$unit-$PLATFORM-static reports [$actual], expected [$answer]"
+                  status=1
+                fi
+              done
+              exit "$status"
+            ' < "$expected"
 
       - name: Update hydra under a running service
         env:
@@ -421,6 +486,15 @@ jobs:
           if-no-files-found: error
           name: ariadne-${{ steps.release.outputs.platform }}
           path: ${{ runner.temp }}/ariadne-release/ariadne-${{ steps.release.outputs.platform }}
+          retention-days: 7
+
+      - name: Upload the static release binaries
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: static-${{ steps.release.outputs.platform }}
+          path: ${{ runner.temp }}/static
           retention-days: 7
 
   release-check:

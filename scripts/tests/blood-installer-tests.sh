@@ -100,6 +100,7 @@ holds "the cache" "$action" '[.runs.steps[] | select(.uses)] | length == 1 and (
 holds "the installer" "$action" '.runs.steps[] | select(.name == "Install Blood") | .run == "sh \"$GITHUB_ACTION_PATH/../../../scripts/install-blood.sh\"" and .env == { BLOOD_VERSION: "${{ steps.pin.outputs.version }}" }'
 holds "no expression in a script" "$action" '[.runs.steps[].run // "" | select(contains("${{"))] == []'
 holds "the inputs" "$action" '(.inputs | map_values(.default)) == { cache: "true", package: "workspace.blood" }'
+holds "musl-dev on Linux" "$action" '.runs.steps[] | select(.name == "Check the Linux build prerequisites") | .run | contains("musl-dev")'
 
 it "reads the toolchain from the given file, or from the workspace above a package that pins none"
 project=$scratch/project

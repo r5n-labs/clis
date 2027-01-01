@@ -119,11 +119,17 @@ plan
 refuses "no release.conf" "Release unit atlas has no line budget=<bytes> in atlas/release.conf"
 
 digest() { shasum -a 256 "$1" | cut -d ' ' -f 1; }
-# artifact <platform> [<jq filter for the file beside it>]
+# artifact <platform> [<jq filter for the glibc file beside it> [<jq filter for the static file beside it>]]
 artifact() {
   directory=$project/artifacts/atlas-$1
   printf 'binary for %s' "$1" | place "$directory/atlas-$1"
   jq -n --arg sha "$commit" --arg sha256 "$(digest "$directory/atlas-$1")" "{ \$sha, \$sha256 } | ${2:-.}" | place "$directory/atlas-$1.json"
+  case $1 in
+    linux-*)
+      printf 'static binary for %s' "$1" | place "$directory/atlas-$1-static"
+      jq -n --arg sha "$commit" --arg sha256 "$(digest "$directory/atlas-$1-static")" "{ \$sha, \$sha256 } | ${3:-.}" | place "$directory/atlas-$1-static.json"
+      ;;
+  esac
 }
 verify() { run units verify artifacts binaries "$commit"; }
 artifacts() {
@@ -139,19 +145,24 @@ for platform in darwin-arm64 linux-x64 linux-arm64; do
   same "$platform" "$(cat "$project/binaries/atlas-$platform")" "binary for $platform"
   [ -x "$project/binaries/atlas-$platform" ] || wrong "$platform is not executable"
 done
+for platform in linux-x64 linux-arm64; do
+  same "$platform static" "$(cat "$project/binaries/atlas-$platform-static")" "static binary for $platform"
+  [ -x "$project/binaries/atlas-$platform-static" ] || wrong "$platform static is not executable"
+done
 
 it "names every binary that is missing, from another commit or not the one that its file describes"
 artifacts
 artifact darwin-arm64 ".sha = \"$other_commit\""
-artifact linux-x64 ".sha256 = \"$(printf '0%.0s' $(seq 64))\""
+artifact linux-x64 ".sha256 = \"$(printf '0%.0s' $(seq 64))\"" ".sha256 = \"$(printf '0%.0s' $(seq 64))\""
 rm "$project/artifacts/atlas-linux-arm64/atlas-linux-arm64.json"
 verify
 same "exit code" "$status" 1
-same "lines" "$(printf '%s\n' "$said" | grep -c "^${prefix}atlas-")" 3
+same "lines" "$(printf '%s\n' "$said" | grep -c "^${prefix}atlas-")" 4
 has "another commit" "$said" "${prefix}atlas-darwin-arm64: built from $other_commit, not the release commit $commit"
 has "another digest" "$said" "${prefix}atlas-linux-x64: SHA-256 $(digest "$project/artifacts/atlas-linux-x64/atlas-linux-x64") is not the sidecar's 000"
+has "another static digest" "$said" "${prefix}atlas-linux-x64-static: SHA-256 $(digest "$project/artifacts/atlas-linux-x64/atlas-linux-x64-static") is not the sidecar's 000"
 has "nothing" "$said" "${prefix}atlas-linux-arm64: the run has no artifact atlas-linux-arm64 holding atlas-linux-arm64 and atlas-linux-arm64.json"
-same "copied" "$(command ls "$project/binaries")" ""
+same "copied" "$(command ls "$project/binaries")" "atlas-linux-arm64-static"
 
 it "prints one line per binary whatever the file beside it holds"
 for content in '{"sha":' '' null '[]' '"sidecar"' '{} {}' '{"sha":"first\nsecond","sha256":"0"}' "{\"sha\":\"$commit\\n\",\"sha256\":\"0\"}" '{"sha":"100%"}' '{}'; do

@@ -14,7 +14,7 @@ if [ -f "$here/scripts/launcher-test.sh" ]; then exec sh "$here/scripts/launcher
 blood=${BLOOD:-"$HOME/.blood/bin/blood"}
 launcher=$here/npm/$bin/bin/$bin
 version=$(sed -n 's/^ *version: *"\(.*\)" *$/\1/p' "$here/package.blood")
-supported="$title runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc)"
+supported="$title runs on macOS arm64, Linux x64 and Linux arm64"
 
 cd "$here"
 mkdir -p .build
@@ -32,7 +32,8 @@ case "$(uname -s) $(uname -m)" in
 esac
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/$bin launcher.XXXXXX")
-trap 'rm -rf "$scratch"' EXIT INT TERM
+systems=$(mktemp -d "${TMPDIR:-/tmp}/$bin-systems.XXXXXX")
+trap 'rm -rf "$scratch" "$systems"' EXIT INT TERM
 mkdir "$scratch/home"
 export HOME="$scratch/home"
 
@@ -46,6 +47,7 @@ case $action in
   environment) env ;;
   exit) exit "$1" ;;
   process) echo $$ > "$1" ;;
+  which) echo "$0" ;;
 esac
 STUB
 chmod 755 "$stub"
@@ -65,11 +67,18 @@ expect_eq() {
 package() {
   mkdir -p "$1/bin"
   cp "$here/npm/$bin/package.json" "$1/package.json"
-  cp "$launcher" "$1/bin/$bin"
+  cp "${2:-$launcher}" "$1/bin/$bin"
   chmod 755 "$1/bin/$bin"
 }
 
 platform_package() {
+  mkdir -p "$1/bin"
+  cp "${2:-$stub}" "$1/bin/$bin"
+  cp "${3:-${2:-$stub}}" "$1/bin/$bin-static"
+  chmod 755 "$1/bin/$bin" "$1/bin/$bin-static"
+}
+
+platform_package_old() {
   mkdir -p "$1/bin"
   cp "${2:-$stub}" "$1/bin/$bin"
   chmod 755 "$1/bin/$bin"
@@ -218,16 +227,12 @@ expect_failure "missing platform package" \
   "$bin: the package @r5n/$bin-$platform for $(uname -s) $(uname -m) is not installed; reinstall @r5n/$bin without --no-optional or --omit=optional" \
   "$scratch/npm-bare/bin/$bin"
 
-for pair in "Darwin arm64 darwin-arm64 /" "Linux x86_64 linux-x64 /lib64/ld-linux-x86-64.so.2" \
-  "Linux aarch64 linux-arm64 /lib/ld-linux-aarch64.so.1" "Linux arm64 linux-arm64 /lib/ld-linux-aarch64.so.1"; do
+for pair in "Darwin arm64 darwin-arm64" "Linux x86_64 linux-x64" "Linux aarch64 linux-arm64" "Linux arm64 linux-arm64"; do
   set -- $pair
   shims=$(fake_uname "$1" "$2")
-  if [ -e "$4" ]; then
-    message="$bin: the package @r5n/$bin-$3 for $1 $2 is not installed; reinstall @r5n/$bin without --no-optional or --omit=optional"
-  else
-    message="$bin: unsupported platform $1 $2 without the glibc loader $4; $supported"
-  fi
-  expect_failure "$1 $2 maps to $3" "$message" env PATH="$shims:$PATH" "$scratch/npm-bare/bin/$bin"
+  expect_failure "$1 $2 maps to $3" \
+    "$bin: the package @r5n/$bin-$3 for $1 $2 is not installed; reinstall @r5n/$bin without --no-optional or --omit=optional" \
+    env PATH="$shims:$PATH" "$scratch/npm-bare/bin/$bin"
 done
 
 shims=$(fake_uname Darwin x86_64 1)
@@ -235,10 +240,97 @@ expect_failure "a shell translated by Rosetta maps to darwin-arm64" \
   "$bin: the package @r5n/$bin-darwin-arm64 for Darwin x86_64 is not installed; reinstall @r5n/$bin without --no-optional or --omit=optional" \
   env PATH="$shims:$PATH" "$scratch/npm-bare/bin/$bin"
 
+# A launcher that sees only these markers of a system.
+X64=/lib64/ld-linux-x86-64.so.2
+ARM64=/lib/ld-linux-aarch64.so.1
+MUSL_X64=/lib/ld-musl-x86_64.so.1
+MUSL_ARM64=/lib/ld-musl-aarch64.so.1
+MAC=/System/Library/CoreServices
+system() {
+  root=$systems/$1
+  shift
+  mkdir -p "$root"
+  for marker in "$@"; do mkdir -p "$root$marker"; done
+  sed -e "s|/lib64/ld-linux|$root&|g" -e "s|/lib/ld-linux|$root&|g" \
+    -e "s|/lib/ld-musl|$root&|g" -e "s|/System/Library/CoreServices|$root&|g" "$launcher" > "$root/launcher"
+  chmod 755 "$root/launcher"
+}
+system mac $MAC
+system glibc-x64 $X64
+system glibc-arm64 $ARM64
+system musl-x64 $MUSL_X64
+system musl-arm64 $MUSL_ARM64
+system both-x64 $X64 $MUSL_X64
+system both-arm64 $ARM64 $MUSL_ARM64
+system neither
+system multiarch $X64 $ARM64
+
+expect_program() {
+  label=$1 system_name=$2 kernel=$3 machine=$4 wanted=$5 translated=${6:-0}
+  root=$scratch/every-$system_name
+  if [ ! -d "$root" ]; then
+    package "$root/lib/node_modules/@r5n/$bin" "$systems/$system_name/launcher"
+    mkdir -p "$root/bin"
+    ln -s ../lib/node_modules/@r5n/$bin/bin/$bin "$root/bin/$bin"
+    for each in darwin-arm64 linux-x64 linux-arm64; do
+      platform_package "$root/lib/node_modules/@r5n/$bin/node_modules/@r5n/$bin-$each"
+    done
+  fi
+  out=$(PATH="$(fake_uname "$kernel" "$machine" "$translated"):$PATH" "$root/bin/$bin" which) || fail "$label: exited $?"
+  case $out in
+    */@r5n/$bin-$wanted) ;;
+    *) fail "$label: expected $wanted, got [$out]" ;;
+  esac
+}
+expect_program "macOS on arm64" mac Darwin arm64 darwin-arm64/bin/$bin
+expect_program "a shell translated by Rosetta" mac Darwin x86_64 darwin-arm64/bin/$bin 1
+expect_program "Linux on x64 with glibc" glibc-x64 Linux x86_64 linux-x64/bin/$bin
+expect_program "Linux on arm64 with glibc" glibc-arm64 Linux aarch64 linux-arm64/bin/$bin
+expect_program "Linux on x64 with musl" musl-x64 Linux x86_64 linux-x64/bin/$bin-static
+expect_program "Linux on arm64 with musl" musl-arm64 Linux aarch64 linux-arm64/bin/$bin-static
+expect_program "Linux on x64 with both loaders" both-x64 Linux x86_64 linux-x64/bin/$bin-static
+expect_program "Linux on arm64 with both loaders" both-arm64 Linux aarch64 linux-arm64/bin/$bin-static
+expect_program "Linux on x64 with neither loader" neither Linux x86_64 linux-x64/bin/$bin-static
+expect_program "Linux on arm64 with neither loader" neither Linux aarch64 linux-arm64/bin/$bin-static
+expect_program "Linux on x64 with a loader for arm64" multiarch Linux x86_64 linux-x64/bin/$bin
+expect_program "Linux on arm64 with a loader for x64" multiarch Linux aarch64 linux-arm64/bin/$bin
+expect_program "Linux arm64 by its other name" glibc-arm64 Linux arm64 linux-arm64/bin/$bin
+
+expect_missing_static() {
+  label=$1 system_name=$2 kernel=$3 machine=$4 wanted_platform=$5
+  root=$scratch/old-$system_name-$kernel-$machine
+  if [ ! -d "$root" ]; then
+    package "$root/lib/node_modules/@r5n/$bin" "$systems/$system_name/launcher"
+    mkdir -p "$root/bin"
+    ln -s ../lib/node_modules/@r5n/$bin/bin/$bin "$root/bin/$bin"
+    platform_package_old "$root/lib/node_modules/@r5n/$bin/node_modules/@r5n/$bin-$wanted_platform"
+  fi
+  status=0
+  err=$(PATH="$(fake_uname "$kernel" "$machine"):$PATH" "$root/bin/$bin" --version 2>&1 >/dev/null) || status=$?
+  expect_eq "$label exit code" "$status" 1
+  expect_eq "$label message" "$err" "$bin: the package @r5n/$bin-$wanted_platform for $kernel $machine is not installed; reinstall @r5n/$bin without --no-optional or --omit=optional"
+}
+expect_missing_static "an older package on musl x64" musl-x64 Linux x86_64 linux-x64
+expect_missing_static "an older package on both loaders" both-x64 Linux x86_64 linux-x64
+expect_missing_static "an older package with neither loader" neither Linux x86_64 linux-x64
+expect_missing_static "an older package on musl arm64" musl-arm64 Linux aarch64 linux-arm64
+
+old_root=$scratch/old-glibc
+package "$old_root/lib/node_modules/@r5n/$bin" "$systems/glibc-x64/launcher"
+mkdir -p "$old_root/bin"
+ln -s ../lib/node_modules/@r5n/$bin/bin/$bin "$old_root/bin/$bin"
+platform_package_old "$old_root/lib/node_modules/@r5n/$bin/node_modules/@r5n/$bin-linux-x64"
+out=$(PATH="$(fake_uname Linux x86_64):$PATH" "$old_root/bin/$bin" which) || fail "an older package on glibc: exited $?"
+case $out in
+  */@r5n/$bin-linux-x64/bin/$bin) ;;
+  *) fail "an older package on glibc: expected the glibc program, got [$out]" ;;
+esac
+
 bun_global "$scratch/bun-bare" without "$platform"
 chmod 755 "$scratch/bun-bare/install/global/node_modules/@r5n/$bin/bin/$bin"
 platform_package "$scratch/bun-bare/install/global/node_modules/@r5n/$bin-$platform"
-chmod 644 "$scratch/bun-bare/install/global/node_modules/@r5n/$bin-$platform/bin/$bin"
+chmod 644 "$scratch/bun-bare/install/global/node_modules/@r5n/$bin-$platform/bin/$bin" \
+  "$scratch/bun-bare/install/global/node_modules/@r5n/$bin-$platform/bin/$bin-static"
 expect_failure "platform binary without the executable bit" \
   "$bin: the package @r5n/$bin-$platform for $(uname -s) $(uname -m) is not installed; reinstall @r5n/$bin without --no-optional or --omit=optional" \
   "$scratch/bun-bare/bin/$bin"

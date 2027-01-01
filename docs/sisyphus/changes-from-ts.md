@@ -6,9 +6,9 @@ Sisyphus up to 0.17 was written in TypeScript and ran on Bun. Since 0.18 it is a
 
 ## Before you upgrade
 
-- **Platforms.** There are binaries for macOS on arm64 and for Linux with glibc on x64 and arm64; the [README](../../pkg/sisyphus/README.md#install) names the versions. On Windows, Intel Macs and Alpine only the old line is left. Install it with `npm install -g @r5n/sisyphus@0.17`; it needs Bun and gets no further releases.
+- **Platforms.** There are binaries for macOS on arm64 and for Linux on x64 and arm64 with glibc or as a static musl program; the [README](../../pkg/sisyphus/README.md#install) names the versions. On Windows and Intel Macs only the old line is left. Install it with `npm install -g @r5n/sisyphus@0.17`; it needs Bun and gets no further releases.
 - **What stays.** Commands, options, JSON documents and exit codes stay as they were, and so do the config, the stones and the release PR. A release prepared by 0.17 still publishes, and one that 0.17 left unfinished still resumes.
-- **GitLab** operations need `curl`, and the GitLab jobs that `sis init --ci` writes need an [image with glibc](commands.md#ci-workflows).
+- **GitLab** operations need `curl`, and the GitLab jobs that `sis init --ci` writes use an [image with `apt-get`](commands.md#ci-workflows).
 - **Flags take no value.** `--npm=false` and the like are refused with exit code 2: use `--no-npm`.
 - **Questions** are drawn on stderr, so they need a terminal there as well as on stdin and stdout. Other text output has no colour, except that a terminal shows `error:` in red and dims the hint of a failure.
 - **Patterns.** `commits.skip.messagePatterns`, `pr.skip.titlePatterns` and the version patterns of release units are PCRE instead of JavaScript regular expressions. The common syntax is the same.
@@ -93,7 +93,7 @@ Sisyphus up to 0.17 was written in TypeScript and ran on Bun. Since 0.18 it is a
 | `version --from-pr` reads every commit of a GitLab merge request and puts the oldest first. It finds what a fast-forward merge landed when that is the source branch's own commits or their squash. A request that GitLab rebased while merging gives one commit that stands for all, or the commits from before the rebase when the clone has them. A failed request for the commits fails the command. | 0.17 read only the first 20 commits, the newest first, so it did not recognise a rebased request with several commits, and it knew only `merge_commit_sha`, which GitLab leaves empty after a fast-forward. The stone then had no commits, or one that stood for all of them. GitLab's answer for the request does not name the commits that its own rebase landed, and Sisyphus does not search for them. |
 | In a shallow clone, `version --from-pr` takes the commit at the cut for missing when a request was merged without a merge commit: the packages come from the provider's list of changed files, and one commit stands for all. | Git lists the whole tree as the files of that commit, so 0.17 could put every package in the stone. |
 | A `gh` that cannot be started fails with `gh could not be started: <reason>`, without its arguments, and one that fails without a message ends with `Failed with exit code <n>`. | The arguments can carry a pull request body or release notes; 0.17 printed the whole command line. |
-| The GitLab workflow templates that `sis init --ci` writes use the `oven/bun:debian` image and install `git`, `curl`, `ca-certificates` and, in the release job, `nodejs` and `npm` with `apt-get` instead of `apk`. | Sisyphus has no binary for Alpine since 0.18, and `curl` carries every GitLab API call, so the jobs of 0.17 could not run. |
+| The GitLab workflow templates that `sis init --ci` writes use the `oven/bun:debian` image and install `git`, `curl`, `ca-certificates` and, in the release job, `nodejs` and `npm` with `apt-get` instead of `apk`. | The jobs of 0.17 could not run, and the generated jobs stay on the Debian image; `curl` carries every GitLab API call. |
 
 ## Command line
 

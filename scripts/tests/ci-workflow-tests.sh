@@ -136,6 +136,16 @@ for unit in argus ariadne; do
     same "$unit on $platform" "$status $said" "0 pkg/$unit/scripts/smoke-test.sh|$emulator/runner temp/$unit-release/$unit-$platform|"
   done
 done
+for unit in argus ariadne; do
+  step="Review a small project with the static release binary of argus"
+  [ "$unit" = argus ] || step="Take a task to its end with the static release binary of ariadne"
+  for platform in linux-arm64 linux-x64; do
+    emulator=
+    [ "$platform" != linux-x64 ] || emulator="qemu-x86_64|-cpu|qemu64|"
+    run_step "$ci" blood "$step" "$scratch" PLATFORM="$platform" RUNNER_TEMP="/runner temp"
+    same "static $unit on $platform" "$status $said" "0 pkg/$unit/scripts/smoke-test.sh|$emulator/runner temp/static/$unit-$platform-static|"
+  done
+done
 rm "$bin/sh"
 holds "the emulated run of atlas" "$ci" '
   .jobs.blood.steps | (map(.name) | index("Run the release binary on a CPU without AVX")) as $at
@@ -147,28 +157,49 @@ for unit in atlas sisyphus hydra argus ariadne; do
   holds "$unit" "$ci" --arg unit "$unit" '[.jobs.blood.steps[] | select(.uses // "" | startswith("actions/upload-artifact@")) | .with
     | select(.name == "\($unit)-${{ steps.release.outputs.platform }}" and .path == "${{ runner.temp }}/\($unit)-release/\($unit)-${{ steps.release.outputs.platform }}" and .["if-no-files-found"] == "error")] | length == 1'
 done
+holds "the static binaries" "$ci" '
+  [.jobs.blood.steps[] | select(.name == "Upload the static release binaries")] as $steps
+  | ($steps | length == 1) and $steps[0].if == "runner.os == '\''Linux'\''"
+    and ($steps[0].uses | startswith("actions/upload-artifact@"))
+    and ($steps[0].with == { "if-no-files-found": "error", name: "static-${{ steps.release.outputs.platform }}", path: "${{ runner.temp }}/static", "retention-days": 7 })'
 
-it "passes on Alpine only when the launcher refuses it and names the supported platforms"
-unsupported="atlas: unsupported platform Linux x86_64 without the glibc loader /lib64/ld-linux-x86-64.so.2; Atlas runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc)"
-not_installed="atlas: the package @r5n/atlas-linux-x64 for Linux x86_64 is not installed"
-holds "where it runs" "$ci" '.jobs.blood.steps[] | select(.name == "Check that the launcher refuses Alpine") | .if == "runner.os == '\''Linux'\''" and (.env.ALPINE_IMAGE | test("^alpine:[0-9]+[.][0-9]+@sha256:[0-9a-f]{64}$"))'
-alpine() {
-  rm -f "$scratch/pulled"
-  place "$bin/docker" 755 <<STUB
-#!/bin/sh
-if [ "\$1" = pull ]; then : > "$scratch/pulled"; exit; fi
-[ -e "$scratch/pulled" ] || echo "Unable to find image locally" >&2
-echo '$2' >&2
-exit $1
-STUB
-  run_step "$ci" blood "Check that the launcher refuses Alpine" "$scratch" ALPINE_IMAGE=alpine:3.22
-}
-alpine 1 "$unsupported"
-same "a refusal" "$status" 0
-alpine 1 "$not_installed"
-same "another message" "$status" 1
-alpine 0 "$unsupported"
-same "a start" "$status" 1
+it "builds the static Linux programs in one step, writes their sizes and checks them in Alpine"
+holds "the static build" "$ci" '
+  [.jobs.blood.steps[] | select(.name == "Build the static release binaries")] as $steps
+  | ($steps | length == 1) and $steps[0].if == "runner.os == '\''Linux'\''"
+    and $steps[0].env.PLATFORM == "${{ steps.release.outputs.platform }}"
+    and ($steps[0].run | contains("for unit in atlas sisyphus hydra argus ariadne; do"))
+    and ($steps[0].run | contains("$RUNNER_TEMP/static/$unit-$PLATFORM-static"))
+    and ($steps[0].run | contains("sh scripts/build-release.sh \"$unit\" \"$binary\" --static"))
+    and ($steps[0].run | contains("GITHUB_STEP_SUMMARY"))
+    and ([.jobs.blood.steps[] | select(.name == "Build the release binary" or .name == "Build the release binary of sisyphus" or .name == "Build the release binary of hydra" or .name == "Build the release binary of argus" or .name == "Build the release binary of ariadne") | .run | contains("--static")] | any | not)'
+holds "the static smoke tests" "$ci" '
+  ([.jobs.blood.steps[] | select(.name == "Review a small project with the static release binary of argus" and .if == "runner.os == '\''Linux'\''" and (.run | contains("$RUNNER_TEMP/static/argus-$PLATFORM-static")))] | length == 1)
+  and ([.jobs.blood.steps[] | select(.name == "Take a task to its end with the static release binary of ariadne" and .if == "runner.os == '\''Linux'\''" and (.run | contains("$RUNNER_TEMP/static/ariadne-$PLATFORM-static")))] | length == 1)'
+holds "the Alpine run" "$ci" '
+  [.jobs.blood.steps[] | select(.name == "Start every static program in Alpine")] as $steps
+  | ($steps | length == 1) and $steps[0].if == "runner.os == '\''Linux'\''"
+    and ($steps[0].env.ALPINE_IMAGE | test("^alpine:[0-9]+[.][0-9]+@sha256:[0-9a-f]{64}$"))
+    and ($steps[0].run | contains("docker run --rm --network none"))
+    and ($steps[0].run | contains("--volume \"$RUNNER_TEMP/static:/static:ro\""))
+    and ($steps[0].run | contains("--version"))
+    and ($steps[0].run | contains("for unit in atlas sisyphus hydra argus ariadne; do"))'
+holds "the order" "$ci" '
+  [.jobs.blood.steps[].name] as $names
+  | ($names | index("Build the static release binaries")) as $build
+  | ($names | index("Review a small project with the static release binary of argus")) as $smoke
+  | ($names | index("Take a task to its end with the static release binary of ariadne")) as $task
+  | ($names | index("Start every static program in Alpine")) as $alpine
+  | ($names | index("Upload the static release binaries")) as $upload
+  | ($build < $smoke and $build < $task and $smoke < $alpine and $task < $alpine and $alpine < $upload)'
+holds "no Alpine refusal" "$ci" '[.jobs.blood.steps[] | select(.name == "Check that the launcher refuses Alpine")] | length == 0'
+
+it "installs the packages in Alpine and starts every command there"
+holds "the job" "$ci" '
+  .jobs["linux-launchers"].steps as $steps
+  | ($steps[] | select(.name == "Pack every npm package with stand-in programs") | .run | contains("sh scripts/pack-stand-ins.sh \"$RUNNER_TEMP/npm-packages\""))
+  and ($steps[] | select(.name == "Install the packages in Alpine and start every command") | (.env.ALPINE_IMAGE | test("^alpine:[0-9]+[.][0-9]+@sha256:[0-9a-f]{64}$"))
+    and (.run | contains("sh scripts/install-test.sh /packages")))'
 
 it "starts what old runs and services start under every pinned release of Bun"
 holds "the images" "$ci" '

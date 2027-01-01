@@ -1,10 +1,9 @@
 {
   "author": "@ice-chillios",
   "cpu": ["arm64"],
-  "description": "The Linux arm64 (glibc) binary of Ariadne, installed by @r5n/ariadne",
-  "files": ["bin/ariadne", "BLOOD_NOTICES.md"],
+  "description": "The Linux arm64 binaries of Ariadne (glibc and static musl), installed by @r5n/ariadne",
+  "files": ["bin/ariadne", "bin/ariadne-static", "BLOOD_NOTICES.md"],
   "license": "Apache-2.0",
-  "libc": ["glibc"],
   "name": "@r5n/ariadne-linux-arm64",
   "os": ["linux"],
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },

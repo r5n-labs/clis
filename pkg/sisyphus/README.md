@@ -21,10 +21,10 @@ The command is `sisyphus`, or `sis` for short. It is one native executable and n
 | Platform | Needs |
 | --- | --- |
 | macOS arm64 (Apple silicon) | macOS 15 or later |
-| Linux x64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); any x86-64 CPU |
-| Linux arm64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
+| Linux x64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04) or musl (Alpine 3.22); any x86-64 CPU |
+| Linux arm64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04) or musl (Alpine 3.22); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
 
-There is no binary for Windows, Intel Macs or musl-based Linux such as Alpine, and Yarn Plug'n'Play is not supported. npm refuses to install the package on Windows; on the other systems `sis` exits 1 and names the supported platforms.
+There is no binary for Windows or Intel Macs, and Yarn Plug'n'Play is not supported. npm refuses to install the package on Windows; on an Intel Mac `sis` exits 1 and names the supported platforms. On Alpine, and on any Linux without glibc, a static program starts instead, which is slower at heavy work. A glibc older than 2.36 is not supported.
 
 `@r5n/sisyphus` holds a small `sh` launcher, which starts the binary from one of three optional dependencies: `@r5n/sisyphus-darwin-arm64`, `@r5n/sisyphus-linux-x64` or `@r5n/sisyphus-linux-arm64`. If Sisyphus reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`.
 

@@ -8,29 +8,32 @@ locate() (
   self=$1
 
   unsupported() {
-    echo "hydra: unsupported platform $1; Hydra runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc)" >&2
+    echo "hydra: unsupported platform $1; Hydra runs on macOS arm64, Linux x64 and Linux arm64" >&2
     exit 1
   }
 
   os=$(uname -s)
   machine=$(uname -m)
   case "$os $machine" in
-    "Darwin arm64") platform=darwin-arm64 loader= ;;
+    "Darwin arm64") platform=darwin-arm64 suffix= ;;
     "Darwin x86_64")
       if [ "$(sysctl -n sysctl.proc_translated 2>/dev/null)" != 1 ]; then unsupported "$os $machine"; fi
-      platform=darwin-arm64 loader=
+      platform=darwin-arm64 suffix=
       ;;
-    "Linux x86_64") platform=linux-x64 loader=/lib64/ld-linux-x86-64.so.2 ;;
-    "Linux aarch64" | "Linux arm64") platform=linux-arm64 loader=/lib/ld-linux-aarch64.so.1 ;;
+    "Linux x86_64")
+      platform=linux-x64
+      if [ -e /lib/ld-musl-x86_64.so.1 ] || [ ! -e /lib64/ld-linux-x86-64.so.2 ]; then suffix=-static; else suffix=; fi
+      ;;
+    "Linux aarch64" | "Linux arm64")
+      platform=linux-arm64
+      if [ -e /lib/ld-musl-aarch64.so.1 ] || [ ! -e /lib/ld-linux-aarch64.so.1 ]; then suffix=-static; else suffix=; fi
+      ;;
     *) unsupported "$os $machine" ;;
   esac
-  if [ -n "$loader" ] && [ ! -e "$loader" ]; then
-    unsupported "$os $machine without the glibc loader $loader"
-  fi
 
   directory=$(CDPATH= cd -P -- "$(dirname -- "$self")/.." && pwd)
   while :; do
-    binary=$directory/node_modules/@r5n/hydra-$platform/bin/hydra
+    binary=$directory/node_modules/@r5n/hydra-$platform/bin/hydra$suffix
     if [ -f "$binary" ] && [ -s "$binary" ] && [ -x "$binary" ]; then
       printf '%s' "$binary"
       exit 0
@@ -66,13 +69,17 @@ done
 
 # A machine with the loaders of two processors gets a name that no package has, and locate asks uname.
 _hydra_platform=
-if [ -e /lib64/ld-linux-x86-64.so.2 ]; then _hydra_platform=${_hydra_platform}linux-x64; fi
-if [ -e /lib/ld-linux-aarch64.so.1 ]; then _hydra_platform=${_hydra_platform}linux-arm64; fi
+_hydra_suffix=
+# Musl comes first: Alpine with gcompat has the loader of glibc too.
+if [ -e /lib/ld-musl-x86_64.so.1 ]; then _hydra_platform=${_hydra_platform}linux-x64 _hydra_suffix=-static
+elif [ -e /lib64/ld-linux-x86-64.so.2 ]; then _hydra_platform=${_hydra_platform}linux-x64; fi
+if [ -e /lib/ld-musl-aarch64.so.1 ]; then _hydra_platform=${_hydra_platform}linux-arm64 _hydra_suffix=-static
+elif [ -e /lib/ld-linux-aarch64.so.1 ]; then _hydra_platform=${_hydra_platform}linux-arm64; fi
 if [ -d /System/Library/CoreServices ]; then _hydra_platform=${_hydra_platform}darwin-arm64; fi
 
 # As in Node, its own node_modules comes first: the package beside it can be of another version.
 for _hydra_scope in "${_hydra_self%/*}/../node_modules/@r5n" "${_hydra_self%/*}/../.."; do
-  _hydra_binary=$_hydra_scope/hydra-$_hydra_platform/bin/hydra
+  _hydra_binary=$_hydra_scope/hydra-$_hydra_platform/bin/hydra$_hydra_suffix
   if [ -f "$_hydra_binary" ] && [ -s "$_hydra_binary" ] && [ -x "$_hydra_binary" ]; then exec "$_hydra_binary" "$@"; fi
 done
 

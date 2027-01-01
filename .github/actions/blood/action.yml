@@ -64,4 +64,9 @@ runs:
           major="$(clang -dumpversion | cut -d. -f1)"
           [ "$major" -ge "$MINIMUM_CLANG" ] || { echo "::error::Blood needs Clang $MINIMUM_CLANG or later, found $major"; exit 1; }
         fi
+        if ! dpkg -s musl-dev >/dev/null 2>&1; then
+          echo "Installing musl-dev for the static Linux programs"
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends musl-dev
+        fi
         echo "Clang $(clang -dumpversion), $(ldd --version | head -n 1)"

@@ -55,7 +55,7 @@ Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `F
 
 ## Packaging
 
-`npm/` holds the four npm packages: `npm/atlas` (`@r5n/atlas`, whose `bin/atlas` is a POSIX `sh` launcher that `exec`s the platform binary) and `npm/atlas-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. They are the members of the `atlas` release unit in `.sisyphus/config.json`, and [docs/atlas/release.md](../../docs/atlas/release.md) covers how it is built and published.
+`npm/` holds the four npm packages: `npm/atlas` (`@r5n/atlas`, whose `bin/atlas` is a POSIX `sh` launcher that `exec`s the program of the platform) and `npm/atlas-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. Each Linux package carries a glibc program and a static musl program. They are the members of the `atlas` release unit in `.sisyphus/config.json`, and [docs/atlas/release.md](../../docs/atlas/release.md) covers how it is built and published.
 
 - Never edit a version by hand. `sis roll` writes it into the four manifests, the launcher's `optionalDependencies`, and every file in the unit's `versionFiles`: `version` in `package.blood` and `VERSION` in `src/cli/spec.blood`, which `atlas --version` prints. It refuses a unit whose files disagree.
 - When one of those files moves, or another file starts to record the version, update `versionFiles` in the same change; `sh scripts/test.sh repository packaging` fails until you do.
@@ -67,9 +67,10 @@ The three scripts below stand in the root `scripts/`, which every Blood CLI shar
 | Script | Does |
 | --- | --- |
 | `sh scripts/build-release.sh atlas <out>` | builds the release binary for the host with the pinned Blood (`--release --opt s --lto full`; on Linux x64 with `BLOOD_CPU=generic`, for every x86-64 CPU) and fails above the `budget` of `release.conf`, 1.5 MB (1,572,864 bytes) |
-| `sh scripts/launcher-test.sh atlas` | tests the launcher in npm, Bun and pnpm-like layouts with linked bins, and its errors for unsupported systems, a missing glibc loader or package, and a program file that is empty or may not be started |
-| `sh scripts/pack.sh atlas --dry-run` | stages the packages under `.build/npm/` from a host build and lists what `npm pack` would ship |
-| `sh scripts/pack.sh atlas --binaries <dir> [--dry-run]` | the same from `atlas-<platform>` binaries; without `--dry-run` writes tarballs to `.build/npm/tarballs/` and needs all three |
+| `sh scripts/build-release.sh atlas <out> --static` | builds the static musl program of the host's architecture on Linux only, with the same flags and budget |
+| `sh scripts/launcher-test.sh atlas` | tests the launcher in npm, Bun and pnpm-like layouts with linked bins, the glibc and static program selection on glibc, musl, both and neither, and its errors for unsupported systems, a missing package or static program, and a program file that is empty or may not be started |
+| `sh scripts/pack.sh atlas --dry-run` | stages the packages under `.build/npm/` from a host build and lists what `npm pack` would ship; on Linux the host build has both programs |
+| `sh scripts/pack.sh atlas --binaries <dir> [--dry-run]` | the same from `atlas-<platform>` binaries; without `--dry-run` writes tarballs to `.build/npm/tarballs/` and needs all five, including the two static Linux programs |
 
 Nothing here publishes. Keep the launcher POSIX `sh`, and never put a process between the caller and the binary: `atlas run`'s signal handling relies on Atlas having the launcher's PID.
 

@@ -75,6 +75,14 @@ host_platform() {
   esac
 }
 
+platform_binaries() {
+  case $1 in
+    darwin-arm64) echo "$bin-darwin-arm64" ;;
+    linux-x64) echo "$bin-linux-x64 $bin-linux-x64-static" ;;
+    linux-arm64) echo "$bin-linux-arm64 $bin-linux-arm64-static" ;;
+  esac
+}
+
 header_of() {
   od -An -tx1 -N20 "$1" | tr -d ' \n'
 }
@@ -113,6 +121,64 @@ check_binary() {
   fi
 }
 
+elf_has_interp() {
+  od -An -v -tu1 -N4096 "$1" | awk '
+    { for (i = 1; i <= NF; i++) b[n++] = $i }
+    END {
+      if (n < 64) { print "short"; exit }
+      phoff = 0
+      for (i = 0; i < 8; i++) phoff += b[32 + i] * (2 ^ (8 * i))
+      phentsize = b[54] + b[55] * 256
+      phnum = b[56] + b[57] * 256
+      if (phnum == 0) { print 0; exit }
+      if (phentsize < 4 || phoff + phentsize * phnum > n) { print "outside"; exit }
+      for (e = 0; e < phnum; e++) {
+        off = phoff + e * phentsize
+        type = b[off] + b[off + 1] * 256 + b[off + 2] * 65536 + b[off + 3] * 16777216
+        if (type == 3) { print 1; exit }
+      }
+      print 0
+    }
+  '
+}
+
+check_linkage() {
+  platform=$1
+  file=$2
+  name=$3
+  shown=$4
+  case $platform in
+    linux-x64 | linux-arm64)
+      has=$(elf_has_interp "$file")
+      case $has in
+        0 | 1) ;;
+        outside)
+          echo "error: $shown has program headers outside its first 4096 bytes" >&2
+          exit 1
+          ;;
+        *)
+          echo "error: $shown is too short for an ELF header" >&2
+          exit 1
+          ;;
+      esac
+      case $name in
+        *-static)
+          if [ "$has" != 0 ]; then
+            echo "error: $shown is the static program of $platform, but has a PT_INTERP program header" >&2
+            exit 1
+          fi
+          ;;
+        *)
+          if [ "$has" != 1 ]; then
+            echo "error: $shown is the glibc program of $platform, but has no PT_INTERP program header" >&2
+            exit 1
+          fi
+          ;;
+      esac
+      ;;
+  esac
+}
+
 host=$(host_platform)
 if [ -n "$binaries" ]; then
   if [ ! -d "$binaries" ]; then
@@ -134,13 +200,25 @@ mkdir -p "$stage/binaries"
 found=""
 if [ -n "$binaries" ]; then
   for platform in $platforms; do
-    if [ -f "$binaries/$bin-$platform" ]; then
-      cp "$binaries/$bin-$platform" "$stage/binaries/$bin-$platform"
+    needed=$(platform_binaries "$platform")
+    present=0
+    total=0
+    for name in $needed; do
+      total=$((total + 1))
+      if [ -f "$binaries/$name" ]; then present=$((present + 1)); fi
+    done
+    if [ "$present" -eq "$total" ]; then
+      for name in $needed; do
+        cp "$binaries/$name" "$stage/binaries/$name"
+      done
       found="$found $platform"
+    elif [ "$present" -ne 0 ]; then
+      echo "error: $binaries holds only part of the $platform programs; it needs $needed" >&2
+      exit 1
     fi
   done
   if [ -z "$found" ]; then
-    echo "error: $binaries holds none of $bin-darwin-arm64, $bin-linux-x64 and $bin-linux-arm64" >&2
+    echo "error: $binaries holds none of $bin-darwin-arm64, $bin-linux-x64, $bin-linux-x64-static, $bin-linux-arm64 and $bin-linux-arm64-static" >&2
     exit 1
   fi
 else
@@ -148,21 +226,35 @@ else
     echo "error: cannot build $title for $(uname -s) $(uname -m); pass --binaries <dir>" >&2
     exit 1
   fi
-  sh "$repository/scripts/build-release.sh" "$unit" "$stage/binaries/$bin-$host"
+  case $host in
+    darwin-arm64)
+      sh "$repository/scripts/build-release.sh" "$unit" "$stage/binaries/$bin-darwin-arm64"
+      ;;
+    linux-x64 | linux-arm64)
+      sh "$repository/scripts/build-release.sh" "$unit" "$stage/binaries/$bin-$host"
+      sh "$repository/scripts/build-release.sh" "$unit" "$stage/binaries/$bin-$host-static" --static
+      ;;
+  esac
   found=" $host"
 fi
 
 for platform in $found; do
-  source=${binaries:+$binaries/$bin-$platform}
-  check_binary "$platform" "$stage/binaries/$bin-$platform" "$source"
-  chmod 755 "$stage/binaries/$bin-$platform"
-  if [ "$platform" = "$host" ]; then
-    reported=$("$stage/binaries/$bin-$platform" --version)
-    if [ "$reported" != "$reports $version" ]; then
-      echo "error: the $platform binary reports \"$reported\", but the packages are version $version" >&2
-      exit 1
+  needed=$(platform_binaries "$platform")
+  for name in $needed; do
+    file="$stage/binaries/$name"
+    source=""
+    if [ -n "$binaries" ]; then source="$binaries/$name"; fi
+    check_binary "$platform" "$file" "${source:-$file}"
+    check_linkage "$platform" "$file" "$name" "${source:-$file}"
+    chmod 755 "$file"
+    if [ "$platform" = "$host" ]; then
+      reported=$("$file" --version)
+      if [ "$reported" != "$reports $version" ]; then
+        echo "error: the $name binary reports \"$reported\", but the packages are version $version" >&2
+        exit 1
+      fi
     fi
-  fi
+  done
 done
 
 if [ "$dry_run" = false ]; then
@@ -170,7 +262,7 @@ if [ "$dry_run" = false ]; then
     case " $found " in
       *" $platform "*) ;;
       *)
-        echo "error: no binary for $platform; packing needs --binaries <dir> with $bin-darwin-arm64, $bin-linux-x64 and $bin-linux-arm64" >&2
+        echo "error: no binaries for $platform; packing needs --binaries <dir> with $bin-darwin-arm64, $bin-linux-x64, $bin-linux-x64-static, $bin-linux-arm64 and $bin-linux-arm64-static" >&2
         exit 1
         ;;
     esac
@@ -211,7 +303,7 @@ for platform in $platforms; do
   case " $found " in
     *" $platform "*) ;;
     *)
-      echo "warning: no binary for $platform; skipping @r5n/$bin-$platform" >&2
+      echo "warning: no binaries for $platform; skipping @r5n/$bin-$platform" >&2
       continue
       ;;
   esac
@@ -222,6 +314,12 @@ for platform in $platforms; do
   cp "$repository/scripts/$blood_notices" "$dir/"
   cp "$stage/binaries/$bin-$platform" "$dir/bin/$bin"
   chmod 755 "$dir/bin/$bin"
+  case $platform in
+    linux-x64 | linux-arm64)
+      cp "$stage/binaries/$bin-$platform-static" "$dir/bin/$bin-static"
+      chmod 755 "$dir/bin/$bin-static"
+      ;;
+  esac
   packages="$packages $bin-$platform"
 done
 
@@ -230,7 +328,7 @@ npm_config=$stage/npmrc
 
 describe() {
   node -e '
-    const [report, expected, executable] = process.argv.slice(1);
+    const [report, expected, executables] = process.argv.slice(1);
     const parsed = JSON.parse(require("node:fs").readFileSync(report, "utf8"));
     const pack = Array.isArray(parsed) ? parsed[0] : Object.values(parsed)[0];
     const files = pack.files.map((file) => file.path).sort().join();
@@ -241,8 +339,10 @@ describe() {
     const problems = [];
     const wanted = expected.split(",").sort().join();
     if (files !== wanted) problems.push(`files ${files}, expected ${wanted}`);
-    const binary = pack.files.find((file) => file.path === executable);
-    if (!binary || (binary.mode & 0o777) !== 0o755) problems.push(`${executable} is not mode 0755`);
+    for (const executable of executables.split(",")) {
+      const binary = pack.files.find((file) => file.path === executable);
+      if (!binary || (binary.mode & 0o777) !== 0o755) problems.push(`${executable} is not mode 0755`);
+    }
     if (problems.length > 0) {
       console.error(`error: ${pack.name}: ${problems.join("; ")}`);
       process.exit(1);
@@ -260,12 +360,19 @@ for package in $packages; do
   fi
   (cd "$stage/$package" && npm_config_userconfig="$npm_config" npm pack "$@" --json --ignore-scripts --offline >"$report")
   expected="$licences,README.md,bin/$bin,package.json"
+  executables="bin/$bin"
   if [ "$package" = "$bin" ]; then
     expected="$expected$launcher_files"
   else
     expected="$expected,$blood_notices"
+    case $package in
+      "$bin-linux-x64" | "$bin-linux-arm64")
+        expected="$expected,bin/$bin-static"
+        executables="$executables,bin/$bin-static"
+        ;;
+    esac
   fi
-  describe "$report" "$expected" "bin/$bin"
+  describe "$report" "$expected" "$executables"
 done
 
 if [ "$dry_run" = true ]; then

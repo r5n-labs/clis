@@ -259,11 +259,11 @@ With only a global config, outside the home directory, `atlas init` is added las
 
 ## The npm package
 
-`@r5n/atlas` holds a small `sh` launcher and installs one of `@r5n/atlas-darwin-arm64`, `@r5n/atlas-linux-x64` or `@r5n/atlas-linux-arm64` as an optional dependency. The launcher replaces itself with that platform's binary, so no Node process stays between you and Atlas, and the PID that you started is the PID of Atlas.
+`@r5n/atlas` holds a small `sh` launcher and installs one of `@r5n/atlas-darwin-arm64`, `@r5n/atlas-linux-x64` or `@r5n/atlas-linux-arm64` as an optional dependency. On Alpine, and on any Linux without glibc, a static program starts instead, which is slower at heavy work. A glibc older than 2.36 is not supported. The launcher replaces itself with the program, so no Node process stays between you and Atlas, and the PID that you started is the PID of Atlas.
 
 - The launcher passes the environment on unchanged, apart from what `/bin/sh` itself does for any program that it starts: it maintains `PWD`, `SHLVL` and `_`, and some shells, such as the `dash` of Debian and Ubuntu, drop every variable whose name is not a shell identifier (`spring.datasource.url`, `INPUT_MY-INPUT`).
 - When Atlas reports that its platform package is not installed, reinstall it without `--no-optional` or `--omit=optional`.
-- npm refuses to install the package on Windows. On Intel Macs, on Linux without glibc, such as Alpine, and in a Windows shell such as Git Bash, `atlas` exits 1 and names the supported platforms.
+- npm refuses to install the package on Windows. On Intel Macs, in a Windows shell such as Git Bash, and where the platform package is missing, `atlas` exits 1 and names the supported platforms.
 - Yarn Plug'n'Play is not supported.
 
 [Releasing atlas](release.md) describes how the packages are built and published.

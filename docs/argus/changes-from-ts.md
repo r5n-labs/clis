@@ -7,7 +7,7 @@ The Blood Argus keeps the features, file formats, `_tag`s and messages of the Ty
 | Change | Reason |
 | --- | --- |
 | Version 0.8.0 is one native executable per platform instead of a bundle that Bun runs. | No runtime has to be installed. Below 1.0.0 a minor version may drop platforms. |
-| There is no binary for Windows, Intel Macs, musl-based Linux such as Alpine, or a glibc older than 2.36. Version 0.7 stays available there. | Blood builds for macOS on arm64 and for Linux with glibc on x64 and arm64. |
+| There is no binary for Windows, Intel Macs, or a glibc older than 2.36. Version 0.7 stays available there. | Blood builds for macOS on arm64 and for Linux on x64 and arm64 with glibc or as a static musl program. |
 | The package holds a `sh` launcher at `bin/argus` and gets the binary from an optional dependency for each platform. `dist/cli.js` is gone. | npm and Bun install only the package that fits the machine. A script that started the file itself has to start `argus`. |
 | The judgement benchmark is gone. | It was a script of the repository that called internals of the TypeScript Argus, and never part of the package. |
 

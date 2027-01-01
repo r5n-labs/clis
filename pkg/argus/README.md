@@ -19,10 +19,10 @@ npm install -g @r5n/argus
 | Platform | Needs |
 | --- | --- |
 | macOS arm64 (Apple silicon) | macOS 15 or later |
-| Linux x64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); any x86-64 CPU |
-| Linux arm64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
+| Linux x64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04) or musl (Alpine 3.22); any x86-64 CPU |
+| Linux arm64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04) or musl (Alpine 3.22); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
 
-There is no binary for Windows, Intel Macs or musl-based Linux such as Alpine; the old `@r5n/argus@0.7`, which needs [Bun](https://bun.sh) 1.2.20 or later and gets no further releases, still runs there. Yarn Plug'n'Play is not supported.
+There is no binary for Windows or Intel Macs; the old `@r5n/argus@0.7`, which needs [Bun](https://bun.sh) 1.2.20 or later and gets no further releases, still runs there. Yarn Plug'n'Play is not supported. On Alpine, and on any Linux without glibc, a static program starts instead, which is slower at heavy work. A glibc older than 2.36 is not supported.
 
 `argus run` sends its requests with `curl`, and reviews of a change need Git; both have to be on `PATH`. Everything else works without them. The binary comes as an optional dependency for your platform: if Argus reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`.
 

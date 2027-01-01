@@ -10,7 +10,7 @@ set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 launcher=$here/npm/ariadne/bin/ariadne
 version=$(sed -n 's/^ *version: *"\(.*\)" *$/\1/p' "$here/package.blood")
-supported="Ariadne runs on macOS arm64, Linux x64 (glibc) and Linux arm64 (glibc), and the last version for other systems is installed with 'npm install -g @r5n/ariadne@0.18'"
+supported="Ariadne runs on macOS arm64, Linux x64 and Linux arm64, and the last version for other systems is installed with 'npm install -g @r5n/ariadne@0.18'"
 
 case "$(uname -s) $(uname -m)" in
   "Darwin arm64") platform=darwin-arm64 ;;
@@ -75,7 +75,8 @@ package() {
 program() {
   mkdir -p "$1/bin"
   cp "${2:-$stub}" "$1/bin/ariadne"
-  chmod 755 "$1/bin/ariadne"
+  cp "${3:-${2:-$stub}}" "$1/bin/ariadne-static"
+  chmod 755 "$1/bin/ariadne" "$1/bin/ariadne-static"
 }
 
 # What `npm install -g` makes below its prefix <root>; without <platform> as after --omit=optional.
@@ -236,17 +237,29 @@ system() {
   shift
   mkdir -p "$root"
   for marker in "$@"; do mkdir -p "$root$marker"; done
-  sed -e "s|/lib64/ld-linux|$root&|g" -e "s|/lib/ld-linux|$root&|g" -e "s|/System/Library/CoreServices|$root&|g" "$launcher" > "$root/launcher"
+  sed -e "s|/lib64/ld-linux|$root&|g" -e "s|/lib/ld-linux|$root&|g" \
+    -e "s|/lib/ld-musl|$root&|g" -e "s|/System/Library/CoreServices|$root&|g" "$launcher" > "$root/launcher"
 }
 X64=/lib64/ld-linux-x86-64.so.2
 ARM64=/lib/ld-linux-aarch64.so.1
+MUSL_X64=/lib/ld-musl-x86_64.so.1
+MUSL_ARM64=/lib/ld-musl-aarch64.so.1
 MAC=/System/Library/CoreServices
 system mac $MAC
 system x64 $X64
 system arm64 $ARM64
+system musl-x64 $MUSL_X64
+system musl-arm64 $MUSL_ARM64
+system gcompat-x64 $X64 $MUSL_X64
+system gcompat-arm64 $ARM64 $MUSL_ARM64
 system both $X64 $ARM64
 system bare
-expect_eq "the markers of the launcher" "$(grep -c "$systems/both/" "$systems/both/launcher")" 5
+for marker in "$X64" "$ARM64"; do
+  grep -q "$systems/both$marker" "$systems/both/launcher" || fail "the launcher does not check $marker"
+done
+for marker in "$X64" "$MUSL_X64"; do
+  grep -q "$systems/gcompat-x64$marker" "$systems/gcompat-x64/launcher" || fail "the launcher does not check $marker"
+done
 
 # shims <kernel> <machine> [<answer of sysctl>]: a search path on which uname gives these names.
 shims() {
@@ -258,26 +271,33 @@ shims() {
   echo "$dir:$PATH"
 }
 
-# expect_program <label> <system> <kernel> <machine> <platform> [<answer of sysctl>]: starts the program of
-# <platform> in an installation that has those of all three.
+# expect_program <label> <system> <kernel> <machine> <platform> <suffix> [<answer of sysctl>]: starts the
+# program of <platform><suffix> in an installation that has the programs of all three.
 expect_program() {
   root=$scratch/every-$2
   if [ ! -d "$root" ]; then
     npm_global "$root" "" "$systems/$2/launcher"
     for each in darwin-arm64 linux-x64 linux-arm64; do program "$root/lib/node_modules/@r5n/ariadne/node_modules/@r5n/ariadne-$each"; done
   fi
-  out=$(PATH=$(shims "$3" "$4" "${6:-0}") "$root/bin/ari" which) || fail "$1: exited $?"
+  out=$(PATH=$(shims "$3" "$4" "${7:-0}") "$root/bin/ari" which) || fail "$1: exited $?"
   case $out in
-    */@r5n/ariadne-"$5"/bin/ariadne) ;;
-    *) fail "$1: expected the program for $5, got [$out]" ;;
+    */@r5n/ariadne-"$5"/bin/ariadne"$6") ;;
+    *) fail "$1: expected the program for $5$6, got [$out]" ;;
   esac
 }
-expect_program "macOS on arm64" mac Darwin arm64 darwin-arm64
-expect_program "a shell translated by Rosetta" mac Darwin x86_64 darwin-arm64 1
-expect_program "Linux on x64" x64 Linux x86_64 linux-x64
-expect_program "Linux on arm64" arm64 Linux aarch64 linux-arm64
-expect_program "Linux on x64 with a loader for arm64" both Linux x86_64 linux-x64
-expect_program "Linux on arm64 with a loader for x64" both Linux aarch64 linux-arm64
+expect_program "macOS on arm64" mac Darwin arm64 darwin-arm64 ""
+expect_program "a shell translated by Rosetta" mac Darwin x86_64 darwin-arm64 "" 1
+expect_program "Linux on x64 with glibc" x64 Linux x86_64 linux-x64 ""
+expect_program "Linux on arm64 with glibc" arm64 Linux aarch64 linux-arm64 ""
+expect_program "Linux on x64 with musl" musl-x64 Linux x86_64 linux-x64 -static
+expect_program "Linux on arm64 with musl" musl-arm64 Linux aarch64 linux-arm64 -static
+expect_program "Linux on x64 with both loaders" gcompat-x64 Linux x86_64 linux-x64 -static
+expect_program "Linux on arm64 with both loaders" gcompat-arm64 Linux aarch64 linux-arm64 -static
+expect_program "Linux on x64 with neither loader" bare Linux x86_64 linux-x64 -static
+expect_program "Linux on arm64 with neither loader" bare Linux aarch64 linux-arm64 -static
+expect_program "Linux on x64 with a loader for arm64" both Linux x86_64 linux-x64 ""
+expect_program "Linux on arm64 with a loader for x64" both Linux aarch64 linux-arm64 ""
+expect_program "Linux arm64 by its other name" arm64 Linux arm64 linux-arm64 ""
 
 # expect_refusal <label> <message> <system> <kernel> <machine> [<answer of sysctl>]: what a hook says that
 # cannot start ari, in an installation without the platform packages.
@@ -300,12 +320,47 @@ expect_refusal "Rosetta without the package" "$(missing darwin-arm64 "Darwin x86
 expect_refusal "Linux x64 without the package" "$(missing linux-x64 "Linux x86_64")" x64 Linux x86_64
 expect_refusal "Linux arm64 without the package" "$(missing linux-arm64 "Linux aarch64")" arm64 Linux aarch64
 expect_refusal "Linux arm64 by its other name" "$(missing linux-arm64 "Linux arm64")" arm64 Linux arm64
+expect_refusal "Linux x64 with musl and no package" "$(missing linux-x64 "Linux x86_64")" musl-x64 Linux x86_64
+expect_refusal "Linux x64 with neither loader and no package" "$(missing linux-x64 "Linux x86_64")" bare Linux x86_64
 expect_refusal "an Intel Mac" "ari: unsupported platform Darwin x86_64; $supported" mac Darwin x86_64
-expect_refusal "musl on x64" "ari: unsupported platform Linux x86_64 without the glibc loader $systems/bare$X64; $supported" bare Linux x86_64
-expect_refusal "musl on arm64" "ari: unsupported platform Linux aarch64 without the glibc loader $systems/bare$ARM64; $supported" bare Linux aarch64
 expect_refusal "FreeBSD" "ari: unsupported platform FreeBSD amd64; $supported" bare FreeBSD amd64
 expect_refusal "32-bit Arm" "ari: unsupported platform Linux armv7l; $supported" bare Linux armv7l
 expect_refusal "Git Bash on Windows" "ari: unsupported platform MINGW64_NT-10.0-26100 x86_64; $supported" bare MINGW64_NT-10.0-26100 x86_64
+
+# expect_missing_static <label> <system> <kernel> <machine> <platform>: an older platform package holds only
+# the glibc program, and the launcher must report the package as not installed.
+expect_missing_static() {
+  for layout in npm_global bun_global; do
+    root=$scratch/old-$2-$layout
+    if [ ! -d "$root" ]; then
+      "$layout" "$root" "$5" "$systems/$2/launcher"
+      if [ "$layout" = npm_global ]; then
+        rm -f "$root/lib/node_modules/@r5n/ariadne/node_modules/@r5n/ariadne-$5/bin/ariadne-static"
+      else
+        rm -f "$root/install/global/node_modules/@r5n/ariadne-$5/bin/ariadne-static"
+      fi
+    fi
+    status=0
+    out=$(echo '{}' | PATH=$(shims "$3" "$4") "$root/bin/ari" hook claude before-edit 2>"$scratch/said") || status=$?
+    expect_eq "$1, $layout: exit code" "$status" 1
+    expect_eq "$1, $layout: standard output" "$out" ""
+    expect_eq "$1, $layout: message" "$(cat "$scratch/said")" "$(missing "$5" "$3 $4")"
+  done
+}
+expect_missing_static "an older package on musl x64" musl-x64 Linux x86_64 linux-x64
+expect_missing_static "an older package on both loaders" gcompat-x64 Linux x86_64 linux-x64
+expect_missing_static "an older package with neither loader" bare Linux x86_64 linux-x64
+expect_missing_static "an older package on musl arm64" musl-arm64 Linux aarch64 linux-arm64
+
+# An older platform package with only the glibc program still starts it on glibc.
+old_root=$scratch/old-glibc
+npm_global "$old_root" linux-x64 "$systems/x64/launcher"
+rm -f "$old_root/lib/node_modules/@r5n/ariadne/node_modules/@r5n/ariadne-linux-x64/bin/ariadne-static"
+out=$(PATH=$(shims Linux x86_64) "$old_root/bin/ari" which) || fail "an older package on glibc: exited $?"
+case $out in
+  */@r5n/ariadne-linux-x64/bin/ariadne) ;;
+  *) fail "an older package on glibc: expected the glibc program, got [$out]" ;;
+esac
 
 # expect_unusable <label> <root>: the program is there and cannot be used.
 expect_unusable() {
@@ -318,10 +373,12 @@ expect_unusable() {
   done
 }
 bun_global "$scratch/locked" "$platform"
-chmod 644 "$scratch/locked/install/global/node_modules/@r5n/ariadne-$platform/bin/ariadne"
+chmod 644 "$scratch/locked/install/global/node_modules/@r5n/ariadne-$platform/bin/ariadne" \
+  "$scratch/locked/install/global/node_modules/@r5n/ariadne-$platform/bin/ariadne-static"
 expect_unusable "a program that nobody may start" "$scratch/locked"
 bun_global "$scratch/empty" "$platform"
 : > "$scratch/empty/install/global/node_modules/@r5n/ariadne-$platform/bin/ariadne"
+: > "$scratch/empty/install/global/node_modules/@r5n/ariadne-$platform/bin/ariadne-static"
 expect_unusable "an empty program" "$scratch/empty"
 
 if [ "$failures" -ne 0 ]; then

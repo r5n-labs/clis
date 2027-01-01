@@ -5,7 +5,8 @@
 #   sh scripts/pack-stand-ins.sh <directory>
 #
 # The stand-in of this platform prints the version of its CLI for --version, and otherwise its name and its
-# arguments with exit code 7. Those of the other platforms are only the header that pack.sh looks at.
+# arguments with exit code 7. Those of the other platforms are only the headers and program headers that
+# pack.sh looks at.
 set -eu
 
 if [ $# -ne 1 ]; then
@@ -14,6 +15,7 @@ if [ $# -ne 1 ]; then
 fi
 
 repository=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+. "$repository/scripts/stand-ins.sh"
 mkdir "$1"
 out=$(CDPATH= cd -- "$1" && pwd)
 
@@ -28,18 +30,7 @@ scratch=$(mktemp -d "${TMPDIR:-/tmp}/stand-ins.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
 
-cat > "$scratch/stand-in.c" <<'END'
-#include <stdio.h>
-#include <string.h>
-
-int main(int count, char **words) {
-  if (count == 2 && strcmp(words[1], "--version") == 0) return puts(REPORT) < 0;
-  fputs(NAME, stdout);
-  for (int index = 1; index < count; index++) printf("|%s", words[index]);
-  putchar('\n');
-  return 7;
-}
-END
+write_stand_in_c "$scratch/stand-in.c"
 
 units=0
 for settings in "$repository"/pkg/*/release.conf; do
@@ -50,10 +41,25 @@ for settings in "$repository"/pkg/*/release.conf; do
   binaries=$scratch/$unit
   mkdir "$binaries"
   printf '\317\372\355\376\014\000\000\001' > "$binaries/$bin-darwin-arm64"
-  printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\076\000' > "$binaries/$bin-linux-x64"
-  printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\267\000' > "$binaries/$bin-linux-arm64"
-  rm "$binaries/$bin-$host"
-  cc -DNAME="\"$bin\"" -DREPORT="\"$reports $version\"" -o "$binaries/$bin-$host" "$scratch/stand-in.c"
+  write_fake_elf "$binaries/$bin-linux-x64" x64 glibc
+  write_fake_elf "$binaries/$bin-linux-x64-static" x64 static
+  write_fake_elf "$binaries/$bin-linux-arm64" arm64 glibc
+  write_fake_elf "$binaries/$bin-linux-arm64-static" arm64 static
+  case $host in
+    darwin-arm64)
+      rm -f "$binaries/$bin-darwin-arm64"
+      cc -DNAME="\"$bin\"" -DREPORT="\"$reports $version\"" -o "$binaries/$bin-darwin-arm64" "$scratch/stand-in.c"
+      ;;
+    linux-x64 | linux-arm64)
+      rm -f "$binaries/$bin-$host" "$binaries/$bin-$host-static"
+      cc -DNAME="\"$bin\"" -DREPORT="\"$reports $version\"" -o "$binaries/$bin-$host" "$scratch/stand-in.c"
+      if command -v musl-gcc >/dev/null 2>&1; then
+        musl-gcc -static -DNAME="\"$bin\"" -DREPORT="\"$reports $version\"" -o "$binaries/$bin-$host-static" "$scratch/stand-in.c"
+      else
+        cc -static -DNAME="\"$bin\"" -DREPORT="\"$reports $version\"" -o "$binaries/$bin-$host-static" "$scratch/stand-in.c"
+      fi
+      ;;
+  esac
   echo "== $unit"
   sh "$repository/scripts/pack.sh" "$unit" --binaries "$binaries"
   cp "$repository/pkg/$unit/.build/npm/tarballs/"*.tgz "$out/"

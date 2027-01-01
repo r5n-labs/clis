@@ -15,7 +15,7 @@ Hydra 3.0 is a native program instead of a script that Bun runs. Commands, optio
 
 Until the definition is renewed, a service that is killed with `SIGKILL` leaves the supervisor running, because only Bun gets that signal. The supervisor keeps the runners alive, and those that the service manager starts beside it end with `SupervisorRunning` until it ends; `hydra service` shows its pid.
 
-There is no 3.0 for Windows, which never worked, for Intel Macs and for musl-based Linux such as Alpine. Stay on `@r5n/hydra@2` there; it needs Bun and gets no further releases.
+There is no 3.0 for Windows, which never worked, or for Intel Macs. Stay on `@r5n/hydra@2` there; it needs Bun and gets no further releases. Hydra 3.0 through 3.2.0 do not run on Alpine; Alpine needs a version after 3.2.0. On Alpine, and on any Linux without glibc, a static program starts instead, which is slower at heavy work. A glibc older than 2.36 is not supported.
 
 To go back to 2.1, run `hydra service uninstall`, install `@r5n/hydra@2` and run `hydra service install` with it: Hydra 2 has no program at the path that the new definition starts.
 
