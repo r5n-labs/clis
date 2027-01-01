@@ -25,7 +25,7 @@ Build each binary natively with the pinned toolchain:
 sh scripts/build-release.sh atlas "$RUNNER_TEMP/atlas-<platform>"
 ```
 
-`build-release.sh` refuses any Blood but the `toolchain` that the root `workspace.blood` pins (0.0.30) and builds with `--release --opt z --lto full`.
+`build-release.sh` refuses any Blood but the `toolchain` that the root `workspace.blood` pins (0.0.30) and builds with `--release --opt s --lto full`.
 
 ### CPU and glibc
 
@@ -53,7 +53,7 @@ Run the Blood suite on each runner before packing: `sh scripts/test.sh atlas`, t
 | Linux x64, `build-release.sh` on `ubuntu-24.04` (glibc 2.39, Clang 18.1.3) | 903,616 bytes |
 | Linux arm64, `build-release.sh` on `ubuntu-24.04-arm` (glibc 2.39, Clang 18.1.3) | 764,696 bytes |
 
-These sizes come from pull request #227, the first with `BLOOD_CPU=generic` on x64. The `Blood` job of `ci.yml` writes the current ones to its summary.
+These sizes come from pull request #227, the first with `BLOOD_CPU=generic` on x64, when the script still built with `--opt z`; `--opt s` adds about a third. The `Blood` job of `ci.yml` writes the current ones to its summary.
 
 `pkg/atlas/release.conf` holds the budget, 1.5 MB (1,572,864 bytes). `build-release.sh` fails when the binary exceeds it, naming the size and the budget, and the release plan reads the same line, so the CI job, `pack.sh` and a release job share it.
 
