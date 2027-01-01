@@ -89,6 +89,84 @@ run env BLOOD="$bin/blood" sh "$scratch/shared/scripts/test.sh" tool --part 6/6
 same "a part without a test" "$status" 2
 rm "$bin/blood"
 
+it "checks the contract after the build and judges breaking changes by version and breaking commits"
+stand_in=$scratch/ci-stand-in
+place "$stand_in" 755 <<'STUB'
+#!/bin/sh
+[ "$*" = "--help --json" ] || exit 2
+exec jq -c . "$(dirname -- "$0")/state.json"
+STUB
+ci_contract_fixture() {
+  dir=$1
+  cli=$2
+  version=$3
+  message=$4
+  filter=$5
+  update=$6
+  mkdir -p "$dir/scripts" "$dir/pkg/$cli/src" "$dir/pkg/$cli/.build"
+  cp "$repository/scripts/contract.sh" "$dir/scripts/contract.sh"
+  cp "$stand_in" "$dir/pkg/$cli/.build/$cli"
+  printf 'Package {\n    name: "%s"\n    version: "%s"\n    entry: "%s.main"\n    src: "src"\n}\n' "$cli" "$version" "$cli" | place "$dir/pkg/$cli/package.blood"
+  printf 'namespace %s\n' "$cli" | place "$dir/pkg/$cli/src/main.blood"
+  printf '{"name":"Tool","bin":"%s","version":"0.1.0","exitCodes":{"0":"success","1":"failure","2":"usage error"},"options":[{"name":"help","flag":"--help","alias":"-h","type":"boolean","description":"Show help"}],"commands":[{"name":"old","path":"%s old","description":"Old","json":true,"positionals":[],"options":[{"name":"force","flag":"--force","alias":"-f","type":"boolean","description":"Force"},{"name":"out","flag":"--out","alias":"-o","type":"string","description":"Out"}],"commands":[]}],"retired":[]}\n' "$cli" "$cli" | place "$dir/pkg/$cli/.build/state.json"
+  (cd "$dir" && sh scripts/contract.sh "$cli") > /dev/null
+  commit_all "$dir" base
+  ci_base=$(git -C "$dir" rev-parse HEAD)
+  jq "$filter" "$dir/pkg/$cli/.build/state.json" > "$scratch/ci-state.json"
+  cp "$scratch/ci-state.json" "$dir/pkg/$cli/.build/state.json"
+  if [ "$update" = yes ]; then (cd "$dir" && sh scripts/contract.sh "$cli") > /dev/null; fi
+  commit_all "$dir" "$message"
+  ci_head=$(git -C "$dir" rev-parse HEAD)
+  : > "$dir/summary"
+}
+run_ci_contract_step() {
+  run_step "$ci" package-tests "Check the command-line contract" "$1" TESTS="$2" EVENT_NAME=pull_request \
+    BASE_REPOSITORY=r5n-labs/clis BASE_SHA="$ci_base" HEAD_SHA="$ci_head" GITHUB_STEP_SUMMARY="$1/summary"
+}
+removed_out='.commands[0].options |= map(select(.flag != "--out"))'
+added_new='.commands[0].options += [{"name":"new","flag":"--new","alias":"-n","type":"string","description":"New"}]'
+
+ci_contract_fixture "$scratch/ci-lo" lo 0.2.0 "feat: break" "$removed_out" yes
+run_ci_contract_step "$scratch/ci-lo" lo
+same "0.x status" "$status" 0
+has "0.x note" "$said" "below 1.0.0"
+has "0.x summary" "$(cat "$scratch/ci-lo/summary")" "breaking"
+has "0.x heading" "$(cat "$scratch/ci-lo/summary")" "Command-line contract: lo 0.2.0"
+
+ci_contract_fixture "$scratch/ci-hi" hi 1.0.0 "feat: break" "$removed_out" yes
+run_ci_contract_step "$scratch/ci-hi" hi
+same "1.x status" "$status" 1
+has "1.x error" "$told" "breaking contract change"
+has "1.x summary" "$(cat "$scratch/ci-hi/summary")" "breaking"
+
+ci_contract_fixture "$scratch/ci-mark" mark 1.0.0 "feat!: break" "$removed_out" yes
+run_ci_contract_step "$scratch/ci-mark" mark
+same "breaking commit status" "$status" 0
+has "breaking commit note" "$said" "allowed by a breaking commit"
+has "breaking commit summary" "$(cat "$scratch/ci-mark/summary")" "marked as breaking"
+
+ci_contract_fixture "$scratch/ci-compatible" comp 1.0.0 "feat: add" "$added_new" yes
+run_ci_contract_step "$scratch/ci-compatible" comp
+same "compatible status" "$status" 0
+has "compatible summary" "$(cat "$scratch/ci-compatible/summary")" "compatible"
+
+# develop gained a command after the branch left it.
+ci_contract_fixture "$scratch/ci-behind" behind 1.0.0 "feat: add" "$added_new" yes
+git -C "$scratch/ci-behind" checkout -q -b develop "$ci_base"
+jq '.commands += [{"json":true,"options":[],"path":"behind later","positionals":[]}]' "$scratch/ci-behind/pkg/behind/contract.json" > "$scratch/ci-later.json"
+cp "$scratch/ci-later.json" "$scratch/ci-behind/pkg/behind/contract.json"
+commit_all "$scratch/ci-behind" "feat: later"
+ci_base=$(git -C "$scratch/ci-behind" rev-parse HEAD)
+git -C "$scratch/ci-behind" checkout -q "$ci_head"
+run_ci_contract_step "$scratch/ci-behind" behind
+same "behind status" "$status" 0
+has "behind summary" "$(cat "$scratch/ci-behind/summary")" "compatible"
+
+ci_contract_fixture "$scratch/ci-stale" stale 0.2.0 "feat: add" "$added_new" no
+run_ci_contract_step "$scratch/ci-stale" stale
+same "stale status" "$status" 1
+has "stale difference" "$said" "added command-option stale old --new"
+
 it "runs the Blood job on macOS arm64, Linux x64 and Linux arm64, each to its end, within a time limit"
 holds "the matrix" "$ci" '.jobs.blood | .name == "Blood (${{ matrix.os }})" and .["runs-on"] == "${{ matrix.os }}"
   and .strategy == { "fail-fast": false, matrix: { os: ["macos-15", "ubuntu-24.04", "ubuntu-24.04-arm"] } } and (.["timeout-minutes"] | type == "number")'

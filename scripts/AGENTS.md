@@ -19,6 +19,7 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. What more than one package ne
 - `ci-passed.sh <commit>` waits until CI has passed on the files of that commit. The release calls it in place of tests of its own.
 - `cancel-waiting-releases.sh <commit>` cancels the release runs that wait for their approval and whose packages the release of that commit all holds. A run that publishes, or that alone holds a package, is left alone.
 - `file-size.sh` fails on a tracked `.blood`, `.sh`, `.js` or `.mjs` file over 1000 lines, except files that `.gitattributes` calls `linguist-generated`.
+- `contract.sh <cli>` writes `pkg/<cli>/contract.json` from the built program's `--help --json`, the one way in which it starts the program, and from the `_tag` values in the CLI's and `clikit`'s sources; `--check` prints each `added`, `removed` or `changed` difference and fails when the file is not current; `--against <git-ref>` classifies the change since that ref, exits 1 for `breaking`, and treats a removed command that became a retired path as `compatible`. It needs the built program from `sh scripts/test.sh <cli>` and jq.
 - `pack-stand-ins.sh <directory>` packs all packages of all CLIs with stand-in programs, and `install-test.sh <directory>` installs them and starts every command. Neither needs a toolchain of Blood.
 - `npm-fixture.sh`, `registry.js` and `at-terminal.sh`: for tests that install packages. An npm with a home of its own, a registry on the loopback address that serves a directory of tarballs, and a terminal that types an answer.
 
@@ -31,6 +32,7 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. What more than one package ne
 | Name | Guards |
 |------|--------|
 | `release-units`, `file-size`, `ci-passed`, `cancel-waiting-releases` | the programs above |
+| `contract` | `contract.sh` with a stand-in program: writing and checking the file, added and removed options, a command moved to a retired path, a changed alias, and a removed tag |
 | `ci-workflow`, `release-workflow`, `ariadne-verify` | triggers, rights, order and pins of the workflows, and the scripts of their steps, which run in a fixture as GitHub runs them |
 | `blood-installer` | `install-blood.sh` with a stand-in for `curl` |
 | `packaging` | the launchers, manifests, versions and schema addresses of the five CLIs, the digests of the generated tables of ariadne, and that ariadne waits and writes through its `platform/` |

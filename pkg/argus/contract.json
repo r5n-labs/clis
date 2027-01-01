@@ -1,0 +1,51 @@
+{
+  "commands": [
+    {"json":true,"options":[],"path":"argus completions","positionals":[{"name":"shell","required":true,"variadic":false}]},
+    {"json":true,"options":[{"alias":null,"name":"--config","takesValue":true,"type":"string"}],"path":"argus config","positionals":[]},
+    {"json":false,"options":[{"alias":null,"name":"--config","takesValue":true,"type":"string"}],"path":"argus config preset","positionals":[{"name":"names","required":false,"variadic":true}]},
+    {"json":false,"options":[{"alias":null,"name":"--config","takesValue":true,"type":"string"},{"alias":null,"name":"--file","takesValue":true,"type":"string"},{"alias":null,"name":"--remove","takesValue":false,"type":"boolean"}],"path":"argus config question","positionals":[{"name":"group","required":true,"variadic":false},{"name":"id","required":false,"variadic":false}]},
+    {"json":false,"options":[{"alias":null,"name":"--config","takesValue":true,"type":"string"}],"path":"argus config set","positionals":[{"name":"key","required":true,"variadic":false},{"name":"value","required":true,"variadic":false}]},
+    {"json":true,"options":[{"alias":null,"name":"--config","takesValue":true,"type":"string"},{"alias":null,"name":"--preset","takesValue":true,"type":"string"},{"alias":null,"name":"--root","takesValue":true,"type":"string"}],"path":"argus init","positionals":[]},
+    {"json":false,"options":[],"path":"argus report","positionals":[]},
+    {"json":true,"options":[{"alias":null,"name":"--base","takesValue":true,"type":"string"},{"alias":null,"name":"--config","takesValue":true,"type":"string"},{"alias":null,"name":"--include-verified","takesValue":false,"type":"boolean"},{"alias":null,"name":"--only","takesValue":true,"type":"string"}],"path":"argus report create","positionals":[]},
+    {"json":true,"options":[{"alias":null,"name":"--config","takesValue":true,"type":"string"},{"alias":null,"name":"--html","takesValue":false,"type":"boolean"},{"alias":null,"name":"--include-verified","takesValue":false,"type":"boolean"},{"alias":null,"name":"--queue","takesValue":true,"type":"string"},{"alias":null,"name":"--sarif","takesValue":false,"type":"boolean"},{"alias":null,"name":"--snapshot","takesValue":true,"type":"string"}],"path":"argus report export","positionals":[{"name":"target","required":false,"variadic":false}]},
+    {"json":true,"options":[{"alias":null,"name":"--config","takesValue":true,"type":"string"},{"alias":null,"name":"--include-verified","takesValue":false,"type":"boolean"},{"alias":null,"name":"--page","takesValue":true,"type":"number"},{"alias":null,"name":"--queue","takesValue":true,"type":"string"},{"alias":null,"name":"--snapshot","takesValue":true,"type":"string"}],"path":"argus report list","positionals":[]},
+    {"json":true,"options":[{"alias":null,"name":"--config","takesValue":true,"type":"string"},{"alias":null,"name":"--snapshot","takesValue":true,"type":"string"}],"path":"argus report show","positionals":[{"name":"id","required":false,"variadic":false}]},
+    {"json":true,"options":[{"alias":null,"name":"--base","takesValue":true,"type":"string"},{"alias":null,"name":"--config","takesValue":true,"type":"string"}],"path":"argus report verify","positionals":[{"name":"file","required":false,"variadic":false}]},
+    {"json":true,"options":[{"alias":null,"name":"--base","takesValue":true,"type":"string"},{"alias":null,"name":"--concurrency","takesValue":true,"type":"number"},{"alias":null,"name":"--config","takesValue":true,"type":"string"},{"alias":null,"name":"--dry-run","takesValue":false,"type":"boolean"},{"alias":null,"name":"--fail-on","takesValue":true,"type":"string"},{"alias":null,"name":"--follow-up-limit","takesValue":true,"type":"number"},{"alias":null,"name":"--limit","takesValue":true,"type":"number"},{"alias":null,"name":"--only","takesValue":true,"type":"string"},{"alias":null,"name":"--retries","takesValue":true,"type":"number"}],"path":"argus run","positionals":[]}
+  ],
+  "exitCodes": ["0","1","2"],
+  "options": [
+    {"alias":"-h","name":"--help","takesValue":false,"type":"boolean"},
+    {"alias":"-i","name":"--interactive","takesValue":false,"type":"boolean"},
+    {"alias":"-j","name":"--json","takesValue":false,"type":"boolean"},
+    {"alias":"-v","name":"--version","takesValue":false,"type":"boolean"}
+  ],
+  "retired": [
+    {"path":"argus check","replacement":"argus run --dry-run"},
+    {"path":"argus config preset add","replacement":"argus config preset <names...>"},
+    {"path":"argus config preset upgrade","replacement":"argus config preset comment-contradictions contract-explanations test-meaningfulness test-promises"},
+    {"path":"argus config question add","replacement":"argus config question <group> --file <question.json>"},
+    {"path":"argus config question edit","replacement":"argus config question <group> <id> --file <patch.json>"},
+    {"path":"argus config question remove","replacement":"argus config question <group> <id> --remove"},
+    {"path":"argus config show","replacement":"argus config --json"},
+    {"path":"argus report batch","replacement":"argus report export <number>"},
+    {"path":"argus report evidence","replacement":"argus report show <evidence-id>"},
+    {"path":"argus report html","replacement":"argus report export --html [path]"},
+    {"path":"argus verify","replacement":"argus report verify <verdicts.json>"}
+  ],
+  "tags": [
+    "CacheLockReplaceFailed",
+    "Cancel",
+    "Error",
+    "Exit",
+    "InvalidApiUrl",
+    "RequestFailure",
+    "RetiredCommand",
+    "Signal",
+    "SyntaxNotUnderstood",
+    "UnreadableDirectory",
+    "UnreadableFile",
+    "UsageError"
+  ]
+}

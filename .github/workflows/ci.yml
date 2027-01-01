@@ -185,6 +185,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
@@ -211,6 +212,68 @@ jobs:
             */*) sh scripts/test.sh "${TESTS% *}" --part "${TESTS#* }" ;;
             *) for package in $TESTS; do sh scripts/test.sh "$package"; done ;;
           esac
+
+      - name: Check the command-line contract
+        env:
+          TESTS: ${{ matrix.tests }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REPOSITORY: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          case "$TESTS" in
+            */*) packages=${TESTS% *} ;;
+            *) packages=$TESTS ;;
+          esac
+          breaking=
+          if [ "$EVENT_NAME" = pull_request ]; then
+            if ! git cat-file -e "$BASE_SHA^{commit}" 2> /dev/null; then
+              git fetch --no-tags "https://github.com/${BASE_REPOSITORY:?}" "$BASE_SHA"
+            fi
+            # What develop gained since the branch left it is not taken away by this pull request.
+            base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+            commits=$(git log --format=%B "$base..$HEAD_SHA")
+            if printf '%s\n' "$commits" | grep -Eq '^[A-Za-z][A-Za-z0-9_-]*(\([^)]*\))?!: |^BREAKING[ -]CHANGE:[[:space:]]+[^[:space:]]'; then
+              breaking=1
+            fi
+          fi
+          failed=0
+          for cli in $packages; do
+            [ "$cli" != clikit ] || continue
+            sh scripts/contract.sh "$cli" --check
+            if [ "$EVENT_NAME" != pull_request ]; then continue; fi
+            version=$(sed -n 's/^ *version: "\([^"]*\)"$/\1/p' "pkg/$cli/package.blood" | head -n 1)
+            major=${version%%.*}
+            status=0
+            comparison=$(sh scripts/contract.sh "$cli" --against "$base") || status=$?
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              {
+                echo "### Command-line contract: $cli $version"
+                echo
+                echo '```'
+                printf '%s\n' "$comparison"
+                echo '```'
+                if [ "$status" -ne 0 ] && [ -n "$breaking" ]; then
+                  echo "A commit of this pull request is marked as breaking, so this is allowed."
+                fi
+                echo
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+            if [ "$status" -eq 0 ]; then continue; fi
+            if [ "$status" -ne 1 ]; then
+              echo "error: the contract comparison of $cli failed with status $status" >&2
+              failed=1
+            elif [ "$major" = 0 ]; then
+              echo "note: $cli $version is below 1.0.0; the breaking contract change is information only"
+            elif [ -n "$breaking" ]; then
+              echo "note: $cli $version has a breaking contract change, allowed by a breaking commit"
+            else
+              echo "error: $cli $version has a breaking contract change since $base; mark a commit of the pull request as breaking, or keep the contract compatible" >&2
+              failed=1
+            fi
+          done
+          exit "$failed"
 
   blood:
     name: Blood (${{ matrix.os }})

@@ -1,0 +1,48 @@
+{
+  "commands": [
+    {"json":true,"options":[{"alias":null,"name":"--cwd","takesValue":true,"type":"string"},{"alias":"-p","name":"--profile","takesValue":true,"type":"string"}],"path":"atlas check","positionals":[]},
+    {"json":true,"options":[],"path":"atlas completions","positionals":[{"name":"SHELL","required":true,"variadic":false}]},
+    {"json":true,"options":[{"alias":null,"name":"--cwd","takesValue":true,"type":"string"},{"alias":"-f","name":"--force","takesValue":false,"type":"boolean"},{"alias":"-o","name":"--out","takesValue":true,"type":"string"},{"alias":"-p","name":"--profile","takesValue":true,"type":"string"}],"path":"atlas export","positionals":[]},
+    {"json":true,"options":[{"alias":"-g","name":"--global","takesValue":false,"type":"boolean"}],"path":"atlas init","positionals":[]},
+    {"json":true,"options":[{"alias":null,"name":"--cwd","takesValue":true,"type":"string"}],"path":"atlas profiles","positionals":[{"name":"PROFILE","required":false,"variadic":false}]},
+    {"json":false,"options":[{"alias":null,"name":"--cwd","takesValue":true,"type":"string"},{"alias":"-p","name":"--profile","takesValue":true,"type":"string"}],"path":"atlas run","positionals":[{"name":"COMMAND","required":false,"variadic":true}]}
+  ],
+  "exitCodes": ["0","1","2","126","127","other"],
+  "options": [
+    {"alias":"-h","name":"--help","takesValue":false,"type":"boolean"},
+    {"alias":"-j","name":"--json","takesValue":false,"type":"boolean"},
+    {"alias":"-V","name":"--version","takesValue":false,"type":"boolean"}
+  ],
+  "retired": [
+    {"path":"atlas profiles list","replacement":"atlas profiles"},
+    {"path":"atlas profiles show","replacement":"atlas profiles <profile>"}
+  ],
+  "tags": [
+    "AtlasCommandNotExecutable",
+    "AtlasCommandNotFound",
+    "AtlasEnvFileMissing",
+    "AtlasInvalidConfig",
+    "AtlasInvalidDotenv",
+    "AtlasInvalidEncoding",
+    "AtlasMissingSecret",
+    "AtlasNoHome",
+    "AtlasNoWorkingDirectory",
+    "AtlasNothingToExport",
+    "AtlasNulValue",
+    "AtlasOutputExists",
+    "AtlasOutputNotFile",
+    "AtlasProfileCycle",
+    "AtlasReadFailed",
+    "AtlasSignalFailed",
+    "AtlasSpawnFailed",
+    "AtlasUnknownProfile",
+    "AtlasUntrustedConfig",
+    "AtlasWriteFailed",
+    "Cancel",
+    "DotenvUnrepresentableValue",
+    "Error",
+    "RetiredCommand",
+    "Signal",
+    "UsageError"
+  ]
+}

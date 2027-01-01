@@ -21,12 +21,13 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. Run `actionlint` and `sh scri
 | `Integration Tests` | installs those tarballs with npm from a registry on the loopback address and starts every command (`scripts/install-test.sh`) |
 | `Release Check` | `sis check` |
 | `Ariadne Verify` | `ari verify --base`, see below |
-| `<packages> (<runner>)` | tests of `clikit` and the five CLIs on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`. The packages stand in the matrix of `package-tests`; `ariadne 1/3` is the first of three parts (`scripts/test.sh ariadne --part 1/3`) |
+| `<packages> (<runner>)` | tests of `clikit` and the five CLIs on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`, then `scripts/contract.sh <cli> --check` and, on a pull request, `--against <base>`. The packages stand in the matrix of `package-tests`; `ariadne 1/3` is the first of three parts (`scripts/test.sh ariadne --part 1/3`) |
 | `Blood (<runner>)` | on the same runners the launchers of the five CLIs, their release binaries, smoke tests and updates; Blood 0.0.30 does not link for Linux on macOS |
 | `Linux Launchers` | the entry files that services of Hydra 2 and runs of Ariadne 0.18 still start, in the images of `BUN_IMAGES` |
 
 - The ruleset `develop only through checked pull requests` requires the jobs of the first seven rows by name, except `Linux Tests`. Renaming one blocks every pull request until the ruleset changes. `Release Check` and `Ariadne Verify` run on pull requests and dispatched runs, the others on every event.
 - A new CLI joins `Build` and `Integration Tests` through its `release.conf`.
+- The contract check fails on an out-of-date `pkg/<cli>/contract.json`. A breaking change since the pull request left `develop` is information in the job summary for a package below 1.0.0, and fails for a package from 1.0.0 on unless a commit of the pull request is marked as breaking. The `package-tests` checkout fetches all history, for the base and the commits of the pull request.
 - `package-tests`, `Blood` and `Ariadne Verify` install npm 11, because the tests of sisyphus pack and publish with it.
 - GitHub runs a few macOS jobs of an account at once, and its macOS runners are the slowest. When a part takes much longer than the others, share its package out over more parts.
 - Only a Linux runner shows two things: the launcher of atlas refuses Alpine and names the supported platforms, and the release binaries for x64 start on a CPU without AVX (`qemu-x86_64 -cpu qemu64`), for which `build-release.sh` sets `BLOOD_CPU=generic`.
