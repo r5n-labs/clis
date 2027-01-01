@@ -122,6 +122,7 @@ priv fn dispatch(call: Call) -> clikit.Outcome needs { std.sys.Fs, std.sys.Env, 
         "config preset" => run_config_preset(call)?,
         "config question" => run_config_question(call)?,
         "config set" => run_config_set(call)?,
+        "completions" => clikit.completion_outcome(completion_spec(), operand(call, 0) ?? "")?,
         _ => run_config(call)?,
     }
 }

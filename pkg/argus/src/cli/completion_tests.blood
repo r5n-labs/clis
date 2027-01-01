@@ -1,0 +1,74 @@
+namespace argus
+
+/// Runs the built argus with `args` in `root`.
+priv fn ran_in(root: str, args: [str]) -> Ran needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let vars: Vec<str> = ["HOME=$root", "PATH=/usr/bin:/bin"]
+    run_command(child_command(built_argus()?, args, root, .Some(vars)))?
+}
+
+@timeout(ms: 300000)
+test "cli: completions prints a script and its JSON document" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-cli-completions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let bash = ran_in(root, ["completions", "bash"])?
+        assert bash.code == 0 && bash.stderr == ""
+        assert bash.stdout.starts_with("# bash completion for argus\n")
+        assert bash.stdout.contains("complete -o bashdefault -o default -F") && bash.stdout.contains("naming")
+        let doc = clikit.doc_of(ran_in(root, ["completions", "bash", "--json"])?.stdout)
+        assert clikit.str_at(doc, "shell") == "bash"
+        assert clikit.str_at(doc, "script") == bash.stdout
+        let zsh = ran_in(root, ["completions", "zsh"])?
+        assert zsh.code == 0 && zsh.stdout.starts_with("#compdef argus\n")
+        let fish = ran_in(root, ["completions", "fish"])?
+        assert fish.code == 0 && fish.stdout.contains("complete -c 'argus'")
+        let help = ran_in(root, ["completions", "--help"])?
+        assert help.code == 0 && help.stdout.contains("Print a shell completion script") && help.stdout.contains("<shell>")
+        let help_doc = clikit.doc_of(ran_in(root, ["completions", "--help", "--json"])?.stdout)
+        assert clikit.str_at(help_doc, "name") == "completions" && clikit.str_at(help_doc, "path") == "argus completions"
+        let root_doc = ran_in(root, ["--help", "--json"])?
+        assert root_doc.stdout.contains("\"name\": \"completions\"") && root_doc.stdout.contains("\"path\": \"argus completions\"")
+    }
+}
+
+@timeout(ms: 300000)
+test "cli: completions refuses an unknown shell naming bash, zsh and fish" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-cli-completions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        let ran = ran_in(root, ["completions", "pwsh"])?
+        assert ran.code == 2 && ran.stdout == ""
+        assert ran.stderr.contains("Unknown shell: pwsh")
+        assert ran.stderr.contains("bash") && ran.stderr.contains("zsh") && ran.stderr.contains("fish")
+        let doc = ran_in(root, ["completions", "pwsh", "--json"])?
+        assert doc.code == 2
+        assert clikit.error_field(doc.stdout, "_tag") == "UsageError"
+        assert clikit.error_field(doc.stdout, "hint") == "Use bash, zsh or fish"
+        let missing = ran_in(root, ["completions"])?
+        assert missing.code == 2 && missing.stderr.contains("Missing required argument: <shell>")
+    }
+}
+
+test "cli: every command of the table is in every completion script" {
+    clikit.assert_none("commands without a completion:", clikit.commands_left_out(completion_spec(), argus_commands().map({ command => command.path.clone() })))
+}
+
+test "cli: completions offers behind a command only the global options that it takes" {
+    let spec = completion_spec()
+    assert spec.globals.map({ option => option.flag.clone() }) == ["--help", "--interactive", "--version", "--json"]
+    for i in 0..spec.commands.len() {
+        let command = argus_commands()[i].clone()
+        let flags = spec.commands[i].options.map({ option => option.flag.clone() })
+        assert flags.contains("--help") && flags.contains("--json") == command.json
+        assert !flags.contains("--interactive") && !flags.contains("--version")
+    }
+}
+
+test "cli: completions offers the settings of argus config set and the presets of argus config preset" {
+    let script = clikit.completion_script(completion_spec(), "bash") ?? ""
+    assert script.contains("    'config set|0') _argus_items=( 'root' 'model' 'include' 'exclude' 'maxQuestions' 'maxRequestBytes' 'keepRunReports' 'keepRequestPayloads') ;;\n")
+    assert !script.contains("'config set|1'")
+    assert script.contains("    'config preset|'*) _argus_items=( 'naming' ")
+}

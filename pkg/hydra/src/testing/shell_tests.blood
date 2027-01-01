@@ -333,7 +333,7 @@ priv fn assert_course(c: ShellCourse) needs { std.sys.Fs, std.sys.Env, std.sys.P
         for id in names_in(std.path.join(root, "runners")) ?? [] {
             end_group(read_pid(std.path.join(root, "runners/$id")) ?? 0, root)?
         }
-        ran ?? "the course ${c.name} could not be run"
+        clikit.without_command(ran ?? "the course ${c.name} could not be run", "hydra completions")
     }
     let expected_shown = without_scope_load(expected)
     let mine_shown = without_scope_load(mine)

@@ -67,6 +67,10 @@ A workflow uses them with `runs-on: self-hosted`. `hydra doctor` checks the setu
 
 `hydra <command> --help` lists the options of one command, and `hydra -i` opens a menu. The [reference](https://github.com/r5n-labs/clis/blob/develop/docs/hydra/reference.md#commands) explains each command.
 
+## Shell completions
+
+`hydra completions bash`, `hydra completions zsh` and `hydra completions fish` print static completion scripts that call no program. Add `eval "$(hydra completions bash)"` to `~/.bashrc`, which also works in the bash 3.2 of macOS and needs no bash-completion, or `source <(hydra completions zsh)` to `~/.zshrc` below the line that runs `compinit`, or install the fish script with `hydra completions fish > ~/.config/fish/completions/hydra.fish`.
+
 ## How it behaves
 
 - **One home.** Configuration and runner state live in `~/.hydra`, whichever directory you run Hydra from. Set `HYDRA_HOME` or pass `--home <absolute path>` to use [another home](https://github.com/r5n-labs/clis/blob/develop/docs/hydra/reference.md#hydra-home).

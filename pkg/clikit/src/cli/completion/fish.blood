@@ -1,0 +1,205 @@
+namespace clikit
+
+priv fn fish_quoted(text: str) -> str {
+    "'${text.replace("\\", "\\\\").replace("'", "\\'")}'"
+}
+
+/// A line that prints one candidate, with a tab before its description.
+priv fn fish_entry(value: str, description: str) -> str {
+    if description.is_empty() {
+        "            printf '%s\\n' ${fish_quoted(value)}\n"
+    } else {
+        "            printf '%s\\t%s\\n' ${fish_quoted(value)} ${fish_quoted(description)}\n"
+    }
+}
+
+/// The start of an arm of a `switch`, for each of `patterns`.
+priv fn fish_case(patterns: [str]) -> str {
+    let out = "        case"
+    for pattern in patterns { out.push(" ${fish_quoted(pattern)}") }
+    out.push("\n")
+    out
+}
+
+/// The completion script for fish.
+priv fn fish_script(spec: CompletionSpec) -> str {
+    let out = r#"function @P@_options
+    switch $argv[1]
+"#
+    for (path, options) in options_by_path(spec) {
+        out.push(fish_case([path.clone()]))
+        for o in options {
+            out.push(fish_entry(o.flag, o.description))
+            if !o.short.is_empty() { out.push(fish_entry(o.short, o.description)) }
+            if negated_option(o) is .Some(off) { out.push(fish_entry(off.flag, off.description)) }
+        }
+    }
+    out.push(r#"    end
+end
+
+function @P@_children
+    switch $argv[1]
+"#)
+    for (path, below) in command_groups(spec) {
+        out.push(fish_case([path.clone()]))
+        for cmd in below { out.push(fish_entry(command_child(cmd.name), cmd.description)) }
+    }
+    out.push(r#"    end
+end
+
+function @P@_is_child
+    switch "$argv[1]|$argv[2]"
+"#)
+    for cmd in spec.commands {
+        out.push(fish_case(["${command_parent(cmd.name)}|${command_child(cmd.name)}"]))
+        out.push("            return 0\n")
+    }
+    out.push(r#"    end
+    return 1
+end
+
+function @P@_takes_value
+    switch "$argv[1]|$argv[2]"
+"#)
+    for (path, options) in options_by_path(spec) {
+        for o in options {
+            if !o.value { continue }
+            let patterns: Vec<str> = ["${path}|${o.flag}"]
+            if !o.short.is_empty() { patterns.push("${path}|${o.short}") }
+            out.push(fish_case(patterns))
+            out.push("            return 0\n")
+        }
+    }
+    out.push(r#"    end
+    return 1
+end
+
+function @P@_is_passthrough
+    switch $argv[1]
+"#)
+    for cmd in spec.commands {
+        if cmd.passthrough { out.push("${fish_case([cmd.name.clone()])}            return 0\n") }
+    }
+    out.push(r#"    end
+    return 1
+end
+
+function @P@_values
+    switch "$argv[1]|$argv[2]"
+"#)
+    let files = ""
+    for cmd in spec.commands {
+        for (number, p) in numbered_positionals(cmd) {
+            let arm = fish_case(["${cmd.name}|${number}"])
+            if p.values.is_empty() {
+                files.push("${arm}            return 0\n")
+                continue
+            }
+            out.push(arm)
+            for value in p.values { out.push(fish_entry(value, "")) }
+        }
+    }
+    out.push(r#"    end
+end
+
+function @P@_takes_file
+    switch "$argv[1]|$argv[2]"
+"#)
+    out.push(files)
+    out.push(r#"    end
+    return 1
+end
+
+# Reads the line up to the cursor: the command in @P@_path, the number of its operands in @P@_pos, and
+# in @P@_offer what fits here: options, commands, values, programs, files or none.
+function @P@_read
+    set -g @P@_path ''
+    set -g @P@_pos 0
+    set -g @P@_offer none
+    set -l tokens (commandline -opc)
+    set -l cur (commandline -ct)
+    set -l expect 0
+    set -l pass 0
+    set -l ended 0
+    set -l i 2
+    while test $i -le (count $tokens)
+        set -l word $tokens[$i]
+        set i (math $i + 1)
+        if test $expect -eq 1
+            set expect 0
+        else if test $ended -eq 0; and test "$word" = --
+            set ended 1
+        else if test $ended -eq 0; and string match -q -- '-*' "$word"; and test "$word" != -
+            if @P@_takes_value "$@P@_path" "$word"
+                set expect 1
+            end
+        else if @P@_is_child "$@P@_path" "$word"
+            set @P@_path (string trim -- "$@P@_path $word")
+        else if @P@_is_passthrough "$@P@_path"
+            set pass 1
+            break
+        else
+            set @P@_pos (math $@P@_pos + 1)
+        end
+    end
+    set -l commands
+    if test $ended -eq 0; and test $@P@_pos -eq 0
+        set commands (@P@_children "$@P@_path")
+    end
+    set -l values (@P@_values "$@P@_path" $@P@_pos)
+    if test $expect -eq 1; or test $pass -eq 1
+        set @P@_offer files
+    else if test $ended -eq 0; and string match -q -- '-*' "$cur"
+        if not string match -q -- '--*=*' "$cur"
+            set @P@_offer options
+        else if @P@_takes_value "$@P@_path" (string split -m 1 -- = "$cur")[1]
+            set @P@_offer files
+        end
+    else if @P@_is_passthrough "$@P@_path"
+        set @P@_offer programs
+    else if set -q commands[1]
+        set @P@_offer commands
+    else if set -q values[1]
+        set @P@_offer values
+    else if @P@_takes_file "$@P@_path" $@P@_pos
+        set @P@_offer files
+    end
+end
+
+function @P@_wants_candidates
+    @P@_read
+    contains -- $@P@_offer options commands values programs
+end
+
+function @P@_wants_files
+    @P@_read
+    contains -- $@P@_offer files programs
+end
+
+function @P@_complete
+    @P@_read
+    switch $@P@_offer
+        case options
+            # fish also looks for the letters of the word in the descriptions, and would replace it by such an option.
+            set -l letters (string split -- '' (commandline -ct) | string escape --style=regex)
+            @P@_options "$@P@_path" | string match -ri -- '^[^\t]*'(string join -- '[^\t]*' $letters)'.*'
+        case commands
+            @P@_children "$@P@_path"
+        case values
+            @P@_values "$@P@_path" $@P@_pos
+        case programs
+            if functions -q __fish_complete_command
+                __fish_complete_command
+            end
+    end
+end
+
+"#)
+    for name in spec.names {
+        // Without the first line, which has no condition, fish offers file names where neither of the others applies.
+        out.push("complete -c ${fish_quoted(name)} -f\n")
+        out.push("complete -c ${fish_quoted(name)} -f -n '@P@_wants_candidates' -a '(@P@_complete)'\n")
+        out.push("complete -c ${fish_quoted(name)} -F -n '@P@_wants_files'\n")
+    }
+    out.replace("@P@", "__${function_base(spec)}")
+}

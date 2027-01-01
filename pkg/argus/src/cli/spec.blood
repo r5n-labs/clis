@@ -28,12 +28,14 @@ priv struct OptionSpec {
     description: str
 }
 
-/// One positional argument. A `variadic` one takes all the rest.
+/// One positional argument. A `variadic` one takes all the rest; `values` holds fixed choices a
+/// shell may complete, when the command has them.
 priv struct PositionalSpec {
     name: str
     required: bool = false
     variadic: bool = false
     description: str
+    values: Vec<str> = []
 }
 
 /// One command, the only description of it: the parser, the help pages and `--help --json` all read

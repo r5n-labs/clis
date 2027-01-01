@@ -228,10 +228,65 @@ priv fn project_commands() -> Vec<CommandSpec> {
             json: false,
             options: [text_option("config", EDITED_CONFIG_TEXT)],
             positionals: [
-                PositionalSpec { name: "key", required: true, description: "root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads" },
+                PositionalSpec { name: "key", required: true, description: "root, model, include, exclude, maxQuestions, maxRequestBytes, keepRunReports or keepRequestPayloads", values: SETTINGS.to_vec() },
                 PositionalSpec { name: "value", required: true, description: "New value; include and exclude take a quoted JSON array" },
             ],
             examples: ["argus config set maxQuestions 16", "argus config set include '[\"src/**\"]'"],
         },
+        CommandSpec {
+            path: "completions",
+            description: "Print a shell completion script",
+            tier: .Advanced,
+            positionals: [PositionalSpec { name: "shell", required: true, description: "Shell: bash, zsh or fish", values: ["bash", "zsh", "fish"].to_vec() }],
+            examples: ["argus completions bash"],
+        },
     ]
+}
+
+/// Argus as the shell completion generator sees it.
+pub fn completion_spec() -> clikit.CompletionSpec {
+    let globals: Vec<clikit.CompletionOption> = []
+    for option in global_options() { globals.push(completion_option(option)) }
+    let commands: Vec<clikit.CompletionCommand> = []
+    for command in argus_commands() {
+        let options: Vec<clikit.CompletionOption> = []
+        for option in shared_options() {
+            if command.json || option.name != "json" { options.push(completion_option(option)) }
+        }
+        for option in command.options { options.push(completion_option(option)) }
+        let positionals: Vec<clikit.CompletionPositional> = []
+        for p in command.positionals {
+            positionals.push(clikit.CompletionPositional { values: p.values.clone(), variadic: p.variadic })
+        }
+        commands.push(clikit.CompletionCommand {
+            name: command.path.clone(),
+            description: command.description.clone(),
+            options,
+            positionals,
+            passthrough: false,
+        })
+    }
+    for cmd in mut commands {
+        if cmd.name == "config preset" {
+            let names = PRESET_NAMES.to_vec()
+            names.push("blood")
+            names.push("all")
+            cmd.positionals[0].values = names
+        }
+    }
+    clikit.CompletionSpec { names: ["argus"].to_vec(), globals, commands }
+}
+
+/// One option as the completion generator takes it.
+priv fn completion_option(option: OptionSpec) -> clikit.CompletionOption {
+    let value = match option.kind {
+        .Flag => false,
+        .Number | .Text => true,
+    }
+    clikit.CompletionOption {
+        flag: long_flag(option),
+        short: if option.short.is_empty() { "" } else { "-${option.short}" },
+        value,
+        description: option.description.clone(),
+    }
 }

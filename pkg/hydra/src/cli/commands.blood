@@ -210,7 +210,7 @@ priv fn hydra_commands() -> Vec<CommandSpec> {
                 OptionSpec { name: "test", description: "Send a test alert to each sink and print what it answered" },
                 OptionSpec { name: "webhookFile", kind: .Text, description: "Absolute path of a 0600 file holding a Discord webhook URL" },
             ],
-            positionals: [PositionalSpec { name: "sink", description: "Sink to set: discord or command" }],
+            positionals: [PositionalSpec { name: "sink", description: "Sink to set: discord or command", values: ["discord", "command"].to_vec() }],
             examples: [
                 "hydra alerts",
                 "hydra alerts discord --webhook-file ~/.hydra/credentials/discord-webhook",
@@ -238,5 +238,56 @@ priv fn hydra_commands() -> Vec<CommandSpec> {
             ],
             examples: ["hydra supervise", "hydra supervise --interval 30 --reconcile-interval 0", "hydra supervise --once"],
         },
+        CommandSpec {
+            path: "completions",
+            description: "Print a shell completion script",
+            tier: .Advanced,
+            positionals: [PositionalSpec { name: "shell", required: true, description: "Shell: bash, zsh or fish", values: ["bash", "zsh", "fish"].to_vec() }],
+            examples: ["hydra completions bash"],
+        },
     ]
+}
+
+/// Hydra as the shell completion generator sees it.
+pub fn completion_spec() -> clikit.CompletionSpec {
+    let globals: Vec<clikit.CompletionOption> = []
+    for option in global_options() { globals.push(completion_option(option)) }
+    // The program takes --home out of the words before it reads the tables, so no table has it.
+    let home = clikit.CompletionOption { flag: "--home", value: true, description: "State directory, an absolute path" }
+    globals.push(home.clone())
+    let commands: Vec<clikit.CompletionCommand> = []
+    for command in hydra_commands() {
+        let options: Vec<clikit.CompletionOption> = []
+        for option in shared_options() {
+            if command.json || option.name != "json" { options.push(completion_option(option)) }
+        }
+        options.push(home.clone())
+        for option in command.options { options.push(completion_option(option)) }
+        let positionals: Vec<clikit.CompletionPositional> = []
+        for p in command.positionals {
+            positionals.push(clikit.CompletionPositional { values: p.values.clone(), variadic: p.variadic })
+        }
+        commands.push(clikit.CompletionCommand {
+            name: command.path.clone(),
+            description: command.description.clone(),
+            options,
+            positionals,
+            passthrough: false,
+        })
+    }
+    clikit.CompletionSpec { names: ["hydra"].to_vec(), globals, commands }
+}
+
+/// One option as the completion generator takes it.
+priv fn completion_option(option: OptionSpec) -> clikit.CompletionOption {
+    let value = match option.kind {
+        .Flag => false,
+        .Number | .Text => true,
+    }
+    clikit.CompletionOption {
+        flag: long_flag(option),
+        short: if option.short.is_empty() { "" } else { "-${option.short}" },
+        value,
+        description: option.description.clone(),
+    }
 }

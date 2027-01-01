@@ -33,6 +33,7 @@ priv fn menu_entries(commands: [clikit.CommandDoc], level: MenuLevel) -> Vec<(cl
     let below = commands_below(commands, level.path)
     let tier = if level.is_advanced { "advanced" } else { "primary" }
     for command in below {
+        if command.name == "completions" { continue }
         if command.tier != tier { continue }
         let choice = clikit.Choice { label: name_below(command), hint: command.description.clone() }
         out.push((choice, if commands_below(commands, command.name).is_empty() { .Run { command: command.clone() } } else { .Open { command: command.clone() } }))

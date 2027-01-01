@@ -36,7 +36,19 @@ priv fn ari_commands() -> Vec<clikit.CommandDoc> {
         agents_remove_command(),
         hook_command(),
         scope_command(),
+        completions_command(),
     ]
+}
+
+/// `ari completions`: prints a shell completion script.
+priv fn completions_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "completions",
+        description: "Print a shell completion script",
+        tier: ADVANCED_TIER,
+        positionals: [clikit.PositionalDoc { name: "shell", required: true, description: "Shell: bash, zsh or fish", values: ["bash", "zsh", "fish"].to_vec() }],
+        examples: ["ari completions bash"],
+    }
 }
 
 /// Runs the command `name` below the terminal that its call asks for. Every command starts here.
@@ -69,6 +81,7 @@ priv fn run_named_command(name: str, call: CommandCall) -> clikit.Outcome needs 
         "agents remove" => run_agents_remove(operand_at(call.operands, 0) ?? "")?,
         "hook" => run_hook(call.operands[0], call.operands[1])?,
         "scope" => run_scope(is_on(call.options, "staged"))?,
+        "completions" => clikit.completion_outcome(completion_spec(), operand_at(call.operands, 0) ?? "")?,
         _ => fail unported(name),
     }
 }

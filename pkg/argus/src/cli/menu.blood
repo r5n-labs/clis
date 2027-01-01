@@ -34,6 +34,7 @@ priv fn menu_entries(level: MenuLevel) -> Vec<(clikit.Choice, MenuEntry)> {
         out.push((clikit.Choice { label: command_name(owner), hint: owner.description.clone() }, .Run { command: owner.clone() }))
     }
     for command in below {
+        if command.path == "completions" { continue }
         if command.tier != (if level.is_advanced { Tier.Advanced } else { Tier.Primary }) { continue }
         let choice = clikit.Choice { label: command_name(command), hint: command.description.clone() }
         out.push((choice, if commands_below(command.path).is_empty() { .Run { command: command.clone() } } else { .Open { command: command.clone() } }))

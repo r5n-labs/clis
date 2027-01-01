@@ -100,6 +100,10 @@ The second command is the work, which you would normally leave to an agent. An a
 
 `ari` on its own prints the help and suggests up to three next commands. `ari <command> --help` lists the options. Commands that report data take `--json` and then write one document to stdout; the exit code is `0` for success, `1` for a failure, failing gates included, and `2` for a usage error. The [command reference](https://github.com/r5n-labs/clis/blob/develop/docs/ariadne/reference.md) has the details.
 
+## Shell completions
+
+`ari completions bash`, `ari completions zsh` and `ari completions fish` print static completion scripts for both `ari` and `ariadne` that call no program. Add `eval "$(ari completions bash)"` to `~/.bashrc`, which also works in the bash 3.2 of macOS and needs no bash-completion, or `source <(ari completions zsh)` to `~/.zshrc` below the line that runs `compinit`, or install the fish script with `ari completions fish > ~/.config/fish/completions/ari.fish`, and once more as `ariadne.fish` if you use that name.
+
 ## How it works
 
 **A task** starts as a contract: a scope, criteria and checks. Starting it freezes the contract, so a later change needs a person's consent. `ari done` records a failed attempt with its evidence, and after three of them, unless the contract sets another budget, the task is blocked for a person. Waiting for an approval or for a reviewer spends no attempt. See [Tasks and decisions](https://github.com/r5n-labs/clis/blob/develop/docs/ariadne/tasks.md).

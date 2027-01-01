@@ -1,0 +1,55 @@
+namespace clikit
+
+/// What `function`, a part of a script for `shell`, holds between the label for `path` and the next one.
+priv fn arm_of(function: str, shell: str, path: str) -> str {
+    let (label, end) = if shell == "fish" { ("        case '$path'\n", "        case ") } else { ("\n    '$path')", " ;;\n") }
+    let start: u64 = function.find(label) ?? return ""
+    let arm = function[start + label.len()..]
+    arm[..arm.find(end) ?? arm.len()].clone()
+}
+
+/// The commands of `paths`, such as `report export`, that the completion `script` for `shell` does not
+/// offer behind their parent or does not recognise in the line, each as `<shell>: <path>`. A name by
+/// itself proves nothing, because most stand in an option or in another command too, as `version` does
+/// in `--version`.
+priv fn commands_missing(script: str, shell: str, paths: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    // Every script defines the function that offers commands right before the one that recognises them.
+    let start: u64 = script.find("_children") ?? 0
+    let end: u64 = script.find("_is_child") ?? 0
+    for path in paths {
+        let name = command_child(path)
+        let offers = arm_of(script[start..end].clone(), shell, command_parent(path))
+        let offered = offers.contains("'$name'") || offers.contains("'$name:")
+        if !offered || !script[end..].contains("'${command_parent(path)}|$name'") { out.push("$shell: $path") }
+    }
+    out
+}
+
+/// The commands of `paths` that a completion script of `spec` lacks, each as `<shell>: <path>`.
+pub fn commands_left_out(spec: CompletionSpec, paths: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for shell in COMPLETION_SHELLS { out.append_move(commands_missing(completion_script(spec, shell) ?? "", shell, paths)) }
+    out
+}
+
+test "clikit: a command that the completion spec lacks is left out of every script" {
+    let spec = completion_toy("/tmp/unused")
+    let paths: Vec<str> = ["make", "report", "report export", "run", "pick"]
+    assert commands_left_out(spec, paths) == []
+    let short = CompletionSpec { commands: spec.commands.filter({ cmd => cmd.name != "pick" && cmd.name != "report export" }), ..spec }
+    assert commands_left_out(short, paths) == [
+        "bash: report export", "bash: pick",
+        "zsh: report export", "zsh: pick",
+        "fish: report export", "fish: pick",
+    ]
+}
+
+test "clikit: a group of commands that a script no longer offers is missing, though its name still stands there" {
+    let spec = completion_toy("/tmp/unused")
+    for (shell, offer) in [("bash", " 'report' 'run'"), ("zsh", "        'report:Report things'\n"), ("fish", "            printf '%s\\t%s\\n' 'report' 'Report things'\n")] {
+        let script = completion_script(spec, shell) ?? ""
+        assert script.contains(offer)
+        assert commands_missing(script.replace(offer, ""), shell, ["report", "report export"]) == ["$shell: report"]
+    }
+}

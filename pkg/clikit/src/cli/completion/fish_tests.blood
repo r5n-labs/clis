@@ -1,0 +1,81 @@
+namespace clikit
+
+/// What fish offers at the end of `line`, in a directory that holds alpha.txt: one candidate in a
+/// line, with a tab before its description.
+priv fn fish_completion(shell: str, dir: str, script: str, line: str) -> str needs { std.sys.Process } fails { std.sys.IoError } {
+    let ran = shell_ran(shell, dir, ["--no-config", "-c", "source $$argv[1]; complete -C $$argv[2]", script.clone(), line.clone()])?
+    if ran.code != 0 || !ran.err.is_empty() { return "<failed: ${ran.err}>" }
+    ran.out
+}
+
+test "clikit: the fish completion script registers and describes what it offers" {
+    // No machine of CI has fish, so this looks at the text of the script.
+    let script = completion_script(completion_toy("/tmp/unused"), "fish") ?? ""
+    for name in ["toy", "toi"] {
+        // Without a condition: fish offers file names wherever no rule of the script applies.
+        assert script.contains("complete -c '$name' -f\n")
+        assert script.contains("complete -c '$name' -F -n '__toy_wants_files'\n")
+    }
+    assert script.contains("'--push' 'Push it'\n") && script.contains("'--no-push' 'Turn off --push'\n")
+    assert script.contains("printf '%s\\n' 'one'\n")
+}
+
+test "clikit: fish completion offers commands, options and values, and files only where one fits" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("clikit-fish")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let script = std.path.join(t.path(), "completion.fish")
+        std.sys.write_text(script.clone(), completion_script(completion_toy("/tmp/unused"), "fish") ?? "")?
+        let dir = std.path.join(t.path(), "files")
+        std.sys.Fs.make_dir_all(dir)?
+        std.sys.write_text(std.path.join(dir, "alpha.txt"), "x")?
+        let cases: [(str, str)] = [
+            ("toy rep", "report\tReport things\n"),
+            ("toi rep", "report\tReport things\n"),
+            ("toy report ", "export\tExport a report\n"),
+            ("toy pick o", "one\n"),
+            ("toy pick --as env:dev o", "one\n"),
+            ("toy -", "-h\tPrint help\n-i\tOpen the menu\n-j\tWrite JSON\n-v\tPrint version\n--help\tPrint help\n--interactive\tOpen the menu\n--json\tWrite JSON\n--version\tPrint version\n"),
+            ("toy report -", "-h\tPrint help\n-j\tWrite JSON\n--help\tPrint help\n--json\tWrite JSON\n"),
+            ("toy run -", "-h\tPrint help\n-p\tProfiles\n--cwd\tWorking directory\n--help\tPrint help\n--profile\tProfiles\n"),
+            ("toy make --p", "--push\tPush it\n"),
+            ("toy make --no", "--no-push\tTurn off --push\n"),
+            // Letters count in the name of an option, not in its description: "--push" with "Push it".
+            ("toy report export --hm", "--html\tWrite HTML\n"),
+            ("toy make --pt", ""),
+            // Files where one fits.
+            ("toy make ", "alpha.txt\n"),
+            ("toy make al", "alpha.txt\n"),
+            ("toy make --out ", "alpha.txt\n"),
+            ("toy make --out=", "--out=alpha.txt\n"),
+            ("toy make -- al", "alpha.txt\n"),
+            ("toy run --cwd=al", "--cwd=alpha.txt\n"),
+            ("toy run ls al", "alpha.txt\n"),
+            ("toy run ls --file=al", "--file=alpha.txt\n"),
+            // Nothing where none does.
+            ("toy report export ", ""),
+            ("toy make a ", ""),
+            ("toy pick one ", ""),
+            ("toy make --force=", ""),
+            // Behind "--" every word is an operand.
+            ("toy make -- --f", ""),
+            ("toy run -- --cw", ""),
+            // The program takes no command after another word or "--".
+            ("toy maek pi", ""),
+            ("toy report zz ex", ""),
+            ("toy -- ma", ""),
+        ]
+        let wrong: Vec<str> = []
+        for fish in shells_installed("fish") {
+            for case in cases {
+                let got = fish_completion(fish, dir, script, case.0)?
+                if got != case.1 { wrong.push("$fish: ${case.0}: $got") }
+            }
+            let run = fish_completion(fish, dir, script, "toy run al")?
+            if !run.contains("alpha.txt\n") { wrong.push("$fish: toy run al: $run") }
+            let programs = fish_completion(fish, dir, script, "toy run printen")?
+            if !programs.starts_with("printenv") { wrong.push("$fish: toy run printen: $programs") }
+        }
+        assert_none("not what fish has to offer:", wrong)
+    }
+}

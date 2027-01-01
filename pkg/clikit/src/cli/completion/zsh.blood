@@ -1,0 +1,118 @@
+namespace clikit
+
+/// `text` as `_describe` takes it, which ends an entry's value at a colon.
+priv fn zsh_text(text: str) -> str {
+    text.replace("\\", "\\\\").replace(":", "\\:")
+}
+
+priv fn zsh_entry(value: str, description: str) -> str {
+    let shown = zsh_text(value)
+    single_quoted(if description.is_empty() { shown } else { "${shown}:${zsh_text(description)}" })
+}
+
+/// `entries` as the lines between the brackets of an array.
+priv fn zsh_lines(entries: [str]) -> str {
+    let out = "\n"
+    for entry in entries { out.push("        $entry\n") }
+    out.push("      ")
+    out
+}
+
+/// The completion script for zsh, to be sourced or to stand in a directory of `fpath`.
+priv fn zsh_script(spec: CompletionSpec) -> str {
+    let base = function_base(spec)
+    let out = "#compdef ${std.text.join(spec.names, " ")}\n\n"
+    out.push(r#"@FN@_options() {
+  @ITEMS@=()
+  case "$1" in
+"#)
+    for (path, options) in options_by_path(spec) {
+        let entries: Vec<str> = []
+        for o in options {
+            entries.push(zsh_entry(o.flag, o.description))
+            if !o.short.is_empty() { entries.push(zsh_entry(o.short, o.description)) }
+            if negated_option(o) is .Some(off) { entries.push(zsh_entry(off.flag, off.description)) }
+        }
+        out.push("    ${single_quoted(path)})\n      @ITEMS@=(${zsh_lines(entries)})\n      ;;\n")
+    }
+    out.push(r#"  esac
+}
+
+@FN@_children() {
+  @ITEMS@=()
+  case "$1" in
+"#)
+    for (path, below) in command_groups(spec) {
+        let entries = below.map({ cmd => zsh_entry(command_child(cmd.name), cmd.description) })
+        out.push("    ${single_quoted(path)})\n      @ITEMS@=(${zsh_lines(entries)})\n      ;;\n")
+    }
+    out.push(r#"  esac
+}
+"#)
+    push_shared_functions(mut out, spec)
+    out.push(r#"
+@FN@_positional() {
+  @ITEMS@=()
+  @FILES@=0
+  case "$1|$2" in
+"#)
+    for cmd in spec.commands {
+        for (number, p) in numbered_positionals(cmd) {
+            out.push("    ${positional_pattern(cmd.name, number)})")
+            if p.values.is_empty() {
+                out.push(" @FILES@=1 ;;\n")
+            } else {
+                out.push("\n      @ITEMS@=(${zsh_lines(p.values.map({ value => zsh_entry(value, "") }))})\n      ;;\n")
+            }
+        }
+    }
+    out.push(r#"  esac
+}
+
+@FN@() {
+  local cur="$PREFIX"
+  local place="" i=2 word ret=1
+  local expect=0 positional=0 passthrough=0 ended=0
+  local @FILES@=0
+  local -a @ITEMS@
+  while (( i < CURRENT )); do
+    word="${words[i]}"
+    i=$((i + 1))
+    if (( expect )); then expect=0; continue; fi
+    if (( ! ended )) && [[ "$word" == "--" ]]; then ended=1; continue; fi
+    if (( ! ended )) && [[ "$word" == -?* ]]; then
+      if @FN@_takes_value "$place" "$word"; then expect=1; fi
+    elif @FN@_is_child "$place" "$word"; then
+      place="${place:+$place }$word"
+    else
+      if @FN@_is_passthrough "$place"; then passthrough=1; break; fi
+      positional=$((positional + 1))
+    fi
+  done
+  if (( expect )); then _files; return; fi
+  if (( passthrough )); then
+    if [[ "$cur" == --*=* ]]; then compset -P 1 '*='; fi
+    _files; return
+  fi
+  if (( ! ended )) && [[ "$cur" == -* ]]; then
+    if [[ "$cur" == --*=* ]] && @FN@_takes_value "$place" "${cur%%=*}"; then
+      # Up to the first "=": the file name may hold others.
+      compset -P 1 '*='; _files; return
+    fi
+    @FN@_options "$place"; _describe -o 'option' @ITEMS@; return
+  fi
+  if @FN@_is_passthrough "$place"; then
+    # A failure sends zsh on to its looser matchers, so it must mean that neither found anything.
+    _command_names -e && ret=0
+    _files && ret=0
+    return ret
+  fi
+  if (( ! ended && ! positional )); then @FN@_children "$place"; fi
+  if (( ${#@ITEMS@[@]} )); then _describe 'command' @ITEMS@; return; fi
+  @FN@_positional "$place" "$positional"
+  if (( @FILES@ )); then _files; else _describe 'value' @ITEMS@; fi
+}
+"#)
+    out.push("\nif [[ \"$$funcstack[1]\" == \"_${base}\" ]]; then\n  @FN@\nelif (( $$+functions[compdef] )); then\n  compdef @FN@${quoted_words(spec.names)}\nfi\n")
+    out.replace("@FN@", "_${base}_complete").replace("@ITEMS@", "_${base}_items").replace("@FILES@", "_${base}_files")
+}

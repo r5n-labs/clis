@@ -316,3 +316,37 @@ test "cli: the help text and --help --json list the same exit codes" {
         assert (run_doc.get_view("json") ?? std.json.Value.Null).as_bool() == .Some(false)
     }
 }
+
+test "cli: completions prints a script and its JSON document" {
+    provide { std.sys.MemFs } {
+        let bash = in_memory(["completions", "bash"])
+        assert bash.code == 0 && bash.err == ""
+        assert bash.out.starts_with("# bash completion for atlas\n")
+        assert bash.out.contains("complete -o bashdefault -o default -F")
+        let doc = in_memory(["completions", "bash", "--json"])
+        assert doc.code == 0
+        let parsed = clikit.doc_of(doc.out)
+        assert clikit.str_at(parsed, "shell") == "bash"
+        assert clikit.str_at(parsed, "script") == bash.out
+        let fish = in_memory(["completions", "fish"])
+        assert fish.code == 0 && fish.out.contains("complete -c 'atlas'")
+    }
+}
+
+test "cli: completions refuses an unknown shell naming bash, zsh and fish" {
+    provide { std.sys.MemFs } {
+        let ran = in_memory(["completions", "pwsh"])
+        assert ran.code == 2
+        assert ran.out == ""
+        assert ran.err.contains("Unknown shell: pwsh")
+        assert ran.err.contains("bash") && ran.err.contains("zsh") && ran.err.contains("fish")
+        let doc = in_memory(["completions", "pwsh", "--json"])
+        assert doc.code == 2
+        assert clikit.error_field(doc.out, "_tag") == "UsageError"
+        assert clikit.error_field(doc.out, "hint") == "Use bash, zsh or fish"
+    }
+}
+
+test "cli: every command of the table is in every completion script" {
+    clikit.assert_none("commands without a completion:", clikit.commands_left_out(completion_spec(), command_docs().map({ doc => doc.name.clone() })))
+}

@@ -80,6 +80,10 @@ Everything in `.argus/` but the configuration can hold source code, so keep it o
 - `--json` writes one JSON document to stdout. [Scripts and agents](https://github.com/r5n-labs/clis/blob/develop/docs/argus/scripting.md) describes the documents and the exit codes.
 - `argus --help` suggests the next command for the project you are in, `argus <command> --help` describes one command, and `argus -i` opens a menu.
 
+## Shell completions
+
+`argus completions bash`, `argus completions zsh` and `argus completions fish` print static completion scripts that call no program. Add `eval "$(argus completions bash)"` to `~/.bashrc`, which also works in the bash 3.2 of macOS and needs no bash-completion, or `source <(argus completions zsh)` to `~/.zshrc` below the line that runs `compinit`, or install the fish script with `argus completions fish > ~/.config/fish/completions/argus.fish`.
+
 ## Questions
 
 `argus init` starts with the preset `naming`. `--preset all`, or `argus config preset all` later, adds architecture, translations, regressions in a change, comments that contradict the code, contracts without an explanation, and tests that prove nothing or not what they promise. With either preset, `init` also adds the [questions about Blood code](https://github.com/r5n-labs/clis/blob/develop/docs/argus/configuration.md#blood-questions) when the project has some. You can [write your own](https://github.com/r5n-labs/clis/blob/develop/docs/argus/configuration.md#custom-questions) as well: a question is an instruction, the possible answers, and which of them to flag.

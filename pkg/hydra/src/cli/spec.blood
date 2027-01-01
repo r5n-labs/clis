@@ -30,11 +30,14 @@ pub struct OptionSpec {
     pub description: str
 }
 
-/// One positional argument; Hydra has none that is required. A `variadic` one takes all the rest.
+/// One positional argument. A `variadic` one takes all the rest; `values` holds fixed choices a
+/// shell may complete, when the command has them.
 pub struct PositionalSpec {
     pub name: str
+    pub required: bool = false
     pub variadic: bool = false
     pub description: str
+    pub values: Vec<str> = []
 }
 
 /// One command, the only description of it: the parser, the help pages and `--help --json` all read

@@ -153,6 +153,17 @@ priv fn version_command() -> clikit.CommandDoc {
     }
 }
 
+priv fn completions_command() -> clikit.CommandDoc {
+    clikit.CommandDoc {
+        name: "completions",
+        description: "Print a shell completion script",
+        tier: ADVANCED_TIER,
+        positionals: [
+            clikit.PositionalDoc { name: "SHELL", required: true, description: "Shell: bash, zsh or fish", values: ["bash", "zsh", "fish"].to_vec() },
+        ],
+    }
+}
+
 /// The command paths that were removed, and what replaces each of them.
 priv fn retired_paths() -> Vec<clikit.Retired> {
     [
@@ -177,10 +188,15 @@ priv fn cli_info() -> clikit.Info {
         version: VERSION.clone(),
         description: CLI_DESCRIPTION.clone(),
         globals: global_docs(),
-        commands: [check_command(), init_command(), roll_command(), stone_command(), version_command()],
+        commands: [check_command(), init_command(), roll_command(), stone_command(), version_command(), completions_command()],
         exit_codes: [("0", "success"), ("1", "failure"), ("2", "usage error")],
         retired: retired_paths(),
     }
+}
+
+/// Sisyphus as the shell completion generator sees it.
+pub fn completion_spec() -> clikit.CompletionSpec {
+    clikit.completion_of_info(cli_info(), ["sis", "sisyphus"])
 }
 
 /// The description of the command `name`.

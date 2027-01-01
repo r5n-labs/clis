@@ -103,6 +103,7 @@ Sisyphus up to 0.17 was written in TypeScript and ran on Bun. Since 0.18 it is a
 | An unknown option is named in the message only when it is spelled like an option; anything else reads `Unknown option`. | A mistyped value passed as an option is not echoed. |
 | `init --default --force` leaves `$schema`, `currentRelease`, `lastStone` and `stones` in the file and removes everything else, where 0.17 wrote every default. The settings and `lastStone` are saved in one write. | The same rule as for a new project, and a run that stops in between leaves no config without its baseline. |
 | A workflow file that cannot be written fails with `Failed to write <path>: <reason>`, and a GitLab include that is not UTF-8 with `Failed to read <path>: …`. | 0.17 passed the raw error on, or read the include with replaced characters. |
+| `sis completions <bash, zsh or fish>` prints a static completion script for both `sis` and `sisyphus`; 0.17 had none. | Completion does not start the program on every Tab, and the scripts need no bash-completion package. |
 
 ## Words and encodings
 

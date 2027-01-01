@@ -32,6 +32,7 @@ priv fn dispatch(cmd: Cmd, json: bool) -> u8 needs { std.sys.Fs, std.sys.Env, st
         .Export { cwd, force, out, profile } => clikit.report_outcome(run_export(ExportArgs { cwd: cwd.clone(), force, out: out.clone(), profile: profile.clone(), json }, command_usage("export"))?, json),
         .Check { cwd, profile } => clikit.report_outcome(run_check(cwd, profile, command_usage("check"))?, json),
         .Run { cwd, profile, command } => run_command(RunArgs { cwd: cwd.clone(), profile: profile.clone(), command: command.clone(), json }, command_usage(RUN_COMMAND))?,
+        .Completions { shell } => clikit.report_outcome(clikit.completion_outcome(completion_spec(), shell)?, json),
     }
 }
 

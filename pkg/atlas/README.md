@@ -71,6 +71,10 @@ Run `atlas` without arguments at any point: it reads the configs that it would u
 
 `<names>` is one profile or several, separated by commas, such as `app:web,env:dev`. `profiles`, `run`, `export` and `check` take `--cwd <dir>` to work in another directory. `atlas <command> --help` lists every option, and the [reference](https://github.com/r5n-labs/clis/blob/develop/docs/atlas/reference.md#commands) explains them.
 
+## Shell completions
+
+`atlas completions bash`, `atlas completions zsh` and `atlas completions fish` print static completion scripts that call no program. Add `eval "$(atlas completions bash)"` to `~/.bashrc`, which also works in the bash 3.2 of macOS and needs no bash-completion, or `source <(atlas completions zsh)` to `~/.zshrc` below the line that runs `compinit`, or install the fish script with `atlas completions fish > ~/.config/fish/completions/atlas.fish`.
+
 ## Profiles
 
 | Key | Holds |

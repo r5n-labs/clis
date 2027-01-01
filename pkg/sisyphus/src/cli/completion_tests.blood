@@ -1,0 +1,46 @@
+namespace sisyphus
+
+@timeout(ms: 300000)
+test "cli: completions prints a script and its JSON document" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-completions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let bash = sis(t.path(), ["completions", "bash"])?
+            assert bash.code == 0 && bash.stderr == ""
+            assert bash.stdout.starts_with("# bash completion for sis\n")
+            assert bash.stdout.contains("complete -o bashdefault -o default -F") && bash.stdout.contains("'sisyphus'")
+            let doc = clikit.doc_of(sis(t.path(), ["completions", "bash", "--json"])?.stdout)
+            assert clikit.str_at(doc, "shell") == "bash"
+            assert clikit.str_at(doc, "script") == bash.stdout
+            let zsh = sis(t.path(), ["completions", "zsh"])?
+            assert zsh.code == 0 && zsh.stdout.starts_with("#compdef sis sisyphus\n")
+            let fish = sis(t.path(), ["completions", "fish"])?
+            assert fish.code == 0 && fish.stdout.contains("complete -c 'sis'") && fish.stdout.contains("complete -c 'sisyphus'")
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "cli: completions refuses an unknown shell naming bash, zsh and fish" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-cli-completions")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let ran = sis(t.path(), ["completions", "pwsh"])?
+            assert ran.code == 2 && ran.stdout == ""
+            assert ran.stderr.contains("Unknown shell: pwsh")
+            assert ran.stderr.contains("bash") && ran.stderr.contains("zsh") && ran.stderr.contains("fish")
+            let doc = sis(t.path(), ["completions", "pwsh", "--json"])?
+            assert doc.code == 2
+            assert clikit.error_field(doc.stdout, "_tag") == "UsageError"
+            assert clikit.error_field(doc.stdout, "hint") == "Use bash, zsh or fish"
+            let missing = sis(t.path(), ["completions"])?
+            assert missing.code == 2 && missing.stderr.contains("missing a required argument")
+        }
+    }
+}
+
+test "cli: every command of the table is in every completion script" {
+    clikit.assert_none("commands without a completion:", clikit.commands_left_out(completion_spec(), cli_info().commands.map({ doc => doc.name.clone() })))
+}

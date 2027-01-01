@@ -17,6 +17,7 @@ Every deliberate difference between Ariadne and its last version in TypeScript, 
 | `ari review` says in a frame on stdout, and with `--json` on stderr, that argus may send the source of the changed files to its model | on a plain line on stderr in both cases | stdout holds the answer alone |
 | `--help` or `--json` twice behind a command that stands behind `--`, as in `ari -- agents --help --no-json --json` | the help, or the refusal of an unknown command, comes first, where TypeScript says that the option can only be provided once; a command that would run is refused by both | cli-core only meets it while it reads the words a second time, and nothing runs in either case |
 | A word that is no option, such as `---x`, given twice: `-----x can only be provided once` | `Unknown option: ---x`, as when it is given once | the message of TypeScript shows a word that nobody typed; both exit with 2 |
+| No completion command | `ari completions <bash, zsh or fish>` prints a static completion script for both `ari` and `ariadne` | completion does not start ari on every Tab, and the scripts need no bash-completion package |
 
 ## Signals and programs
 

@@ -21,7 +21,7 @@ priv fn option_document(option: OptionSpec, of_command: bool) -> std.json.Value 
 }
 
 priv fn positional_document(p: PositionalSpec) -> std.json.Value {
-    from_members([("name", jstr(p.name)), ("required", jbool(false)), ("variadic", jbool(p.variadic)), ("description", jstr(p.description))])
+    from_members([("name", jstr(p.name)), ("required", jbool(p.required)), ("variadic", jbool(p.variadic)), ("description", jstr(p.description))])
 }
 
 /// `command`, and the ones below it, as `<command> --help --json` describes them.

@@ -11,12 +11,14 @@ pub struct OptionDoc {
     pub description: str
 }
 
-/// One positional argument as help describes it.
+/// One positional argument as help describes it. `values` holds the fixed values a shell may
+/// complete, when the command has them; it is not part of help.
 pub struct PositionalDoc {
     pub name: str
     pub required: bool = false
     pub variadic: bool = false
     pub description: str
+    pub values: Vec<str> = []
 }
 
 /// The tier of the commands help lists first.

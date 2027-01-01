@@ -98,12 +98,7 @@ pub fn spec_disagreements(info: Info, s: cli.Spec) -> Vec<str> {
 
 /// Fails the running test, naming every disagreement, unless the tables of `info` describe `s`.
 pub fn assert_spec_described(info: Info, s: cli.Spec) needs { std.r#test.Asserts } {
-    let found = spec_disagreements(info, s)
-    let label = "the option tables and the parser disagree:"
-    for line in found {
-        label.push("\n  $line")
-    }
-    std.r#test.assert_eq(label, found.len(), 0)
+    assert_none("the option tables and the parser disagree:", spec_disagreements(info, s))
 }
 
 /// The options of the command `id` that `docs` leaves out, and how many positionals it has.

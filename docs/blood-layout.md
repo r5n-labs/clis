@@ -16,7 +16,7 @@ pkg/clikit/                  shared library: the CLI shell every Blood CLI uses
     fault.blood              Fault: _tag, message, hint, exit code, causes
     out.blood                Outcome and the JSON or text document a command writes
     terminal_text.blood      text made safe for a terminal or for a field of a JSON failure
-    cli/                     the tables that describe a command line, help documents, the raw-argument scan, usage errors over std.cli
+    cli/                     the tables that describe a command line, help documents, the raw-argument scan, usage errors over std.cli, and completion/, which turns the tables into static scripts for bash, zsh and fish, one file per shell
     prompt/                  questions at a terminal: confirm, text, select and multiselect, and the Console service they talk through
     platform/                the Sys service: working directory, euid, file owner, fchmod
     testing/                 harness helpers for in-process, spawned-binary and pseudo-terminal tests, and the check that the tables match the parser
@@ -97,7 +97,7 @@ Package {
 - `std.cli` keeps the fields of an argument private, so a CLI describes its command line once, in tables: a `clikit.Info` with a `CommandDoc` per command, an `OptionDoc` per option and a `PositionalDoc` per positional. `--help --json`, the scan of the raw words and the usage errors read them. Never reach for the private fields another way.
 - A test in every CLI calls `clikit.assert_spec_described(info, spec)`. It asks the parser through `std.cli`'s public API and names each command, option, short form, value, negation and positional on which the tables and the parser disagree.
 - A CLI that prints `std.cli`'s own help page gives the parser the help text too, as atlas does, and tests that the page holds what the tables say. A CLI that lays out its own help, as the other four do, gives the parser none and writes its page with `clikit.write_page`, which fits it to the width of a terminal.
-- `clikit` holds what more than one CLI words the same way. What a CLI words in its own way, such as its help page, stays in its `cli/`.
+- `clikit` holds what more than one CLI words the same way. What a CLI words in its own way, such as its help page, stays in its `cli/`. Every CLI prints a completion script with `<cli> completions <bash|zsh|fish>`; `clikit.completion_script` makes it from the same table, and the script calls no program.
 - A command asks a person through `clikit.ask_confirm`, `ask_text`, `ask_select` and `ask_many`, and only when `clikit.can_ask(json)` holds; give every question a flag. `main` lists `clikit.Console` in its `needs`. A cancel and a signal arrive as quiet faults: propagate them like any other, and the shell exits 0 or 128 plus the signal's number and prints nothing. Questions are drawn on stderr, so stdout stays the result.
 - A child process that may itself ask at the terminal (git for a password) must stay in the CLI's process group: the terminal stops a reader from any other. `std.sys.Process.run_status` keeps it there, `std.sys.spawn_stdin` does not, and `std.sys.spawn_io` lets the caller choose with `own_group`.
 
